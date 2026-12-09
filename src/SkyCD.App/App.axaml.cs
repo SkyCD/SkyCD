@@ -434,7 +434,7 @@ public partial class App : Avalonia.Application
                 new InternetSourceRefreshService(
                     static () => ((Avalonia.Application.Current?.ApplicationLifetime as
                         IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow)?.ActiveInternetSourceCatalog,
-                    resolver.Resolve<PluginManager>(), resolver.Resolve<RepositoryManager>(),
+                    resolver.Resolve<PluginManager>(),
                     resolver.Resolve<ILogger<InternetSourceRefreshService>>(),
                     ServiceProvider.Resolve<CatalogServiceHost>()), Reuse.Singleton);
             registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>

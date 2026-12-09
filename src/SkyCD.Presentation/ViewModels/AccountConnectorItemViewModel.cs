@@ -64,9 +64,6 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     public bool IsManaging => IsBusy && !IsConnecting;
 
-    internal bool ManagesRemoteCredentials => session is IRemoteCatalogConnectorProvider provider &&
-        provider.Connectors.Any(connector => connector.ManagesCredentials);
-
     private bool RequiresFolderSignIn => ProviderId == "magix" && !AllowSignOut;
 
     [ObservableProperty]

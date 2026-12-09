@@ -23,7 +23,6 @@ using Avalonia.VisualTree;
 using IconPacks.Avalonia;
 using SkyCD.UI.Controls.Inputs;
 using SkyCD.App.Views;
-using SkyCD.Presentation.Views;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -490,9 +489,6 @@ public sealed class AddToListWindowLayoutTests
         // Keep every source valid so the validation row cannot change the content height.
         viewModel.MediaName = "Music";
         viewModel.SourceValue = @"C:\Music";
-        viewModel.InternetHost = "example.com";
-        viewModel.InternetPath = "/";
-        viewModel.InternetCredentials.UseAnonymous = true;
         Dispatcher.UIThread.RunJobs();
         Assert.Null(viewModel.ValidationMessage);
 
@@ -515,58 +511,6 @@ public sealed class AddToListWindowLayoutTests
             Assert.True(Math.Abs(columnBounds.Bottom - panelBounds.Bottom) <= 1,
                 $"{mode}: panel bottom {panelBounds.Bottom} does not match the content bottom {columnBounds.Bottom}.");
         }
-    }
-
-    [AvaloniaFact]
-    public void ValidationCallout_IsPositionedAboveHostWithoutMovingFields()
-    {
-        using var fixture = ShowWindow(AddToListSourceMode.Internet);
-        var host = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
-            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetHost));
-        var port = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
-            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.Port));
-        var path = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
-            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
-        var field = fixture.Root.GetVisualDescendants().OfType<LabeledInput>().Single(field => field.Editor == host);
-        var popup = field.FindControl<Popup>("FeedbackPopup")!;
-        var message = field.FindControl<TextBlock>("FeedbackText")!;
-        var ok = FindButton(fixture.Root, UiKeys.Ok);
-        var hostBounds = BoundsRelativeTo(host, fixture.Root);
-        var portBounds = BoundsRelativeTo(port, fixture.Root);
-        var pathBounds = BoundsRelativeTo(path, fixture.Root);
-        Assert.Equal(hostBounds.Top, portBounds.Top, 1);
-        Assert.True(hostBounds.Right < portBounds.Left);
-        Assert.False(popup.IsOpen);
-        Assert.DoesNotContain("invalid", host.Classes);
-
-        Assert.True(host.Focus());
-        Assert.True(ok.Focus());
-        Dispatcher.UIThread.RunJobs();
-        fixture.Window.UpdateLayout();
-
-        Assert.Equal(LocalizationService.Current.Get(TextKeys.AddressIsRequiredForInternetSource), message.Text);
-        Assert.True(popup.IsOpen);
-        Assert.Contains("invalid", host.Classes);
-        Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(message.Foreground).Color,
-            Assert.IsAssignableFrom<ISolidColorBrush>(host.BorderBrush).Color);
-        Assert.False(popup.ShouldUseOverlayLayer);
-        Assert.Equal(PlacementMode.Custom, popup.Placement);
-        Assert.Equal(PopupPositionerConstraintAdjustment.None, popup.PlacementConstraintAdjustment);
-        Assert.Equal(hostBounds, BoundsRelativeTo(host, fixture.Root));
-        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
-        Assert.Equal(pathBounds, BoundsRelativeTo(path, fixture.Root));
-
-        Assert.True(host.Focus());
-        fixture.ViewModel.InternetHost = "example.com";
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(popup.IsOpen);
-        Assert.True(ok.Focus());
-        Dispatcher.UIThread.RunJobs();
-        fixture.Window.UpdateLayout();
-
-        Assert.False(popup.IsOpen);
-        Assert.DoesNotContain("invalid", host.Classes);
-        Assert.Equal(pathBounds, BoundsRelativeTo(path, fixture.Root));
     }
 
     [AvaloniaFact]
@@ -620,130 +564,6 @@ public sealed class AddToListWindowLayoutTests
         finally
         {
             window.Close();
-        }
-    }
-
-    [AvaloniaFact]
-    public void SwitchingSourcesClearsErrorsAndEnterValidatesEveryFieldOnTheCurrentPage()
-    {
-        using var fixture = ShowWindow(AddToListSourceMode.Folder);
-        var vm = fixture.ViewModel;
-        var ok = FindButton(fixture.Root, UiKeys.Ok);
-
-        Assert.True(ok.Focus());
-        fixture.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        Dispatcher.UIThread.RunJobs();
-        Assert.NotNull(vm.FolderPathValidationMessage);
-        Assert.False(vm.DialogAccepted);
-
-        vm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.TitleOnly));
-        Dispatcher.UIThread.RunJobs();
-        Assert.Null(vm.FolderPathValidationMessage);
-        Assert.Null(vm.MediaNameValidationMessage);
-
-        vm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.Internet));
-        Dispatcher.UIThread.RunJobs();
-        Assert.Null(vm.InternetAddressValidationMessage);
-        Assert.Null(vm.InternetCredentialsValidationMessage);
-        Assert.True(ok.Focus());
-        fixture.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.NotNull(vm.InternetAddressValidationMessage);
-        Assert.NotNull(vm.InternetCredentialsValidationMessage);
-        Assert.False(vm.DialogAccepted);
-    }
-
-    [AvaloniaTheory]
-    [InlineData("en")]
-    [InlineData("lt")]
-    public void InternetFormScrollsWhileTheActionsStayVisible(string cultureName)
-    {
-        var previousCulture = LocalizationService.Current.CurrentCulture;
-        try
-        {
-            LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo(cultureName));
-            using var fixture = ShowWindow(AddToListSourceMode.Internet);
-            var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
-            var ok = FindButton(fixture.Root, UiKeys.Ok);
-            var actionsBefore = BoundsRelativeTo(ok, fixture.Root);
-            viewer.Height = 160;
-            fixture.Window.UpdateLayout();
-            Assert.True(viewer.Extent.Height > viewer.Viewport.Height);
-
-            var scrollBar = Assert.Single(viewer.GetVisualDescendants().OfType<ScrollBar>(),
-                bar => bar.Orientation == Orientation.Vertical && bar.IsEffectivelyVisible);
-            var mediaName = fixture.Window.FindControl<TextBox>("MediaNameTextBox")!;
-            Assert.True(BoundsRelativeTo(scrollBar, fixture.Root).Left -
-                BoundsRelativeTo(mediaName, fixture.Root).Right >= 8);
-
-            viewer.Offset = new Vector(0, viewer.Extent.Height - viewer.Viewport.Height);
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(viewer.Offset.Y > 0);
-            Assert.Equal(actionsBefore, BoundsRelativeTo(ok, fixture.Root));
-        }
-        finally
-        {
-            LocalizationService.Current.SetCulture(previousCulture);
-        }
-    }
-
-    [AvaloniaFact]
-    public void InternetProtocolDropdown_RowsShareTheFieldInsetAndAlignWithIt()
-    {
-        // Issue #1030: the popup rows inherited the theme's 2 px item padding while the closed field
-        // used the ComboBox padding, so the icon column jumped between the field and the open list.
-        using var fixture = ShowWindow(AddToListSourceMode.Internet);
-        var picker = fixture.Window.FindControl<ComboBox>("InternetProtocolComboBox")!;
-        picker.IsDropDownOpen = true;
-        fixture.Window.UpdateLayout();
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.True(Application.Current!.TryGetResource("SkyComboBoxContentPadding", null, out var token));
-        var padding = Assert.IsType<Thickness>(token);
-        var rows = picker.GetRealizedContainers().OfType<ComboBoxItem>().ToList();
-        Assert.Equal(picker.ItemCount, rows.Count);
-        var heading = Assert.Single(rows, row => !row.IsEnabled);
-        Assert.Same(rows[0], heading);
-        Assert.False(heading.Focusable);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.InternetSourceNetworkProtocols),
-            Assert.Single(heading.GetVisualDescendants().OfType<TextBlock>()).Text);
-
-        var closedIcon = picker.GetVisualDescendants().OfType<PackIconControl>().Single();
-        var closedLabel = closedIcon.GetVisualParent()!.GetVisualChildren().OfType<TextBlock>().Single();
-        var fieldPresenter = closedIcon.FindAncestorOfType<ContentControl>()!;
-        var fieldColumnSpan = LabelInset(closedIcon, closedLabel, fieldPresenter);
-
-        // The closed field insets its content by the same token the rows use.
-        Assert.Equal(padding.Left, fieldPresenter.Bounds.X, 1);
-        Assert.Equal(padding.Top, fieldPresenter.Bounds.Y, 1);
-
-        double? firstLabelLeft = null;
-        foreach (var row in rows.Where(row => row.IsEnabled))
-        {
-            var icon = row.GetVisualDescendants().OfType<PackIconControl>().Single();
-            var label = row.GetVisualDescendants().OfType<TextBlock>().Single();
-            var labelLeft = label.TranslatePoint(default, row)!.Value.X;
-
-            // One item padding around the icon and label; no row hugs its content.
-            Assert.Equal(padding, row.Padding);
-            Assert.Equal(16 + padding.Top + padding.Bottom, row.Bounds.Height, 1);
-
-            // The icon column and the label column stay put inside every row, whichever glyph or
-            // label width a protocol has, and land where the closed field already draws them.
-            Assert.Equal(padding.Left, IconInset(icon, row), 1);
-            Assert.Equal(fieldColumnSpan, LabelInset(icon, label, row), 1);
-
-            firstLabelLeft ??= labelLeft;
-            Assert.Equal(firstLabelLeft.Value, labelLeft, 1);
-
-            // The glyph is vertically centred inside its padded row.
-            Assert.Equal((row.Bounds.Height - 16) / 2, icon.TranslatePoint(default, row)!.Value.Y, 1);
-
-            // The longest label still fits inside the row inset.
-            var labelRight = label.TranslatePoint(new Point(label.Bounds.Width, 0), row)!.Value.X;
-            Assert.True(labelRight <= row.Bounds.Width - padding.Right + 0.5,
-                $"{label.Text}: label ends at {labelRight} inside the {row.Bounds.Width} px row.");
         }
     }
 
@@ -817,67 +637,6 @@ public sealed class AddToListWindowLayoutTests
         Assert.Equal(actionTop, BoundsRelativeTo(actions, fixture.Root).Top, 1);
         Assert.True(BoundsRelativeTo(target, fixture.Root).Bottom <= BoundsRelativeTo(viewer, fixture.Root).Bottom + 1);
     }
-
-    [AvaloniaFact]
-    public void InternetProtocolRow_HasLabelAndSharedFieldHeight()
-    {
-        // Issue #1189: the protocol row had no field label and the Paste URL button did not share
-        // the 26 px field height of the ComboBox in the same row.
-        using var fixture = ShowWindow(AddToListSourceMode.Internet);
-        var combo = fixture.Window.FindControl<ComboBox>("InternetProtocolComboBox")!;
-        var paste = fixture.Window.FindControl<Button>("PasteInternetUrlButton")!;
-
-        Assert.Equal(26, combo.Bounds.Height, 1);
-        Assert.Equal(26, paste.Bounds.Height, 1);
-
-        var group = (StackPanel)((Grid)combo.Parent!).Parent!;
-        var label = Assert.IsType<TextBlock>(group.Children[0]);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.InternetProtocol), label.Text);
-
-        var hostLabel = fixture.Root.GetVisualDescendants().OfType<TextBlock>().Single(text =>
-            text.IsEffectivelyVisible && text.Text == LocalizationService.Current.Get(UiKeys.InternetHost));
-        Assert.Equal(8, BoundsRelativeTo(hostLabel, fixture.Root).Top -
-            BoundsRelativeTo(combo, fixture.Root).Bottom, 1);
-    }
-
-    [AvaloniaFact]
-    public void ProtocolFieldsAndCheckUseEqualHeightsAndVerticalGaps()
-    {
-        using var fixture = ShowWindow(AddToListSourceMode.Internet);
-        fixture.ViewModel.InternetProtocol = "ftp";
-        fixture.ViewModel.InternetCredentials.UseAnonymous = false;
-        fixture.Window.UpdateLayout();
-
-        var path = fixture.Root.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
-            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
-        var connection = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
-        var credentials = connection.GetVisualDescendants().OfType<RemoteCredentialsForm>().Single();
-        var credentialFields = credentials.GetVisualDescendants().OfType<Control>()
-            .Where(control => control is TextBox or ComboBox && control.IsEffectivelyVisible)
-            .Select(control => BoundsRelativeTo(control, fixture.Root))
-            .OrderBy(bounds => bounds.Top)
-            .ToArray();
-        Assert.Equal(4, credentialFields.Length);
-
-        var check = fixture.Root.GetVisualDescendants().OfType<Button>().Single(button =>
-            button.IsEffectivelyVisible && Equals(button.Content, LocalizationService.Current.Get(UiKeys.CheckConnection)));
-        var rows = new[] { BoundsRelativeTo(path, fixture.Root) }
-            .Concat(credentialFields)
-            .Append(BoundsRelativeTo(check, fixture.Root))
-            .ToArray();
-
-        Assert.All(rows, row => Assert.Equal(26, row.Height, 1));
-        foreach (var (previous, next) in rows.Zip(rows.Skip(1)))
-        {
-            Assert.Equal(8, next.Top - previous.Bottom, 1);
-        }
-    }
-
-    private static double IconInset(PackIconControl icon, Control container) =>
-        icon.TranslatePoint(default, container)!.Value.X;
-
-    private static double LabelInset(PackIconControl icon, TextBlock label, Control container) =>
-        label.TranslatePoint(default, container)!.Value.X - IconInset(icon, container);
 
     [AvaloniaTheory]
     [InlineData(AddToListSourceMode.Media)]
@@ -1040,7 +799,6 @@ public sealed class AddToListWindowLayoutTests
         fixture.Window.UpdateLayout();
 
         Assert.True(source.Content.IsEffectivelyVisible);
-        Assert.False(fixture.Window.FindControl<Button>("PasteInternetUrlButton")!.IsEffectivelyVisible);
         var actions = fixture.Window.FindControl<StackPanel>("DialogActions")!;
         Assert.True(BoundsRelativeTo(source.Content, fixture.Root).Bottom <= BoundsRelativeTo(actions, fixture.Root).Top);
     }
@@ -1065,12 +823,17 @@ public sealed class AddToListWindowLayoutTests
     private static AddToListFixture ShowWindow(
         AddToListSourceMode initialMode,
         FakeCaptureProvider? provider = null,
-        RemoteCatalogProviderRegistry? internetProviders = null,
         IReadOnlyList<AddToListInternetSource>? liveInternetSources = null)
     {
         var viewModel = new AddToListDialogViewModel(new FakeDriveProvider(), initialMode,
-            captureProviders: [provider ?? new FakeCaptureProvider()], internetProviders: internetProviders,
-            liveInternetSources: liveInternetSources);
+            captureProviders: [provider ?? new FakeCaptureProvider()],
+            liveInternetSources: liveInternetSources ??
+                [new AddToListInternetSource("Feed", LiveSource: new TestInternetLiveSource(), FolderType: "test.feed")]);
+        if (initialMode == AddToListSourceMode.Internet)
+        {
+            viewModel.SelectSourceCommand.Execute(nameof(AddToListSourceMode.Internet));
+        }
+
         var window = new AddToListWindow { DataContext = viewModel };
         window.Show();
         Dispatcher.UIThread.RunJobs();

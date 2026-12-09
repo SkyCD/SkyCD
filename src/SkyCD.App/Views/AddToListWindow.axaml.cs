@@ -33,8 +33,6 @@ public partial class AddToListWindow : Window
     private CancellationTokenSource? capturePreviewCancellation;
     private Task? capturePreviewTask;
     private int capturePreviewRevision;
-    private bool checkingClipboard;
-    private bool pastingUrl;
     private AddToListDialogViewModel? subscribedViewModel;
 
     public AddToListWindow()
@@ -111,9 +109,10 @@ public partial class AddToListWindow : Window
         RefreshAccountNetworkState();
         refreshTimer.Start();
         ScheduleCapturePreview();
-        await Task.WhenAll(
-            subscribedViewModel is { IsLoadingDrives: true } vm ? vm.RefreshDrivesAsync() : Task.CompletedTask,
-            RefreshClipboardAsync());
+        if (subscribedViewModel is { IsLoadingDrives: true } vm)
+        {
+            await vm.RefreshDrivesAsync();
+        }
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -135,99 +134,12 @@ public partial class AddToListWindow : Window
     private void RefreshAccountNetworkState() =>
         subscribedViewModel?.SetAccountNetworkOnline(NetworkAvailability.Current.IsOnline);
 
-    private async void OnRefreshTimerTick(object? sender, EventArgs e) =>
-        await Task.WhenAll(subscribedViewModel?.RefreshDrivesAsync() ?? Task.CompletedTask, RefreshClipboardAsync());
-
-    private async Task RefreshClipboardAsync()
+    private async void OnRefreshTimerTick(object? sender, EventArgs e)
     {
-        if (checkingClipboard || pastingUrl || subscribedViewModel?.IsSourceInternet != true)
+        if (subscribedViewModel is { } vm)
         {
-            return;
+            await vm.RefreshDrivesAsync();
         }
-
-        checkingClipboard = true;
-        try
-        {
-            var text = Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
-            PasteInternetUrlButton.IsEnabled = !pastingUrl && !string.IsNullOrEmpty(text);
-        }
-        catch (Exception)
-        {
-            // The platform may temporarily deny access while another application owns the clipboard.
-            PasteInternetUrlButton.IsEnabled = false;
-        }
-        finally
-        {
-            checkingClipboard = false;
-        }
-    }
-
-    private async void OnPasteInternetUrlClicked(object? sender, RoutedEventArgs e)
-    {
-        if (pastingUrl || subscribedViewModel is not { IsSourceInternet: true } vm)
-        {
-            return;
-        }
-
-        pastingUrl = true;
-        PasteInternetUrlButton.IsEnabled = false;
-        try
-        {
-            string? text = null;
-            string? errorKey = null;
-            try
-            {
-                text = Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
-            }
-            catch (Exception)
-            {
-                errorKey = UiKeys.InternetClipboardUnavailable;
-            }
-
-            if (subscribedViewModel == vm && vm.IsSourceInternet &&
-                (errorKey ?? vm.FillInternetFromUrl(text)) is { } error)
-            {
-                await ShowClipboardErrorAsync(error);
-            }
-        }
-        finally
-        {
-            pastingUrl = false;
-            await RefreshClipboardAsync();
-        }
-    }
-
-    private Task ShowClipboardErrorAsync(string messageKey)
-    {
-        var localization = LocalizationService.Current;
-        var close = new Button
-        {
-            Content = localization.Get(UiKeys.Ok),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            IsDefault = true,
-            IsCancel = true,
-        };
-        var dialog = new Window
-        {
-            Title = localization.Get(UiKeys.PasteInternetUrl),
-            Width = 380,
-            SizeToContent = SizeToContent.Height,
-            CanResize = false,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new StackPanel
-            {
-                Margin = new Thickness(14),
-                Spacing = 12,
-                Children =
-                {
-                    new TextBlock { Text = localization.Get(messageKey), TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-                    close,
-                },
-            },
-        };
-        close.Click += (_, _) => dialog.Close();
-        return dialog.ShowDialog(this);
     }
 
     private async void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

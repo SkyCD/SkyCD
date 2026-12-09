@@ -18,8 +18,7 @@ public sealed class AddToListLiveInternetSourceTests
     {
         var source = new SetupSource();
         var option = new AddToListInternetSource("Library feed", LiveSource: source, FolderType: "test.feed");
-        using var vm = new AddToListDialogViewModel(internetProviders: new RemoteCatalogProviderRegistry([]),
-            deferDriveEnumeration: true, liveInternetSources: [option])
+        using var vm = new AddToListDialogViewModel(deferDriveEnumeration: true, liveInternetSources: [option])
         {
             CatalogPath = "/test/catalog.skycd",
         };

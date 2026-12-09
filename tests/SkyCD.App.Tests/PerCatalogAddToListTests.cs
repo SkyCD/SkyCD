@@ -66,8 +66,7 @@ public class PerCatalogAddToListTests
     [Fact]
     public async Task InternetSourcePickerSupportsAccountOnlyAndEmptyRegistries()
     {
-        var registry = RemoteCatalogProviderRegistry.ForEnabledProviders([]);
-        using var noSources = new AddToListDialogViewModel(internetProviders: registry);
+        using var noSources = new AddToListDialogViewModel();
         noSources.SelectSourceCommand.Execute("Internet");
         Assert.False(noSources.HasInternetSources);
         Assert.False(noSources.IsInternetSourceSection);
@@ -75,7 +74,7 @@ public class PerCatalogAddToListTests
 
         var session = new FakeAccountSession(ConnectedStatus());
         using var accountOnly = new AddToListDialogViewModel(
-            accountSessions: [session], internetProviders: registry);
+            accountSessions: [session]);
         await accountOnly.RefreshAccountsAsync();
         Assert.Equal(1, session.StatusReads);
         accountOnly.SelectSourceCommand.Execute("Internet");
@@ -98,11 +97,6 @@ public class PerCatalogAddToListTests
         await vm.RefreshAccountsAsync();
 
         Assert.Collection(vm.InternetSourceGroups,
-            group =>
-            {
-                Assert.Equal(UiKeys.InternetSourceNetworkProtocols, group.Key);
-                Assert.Equal(vm.InternetProtocols, group.Select(source => source.Protocol));
-            },
             group =>
             {
                 Assert.Equal(UiKeys.InternetSourceSoftwareShops, group.Key);
@@ -218,7 +212,6 @@ public class PerCatalogAddToListTests
         await vm.RefreshAccountsAsync();
 
         var source = Assert.Single(vm.InternetSources, source => source.DisplayName == "JetBrains");
-        Assert.Contains(vm.InternetSources, source => source.Protocol == "sftp");
         vm.SelectedInternetSource = source;
 
         Assert.True(vm.IsInternetSourceSection);
@@ -227,11 +220,6 @@ public class PerCatalogAddToListTests
         Assert.Equal("jetbrains", vm.SelectedAccount?.Plan.ProviderId);
         Assert.True(vm.CanConfirm);
 
-        vm.SelectedInternetSource = Assert.Single(vm.InternetSources, source => source.Protocol == "sftp");
-
-        Assert.True(vm.IsSourceInternet);
-        Assert.Equal("sftp", vm.InternetProtocol);
-        Assert.Null(vm.SelectedAccount);
     }
 
     [Fact]

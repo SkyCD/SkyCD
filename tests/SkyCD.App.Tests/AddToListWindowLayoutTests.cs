@@ -146,17 +146,11 @@ public class AddToListWindowLayoutTests
         Assert.DoesNotContain(root.Descendants(Avalonia + "TextBlock"),
             textBlock => (string?)textBlock.Attribute(Xaml2006 + "Name") == "ValidationMessageText");
 
-        var connectionForm = XDocument.Parse(ReadRepoFile(
-            "src", "SkyCD.Presentation", "Views", "RemoteConnectionForm.axaml")).Root!;
-
         XNamespace inputs = "using:SkyCD.UI.Controls.Inputs";
         var labeledFields = new (XElement Host, string Binding)[]
         {
             (nameBlock, "MediaNameValidationMessage"),
             (sourceRegion, "FolderPathValidationMessage"),
-            (connectionForm, "InternetAddressValidationMessage"),
-            (connectionForm, "InternetPortValidationMessage"),
-            (connectionForm, "InternetPathValidationMessage"),
             (sourceRegion, "CaptureNameValidationMessage"),
             (sourceRegion, "CaptureLocationValidationMessage"),
             (sourceRegion, "CaptureDestinationValidationMessage"),
@@ -171,7 +165,6 @@ public class AddToListWindowLayoutTests
         var otherFields = new (XElement Host, string Binding)[]
         {
             (sourceRegion, "DriveValidationMessage"),
-            (connectionForm, "InternetCredentialsValidationMessage"),
             (sourceRegion, "AccountValidationMessage"),
             (sourceRegion, "CaptureTypeValidationMessage"),
         };

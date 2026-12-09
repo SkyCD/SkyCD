@@ -332,42 +332,19 @@ public partial class MainWindow
         var accepted = await dialog.ShowDialog<bool?>(this);
         if (accepted != true)
         {
-            dialogVm.ClearInternetSecrets();
             return;
         }
 
         if (vm.HasLockedCatalogProperties)
         {
-            dialogVm.ClearInternetSecrets();
             return;
         }
 
-        var needsPassword = dialogVm.IsSourceInternet &&
-            (dialogVm.InternetCredentials.NeedsCatalogPassword ||
-                !dialogVm.InternetCredentials.ManagesCredentials && !dialogVm.InternetCredentials.UseAnonymous) ||
-            dialogVm.SelectedAccount?.Session is IHasSecretProperties && dialogVm.IsSourceFromAccount ||
+        var needsPassword = dialogVm.SelectedAccount?.Session is IHasSecretProperties && dialogVm.IsSourceFromAccount ||
             dialogVm.IsSourceCapture && dialogVm.CaptureSettingsNeedPassword;
-        if (needsPassword)
+        if (needsPassword && !await EnsureActiveCatalogPasswordAsync())
         {
-            var passwordReady = false;
-            try
-            {
-                passwordReady = dialogVm.IsSourceInternet && !dialogVm.InternetCredentials.NeedsCatalogPassword
-                    ? await EnsureCatalogPasswordAsync()
-                    : await EnsureActiveCatalogPasswordAsync();
-            }
-            finally
-            {
-                if (!passwordReady)
-                {
-                    dialogVm.ClearInternetSecrets();
-                }
-            }
-
-            if (!passwordReady)
-            {
-                return;
-            }
+            return;
         }
 
         var options = LoadAppOptions();
@@ -376,7 +353,7 @@ public partial class MainWindow
             : dialogVm.SourceMode.ToString();
         if (dialogVm.IsInternetSourceSection)
         {
-            options.AddToListInternetProtocol = dialogVm.SelectedInternetSource?.FolderType ?? dialogVm.InternetProtocol;
+            options.AddToListInternetProtocol = dialogVm.SelectedInternetSource?.FolderType;
             options.AddToListInternetAccount = dialogVm.SelectedInternetAccountId;
         }
 

@@ -10,7 +10,6 @@
         xmlns:converters="using:SkyCD.App.Converters"
         xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
         xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
-        xmlns:remoteViews="clr-namespace:SkyCD.Presentation.Views;assembly=SkyCD.Presentation"
         xmlns:icons="using:SkyCD.App.Icons"
         x:Class="SkyCD.App.Views.AddToListWindow"
         x:DataType="vm:AddToListDialogViewModel"
@@ -312,20 +311,11 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <Button Grid.Column="1"
-                                            x:Name="PasteInternetUrlButton"
-                                            IsVisible="{Binding IsSourceInternet}"
-                                            Classes="text-action source-field"
-                                            IsEnabled="False"
-                                            Content="{i18n:Translate {x:Static i18n:UiKeys.PasteInternetUrl}}"
-                                            Click="OnPasteInternetUrlClicked" />
                                 </Grid>
                             </StackPanel>
                             <ProgressBar IsVisible="{Binding IsLoadingAccounts}"
                                          IsIndeterminate="True"
                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
-                            <remoteViews:RemoteConnectionForm
-                                            IsVisible="{Binding IsSourceInternet}" />
                             <StackPanel IsVisible="{Binding IsLiveInternetSource}" Spacing="{DynamicResource SkySpaceSm}">
                                 <ContentControl Content="{Binding LiveInternetSetupContent}"
                                                 IsVisible="{Binding LiveInternetSetupContent, Converter={x:Static avaloniaConverters:ObjectConverters.IsNotNull}}" />

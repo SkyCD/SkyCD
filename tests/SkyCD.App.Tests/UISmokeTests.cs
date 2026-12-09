@@ -106,20 +106,6 @@ public class UISmokeTests
     }
 
     [Fact]
-    public void LoginDialog_RequiresBothFields()
-    {
-        var vm = new LoginDialogViewModel();
-
-        Assert.False(vm.ConfirmCommand.CanExecute(null));
-
-        vm.Username = "testuser";
-        Assert.False(vm.ConfirmCommand.CanExecute(null));
-
-        vm.Password = "password";
-        Assert.True(vm.ConfirmCommand.CanExecute(null));
-    }
-
-    [Fact]
     public void AboutDialog_DisplaysApplicationInfo()
     {
         var vm = new AboutDialogViewModel("TestApp", "1.0.0", "https://example.com");

@@ -7,7 +7,7 @@ using SkyCD.Presentation.Accounts;
 namespace SkyCD.Presentation.Scanning;
 
 public sealed record InternetSourceFile(
-    string Name, long Size, CatalogDocument Source, string? Owner, string Address, string? Path)
+    string Name, long Size, CatalogDocument Source, string Address)
 {
     public bool CanDrop => InternetSourceRefreshSettings.IsEnabled(Source);
 
@@ -18,48 +18,7 @@ public sealed record InternetSourceFile(
             return null;
         }
 
-        if (file.Properties.GetValueOrDefault(InternetSourceRefreshSettings.OwnerKey) is not string owner)
-        {
-            return ResolveMagixAsset(file, find);
-        }
-
-        // Catalogs saved before the file-path property was added may have extended properties
-        // or only the imported entry names. Verify ancestry before using either representation.
-        var parts = new Stack<string>();
-        var visited = new HashSet<string>(StringComparer.Ordinal) { file.Id };
-        var current = file;
-        while (current.ParentId is { } parentId && visited.Add(parentId) && find(parentId) is { } parent)
-        {
-            if (!Equals(current.Properties.GetValueOrDefault(InternetSourceRefreshSettings.OwnerKey), owner))
-            {
-                return null;
-            }
-
-            var name = current.Properties.GetValueOrDefault(InternetSourceRefreshSettings.EntryNameKey) as string
-                ?? current.Name;
-            if (string.IsNullOrEmpty(name) || name is "." or ".." || name.Contains('/'))
-            {
-                return null;
-            }
-
-            parts.Push(name);
-            if (InternetSourceRefreshSettings.ReadAddress(parent) is { } address)
-            {
-                if (!Equals(parent.Properties.GetValueOrDefault(InternetSourceRefreshSettings.OwnerKey), owner))
-                {
-                    return null;
-                }
-
-                var path = file.Properties.GetValueOrDefault(InternetSourceRefreshSettings.FilePathKey) as string
-                    ?? file.Properties.GetValueOrDefault("FullName") as string
-                    ?? string.Join('/', parts);
-                return new InternetSourceFile(file.Name, file.Size, parent, owner, address, path);
-            }
-
-            current = parent;
-        }
-
-        return null;
+        return ResolveMagixAsset(file, find);
     }
 
     private static InternetSourceFile? ResolveMagixAsset(CatalogDocument file, Func<string, CatalogDocument?> find)
@@ -75,7 +34,7 @@ public sealed record InternetSourceFile(
             return null;
         }
 
-        return new InternetSourceFile(file.Name, file.Size, source, null, address, null);
+        return new InternetSourceFile(file.Name, file.Size, source, address);
     }
 
     public static Uri? GetMagixDownloadUri(string address) =>

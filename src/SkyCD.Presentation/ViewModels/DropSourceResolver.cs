@@ -65,7 +65,7 @@ public static class DropSourceResolver
     }
 
     /// <summary>Returns an Internet source for an absolute URL with a supported remote scheme.</summary>
-    public static DroppedSource? TryResolveUrl(string? text, RemoteCatalogProviderRegistry? providers = null,
+    public static DroppedSource? TryResolveUrl(string? text,
         IReadOnlySet<string>? liveFolderTypes = null)
     {
         var value = text?.Trim();
@@ -84,12 +84,6 @@ public static class DropSourceResolver
             return liveFolderTypes.Contains(InternetFolderType(uri))
                 ? new DroppedSource(AddToListSourceMode.Internet, value, null)
                 : null;
-        }
-
-        if (uri.Scheme.Equals("smb", StringComparison.OrdinalIgnoreCase) &&
-            (providers ?? RemoteCatalogProviderRegistry.Default).Find(uri.Scheme) is null)
-        {
-            return null;
         }
 
         return new DroppedSource(AddToListSourceMode.Internet, value, null);

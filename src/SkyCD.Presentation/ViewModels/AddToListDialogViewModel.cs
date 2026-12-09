@@ -35,7 +35,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         IReadOnlyList<LocationItemViewModel>? locationOptions = null,
         IReadOnlyList<IAccountSession>? accountSessions = null,
         IReadOnlyList<ISourceFactoryPluginCapability>? captureProviders = null,
-        RemoteCatalogProviderRegistry? internetProviders = null,
         bool deferDriveEnumeration = false,
         IReadOnlyList<MediaDriveInfo>? initialDrives = null,
         IReadOnlyList<AddToListInternetSource>? liveInternetSources = null,
@@ -43,14 +42,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     {
         this.driveProvider = driveProvider ?? new SystemMediaDriveProvider();
         this.accountSessions = accountSessions ?? [];
-        InternetProviders = internetProviders ?? RemoteCatalogProviderRegistry.Default;
-        InternetProtocols = InternetProviders.ManualSchemes;
-        ProtocolSources = InternetProtocols.Select(protocol => new AddToListInternetSource(
-            protocol, protocol, SourceIcon: ReadIcon(() => InternetProviders.Get(protocol).Icon))).ToArray();
         LiveInternetSources = liveInternetSources ?? [];
-        InternetSources = ProtocolSources.Concat(LiveInternetSources).ToArray();
-        internetProtocol = InternetProtocols.FirstOrDefault() ?? string.Empty;
-        InternetCredentials = new LoginDialogViewModel(InternetProviders.Find(internetProtocol));
+        InternetSources = LiveInternetSources;
         IsLoadingDrives = deferDriveEnumeration && initialDrives is null;
         if (!deferDriveEnumeration)
         {
@@ -75,8 +68,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             : initialSourceMode;
         SelectedCaptureOption = CaptureSourceOptions.FirstOrDefault();
 
-        InternetCredentials.ConfirmCommand.CanExecuteChanged += OnInternetCredentialsChanged;
-        InternetCredentials.PropertyChanged += OnInternetCredentialPropertyChanged;
         RecomputeValidation();
         localizationSubscription = LocalizationObserver.Observe(this, static vm =>
         {
@@ -798,7 +789,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(AvailableAccountConnectors));
         var previousSession = selectedAccountSource?.Connector?.Session;
-        InternetSources = ProtocolSources.Concat(LiveInternetSources).Concat(AvailableAccountConnectors
+        InternetSources = LiveInternetSources.Concat(AvailableAccountConnectors
             .OrderBy(connector => connector.ProviderName, StringComparer.CurrentCultureIgnoreCase)
             .Select(connector => new AddToListInternetSource(connector.ProviderName, Connector: connector,
                 SourceIcon: ReadIcon(() => connector.Session.Icon))))
@@ -823,8 +814,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             var linked = catalogAccountFolders?.FirstOrDefault(folder => folder.ProviderId == "magix" &&
                 folder.FolderId == TargetParentId && folder.IsConnected && folder.HasFolderConnection &&
                 string.Equals(folder.AccountKey, accountId, StringComparison.OrdinalIgnoreCase));
-            connector.AllowSignOut = connector.ManagesRemoteCredentials && connector.Status?.IsConnected == true ||
-                accountId is { Length: > 0 } &&
+            connector.AllowSignOut = accountId is { Length: > 0 } &&
                     string.Equals(connector.AccountConnectedHere, accountId, StringComparison.OrdinalIgnoreCase);
             connector.DisconnectFolder = linked is null ? null : () =>
             {
@@ -881,19 +871,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
                     : source.MediaName!;
                 break;
             case AddToListSourceMode.Internet:
-                if (SelectLiveInternetSourceForDrop(source.Value))
-                {
-                    break;
-                }
-
-                SourceMode = AddToListSourceMode.Internet;
-                if (FillInternetFromUrl(source.Value) is not null &&
-                    ToWebDavAddress(source.Value) is { } webDavAddress)
-                {
-                    // SkyCD reaches HTTP servers through WebDAV, the only HTTP transport it supports.
-                    FillInternetFromUrl(webDavAddress);
-                }
-
+                SelectLiveInternetSourceForDrop(source.Value);
                 break;
             default:
                 SourceMode = AddToListSourceMode.Folder;
@@ -922,18 +900,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         return true;
     }
 
-    private static string? ToWebDavAddress(string address)
-    {
-        if (address.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            return "webdavs://" + address[8..];
-        }
-
-        return address.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            ? "webdav://" + address[7..]
-            : null;
-    }
-
     private MediaDriveInfo? FindDrive(string path)
     {
         static string Trim(string value) => value.Trim().TrimEnd('/', '\\');
@@ -958,9 +924,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         ReleaseCaptureSetup();
         ReleaseLiveInternetSetup();
         driveProvider.DrivesChanged -= OnDrivesChanged;
-        InternetCredentials.ConfirmCommand.CanExecuteChanged -= OnInternetCredentialsChanged;
-        InternetCredentials.PropertyChanged -= OnInternetCredentialPropertyChanged;
-        CheckInternetConnectionCommand.Cancel();
         foreach (var connector in AvailableAccountConnectors)
         {
             connector.StatusChanged -= OnConnectorStatusChanged;
@@ -1014,7 +977,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         SourceMode = page switch
         {
             nameof(AddToListSourceMode.Folder) => AddToListSourceMode.Folder,
-            nameof(AddToListSourceMode.Internet) when HasInternetSources || IsLoadingAccounts =>
+            nameof(AddToListSourceMode.Internet) when HasInternetSources || IsLoadingAccounts || accountSessions.Count > 0 =>
                 PreferredInternetSourceMode(),
             nameof(AddToListSourceMode.TitleOnly) => AddToListSourceMode.TitleOnly,
             nameof(AddToListSourceMode.CaptureSource) when HasCaptureProviders => AddToListSourceMode.CaptureSource,
@@ -1050,7 +1013,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (mode == AddToListSourceMode.Internet && ProtocolSources.Count == 0)
+        if (mode == AddToListSourceMode.Internet)
         {
             if (InternetSources.FirstOrDefault() is { } first)
             {
@@ -1303,7 +1266,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
         RefreshLiveInternetSetup();
         ClearValidationMessages();
-        CheckInternetConnectionCommand.NotifyCanExecuteChanged();
 
         if (value == AddToListSourceMode.FromAccount && CanTargetSelectedFolder)
         {
@@ -1375,10 +1337,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         MediaName,
         Drive,
         FolderPath,
-        InternetAddress,
-        InternetPort,
-        InternetPath,
-        InternetCredentials,
         Account,
         CaptureType,
         CaptureName,
@@ -1395,16 +1353,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     public string? DriveValidationMessage => MessageFor(ValidationTarget.Drive);
 
     public string? FolderPathValidationMessage => MessageFor(ValidationTarget.FolderPath);
-
-    public string? InternetAddressValidationMessage => MessageFor(ValidationTarget.InternetAddress);
-
-    public string? InternetPortValidationMessage => MessageFor(ValidationTarget.InternetPort);
-
-    /// <summary>Inline error under the share and folder path.</summary>
-    public string? InternetPathValidationMessage => MessageFor(ValidationTarget.InternetPath);
-
-    /// <summary>Inline error under the credentials form.</summary>
-    public string? InternetCredentialsValidationMessage => MessageFor(ValidationTarget.InternetCredentials);
 
     /// <summary>Inline error under the account picker.</summary>
     public string? AccountValidationMessage => MessageFor(ValidationTarget.Account);
@@ -1504,12 +1452,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             case AddToListSourceMode.Folder when string.IsNullOrWhiteSpace(SourceValue):
                 yield return (ValidationTarget.FolderPath,
                     LocalizationService.Current.Get(TextKeys.FolderPathIsRequiredForFolderSource));
-                break;
-            case AddToListSourceMode.Internet:
-                foreach (var failure in GetInternetValidationFailures())
-                {
-                    yield return failure;
-                }
                 break;
             case AddToListSourceMode.FromAccount when SelectedAccount is null && HasConnectedAccounts:
                 yield return (ValidationTarget.Account, LocalizationService.Current.Get(UiKeys.AccountSelectPrompt));
