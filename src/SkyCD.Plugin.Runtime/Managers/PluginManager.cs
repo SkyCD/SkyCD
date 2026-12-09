@@ -14,8 +14,6 @@ using SkyCD.SDK.Capabilities.Ai;
 using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
-using SkyCD.Plugin.Runtime.Logging;
-using SkyCD.SDK.Capabilities.Logging;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Repositories;
 
@@ -28,8 +26,7 @@ public sealed class PluginManager(
     ILogger<PluginManager> logger,
     AssembliesListFactory assembliesListFactory,
     DiscoveredPluginFactory discoveredPluginFactory,
-    IRepository<PluginDocument> pluginRepository,
-    ILoggerFactory? loggerFactory = null)
+    IRepository<PluginDocument> pluginRepository)
 {
     private readonly DiscoveredPluginCollection plugins = [];
     private IReadOnlyCollection<DiscoveredPlugin> availablePlugins = [];
@@ -138,23 +135,6 @@ public sealed class PluginManager(
             discovery.Discovered.Count);
         availablePlugins = discovery.Discovered;
         plugins.Import(discovery.Discovered, descriptors);
-        foreach (var plugin in plugins)
-        {
-            foreach (var consumer in plugin.Capabilities.OfType<IPluginLoggerConsumer>())
-            {
-                var category = $"SkyCD.Plugins.{plugin.Id}.{consumer.GetType().Name}";
-                try
-                {
-                    consumer.InitializeLogger(new HostPluginLogger(loggerFactory?.CreateLogger(category) ?? logger));
-                }
-                catch (Exception exception)
-                {
-                    logger.LogWarning("Plugin {PluginId} logger initialization failed ({ExceptionType}).",
-                        plugin.Id, exception.GetType().Name);
-                }
-            }
-        }
-
         aiTextPlugins = plugins.ToArray();
         var aiText = new PluginAiTextGenerationApi(() => aiTextPlugins, logger);
         var ai = new PluginAiGenerationApi(() => aiTextPlugins, logger);

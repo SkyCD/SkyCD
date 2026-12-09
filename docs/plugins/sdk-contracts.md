@@ -32,9 +32,9 @@ The desktop and CLI hosts supply a logger under `SkyCD.Plugins.<plugin ID>`, usi
 host's logging filters. Constructor diagnostics can be emitted during discovery, including
 for plugins that are disabled. Keep construction limited to initialization.
 
-Existing binaries that implement `IPluginLoggerConsumer` still receive their logger
-through `InitializeLogger`. To migrate, use the SDK constructor contract and remove the
-callback. See the [SDK migration guide](https://github.com/SkyCD/SkyCD.SDK#plugin-diagnostics).
+To migrate callback-based plugins, remove the callback interface and method, request
+the SDK logger in the constructor, and rebuild the plugin before installing it on
+the upgraded host. See the [SDK migration guide](https://github.com/SkyCD/SkyCD.SDK#plugin-diagnostics).
 
 ## Contract boundaries
 

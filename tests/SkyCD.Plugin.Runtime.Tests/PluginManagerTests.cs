@@ -17,7 +17,6 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using Xunit;
-using ILogger = Microsoft.Extensions.Logging.ILogger;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -117,34 +116,6 @@ public class PluginManagerTests : IDisposable
     }
 
     [Fact]
-    public void Discover_InitializesPluginLoggerBeforePublishingCapabilities()
-    {
-        using var provider = new RecordingProvider();
-        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Warning).AddProvider(provider));
-        var manager = new PluginManager(
-            NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
-            new DiscoveredPluginFactory(),
-            CreatePluginRepository(),
-            factory);
-        manager.RegisterBundledAssembly(Assembly.GetExecutingAssembly());
-
-        PluginLogLevel? publishedLevel = null;
-        manager.PluginsChanged += (_, _) =>
-        {
-            var capability = Assert.IsType<PluginDiscoveryCapabilityPlugin>(
-                Assert.Single(manager.GetCapabilities<IPluginLoggerConsumer>()));
-            publishedLevel = capability.Logger?.MinimumLevel;
-        };
-        manager.Discover(null, new Version(3, 0, 0));
-
-        Assert.Equal(PluginLogLevel.Warning, publishedLevel);
-        Assert.Equal("SkyCD.Plugins.tests.runtime.assembly-plugin.PluginDiscoveryCapabilityPlugin", provider.Category);
-        Assert.Equal(new TestLogger<PluginManager>.LogEntry(LogLevel.Warning, "plugin warning"),
-            Assert.Single(provider.Logger.Entries));
-    }
-
-    [Fact]
     public void BuildDiscovery_InjectsFilteredLoggerBeforeCapabilityConstructionCompletes()
     {
         using var provider = new RecordingProvider();
@@ -166,7 +137,7 @@ public class PluginManagerTests : IDisposable
         Assert.Contains(Assert.Single(discovery.Discovered).Capabilities,
             capability => capability.GetType().FullName == typeof(ConstructorLoggingCapability).FullName);
         Assert.Equal("SkyCD.Plugins.tests.runtime.assembly-plugin", provider.Category);
-        Assert.Equal(new TestLogger<PluginManager>.LogEntry(LogLevel.Warning, "constructor warning"),
+        Assert.Equal(new TestLogger<PluginManager>.LogEntry(LogLevel.Warning, "constructor warning at the configured minimum"),
             Assert.Single(provider.Logger.Entries));
     }
 
@@ -197,17 +168,8 @@ public class PluginManagerTests : IDisposable
     }
 }
 
-public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFileFormatPluginCapability, IPluginLoggerConsumer
+public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFileFormatPluginCapability
 {
-    internal IPluginLogger? Logger { get; private set; }
-
-    public void InitializeLogger(IPluginLogger logger)
-    {
-        Logger = logger;
-        logger.Log(PluginLogLevel.Debug, "plugin debug");
-        logger.Log(PluginLogLevel.Warning, "plugin warning");
-    }
-
     public FileFormatDescriptor SupportedFormat =>
         new("test", "Test", [".test"], ["application/x-test"], true, false);
 
@@ -249,7 +211,11 @@ public sealed class ConstructorLoggingCapability : IPluginCapability
         SkyCD.SDK.Capabilities.Ui.IHostDialogService dialogs)
     {
         ArgumentNullException.ThrowIfNull(dialogs);
+        if (logger.MinimumLevel == PluginLogLevel.Warning)
+        {
+            logger.Log(PluginLogLevel.Warning, "constructor warning at the configured minimum");
+        }
+
         logger.Log(PluginLogLevel.Debug, "constructor debug");
-        logger.Log(PluginLogLevel.Warning, "constructor warning");
     }
 }
