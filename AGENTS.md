@@ -76,6 +76,8 @@ commit SHA (issue #2743); rationale and the gate are in
 - Regenerate `packages.lock.json` against `main` when moving a repository off a pinned host
   revision, because locked restores compute host `Project` entries from that checkout, and set
   `SkyCdSdkVersion` to the host's own pin; a lower value fails with `NU1605`.
+- Mirror host `main`'s `NuGet.Config` `<packageSources>` and `<packageSourceMapping>` into the
+  caller, one source per package id; an unmapped id fails with `NU1101`.
 - Run `tools/scripts/ci/check-workflow-pins.ps1` to verify; the shared release job runs it for the
   caller on `pull_request` and `merge_group`.
 
