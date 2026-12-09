@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
@@ -484,6 +486,43 @@ public partial class MainWindowViewModel
         else
         {
             await Dispatcher.UIThread.InvokeAsync(Refresh);
+        }
+    }
+
+    internal string? WritableSourceCatalogPath => IsCaptureCatalogOpen && hasRewritableFormat && !HasLockedCatalogProperties
+        ? CurrentCatalogPath : null;
+
+    private void GuardSourceRecordCatalog(CatalogDocumentRepository repository, string expectedPath)
+    {
+        if (!ReferenceEquals(catalogRepository, repository) || !IsCaptureCatalogOpen || !hasRewritableFormat || HasLockedCatalogProperties ||
+            string.IsNullOrWhiteSpace(expectedPath) || !string.Equals(CurrentCatalogPath, expectedPath, StringComparison.Ordinal))
+            throw new SourceRecordImportException();
+    }
+
+    private static string SourceRecordStableId(params string[] components) =>
+        "source-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            string.Concat(components.Select(value => $"{value.Length}:{value}"))))).ToLowerInvariant();
+
+    private static void ValidateSourceSegment(string segment)
+    {
+        if (string.IsNullOrWhiteSpace(segment) || segment is "." or ".." ||
+            segment.EndsWith('.') || segment.EndsWith(' ') ||
+            segment.Any(character => char.IsControl(character) || "<>:\"/\\|?*".Contains(character)))
+            throw new SourceRecordImportException();
+        var stem = segment.Split('.')[0].ToUpperInvariant();
+        if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
+            (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) ||
+                stem.StartsWith("LPT", StringComparison.Ordinal)) && "123456789¹²³".Contains(stem[3])))
+            throw new SourceRecordImportException();
+    }
+
+    private static void ValidateSourcePhysicalPath(string path, bool directory)
+    {
+        if (directory ? !Directory.Exists(path) : !File.Exists(path)) throw new SourceRecordImportException();
+        for (var current = path; current is not null; current = Path.GetDirectoryName(current))
+        {
+            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                throw new SourceRecordImportException();
         }
     }
 }
