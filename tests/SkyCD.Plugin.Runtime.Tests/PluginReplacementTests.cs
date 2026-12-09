@@ -170,13 +170,13 @@ public sealed class PluginReplacementTests
         LastDiscoveredAt = DateTimeOffset.UtcNow
     };
 
-    private sealed class SourceCapability(string sourceId) : IOnlineMetadataSourceCapability
+    private sealed class SourceCapability(string sourceId) : IMetadataGatherer
     {
         public string SourceId => sourceId;
         public string DisplayName => sourceId;
         public IReadOnlyList<string> KnownHosts => [];
 
-        public Task<OnlineMetadataResult> FetchAsync(OnlineMetadataRequest request,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
