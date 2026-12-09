@@ -41,7 +41,7 @@ public partial class MainWindowViewModel
         CancellationToken cancellationToken)
     {
         if (!Path.IsPathFullyQualified(destination) || catalogRepository is not { } repository ||
-            WritableSourceCatalogPath is not { } catalogPath)
+            !CanWriteLiveSources(repository))
         {
             throw new SourceRecordImportException();
         }
@@ -50,10 +50,9 @@ public partial class MainWindowViewModel
         var changed = false;
         await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
-            GuardSourceRecordCatalog(repository, catalogPath);
+            GuardLiveSourceCatalog(repository, generation);
             cancellationToken.ThrowIfCancellationRequested();
-            if (openCatalogState?.Generation != generation ||
-                repository.Get(folderId) is not { } folder || !HasLiveSourceDestination(folder))
+            if (repository.Get(folderId) is not { } folder || !HasLiveSourceDestination(folder))
             {
                 throw new SourceRecordImportException();
             }
@@ -78,7 +77,7 @@ public partial class MainWindowViewModel
         }
     }
 
-    internal async Task CreateLiveSourceFolderAsync(string catalogPath, string? parentId, string name,
+    internal async Task CreateLiveSourceFolderAsync(int generation, string? parentId, string name,
         string folderType, IReadOnlyDictionary<string, string?> settings, IReadOnlySet<string> secretProperties, string? physicalRoot,
         CancellationToken cancellationToken)
     {
@@ -117,7 +116,7 @@ public partial class MainWindowViewModel
         var id = Guid.NewGuid().ToString("N");
         await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
-            GuardSourceRecordCatalog(repository, catalogPath);
+            GuardLiveSourceCatalog(repository, generation);
             cancellationToken.ThrowIfCancellationRequested();
             if (parentId is not null && (repository.Get(parentId) is not { } parent ||
                                          !DropDestination.IsContainer(parent.Type)))
@@ -323,8 +322,7 @@ public partial class MainWindowViewModel
 
     private CatalogDocument RequireLiveSourceFolder(LiveCatalogRegistration registration)
     {
-        if (!registration.IsCurrent || WritableSourceCatalogPath is null ||
-            !ReferenceEquals(catalogRepository, registration.Repository) ||
+        if (!registration.IsCurrent || !CanWriteLiveSources(registration.Repository) ||
             registration.Repository.Get(registration.FolderId) is not { Type: CatalogDocumentType.Folder } folder ||
             IsPausedCaptureFolder(folder) ||
             !Equals(folder.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty), registration.SourceType) ||
@@ -489,14 +487,17 @@ public partial class MainWindowViewModel
         }
     }
 
-    internal string? WritableSourceCatalogPath => IsCaptureCatalogOpen && hasRewritableFormat && !HasLockedCatalogProperties
-        ? CurrentCatalogPath : null;
+    internal bool CanWriteLiveSources(CatalogDocumentRepository repository) =>
+        ReferenceEquals(catalogRepository, repository) && IsCaptureCatalogOpen &&
+        hasRewritableFormat && !HasLockedCatalogProperties;
 
-    private void GuardSourceRecordCatalog(CatalogDocumentRepository repository, string expectedPath)
+    private void GuardLiveSourceCatalog(CatalogDocumentRepository repository, int generation)
     {
-        if (!ReferenceEquals(catalogRepository, repository) || !IsCaptureCatalogOpen || !hasRewritableFormat || HasLockedCatalogProperties ||
-            string.IsNullOrWhiteSpace(expectedPath) || !string.Equals(CurrentCatalogPath, expectedPath, StringComparison.Ordinal))
+        if (!CanWriteLiveSources(repository) || openCatalogState is not { } state || state.Generation != generation ||
+            !ReferenceEquals(state.Repository, repository))
+        {
             throw new SourceRecordImportException();
+        }
     }
 
     private static string SourceRecordStableId(params string[] components) =>

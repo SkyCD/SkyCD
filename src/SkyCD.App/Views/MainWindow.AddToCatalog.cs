@@ -16,7 +16,6 @@ using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Plugin.Host.Media;
@@ -216,6 +215,7 @@ public partial class MainWindow
         var targetParent = dropDestination ?? (vm.SelectedTreeNode is { } node
             ? DropDestination.FromTreeNode(node.Key, node.Title)
             : DropDestination.LibraryRoot);
+        var generation = openCatalogState.Generation;
         var savedSelection = LoadAppOptions();
         var accounts = pluginManager.GetCapabilities<IAccountSession>();
         var liveInternetSources = pluginManager.Plugins
@@ -376,8 +376,7 @@ public partial class MainWindow
         {
             try
             {
-                var sourceCatalogPath = dialogVm.CatalogPath ?? throw new SourceRecordImportException();
-                await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(liveInternet, sourceCatalogPath,
+                await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(liveInternet, generation,
                     targetParentId, dialogVm.MediaName.Trim(), internetFolderType, dialogVm.AcceptedLiveInternetSettings,
                     physicalRoot: null, App.GetLiveSources(pluginManager), CancellationToken.None);
             }
@@ -396,12 +395,11 @@ public partial class MainWindow
             {
                 if (dialogVm.CaptureLiveSource is { } liveSource)
                 {
-                    var sourceCatalogPath = dialogVm.CatalogPath ?? throw new SourceRecordImportException();
                     var draft = dialogVm.CreateCaptureDraft();
                     var name = string.IsNullOrWhiteSpace(draft.Label)
                         ? dialogVm.CaptureSourceDisplayName
                         : draft.Label;
-                    await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(liveSource, sourceCatalogPath,
+                    await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(liveSource, generation,
                         targetParentId, name, draft.KindId, draft.Settings, draft.DestinationFolder,
                         App.GetLiveSources(pluginManager), CancellationToken.None);
                     return;

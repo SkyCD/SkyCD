@@ -48,16 +48,16 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.CreateSourceFolderAsync(source, context.CatalogPath,
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.CreateSourceFolderAsync(source, state.Generation,
             "library", "Feed", "test.feed", settings, null, sources, cancellation.Token));
-        await Assert.ThrowsAsync<SourceRecordImportException>(() => host.CreateSourceFolderAsync(source, context.CatalogPath,
+        await Assert.ThrowsAsync<SourceRecordImportException>(() => host.CreateSourceFolderAsync(source, state.Generation,
             "missing", "Feed", "test.feed", settings, null, sources, CancellationToken.None));
         await Assert.ThrowsAsync<SourceRecordImportException>(() => host.CreateSourceFolderAsync(new TestLiveSource(),
-            context.CatalogPath, "library", "Feed", "test.feed", settings, null, sources, CancellationToken.None));
+            state.Generation, "library", "Feed", "test.feed", settings, null, sources, CancellationToken.None));
         Assert.Empty(context.Catalog.GetChildrenOf("library"));
         Assert.Empty(source.Tokens);
 
-        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Feed", "test.feed", settings,
+        await host.CreateSourceFolderAsync(source, state.Generation, "library", "Feed", "test.feed", settings,
             null, sources, CancellationToken.None);
 
         var folder = Assert.Single(context.Catalog.GetChildrenOf("library"));
@@ -83,6 +83,37 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task CreatingLiveSourceFolderInUnsavedCatalogRejectsAnEarlierGeneration()
+    {
+        using var context = new TestContext();
+        using var viewModel = MainWindowViewModel.CreateNewCatalog(context.Repositories);
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestLiveSource { Type = LiveSourceType.SourceFactory };
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        var settings = new Dictionary<string, string?>();
+        var replacedGeneration = state.Generation;
+        state.AdvanceGeneration();
+
+        await Assert.ThrowsAsync<SourceRecordImportException>(() => host.CreateSourceFolderAsync(source,
+            replacedGeneration, null, "Capture", "test.feed", settings, context.MediaDirectory, sources, CancellationToken.None));
+        Assert.Empty(context.Catalog.GetAll());
+        Assert.Empty(source.Tokens);
+
+        await host.CreateSourceFolderAsync(source, state.Generation, null, "Capture", "test.feed",
+            settings, context.MediaDirectory, sources, CancellationToken.None);
+        var frame = Path.Combine(context.MediaDirectory, "frame.jpg");
+        await File.WriteAllBytesAsync(frame, [42]);
+        await host.ForPlugin("skycd.test").UpsertAsync(Assert.Single(source.Tokens),
+            new CatalogRecord("frame", "frame.jpg", CatalogRecordKind.File) { SourceFilePath = frame });
+
+        Assert.Null(viewModel.CurrentCatalogPath);
+        Assert.True(viewModel.IsDirtyDocument);
+        Assert.Equal("frame.jpg", Assert.Single(context.Catalog.GetChildrenOf(source.LastFolder!.Id)).Name);
+    }
+
+    [Fact]
     public async Task PausedCaptureFolderRejectsWritesAndResumesWithANewToken()
     {
         using var context = new TestContext();
@@ -92,7 +123,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var source = new TestLiveSource();
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
-        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Front door", "test.feed",
+        await host.CreateSourceFolderAsync(source, state.Generation, "library", "Front door", "test.feed",
             new Dictionary<string, string?>(), context.MediaDirectory, sources, CancellationToken.None);
         var folder = Assert.Single(context.Catalog.GetChildrenOf("library"));
         var first = Assert.Single(source.Tokens);
@@ -137,7 +168,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
         var destination = Directory.CreateDirectory(Path.Combine(context.MediaDirectory, "new")).FullName;
         var settings = new Dictionary<string, string?>();
-        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Capture", "test.feed",
+        await host.CreateSourceFolderAsync(source, state.Generation, "library", "Capture", "test.feed",
             settings, context.MediaDirectory, sources, CancellationToken.None);
         var folder = source.LastFolder!;
         var oldToken = Assert.Single(source.Tokens);
@@ -177,7 +208,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var source = new TestLiveSource();
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
-        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Feed", "test.feed",
+        await host.CreateSourceFolderAsync(source, state.Generation, "library", "Feed", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
         var token = Assert.Single(source.Tokens);
         var service = host.ForPlugin("skycd.test");
@@ -217,11 +248,11 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
         var settings = new Dictionary<string, string?>();
 
-        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "First", "test.feed",
+        await host.CreateSourceFolderAsync(source, state.Generation, "library", "First", "test.feed",
             settings, null, sources, CancellationToken.None);
         var first = source.LastFolder!;
         var firstToken = Assert.Single(source.Tokens);
-        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Second", "test.feed",
+        await host.CreateSourceFolderAsync(source, state.Generation, "library", "Second", "test.feed",
             settings, null, sources, CancellationToken.None);
         var second = source.LastFolder!;
         var transferPath = $"/{first.Id}/reports/asset.txt";
@@ -257,10 +288,10 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
 
-        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Default", "test.feed",
+        await host.CreateSourceFolderAsync(source, state.Generation, "library", "Default", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
         var defaultToken = Assert.Single(source.Tokens);
-        await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Opted in", "test.feed",
+        await host.CreateSourceFolderAsync(source, state.Generation, "library", "Opted in", "test.feed",
             new Dictionary<string, string?> { [CatalogServiceHost.AutomaticSyncProperty] = "True" }, null, sources,
             CancellationToken.None);
         var optedInToken = source.Tokens[1];
@@ -292,7 +323,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         try
         {
             CatalogPropertyProtection.CatalogPassword = "test-live-folder-password";
-            await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Inbox", "test.feed",
+            await host.CreateSourceFolderAsync(source, state.Generation, "library", "Inbox", "test.feed",
                 new Dictionary<string, string?>(), null, sources, CancellationToken.None);
             var folder = source.LastFolder!;
             var service = host.ForPlugin("skycd.test");
@@ -350,7 +381,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         try
         {
             CatalogPropertyProtection.CatalogPassword = "test-live-source-password";
-            await host.CreateSourceFolderAsync(source, context.CatalogPath, "library", "Feed", "test.feed",
+            await host.CreateSourceFolderAsync(source, state.Generation, "library", "Feed", "test.feed",
                 new Dictionary<string, string?> { ["live_secret"] = "source credentials" }, null, sources, CancellationToken.None);
             Assert.Equal("source credentials", source.LastFolder?.Properties["live_secret"]);
             Assert.True(CatalogPropertyProtection.IsEncrypted(context.Catalog.Get(source.LastFolder!.Id)!.Properties["live_secret"]));
@@ -442,7 +473,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
     private class TestLiveSource : ILiveSource, SkyCD.SDK.Capabilities.IHasSecretProperties
     {
-        public LiveSourceType Type => LiveSourceType.InternetSource;
+        public LiveSourceType Type { get; init; } = LiveSourceType.InternetSource;
 
         public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
             string? catalogParentId, CancellationToken cancellationToken = default) =>

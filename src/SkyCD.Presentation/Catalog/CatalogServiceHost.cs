@@ -32,7 +32,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
     public ICatalogService ForPlugin(string pluginId) => new PluginCatalogService(this, pluginId);
 
-    internal async Task CreateSourceFolderAsync(ILiveSource selectedSource, string catalogPath, string? parentId,
+    internal async Task CreateSourceFolderAsync(ILiveSource selectedSource, int generation, string? parentId,
         string name, string folderType,
         IReadOnlyDictionary<string, string?> settings, string? physicalRoot,
         IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
@@ -51,7 +51,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
         var secretProperties = new HashSet<string>((selectedSource as IHasSecretProperties)?.SecretPropertiesNames ?? [],
             StringComparer.OrdinalIgnoreCase);
-        await resolveViewModel().CreateLiveSourceFolderAsync(catalogPath, parentId, name, folderType, settings, secretProperties,
+        await resolveViewModel().CreateLiveSourceFolderAsync(generation, parentId, name, folderType, settings, secretProperties,
             physicalRoot, cancellationToken).ConfigureAwait(false);
         await SynchronizeAsync(sources).ConfigureAwait(false);
     }
@@ -143,8 +143,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             var expected = new Dictionary<string, (CatalogRecord Folder, string PluginId, ILiveSource Source)>(
                 StringComparer.Ordinal);
 
-            if (repository is not null && catalog.Path is { } path &&
-                string.Equals(path, resolveViewModel().WritableSourceCatalogPath, StringComparison.Ordinal))
+            if (repository is not null && resolveViewModel().CanWriteLiveSources(repository))
             {
                 var folders = DatabaseGate.Run(repository.Collection.Database, () =>
                     repository.GetAll()
