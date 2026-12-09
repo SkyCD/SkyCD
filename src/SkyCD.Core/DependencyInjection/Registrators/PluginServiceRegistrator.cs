@@ -63,7 +63,9 @@ public sealed class PluginServiceRegistrator
         registrator.Register<AssembliesListFactory>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.Register<AppPluginStorageApiFactory>(Reuse.Singleton);
         registrator.RegisterDelegate<DiscoveredPluginFactory>(static resolver =>
-            new DiscoveredPluginFactory(
+        {
+            var catalogStorage = resolver.Resolve<ICatalogPluginStorageFactory>(IfUnresolved.ReturnDefault);
+            return new DiscoveredPluginFactory(
                 () => resolver.Resolve<IPluginIconResolver>(IfUnresolved.ReturnDefault)
                     ?? DiscoveredPluginFactory.HeadlessIconResolver,
                 () => resolver.Resolve<IHostDialogService>(IfUnresolved.ReturnDefault)
@@ -80,7 +82,9 @@ public sealed class PluginServiceRegistrator
                 resolveTranslations: namespaceName => resolver
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
                 loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
-                resolveSourceRecordImporter: () => resolver.Resolve<ISourceRecordImporter>()),
+                resolveSourceRecordImporter: () => resolver.Resolve<ISourceRecordImporter>(),
+                resolveCatalogStorage: catalogStorage is null ? null : catalogStorage.ForPlugin);
+        },
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

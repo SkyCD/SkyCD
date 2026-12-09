@@ -50,11 +50,11 @@ public sealed class DiscoveredPluginFactory
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
-        GetCapabilityConstructor(capabilityType, parameterType => ConstructorServices.Any(service =>
-            service.Contract.FullName == parameterType.FullName &&
-            service.Contract.Assembly.GetName().Name == parameterType.Assembly.GetName().Name)) is not null;
+        GetCapabilityConstructor(capabilityType, parameter => ConstructorServices.Any(service =>
+            service.Contract.FullName == parameter.ParameterType.FullName &&
+            service.Contract.Assembly.GetName().Name == parameter.ParameterType.Assembly.GetName().Name)) is not null;
 
-    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<Type, bool> supportsService)
+    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<ParameterInfo, bool> supportsService)
     {
         var constructors = capabilityType.GetConstructors();
         // Gatherers may also expose constructors that accept parser options or test fixtures.
@@ -67,7 +67,7 @@ public sealed class DiscoveredPluginFactory
         return constructors is [var constructor] && Supported(constructor) ? constructor : null;
 
         bool Supported(ConstructorInfo constructor) =>
-            constructor.GetParameters().All(parameter => supportsService(parameter.ParameterType));
+            constructor.GetParameters().All(supportsService);
     }
 
     private sealed record PluginIdentity(string Id, string? AssemblyName);
@@ -93,6 +93,7 @@ public sealed class DiscoveredPluginFactory
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IOAuthService>? resolveOAuthService;
     private readonly Func<string, IPluginDataStorage>? resolveDataStorage;
+    private readonly Func<string, IPluginDataStorage>? resolveCatalogStorage;
     private readonly PluginTranslationResolver? resolveTranslations;
     private readonly Func<ISourceRecordImporter>? resolveSourceRecordImporter;
 
@@ -111,12 +112,14 @@ public sealed class DiscoveredPluginFactory
         Func<string, IPluginDataStorage>? resolveDataStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
         ILoggerFactory? loggerFactory = null,
-        Func<ISourceRecordImporter>? resolveSourceRecordImporter = null)
+        Func<ISourceRecordImporter>? resolveSourceRecordImporter = null,
+        Func<string, IPluginDataStorage>? resolveCatalogStorage = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
         this.resolveOAuthService = resolveOAuthService;
         this.resolveDataStorage = resolveDataStorage;
+        this.resolveCatalogStorage = resolveCatalogStorage;
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         this.resolveSourceRecordImporter = resolveSourceRecordImporter;
@@ -262,6 +265,7 @@ public sealed class DiscoveredPluginFactory
                 services.Add(service.Contract, resolve);
             }
         }
+        var catalogStorage = BindPluginService(resolveCatalogStorage, identity.Id);
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
@@ -269,9 +273,9 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
-                    var constructor = GetCapabilityConstructor(type, services.ContainsKey);
+                    var constructor = GetCapabilityConstructor(type, parameter => Resolve(parameter) is not null);
                     return constructor?.Invoke(constructor.GetParameters()
-                        .Select(parameter => services[parameter.ParameterType]()).ToArray()) as IPluginCapability;
+                        .Select(parameter => Resolve(parameter)!()).ToArray()) as IPluginCapability;
                 }
                 catch
                 {
@@ -283,6 +287,17 @@ public sealed class DiscoveredPluginFactory
             .Where(static capability => IsInspectable(capability))
             .DistinctBy(static capability => capability.GetType())
             .ToList();
+
+        Func<object>? Resolve(ParameterInfo parameter)
+        {
+            if (parameter.ParameterType == typeof(IPluginDataStorage) &&
+                parameter.IsDefined(typeof(CatalogStorageAttribute)))
+            {
+                return catalogStorage;
+            }
+
+            return services.GetValueOrDefault(parameter.ParameterType);
+        }
     }
 
     private sealed class HeadlessTranslations : ITranslationProvider

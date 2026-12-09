@@ -126,6 +126,46 @@ public sealed class AppPluginStorageApiTests
     }
 
     [Fact]
+    public void DiscoveryInjectsBothStorageScopesForTheSamePlugin()
+    {
+        using var workspace = new TestWorkspace();
+        using var databaseManager = new DatabaseManager();
+        databaseManager.Connect("default", workspace.Root);
+        var assembly = typeof(ScopedStorageCapability).Assembly;
+        var pluginId = assembly.GetName().Name!;
+        var appStorage = new AppPluginStorageApiFactory(databaseManager).ForPlugin(pluginId);
+        var catalogStorage = new PluginStorageApiFactory(new OpenCatalogState()).ForPlugin(pluginId);
+        var factory = new DiscoveredPluginFactory(
+            resolveDataStorage: id =>
+            {
+                Assert.Equal(pluginId, id);
+                return appStorage;
+            },
+            resolveCatalogStorage: id =>
+            {
+                Assert.Equal(pluginId, id);
+                return catalogStorage;
+            });
+
+        var capability = Assert.Single(factory.BuildFromAssembly(assembly).Capabilities
+            .OfType<ScopedStorageCapability>());
+
+        Assert.Same(appStorage, capability.Application);
+        Assert.Same(catalogStorage, capability.Catalog);
+
+        var headlessFactory = new DiscoveredPluginFactory(resolveDataStorage: _ => appStorage);
+        Assert.Empty(headlessFactory.BuildFromAssembly(assembly).Capabilities.OfType<ScopedStorageCapability>());
+    }
+
+    private sealed class ScopedStorageCapability(IPluginDataStorage application,
+        [CatalogStorage] IPluginDataStorage catalog) : IPluginCapability
+    {
+        public IPluginDataStorage Application { get; } = application;
+
+        public IPluginDataStorage Catalog { get; } = catalog;
+    }
+
+    [Fact]
     public void AppStorageDoesNotRequireCatalogWhileCatalogStorageDoes()
     {
         using var workspace = new TestWorkspace();

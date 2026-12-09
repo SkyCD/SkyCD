@@ -762,7 +762,7 @@
       "SkyCD.SDK": {
         "type": "Transitive",
         "resolved": "3.0.0-alpha.47",
-        "contentHash": "G06VkLqkEhOl6wmlJr7SPPChQ6qbm0OCIhvFfkePvcpZHhpgbKYcCXpxV9RZivzyf4/qEWfBkIaKQTAVl9U08g=="
+        "contentHash": "mpu7z91IEYpblrAHQGdDWfpttHO008MuMdYOaZ0ZwBnH2rxvQ6dSF3KdJDwPpXym6LwFvMBiw2061yYJKb6sUw=="
       },
       "SmartFormat": {
         "type": "Transitive",

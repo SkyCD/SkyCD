@@ -14,7 +14,7 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogService`, `IPluginDataStorage` / `IPluginStorageConsumer`, `IOAuthService`);
+  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogService`, `IPluginDataStorage`, `IOAuthService`);
   plugin translations use `ILocalizationPluginCapability`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
@@ -191,7 +191,7 @@ The host gives plugins database-neutral document storage through `IPluginDataSto
 `IPluginCollection` and `PluginDocumentRecord` and namespace persistent collections by the plugin id, so a plugin
 reuses its own data across releases and never collides with another plugin.
 
-- **Catalog scope** — `IPluginDataStorage` received through `IPluginStorageConsumer.InitializeStorage`.
+- **Catalog scope** — mark the `IPluginDataStorage` constructor parameter with `[CatalogStorage]`.
   Collections live in the currently open catalog database. The API throws when no catalog is open, and the data
   travels with the catalog file, so it belongs with backup/export semantics and is removed when the catalog is.
   Use it for records that describe entries of a specific catalog (loans, per-catalog notes).
@@ -206,7 +206,7 @@ collection in the assigned database, and disposing the handle deletes it.
 
 When migrating from `IPluginAppStorageConsumer.InitializeAppStorage`, keep the plugin ID, collection names
 and document format. The same collections are opened in place. FTP and AI Description still import their
-older JSON settings when needed. A capability can also use the catalog consumer hook for catalog-specific data.
+older JSON settings when needed. A capability can request both scopes in the same constructor.
 
 ## Embedded Options configuration (SDK 2.0 migration, #828)
 
