@@ -46,9 +46,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.49, 3.0.0-alpha.49]",
-        "resolved": "3.0.0-alpha.49",
-        "contentHash": "q2pCuoMcIcOwRmno7szio/62VeOQZYCZSrAq1O+fUSCvf9l3hJdZYL2oryjhdc4DflUL9zeaJ0kuWsdwPUr67g=="
+        "requested": "[3.0.0-alpha.50, 3.0.0-alpha.50]",
+        "resolved": "3.0.0-alpha.50",
+        "contentHash": "HSkRCZhQWyHniX3AsRv+N81vFgcCiNewxwrqLf6mGXh/Ch8VYHLpDm4wj8LFk3cjU+nV38d+TETQfBFpGcdu0w=="
       },
       "SkyCD.Text.Encodings": {
         "type": "Direct",
@@ -1052,7 +1052,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.49, 3.0.0-alpha.49]"
+          "SkyCD.SDK": "[3.0.0-alpha.50, 3.0.0-alpha.50]"
         }
       },
       "skycd.plugin.runtime": {
@@ -1072,7 +1072,7 @@
           "SkyCD.Logging": "[1.0.0, )",
           "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.49, 3.0.0-alpha.49]",
+          "SkyCD.SDK": "[3.0.0-alpha.50, 3.0.0-alpha.50]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )",
           "Zio": "[0.25.0, )"
         }
@@ -1090,7 +1090,7 @@
           "SkyCD.Formatting": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.49, 3.0.0-alpha.49]",
+          "SkyCD.SDK": "[3.0.0-alpha.50, 3.0.0-alpha.50]",
           "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )"
         }
@@ -1105,7 +1105,7 @@
           "IconPacks.Avalonia.Lucide": "[2.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
           "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.49, 3.0.0-alpha.49]",
+          "SkyCD.SDK": "[3.0.0-alpha.50, 3.0.0-alpha.50]",
           "SmartFormat": "[3.6.2, )",
           "YamlDotNet": "[18.1.0, )"
         }
