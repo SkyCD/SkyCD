@@ -202,8 +202,7 @@ public class AddToListCaptureSourceTests
         Assert.True(vm.DialogAccepted);
 
         vm.Dispose();
-        await vm.AddCaptureSourceAsync();
-        Assert.Equal("http://example.com/stream.mjpg", provider.LastDraft!.Location);
+        Assert.Equal("http://example.com/stream.mjpg", vm.CreateCaptureDraft().Location);
     }
 
     [Fact]
@@ -217,7 +216,6 @@ public class AddToListCaptureSourceTests
         await vm.ConfirmCommand.ExecuteAsync(null);
         Assert.False(vm.DialogAccepted);
         Assert.Equal("Invalid test draft", vm.CaptureMessage);
-        await Assert.ThrowsAsync<OperationCanceledException>(() => vm.AddCaptureSourceAsync());
         Assert.Null(provider.LastDraft);
     }
 
@@ -240,11 +238,11 @@ public class AddToListCaptureSourceTests
         Assert.False(vm.ShowCaptureFilePicker);
         Assert.Null(await vm.CapturePreviewAsync());
         vm.Dispose();
-        await vm.AddCaptureSourceAsync();
-        Assert.Equal("account-1", provider.LastDraft!.Settings["account_id"]);
-        Assert.Equal(provider.ProviderId, provider.LastDraft.Location);
-        Assert.Equal(label, provider.LastDraft.Label);
-        Assert.Equal(Destination, provider.LastDraft.DestinationFolder);
+        var draft = vm.CreateCaptureDraft();
+        Assert.Equal("account-1", draft.Settings["account_id"]);
+        Assert.Equal(provider.ProviderId, draft.Location);
+        Assert.Equal(label, draft.Label);
+        Assert.Equal(Destination, draft.DestinationFolder);
     }
 
     private static string Destination => Path.GetFullPath(Path.Combine(Path.GetTempPath(), "skycd-captures"));
@@ -414,35 +412,6 @@ public class AddToListCaptureSourceTests
         vm.CaptureLabel = "Front door";
         vm.SelectCaptureDestination(Destination, "Back door");
         Assert.Equal("Front door", vm.CaptureLabel);
-    }
-
-    [Fact]
-    public async Task AddCaptureSourceAsync_DelegatesTheDraftToTheProvider()
-    {
-        var provider = new FakeCaptureProvider();
-        using var vm = CreateUrlViewModel(provider);
-        vm.CaptureLabel = "Front door";
-
-        var configuration = await vm.AddCaptureSourceAsync();
-
-        Assert.Equal("source-1", configuration.SourceId);
-        Assert.NotNull(provider.LastDraft);
-        Assert.Equal("Front door", provider.LastDraft!.Label);
-        Assert.Equal(Destination, provider.LastDraft.DestinationFolder);
-    }
-
-    [Fact]
-    public async Task LegacyProvider_ConfirmAndAddAfterClosePreserveLocation()
-    {
-        var provider = new FakeCaptureProvider();
-        using var vm = CreateUrlViewModel(provider);
-        await vm.ConfirmCommand.ExecuteAsync(null);
-        Assert.True(vm.DialogAccepted);
-        Assert.True(vm.ShowLegacyCaptureFields);
-        vm.Dispose();
-        await vm.AddCaptureSourceAsync();
-        Assert.Equal("http://example.com/stream.mjpg", provider.LastDraft!.Location);
-        Assert.Empty(provider.LastDraft.Settings);
     }
 
     [Fact]

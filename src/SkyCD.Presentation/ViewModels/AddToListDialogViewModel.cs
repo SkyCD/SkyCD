@@ -1238,22 +1238,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Persists the configured source through the selected plugin, which owns its capture loop.</summary>
-    public async Task<SourceConfiguration> AddCaptureSourceAsync(CancellationToken cancellationToken = default)
-    {
-        if (GetCaptureValidationFailures().FirstOrDefault().Message is { } message)
-        {
-            throw new InvalidOperationException(message);
-        }
-
-        if (!await PrepareCaptureSetupAsync(cancellationToken))
-            throw new OperationCanceledException(cancellationToken);
-        var draft = CreateCaptureDraft();
-        return SelectedCaptureProvider is ICaptureCatalogPlacement placement
-            ? await placement.AddSourceAsync(draft, TargetParentId, cancellationToken)
-            : await SelectedCaptureProvider!.AddSourceAsync(draft, cancellationToken);
-    }
-
     partial void OnSourceModeChanged(AddToListSourceMode value)
     {
         if (value == AddToListSourceMode.CaptureSource)

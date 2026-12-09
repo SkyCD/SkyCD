@@ -227,7 +227,7 @@ public partial class MainWindow
             .ToArray();
         var liveCaptureSources = pluginManager.Plugins
             .SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()
-                .Where(source => source.Type == LiveSourceType.SourceFactory && source is not ISourceFactoryPluginCapability)
+                .Where(source => source.Type == LiveSourceType.SourceFactory)
                 .SelectMany(source => source.SupportedFolderTypes.Select(folderType =>
                     new AddToListCaptureSource(plugin.Id, source.SupportedFolderTypes.Count == 1 ? plugin.Name : folderType,
                         LiveSource: source, FolderType: folderType))))
@@ -235,7 +235,6 @@ public partial class MainWindow
         var dialogVm = new AddToListDialogViewModel(
             mediaDriveProvider,
             accountSessions: accounts,
-            captureProviders: pluginManager.GetCapabilities<ISourceFactoryPluginCapability>(),
             deferDriveEnumeration: true,
             initialDrives: initialDrives,
             liveInternetSources: liveInternetSources,
@@ -390,30 +389,20 @@ public partial class MainWindow
 
         if (dialogVm.SourceMode == AddToListSourceMode.CaptureSource)
         {
-            var catalogPath = vm.CurrentCatalogPath;
+            if (dialogVm.CaptureLiveSource is not { } liveSource)
+            {
+                return;
+            }
+
             try
             {
-                if (dialogVm.CaptureLiveSource is { } liveSource)
-                {
-                    var draft = dialogVm.CreateCaptureDraft();
-                    var name = string.IsNullOrWhiteSpace(draft.Label)
-                        ? dialogVm.CaptureSourceDisplayName
-                        : draft.Label;
-                    await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(liveSource, generation,
-                        targetParentId, name, draft.KindId, draft.Settings, draft.DestinationFolder,
-                        App.GetLiveSources(pluginManager), CancellationToken.None);
-                    return;
-                }
-
-                var source = await dialogVm.AddCaptureSourceAsync();
-                var captureParentId = (dialogVm.HasCaptureSetup ||
-                    dialogVm.SelectedCaptureProvider is SkyCD.UI.Capture.ICaptureCatalogPlacement)
-                    && dialogVm.CanTargetSelectedFolder ? dialogVm.TargetParentId
-                    : null;
-                if (!dialogVm.HasCaptureSetup && vm.CurrentCatalogPath == catalogPath && !string.IsNullOrWhiteSpace(source.CatalogFolder))
-                {
-                    await vm.EnsureCaptureFolderAsync(source.CatalogFolder, captureParentId, source.SourceId);
-                }
+                var draft = dialogVm.CreateCaptureDraft();
+                var name = string.IsNullOrWhiteSpace(draft.Label)
+                    ? dialogVm.CaptureSourceDisplayName
+                    : draft.Label;
+                await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(liveSource, generation,
+                    targetParentId, name, draft.KindId, draft.Settings, draft.DestinationFolder,
+                    App.GetLiveSources(pluginManager), CancellationToken.None);
             }
             catch (Exception ex)
             {
