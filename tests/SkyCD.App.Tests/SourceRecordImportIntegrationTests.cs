@@ -106,8 +106,9 @@ public sealed class SourceRecordImportIntegrationTests : IDisposable
     {
         public LiveSourceType Type => LiveSourceType.InternetSource;
 
-        public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(LiveSourceCreateContext context,
-            CancellationToken cancellationToken = default) => Task.FromResult<PluginConfigurationPage?>(null);
+        public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
+            string? catalogParentId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<PluginConfigurationPage?>(null);
 
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
 
