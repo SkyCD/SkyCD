@@ -26,7 +26,7 @@ public sealed class AddToListLiveInternetSourceTests
 
         vm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.Internet));
         Assert.Same(option, vm.SelectedInternetSource);
-        Assert.True(vm.IsLiveInternetSource);
+        Assert.True(vm.IsSourceInternet);
         Assert.Equal(("test.feed", "/test/catalog.skycd", "parent"), source.Request);
         Assert.Same(source.Content, vm.LiveInternetSetupContent);
 

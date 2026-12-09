@@ -301,10 +301,8 @@ public partial class MainWindow
         }
 
         var options = LoadAppOptions();
-        options.AddToListPage = dialogVm.IsInternetSourceSection
-            ? nameof(AddToListSourceMode.Internet)
-            : dialogVm.SourceMode.ToString();
-        if (dialogVm.IsInternetSourceSection)
+        options.AddToListPage = dialogVm.SourceMode.ToString();
+        if (dialogVm.IsSourceInternet)
         {
             options.AddToListInternetProtocol = dialogVm.SelectedInternetSource?.FolderType;
         }
@@ -323,13 +321,13 @@ public partial class MainWindow
             return;
         }
 
-        if (dialogVm.IsLiveInternetSource &&
-            dialogVm.SelectedInternetSource is { LiveSource: { } liveInternet, FolderType: { } internetFolderType })
+        if (dialogVm.IsSourceInternet &&
+            dialogVm.SelectedInternetSource is { } internet)
         {
             try
             {
-                await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(liveInternet, generation,
-                    targetParentId, dialogVm.MediaName.Trim(), internetFolderType, dialogVm.AcceptedLiveInternetSettings,
+                await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(internet.LiveSource, generation,
+                    targetParentId, dialogVm.MediaName.Trim(), internet.FolderType, dialogVm.AcceptedLiveInternetSettings,
                     physicalRoot: null, App.GetLiveSources(pluginManager), CancellationToken.None);
             }
             catch (Exception exception)

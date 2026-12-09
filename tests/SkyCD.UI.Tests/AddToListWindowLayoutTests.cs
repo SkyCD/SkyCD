@@ -48,7 +48,6 @@ public sealed class AddToListWindowLayoutTests
         AddToListSourceMode.Folder,
         AddToListSourceMode.Internet,
         AddToListSourceMode.TitleOnly,
-        AddToListSourceMode.FromAccount,
         AddToListSourceMode.CaptureSource,
     ];
 
@@ -101,7 +100,6 @@ public sealed class AddToListWindowLayoutTests
     [InlineData(AddToListSourceMode.Folder)]
     [InlineData(AddToListSourceMode.Internet)]
     [InlineData(AddToListSourceMode.TitleOnly)]
-    [InlineData(AddToListSourceMode.FromAccount)]
     [InlineData(AddToListSourceMode.CaptureSource)]
     public void StandardSourceFormFitsWithoutScrolling(AddToListSourceMode mode)
     {
@@ -122,8 +120,6 @@ public sealed class AddToListWindowLayoutTests
     [InlineData(AddToListSourceMode.Internet, "lt")]
     [InlineData(AddToListSourceMode.TitleOnly, "en")]
     [InlineData(AddToListSourceMode.TitleOnly, "lt")]
-    [InlineData(AddToListSourceMode.FromAccount, "en")]
-    [InlineData(AddToListSourceMode.FromAccount, "lt")]
     [InlineData(AddToListSourceMode.CaptureSource, "en")]
     [InlineData(AddToListSourceMode.CaptureSource, "lt")]
     public void SourceForm_EndsFlushWithActionsUnlessTheScrollBarNeedsItsGutter(
@@ -508,7 +504,6 @@ public sealed class AddToListWindowLayoutTests
     [InlineData(AddToListSourceMode.Folder)]
     [InlineData(AddToListSourceMode.Internet)]
     [InlineData(AddToListSourceMode.TitleOnly)]
-    [InlineData(AddToListSourceMode.FromAccount)]
     public void NameBlock_LeavesGapAboveSourceFields(AddToListSourceMode mode)
     {
         // Issue #1189: the name/Location block used to end exactly where the source panel begins.
@@ -521,31 +516,6 @@ public sealed class AddToListWindowLayoutTests
 
         Assert.True(sourceBounds.Top - nameBounds.Bottom >= 3,
             $"{mode}: source fields touch the name block (gap {sourceBounds.Top - nameBounds.Bottom}).");
-    }
-
-    [AvaloniaFact]
-    public void AccountSourceWithoutConnectedAccounts_KeepsMediaNameEditableAcrossSourceChanges()
-    {
-        using var fixture = ShowWindow(AddToListSourceMode.Folder);
-        var mediaName = fixture.Window.FindControl<TextBox>("MediaNameTextBox")!;
-        mediaName.Text = "Original name";
-
-        fixture.ViewModel.SelectSourceCommand.Execute("FromAccount");
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.True(fixture.ViewModel.ShowAccountEmptyState);
-        Assert.True(mediaName.IsEffectivelyVisible);
-        Assert.Equal("Original name", mediaName.Text);
-
-        mediaName.Text = "Edited name";
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal("Edited name", fixture.ViewModel.MediaName);
-        fixture.ViewModel.SelectSourceCommand.Execute("Folder");
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.True(mediaName.IsEffectivelyVisible);
-        Assert.Equal("Edited name", mediaName.Text);
     }
 
     [AvaloniaFact]
@@ -579,7 +549,6 @@ public sealed class AddToListWindowLayoutTests
     [InlineData(AddToListSourceMode.Folder)]
     [InlineData(AddToListSourceMode.Internet)]
     [InlineData(AddToListSourceMode.TitleOnly)]
-    [InlineData(AddToListSourceMode.FromAccount)]
     [InlineData(AddToListSourceMode.CaptureSource)]
     public void SourceContent_StaysBetweenTheLocationPickerAndTheActionBar(AddToListSourceMode mode)
     {
@@ -683,6 +652,23 @@ public sealed class AddToListWindowLayoutTests
         Assert.True(source.Content.IsEffectivelyVisible);
         var actions = fixture.Window.FindControl<StackPanel>("DialogActions")!;
         Assert.True(BoundsRelativeTo(source.Content, fixture.Root).Bottom <= BoundsRelativeTo(actions, fixture.Root).Top);
+    }
+
+    [AvaloniaFact]
+    public void SwitchingToALiveInternetSourceKeepsTheNameEditable()
+    {
+        using var fixture = ShowWindow(AddToListSourceMode.Folder);
+        var name = fixture.Window.FindControl<TextBox>("MediaNameTextBox")!;
+        name.Text = "Original name";
+
+        fixture.ViewModel.SelectSourceCommand.Execute(nameof(AddToListSourceMode.Internet));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(name.IsEffectivelyVisible);
+        Assert.Equal("Original name", name.Text);
+        name.Text = "Edited name";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Edited name", fixture.ViewModel.MediaName);
     }
 
     [AvaloniaFact]

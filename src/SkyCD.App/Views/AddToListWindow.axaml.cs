@@ -8,7 +8,6 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using SkyCD.App.Connectivity;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 
@@ -77,7 +76,6 @@ public partial class AddToListWindow : Window
         if (sender is AddToListWindow window && window.DataContext is AddToListDialogViewModel vm)
         {
             subscribedViewModel = vm;
-            RefreshAccountNetworkState();
             vm.PropertyChanged += OnViewModelPropertyChanged;
         }
         else
@@ -88,8 +86,6 @@ public partial class AddToListWindow : Window
 
     private async void OnOpened(object? sender, EventArgs e)
     {
-        NetworkAvailability.Current.ChangedState += OnNetworkAvailabilityChanged;
-        RefreshAccountNetworkState();
         refreshTimer.Start();
         if (subscribedViewModel is { IsLoadingDrives: true } vm)
         {
@@ -99,7 +95,6 @@ public partial class AddToListWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
-        NetworkAvailability.Current.ChangedState -= OnNetworkAvailabilityChanged;
         refreshTimer.Stop();
         if (subscribedViewModel is not null)
         {
@@ -108,12 +103,6 @@ public partial class AddToListWindow : Window
             subscribedViewModel = null;
         }
     }
-
-    private void OnNetworkAvailabilityChanged(object? sender, EventArgs e) =>
-        Dispatcher.UIThread.Post(RefreshAccountNetworkState);
-
-    private void RefreshAccountNetworkState() =>
-        subscribedViewModel?.SetAccountNetworkOnline(NetworkAvailability.Current.IsOnline);
 
     private async void OnRefreshTimerTick(object? sender, EventArgs e)
     {

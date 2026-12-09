@@ -18,8 +18,6 @@ public partial class AddToListDialogViewModel
     private Task<bool>? liveInternetSetupTask;
     private PluginConfigurationPage? liveInternetSetupPage;
 
-    public bool IsLiveInternetSource => SourceMode == AddToListSourceMode.LiveInternet;
-
     [ObservableProperty] private object? liveInternetSetupContent;
     [ObservableProperty] private string? liveInternetSetupMessage;
 
@@ -32,8 +30,8 @@ public partial class AddToListDialogViewModel
         AcceptedLiveInternetSettings = ReadOnlyDictionary<string, string?>.Empty;
         LiveInternetSetupMessage = null;
 
-        if (isDisposed || !IsLiveInternetSource ||
-            selectedLiveInternetSource is not { LiveSource: not null, FolderType: not null } selection)
+        if (isDisposed || !IsSourceInternet ||
+            selectedLiveInternetSource is not { } selection)
         {
             return;
         }
@@ -51,7 +49,7 @@ public partial class AddToListDialogViewModel
                 ? TargetParentId : null;
             page = await CatalogPropertyProtection.RunForPluginPropertiesAsync(
                 selection.LiveSource as IHasSecretProperties,
-                () => selection.LiveSource!.GetFormFieldsForCreateAsync(selection.FolderType!, CatalogPath, parentId, token));
+                () => selection.LiveSource.GetFormFieldsForCreateAsync(selection.FolderType, CatalogPath, parentId, token));
             token.ThrowIfCancellationRequested();
             if (page is null)
             {

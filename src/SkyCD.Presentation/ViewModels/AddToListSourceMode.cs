@@ -6,7 +6,5 @@ public enum AddToListSourceMode
     Folder = 1,
     Internet = 2,
     TitleOnly = 3,
-    FromAccount = 4,
-    CaptureSource = 5,
-    LiveInternet = 6
+    CaptureSource = 5
 }
