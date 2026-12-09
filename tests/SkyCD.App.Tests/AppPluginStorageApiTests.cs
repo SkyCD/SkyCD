@@ -9,6 +9,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.App.Tests;
 
@@ -120,7 +121,7 @@ public sealed class AppPluginStorageApiTests
         Assert.Equal("SHA256:abc", capability.Hosts.Get("example.com:22")?.Fields["fingerprint"]);
     }
 
-    private sealed class SettingsCapability(IPluginDataStorage storage) : IPluginCapability
+    private sealed class SettingsCapability(IPluginDocumentService storage) : IPluginCapability
     {
         public IPluginCollection Hosts { get; } = storage.OpenCollection("trusted-hosts");
     }
@@ -152,17 +153,24 @@ public sealed class AppPluginStorageApiTests
 
         Assert.Same(appStorage, capability.Application);
         Assert.Same(catalogStorage, capability.Catalog);
+        Assert.Same(appStorage, capability.LegacyApplication);
+        Assert.Same(catalogStorage, capability.LegacyCatalog);
 
         var headlessFactory = new DiscoveredPluginFactory(resolveDataStorage: _ => appStorage);
         Assert.Empty(headlessFactory.BuildFromAssembly(assembly).Capabilities.OfType<ScopedStorageCapability>());
     }
 
-    private sealed class ScopedStorageCapability(IPluginDataStorage application,
-        [CatalogStorage] IPluginDataStorage catalog) : IPluginCapability
+    private sealed class ScopedStorageCapability(IPluginDocumentService application,
+        [CatalogStorage] IPluginDocumentService catalog, IPluginDataStorage legacyApplication,
+        [CatalogStorage] IPluginDataStorage legacyCatalog) : IPluginCapability
     {
-        public IPluginDataStorage Application { get; } = application;
+        public IPluginDocumentService Application { get; } = application;
 
-        public IPluginDataStorage Catalog { get; } = catalog;
+        public IPluginDocumentService Catalog { get; } = catalog;
+
+        public IPluginDataStorage LegacyApplication { get; } = legacyApplication;
+
+        public IPluginDataStorage LegacyCatalog { get; } = legacyCatalog;
     }
 
     [Fact]

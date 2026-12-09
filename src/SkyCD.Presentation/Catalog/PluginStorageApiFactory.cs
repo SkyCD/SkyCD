@@ -1,5 +1,6 @@
 using SkyCD.Core.Storage;
 using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -10,7 +11,7 @@ namespace SkyCD.Presentation.Catalog;
 public sealed class PluginStorageApiFactory(OpenCatalogState state) : ICatalogPluginStorageFactory
 {
     /// <summary>Creates the storage API for one plugin identity.</summary>
-    public IPluginDataStorage ForPlugin(string pluginId)
+    public IPluginDocumentService ForPlugin(string pluginId)
     {
         System.ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         return new PluginStorageApi(state, pluginId);

@@ -1,8 +1,9 @@
 using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Core.Storage;
 
 public interface ICatalogPluginStorageFactory
 {
-    IPluginDataStorage ForPlugin(string pluginId);
+    IPluginDocumentService ForPlugin(string pluginId);
 }

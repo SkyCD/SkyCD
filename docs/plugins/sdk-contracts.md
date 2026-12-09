@@ -14,7 +14,7 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogService`, `IPluginDataStorage`, `IOAuthService`);
+  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogService`, `IPluginDocumentService`, `IOAuthService`);
   plugin translations use `ILocalizationPluginCapability`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
@@ -187,15 +187,15 @@ stays installed. Removing the replacement makes the old plugin visible and avail
 
 ## Plugin storage scopes (SDK 3.0, #2442)
 
-The host gives plugins database-neutral document storage through `IPluginDataStorage`. Both scopes use
+The host gives plugins database-neutral document storage through `IPluginDocumentService`. Both scopes use
 `IPluginCollection` and `PluginDocumentRecord` and namespace persistent collections by the plugin id, so a plugin
 reuses its own data across releases and never collides with another plugin.
 
-- **Catalog scope** — mark the `IPluginDataStorage` constructor parameter with `[CatalogStorage]`.
+- **Catalog scope** — mark the `IPluginDocumentService` constructor parameter with `[CatalogStorage]`.
   Collections live in the currently open catalog database. The API throws when no catalog is open, and the data
   travels with the catalog file, so it belongs with backup/export semantics and is removed when the catalog is.
   Use it for records that describe entries of a specific catalog (loans, per-catalog notes).
-- **Application scope** — accept `IPluginDataStorage` in a public capability constructor.
+- **Application scope** — accept `IPluginDocumentService` in a public capability constructor.
   The desktop and CLI hosts supply it during discovery, using the plugin ID from assembly metadata
   and the host's persistent application database. The capability can open collections during construction.
   They survive restarts and are available with or without an open catalog. Use them for installation-wide
@@ -335,7 +335,7 @@ verifies the ICO and its sizes.
 ## Runtime Discovery
 - Runtime scans assemblies for concrete capability classes with exactly one public constructor.
   It can be parameterless or accept services by their SDK contract types. Supported services include
-  `IHostDialogService`, `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, `IOAuthService`, and `IPluginDataStorage`.
+  `IHostDialogService`, `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, `IOAuthService`, and `IPluginDocumentService`.
   Keep helper constructors non-public. In headless hosts, the dialog service declines to open windows
   and returns Cancel for confirmation requests.
 - For custom modal content, use the close callback passed to the `createContent` argument of `ShowAsync`.

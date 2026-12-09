@@ -2,6 +2,7 @@ using System;
 using SkyCD.Core.Storage;
 using SkyCD.SDK.Capabilities.Storage;
 using CblDatabase = Couchbase.Lite.Database;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -10,7 +11,7 @@ namespace SkyCD.Presentation.Catalog;
 /// plugin so distinct plugins never collide, and the data lives in the open catalog database next to the core
 /// collections. Unavailable when no catalog is open; use the application-scoped API for catalog-independent data.
 /// </summary>
-public sealed class PluginStorageApi(OpenCatalogState state, string pluginId) : IPluginDataStorage
+public sealed class PluginStorageApi(OpenCatalogState state, string pluginId) : IPluginDocumentService
 {
     /// <inheritdoc />
     public IPluginCollection OpenCollection(string name)

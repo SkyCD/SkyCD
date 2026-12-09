@@ -29,7 +29,7 @@ The dialog panel collects, top to bottom:
 - an optional source label.
 
 Multiple sources can be configured at once. The plugin owns their configuration: `AddSourceAsync` persists
-each source through `IPluginDataStorage` in the open catalog, and the host keeps no motion-detector state.
+each source through `IPluginDocumentService` in the open catalog, and the host keeps no motion-detector state.
 
 Captured frames are written by the plugin into the physical destination folder and reported to the host
 through `ISourceFactoryHostApi.ImportSourceFilesAsync`. The host creates the catalog entries under
