@@ -15,8 +15,6 @@ using SkyCD.Documents.Enum;
 using SkyCD.Icons;
 using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.Plugin.InternetSource.Magix;
-using SkyCD.Plugin.InternetSource.Magix.Sources;
 using SkyCD.SDK.Services;
 using Xunit;
 
@@ -248,12 +246,12 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void DesktopResolverSharesTheEmbeddedIconAcrossTypesInTheSameAssembly()
+    public void DesktopResolverCachesTheEmbeddedPluginIcon()
     {
         IPluginIconResolver resolver = IconArtworkResolver.Shared;
-        var image = Assert.IsType<Bitmap>(new MagixAccountSession(resolver, new SkyCD.App.Connectivity.NetworkAvailability(true)).Icon);
-        Assert.Same(image, resolver.ResolvePluginIcon<MagixSnapshotStore>());
-        Assert.Throws<PluginIconResolutionException>(() => resolver.ResolvePluginIcon<MagixPluginDiscoveryTests>());
+        var image = Assert.IsType<Bitmap>(resolver.ResolvePluginIcon<SkyCD.Plugin.InternetSource.WebDav.WebDavInternetSource>());
+        Assert.Same(image, resolver.ResolvePluginIcon<SkyCD.Plugin.InternetSource.WebDav.WebDavInternetSource>());
+        Assert.Throws<PluginIconResolutionException>(() => resolver.ResolvePluginIcon<IconResolutionIntegrationTests>());
     }
 
     [Fact]

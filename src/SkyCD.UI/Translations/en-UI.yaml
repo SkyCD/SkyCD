@@ -139,6 +139,11 @@ window:
     project_link_label: "Project page"
     author_link_label: "Author page"
     catalog_page: "Installed & Marketplace"
+  missing_data:
+    provider_match:
+      instructions: "Choose a match or enter a provider ID. Leave the ID blank to skip that provider."
+      hint: "Choose a match from {0}"
+      id_label: "{0} ID"
   general:
     native_json_properties_imported_as_text: "JSON property values imported as text to preserve their original contents: {0}."
     duplicate_native_json_property: "The JSON catalog contains more than one property named '{0}' in the same entry."
@@ -563,8 +568,8 @@ window:
     reset_toolbar: "Reset"
     fill_missing_data: "Fill missing data…"
     missing_data_welcome: "Welcome to the missing data wizard"
-    missing_data_intro: "The wizard will try to fill missing data for {0} selected files using description plugins. You can then enter any remaining details. Closing the wizard saves the details you have entered."
-    missing_data_automatic: "Fill data using description plugins"
+    missing_data_intro: "The wizard will try to fill missing data for {0} selected files using available plugins. You can then enter any remaining details. Closing the wizard saves the details you have entered."
+    missing_data_automatic: "Fill data automatically"
     missing_data_running: "Updating selected files…"
     missing_data_automatic_result: "Plugin pass complete. {0} files could not be updated. Click Next to review the remaining fields."
     missing_data_automatic_done: "Plugin pass complete. Click Next to review the remaining fields."

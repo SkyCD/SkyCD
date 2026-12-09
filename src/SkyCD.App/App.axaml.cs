@@ -48,7 +48,6 @@ using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
-using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.UI.Localization;
@@ -231,7 +230,11 @@ public partial class App : Avalonia.Application
         ServiceProvider.RegisterInstance<IHostDialogService>(dialogService);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
         ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
-        pluginManager.RegisterBundledAssembly(typeof(MagixAccountSession).Assembly);
+        var sourceHost = new SourceFactoryHostApi(() =>
+            (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
+            ?? appServiceProvider!.Resolve<MainWindowViewModel>());
+        ServiceProvider.RegisterInstance(sourceHost);
+        ServiceProvider.RegisterInstance<ISourceRecordImporter>(sourceHost);
         pluginManager.PluginsChanged += (_, _) => RemoteCatalogProviderRegistry.SetEnabledProviders(
             pluginManager.GetCapabilities<IRemoteCatalogConnectorProvider>(),
             pluginManager.GetCapabilities<IRemoteConnectionUiCapability>());
@@ -300,9 +303,7 @@ public partial class App : Avalonia.Application
             catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "mime-types", exception); }
         }
         var onlineMetadata = ServiceProvider.Resolve<OnlineMetadataExtensionManager>();
-        var captureHost = new SourceFactoryHostApi(() =>
-            (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
-            ?? appServiceProvider.Resolve<MainWindowViewModel>());
+        var captureHost = ServiceProvider.Resolve<SourceFactoryHostApi>();
         var catalogSaveHost = new CatalogSaveHostApi(
             appServiceProvider.Resolve<RepositoryManager>(),
             appServiceProvider.Resolve<OpenCatalogState>(),

@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Formatting;
 using SkyCD.Plugin.Feature.Translation.Contracts;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
@@ -103,24 +102,23 @@ public sealed class GenDescRenderer
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var facts = new DescriptionFacts();
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in context.Facts)
         {
-            facts.Force(pair.Key, pair.Value);
+            SetProperty(facts, pair.Key, pair.Value);
         }
 
         var baseName = Path.GetFileNameWithoutExtension(context.FileName);
         if (baseName.Length == 0) baseName = context.FileName;
-        facts.Force("Name", baseName);
-        facts.Force("Title", facts.Has("Title") ? facts.Get("Title") : baseName);
-        facts.Force("FileName", context.FileName);
-        facts.Force("Extension", context.Extension);
-        facts.Force("MimeType", context.MimeType);
-        facts.Force("SizeBytes", facts.Has("SizeBytes") ? facts.Get("SizeBytes") : string.Empty);
+        SetProperty(facts, "Name", baseName);
+        if (!facts.ContainsKey("Title")) SetProperty(facts, "Title", baseName);
+        SetProperty(facts, "FileName", context.FileName);
+        SetProperty(facts, "Extension", context.Extension);
+        SetProperty(facts, "MimeType", context.MimeType);
 
         var category = GenDescCategory.Detect(context.Extension, context.MimeType, context.Facts);
-        facts.Force("Category", category.Key);
-        facts.Force("CategoryTitle", category.Title);
+        SetProperty(facts, "Category", category.Key);
+        SetProperty(facts, "CategoryTitle", category.Title);
 
         var languageKey = string.IsNullOrWhiteSpace(language)
             ? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName
@@ -139,6 +137,14 @@ public sealed class GenDescRenderer
         }
 
         return new GenDescResult(text, template, category.Key, category.Title);
+    }
+
+    private static void SetProperty(Dictionary<string, string> properties, string key, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(value)) return;
+
+        var trimmed = value.Trim();
+        properties[key] = trimmed.Length > 4000 ? trimmed[..4000] : trimmed;
     }
 
     private static void EnsureHasText(string text, TemplateInfo template, DescriptionEntryFacts context)

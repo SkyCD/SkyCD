@@ -77,13 +77,8 @@ reader.
 
 The package declares only a legacy license URL rather than an SPDX expression, so the Trivy scan in
 [dependency-policy.md](../legal/dependency-policy.md) reports it as UNKNOWN and does not fail; Adobe's
-XMP SDK `LICENSE` and the upstream project README are the BSD-3-Clause evidence. The same package arrives
-transitively through
-`MetadataExtractor` in the image plugin, so both plugins use one XMP implementation. The locator, mapping
-logic and scan helpers are shared source from `Plugins/Shared/MediaMetadata/` (`XmpPacketLocator`,
-`XmpMetadataReader`, `XmpPacketReader`, `MetadataScan`, `MetadataText`, `MetadataValues`, `SourcePrefix`),
-compiled into this assembly and into `SkyCD.Plugin.Metadata.Image`, which needs the same code for embedded
-packets.
+XMP SDK `LICENSE` and the upstream project README are the BSD-3-Clause evidence. The standalone [XMP plugin repository](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Xmp)
+owns the packet reader. Image requests the reader through the existing plugin service container.
 
 ## Tests
 

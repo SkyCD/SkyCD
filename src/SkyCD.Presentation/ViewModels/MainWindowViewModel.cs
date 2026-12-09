@@ -1,3 +1,4 @@
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Capture;
 using System;
@@ -169,6 +170,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private DescriptionExtensionManager descriptionExtensionManager = new([]);
     private IOnlineMetadataService? onlineMetadataService;
     private AiDescriptionService? aiDescriptionService;
+    private CatalogMetadataWorkflow? catalogMetadataWorkflow;
     private CancellationTokenSource? pluginCommandCancellation;
     private MediaMetadataService? mediaMetadataService;
     private IMediaTargetMetadataProvider? mediaTargetProvider;
@@ -263,7 +265,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         aiDescriptionService = catalogRepository is null
             ? null
             : new AiDescriptionService(catalogRepository, mediaCacheStore, descriptionExtensionManager.Capability,
-                aiScanPolicyFactory, onlineMetadataService);
+                aiScanPolicyFactory);
+        catalogMetadataWorkflow = catalogRepository is not null && onlineMetadataService is not null
+            ? new CatalogMetadataWorkflow(catalogRepository, mediaCacheStore, onlineMetadataService)
+            : null;
     }
 
     private void RebuildMenuItems()
@@ -2018,7 +2023,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             SDK.Capabilities.Accounts.AccountSessionStatus status;
             try
             {
-                status = await session.GetStatusAsync(cancellationToken);
+                status = await CatalogPropertyProtection.RunForAccountAsync(session,
+                    () => session.GetStatusAsync(cancellationToken));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -2711,7 +2717,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        documents = await ApplyAiContentFilterAsync(documents, progress, cancellationToken).ConfigureAwait(false);
+        documents = await ApplyContentFiltersAsync(documents, progress, cancellationToken).ConfigureAwait(false);
         if (documents.Count == 0)
         {
             return;

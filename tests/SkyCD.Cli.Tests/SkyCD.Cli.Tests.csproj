@@ -20,24 +20,24 @@
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\..\src\SkyCD.Cli\SkyCD.Cli.csproj"/>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\SkyCD.Plugin.FileFormat.LegacySkyCD.csproj"/>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.InternetSource.Core\SkyCD.Plugin.InternetSource.Core.csproj"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.0]" GeneratePathProperty="true"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.0]" GeneratePathProperty="true"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.1]" GeneratePathProperty="true"/>
+        <PackageReference Include="SkyCD.Plugin.Feature.LicenseInventory" Version="[0.1.0]"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
         <ProjectReference Include="../SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
     </ItemGroup>
-    <PropertyGroup>
-        <_CliTestLegacyPluginOutput>$(MSBuildThisFileDirectory)..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\bin\$(Configuration)\net10.0\</_CliTestLegacyPluginOutput>
-    </PropertyGroup>
     <Target Name="DeployCliTestPlugins" AfterTargets="Build">
-        <!-- The CLI loads plugins from an installed-style folder, so lay the packaged exports and the
-             in-repo legacy reader out next to the test binary instead of the solution Plugins folder. -->
+        <!-- The CLI discovers packaged plugins in an installed-style folder next to the test binary. -->
         <ItemGroup>
             <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_Csv_Export)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.Csv.Export"/>
             <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_Json_Export)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.Json.Export"/>
             <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_Toml_Export)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.Toml.Export"/>
             <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_Yaml_Export)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.Yaml.Export"/>
-            <_CliTestPluginFiles Include="$(_CliTestLegacyPluginOutput)**\*" PluginDirectory="SkyCD.Plugin.FileFormat.LegacySkyCD"/>
+            <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_CompressedTextSkyCD)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.CompressedTextSkyCD"/>
+            <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_LegacySkyCD)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.LegacySkyCD"/>
+            <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_NativeSkyCD)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.NativeSkyCD"/>
         </ItemGroup>
         <Copy SourceFiles="@(_CliTestPluginFiles)" DestinationFolder="$(OutDir)Plugins\%(_CliTestPluginFiles.PluginDirectory)\%(RecursiveDir)" SkipUnchangedFiles="true"/>
     </Target>

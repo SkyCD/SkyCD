@@ -374,7 +374,7 @@ public partial class AddToListWindow : Window
     private void ScheduleCapturePreview()
     {
         CancelCapturePreview();
-        if (IsVisible && subscribedViewModel is { IsSourceCapture: true, DialogAccepted: false })
+        if (IsVisible && subscribedViewModel is { IsSourceCapture: true, HasCaptureSetup: false, DialogAccepted: false })
         {
             autoPreviewTimer.Start();
         }
@@ -383,7 +383,7 @@ public partial class AddToListWindow : Window
     private async void OnAutoPreviewTick(object? sender, EventArgs e)
     {
         autoPreviewTimer.Stop();
-        if (subscribedViewModel is not { IsSourceCapture: true, SelectedCaptureKind: { } kind } vm)
+        if (subscribedViewModel is not { IsSourceCapture: true, HasCaptureSetup: false, SelectedCaptureKind: { } kind } vm)
         {
             return;
         }

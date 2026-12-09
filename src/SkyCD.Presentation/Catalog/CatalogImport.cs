@@ -85,7 +85,7 @@ internal static class CatalogImport
     }
 
     internal static IReadOnlyList<CatalogDocument> ExtractCatalogEntries(object? payload) =>
-        ExtractCatalogEntriesCore(payload, nativeJsonPropertyFallback: null);
+        ExtractCatalogEntriesCore(payload, reportPropertyFallback: null);
 
     internal static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesForFormat(
         object? payload, string formatId, Action reportPropertyFallback,
@@ -93,11 +93,12 @@ internal static class CatalogImport
     {
         if (formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase))
         {
-            return ExtractCatalogEntriesCore(payload, reportPropertyFallback);
+            return ExtractCatalogEntriesCore(payload, reportPropertyFallback, nativeJson: true);
         }
 
-        var entries = ExtractCatalogEntries(payload);
-        if (formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
+        var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
+        var entries = ExtractCatalogEntriesCore(payload, isAscd ? reportPropertyFallback : null);
+        if (isAscd)
         {
             var variants = (statusVariants ?? [])
                 .ToLookup(status => status.Name, StringComparer.OrdinalIgnoreCase);
@@ -130,11 +131,11 @@ internal static class CatalogImport
     }
 
     private static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesCore(
-        object? payload, Action? nativeJsonPropertyFallback)
+        object? payload, Action? reportPropertyFallback, bool nativeJson = false)
     {
         if (TryExtractRows(payload, out var rows))
         {
-            return BuildEntriesFromRows(rows, nativeJsonPropertyFallback);
+            return BuildEntriesFromRows(rows, reportPropertyFallback, nativeJson);
         }
 
         if (TryExtractPathEntries(payload, out var pathEntries))
@@ -295,14 +296,14 @@ internal static class CatalogImport
     }
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromRows(
-        IReadOnlyList<Dictionary<string, object?>> rows, Action? nativeJsonPropertyFallback)
+        IReadOnlyList<Dictionary<string, object?>> rows, Action? reportPropertyFallback, bool nativeJson)
     {
-        if (nativeJsonPropertyFallback is not null &&
+        if (nativeJson &&
             rows.Any(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath"))))
         {
             try
             {
-                return BuildPathBearingEntries(rows, nativeJsonPropertyFallback);
+                return BuildPathBearingEntries(rows, reportPropertyFallback, nativeJson: true);
             }
             catch (DuplicateHistoricalAscdPathException exception)
             {
@@ -318,9 +319,11 @@ internal static class CatalogImport
             }
         }
 
-        if (rows.Any(IsHistoricalAscdRow))
+        if (rows.Any(IsHistoricalAscdRow) ||
+            rows.Any(row => row.GetValueOrDefault("properties") is IReadOnlyDictionary<string, JsonElement>) &&
+            rows.Any(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath"))))
         {
-            return BuildPathBearingEntries(rows, nativeJsonPropertyFallback: null);
+            return BuildPathBearingEntries(rows, reportPropertyFallback, nativeJson: false);
         }
 
         if (rows.Count > 0 && rows.All(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath"))))
@@ -331,19 +334,18 @@ internal static class CatalogImport
                 ReadString(row, "icon", "Icon"))).ToArray());
         }
 
-        return BuildStructuredEntries(rows, nativeJsonPropertyFallback);
+        return BuildStructuredEntries(rows, reportPropertyFallback, nativeJson);
     }
 
     private static bool IsHistoricalAscdRow(Dictionary<string, object?> row) =>
         LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(ReadString(row, "properties"));
 
     private static IReadOnlyList<CatalogDocument> BuildPathBearingEntries(
-        IReadOnlyList<Dictionary<string, object?>> rows, Action? nativeJsonPropertyFallback)
+        IReadOnlyList<Dictionary<string, object?>> rows, Action? reportPropertyFallback, bool nativeJson)
     {
         var structured = new List<Dictionary<string, object?>>();
         var paths = new List<PathEntry>();
         var anchors = new List<PathEntry>();
-        var nativeJson = nativeJsonPropertyFallback is not null;
         PathEntry ProjectPath(string path, long size, bool directory, string? icon) =>
             nativeJson ? new PathEntry(path, size, false, null, directory, icon) : CreatePathEntry(path, size, directory, icon);
 
@@ -401,7 +403,7 @@ internal static class CatalogImport
             }
 
             var status = ReadString(row, "status", "statusName");
-            var properties = ReadRowProperties(row, status, icon, nativeJsonPropertyFallback);
+            var properties = ReadRowProperties(row, status, icon, reportPropertyFallback, nativeJson);
 
             var sourceParentId = ReadString(row, "parentId");
             paths.Add(entry with
@@ -414,7 +416,7 @@ internal static class CatalogImport
             });
         }
 
-        var entries = BuildStructuredEntries(structured, nativeJsonPropertyFallback).ToDictionary(document => document.Id, StringComparer.Ordinal);
+        var entries = BuildStructuredEntries(structured, reportPropertyFallback, nativeJson).ToDictionary(document => document.Id, StringComparer.Ordinal);
         var retainedIds = entries.Keys.ToHashSet(StringComparer.Ordinal);
         if (paths.Count > 0)
         {
@@ -564,7 +566,7 @@ internal static class CatalogImport
     }
 
     private static IReadOnlyList<CatalogDocument> BuildStructuredEntries(
-        IReadOnlyList<Dictionary<string, object?>> rows, Action? nativeJsonPropertyFallback)
+        IReadOnlyList<Dictionary<string, object?>> rows, Action? reportPropertyFallback, bool nativeJson)
     {
         var accepted = new List<(Dictionary<string, object?> Row, string Id, string Name, string? ParentId)>(rows.Count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -633,7 +635,7 @@ internal static class CatalogImport
                 icon = ReadString(row, "Icon");
             }
 
-            var properties = ReadRowProperties(row, status, icon, nativeJsonPropertyFallback);
+            var properties = ReadRowProperties(row, status, icon, reportPropertyFallback, nativeJson);
 
             results.Add(new CatalogDocument
             {
@@ -655,7 +657,7 @@ internal static class CatalogImport
     }
 
     private static PropertiesCollection ReadRowProperties(
-        IReadOnlyDictionary<string, object?> row, string status, string icon, Action? nativeJsonPropertyFallback)
+        IReadOnlyDictionary<string, object?> row, string status, string icon, Action? reportPropertyFallback, bool nativeJson)
     {
         if (!row.TryGetValue("properties", out var rawProps) || rawProps is null)
         {
@@ -663,11 +665,11 @@ internal static class CatalogImport
         }
 
         var properties = rawProps is not null
-            ? ReadPropertyBag(new PropertiesCollection(), rawProps, nativeJsonPropertyFallback)
+            ? ReadPropertyBag(new PropertiesCollection(), rawProps, reportPropertyFallback, nativeJson)
             : new PropertiesCollection();
         var xml = rawProps is JsonElement { ValueKind: JsonValueKind.String } text ? text.GetString() : rawProps as string;
-        if (nativeJsonPropertyFallback is not null ||
-            xml?.TrimStart().StartsWith("<properties", StringComparison.Ordinal) == true)
+        if (nativeJson || rawProps is IReadOnlyDictionary<string, JsonElement> ||
+            xml is not null && IsAscdPropertyXml(xml))
         {
             if (string.IsNullOrWhiteSpace(status) && string.IsNullOrWhiteSpace(icon))
             {
@@ -704,18 +706,36 @@ internal static class CatalogImport
     }
 
     private static SkyCD.Documents.Collections.PropertiesCollection ReadPropertyBag(
-        SkyCD.Documents.Collections.PropertiesCollection target, object rawProps, Action? nativeJsonPropertyFallback)
+        SkyCD.Documents.Collections.PropertiesCollection target, object rawProps, Action? reportPropertyFallback, bool nativeJson)
     {
         if (rawProps is JsonElement { ValueKind: JsonValueKind.String } text)
         {
             rawProps = text.GetString() ?? string.Empty;
         }
 
-        if (rawProps is JsonElement { ValueKind: JsonValueKind.Object } nativeJson &&
-            nativeJsonPropertyFallback is not null)
+        if (rawProps is IReadOnlyDictionary<string, JsonElement> ascdProperties)
         {
             var exact = new Dictionary<string, object?>(StringComparer.Ordinal);
-            foreach (var prop in nativeJson.EnumerateObject())
+            foreach (var (key, property) in ascdProperties)
+            {
+                if (NativeJsonPropertyValue.TryRead(property, out var value))
+                {
+                    exact.Add(key, value);
+                }
+                else
+                {
+                    exact.Add(key, property.GetRawText());
+                    reportPropertyFallback?.Invoke();
+                }
+            }
+
+            return new PropertiesCollection(exact);
+        }
+
+        if (nativeJson && rawProps is JsonElement { ValueKind: JsonValueKind.Object } jsonProperties)
+        {
+            var exact = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (var prop in jsonProperties.EnumerateObject())
             {
                 if (exact.ContainsKey(prop.Name))
                 {
@@ -729,7 +749,7 @@ internal static class CatalogImport
                 else
                 {
                     exact.Add(prop.Name, prop.Value.GetRawText());
-                    nativeJsonPropertyFallback();
+                    reportPropertyFallback?.Invoke();
                 }
             }
 
@@ -763,13 +783,18 @@ internal static class CatalogImport
                 }
             }
         }
-        else if (rawProps is string xml && xml.TrimStart().StartsWith("<properties", StringComparison.Ordinal))
+        else if (rawProps is string xml && IsAscdPropertyXml(xml))
         {
             try
             {
                 using var input = new StringReader(xml);
                 using var reader = XmlReader.Create(input, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
                 var root = XElement.Load(reader);
+                if (root.Name == "ArrayOfScdPropertyItem")
+                {
+                    return new PropertiesCollection(LegacyAscdPropertyValueCodec.ReadOriginalProperties(root));
+                }
+
                 if (root.Name != "properties")
                 {
                     return target;
@@ -802,6 +827,10 @@ internal static class CatalogImport
         }
         return target;
     }
+
+    private static bool IsAscdPropertyXml(string xml) =>
+        xml.TrimStart().StartsWith("<properties", StringComparison.Ordinal) ||
+        LegacyAscdPropertyValueCodec.IsOriginalPropertiesMarkup(xml);
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromPaths(IReadOnlyList<PathEntry> pathEntries,
         IDictionary<string, string?>? ownedParents = null, IReadOnlyList<PathEntry>? anchors = null,

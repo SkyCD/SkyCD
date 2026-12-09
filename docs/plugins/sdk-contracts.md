@@ -15,7 +15,7 @@ The package contains only the plugin-authoring surface:
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
   (`ICatalogApi`, `IHostCommandApi`, `IHostDialogService`, `IPluginStorageApi` / `IPluginStorageConsumer`,
-  `IPluginSettingsStorage`, `IOAuthService`);
+  `IPluginDataStorage`, `IOAuthService`);
   plugin translations use `ILocalizationPluginCapability`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
@@ -127,13 +127,17 @@ envelope so the catalog can be unlocked later.
   - Receives a plugin-scoped `IOAuthService` through `InitializeOAuth` before host service registration.
   - Provides browser login, secure local sessions, multiple account slots and automatic token refresh.
   - See [OAuth foundation](oauth.md) for provider configuration, storage support and lifecycle details.
-- `IOnlineMetadataSourceCapability` (`Capabilities.Media`)
-  - Declares a stable `SourceId`, display name and owned hosts; `FetchAsync` returns named
-    facts or a failure result for one lookup and never throws for ordinary site failures.
-  - Sources are aggregated host-side and handed to generators through
-    `IOnlineMetadataConsumer.InitializeOnlineMetadata` and `IOnlineMetadataService`, so a
-    generator owns templates and rendering, never site parsing or fetching.
-  - See [online metadata sources](online-metadata.md) for the shipped source plugins.
+- `IMetadataGatherer` (`Capabilities.Media`)
+  - `Scopes` declares participation in file scans, media-root scans, explicit lookup, or
+    more than one of those operations. File and root gatherers supply the matching descriptor.
+  - `GatherAsync` receives a read-only `MetadataTarget` and an editable properties dictionary.
+    The target contains one value classified as text, a filesystem path, or a URL. Additional
+    input, such as a known ID, language or content type, is carried in the properties.
+  - A gatherer can return named facts, typed file extraction, or a typed media-root capture.
+  - File, path, media-root and lookup gatherers submit work to the same host queue, including
+    installed plugins that use legacy callbacks. Pending work runs in descending plugin priority,
+    with arrival order breaking ties. Successful edits pass to later gatherers for that entry.
+  - See [online metadata sources](online-metadata.md) for the shipped lookup plugins.
 - `IMediaTargetMetadataCapability` (`Capabilities.Media`)
   - Collects metadata addressed by a catalog media root instead of by file bytes. `MediaTarget` carries
     the medium `Kind` (volume, optical disc, folder, file, network folder, network resource or
@@ -184,19 +188,21 @@ stays installed. Removing the replacement makes the old plugin visible and avail
 
 ## Plugin storage scopes (SDK 3.0, #2442)
 
-The host gives plugins durable, database-neutral document storage through two sibling contracts. Both share
-`IPluginCollection` and `PluginDocumentRecord` and namespace every collection by the plugin id, so a plugin
+The host gives plugins database-neutral document storage through two sibling contracts. Both share
+`IPluginCollection` and `PluginDocumentRecord` and namespace persistent collections by the plugin id, so a plugin
 reuses its own data across releases and never collides with another plugin.
 
 - **Catalog scope** — `IPluginStorageApi` received through `IPluginStorageConsumer.InitializeStorage`.
   Collections live in the currently open catalog database. The API throws when no catalog is open, and the data
   travels with the catalog file, so it belongs with backup/export semantics and is removed when the catalog is.
   Use it for records that describe entries of a specific catalog (loans, per-catalog notes).
-- **Application scope** — accept `IPluginSettingsStorage` in a public capability constructor.
+- **Application scope** — accept `IPluginDataStorage` in a public capability constructor.
   The desktop and CLI hosts supply it during discovery, using the plugin ID from assembly metadata
   and the host's persistent application database. The capability can open collections during construction.
   They survive restarts and are available with or without an open catalog. Use them for installation-wide
   data such as trusted remote host keys or ACP agent settings.
+  Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates an independent
+  collection in the application database, and disposing the handle deletes it.
 
 When migrating from `IPluginAppStorageConsumer.InitializeAppStorage`, keep the plugin ID, collection names
 and document format. The same collections are opened in place. FTP and AI Description still import their
@@ -265,7 +271,7 @@ Options closes.
 - Other feature code reads host state through SDK contracts (for example `ILocationApi.IsCatalogOpen`) and
   renders its own empty/unavailable states; the host stays feature-agnostic.
 
-See `Plugins/SkyCD.Plugin.Feature.Locations/LocationsPlugin.cs` and
+See [the Locations plugin](https://github.com/SkyCD/SkyCD.Plugin.Feature.Locations/blob/main/src/SkyCD.Plugin.Feature.Locations/LocationsPlugin.cs) and
 `Plugins/SkyCD.Plugin.Feature.Loans/LoansPlugin.cs` for reference implementations.
 
 ## Catalog data-loss preflight (SDK 3.0)
@@ -329,7 +335,7 @@ verifies the ICO and its sizes.
 ## Runtime Discovery
 - Runtime scans assemblies for concrete capability classes with exactly one public constructor.
   It can be parameterless or accept services by their SDK contract types. Supported services include
-  `IHostDialogService`, `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, `IOAuthService`, and `IPluginSettingsStorage`.
+  `IHostDialogService`, `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, `IOAuthService`, and `IPluginDataStorage`.
   Keep helper constructors non-public. In headless hosts, the dialog service declines to open windows
   and returns Cancel for confirmation requests.
 - For custom modal content, use the close callback passed to the `createContent` argument of `ShowAsync`.

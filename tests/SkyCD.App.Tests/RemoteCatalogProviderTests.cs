@@ -36,7 +36,7 @@ public sealed class RemoteCatalogProviderTests
         var installedAssembly = Assert.Single(assemblyFactory.BuildFromPaths([pluginPath]));
 
         var requestedStorage = new List<string>();
-        var factory = new DiscoveredPluginFactory(resolveSettingsStorage: id =>
+        var factory = new DiscoveredPluginFactory(resolveDataStorage: id =>
         {
             requestedStorage.Add(id);
             return new InMemoryPluginSettingsStorage();

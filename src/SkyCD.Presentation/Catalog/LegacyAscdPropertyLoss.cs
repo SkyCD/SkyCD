@@ -1,10 +1,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using Couchbase.Lite;
 using SkyCD.Documents;
-using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Presentation.Catalog;
@@ -22,7 +23,7 @@ internal static class LegacyAscdPropertyLoss
         // The SDK assessment gets only stringified custom properties. Use the same typed values
         // projected into the ASCD writer payload to detect entries it can only represent as text.
         return documents.SelectMany(document => document.Properties
-                .Where(property => !LegacyAscdPropertyValueCodec.CanPreserve(property.Key, Normalize(property.Value, 0)))
+                .Where(property => !LegacyAscdPropertyValueCodec.CanPreserveJson(property.Key, Normalize(property.Value, 0)))
                 .Select(property => (property.Key, document.Name)))
             .GroupBy(property => property.Key, StringComparer.OrdinalIgnoreCase)
             .Select(properties => new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
@@ -40,15 +41,27 @@ internal static class LegacyAscdPropertyLoss
             {
                 if (row["properties"] is Dictionary<string, object?> properties)
                 {
-                    var normalized = properties.ToDictionary(property => property.Key,
-                        property => Normalize(property.Value, 0), properties.Comparer);
-                    // Historical ASCD writers pass through an existing XML properties string.
-                    row["properties"] = LegacyAscdPropertyValueCodec.WriteProperties(normalized);
+                    row["properties"] = properties.Where(property =>
+                            LegacyAscdPropertyValueCodec.IsJsonPropertyName(property.Key))
+                        .ToDictionary(property => property.Key,
+                            property => PrepareValue(property.Key, Normalize(property.Value, 0)), properties.Comparer);
                 }
             }
         }
 
         return rows;
+    }
+
+    private static object? PrepareValue(string key, object? value)
+    {
+        if (LegacyAscdPropertyValueCodec.CanPreserveJson(key, value))
+        {
+            return value;
+        }
+
+        return value is JsonElement { ValueKind: not JsonValueKind.Undefined } json
+            ? json.GetRawText()
+            : Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
     private static bool IsAscd(string formatId) =>

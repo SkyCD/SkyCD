@@ -9,8 +9,15 @@ namespace SkyCD.Core.Storage;
 /// live in the host's persistent working database, so the data survives SkyCD restarts and stays available
 /// when no catalog is open. Namespacing and document semantics match the catalog-scoped storage exactly.
 /// </summary>
-public sealed class AppPluginStorageApi(CblDatabase database, string pluginId) : IPluginSettingsStorage
+public sealed class AppPluginStorageApi(CblDatabase database, string pluginId) : IPluginDataStorage
 {
+    /// <inheritdoc />
+    public IPluginTemporaryCollection CreateTemporaryCollection(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return PluginStorageCollections.CreateTemporary(database, name);
+    }
+
     /// <inheritdoc />
     public IPluginCollection OpenCollection(string name)
     {

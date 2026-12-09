@@ -17,6 +17,7 @@ namespace SkyCD.Core.Storage;
 public static class PluginStorageCollections
 {
     private const string IdField = "Id";
+    private const string TemporaryScope = "plugin-temporary";
 
     /// <summary>Gets or creates the namespaced collection for one plugin and hands back its neutral view.</summary>
     public static IPluginCollection Open(string pluginId, CblDatabase database, string name)
@@ -25,6 +26,32 @@ public static class PluginStorageCollections
         var collection = database.GetCollection(collectionName, CblCollection.DefaultScopeName)
                          ?? database.CreateCollection(collectionName, CblCollection.DefaultScopeName);
         return new PluginCollection(name, collection);
+    }
+
+    internal static IPluginTemporaryCollection CreateTemporary(CblDatabase database, string name)
+    {
+        var collection = DatabaseGate.Run(database,
+            () => database.CreateCollection($"operation-{Guid.NewGuid():N}", TemporaryScope));
+        return new TemporaryPluginCollection(name, collection, database, collection.Name);
+    }
+
+    private sealed class TemporaryPluginCollection(string name, CblCollection collection, CblDatabase database,
+        string collectionName)
+        : PluginCollection(name, collection), IPluginTemporaryCollection
+    {
+        private bool disposed;
+
+        public void Dispose()
+        {
+            DatabaseGate.Run(database, () =>
+            {
+                if (!disposed)
+                {
+                    database.DeleteCollection(collectionName, TemporaryScope);
+                    disposed = true;
+                }
+            });
+        }
     }
 
     private static string Namespaced(string pluginId, string name)
@@ -36,7 +63,7 @@ public static class PluginStorageCollections
         return "plugin-" + combined;
     }
 
-    private sealed class PluginCollection(string name, CblCollection collection) : IPluginCollection
+    private class PluginCollection(string name, CblCollection collection) : IPluginCollection
     {
         public string Name { get; } = name;
 

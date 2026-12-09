@@ -487,7 +487,14 @@
                                 </ComboBox>
                             </StackPanel>
 
-                            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                            <TextBlock Text="{Binding TargetParentDescription}"
+                                       IsVisible="{Binding HasCaptureSetup}"
+                                       Classes="caption" TextWrapping="Wrap" />
+                            <ContentControl Content="{Binding CaptureSetupContent}"
+                                            IsVisible="{Binding HasCaptureSetup}"
+                                            HorizontalContentAlignment="Stretch"
+                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}" />
+                            <StackPanel IsVisible="{Binding ShowLegacyCaptureFields}" Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CaptureSourceType}}" />
                                 <Grid>
                                     <ComboBox Classes="source-field"
@@ -612,6 +619,7 @@
 
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <Border x:Name="CapturePreviewPanel" HorizontalAlignment="Right"
+                                        IsVisible="{Binding ShowLegacyCaptureFields}"
                                         Width="{DynamicResource SkyCapturePreviewWidth}"
                                         Height="{DynamicResource SkyCapturePreviewHeight}"
                                         Background="{DynamicResource SkyCapturePreviewBackground}"

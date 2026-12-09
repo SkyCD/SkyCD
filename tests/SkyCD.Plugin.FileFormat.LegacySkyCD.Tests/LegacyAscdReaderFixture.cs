@@ -1,4 +1,4 @@
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
+using SkyCD.Plugin.FileFormat.NativeSkyCD;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 
@@ -8,14 +8,14 @@ internal static class LegacyAscdReaderFixture
 {
     private static readonly ITranslationProvider Translations = CreateTranslations();
 
-    internal static LegacyAscdPlugin CreateReader() => new(Translations);
+    internal static NativeAscdPlugin CreateReader() => new(Translations);
 
     private static ITranslationProvider CreateTranslations()
     {
         var localizer = new LocalizationService();
         var namespaceName = TranslationNamespace.FromAssemblyName(
-            typeof(LegacyAscdPlugin).Assembly.GetName().Name, "SkyCD.Plugin.Legacy.Scd");
-        localizer.Register(namespaceName, new LegacyAscdTranslations());
+            typeof(NativeAscdPlugin).Assembly.GetName().Name, "SkyCD.Plugin.FileFormat.NativeSkyCD");
+        localizer.Register(namespaceName, new NativeAscdTranslations());
         return new ScopedTranslationProvider(localizer.ForNamespace(namespaceName));
     }
 }

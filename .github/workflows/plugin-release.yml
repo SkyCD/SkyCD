@@ -55,7 +55,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS CI is paused (SkyCD/SkyCD#2738).
+        # os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -84,6 +86,11 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      # Historical tags keep the reference style they were cut with, so only reviewable changes are gated.
+      - name: Reject commit-SHA host references
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: |
+          & "$env:GITHUB_WORKSPACE/release-tools/tools/scripts/ci/check-workflow-pins.ps1" -WorkflowDirectory "$env:GITHUB_WORKSPACE/plugin/.github/workflows"
       - name: Restore, format, build and test
         run: |
           dotnet restore "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj" --configfile "$env:GITHUB_WORKSPACE/release-tools/tools/SkyCD.Plugin.Release/NuGet.Config"
@@ -158,7 +165,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS CI is paused (SkyCD/SkyCD#2738).
+        # os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:

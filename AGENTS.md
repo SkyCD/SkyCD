@@ -20,6 +20,7 @@
 17. If an issue needs no code change, do not open a PR to store findings or documents. Record the analysis and decision directly in the issue (comment or body) and close it when resolved. PRs must contain actual code changes, not non-code artifacts.
 18. Attach screenshots, videos and other binary media to a pull request directly as GitHub attachments: upload the file through the GitHub web UI into the PR description or a PR comment editor, then reference the returned attachment URL. Never commit such files to the repository, including under `docs/screenshots/`, and never create a branch or commit only to carry them. Use the browser skill for the upload; fall back to the computer-use skill when browser automation is unavailable.
 19. Do not commit Python scripts, including extensionless scripts with a Python shebang. Implement scripting logic that needs to be checked into the repository as a .NET 10 tool under `tools/`.
+20. When one plugin needs a service from another, use the existing plugin service container. Put the capability contract and any shared data types in `SkyCD.SDK`. Have the provider expose the capability and the consumer implement `IRequiredPluginConsumer` to resolve it from `IPluginServiceContainer`. Keep provider IDs in the plugins and avoid adding host-specific provider registrations, assembly-binding rules, or references to provider implementations for new dependencies.
 
 ## Project Structure (SkyCD)
 - `src/`: active v3 application code.
@@ -62,6 +63,23 @@ Every first-party plugin project and its output assembly follow
 - `Directory.Build.props` pins `AssemblyName` to `$(MSBuildProjectName)`; run
   `tools/scripts/ci/check-naming.ps1` to verify folder, project and assembly names.
 - Keep existing `PluginId` values stable when renaming; id state is persisted.
+
+## Host Workflow References
+Plugin repositories reference shared host workflows and the host checkout by branch, never by
+commit SHA (issue #2743); rationale and the gate are in
+[docs/plugins/shared-release-workflow.md](docs/plugins/shared-release-workflow.md).
+- Use `uses: SkyCD/SkyCD/.github/workflows/<name>.yml@main`, `repository: SkyCD/SkyCD` with
+  `ref: main`, and `skycd-ref: main`. Keep third-party actions pinned by SHA.
+- A SHA reference freezes the reusable body at that host revision, so a host CI fix reaches no
+  caller until its pin is bumped; published-package reproducibility comes from the tag commit on
+  `main`, the matching `v<PackageVersion>` tag and committed `packages.lock.json` files.
+- Regenerate `packages.lock.json` against `main` when moving a repository off a pinned host
+  revision, because locked restores compute host `Project` entries from that checkout, and set
+  `SkyCdSdkVersion` to the host's own pin; a lower value fails with `NU1605`.
+- Mirror host `main`'s `NuGet.Config` `<packageSources>` and `<packageSourceMapping>` into the
+  caller, one source per package id; an unmapped id fails with `NU1101`.
+- Run `tools/scripts/ci/check-workflow-pins.ps1` to verify; the shared release job runs it for the
+  caller on `pull_request` and `merge_group`.
 
 ## UI Design Tokens
 Spacing, typography and control metrics come from

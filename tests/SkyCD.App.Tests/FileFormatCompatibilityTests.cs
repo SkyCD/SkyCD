@@ -130,7 +130,6 @@ public sealed class FileFormatCompatibilityTests
     [Theory]
     [InlineData("legacy-scd", "catalog-sample.scd", "catalog.scd")]
     [InlineData("legacy-cscd", "catalog-sample.cscd", "catalog.cscd")]
-    [InlineData("legacy-ascd", "catalog-sample.ascd", "catalog.ascd")]
     [InlineData("skycd-m3u", "catalog-playlist.m3u8", "catalog.m3u8")]
     [InlineData("skycd-m3u", "catalog-playlist.m3u8", "catalog.m3u")]
     [InlineData("skycd-pls", "catalog-playlist.pls", "catalog.pls")]
@@ -259,7 +258,7 @@ public sealed class FileFormatCompatibilityTests
     private static IFileFormatPluginCapability[] CreateProviders() =>
     [
         new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdPlugin(),
-        new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyCscdPlugin(),
+        new SkyCD.Plugin.FileFormat.CompressedTextSkyCD.LegacyCscdPlugin(),
         LegacyAscdReaderFixture.CreateReader(),
         new NativeJsonExportFixture(),
         new SkyCD.Plugin.FileFormat.Csv.Export.CsvCatalogPlugin(),

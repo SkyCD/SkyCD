@@ -20,9 +20,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
-        "resolved": "3.0.0-alpha.34",
-        "contentHash": "+7hj6ZkxE9gw/Ds1oW7AERIVt1Mrc8UlLo70N+dGV800VRXlEz93WRrUzSdeXDlX5UNceOwq/9Qo+uuF+W0jWQ=="
+        "requested": "[3.0.0-alpha.44, 3.0.0-alpha.44]",
+        "resolved": "3.0.0-alpha.44",
+        "contentHash": "xfxGi1YqbuBtmAa8Gco+2i+4xwLb8BWScmiSP270DsaYED5bvFsiF2dPsYdr+7DDfR93oLiAdvnujhui5roYNw=="
       },
       "xunit": {
         "type": "Direct",
@@ -1088,6 +1088,11 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "Zio": {
+        "type": "Transitive",
+        "resolved": "0.25.0",
+        "contentHash": "pZAMnpiFeetwIF7qFY18hV5SwLR7h30cJooYbWQjWiKUgbDYCT3EpOHP6qyOtaWJ/l3+yS6YGpToAqM5PaoVRQ=="
+      },
       "ZString": {
         "type": "Transitive",
         "resolved": "2.6.0",
@@ -1102,7 +1107,6 @@
           "Duende.IdentityModel": "[8.1.0, )",
           "NuGet.Packaging": "[8.0.0, )",
           "SkyCD.Couchbase": "[1.0.0, )",
-          "SkyCD.Plugin.Filter.AiContent.Contracts": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "System.Security.Cryptography.Pkcs": "[10.0.15, )",
           "System.Security.Cryptography.ProtectedData": "[11.0.0, )",
@@ -1153,24 +1157,17 @@
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+          "SkyCD.SDK": "[3.0.0-alpha.44, 3.0.0-alpha.44]",
           "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )",
           "vCardLib.dll": "[6.3.2, )"
-        }
-      },
-      "skycd.plugin.filter.aicontent.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]"
         }
       },
       "skycd.plugin.host": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "SkyCD.Plugin.Filter.AiContent.Contracts": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]"
+          "SkyCD.SDK": "[3.0.0-alpha.44, 3.0.0-alpha.44]"
         }
       },
       "skycd.plugin.runtime": {
@@ -1191,8 +1188,9 @@
           "SkyCD.Plugin.Feature.Translation": "[0.3.0, 0.3.0]",
           "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
-          "System.Reflection.MetadataLoadContext": "[10.0.15, )"
+          "SkyCD.SDK": "[3.0.0-alpha.44, 3.0.0-alpha.44]",
+          "System.Reflection.MetadataLoadContext": "[10.0.15, )",
+          "Zio": "[0.25.0, )"
         }
       },
       "skycd.presentation": {
@@ -1206,10 +1204,9 @@
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
-          "SkyCD.Plugin.Filter.AiContent.Contracts": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+          "SkyCD.SDK": "[3.0.0-alpha.44, 3.0.0-alpha.44]",
           "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )"
         }
@@ -1217,7 +1214,7 @@
       "skycd.testsupport": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+          "SkyCD.SDK": "[3.0.0-alpha.44, 3.0.0-alpha.44]",
           "SkyCD.Testing": "[3.0.0-alpha.1, 3.0.0-alpha.1]"
         }
       },
@@ -1231,7 +1228,7 @@
           "IconPacks.Avalonia.Lucide": "[2.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
           "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.34, 3.0.0-alpha.34]",
+          "SkyCD.SDK": "[3.0.0-alpha.44, 3.0.0-alpha.44]",
           "SmartFormat": "[3.6.2, )",
           "YamlDotNet": "[18.1.0, )"
         }

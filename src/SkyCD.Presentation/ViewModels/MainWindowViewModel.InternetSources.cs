@@ -48,7 +48,7 @@ public partial class MainWindowViewModel
 
     public void DisconnectInternetSourceAccount(string id)
     {
-        if (GetInternetSource(id) is not { } folder || !InternetSourceRefreshSettings.IsAccount(folder))
+        if (GetInternetSource(id) is not { } folder || !InternetSourceRefreshSettings.IsAccountConnection(folder))
         {
             return;
         }
@@ -58,8 +58,10 @@ public partial class MainWindowViewModel
             folder.Properties.Remove(key);
         }
 
-        folder.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = string.Empty;
-        InternetSourceRefreshSettings.NormalizeEncryptedConnection(folder.Properties);
+        if (!InternetSourceRefreshSettings.UsesPluginCredentials(folder))
+        {
+            folder.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = string.Empty;
+        }
         folder.Properties[CatalogAccountReader.ConnectedKey] = false;
         PersistCatalogDocument(folder);
         MarkCatalogEdited(isUndoRecorded: false);
@@ -141,7 +143,10 @@ public partial class MainWindowViewModel
             !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey),
                 source.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey)) ||
             !Equals(InternetSourceRefreshSettings.ReadEncryptedConnection(folder.Properties),
-                InternetSourceRefreshSettings.ReadEncryptedConnection(source.Properties)))
+                InternetSourceRefreshSettings.ReadEncryptedConnection(source.Properties)) ||
+            InternetSourceRefreshSettings.UsesPluginCredentials(folder) &&
+                !Equals(folder.Properties.GetValueOrDefault(CatalogAccountReader.ConnectedKey),
+                    source.Properties.GetValueOrDefault(CatalogAccountReader.ConnectedKey)))
         {
             return;
         }
@@ -239,7 +244,10 @@ public partial class MainWindowViewModel
             var retained = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in incomingByParent[incomingParent])
             {
+                var path = item.Properties.GetValueOrDefault(InternetSourceRefreshSettings.FilePathKey);
                 var match = existing[SourceKey(item)].OrderByDescending(candidate => candidate.Id == item.Id)
+                    .ThenByDescending(candidate => path is not null &&
+                        Equals(candidate.Properties.GetValueOrDefault(InternetSourceRefreshSettings.FilePathKey), path))
                     .FirstOrDefault(candidate => candidate.Type == item.Type && !retained.Contains(candidate.Id));
                 var childId = match?.Id ?? (existingIds.Add(item.Id) ? item.Id : Guid.NewGuid().ToString("N"));
                 retained.Add(childId);
@@ -261,7 +269,8 @@ public partial class MainWindowViewModel
         string id, string? parentId)
     {
         var properties = previous is null ? new PropertiesCollection() : new PropertiesCollection(previous.Properties);
-        if (incoming.Properties.Keys.Any(InternetSourceRefreshSettings.IsEncryptedConnectionKey))
+        if (InternetSourceRefreshSettings.UsesPluginCredentials(incoming) ||
+            incoming.Properties.Keys.Any(InternetSourceRefreshSettings.IsEncryptedConnectionKey))
         {
             foreach (var key in properties.Keys.Where(InternetSourceRefreshSettings.IsEncryptedConnectionKey).ToArray())
             {
@@ -276,7 +285,8 @@ public partial class MainWindowViewModel
         InternetSourceRefreshSettings.NormalizeEncryptedConnection(properties);
 
         var name = previous?.Name ?? incoming.Name;
-        if (previous is not null && Equals(incoming.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix"))
+        if (previous is not null && (Equals(incoming.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix") ||
+            Equals(previous.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix")))
         {
             if (previous.Name == "MAGIX — MAGIX Service Center" ||
                 string.Equals(previous.Name + ".exe", incoming.Name, StringComparison.Ordinal))

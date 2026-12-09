@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Media;
@@ -23,12 +24,14 @@ public sealed record IndexedWorkItem(string Name, long SizeBytes, DateTimeOffset
 public sealed class IndexWorkItemSequence
 {
     private readonly MediaExtensionManager media;
-    private readonly IIndexWorkItemProvider[] providers;
+    private readonly IPluginCapability[] providers;
 
-    public IndexWorkItemSequence(MediaExtensionManager media, IEnumerable<IIndexWorkItemProvider> providers)
+    public IndexWorkItemSequence(MediaExtensionManager media, IEnumerable<IPluginCapability> providers)
     {
         this.media = media ?? throw new ArgumentNullException(nameof(media));
-        this.providers = (providers ?? []).OrderByDescending(provider => MetadataPluginPriority.Read(provider) ?? 0)
+        this.providers = (providers ?? []).Where(static provider => provider is IIndexWorkItemProvider ||
+                provider is IMetadataGatherer gatherer && gatherer.Scopes.HasFlag(MetadataGatheringScope.Index))
+            .OrderByDescending(provider => MetadataPluginPriority.Read(provider) ?? 0)
             .ThenBy(provider => provider.GetType().FullName, StringComparer.Ordinal)
             .ToArray();
     }
@@ -46,7 +49,8 @@ public sealed class IndexWorkItemSequence
         foreach (var provider in providers)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var set = await GetWorkItemsAsync(provider, request, cancellationToken).ConfigureAwait(false);
+            var set = await media.MetadataQueue.EnqueueAsync(MetadataPluginPriority.Read(provider) ?? 0,
+                token => GetWorkItemsAsync(provider, request, token), cancellationToken).ConfigureAwait(false);
             if (set is null)
             {
                 continue;
@@ -70,12 +74,37 @@ public sealed class IndexWorkItemSequence
         return indexed;
     }
 
-    private static async Task<IndexWorkItemSet?> GetWorkItemsAsync(IIndexWorkItemProvider provider,
+    private static async Task<IndexWorkItemSet?> GetWorkItemsAsync(IPluginCapability provider,
         IndexWorkItemRequest request, CancellationToken cancellationToken)
     {
         try
         {
-            return await provider.GetWorkItemsAsync(request, cancellationToken).ConfigureAwait(false);
+            if (provider is IMetadataGatherer gatherer && gatherer.Scopes.HasFlag(MetadataGatheringScope.Index))
+            {
+                var target = request.SourcePath is { } path && Path.IsPathFullyQualified(path)
+                    ? MetadataTarget.FilePath(path)
+                    : MetadataTarget.Text(request.FileName);
+                var queue = new WorkItemQueue();
+                try
+                {
+                    var input = new MetadataGatheringInput { IndexSource = request, IndexQueue = queue };
+                    var result = await MetadataGathererInput.GatherAsync(gatherer, target,
+                        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), cancellationToken, input)
+                        .ConfigureAwait(false);
+                    if (result is { Succeeded: true })
+                        return queue.CreateSet();
+                }
+                catch
+                {
+                    await queue.DisposeAsync().ConfigureAwait(false);
+                    throw;
+                }
+
+                await queue.DisposeAsync().ConfigureAwait(false);
+                return null;
+            }
+
+            return await ((IIndexWorkItemProvider)provider).GetWorkItemsAsync(request, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -85,6 +114,21 @@ public sealed class IndexWorkItemSequence
         {
             PluginFailure.Publish(provider.GetType(), "index", exception);
             return null;
+        }
+    }
+
+    private sealed class WorkItemQueue : IIndexWorkItemQueue, IAsyncDisposable
+    {
+        private readonly List<IndexWorkItemSet> sets = [];
+
+        public void Enqueue(IndexWorkItemSet items) => sets.Add(items);
+
+        public IndexWorkItemSet CreateSet() => new(sets.SelectMany(set => set.Items).ToArray(), DisposeAsync);
+
+        public async ValueTask DisposeAsync()
+        {
+            foreach (var set in sets)
+                await set.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

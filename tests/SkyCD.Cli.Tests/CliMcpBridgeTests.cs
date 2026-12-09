@@ -9,7 +9,7 @@ using SkyCD.Cli.Enum;
 using SkyCD.Cli.Mcp;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
-using SkyCD.Plugin.InternetSource.Core;
+using SkyCD.Plugin.Feature.LicenseInventory;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;

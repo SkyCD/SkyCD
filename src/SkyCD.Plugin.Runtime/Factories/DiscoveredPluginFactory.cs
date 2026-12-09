@@ -36,15 +36,17 @@ public sealed class DiscoveredPluginFactory
     [
         new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
         new(typeof(IHostDialogService), (factory, _) => factory.resolveDialogService),
+        new(typeof(IPluginTemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
         new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id.Id)),
-        new(typeof(IPluginSettingsStorage), (factory, id) => BindPluginService(factory.resolveSettingsStorage, id.Id)),
+        new(typeof(IPluginDataStorage), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
         new(typeof(ITranslationProvider), (factory, plugin) =>
             BindPluginService(factory.ResolveTranslations,
                 TranslationNamespace.FromAssemblyName(plugin.AssemblyName, plugin.Id))),
-        new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id))
+        new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
+        new(typeof(ISourceRecordImporter), (factory, _) => factory.resolveSourceRecordImporter)
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
@@ -52,11 +54,21 @@ public sealed class DiscoveredPluginFactory
             service.Contract.FullName == parameterType.FullName &&
             service.Contract.Assembly.GetName().Name == parameterType.Assembly.GetName().Name)) is not null;
 
-    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<Type, bool> supportsService) =>
-        capabilityType.GetConstructors() is [var constructor] &&
-        constructor.GetParameters().All(parameter => supportsService(parameter.ParameterType))
-            ? constructor
-            : null;
+    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<Type, bool> supportsService)
+    {
+        var constructors = capabilityType.GetConstructors();
+        // Gatherers may also expose constructors that accept parser options or test fixtures.
+        // Discover the unambiguous constructor whose services the host can supply.
+        if (capabilityType.GetInterfaces().Any(contract =>
+                contract.FullName == typeof(IMetadataGatherer).FullName &&
+                contract.Assembly.GetName().Name == typeof(IMetadataGatherer).Assembly.GetName().Name))
+            constructors = constructors.Where(Supported).ToArray();
+
+        return constructors is [var constructor] && Supported(constructor) ? constructor : null;
+
+        bool Supported(ConstructorInfo constructor) =>
+            constructor.GetParameters().All(parameter => supportsService(parameter.ParameterType));
+    }
 
     private sealed record PluginIdentity(string Id, string? AssemblyName);
 
@@ -80,8 +92,9 @@ public sealed class DiscoveredPluginFactory
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IOAuthService>? resolveOAuthService;
-    private readonly Func<string, IPluginSettingsStorage>? resolveSettingsStorage;
+    private readonly Func<string, IPluginDataStorage>? resolveDataStorage;
     private readonly PluginTranslationResolver? resolveTranslations;
+    private readonly Func<ISourceRecordImporter>? resolveSourceRecordImporter;
 
     private readonly ILoggerFactory loggerFactory;
 
@@ -95,16 +108,18 @@ public sealed class DiscoveredPluginFactory
         INetworkAvailability? networkAvailability = null,
         Func<string, IOAuthService>? resolveOAuthService = null,
         Func<IHttpClient>? resolveHttpClient = null,
-        Func<string, IPluginSettingsStorage>? resolveSettingsStorage = null,
+        Func<string, IPluginDataStorage>? resolveDataStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
-        ILoggerFactory? loggerFactory = null)
+        ILoggerFactory? loggerFactory = null,
+        Func<ISourceRecordImporter>? resolveSourceRecordImporter = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
         this.resolveOAuthService = resolveOAuthService;
-        this.resolveSettingsStorage = resolveSettingsStorage;
+        this.resolveDataStorage = resolveDataStorage;
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
+        this.resolveSourceRecordImporter = resolveSourceRecordImporter;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
@@ -167,6 +182,17 @@ public sealed class DiscoveredPluginFactory
         foreach (var capability in capabilities.OfType<IFileFormatPluginCapability>())
         {
             var extension = TryResolveFirstExtension(() => capability.SupportedFormat.Extensions);
+            if (extension is not null)
+            {
+                return extension;
+            }
+        }
+
+        foreach (var gatherer in capabilities.OfType<IMetadataGatherer>())
+        {
+            var extension = TryResolveFirstExtension(() =>
+                gatherer.FileDescriptor?.Extensions ??
+                (gatherer.TargetDescriptor?.PrimaryExtension is { } primary ? [primary] : []));
             if (extension is not null)
             {
                 return extension;

@@ -1,6 +1,6 @@
 # AI content filter
 
-The `SkyCD.Plugin.Filter.AiContent` plugin excludes files by content with a user prompt
+The [SkyCD.Plugin.Filter.AiContent](https://github.com/SkyCD/SkyCD.Plugin.Filter.AiContent) plugin excludes files by content with a user prompt
 evaluated by the installed AI backend (`SkyCD.Plugin.Ai.Description` or
 `SkyCD.Plugin.Ai.Provider`). It introduces the `Filter` plugin kind: content-based
 exclusion applied while files are added or scanned (see
@@ -27,14 +27,20 @@ prompt and excluded when the verdict is `EXCLUDE`. An empty prompt disables the 
   available target.
 - Every failure fails open: a missing backend, an evaluation error or an unrecognized
   verdict keeps the file, and only an explicit exclude verdict drops it. Skipped files are
-  reported through the adding progress log with the `ai-content-filter` stage.
+  reported through the adding progress log with the `content-filter` stage.
 
 ## Contracts
 
-`SkyCD.Plugin.Filter.AiContent.Contracts` is the plugin-owned contracts package
-(Translation shape): `IAiContentFilterCapability` with the `AiContentFilterQuery` and
-`AiContentFilterResult` models. The host binds the single shared copy and aggregates
-every enabled capability in `ContentFilterExtensionManager`; the desktop import funnel
+The shared capability lives in `SkyCD.SDK.Capabilities.ContentFiltering`.
+The host uses the SDK contract to aggregate every enabled capability in `ContentFilterExtensionManager`; the desktop import funnel
 (`AddImportedDocumentsAsync`) consults it before metadata staging. The plugin receives
 the AI backend through the SDK `IAiTextGenerationConsumer` hook, so either AI backend
 works without the filter knowing which one is installed.
+
+## Custom filters
+
+Implement `IContentFilterCapability` to supply a filter through normal plugin discovery.
+`ShouldExcludeAsync` takes the filename, optional local path, size, and MIME type.
+Unknown MIME types are passed as `application/octet-stream`.
+The host calls enabled filters until one returns true to exclude the file. A filter
+can manage its own options and return false for files it does not exclude.

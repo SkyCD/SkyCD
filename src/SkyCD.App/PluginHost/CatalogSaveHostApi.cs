@@ -183,16 +183,16 @@ public sealed class CatalogSaveHostApi(
         {
             var provider = snapshot.Formats.GetWriterForFormat(formatId);
             var providerType = provider.GetType();
-            var expectedType = formatId.ToLowerInvariant() switch
+            // Match both the current writer and older installations that still bundle CSCD with SCD.
+            var assemblyName = providerType.Assembly.GetName().Name;
+            var expectedType = (formatId.ToLowerInvariant(), assemblyName) switch
             {
-                "legacy-scd" => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdPlugin",
-                "legacy-cscd" => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyCscdPlugin",
-                _ => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdBinaryPlugin"
+                ("legacy-scd", "SkyCD.Plugin.FileFormat.LegacySkyCD") => "LegacyScdPlugin",
+                ("legacy-scd-binary", "SkyCD.Plugin.FileFormat.LegacySkyCD") => "LegacyScdBinaryPlugin",
+                ("legacy-cscd", "SkyCD.Plugin.FileFormat.CompressedTextSkyCD" or "SkyCD.Plugin.FileFormat.LegacySkyCD") => "LegacyCscdPlugin",
+                _ => null
             };
-            // Plugin loading can use a separate assembly load context. Match the first-party
-            // assembly and the projection version exposed by the selected writer.
-            if (providerType.FullName == expectedType &&
-                providerType.Assembly.GetName().Name == "SkyCD.Plugin.FileFormat.LegacySkyCD" &&
+            if (expectedType is not null && providerType.FullName == $"{assemblyName}.{expectedType}" &&
                 providerType.GetProperty("LegacyFinalSizeProjectionVersion")?.GetValue(provider) is 1 &&
                 AssessPlannedPartLosses(formatId, parts, includeSizes: true, sourceIndex, cancellationToken) is { } exact)
             {

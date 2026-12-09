@@ -1,9 +1,13 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -60,6 +64,9 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     public bool IsManaging => IsBusy && !IsConnecting;
 
+    internal bool ManagesRemoteCredentials => session is IRemoteCatalogConnectorProvider provider &&
+        provider.Connectors.Any(connector => connector.ManagesCredentials);
+
     private bool RequiresFolderSignIn => ProviderId == "magix" && !AllowSignOut;
 
     [ObservableProperty]
@@ -88,6 +95,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
 
     public bool ShowSignOut => IsConnected && AllowSignOut;
     public bool CanSignOut => CanManage && AllowSignOut;
+    internal Func<Task<bool>>? PrepareCatalogSignInAsync { get; set; }
     internal Action? DisconnectFolder { get; set; }
     internal string? AccountConnectedHere { get; private set; }
 
@@ -100,7 +108,8 @@ public partial class AccountConnectorItemViewModel : ObservableObject
     {
         try
         {
-            var status = await Task.Run(() => session.GetStatusAsync(cancellationToken), cancellationToken);
+            var status = await Task.Run(() => CatalogPropertyProtection.RunForAccountAsync(session,
+                () => session.GetStatusAsync(cancellationToken)), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             ApplyStatus(status);
         }
@@ -128,16 +137,13 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         {
             await RunAsync(async token =>
             {
-                var result = await session.ConnectAsync(token);
-                if (!result.Success)
+                if (session is IHasSecretProperties && PrepareCatalogSignInAsync is { } prepare && !await prepare())
                 {
-                    ErrorMessage = result.Error ?? LocalizationService.Current.Get(UiKeys.AccountSignInFailed);
                     return false;
                 }
 
-                ApplyStatus(await session.GetStatusAsync(token));
-                AccountConnectedHere = Status?.AccountId;
-                return true;
+                token.ThrowIfCancellationRequested();
+                return await CatalogPropertyProtection.RunForAccountAsync(session, () => ConnectAndRefreshAsync(token));
             }, UiKeys.AccountSignInFailed, cancellationToken);
         }
         finally
@@ -146,16 +152,30 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         }
     }
 
+    private async Task<bool> ConnectAndRefreshAsync(CancellationToken token)
+    {
+        var result = await session.ConnectAsync(token);
+        if (!result.Success)
+        {
+            ErrorMessage = result.Error ?? LocalizationService.Current.Get(UiKeys.AccountSignInFailed);
+            return false;
+        }
+
+        ApplyStatus(await session.GetStatusAsync(token));
+        AccountConnectedHere = Status?.AccountId;
+        return true;
+    }
+
     [RelayCommand(CanExecute = nameof(CanManage))]
-    private Task SyncAsync() => RunAsync(async cancellationToken =>
+    private Task SyncAsync() => RunAsync(cancellationToken => CatalogPropertyProtection.RunForAccountAsync(session, async () =>
     {
         await session.SyncAsync(cancellationToken);
         ApplyStatus(await session.GetStatusAsync(cancellationToken));
         return true;
-    }, UiKeys.AccountSyncFailed);
+    }), UiKeys.AccountSyncFailed);
 
     [RelayCommand(CanExecute = nameof(CanSignOut))]
-    private Task SignOutAsync() => RunAsync(async cancellationToken =>
+    private Task SignOutAsync() => RunAsync(cancellationToken => CatalogPropertyProtection.RunForAccountAsync(session, async () =>
     {
         if (DisconnectFolder is { } disconnect)
         {
@@ -169,7 +189,7 @@ public partial class AccountConnectorItemViewModel : ObservableObject
         AccountConnectedHere = null;
         ApplyStatus(await session.GetStatusAsync(cancellationToken));
         return true;
-    }, UiKeys.AccountSignOutFailed);
+    }), UiKeys.AccountSignOutFailed);
 
     private async Task RunAsync(Func<CancellationToken, Task<bool>> action, string failureKey,
         CancellationToken cancellationToken = default)
