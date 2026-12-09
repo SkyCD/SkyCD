@@ -185,28 +185,15 @@ provider is lost. The saved enabled state of the replaced plugin is carried over
 that have no explicit choice, and the replaced plugin is hidden from Options while a replacement
 stays installed. Removing the replacement makes the old plugin visible and available again.
 
-## Plugin storage scopes (SDK 3.0, #2442)
+## Plugin document storage
 
-The host gives plugins database-neutral document storage through `IPluginDocumentService`. Both scopes use
-`IPluginCollection` and `PluginDocumentRecord` and namespace persistent collections by the plugin id, so a plugin
-reuses its own data across releases and never collides with another plugin.
+Inject `IPluginDocumentService` for application-wide records such as trusted remote host keys or ACP agent settings.
+The desktop and CLI hosts namespace collections by plugin ID. The collections survive restarts and are available
+without an open catalog. Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates
+an independent collection that is deleted when its handle is disposed.
 
-- **Catalog scope** — mark the `IPluginDocumentService` constructor parameter with `[CatalogStorage]`.
-  Collections live in the currently open catalog database. The API throws when no catalog is open, and the data
-  travels with the catalog file, so it belongs with backup/export semantics and is removed when the catalog is.
-  Use it for records that describe entries of a specific catalog (loans, per-catalog notes).
-- **Application scope** — accept `IPluginDocumentService` in a public capability constructor.
-  The desktop and CLI hosts supply it during discovery, using the plugin ID from assembly metadata
-  and the host's persistent application database. The capability can open collections during construction.
-  They survive restarts and are available with or without an open catalog. Use them for installation-wide
-  data such as trusted remote host keys or ACP agent settings.
-
-Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates an independent
-collection in the assigned database, and disposing the handle deletes it.
-
-When migrating from `IPluginAppStorageConsumer.InitializeAppStorage`, keep the plugin ID, collection names
-and document format. The same collections are opened in place. FTP and AI Description still import their
-older JSON settings when needed. A capability can request both scopes in the same constructor.
+Use `ICatalogService` and live-source folder registration for records that belong to a catalog. Live writes use
+the token issued by the host for the source folder.
 
 ## Embedded Options configuration (SDK 2.0 migration, #828)
 

@@ -28,8 +28,8 @@ The dialog panel collects, top to bottom:
 - a physical destination folder, required and always absolute;
 - an optional source label.
 
-Multiple sources can be configured at once. The plugin owns their configuration: `AddSourceAsync` persists
-each source through `IPluginDocumentService` in the open catalog, and the host keeps no motion-detector state.
+Multiple sources can be configured at once. The planned live-source migration tracks each source as a catalog folder
+with its own configuration. SkyCD registers the source folder and issues a token for capture writes (issue #2750).
 
 Captured frames are written by the plugin into the physical destination folder and reported to the host
 through `ISourceFactoryHostApi.ImportSourceFilesAsync`. The host creates the catalog entries under

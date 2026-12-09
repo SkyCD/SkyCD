@@ -11,8 +11,7 @@ using CblDatabase = Couchbase.Lite.Database;
 namespace SkyCD.Core.Storage;
 
 /// <summary>
-/// Shared collection plumbing for plugin storage so the catalog-scoped and application-scoped APIs open
-/// identically structured, per-plugin namespaced collections over a host-managed Couchbase database.
+/// Collection plumbing for per-plugin storage over the host application database.
 /// </summary>
 public static class PluginStorageCollections
 {
@@ -28,7 +27,7 @@ public static class PluginStorageCollections
         return new PluginCollection(name, collection);
     }
 
-    public static IPluginTemporaryCollection CreateTemporary(CblDatabase database, string name)
+    internal static IPluginTemporaryCollection CreateTemporary(CblDatabase database, string name)
     {
         var collection = DatabaseGate.Run(database,
             () => database.CreateCollection($"operation-{Guid.NewGuid():N}", TemporaryScope));

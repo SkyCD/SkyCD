@@ -9,7 +9,6 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
-using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.Ui;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -95,7 +94,6 @@ public sealed class DiscoveredPluginFactory
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IOAuthService>? resolveOAuthService;
     private readonly Func<string, IPluginDocumentService>? resolveDataStorage;
-    private readonly Func<string, IPluginDocumentService>? resolveCatalogStorage;
     private readonly PluginTranslationResolver? resolveTranslations;
     private readonly Func<ISourceRecordImporter>? resolveSourceRecordImporter;
     private readonly Func<string, ICatalogService>? resolveCatalogService;
@@ -116,14 +114,12 @@ public sealed class DiscoveredPluginFactory
         PluginTranslationResolver? resolveTranslations = null,
         ILoggerFactory? loggerFactory = null,
         Func<ISourceRecordImporter>? resolveSourceRecordImporter = null,
-        PluginCatalogServiceResolver? resolveCatalogService = null,
-        Func<string, IPluginDocumentService>? resolveCatalogStorage = null)
+        PluginCatalogServiceResolver? resolveCatalogService = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
         this.resolveOAuthService = resolveOAuthService;
         this.resolveDataStorage = resolveDataStorage;
-        this.resolveCatalogStorage = resolveCatalogStorage;
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         this.resolveSourceRecordImporter = resolveSourceRecordImporter;
@@ -270,7 +266,6 @@ public sealed class DiscoveredPluginFactory
                 services.Add(service.Contract, resolve);
             }
         }
-        var catalogStorage = BindPluginService(resolveCatalogStorage, identity.Id);
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
@@ -278,9 +273,9 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
-                    var constructor = GetCapabilityConstructor(type, parameter => Resolve(parameter) is not null);
+                    var constructor = GetCapabilityConstructor(type, parameter => services.ContainsKey(parameter.ParameterType));
                     return constructor?.Invoke(constructor.GetParameters()
-                        .Select(parameter => Resolve(parameter)!()).ToArray()) as IPluginCapability;
+                        .Select(parameter => services[parameter.ParameterType]()).ToArray()) as IPluginCapability;
                 }
                 catch
                 {
@@ -292,17 +287,6 @@ public sealed class DiscoveredPluginFactory
             .Where(static capability => IsInspectable(capability))
             .DistinctBy(static capability => capability.GetType())
             .ToList();
-
-        Func<object>? Resolve(ParameterInfo parameter)
-        {
-            if (parameter.ParameterType == typeof(IPluginDocumentService) &&
-                parameter.IsDefined(typeof(CatalogStorageAttribute)))
-            {
-                return catalogStorage;
-            }
-
-            return services.GetValueOrDefault(parameter.ParameterType);
-        }
     }
 
     private sealed class HeadlessTranslations : ITranslationProvider

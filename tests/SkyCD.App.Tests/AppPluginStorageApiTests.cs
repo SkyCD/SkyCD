@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Couchbase;
 using SkyCD.Core.Storage;
-using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities;
 using SkyCD.Plugin.Runtime.Factories;
@@ -124,63 +123,5 @@ public sealed class AppPluginStorageApiTests
     private sealed class SettingsCapability(IPluginDocumentService storage) : IPluginCapability
     {
         public IPluginCollection Hosts { get; } = storage.OpenCollection("trusted-hosts");
-    }
-
-    [Fact]
-    public void DiscoveryInjectsBothStorageScopesForTheSamePlugin()
-    {
-        using var workspace = new TestWorkspace();
-        using var databaseManager = new DatabaseManager();
-        databaseManager.Connect("default", workspace.Root);
-        var assembly = typeof(ScopedStorageCapability).Assembly;
-        var pluginId = assembly.GetName().Name!;
-        var appStorage = new AppPluginStorageApiFactory(databaseManager).ForPlugin(pluginId);
-        var catalogStorage = new PluginStorageApiFactory(new OpenCatalogState()).ForPlugin(pluginId);
-        var factory = new DiscoveredPluginFactory(
-            resolveDataStorage: id =>
-            {
-                Assert.Equal(pluginId, id);
-                return appStorage;
-            },
-            resolveCatalogStorage: id =>
-            {
-                Assert.Equal(pluginId, id);
-                return catalogStorage;
-            });
-
-        var capability = Assert.Single(factory.BuildFromAssembly(assembly).Capabilities
-            .OfType<ScopedStorageCapability>());
-
-        Assert.Same(appStorage, capability.Application);
-        Assert.Same(catalogStorage, capability.Catalog);
-
-        var headlessFactory = new DiscoveredPluginFactory(resolveDataStorage: _ => appStorage);
-        Assert.Empty(headlessFactory.BuildFromAssembly(assembly).Capabilities.OfType<ScopedStorageCapability>());
-    }
-
-    private sealed class ScopedStorageCapability(IPluginDocumentService application,
-        [CatalogStorage] IPluginDocumentService catalog) : IPluginCapability
-    {
-        public IPluginDocumentService Application { get; } = application;
-
-        public IPluginDocumentService Catalog { get; } = catalog;
-    }
-
-    [Fact]
-    public void AppStorageDoesNotRequireCatalogWhileCatalogStorageDoes()
-    {
-        using var workspace = new TestWorkspace();
-        using var databaseManager = new DatabaseManager();
-        databaseManager.Connect("default", workspace.Root);
-
-        var app = new AppPluginStorageApiFactory(databaseManager)
-            .ForPlugin("skycd.sftp")
-            .OpenCollection("trusted-hosts");
-        app.Upsert("host", new Dictionary<string, object?> { ["ok"] = "1" });
-        Assert.NotNull(app.Get("host"));
-
-        var catalogState = new OpenCatalogState();
-        Assert.Throws<PluginStorageUnavailableException>(() =>
-            new PluginStorageApiFactory(catalogState).ForPlugin("skycd.sftp").OpenCollection("trusted-hosts"));
     }
 }

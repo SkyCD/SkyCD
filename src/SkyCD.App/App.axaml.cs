@@ -21,7 +21,6 @@ using SkyCD.App.Plugins;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
-using SkyCD.Core.Storage;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Plugin.Runtime.Installation;
@@ -463,7 +462,6 @@ public partial class App : Avalonia.Application
             registrator.Register<DescriptionEntryFactsApi>(Reuse.Singleton);
             registrator.Register<MimeTypeRegistry>(Reuse.Singleton);
             registrator.Register<LocationApiAdapter>(Reuse.Singleton);
-            registrator.Register<ICatalogPluginStorageFactory, PluginStorageApiFactory>(Reuse.Singleton);
             registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);
             registrator.Register<MainWindowViewModel>(Reuse.Singleton);
             registrator.Register<MainWindow>(Reuse.Singleton);
