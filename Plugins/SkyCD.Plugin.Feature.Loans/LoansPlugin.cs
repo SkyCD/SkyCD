@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,7 +10,6 @@ using Avalonia.Media;
 using Couchbase.Lite;
 using SkyCD.Couchbase.Attributes;
 using SkyCD.Documents;
-using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities;
@@ -140,7 +138,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationPr
     private Task OpenContactsAsync() => openConfigurationAsync?.Invoke(ContactsPageId) ?? Task.CompletedTask;
 
     /// <inheritdoc />
-    public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogEntry> entries)
+    public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries)
     {
         RefreshActiveLoans();
         return activeLoans.Count == 0
@@ -210,13 +208,13 @@ public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationPr
         ])
     ];
 
-    private static bool IsLendable(CatalogEntry entry) => entry.Kind is CatalogEntryKind.Media or CatalogEntryKind.Volume;
+    private static bool IsLendable(CatalogRecord entry) => entry.Kind == CatalogRecordKind.Media;
 
-    private bool HasActiveLoan(CatalogEntry entry) =>
+    private bool HasActiveLoan(CatalogRecord entry) =>
         IsLendable(entry) && Service()?.GetHistory(entry.Id).Any(loan => loan.IsActive) == true;
 
     /// <inheritdoc />
-    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogEntry entry)
+    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogRecord entry)
     {
         if (Service() is not { } service)
         {
@@ -238,11 +236,11 @@ public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationPr
     }
 
     /// <inheritdoc />
-    public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogEntry entry,
+    public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogRecord entry,
         CancellationToken cancellationToken = default) =>
         ExecuteEntryCommandAsync(commandId, [entry], cancellationToken);
 
-    public async Task<bool> ExecuteEntryCommandAsync(string commandId, IReadOnlyList<CatalogEntry> entries,
+    public async Task<bool> ExecuteEntryCommandAsync(string commandId, IReadOnlyList<CatalogRecord> entries,
         CancellationToken cancellationToken = default)
     {
         if (entries.Count == 0 || Service() is not { } service)
@@ -309,7 +307,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationPr
         return false;
     }
 
-    internal async Task<bool> ReturnSelectedAsync(CatalogLoanService service, IReadOnlyList<CatalogEntry> entries,
+    internal async Task<bool> ReturnSelectedAsync(CatalogLoanService service, IReadOnlyList<CatalogRecord> entries,
         Func<Task<bool>> confirmAsync, Func<Task> showNoActiveLoansAsync, CancellationToken cancellationToken = default)
     {
         var active = entries.Select(entry => service.GetHistory(entry.Id).FirstOrDefault(loan => loan.IsActive))
@@ -357,12 +355,11 @@ public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationPr
         }
 
         await ExecuteEntryCommandAsync(commandId,
-            new CatalogEntry(entryId, string.Empty, string.Empty, null, CatalogEntryKind.Other, 0,
-                new Dictionary<string, string>()), cancellationToken).ConfigureAwait(false);
+            new CatalogRecord(entryId, string.Empty, CatalogRecordKind.File), cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task<ImportOutcome?> OnEntriesImportedAsync(IReadOnlyList<CatalogEntry> entries,
+    public async Task<ImportOutcome?> OnEntriesImportedAsync(IReadOnlyList<CatalogRecord> entries,
         CancellationToken cancellationToken = default)
     {
         if (Service() is not { } service || entries.Count == 0)
@@ -370,33 +367,15 @@ public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationPr
             return null;
         }
 
-        var documents = entries.Select(entry =>
-        {
-            var properties = new PropertiesCollection();
-            foreach (var (key, value) in entry.Properties)
-            {
-                properties[key] = value;
-            }
-
-            return new CatalogDocument
-            {
-                Id = entry.Id,
-                Name = entry.Name,
-                ParentId = entry.ParentId,
-                Size = entry.Size,
-                Properties = properties
-            };
-        }).ToArray();
-
         return await Task.Run(() =>
         {
-            var warnings = new ImportedLoanMapper(service).Import(documents);
+            var warnings = new ImportedLoanMapper(service).Import(entries);
             if (warnings.Count > 0)
             {
                 Invalidate();
             }
 
-            return new ImportOutcome(warnings, documents.Length);
+            return new ImportOutcome(warnings, entries.Count);
         }, cancellationToken).ConfigureAwait(false);
     }
 

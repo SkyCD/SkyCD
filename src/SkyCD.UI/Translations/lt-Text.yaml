@@ -431,6 +431,10 @@ common:
   delete: "Pa_šalinti"
   copy: "_Kopijuoti"
 dialog:
+  catalog_export:
+    elevation:
+      title: "Katalogo eksportavimas"
+      prompt: "Eksportuoti į {0} administratoriaus teisėmis?"
   capture:
     destination_is_required: "Pasirinkite paskirties aplanką."
     destination_not_absolute: "Įveskite absoliutų aplanko kelią."

@@ -13,12 +13,12 @@ public sealed partial class FileFormatManager : IFileFormatService
 {
     private readonly Func<FileFormatManager>? resolveCurrentFormats;
     private readonly Func<string?>? resolveCatalogPath;
-    private readonly Func<string, IReadOnlyList<(string FileName, IAsyncEnumerable<CatalogRecord> Records)>,
+    private readonly Func<string, string, IAsyncEnumerable<CatalogRecord>,
         CancellationToken, Task<IReadOnlyList<FileFormatDataLossItem>>>? assessCatalogParts;
     private readonly Func<string, string, IAsyncEnumerable<CatalogRecord>, string, CancellationToken, Task<long>>? writeCatalogPart;
 
     public FileFormatManager(Func<FileFormatManager> resolveCurrentFormats, Func<string?> resolveCatalogPath,
-        Func<string, IReadOnlyList<(string FileName, IAsyncEnumerable<CatalogRecord> Records)>,
+        Func<string, string, IAsyncEnumerable<CatalogRecord>,
             CancellationToken, Task<IReadOnlyList<FileFormatDataLossItem>>> assessCatalogParts,
         Func<string, string, IAsyncEnumerable<CatalogRecord>, string, CancellationToken, Task<long>> writeCatalogPart)
         : this([])
@@ -45,56 +45,59 @@ public sealed partial class FileFormatManager : IFileFormatService
     {
         var path = Path.GetFullPath(fileName);
         var manager = CurrentFormats;
-        return new SelectedReader(manager, manager.GetReaderFor(path, contentStream: null), path);
+        return new SelectedReader(manager, manager.GetReaderFor(path));
     }
 
-    private sealed class SelectedReader(FileFormatManager manager, IFileFormatPluginCapability reader, string path)
-        : IFileReader
+    private sealed class SelectedReader(FileFormatManager manager, IFileReader reader) : IFileReader
     {
         public FileFormatDescriptor SupportedFormat => reader.SupportedFormat;
 
-        public async Task<FileFormatReadResult> ReadAsync(CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await using var source = Directory.Exists(path)
-                ? Stream.Null
-                : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 4096,
-                    FileOptions.Asynchronous | FileOptions.SequentialScan);
-            return await manager.ReadAsync(reader, new FileFormatReadRequest
-            {
-                FormatId = SupportedFormat.FormatId,
-                FileName = Path.GetFileName(path),
-                SourcePath = path,
-                Source = source
-            }, cancellationToken).ConfigureAwait(false);
-        }
+        public FileReadResult
+            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
+            manager.ReadCatalog(reader, sourcePath, cancellationToken);
     }
 
     IFileWriter IFileFormatService.GetWriter(string formatId)
     {
-        var capability = CurrentFormats.GetWriterForFormat(formatId);
-        if (assessCatalogParts is null || writeCatalogPart is null)
-        {
-            throw new InvalidOperationException("Catalog parts require an active catalog host.");
-        }
+        var manager = CurrentFormats;
+        var capability = manager.GetWriterForFormat(formatId);
+        var selectedFormatId = capability.SupportedFormat.FormatId;
+        Task<IReadOnlyList<FileFormatDataLossItem>> Assess(string fileName, IAsyncEnumerable<CatalogRecord> records,
+            CancellationToken token) =>
+            assessCatalogParts is null ? capability.AssessDataLossAsync(fileName, records, token) :
+                assessCatalogParts(selectedFormatId, fileName, records, token);
 
-        return new SelectedWriter(capability.SupportedFormat, assessCatalogParts, writeCatalogPart);
+        Task<long> Write(string destination, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken token) =>
+            writeCatalogPart is null ? manager.WriteCatalogAsync(selectedFormatId, destination, records, metadata, token) :
+                writeCatalogPart(selectedFormatId, Path.GetFileName(destination), records, destination, token);
+
+        return capability is IFileExporter
+            ? new SelectedExporter(capability.SupportedFormat, Assess, Write)
+            : new SelectedWriter(capability.SupportedFormat, Assess, Write);
     }
 
-    private sealed class SelectedWriter(FileFormatDescriptor supportedFormat,
-        Func<string, IReadOnlyList<(string FileName, IAsyncEnumerable<CatalogRecord> Records)>,
+    private class SelectedWriter(FileFormatDescriptor supportedFormat,
+        Func<string, IAsyncEnumerable<CatalogRecord>,
             CancellationToken, Task<IReadOnlyList<FileFormatDataLossItem>>> assess,
-        Func<string, string, IAsyncEnumerable<CatalogRecord>, string, CancellationToken, Task<long>> write)
-        : IFileWriter
+        Func<string, IAsyncEnumerable<CatalogRecord>, IReadOnlyDictionary<string, object?>?,
+            CancellationToken, Task<long>> write) : IFileWriter
     {
         public FileFormatDescriptor SupportedFormat => supportedFormat;
 
-        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
-            IReadOnlyList<(string FileName, IAsyncEnumerable<CatalogRecord> Records)> parts,
-            CancellationToken cancellationToken) => assess(supportedFormat.FormatId, parts, cancellationToken);
+        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+            IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+            assess(fileName, records, cancellationToken);
 
-        public Task<long> WriteAsync(string fileName, IAsyncEnumerable<CatalogRecord> records, string destinationPath,
-            CancellationToken cancellationToken) =>
-            write(supportedFormat.FormatId, fileName, records, destinationPath, cancellationToken);
+        public Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken) =>
+            write(destinationPath, records, metadata, cancellationToken);
     }
+
+    private sealed class SelectedExporter(FileFormatDescriptor supportedFormat,
+        Func<string, IAsyncEnumerable<CatalogRecord>,
+            CancellationToken, Task<IReadOnlyList<FileFormatDataLossItem>>> assess,
+        Func<string, IAsyncEnumerable<CatalogRecord>, IReadOnlyDictionary<string, object?>?,
+            CancellationToken, Task<long>> write)
+        : SelectedWriter(supportedFormat, assess, write), IFileExporter;
 }

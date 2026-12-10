@@ -593,7 +593,10 @@ public partial class MainWindow
                         var byId = entries
                             .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
                             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-                        var imported = entries.Select(entry => CatalogEntryProjection.Project(entry, byId)).ToArray();
+                        var imported = entries.Select(entry => CatalogRecordProjection.Read(entry) with
+                        {
+                            Path = CatalogEntryProjection.BuildPath(entry, byId)
+                        }).ToArray();
                         importWarnings = ServiceProvider.Resolve<CatalogImportExtensionManager>()
                             .RunAsync(imported, TimeSpan.FromSeconds(30))
                             .GetAwaiter()

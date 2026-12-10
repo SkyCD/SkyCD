@@ -9,6 +9,7 @@ using Avalonia.Platform.Storage;
 using SkyCD.Couchbase;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -60,7 +61,7 @@ public sealed class RuntimeCoverageTests
             new("json", "JSON", [".json"], ["application/json"], true, true));
         var duplicateCapability = new FakeFileFormatCapability(
             new("json", "JSON Duplicate", [".json"], ["application/json"], true, true));
-        var readOnlyCapability = new FakeFileFormatCapability(
+        var readOnlyCapability = new FakeFileReader(
             new("xml", "XML", [".xml"], ["application/xml"], true, false));
 
         var manager = new FileFormatManager([readWriteCapability, duplicateCapability, readOnlyCapability]);
@@ -68,35 +69,17 @@ public sealed class RuntimeCoverageTests
         Assert.Equal(2, manager.GetOpenFormats().Count);
         Assert.Single(manager.GetSaveFormats());
         Assert.Equal("json", manager.GetPreferredSaveExtension());
-        Assert.Same(readWriteCapability, manager.GetInstanceFor("data.JSON"));
+        Assert.Same(readWriteCapability, manager.GetReaderFor("data.JSON"));
 
-        await using var readStream = new MemoryStream();
-        var readResult = await manager.ReadAsync(new FileFormatReadRequest
-        {
-            Source = readStream,
-            FormatId = "json",
-            FileName = "data.json"
-        }, CancellationToken.None);
-        Assert.True(readResult.Success);
+        var items = await manager.ReadCatalog("data.json", "json").Records.ToArrayAsync();
+        Assert.Empty(items);
 
-        await using var writeStream = new MemoryStream();
-        var writeResult = await manager.WriteAsync(new FileFormatWriteRequest
-        {
-            Target = writeStream,
-            FormatId = "json",
-            FileName = "data.json",
-            Payload = new object()
-        }, CancellationToken.None);
-        Assert.True(writeResult.Success);
-
-        await Assert.ThrowsAnyAsync<InvalidOperationException>(async () =>
-            await manager.WriteAsync(new FileFormatWriteRequest
-            {
-                Target = new MemoryStream(),
-                FormatId = "xml",
-                FileName = "data.xml",
-                Payload = new object()
-            }, CancellationToken.None));
+        using var workspace = new TestWorkspace();
+        var output = workspace.GetPath("data.json");
+        var length = await manager.WriteCatalogAsync("json", output, AsyncEnumerable.Empty<CatalogRecord>());
+        Assert.Equal(0, length);
+        Assert.True(File.Exists(output));
+        Assert.Throws<FileFormatReadOnlyException>(() => manager.GetWriterForFormat("xml"));
     }
 
     [Fact]
@@ -109,8 +92,8 @@ public sealed class RuntimeCoverageTests
 
         var manager = new FileFormatManager([wildcardCapability, noDotCapability]);
 
-        Assert.Same(wildcardCapability, manager.GetInstanceFor("example.scd"));
-        Assert.Same(noDotCapability, manager.GetInstanceFor("example.ASCD"));
+        Assert.Same(wildcardCapability, manager.GetReaderFor("example.scd"));
+        Assert.Same(noDotCapability, manager.GetReaderFor("example.ASCD"));
         Assert.Equal("legacy-scd", manager.ResolveFormatId(null, "example.scd", forWrite: false));
         Assert.Equal("legacy-ascd", manager.ResolveFormatId(null, "example.ascd", forWrite: false));
     }
@@ -214,11 +197,11 @@ public sealed class RuntimeCoverageTests
         var gzip = new FakeFileFormatCapability(new("gzip", "GZip", [".gz"], [], true, true));
         var tar = new FakeFileFormatCapability(new("tar", "Tar", ["*.tar.gz", ".tgz"], [], true, true));
         var manager = new FileFormatManager([gzip, tar]);
-        Assert.Same(tar, manager.GetInstanceFor("catalog.TAR.GZ"));
+        Assert.Same(tar, manager.GetReaderFor("catalog.TAR.GZ"));
         Assert.Equal("tar", manager.ResolveFormatId(null, "catalog.TAR.GZ", forWrite: false));
         Assert.Equal("tar", manager.ResolveFormatId(null, "catalog.TAR.GZ", forWrite: true));
-        Assert.Same(gzip, manager.GetInstanceFor("catalog.gz"));
-        Assert.Throws<UnsupportedFileFormatException>(() => manager.GetInstanceFor("catalog.tar.gz.bak"));
+        Assert.Same(gzip, manager.GetReaderFor("catalog.gz"));
+        Assert.Throws<UnsupportedFileFormatException>(() => manager.GetReaderFor("catalog.tar.gz.bak"));
     }
 
     private interface IFakePluginCapability : IPluginCapability
@@ -229,21 +212,23 @@ public sealed class RuntimeCoverageTests
     {
     }
 
-    private sealed class FakeFileFormatCapability(FileFormatDescriptor descriptor) : IFileFormatPluginCapability
+    private class FakeFileReader(FileFormatDescriptor descriptor) : IFileReader
     {
         public FileFormatDescriptor SupportedFormat { get; } = descriptor;
 
-        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            return Task.FromResult(new FileFormatReadResult { Success = true, Payload = new object() });
-        }
+        public FileReadResult
+            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
+            new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
+    }
 
-        public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-            CancellationToken cancellationToken = default)
+    private sealed class FakeFileFormatCapability(FileFormatDescriptor descriptor)
+        : FakeFileReader(descriptor), IFileWriter
+    {
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
-            return Task.FromResult(new FileFormatWriteResult { Success = true });
+            await using var target = new FileStream(destinationPath, FileMode.CreateNew);
+            return target.Length;
         }
     }
 }
-

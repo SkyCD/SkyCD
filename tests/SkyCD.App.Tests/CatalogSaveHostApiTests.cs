@@ -18,6 +18,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -78,7 +79,7 @@ public sealed class CatalogSaveHostApiTests
         var writer = saveHost.GetWriter("skycd-json");
         Assert.Equal("skycd-json", writer.SupportedFormat.FormatId);
         var before = workspace.GetPath("before.json");
-        await writer.WriteAsync(partName, records.ToAsyncEnumerable(), before);
+        await WriteAsync(writer, partName, records.ToAsyncEnumerable(), before);
 
         repository.Save("item", new CatalogDocument { Id = "item", Name = "Changed" });
         formats = new FileFormatManager([]);
@@ -90,7 +91,7 @@ public sealed class CatalogSaveHostApiTests
         var record = Assert.Single(records);
         var readRecord = Assert.Single(await read.ToArrayAsync());
         await Assert.ThrowsAsync<CatalogSaveSourceChangedException>(async () =>
-            await writer.WriteAsync(partName, Generate(readRecord), workspace.GetPath("closed.json")));
+            await WriteAsync(writer, partName, Generate(readRecord), workspace.GetPath("closed.json")));
         Assert.Empty(await reader.ReadDocumentsAsync().ToArrayAsync());
         Assert.Equal(record.Id, readRecord.Id);
         Assert.Equal(record.Name, readRecord.Name);
@@ -100,16 +101,16 @@ public sealed class CatalogSaveHostApiTests
         Assert.Equal("Example", record.Properties["Title"]);
         Assert.False(record.Properties.ContainsKey(InternetSourceRefreshSettings.ProtectedCredentialReferenceKey));
         var after = workspace.GetPath("after.json");
-        var length = await writer.WriteAsync(partName, records.ToAsyncEnumerable(), after);
+        var length = await WriteAsync(writer, partName, records.ToAsyncEnumerable(), after);
         Assert.Equal(await File.ReadAllBytesAsync(before), await File.ReadAllBytesAsync(after));
         Assert.Equal(new FileInfo(after).Length, length);
 
         var rejected = workspace.GetPath("rejected.json");
         await Assert.ThrowsAsync<CatalogSaveSourceChangedException>(() =>
-            writer.WriteAsync(partName, Generate(record with { Name = "Uncaptured" }), rejected));
+            WriteAsync(writer, partName, Generate(record with { Name = "Uncaptured" }), rejected));
         Assert.False(File.Exists(rejected));
         await Assert.ThrowsAsync<IOException>(() =>
-            writer.WriteAsync(partName, Generate(record), after));
+            WriteAsync(writer, partName, Generate(record), after));
         Assert.Equal(length, new FileInfo(after).Length);
     }
 
@@ -125,40 +126,46 @@ public sealed class CatalogSaveHostApiTests
         repository.Save("second", new CatalogDocument { Id = "second", Name = "Second", Status = "unchanged" });
         var openCatalog = new OpenCatalogState();
         openCatalog.Attach(repository);
-        var entries = CatalogEntryProjection.ProjectAll(openCatalog.Repository!.GetAll());
-        var first = Assert.Single(entries, entry => entry.Id == "first");
-        var second = Assert.Single(entries, entry => entry.Id == "second");
+        var catalog = new CatalogServiceHost(openCatalog, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("split-test");
+        var records = await catalog.ReadDocumentsAsync().OrderByDescending(entry => entry.Id).ToArrayAsync();
+        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
         var formats = new FileFormatManager([new JsonCatalogPlugin()]);
-        var saveHost = new CatalogSaveHostApi(repositories, openCatalog, static () => throw new InvalidOperationException("Plugin discovery is outside this test."), () => formats);
+        var saveHost = new CatalogSaveHostApi(repositories, openCatalog, () => plugins, () => formats).FileFormats;
         const string formatId = "skycd-json";
         const string filename = "part.json";
+        var writer = saveHost.GetWriter(formatId);
 
-        await using var target = new MemoryStream();
-        await saveHost.WriteAsync(formatId, filename, target, [second, first], []);
-        target.Position = 0;
-        using var measured = await JsonDocument.ParseAsync(target);
+        var target = workspace.GetPath("measured.json");
+        await WriteAsync(writer, filename, records.ToAsyncEnumerable(), target);
+        await using var measuredFile = File.OpenRead(target);
+        using var measured = await JsonDocument.ParseAsync(measuredFile);
         var rows = measured.RootElement.GetProperty("payload");
         Assert.Equal(["second", "first"], rows.EnumerateArray().Select(row => row.GetProperty("id").GetString()));
         Assert.Equal("original", rows[1].GetProperty("status").GetString());
 
         repository.Save("first", new CatalogDocument { Id = "first", Name = "First", Status = "updated" });
 
+        var updated = await catalog.ReadDocumentsAsync().OrderByDescending(entry => entry.Id).ToArrayAsync();
+        var first = Assert.Single(updated, entry => entry.Id == "first");
         var path = workspace.GetPath(filename);
-        await saveHost.WriteFileAsync(formatId, path, [first], []);
+        await WriteAsync(writer, filename, Generate(first), path);
         await using var file = File.OpenRead(path);
         using var written = await JsonDocument.ParseAsync(file);
         var writtenRow = Assert.Single(written.RootElement.GetProperty("payload").EnumerateArray());
         Assert.Equal("first", writtenRow.GetProperty("id").GetString());
         Assert.Equal("updated", writtenRow.GetProperty("status").GetString());
 
-        await Assert.ThrowsAsync<CatalogSaveSourceChangedException>(() =>
-            saveHost.WriteAsync(formatId, filename, new MemoryStream(), [first with { Id = "missing" }], []));
+        await Assert.ThrowsAsync<CatalogSaveSourceChangedException>(async () =>
+            await WriteAsync(writer, filename, Generate(first with { Id = "missing" }), workspace.GetPath("missing.json")));
 
-        await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(async index =>
         {
-            await using var concurrentTarget = new MemoryStream();
-            await saveHost.WriteAsync(formatId, filename, concurrentTarget, [second, first], []);
-            concurrentTarget.Position = 0;
+            var concurrentPath = workspace.GetPath($"concurrent-{index}.json");
+            await WriteAsync(writer, filename, updated.ToAsyncEnumerable(), concurrentPath);
+            await using var concurrentTarget = File.OpenRead(concurrentPath);
             using var concurrent = await JsonDocument.ParseAsync(concurrentTarget);
             var concurrentRows = concurrent.RootElement.GetProperty("payload");
             Assert.Equal(["second", "first"],
@@ -166,10 +173,13 @@ public sealed class CatalogSaveHostApiTests
             Assert.Equal("updated", concurrentRows[1].GetProperty("status").GetString());
         }));
 
-        openCatalog.Attach(null);
-        await Assert.ThrowsAsync<CatalogSaveSourceChangedException>(() =>
-            saveHost.WriteAsync(formatId, filename, target, [first], []));
+        await Assert.ThrowsAsync<CatalogSaveSourceChangedException>(async () =>
+            await WriteAsync(writer, filename, new[] { records[0], first }.ToAsyncEnumerable(), workspace.GetPath("mixed.json")));
     }
+
+    private static Task<long> WriteAsync(IFileWriter writer, string fileName,
+        IAsyncEnumerable<CatalogRecord> records, string path) =>
+        writer.WriteAsync(path, records);
 
     private static async IAsyncEnumerable<CatalogRecord> Generate(CatalogRecord record)
     {

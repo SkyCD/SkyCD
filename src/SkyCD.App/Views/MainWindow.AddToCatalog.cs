@@ -11,10 +11,12 @@ using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using SkyCD.App.Connectivity;
 using SkyCD.Core.DependencyInjection;
+using SkyCD.Core.Storage;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.Locations;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Plugin.Host.Media;
@@ -270,7 +272,16 @@ public partial class MainWindow
         {
             try
             {
-                var locations = await Task.Run(vm.GetLocationChoices, preparationToken);
+                var locations = await Task.Run(() =>
+                {
+                    var hasLocationsPlugin = pluginManager.Plugins.Any(plugin =>
+                        plugin.Id.Equals("skycd.locations", StringComparison.OrdinalIgnoreCase));
+                    var presets = hasLocationsPlugin
+                        ? ServiceProvider.Resolve<AppPluginStorageApiFactory>().ForPlugin("skycd.locations")
+                            .OpenCollection("location-presets").GetAll()
+                        : null;
+                    return vm.GetLocationChoices(presets);
+                }, preparationToken);
                 preparationToken.ThrowIfCancellationRequested();
                 dialogVm.SetLocationChoices(locations);
             }
@@ -366,7 +377,7 @@ public partial class MainWindow
         {
             try
             {
-                vm.AddTitleOnlyMedia(dialogVm.MediaName, targetParentId, dialogVm.SelectedLocationId);
+                vm.AddTitleOnlyMedia(dialogVm.MediaName, targetParentId, vm.ResolveLocationChoice(dialogVm.SelectedLocation));
             }
             catch (Exception ex)
             {
@@ -391,8 +402,7 @@ public partial class MainWindow
                 RootType: rootType,
                 IncludeMediaInfo: dialogVm.IncludeMediaInfo,
                 IncludeExtendedInfo: scanErrorOptions.IncludeMetadata,
-                Traversal: scanTraversal,
-                LocationId: dialogVm.SelectedLocationId);
+                Traversal: scanTraversal);
 
             var scanner = new MediaCatalogScanner(mediaDriveProvider,
                 mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
@@ -425,6 +435,12 @@ public partial class MainWindow
                 progressVm.ReportStage("Importing documents...", stagePercentage: null, overallPercentage: 80);
                 progressVm.ReportInfo($"Importing {scannedDocuments.Count} catalog documents into library.");
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
+                if (scannedDocuments.FirstOrDefault() is { } media &&
+                    vm.ResolveLocationChoice(dialogVm.SelectedLocation) is { } locationId)
+                {
+                    media.Properties[CatalogLocationService.LocationPropertyKey] = locationId;
+                }
+
                 await vm.AddImportedDocumentsAsync(scannedDocuments, progressVm.CancellationToken, progressVm,
                     scanTraversal, scanErrorOptions.IncludeMetadata);
                 progressVm.CanCancel = false;

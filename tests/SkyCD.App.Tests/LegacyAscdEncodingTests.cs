@@ -27,17 +27,12 @@ public sealed class LegacyAscdEncodingTests
     [Fact]
     public async Task MalformedTextUsesTheSelectedUiLanguage()
     {
-        await using var target = new MemoryStream();
-        await WriteCompressedAsync(target, InvalidUtf8("json"));
-        target.Position = 0;
-        var result = await LegacyAscdLocalization.CreateReader("lt-LT").ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = FormatId,
-            FileName = "invalid.ascd",
-            Source = target
-        });
-        Assert.False(result.Success);
-        Assert.Equal("ASCD faile yra netinkamas Unikodo koduotės tekstas.", result.Error);
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("invalid.ascd");
+        await WriteCompressedAsync(path, InvalidUtf8("json"));
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            LegacyAscdLocalization.CreateReader("lt-LT").ReadAsync(path).Records.ToArrayAsync().AsTask());
+        Assert.Equal("ASCD faile yra netinkamas Unikodo koduotės tekstas.", error.Message);
     }
 
     private const string JsonRow = """{"id":"json","name":"Žąsis 😀"}""";
@@ -71,18 +66,12 @@ public sealed class LegacyAscdEncodingTests
     [InlineData("truncated")]
     public async Task MalformedUtf8FailsWithoutAReplacementPayload(string scenario)
     {
-        await using var target = new MemoryStream();
-        await WriteCompressedAsync(target, InvalidUtf8(scenario));
-        target.Position = 0;
-        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = FormatId,
-            FileName = "invalid.ascd",
-            Source = target
-        });
-        Assert.False(result.Success);
-        Assert.Equal(Error, result.Error);
-        Assert.Null(result.Payload);
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("invalid.ascd");
+        await WriteCompressedAsync(path, InvalidUtf8(scenario));
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            LegacyAscdReaderFixture.CreateReader().ReadAsync(path).Records.ToArrayAsync().AsTask());
+        Assert.Equal(Error, error.Message);
     }
 
     [Theory]
@@ -102,40 +91,27 @@ public sealed class LegacyAscdEncodingTests
             "utf32-le" => [0x00, 0x00, 0x11, 0x00],
             _ => [0x00, 0x11, 0x00, 0x00]
         };
-        await using var target = new MemoryStream();
-        await WriteCompressedAsync(target, [.. encoding.GetPreamble(),
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("bad-bom.ascd");
+        await WriteCompressedAsync(path, [.. encoding.GetPreamble(),
             .. encoding.GetBytes(Header + JsonRow + "\n"), .. invalid, .. encoding.GetBytes("\n")]);
-        target.Position = 0;
-        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = FormatId,
-            FileName = "bad-bom.ascd",
-            Source = target
-        });
-        Assert.False(result.Success);
-        Assert.Equal(Error, result.Error);
-        Assert.Null(result.Payload);
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            LegacyAscdReaderFixture.CreateReader().ReadAsync(path).Records.ToArrayAsync().AsTask());
+        Assert.Equal(Error, error.Message);
     }
 
     [Theory]
     [InlineData("utf8")]
     [InlineData("utf32-le")]
-    public async Task ReaderHandlesFragmentedNonSeekableSourceAndLeavesItOpen(string encodingName)
+    public async Task ReaderHandlesFileWithoutFinalLineBreakAndClosesIt(string encodingName)
     {
         var encoding = GetEncoding(encodingName);
-        await using var target = new MemoryStream();
-        await WriteCompressedAsync(target, [.. encoding.GetPreamble(), .. encoding.GetBytes(Header + JsonRow)]);
-        await using var source = new FragmentedReadStream(target.ToArray());
-        var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = FormatId,
-            FileName = "fragmented.ascd",
-            Source = source
-        });
-        Assert.True(result.Success, result.Error);
-        var entries = CatalogImportTests.Extract(result.Payload!);
-        Assert.Equal("Žąsis 😀", Assert.Single(entries).Name);
-        Assert.True(source.CanRead);
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("unterminated.ascd");
+        await WriteCompressedAsync(path, [.. encoding.GetPreamble(), .. encoding.GetBytes(Header + JsonRow)]);
+        var item = await LegacyAscdReaderFixture.CreateReader().ReadAsync(path).Records.SingleAsync();
+        Assert.Equal("Žąsis 😀", item.Name);
+        using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
     }
 
     [Fact]
@@ -198,22 +174,9 @@ public sealed class LegacyAscdEncodingTests
         _ => throw new ArgumentOutOfRangeException(nameof(name))
     };
 
-    private sealed class FragmentedReadStream(byte[] content) : MemoryStream(content, writable: false)
-    {
-        public override bool CanSeek => false;
-
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            base.ReadAsync(buffer[..Math.Min(1, buffer.Length)], cancellationToken);
-    }
-
     private static async Task WriteCompressedAsync(string path, byte[] bytes)
     {
-        await using var file = File.Create(path);
-        await WriteCompressedAsync(file, bytes);
-    }
-
-    private static async Task WriteCompressedAsync(Stream target, byte[] bytes)
-    {
+        await using var target = File.Create(path);
         await using var compressed = new DeflateStream(target, CompressionLevel.Optimal, leaveOpen: true);
         await compressed.WriteAsync(bytes);
     }

@@ -330,8 +330,9 @@ public sealed class LegacyPathCaseCollisionTests
             return Task.FromResult(true);
         }, selectedFormatId: formatId));
 
-        var entries = await new CatalogLoadService(formats).LoadAsync(target,
-            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+        var entries = await new CatalogLoadService(formats).LoadWithFormatAsync(target,
+            (payload, detectedFormat, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, detectedFormat, () => { }),
+            new Progress<int>(_ => { }));
         Assert.Contains(entries, entry => entry.Type == CatalogDocumentType.NetworkResource && entry.Name == mixed);
         Assert.Contains(entries, entry => entry.Type == CatalogDocumentType.NetworkResource && entry.Name == upper);
     }

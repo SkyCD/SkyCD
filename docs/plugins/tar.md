@@ -5,7 +5,7 @@ see [archives.md](archives.md). This page covers only the read-only format plugi
 
 | Project | Plugin id | Capability | Role |
 |---|---|---|---|
-| [TAR Archive Index](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Tar) | `skycd-tar` | `IFileFormatPluginCapability` | Opens `.tar`, `.tar.gz` and `.tgz` as a read-only catalog/filesystem view |
+| [TAR Archive Index](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Tar) | `skycd-tar` | `IFileReader` | Opens `.tar`, `.tar.gz` and `.tgz` as a read-only catalog/filesystem view |
 
 The plugin is discovered through assembly metadata and implemented capability types only; no
 `plugin.json` descriptor is used. Tests live in `tests/SkyCD.Plugin.FileFormat.Tar.Tests/`.
@@ -19,7 +19,7 @@ first bytes, so `.tar.gz` and `.tgz` need no separate code path. The format is r
 `CanWrite` is `false`, and any write attempt is blocked by the host.
 
 Opening an archive as a catalog view and extracting its contents for metadata collection are
-independent: the format plugin implements only `IFileFormatPluginCapability`, while the
+independent: the format plugin implements only `IFileReader`, while the
 `SkyCD.Plugin.Metadata.Archives` plugin implements `IIndexWorkItemProvider`. Disabling one does not
 disable the other.
 

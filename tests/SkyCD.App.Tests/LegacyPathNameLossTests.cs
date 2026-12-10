@@ -90,7 +90,7 @@ public sealed class LegacyPathNameLossTests
         var saver = new CatalogSaveService(formats);
         CatalogDocument[] entries = [new() { Id = "entry", Name = "bad\0name.txt", Size = 24 }];
 
-        var failure = await Assert.ThrowsAsync<FileFormatWriteFailedException>(() =>
+        var failure = await Assert.ThrowsAnyAsync<IOException>(() =>
             saver.SaveAsync(destination, entries, [], _ => Task.FromResult(true), selectedFormatId: formatId));
 
         Assert.Contains("NUL character", failure.Message);

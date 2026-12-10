@@ -58,8 +58,12 @@ internal sealed class PluginsListSubcommand : ICliPluginCapability
                 Capabilities = entry.Plugin.Capabilities.Select(static capability => capability.GetType().Name)
                     .OrderBy(static name => name).ToArray(),
                 Formats = entry.IsActive
-                    ? entry.Plugin.Capabilities.OfType<IFileFormatPluginCapability>()
-                        .Select(static capability => capability.SupportedFormat.FormatId)
+                    ? entry.Plugin.Capabilities.Select(static capability => capability switch
+                        {
+                            IFileReader reader => reader.SupportedFormat.FormatId,
+                            IFileWriter writer => writer.SupportedFormat.FormatId,
+                            _ => null
+                        }).OfType<string>()
                         .Where(availableFormatIds.Contains)
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .OrderBy(static id => id)

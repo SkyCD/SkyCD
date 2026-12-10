@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -43,26 +44,26 @@ public sealed class SaveDataLossTests
     private const string PropertyMarker = "property-marker";
 
     [Theory]
-    [InlineData("skycd-json", ".json", "", false)]
-    [InlineData("legacy-scd", ".scd", "id|parentId|status|property:custom-property|property:Path", false)]
-    [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path", false)]
-    [InlineData("legacy-ascd", ".ascd", "", false)]
-    [InlineData("skycd-csv", ".csv", "status|property:custom-property|property:Path", false)]
-    [InlineData("skycd-yaml", ".yaml", "status|property:custom-property|property:Path", false)]
-    [InlineData("skycd-toml", ".toml", "status|property:custom-property|property:Path", false)]
+    [InlineData("skycd-json", ".json", "")]
+    [InlineData("legacy-scd", ".scd", "id|parentId|status|property:custom-property|property:Path")]
+    [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path")]
+    [InlineData("legacy-ascd", ".ascd", "")]
+    [InlineData("skycd-csv", ".csv", "status|property:custom-property|property:Path")]
+    [InlineData("skycd-yaml", ".yaml", "status|property:custom-property|property:Path")]
+    [InlineData("skycd-toml", ".toml", "status|property:custom-property|property:Path")]
     [InlineData("skycd-m3u", ".m3u",
-        "id|parentId|kind|size|status|property:custom-property|property:Path", false)]
-    [InlineData("skycd-pls", ".pls", "id|parentId|kind|status|property:custom-property|property:Path", false)]
+        "id|parentId|kind|size|status|property:custom-property|property:Path")]
+    [InlineData("skycd-pls", ".pls", "id|parentId|kind|status|property:custom-property|property:Path")]
     [InlineData("skycd-xspf", ".xspf",
-        "id|parentId|kind|size|status|property:custom-property|property:Path", false)]
-    [InlineData("skycd-html", ".html", "status|property:custom-property|property:Path", false)]
-    [InlineData("skycd-md", ".md", "status|property:custom-property|property:Path", false)]
+        "id|parentId|kind|size|status|property:custom-property|property:Path")]
+    [InlineData("skycd-html", ".html", "status|property:custom-property|property:Path")]
+    [InlineData("skycd-md", ".md", "status|property:custom-property|property:Path")]
     [InlineData("skycd-txt-list", ".txt",
-        "id|parentId|status|property:custom-property|property:Path", false)]
-    [InlineData("skycd-xml-catalog", ".xml", "", false)]
-    [InlineData("skycd-xml-list", ".xml", "id|parentId", false)]
+        "id|parentId|status|property:custom-property|property:Path")]
+    [InlineData("skycd-xml-catalog", ".xml", "")]
+    [InlineData("skycd-xml-list", ".xml", "id|parentId")]
     public async Task DeclaredLoss_MatchesWhatTheWriterActuallyDrops(string formatId, string extension,
-        string expectedLostText, bool preservesCatalogScope)
+        string expectedLostText)
     {
         using var workspace = new TestWorkspace();
         var manager = new FileFormatManager(CreateProviders());
@@ -70,7 +71,7 @@ public sealed class SaveDataLossTests
         var scope = CatalogScope();
         var rows = BuildRows();
 
-        var loss = manager.AssessDataLoss(formatId, "catalog" + extension, entries, scope);
+        var loss = await manager.AssessDataLossAsync(formatId, "catalog" + extension, entries, scope, CancellationToken.None);
         var lost = expectedLostText.Length == 0
             ? Array.Empty<string>()
             : expectedLostText.Split('|', StringSplitOptions.RemoveEmptyEntries);
@@ -81,19 +82,13 @@ public sealed class SaveDataLossTests
             .ToArray();
         Assert.Equal(lost.OrderBy(name => name, StringComparer.Ordinal), declared);
 
-        if (preservesCatalogScope)
-        {
-            Assert.DoesNotContain(loss, item => item.Category == FileFormatDataLossCategories.Collections);
-        }
-        else
-        {
-            Assert.Contains(loss, item => item.Category == FileFormatDataLossCategories.Collections);
-            Assert.Contains(loss, item => item.Category == FileFormatDataLossCategories.Loans);
-        }
+        Assert.Contains(loss, item => item.Category == FileFormatDataLossCategories.Collections);
+        Assert.Contains(loss, item => item.Category == FileFormatDataLossCategories.Loans);
 
         var path = workspace.GetPath("catalog" + extension);
 
-        await manager.WriteFileAsync(formatId, path, rows, catalogScopeItems: scope);
+        var output = CatalogWritePreparation.BuildOutput(formatId, BuildDocuments(), rows, null, null);
+        await manager.WriteCatalogFileAsync(formatId, path, output.Records.ToAsyncEnumerable(), output.Metadata);
         var text = await ReadOutputAsync(formatId, path);
         Assert.Contains("Track.mp3", text);
         Assert.Contains("Root Folder", text);
@@ -105,14 +100,7 @@ public sealed class SaveDataLossTests
         AssertField(text, PropertyKey, !lost.Contains(FileFormatDataLossFields.PropertyKeyPrefix + PropertyKey));
         AssertField(text, PropertyMarker,
             !lost.Contains(FileFormatDataLossFields.PropertyKeyPrefix + PropertyKey));
-        if (preservesCatalogScope)
-        {
-            Assert.Contains("catalogScope", text);
-        }
-        else
-        {
-            Assert.DoesNotContain("Wishlist", text);
-        }
+        Assert.DoesNotContain("Wishlist", text);
     }
 
     [Theory]
@@ -159,7 +147,7 @@ public sealed class SaveDataLossTests
 
         await using var stream = File.OpenRead(target);
         object? payload = ascd
-            ? (await manager.ReadAsync(new FileFormatReadRequest { FormatId = formatId, Source = stream })).Payload
+            ? await CatalogFileImport.ReadAsync(manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None)
             : await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
         var definitions = Assert.IsAssignableFrom<IReadOnlyList<LocationDocument>>(
             CatalogLocationDefinitionRestoreService.Extract(payload));
@@ -177,23 +165,24 @@ public sealed class SaveDataLossTests
             catalogRepository.Save(entry.Id, entry);
         }
 
-        var state = new OpenCatalogState();
-        state.Attach(catalogRepository);
-        using var api = new LocationApiAdapter(state);
-        Assert.Equal(3, api.GetLocations().Count);
-        Assert.Null(api.GetGeography("shelf"));
-        Assert.Equal(new SkyCD.UI.Configuration.LocationGeography("Gedimino pr. 9", 54.6872, 25.2797)
-        {
-            CountryCode = "LT",
-            City = "Vilnius",
-            Floor = "2",
-            Unit = "B"
-        },
-            api.GetGeography("archive"));
-        Assert.Equal(new SkyCD.UI.Configuration.LocationGeography("Kaunas, Lithuania", null, null),
-            api.GetGeography("office"));
-        Assert.Equal("Archive", api.GetEffectiveLocationName("folder"));
-        Assert.Equal(2, api.GetLocations().Single(item => item.Id == "archive").UsageCount);
+        var restored = Assert.IsType<SkyCD.Documents.Repository.LocationDocumentRepository>(locationRepository);
+        var locationsService = new SkyCD.Presentation.Locations.CatalogLocationService(catalogRepository, restored);
+        Assert.Equal(3, restored.GetAll().Count);
+        Assert.False(restored.Get("shelf")!.IsGeographic);
+        var archive = Assert.IsType<LocationDocument>(restored.Get("archive"));
+        Assert.Equal("Gedimino pr. 9", archive.Address);
+        Assert.Equal(54.6872, archive.Latitude);
+        Assert.Equal(25.2797, archive.Longitude);
+        Assert.Equal("LT", archive.CountryCode);
+        Assert.Equal("Vilnius", archive.City);
+        Assert.Equal("2", archive.Floor);
+        Assert.Equal("B", archive.Unit);
+        var office = Assert.IsType<LocationDocument>(restored.Get("office"));
+        Assert.Equal("Kaunas, Lithuania", office.Address);
+        Assert.Null(office.Latitude);
+        Assert.Null(office.Longitude);
+        Assert.Equal("Archive", locationsService.GetEffectiveLocationName(catalogRepository.Get("folder")!));
+        Assert.Equal(2, locationsService.CountUsages("archive"));
     }
 
     [Theory]
@@ -226,15 +215,9 @@ public sealed class SaveDataLossTests
         Assert.Equal(1, loss.AffectedCount);
         Assert.Equal("Demo disc", loss.Sample);
 
-        await using var source = File.OpenRead(target);
-        var result = await manager.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = formatId,
-            FileName = Path.GetFileName(target),
-            Source = source
-        });
-        Assert.True(result.Success, result.Error);
-        var disc = Assert.Single(CatalogImportTests.Extract(result.Payload!), entry => entry.Name == "Demo disc");
+        var import = await CatalogFileImport.ReadAsync(manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None);
+        var disc = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { }),
+            entry => entry.Name == "Demo disc");
         Assert.Equal(CatalogDocumentType.Folder, disc.Type);
     }
 
@@ -401,20 +384,22 @@ public sealed class SaveDataLossTests
     }
 
     [Fact]
-    public void PluginWithoutAssessmentContract_IsTreatedAsLosslessButStillReportsScope()
+    public async Task WriterDefaultAssessmentStillReportsHostScope()
     {
         var manager = new FileFormatManager([new PlainThirdPartyPlugin()]);
         var scope = CatalogScope();
-        var loss = manager.AssessDataLoss("third-party", "catalog.bin", BuildEntries(), scope);
+        var loss = await manager.AssessDataLossAsync("third-party", "catalog.bin", BuildEntries(), scope, CancellationToken.None);
         Assert.Equal(scope, loss);
     }
 
     [Fact]
-    public void ScopePreservingPlugin_DropsHostScopeItemsFromTheAssessment()
+    public async Task WriterEntryWarningsAreCombinedWithHostScope()
     {
         var manager = new FileFormatManager([new ScopeAwarePlugin()]);
-        var loss = manager.AssessDataLoss("scope-aware", "catalog.bin", BuildEntries(), CatalogScope());
-        Assert.Empty(loss);
+        var scope = CatalogScope();
+        var loss = await manager.AssessDataLossAsync("scope-aware", "catalog.bin", BuildEntries(), scope, CancellationToken.None);
+        Assert.Contains(loss, item => item.Category == FileFormatDataLossCategories.Entries);
+        Assert.Equal(scope, loss.Skip(1));
     }
 
     private static void AssertField(string text, string marker, bool expected) =>
@@ -465,16 +450,8 @@ public sealed class SaveDataLossTests
         }
     ];
 
-    private static List<FileFormatDataLossEntry> BuildEntries() =>
-        BuildDocuments().Select(document =>
-        {
-            var properties = document.Properties.ToDictionary(
-                pair => pair.Key,
-                pair => pair.Value?.ToString(),
-                StringComparer.OrdinalIgnoreCase);
-            return new FileFormatDataLossEntry(document.Id, document.ParentId, document.Name,
-                document.Type.ToString(), document.Size, document.Status, properties);
-        }).ToList();
+    private static IAsyncEnumerable<CatalogRecord> BuildEntries() =>
+        BuildDocuments().Select(document => CatalogRecordProjection.Read(document)).ToAsyncEnumerable();
 
     private static List<Dictionary<string, object?>> BuildRows() =>
         BuildDocuments().Select(document =>
@@ -513,24 +490,12 @@ public sealed class SaveDataLossTests
         var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, [file], [CatalogEntryProjection.Project(file, all)]);
         var manager = new FileFormatManager(CreateProviders());
         var fileName = "part-2" + extension;
-        using var buffer = new MemoryStream();
-
-        await manager.WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = formatId,
-            FileName = fileName,
-            Target = buffer,
-            Payload = rows
-        });
-        buffer.Position = 0;
-        var read = await manager.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = formatId,
-            FileName = fileName,
-            Source = buffer
-        });
-
-        var reopened = CatalogImportTests.Extract(read.Payload!);
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath(fileName);
+        var output = CatalogWritePreparation.BuildOutput(formatId, [file], rows, null, null);
+        await manager.WriteCatalogFileAsync(formatId, path, output.Records.ToAsyncEnumerable(), output.Metadata);
+        var import = await CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
+        var reopened = CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { });
         var entry = Assert.Single(reopened, document => document.Name == "test.txt");
         Assert.Equal(CatalogDocumentType.File, entry.Type);
         Assert.Equal(24, entry.Size);
@@ -543,7 +508,7 @@ public sealed class SaveDataLossTests
         }
     }
 
-    private static IFileFormatPluginCapability[] CreateProviders() =>
+    private static SkyCD.SDK.Capabilities.IPluginCapability[] CreateProviders() =>
     [
         new LegacyScdPlugin(),
         new LegacyCscdPlugin(),
@@ -562,36 +527,34 @@ public sealed class SaveDataLossTests
         new XmlListExportPlugin()
     ];
 
-    private sealed class PlainThirdPartyPlugin : IFileFormatPluginCapability
+    private sealed class PlainThirdPartyPlugin : IFileWriter
     {
         public FileFormatDescriptor SupportedFormat =>
             new("third-party", "Third party", [".bin"], [], false, true);
 
-        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new FileFormatReadResult { Success = false });
-
-        public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new FileFormatWriteResult { Success = true });
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        {
+            await using var target = new FileStream(destinationPath, FileMode.CreateNew);
+            return target.Length;
+        }
     }
 
-    private sealed class ScopeAwarePlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
+    private sealed class ScopeAwarePlugin : IFileWriter
     {
         public FileFormatDescriptor SupportedFormat =>
             new("scope-aware", "Scope aware", [".bin"], [], false, true);
 
-        public bool PreservesCatalogScope => true;
+        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+            IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
+                [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Size, 1)]);
 
-        public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-            FileFormatDataLossAssessment.Lossless;
-
-        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new FileFormatReadResult { Success = false });
-
-        public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new FileFormatWriteResult { Success = true });
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        {
+            await using var target = new FileStream(destinationPath, FileMode.CreateNew);
+            return target.Length;
+        }
     }
 }

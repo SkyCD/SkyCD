@@ -183,9 +183,14 @@ public sealed class DiscoveredPluginFactory
 
     private static string? ResolvePrimaryExtension(IReadOnlyList<IPluginCapability> capabilities)
     {
-        foreach (var capability in capabilities.OfType<IFileFormatPluginCapability>())
+        foreach (var capability in capabilities)
         {
-            var extension = TryResolveFirstExtension(() => capability.SupportedFormat.Extensions);
+            var extension = capability switch
+            {
+                IFileReader reader => TryResolveFirstExtension(() => reader.SupportedFormat.Extensions),
+                IFileWriter writer => TryResolveFirstExtension(() => writer.SupportedFormat.Extensions),
+                _ => null
+            };
             if (extension is not null)
             {
                 return extension;

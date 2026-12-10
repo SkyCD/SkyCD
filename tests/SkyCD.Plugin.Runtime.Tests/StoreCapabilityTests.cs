@@ -23,7 +23,7 @@ public sealed class StoreCapabilityTests
         // The implementation lives in a different assembly from the SDK contracts.
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
         var store = Assert.Single(plugin.Capabilities.OfType<StoreCapability>());
-        Assert.Contains(plugin.Capabilities, capability => capability is IFileFormatPluginCapability);
+        Assert.Contains(plugin.Capabilities, capability => capability is IFileReader);
         using var container = new Container();
         plugin.RegisterPluginServices(container);
 

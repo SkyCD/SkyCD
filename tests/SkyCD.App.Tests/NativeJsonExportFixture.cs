@@ -1,25 +1,19 @@
-using System;
-using System.Text.Json;
+using System.Collections.Generic;
+using SkyCD.SDK.Capabilities.Catalog;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.App.Tests;
 
-internal sealed class NativeJsonExportFixture : IFileFormatPluginCapability
+internal sealed class NativeJsonExportFixture : IFileExporter
 {
-    public FileFormatDescriptor SupportedFormat => new("skycd-json", "Fixture JSON export",
-        [".json"], ["application/json"], CanRead: false, CanWrite: true);
+    private readonly JsonCatalogPlugin writer = new();
 
-    public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { DisplayName = "Fixture JSON export" };
 
-    public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        await JsonSerializer.SerializeAsync(request.Target,
-            new { schemaVersion = "skycd.catalog.v1", payload = request.Payload },
-            JsonSerializerOptions.Web, cancellationToken);
-        return new FileFormatWriteResult { Success = true };
-    }
+    public Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken) =>
+        writer.WriteAsync(destinationPath, records, metadata, cancellationToken);
 }

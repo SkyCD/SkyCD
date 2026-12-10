@@ -122,30 +122,10 @@ public sealed class TitleOnlyMediaIntegrationTests : IDisposable
         Assert.Empty(reloaded.BrowserItems);
         Assert.Equal("Contents not scanned", reloaded.SelectedContentsNotice);
 
-        var row = new Dictionary<string, object?>
-        {
-            ["id"] = reloadedDocument.Id,
-            ["name"] = reloadedDocument.Name,
-            ["type"] = "media",
-            ["parentId"] = reloadedDocument.ParentId,
-            ["contentsState"] = reloadedDocument.ContentsState.ToString(),
-            ["childrenCount"] = reloadedDocument.ChildrenCount,
-            ["size"] = reloadedDocument.Size,
-            ["status"] = reloadedDocument.Status,
-            ["properties"] = reloadedDocument.Properties.ToDictionary(item => item.Key, item => item.Value)
-        };
-
-        await using var stream = new MemoryStream();
-        var write = await new JsonCatalogPlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-json",
-            FileName = "title-only.json",
-            Target = stream,
-            Payload = new List<Dictionary<string, object?>> { row }
-        });
-        Assert.True(write.Success, write.Error);
-
-        stream.Position = 0;
+        using var workspace = new TestWorkspace();
+        var output = workspace.GetPath("title-only.json");
+        await CatalogImportTests.WriteExportedJsonAsync(output, [reloadedDocument]);
+        await using var stream = File.OpenRead(output);
         var payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
 
         var imported = CatalogImportTests.Extract(payload);

@@ -43,7 +43,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
         Assert.Contains(pluginManager.Plugins, plugin => plugin.Id == "tests.runtime.assembly-plugin");
         Assert.Single(pluginManager.GetCapabilities<IOwnershipProvider>());
         Assert.Single(pluginManager.GetCapabilities<ILiveSource>());
-        Assert.NotEmpty(pluginManager.GetCapabilities<IFileFormatPluginCapability>());
+        Assert.NotEmpty(pluginManager.GetCapabilities<IFileReader>());
         var metadataCapabilities = pluginManager.GetCapabilities<IMetadataGatherer>();
         Assert.Contains(metadataCapabilities, capability => capability is FakeMediaCapability);
         Assert.Contains(metadataCapabilities, capability => capability is ProbeAcceptingMetadataCapability);
@@ -56,7 +56,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
 
         Assert.Empty(pluginManager.GetCapabilities<IOwnershipProvider>());
         Assert.Empty(pluginManager.GetCapabilities<ILiveSource>());
-        Assert.Empty(pluginManager.GetCapabilities<IFileFormatPluginCapability>());
+        Assert.Empty(pluginManager.GetCapabilities<IFileReader>());
         Assert.Empty(pluginManager.GetCapabilities<IMetadataGatherer>());
 
         pluginManager.SavePluginEnabledStates([("tests.runtime.assembly-plugin", true)]);

@@ -29,7 +29,6 @@ using SkyCD.Plugin.Runtime.Marketplace.Services;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Catalog.Locations;
 using SkyCD.SDK.Capabilities.Options;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.Core.DependencyInjection.Registrators;
@@ -299,8 +298,7 @@ public partial class App : Avalonia.Application
     // capability instances, so hosts must call this again after every plugin runtime sync.
     internal void InitializePluginConsumers(PluginManager pluginManager)
     {
-        var locationApi = appServiceProvider!.Resolve<LocationApiAdapter>();
-        var catalogProvider = (ICatalogRepositoryProvider)appServiceProvider.Resolve<OpenCatalogState>();
+        var catalogProvider = (ICatalogRepositoryProvider)appServiceProvider!.Resolve<OpenCatalogState>();
         var entryFactsApi = appServiceProvider.Resolve<DescriptionEntryFactsApi>();
         var mimeTypes = appServiceProvider.Resolve<MimeTypeRegistry>();
         var options = (AppOptionsDocumentRepository)appServiceProvider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
@@ -312,29 +310,11 @@ public partial class App : Avalonia.Application
             try { consumer.InitializeMimeTypeRegistry(mimeTypes); }
             catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "mime-types", exception); }
         }
-        var catalogSaveHost = new CatalogSaveHostApi(
-            appServiceProvider.Resolve<RepositoryManager>(),
-            appServiceProvider.Resolve<OpenCatalogState>(),
-            () => pluginManager,
-            () => ServiceProvider.Resolve<FileFormatManager>());
-
         foreach (var plugin in pluginManager.Plugins)
         {
             foreach (var consumer in plugin.Capabilities.OfType<ICatalogRepositoryConsumer>())
             {
                 try { consumer.InitializeCatalogRepository(catalogProvider); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
-            }
-
-            foreach (var consumer in plugin.Capabilities.OfType<ILocationApiConsumer>())
-            {
-                try { consumer.InitializeLocationApi(locationApi); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
-            }
-
-            foreach (var consumer in plugin.Capabilities.OfType<ICatalogSaveHostConsumer>())
-            {
-                try { consumer.InitializeCatalogSaveHost(catalogSaveHost); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
             }
 
@@ -438,7 +418,6 @@ public partial class App : Avalonia.Application
             registrator.Register<OpenCatalogState>(Reuse.Singleton);
             registrator.Register<DescriptionEntryFactsApi>(Reuse.Singleton);
             registrator.Register<MimeTypeRegistry>(Reuse.Singleton);
-            registrator.Register<LocationApiAdapter>(Reuse.Singleton);
             registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);
             registrator.Register<MainWindowViewModel>(Reuse.Singleton);
             registrator.Register<MainWindow>(Reuse.Singleton);

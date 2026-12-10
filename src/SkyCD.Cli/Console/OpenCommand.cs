@@ -8,7 +8,6 @@ using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
 using SkyCD.Cli.Exceptions;
-using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.Plugin.Runtime.Managers;
 
@@ -60,14 +59,10 @@ internal sealed class OpenCommand : ICliPluginCapability
         }
 
         var resolvedFormat = fileFormatManager.ResolveFormatId(formatId, fullPath, forWrite: false);
-        await using var source = File.OpenRead(fullPath);
-        await fileFormatManager.ReadAsync(new FileFormatReadRequest
+        await foreach (var _ in fileFormatManager.ReadCatalog(fullPath, resolvedFormat, cancellationToken).Records)
         {
-            FormatId = resolvedFormat,
-            Source = source,
-            FileName = Path.GetFileName(fullPath),
-            SourcePath = fullPath
-        }, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
 
         if (jsonOutput)
         {

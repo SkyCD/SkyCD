@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Couchbase.Lite;
 using SkyCD.Documents;
@@ -11,6 +12,7 @@ using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Parsing;
 using SkyCD.Plugin.Feature.Loans.Views;
 using SkyCD.Presentation.Staging;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -36,6 +38,10 @@ public sealed class CatalogLoanIntegrationTests
                 ("DueDate", "invalid"),
                 ("LoanUid", "orphan"))
         };
+        var records = entries.Select(entry => new CatalogRecord(entry.Id, entry.Name, CatalogRecordKind.File)
+        {
+            Properties = entry.Properties
+        }).ToArray();
         using var workspace = new TestWorkspace();
         using (var database = OpenDatabase(workspace.Root))
         {
@@ -47,17 +53,17 @@ public sealed class CatalogLoanIntegrationTests
 
             var service = CatalogLoanService.Open(catalog);
             var mapper = new ImportedLoanMapper(service);
-            var warning = Assert.Single(mapper.Import(entries));
+            var warning = Assert.Single(mapper.Import(records));
             Assert.Contains("DueDate", warning);
             Assert.Contains("LoanUid", warning);
-            mapper.Import(entries);
+            mapper.Import(records);
             Assert.Equal(2, service.GetHistory("gcstar").Count);
             Assert.Single(service.GetHistory("tellico"));
 
             var editor = new LoanDialogViewModel(service, "tellico", () => { });
             editor.MarkReturnedCommand.Execute(null);
             Assert.Empty(editor.Error);
-            mapper.Import(entries);
+            mapper.Import(records);
         }
 
         using var reopened = OpenDatabase(workspace.Root);

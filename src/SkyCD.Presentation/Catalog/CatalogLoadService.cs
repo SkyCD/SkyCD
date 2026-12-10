@@ -1,8 +1,6 @@
 using System;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Presentation.Catalog;
@@ -24,38 +22,18 @@ public sealed class CatalogLoadService(FileFormatManager formats)
             var readProgress = new StageProgress(progress, 0, 50);
             readProgress.Report(0);
 
-            Stream? source = null;
-            if (File.Exists(path) || !Directory.Exists(path))
-            {
-                source = File.OpenRead(path);
-            }
-
-            await using (source)
-            {
-                var stream = source ?? Stream.Null;
-                var formatId = string.IsNullOrWhiteSpace(selectedFormatId)
-                    ? formats.GetReaderFor(path, source).SupportedFormat.FormatId
-                    : formats.ResolveFormatId(selectedFormatId, path, forWrite: false);
-                if (source is not null && source.CanSeek)
-                {
-                    source.Position = 0;
-                }
-
-                var result = await formats.ReadAsync(new FileFormatReadRequest
-                {
-                    FormatId = formatId,
-                    Source = stream,
-                    FileName = Path.GetFileName(path),
-                    SourcePath = path,
-                    Progress = readProgress
-                }, cancellationToken);
-                readProgress.Report(100);
-                cancellationToken.ThrowIfCancellationRequested();
-                var importProgress = new StageProgress(progress, 50, 100);
-                var catalog = import(result.Payload, formatId, importProgress);
-                importProgress.Report(100);
-                return catalog;
-            }
+            var formatId = string.IsNullOrWhiteSpace(selectedFormatId)
+                ? formats.GetReaderFor(path).SupportedFormat.FormatId
+                : formats.ResolveFormatId(selectedFormatId, path, forWrite: false);
+            var payload = await CatalogFileImport.ReadAsync(
+                formats.ReadCatalog(path, formatId, cancellationToken),
+                cancellationToken);
+            readProgress.Report(100);
+            cancellationToken.ThrowIfCancellationRequested();
+            var importProgress = new StageProgress(progress, 50, 100);
+            var catalog = import(payload, formatId, importProgress);
+            importProgress.Report(100);
+            return catalog;
         }, cancellationToken);
     }
 

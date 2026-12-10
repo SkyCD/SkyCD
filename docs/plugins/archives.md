@@ -6,7 +6,7 @@
 scan the host offers every file to `ArchivesIndexPlugin` (an `IIndexWorkItemProvider`); when the file
 name matches a supported archive, the plugin extracts its entries into a temporary directory and
 returns them as work items so enabled metadata plugins can inspect the extracted files. It never
-writes to or modifies an archive, and the plugin exposes no `IFileFormatPluginCapability`: opening an
+writes to or modifies an archive, and the plugin exposes no `IFileReader` or `IFileWriter`: opening an
 archive as a catalog view is handled by the separate `SkyCD.Plugin.FileFormat.Tar` (TAR) plugin.
 
 The assembly has one discovery entry with one `[assembly: PluginId]` value,

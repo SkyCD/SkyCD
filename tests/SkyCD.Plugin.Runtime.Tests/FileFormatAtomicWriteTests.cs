@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Text.Json;
 using System;
 using System.IO;
 using System.Linq;
@@ -7,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using Xunit;
@@ -31,10 +33,10 @@ public sealed class FileFormatAtomicWriteTests
         var destination = Path.Combine(directory, "catalog.ascd");
         var manager = new FileFormatManager([new WritingFileFormatCapability()]);
 
-        await manager.WriteFileAsync("test", destination, new object(), cancellationToken: CancellationToken.None);
+        await manager.WriteCatalogFileAsync("test", destination, AsyncEnumerable.Empty<CatalogRecord>(), cancellationToken: CancellationToken.None);
 
         Assert.Equal(NewPayload, await File.ReadAllBytesAsync(destination));
-        Assert.Empty(Directory.EnumerateFiles(directory, "*.tmp"));
+        Assert.Empty(Directory.EnumerateDirectories(directory, ".skycd-save-*"));
     }
 
     [Fact]
@@ -46,10 +48,10 @@ public sealed class FileFormatAtomicWriteTests
         var manager = new FileFormatManager([new WritingFileFormatCapability()]);
 
         await Assert.ThrowsAsync<IOException>(() =>
-            manager.WriteFileAsync("test", destination, new object(), overwrite: false));
+            manager.WriteCatalogFileAsync("test", destination, AsyncEnumerable.Empty<CatalogRecord>(), overwrite: false));
 
         Assert.Equal("existing bytes", await File.ReadAllTextAsync(destination));
-        Assert.Empty(Directory.EnumerateFiles(workspace.Root, "*.tmp"));
+        Assert.Empty(Directory.EnumerateDirectories(workspace.Root, ".skycd-save-*"));
     }
 
     [Fact]
@@ -70,12 +72,12 @@ public sealed class FileFormatAtomicWriteTests
             var manager = new FileFormatManager([new WritingFileFormatCapability()]);
 
             var exception = await Assert.ThrowsAsync<CatalogSaveIOException>(() =>
-                manager.WriteFileAsync("test", destination, new object(), cancellationToken: CancellationToken.None));
+                manager.WriteCatalogFileAsync("test", destination, AsyncEnumerable.Empty<CatalogRecord>(), cancellationToken: CancellationToken.None));
 
             Assert.Equal(directory, exception.DirectoryPath);
             Assert.DoesNotContain(".tmp", exception.Message, StringComparison.Ordinal);
             Assert.Equal("old-catalog-bytes", await File.ReadAllTextAsync(destination));
-            Assert.Empty(Directory.EnumerateFiles(directory, "*.tmp"));
+            Assert.Empty(Directory.EnumerateDirectories(directory, ".skycd-save-*"));
         }
         finally
         {
@@ -124,10 +126,10 @@ public sealed class FileFormatAtomicWriteTests
 
             var manager = new FileFormatManager([new WritingFileFormatCapability()]);
 
-            await manager.WriteFileAsync("test", destination, new object(), cancellationToken: CancellationToken.None);
+            await manager.WriteCatalogFileAsync("test", destination, AsyncEnumerable.Empty<CatalogRecord>(), cancellationToken: CancellationToken.None);
 
             Assert.Equal(NewPayload, await File.ReadAllBytesAsync(destination));
-            Assert.Empty(Directory.EnumerateFiles(directory, "*.tmp"));
+            Assert.Empty(Directory.EnumerateDirectories(directory, ".skycd-save-*"));
         }
         finally
         {
@@ -156,12 +158,12 @@ public sealed class FileFormatAtomicWriteTests
             var manager = new FileFormatManager([new WritingFileFormatCapability()]);
 
             var exception = await Assert.ThrowsAsync<CatalogSaveIOException>(() =>
-                manager.WriteFileAsync("test", destination, new object(), cancellationToken: CancellationToken.None));
+                manager.WriteCatalogFileAsync("test", destination, AsyncEnumerable.Empty<CatalogRecord>(), cancellationToken: CancellationToken.None));
 
             Assert.Equal(directory, exception.DirectoryPath);
             Assert.DoesNotContain(".tmp", exception.Message, StringComparison.Ordinal);
             Assert.Equal("old-catalog-bytes", await File.ReadAllTextAsync(destination));
-            Assert.Empty(Directory.EnumerateFiles(directory, "*.tmp"));
+            Assert.Empty(Directory.EnumerateDirectories(directory, ".skycd-save-*"));
         }
         finally
         {
@@ -192,7 +194,7 @@ public sealed class FileFormatAtomicWriteTests
         }
     }
 
-    private sealed class WritingFileFormatCapability : IFileFormatPluginCapability
+    private sealed class WritingFileFormatCapability : IFileWriter
     {
         // Assembly-level discovery instantiates every IPluginCapability that has a public parameterless
         // constructor; the descriptor parameter keeps this fixture out of the discovered capability set so
@@ -203,15 +205,12 @@ public sealed class FileFormatAtomicWriteTests
 
         public FileFormatDescriptor SupportedFormat { get; }
 
-        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-            CancellationToken cancellationToken = default)
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken = default)
         {
-            await request.Target.WriteAsync(NewPayload, cancellationToken);
-            return new FileFormatWriteResult { Success = true };
+            await using var target = new FileStream(destinationPath, FileMode.CreateNew);
+            await target.WriteAsync(NewPayload, cancellationToken);
+            return target.Length;
         }
     }
 }

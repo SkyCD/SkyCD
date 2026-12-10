@@ -13,16 +13,16 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"/>
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Csv.Export" Version="[0.1.0]" GeneratePathProperty="true"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Json.Export" Version="[0.1.0]" GeneratePathProperty="true"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Toml.Export" Version="[0.1.0]" GeneratePathProperty="true"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Yaml.Export" Version="[0.1.0]" GeneratePathProperty="true"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Csv.Export" Version="[0.1.1]" GeneratePathProperty="true"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Json.Export" Version="[0.1.1]" GeneratePathProperty="true"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Toml.Export" Version="[0.1.1]" GeneratePathProperty="true"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Yaml.Export" Version="[0.1.1]" GeneratePathProperty="true"/>
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\..\src\SkyCD.Cli\SkyCD.Cli.csproj"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.0]" GeneratePathProperty="true"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.0]" GeneratePathProperty="true"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.1]" GeneratePathProperty="true"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.1]" GeneratePathProperty="true"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.1]" GeneratePathProperty="true"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.2]" GeneratePathProperty="true"/>
         <PackageReference Include="SkyCD.Plugin.Feature.LicenseInventory" Version="[0.1.1]"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>

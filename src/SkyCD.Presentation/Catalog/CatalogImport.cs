@@ -18,6 +18,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.FileFormats;
 using SkyCD.Presentation.Locations;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Presentation.ViewModels;
 
 namespace SkyCD.Presentation.Catalog;
@@ -87,6 +88,13 @@ internal static class CatalogImport
             return ExtractCatalogEntriesCore(payload, reportPropertyFallback, nativeJson: true);
         }
 
+        if (payload is CatalogFileImport pathImport && LegacyPathCaseCollisions.SupportsFormat(formatId))
+        {
+            return BuildEntriesFromPaths(pathImport.Records.Where(record => !string.IsNullOrWhiteSpace(record.Path))
+                .Select(record => CreatePathEntry(record.Path!, record.Size, record.Kind == CatalogRecordKind.Folder,
+                    record.Properties.TryGetValue("icon", out var icon) ? icon as string : null)).ToArray());
+        }
+
         var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
         var entries = ExtractCatalogEntriesCore(payload, isAscd ? reportPropertyFallback : null);
         if (isAscd)
@@ -124,6 +132,12 @@ internal static class CatalogImport
     private static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesCore(
         object? payload, Action? reportPropertyFallback, bool nativeJson = false)
     {
+        if (payload is CatalogFileImport import)
+        {
+            var decoded = import.Records.Select(BuildFileImportRow).ToArray();
+            return BuildEntriesFromRows(decoded, reportPropertyFallback, nativeJson);
+        }
+
         if (TryExtractRows(payload, out var rows))
         {
             return BuildEntriesFromRows(rows, reportPropertyFallback, nativeJson);
@@ -135,6 +149,33 @@ internal static class CatalogImport
         }
 
         throw new InvalidCatalogPayloadException();
+    }
+
+    private static Dictionary<string, object?> BuildFileImportRow(CatalogRecord record)
+    {
+        var properties = record.Properties.ToDictionary(
+            property => property.Key,
+            property => property.Value is JsonElement element ? element : JsonSerializer.SerializeToElement(property.Value),
+            StringComparer.Ordinal);
+        if (record.SourceType is not null)
+        {
+            properties[CatalogRecordProjection.SourceTypeProperty] = JsonSerializer.SerializeToElement(record.SourceType);
+        }
+
+        return new Dictionary<string, object?>
+        {
+            ["id"] = record.Id,
+            ["name"] = record.Name,
+            ["parentId"] = record.ParentId,
+            ["type"] = record.Kind.ToString(),
+            ["kind"] = record.Kind.ToString(),
+            ["fullPath"] = record.Path,
+            ["size"] = record.Size,
+            ["childrenCount"] = record.ChildrenCount,
+            ["contentsState"] = record.ContentsState.ToString(),
+            ["status"] = record.Status ?? record.UnresolvedStatusName,
+            ["properties"] = properties
+        };
     }
 
     internal static IReadOnlyList<TagDocument> ExtractTagDefinitions(object? payload)

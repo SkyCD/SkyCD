@@ -1,3 +1,5 @@
+using SkyCD.SDK.Capabilities.Catalog;
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,7 +38,7 @@ public class PluginManagerTests : IDisposable
 
         var target = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
         Assert.Contains(target.Capabilities, capability => capability is IMenuPluginCapability);
-        Assert.Contains(target.Capabilities, capability => capability is IFileFormatPluginCapability);
+        Assert.Contains(target.Capabilities, capability => capability is IFileReader);
         Assert.Contains(target.Capabilities, capability => capability is StandaloneFileFormatCapability);
 
         Assert.Equal("Runtime Test Plugin", target.Name);
@@ -168,7 +170,7 @@ public class PluginManagerTests : IDisposable
     }
 }
 
-public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFileFormatPluginCapability
+public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFileReader
 {
     public FileFormatDescriptor SupportedFormat =>
         new("test", "Test", [".test"], ["application/x-test"], true, false);
@@ -182,27 +184,19 @@ public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFi
         CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 
-    public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(new FileFormatReadResult { Success = true, Payload = new object() });
-
-    public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(new FileFormatWriteResult { Success = false, Error = "Read-only test format." });
+    public FileReadResult
+        ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
+        new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
 }
 
-public sealed class StandaloneFileFormatCapability : IFileFormatPluginCapability
+public sealed class StandaloneFileFormatCapability : IFileReader
 {
     public FileFormatDescriptor SupportedFormat =>
         new("standalone", "Standalone", [".stand"], ["application/x-standalone"], CanRead: true, CanWrite: false);
 
-    public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(new FileFormatReadResult { Success = true, Payload = "standalone" });
-
-    public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(new FileFormatWriteResult { Success = false, Error = "Read-only." });
+    public FileReadResult
+        ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
+        new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
 }
 
 public sealed class ConstructorLoggingCapability : IPluginCapability

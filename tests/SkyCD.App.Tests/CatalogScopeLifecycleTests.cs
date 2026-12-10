@@ -65,7 +65,7 @@ public sealed class CatalogScopeLifecycleTests
 
         var path = workspace.GetPath("incoming.ascd");
         var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
-        await formats.WriteFileAsync("legacy-ascd", path, new List<Dictionary<string, object?>>());
+        await formats.WriteCatalogFileAsync("legacy-ascd", path, System.Linq.AsyncEnumerable.Empty<SkyCD.SDK.Capabilities.Catalog.CatalogRecord>());
         var loader = new CatalogLoadService(formats);
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>

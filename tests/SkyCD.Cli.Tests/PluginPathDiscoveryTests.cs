@@ -38,8 +38,12 @@ public sealed class PluginPathDiscoveryTests
         try
         {
             var plugin = new DiscoveredPluginFactory().BuildFromAssembly(discoveredAssembly);
-            var formats = plugin.Capabilities.OfType<IFileFormatPluginCapability>()
-                .Select(capability => capability.SupportedFormat).ToArray();
+            var formats = plugin.Capabilities.Select(capability => capability switch
+                {
+                    IFileReader reader => reader.SupportedFormat,
+                    IFileWriter writer => writer.SupportedFormat,
+                    _ => null
+                }).OfType<FileFormatDescriptor>().ToArray();
             Assert.Contains(formats, format => format.FormatId == formatId && format.CanRead == canRead && format.CanWrite);
         }
         finally
