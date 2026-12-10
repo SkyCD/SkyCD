@@ -1,3 +1,4 @@
+using FsPath = SkyCD.IO.FileSystem.Path;
 using FsStream = SkyCD.IO.FileSystem.Stream;
 using SkyCD.IO.FileSystem.Exceptions;
 using System;
@@ -127,7 +128,7 @@ internal sealed class PluginPackageInspector
 
     private static string NormalizeEntryPath(string packageId, string entryName)
     {
-        if (PackageEntryPath.NormalizeOrNull(entryName) is not { } normalized)
+        if (PluginPackageEntryNames.NormalizeOrNull(entryName) is not { } normalized)
         {
             throw new PluginUnsafeArchivePathException(packageId, entryName);
         }
@@ -208,7 +209,7 @@ internal sealed class PluginPackageInspector
         // 'lib/<tfm>/<file>' source with an empty target, so it keeps its package-relative path. Older packages
         // without the section prefer the package-named DLL, then fall back to the first assembly.
         var entryAssembly = ReadDeclaredEntryAssembly(document) ?? entries
-            .Select(static entry => PackageEntryPath.NormalizeOrNull(entry.FullName))
+            .Select(static entry => PluginPackageEntryNames.NormalizeOrNull(entry.FullName))
             .OfType<string>()
             .Where(static path =>
                 path.StartsWith("lib/", StringComparison.OrdinalIgnoreCase) &&
@@ -229,7 +230,7 @@ internal sealed class PluginPackageInspector
         .FirstOrDefault(static element => element.Name.LocalName == "files")?
         .Elements()
         .Where(static element => element.Name.LocalName == "file")
-        .Select(static element => PackageEntryPath.NormalizeOrNull(
+        .Select(static element => PluginPackageEntryNames.NormalizeOrNull(
             (string?)element.Attribute("src")))
         .FirstOrDefault(static src =>
             src is not null &&
@@ -248,7 +249,7 @@ internal sealed class PluginPackageInspector
         var files = entries
             .Where(static entry => !entry.FullName.EndsWith('/') && entry.Length > 0)
             .Select(entry => (Entry: entry,
-                Path: PackageEntryPath.NormalizeOrNull(entry.FullName) ?? entry.FullName))
+                Path: PluginPackageEntryNames.NormalizeOrNull(entry.FullName) ?? entry.FullName))
             .Where(static item =>
                 !ExcludedRootFiles.Contains(item.Path, StringComparer.OrdinalIgnoreCase) &&
                 !ExcludedPrefixes.Any(prefix => item.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
@@ -278,7 +279,8 @@ internal sealed class PluginPackageInspector
 
         foreach (var (entry, path) in selected)
         {
-            if (PackageEntryPath.ResolveUnderRootOrNull(root, path) is not { } destinationPath)
+            var destinationPath = FsPath.ResolveUnderRootOrNull(root, path);
+            if (destinationPath is null)
             {
                 throw new PluginUnsafeArchivePathException(packageId, entry.FullName);
             }

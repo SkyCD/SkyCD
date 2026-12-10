@@ -5,7 +5,7 @@ using FsPath = SkyCD.IO.FileSystem.Path;
 
 namespace SkyCD.Core.Plugins.Installation;
 
-internal static class PackageEntryPath
+internal static class PluginPackageEntryNames
 {
     private const EntryPathRules Rules =
         EntryPathRules.SkipCurrentDirectorySegments | EntryPathRules.RejectControlCharacters;
@@ -17,18 +17,6 @@ internal static class PackageEntryPath
             return FsPath.NormalizeSafeEntryName(raw, Rules);
         }
         catch (Exception exception) when (exception is EmptyEntryNameException or UnsafeEntryNameException)
-        {
-            return null;
-        }
-    }
-
-    internal static string? ResolveUnderRootOrNull(string root, string normalized)
-    {
-        try
-        {
-            return FsPath.ResolveUnderRoot(root, normalized);
-        }
-        catch (PathOutsideRootException)
         {
             return null;
         }

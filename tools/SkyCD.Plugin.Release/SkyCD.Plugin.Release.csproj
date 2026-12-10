@@ -7,6 +7,6 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="SkyCD.IO.FileSystem" Version="[1.0.0]" />
+        <PackageReference Include="SkyCD.IO.FileSystem" Version="[1.1.0]" />
     </ItemGroup>
 </Project>

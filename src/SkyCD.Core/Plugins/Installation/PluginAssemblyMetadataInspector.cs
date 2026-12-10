@@ -1,3 +1,4 @@
+using FsPath = SkyCD.IO.FileSystem.Path;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -30,7 +31,7 @@ internal static class PluginAssemblyMetadataInspector
             AssemblyVersion = normalizedVersion,
             MinHostVersion = attributes.MinHostVersion,
             MaxHostVersion = attributes.MaxHostVersion,
-            EntryAssemblyPath = PackageEntryPath.NormalizeOrNull(packagePath) ?? packagePath
+            EntryAssemblyPath = PluginPackageEntryNames.NormalizeOrNull(packagePath) ?? packagePath
         };
     }
 
@@ -66,8 +67,8 @@ internal static class PluginAssemblyMetadataInspector
     public static PluginAssemblyIdentitySnapshot ReadEntryIdentity(string packageId, string contentDirectory,
         string entryAssemblyPath)
     {
-        if (PackageEntryPath.ResolveUnderRootOrNull(contentDirectory, entryAssemblyPath) is not { } fullPath ||
-            !File.Exists(fullPath))
+        var fullPath = FsPath.ResolveUnderRootOrNull(contentDirectory, entryAssemblyPath);
+        if (fullPath is null || !File.Exists(fullPath))
         {
             throw new PluginPackageAssemblyException(packageId,
                 $"the entry assembly '{entryAssemblyPath}' is missing");
@@ -93,7 +94,7 @@ internal static class PluginAssemblyMetadataInspector
 
     /// <summary>Validates a candidate entry assembly path below the package content root.</summary>
     public static bool IsSafeRelativeAssemblyPath(string? path) =>
-        PackageEntryPath.NormalizeOrNull(path) is { } normalized &&
+        PluginPackageEntryNames.NormalizeOrNull(path) is { } normalized &&
         normalized.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
 
     private static string NormalizeAssemblyVersion(Version version)

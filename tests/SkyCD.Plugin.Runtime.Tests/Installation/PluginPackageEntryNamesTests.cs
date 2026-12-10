@@ -1,11 +1,11 @@
-using System.IO;
 using SkyCD.Core.Plugins.Installation;
+using SkyCD.Plugin.Runtime.Installation.Exceptions;
 using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests.Installation;
 
-public sealed class PackageEntryPathTests
+public sealed class PluginPackageEntryNamesTests
 {
     [Theory]
     [InlineData(@"lib\net10.0\plugin.dll", "lib/net10.0/plugin.dll")]
@@ -16,7 +16,7 @@ public sealed class PackageEntryPathTests
     [InlineData("././lib/./plugin.dll", "lib/plugin.dll")]
     public void NormalizesPackageEntryNames(string raw, string expected)
     {
-        Assert.Equal(expected, PackageEntryPath.NormalizeOrNull(raw));
+        Assert.Equal(expected, PluginPackageEntryNames.NormalizeOrNull(raw));
     }
 
     [Theory]
@@ -35,18 +35,18 @@ public sealed class PackageEntryPathTests
     [InlineData("lib/net10.0/evil\u007F.dll")]
     public void RejectsEmptyOrUnsafeEntryNames(string? raw)
     {
-        Assert.Null(PackageEntryPath.NormalizeOrNull(raw));
+        Assert.Null(PluginPackageEntryNames.NormalizeOrNull(raw));
     }
 
     [Fact]
-    public void ResolvesInsideRootAndRejectsTraversalOutsideIt()
+    public void RejectsEntryAssemblyOutsideThePackageRoot()
     {
         using var workspace = new TestWorkspace();
-        var root = workspace.Root;
+        const string entryPath = "../outside.dll";
 
-        var inside = PackageEntryPath.ResolveUnderRootOrNull(root, "lib/net10.0/plugin.dll");
-        Assert.Equal(Path.Combine(root, "lib", "net10.0", "plugin.dll"), inside);
+        var exception = Assert.Throws<PluginPackageAssemblyException>(() =>
+            PluginAssemblyMetadataInspector.ReadEntryIdentity("Example.Plugin", workspace.Root, entryPath));
 
-        Assert.Null(PackageEntryPath.ResolveUnderRootOrNull(root, "../outside.txt"));
+        Assert.Contains($"the entry assembly '{entryPath}' is missing", exception.Message);
     }
 }
