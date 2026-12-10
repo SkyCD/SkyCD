@@ -5,9 +5,14 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using DryIoc;
+using SkyCD.App.Views;
+using SkyCD.Couchbase;
+using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -97,6 +102,68 @@ public sealed class ExportFormatTests
         Assert.Equal(["fixture-html", "fixture-json", "fixture-md"], exports.Select(format => format.FormatId));
         Assert.Equal(["*.html", "*.json", "*.md"], filters.Select(filter => filter.Patterns![0]));
         Assert.Contains(manager.GetSaveFormats(), format => format.FormatId == "fixture-catalog");
+    }
+
+    [Theory]
+    [InlineData(null, "fixture-html", "html")]
+    [InlineData("", "fixture-html", "html")]
+    [InlineData("fixture-MD", "fixture-md", "md")]
+    [InlineData("uninstalled-plugin", "fixture-html", "html")]
+    public void ExportPickerOptions_PreselectTheRememberedFormatAndFallBackToTheDefault(
+        string? lastExportFormatId, string expectedFormatId, string expectedExtension)
+    {
+        var manager = new FileFormatManager(
+            [new FixtureFormat("fixture-html", ".html"), new FixtureFormat("fixture-json", ".json"),
+                new FixtureFormat("fixture-md", ".md")]);
+        var filters = manager.GetExportFilters(out var formats);
+
+        var options = MainWindow.BuildExportPickerOptions(filters, formats, "Export catalog", lastExportFormatId);
+
+        var expectedIndex = formats.ToList().FindIndex(format => format.FormatId == expectedFormatId);
+        Assert.Same(filters[expectedIndex], options.SuggestedFileType);
+        Assert.Equal(expectedExtension, options.DefaultExtension);
+        Assert.Same(filters, options.FileTypeChoices);
+    }
+
+    [Fact]
+    public async Task SuccessfulExport_ReturnsTheFormatActuallyWritten()
+    {
+        var service = new CatalogSaveService(new FileFormatManager(
+            [new FixtureFormat("fixture-html", ".html"), new FixtureFormat("fixture-md", ".md")]));
+        using var workspace = new TestWorkspace();
+
+        var exported = await service.ExportWithElevatedRetryAsync(
+            workspace.GetPath("report.md"), null, BuildDocuments(), [], null);
+
+        Assert.Equal("fixture-md", exported);
+    }
+
+    [Fact]
+    public async Task FailedExport_ThrowsInsteadOfReturningAFormatId()
+    {
+        var service = new CatalogSaveService(new FileFormatManager(
+            [new FixtureFormat("fixture-html", ".html"), new FixtureFormat("fixture-md", ".md")]));
+        using var workspace = new TestWorkspace();
+
+        await Assert.ThrowsAsync<UnsupportedFileFormatException>(() =>
+            service.ExportWithElevatedRetryAsync(workspace.GetPath("report.unknown"), null, BuildDocuments(), [], null));
+    }
+
+    [Fact]
+    public void AppOptionsDocument_PersistsLastExportFormatIdAcrossRepositoryInstances()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var provider = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        var repositories = provider.Resolve<RepositoryManager>();
+        var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
+
+        Assert.Null(optionsRepository.GetOrCreateAppOptions().LastExportFormatId);
+        var options = optionsRepository.GetOrCreateAppOptions();
+        options.LastExportFormatId = "skycd-html";
+        optionsRepository.Save(AppOptionsDocument.DocumentId, options);
+
+        Assert.Equal("skycd-html", optionsRepository.GetOrCreateAppOptions().LastExportFormatId);
     }
 
     [Theory]

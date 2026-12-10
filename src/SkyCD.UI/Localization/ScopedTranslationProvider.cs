@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using SkyCD.SDK.Localization;
 
 namespace SkyCD.UI.Localization;
@@ -10,6 +8,4 @@ public sealed class ScopedTranslationProvider(ILocalizationScope scope) : ITrans
     public string Get(string key) => scope.Get(key);
 
     public string Format(string key, params object[] arguments) => scope.Format(key, arguments);
-
-    public IReadOnlyDictionary<string, string> GetTranslations() => ReadOnlyDictionary<string, string>.Empty;
 }

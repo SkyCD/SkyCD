@@ -25,11 +25,25 @@ namespace SkyCD.Plugin.Runtime.Managers;
 /// </summary>
 public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fileFormatProviders,
     ILogger<FileFormatManager>? logger = null, IEnumerable<IHasSecretProperties>? secretPropertyProviders = null,
-    Func<string?>? protectionPassword = null)
+    Func<string?>? protectionPassword = null, Func<IPluginCapability, string?>? resolvePluginId = null)
 {
     private readonly HashSet<string> secretPropertyNames = (secretPropertyProviders ??
         fileFormatProviders.OfType<IHasSecretProperties>()).SelectMany(provider => provider.SecretPropertiesNames)
         .Where(name => !string.IsNullOrWhiteSpace(name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly ConditionalWeakTable<Exception, string> FailurePluginIds = new();
+
+    /// <summary>Returns the discovered plugin that failed while reading or writing a catalog.</summary>
+    public static string? GetFailurePluginId(Exception exception) =>
+        FailurePluginIds.TryGetValue(exception, out var pluginId) ? pluginId : null;
+
+    private void RememberFailureOwner(IPluginCapability provider, Exception exception)
+    {
+        if (resolvePluginId?.Invoke(provider) is { } pluginId)
+        {
+            FailurePluginIds.AddOrUpdate(exception, pluginId);
+        }
+    }
 
     public CatalogDocument ProtectForStorage(CatalogDocument document)
     {
@@ -514,6 +528,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
 
         logger?.LogWarning("Catalog format {FormatId} read failed ({ExceptionType}).",
             formatId, exception.GetType().FullName);
+        RememberFailureOwner(provider, exception);
         PluginFailure.Publish(provider.GetType(), "read", exception);
     }
 
@@ -680,6 +695,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
 
         logger?.LogWarning("Catalog format {FormatId} write failed ({ExceptionType}).",
             formatId, exception.GetType().FullName);
+        RememberFailureOwner(provider, exception);
         PluginFailure.Publish(provider.GetType(), "write", exception);
     }
 

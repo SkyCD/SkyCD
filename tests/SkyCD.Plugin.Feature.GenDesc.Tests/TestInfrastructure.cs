@@ -24,7 +24,7 @@ internal static class GenDescTestLocalization
         {
             if (registered) return;
             TranslationCatalogRegistration.Register(LocalizationService.Current, GenDescKeys.Namespace,
-                new GenDescPlugin(TestHostDialogService.Instance));
+                TestTranslationRegistry.Collect(registry => new GenDescPlugin(TestHostDialogService.Instance, registry: registry)));
             registered = true;
         }
     }
