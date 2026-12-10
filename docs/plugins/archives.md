@@ -54,7 +54,7 @@ is being copied.
 
 ## Shared path and name handling
 
-- `PackageEntryPath` normalizes entry names to forward slashes and flags absolute, drive-qualified and
+- `SkyCD.IO.FileSystem.Path` normalizes entry names to forward slashes and flags absolute, drive-qualified and
   traversal paths as unsafe before extraction. Every resolved target is re-checked to stay under the
   temporary root, so archive contents never escape it. TAR additionally rejects control characters,
   and RAR drops `.` segments while still rejecting `..` traversal.

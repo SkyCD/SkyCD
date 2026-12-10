@@ -1,3 +1,6 @@
+using FsPath = SkyCD.IO.FileSystem.Path;
+using FsStream = SkyCD.IO.FileSystem.Stream;
+using SkyCD.IO.FileSystem.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,7 +11,6 @@ using System.Xml;
 using System.Xml.Linq;
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
-using SkyCD.PackagePaths;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
 
@@ -126,9 +128,7 @@ internal sealed class PluginPackageInspector
 
     private static string NormalizeEntryPath(string packageId, string entryName)
     {
-        if (!PackageEntryPath.TryNormalize(entryName, out var normalized, out var safe,
-                PackageEntryPath.PackageRules) ||
-            !safe)
+        if (PluginPackageEntryNames.NormalizeOrNull(entryName) is not { } normalized)
         {
             throw new PluginUnsafeArchivePathException(packageId, entryName);
         }
@@ -209,8 +209,7 @@ internal sealed class PluginPackageInspector
         // 'lib/<tfm>/<file>' source with an empty target, so it keeps its package-relative path. Older packages
         // without the section prefer the package-named DLL, then fall back to the first assembly.
         var entryAssembly = ReadDeclaredEntryAssembly(document) ?? entries
-            .Select(static entry => PackageEntryPath.TryNormalizeSafe(entry.FullName, out var path,
-                PackageEntryPath.PackageRules) ? path : null)
+            .Select(static entry => PluginPackageEntryNames.NormalizeOrNull(entry.FullName))
             .OfType<string>()
             .Where(static path =>
                 path.StartsWith("lib/", StringComparison.OrdinalIgnoreCase) &&
@@ -231,10 +230,8 @@ internal sealed class PluginPackageInspector
         .FirstOrDefault(static element => element.Name.LocalName == "files")?
         .Elements()
         .Where(static element => element.Name.LocalName == "file")
-        .Select(static element => PackageEntryPath.TryNormalizeSafe(
-            (string?)element.Attribute("src"), out var src, PackageEntryPath.PackageRules)
-            ? src
-            : null)
+        .Select(static element => PluginPackageEntryNames.NormalizeOrNull(
+            (string?)element.Attribute("src")))
         .FirstOrDefault(static src =>
             src is not null &&
             src.StartsWith("lib/", StringComparison.OrdinalIgnoreCase) &&
@@ -252,8 +249,7 @@ internal sealed class PluginPackageInspector
         var files = entries
             .Where(static entry => !entry.FullName.EndsWith('/') && entry.Length > 0)
             .Select(entry => (Entry: entry,
-                Path: PackageEntryPath.TryNormalizeSafe(entry.FullName, out var path,
-                    PackageEntryPath.PackageRules) ? path : entry.FullName))
+                Path: PluginPackageEntryNames.NormalizeOrNull(entry.FullName) ?? entry.FullName))
             .Where(static item =>
                 !ExcludedRootFiles.Contains(item.Path, StringComparer.OrdinalIgnoreCase) &&
                 !ExcludedPrefixes.Any(prefix => item.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
@@ -283,7 +279,8 @@ internal sealed class PluginPackageInspector
 
         foreach (var (entry, path) in selected)
         {
-            if (!PackageEntryPath.TryResolveUnderRoot(root, path, out var destinationPath))
+            var destinationPath = FsPath.ResolveUnderRootOrNull(root, path);
+            if (destinationPath is null)
             {
                 throw new PluginUnsafeArchivePathException(packageId, entry.FullName);
             }
@@ -296,20 +293,12 @@ internal sealed class PluginPackageInspector
                 using var source = entry.Open();
                 using var destination = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write,
                     FileShare.None);
-                long written = 0;
-                var buffer = new byte[81920];
-                int read;
-                while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    written += read;
-                    if (written > MaxEntryBytes)
-                    {
-                        throw new PluginArchiveCorruptException(packageId,
-                            $"entry '{entry.FullName}' exceeds the {MaxEntryBytes} byte limit");
-                    }
-
-                    destination.Write(buffer, 0, read);
-                }
+                FsStream.CopyBounded(source, destination, MaxEntryBytes);
+            }
+            catch (StreamCopyLimitExceededException)
+            {
+                throw new PluginArchiveCorruptException(packageId,
+                    $"entry '{entry.FullName}' exceeds the {MaxEntryBytes} byte limit");
             }
             catch (InvalidDataException)
             {
