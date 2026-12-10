@@ -50,7 +50,7 @@
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
         "resolved": "1.1.0",
-        "contentHash": "NKKRat9GDLnOkK6A5HY1nFmRTi3Yj2rSpXFnYYGUo0S1kFrGeykJYAWOaBgDW2ptMVTbR/dRIgzXpubX5lvZfg=="
+        "contentHash": "sfRde9QYiv+UaEXDsSsZmPPrC5GQWrPCqVrrvAp0JuFY9Mmdw0VhP2YEP7NwCzFlKaa8dAb1XJoQ17L/asLEqg=="
       },
       "xunit.abstractions": {
         "type": "Transitive",
