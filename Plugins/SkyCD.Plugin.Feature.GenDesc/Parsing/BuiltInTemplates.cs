@@ -210,20 +210,40 @@ internal static class BuiltInTemplates
                     .Replace("{{ Requirements }}", "{{ Requirements | translate }}", StringComparison.Ordinal)
             }
             : template).ToArray();
-    private static readonly IReadOnlyDictionary<string, TemplateInfo> LegacyNfos = Categories
+
+    /// <summary>
+    /// Every historical NFO body shape rewritten to the alias-era file facts (<c>FileName</c>, formatted
+    /// <c>Size</c>, <c>MimeType</c>). A seeded default that still uses the aliases upgrades to the stored
+    /// property keys; an edited template never does.
+    /// </summary>
+    private static readonly ILookup<string, TemplateInfo> AliasFileFacts = Categories
         .SelectMany(category => new[]
         {
             Create(TemplateInfo.NfoKind, category, "en", lithuanian: false),
             Create(TemplateInfo.NfoKind, category, "lt", lithuanian: true)
         })
-        .ToDictionary(template => template.Id, StringComparer.OrdinalIgnoreCase);
+        .Concat(BeforeBlockIndent.Values)
+        .Concat(BeforeTranslation)
+        .Concat(Catalog)
+        .Where(template => template.IsNfo)
+        .Select(template => template with { Body = ToAliasFileFacts(template.Body) })
+        .Where(template => !Catalog.Contains(template))
+        .ToLookup(template => template.Id, StringComparer.OrdinalIgnoreCase);
 
     public static IReadOnlyList<TemplateInfo> All() => Catalog;
 
     internal static bool IsUntouchedOlderTemplate(TemplateInfo template) =>
-        (LegacyNfos.TryGetValue(template.Id, out var legacy) && template == legacy) ||
         (BeforeBlockIndent.TryGetValue(template.Id, out var unindented) && template == unindented) ||
+        AliasFileFacts[template.Id].Contains(template) ||
         template.Language == "lt" && BeforeTranslation.Contains(template) && !Catalog.Contains(template);
+
+    private static string ToAliasFileFacts(string body) => body
+        .Replace("{{ if has(\"Name\") }}File: {{ Name }}", "{{ if has(\"FileName\") }}File: {{ FileName }}", StringComparison.Ordinal)
+        .Replace("{{ if has(\"Name\") }}Byla: {{ Name }}", "{{ if has(\"FileName\") }}Byla: {{ FileName }}", StringComparison.Ordinal)
+        .Replace("{{ if has(\"Size\") }}Size: {{ filesize(Size) }}", "{{ if has(\"Size\") }}Size: {{ Size }}", StringComparison.Ordinal)
+        .Replace("{{ if has(\"Size\") }}Dydis: {{ filesize(Size) }}", "{{ if has(\"Size\") }}Dydis: {{ Size }}", StringComparison.Ordinal)
+        .Replace("{{ if has(\"mimetype\") }}Type: {{ mimetype }}", "{{ if has(\"MimeType\") }}Type: {{ MimeType }}", StringComparison.Ordinal)
+        .Replace("{{ if has(\"mimetype\") }}Tipas: {{ mimetype }}", "{{ if has(\"MimeType\") }}Tipas: {{ MimeType }}", StringComparison.Ordinal);
 
     private static IReadOnlyList<TemplateInfo> CreateCatalog()
     {
@@ -288,19 +308,23 @@ internal static class BuiltInTemplates
     private static void AppendFileFacts(StringBuilder builder, bool lithuanian)
     {
         builder.Append('\n');
-        AppendLine(builder, lithuanian ? "Byla" : "File", "FileName", list: false, bbCode: false);
-        AppendLine(builder, lithuanian ? "Dydis" : "Size", "Size", list: false, bbCode: false);
-        AppendLine(builder, lithuanian ? "Tipas" : "Type", "MimeType", list: false, bbCode: false);
+        AppendLine(builder, lithuanian ? "Byla" : "File", "Name", list: false, bbCode: false);
+        AppendLine(builder, lithuanian ? "Dydis" : "Size", "Size", list: false, bbCode: false,
+            expression: "filesize(Size)");
+        AppendLine(builder, lithuanian ? "Tipas" : "Type", "mimetype", list: false, bbCode: false);
         AppendLine(builder, lithuanian ? "Kategorija" : "Category", "CategoryTitle", list: false, bbCode: false);
     }
 
-    private static void AppendLine(StringBuilder builder, string label, string key, bool list, bool bbCode)
+    private static void AppendLine(StringBuilder builder, string label, string key, bool list, bool bbCode,
+        string? expression = null)
     {
         // The newline lives inside the guard: a missing fact leaves no blank line behind, and a present one
         // ends its line so the next guard starts on a fresh line.
         builder.Append("{{ if has(\"").Append(key).Append("\") }}");
         builder.Append(bbCode ? "[i]" + label + ":[/i] " : label + ": ");
-        builder.Append(list ? "{{ join(\"" + key + "\", \", \") }}" : "{{ " + key + " }}");
+        builder.Append(expression is not null
+            ? "{{ " + expression + " }}"
+            : list ? "{{ join(\"" + key + "\", \", \") }}" : "{{ " + key + " }}");
         builder.Append("\n{{ end }}");
     }
 }

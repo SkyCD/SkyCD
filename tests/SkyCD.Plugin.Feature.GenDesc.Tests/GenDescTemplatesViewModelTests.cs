@@ -347,7 +347,7 @@ public class GenDescTemplatesViewModelTests
         viewModel.SelectedTemplate = viewModel.Templates.Single(template => template.Id == "default-description-movie");
         viewModel.EditorBody = "{{ Name }}";
 
-        Assert.Equal("Example.Movie.2024.1080p.BluRay.x264-GROUP", viewModel.PreviewText);
+        Assert.Equal("Example.Movie.2024.1080p.BluRay.x264-GROUP.mkv", viewModel.PreviewText);
         Assert.Equal(string.Empty, viewModel.PreviewError);
     }
 

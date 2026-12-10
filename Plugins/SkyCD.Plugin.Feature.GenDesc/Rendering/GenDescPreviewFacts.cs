@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using SkyCD.Formatting;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Rendering;
 
-/// <summary>Representative local facts for the template editor's preview.</summary>
+/// <summary>
+/// Representative stored media properties for the template editor's preview. The keys mirror what a scan
+/// and the user store on a catalog entry, so the preview shows exactly what a generation pass can read.
+/// </summary>
 internal static class GenDescPreviewFacts
 {
     internal static Dictionary<string, string> Create(string? category)
@@ -17,15 +19,17 @@ internal static class GenDescPreviewFacts
             : category.Trim().ToLowerInvariant();
         var sample = ForCategory(categoryKey);
         var extension = Path.GetExtension(sample.FileName);
+        var mimeType = GenDescCategory.MimeFromExtension(extension);
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Name"] = Path.GetFileNameWithoutExtension(sample.FileName),
+            ["Name"] = sample.FileName,
             ["Title"] = sample.Title,
-            ["FileName"] = sample.FileName,
-            ["Extension"] = extension,
-            ["MimeType"] = GenDescCategory.MimeFromExtension(extension),
-            ["SizeBytes"] = sample.SizeBytes.ToString(CultureInfo.InvariantCulture),
-            ["Size"] = SizeFormatting.FormatBytesInvariant(sample.SizeBytes),
+            ["Size"] = sample.SizeBytes.ToString(CultureInfo.InvariantCulture),
+            ["FullName"] = Path.Combine("C:", "Media", sample.FileName),
+            ["LastWriteTime"] = new DateTime(2024, 6, 1, 12, 0, 0, DateTimeKind.Utc)
+                .ToString("O", CultureInfo.InvariantCulture),
+            ["ContentType"] = mimeType,
+            ["mimetype"] = mimeType,
             ["Category"] = categoryKey,
             ["CategoryTitle"] = GenDescCategory.TitleFor(categoryKey)
         };

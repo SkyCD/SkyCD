@@ -113,12 +113,34 @@ AniDB, Anime News Network and IMDb parse HTML with AngleSharp (MIT). Wikipedia u
 
 ## Consumer settings
 
-GenDesc no longer configures online sources itself. The facts are captured with the entry by
-the AI description flow and stored with the catalog entry and the media cache, and the host
-implements `IDescriptionEntryFactsApi` to turn one local file into `DescriptionEntryFacts`: its file
-name, extension, MIME type and every captured fact. GenDesc templates then choose a template
-by kind, MIME type, extension, category and language, so the plugin reads no generation
-settings of its own beyond the user template directory.
+GenDesc no longer configures online sources itself. The AI description flow captures the
+facts with the entry and stores them in the catalog entry and the media cache. GenDesc then
+reads the selected entry's **stored media properties** directly through the injected
+`ICatalogService`: every template variable is a stored property key, and its value is the
+stored value. No host aliases are synthesized and no separate metadata cache is merged, so
+a variable renders only when the entry actually stores that property. GenDesc picks a
+template by kind, MIME type, extension, category and language, and derives the category
+from those same stored properties; it reads no generation settings of its own beyond the
+user template directory.
+
+### Template variables are stored property keys
+
+The bundled `.nfo` and description templates and the template-editor variable list use the
+stored property keys:
+
+| Variable | Source |
+| --- | --- |
+| `Name`, `Size`, `FullName`, `LastWriteTime`, `CreationTime`, `Attributes`, `IsReadOnly` | File properties written by the scan |
+| `Title`, `Year`, `Genre`, `Plot`, `Director`, `Cast`, ... | Media properties stored on the entry |
+| `mimetype`, `ContentType` | The resolved file type stored on the entry |
+| `Category`, `CategoryTitle` | Derived by the plugin from the stored properties |
+
+Custom templates that depended on the earlier host-generated aliases (`FileName`,
+`Extension`, `MimeType`, `SizeBytes`, `Path`, `Directory`) or on cache-only `Metadata.*`
+values must be updated to read stored property keys instead: use `Name` for the file name,
+`Size` with the `filesize()` helper for the human-readable size, and `mimetype` (or
+`ContentType`) for the file type. A template that referenced a value that was never stored
+on the entry renders that variable as empty, exactly as before for any missing fact.
 
 The stored record keeps the merged facts next to two provenance fields,
 `OnlineMetadataSources` and `OnlineMetadataSourceUrls`. The fetched document URL is recorded
@@ -141,7 +163,7 @@ Use named blocks for anything a category or language may override.
 {{ endblock }}
 
 {{ block details }}
-{{ FileName }}
+{{ Name }}
 {{ endblock }}
 ```
 

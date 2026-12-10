@@ -53,11 +53,21 @@ public sealed class DiscoveredPluginFactory
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
         GetCapabilityConstructor(capabilityType, parameter =>
             IsContract(parameter.ParameterType, typeof(ITranslationRegistry)) ||
+            IsSatisfiableContract(parameter) ||
             ConstructorServices.Any(service => IsContract(parameter.ParameterType, service.Contract))) is not null;
 
     private static bool IsContract(Type type, Type contract) =>
         type.FullName == contract.FullName &&
         type.Assembly.GetName().Name == contract.Assembly.GetName().Name;
+
+    /// <summary>
+    /// An optional constructor parameter that names a host service activates even when this host does not
+    /// register that service; the capability receives the parameter default instead. A required parameter
+    /// still drops the capability, so a plugin never half-activates on a host that cannot serve it.
+    /// </summary>
+    private static bool IsSatisfiableContract(ParameterInfo parameter) =>
+        parameter.IsOptional &&
+        ConstructorServices.Any(service => IsContract(parameter.ParameterType, service.Contract));
 
     private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<ParameterInfo, bool> supportsService)
     {
@@ -287,7 +297,9 @@ public sealed class DiscoveredPluginFactory
                 try
                 {
                     var constructor = GetCapabilityConstructor(type, parameter =>
-                        parameter.ParameterType == typeof(ITranslationRegistry) || services.ContainsKey(parameter.ParameterType));
+                        parameter.ParameterType == typeof(ITranslationRegistry) ||
+                        services.ContainsKey(parameter.ParameterType) ||
+                        IsSatisfiableContract(parameter));
                     if (constructor is null)
                     {
                         return null;
@@ -298,7 +310,9 @@ public sealed class DiscoveredPluginFactory
                     var capability = constructor.Invoke(constructor.GetParameters().Select(parameter =>
                         parameter.ParameterType == typeof(ITranslationRegistry)
                             ? registry
-                            : services[parameter.ParameterType]()).ToArray()) as IPluginCapability;
+                            : services.TryGetValue(parameter.ParameterType, out var resolve)
+                                ? resolve()
+                                : parameter.DefaultValue).ToArray()) as IPluginCapability;
                     if (capability is null || !IsInspectable(capability))
                     {
                         return null;

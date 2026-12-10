@@ -35,7 +35,6 @@ using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Descriptions;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.Scanning;
@@ -299,7 +298,6 @@ public partial class App : Avalonia.Application
     internal void InitializePluginConsumers(PluginManager pluginManager)
     {
         var catalogProvider = (ICatalogRepositoryProvider)appServiceProvider!.Resolve<OpenCatalogState>();
-        var entryFactsApi = appServiceProvider.Resolve<DescriptionEntryFactsApi>();
         var mimeTypes = appServiceProvider.Resolve<MimeTypeRegistry>();
         var options = (AppOptionsDocumentRepository)appServiceProvider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
         mimeTypes.SetOverrides(options.GetOrCreateAppOptions().MimeTypeMappings ?? []);
@@ -322,12 +320,6 @@ public partial class App : Avalonia.Application
             {
                 try { consumer.InitializeOptionsNavigation(pageId => OpenPluginOptionsAsync(plugin.Id, pageId)); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "options", exception); }
-            }
-
-            foreach (var consumer in plugin.Capabilities.OfType<IDescriptionEntryFactsConsumer>())
-            {
-                try { consumer.InitializeDescriptionEntryFacts(entryFactsApi); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
             }
         }
     }
@@ -416,7 +408,6 @@ public partial class App : Avalonia.Application
                 static resolver => resolver.Resolve<ExternalPluginRemovalService>(), Reuse.Singleton);
             registrator.Register<PluginMarketplaceService>(Reuse.Singleton);
             registrator.Register<OpenCatalogState>(Reuse.Singleton);
-            registrator.Register<DescriptionEntryFactsApi>(Reuse.Singleton);
             registrator.Register<MimeTypeRegistry>(Reuse.Singleton);
             registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);
             registrator.Register<MainWindowViewModel>(Reuse.Singleton);
