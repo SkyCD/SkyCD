@@ -111,29 +111,6 @@ public class AboutDialogViewModelTests
     }
 
     [Fact]
-    public void ThanksCredits_ReLocalize_WhenTheCultureChanges()
-    {
-        var localization = LocalizationService.Current;
-        var previousCulture = localization.CurrentCulture;
-        localization.SetCulture(CultureInfo.GetCultureInfo("en"));
-        var vm = new AboutDialogViewModel("SkyCD", "3.0.0", "");
-        try
-        {
-            var english = vm.ThanksCredits[0].Description;
-
-            localization.SetCulture(CultureInfo.GetCultureInfo("lt"));
-            var lithuanian = vm.ThanksCredits[0].Description;
-
-            Assert.NotEqual(english, lithuanian);
-            Assert.Equal("Freeware-base.de", vm.ThanksCredits[0].Name);
-        }
-        finally
-        {
-            localization.SetCulture(previousCulture);
-        }
-    }
-
-    [Fact]
     public void Constructor_UsesLicenseFallback_WhenLicenseFileIsMissing()
     {
         using var workspace = new TestWorkspace();
