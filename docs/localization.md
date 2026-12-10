@@ -93,11 +93,11 @@ plugin formatting; it does not validate filesystem pack availability.
 
 ## Plugin translations
 
-A plugin may implement `ILocalizationPluginCapability`, which combines the normal
-plugin capability marker and `ITranslationProvider`. `GetTranslations()` returns
-an `IReadOnlyDictionary<string, string>` mapping culture names (such as `en` or
-`fr-CA`) to complete YAML documents, and `GetCatalog(culture)` serves one
-language at a time. The host registers the provider under an i18next namespace
+An assembly-discovered capability can implement `ITranslationRegistryConsumer`
+and call `registry.RegisterCatalog` with an `EmbeddedTranslationCatalog` from
+`InitializeTranslationRegistry`. Embed one YAML file per culture under the
+catalog's resource prefix, such as `Translations/en.yaml`. The host reads
+the requested culture on demand and registers it under an i18next namespace
 derived from the plugin assembly name (`SkyCD.Plugin.<Kind>.<Subject>` becomes
 `plugins.<kind>.<subject>`, for example `plugins.metadata.opensubtitles`); assemblies
 outside that convention keep the legacy `plugins.{PluginId}` namespace. For example,
@@ -115,8 +115,8 @@ catalogs for compatible discovered plugins so Options can show translated labels
 as soon as a plugin is enabled in the dialog. Catalogs leave the registry when
 the plugin is no longer available. Discovery uses assembly metadata.
 
-Plugin authors can embed one YAML file per culture and return the file contents
-from `GetTranslations()`. For desktop plugins using `SkyCD.UI.Localization`,
+Plugin constructors can receive `ITranslationProvider` for scoped `Get` and
+`Format` lookups. For desktop plugins using `SkyCD.UI.Localization`,
 resolve configuration titles and group labels when the `Configurations` property
 is read so changing the app language can refresh the Options sidebar.
 

@@ -15,7 +15,7 @@ internal static class LegacyAscdReaderFixture
         var localizer = new LocalizationService();
         var namespaceName = TranslationNamespace.FromAssemblyName(
             typeof(NativeAscdPlugin).Assembly.GetName().Name, "SkyCD.Plugin.FileFormat.NativeSkyCD");
-        localizer.Register(namespaceName, new NativeAscdTranslations());
+        TranslationCatalogRegistration.Register(localizer, namespaceName, new NativeAscdTranslations());
         return new ScopedTranslationProvider(localizer.ForNamespace(namespaceName));
     }
 }

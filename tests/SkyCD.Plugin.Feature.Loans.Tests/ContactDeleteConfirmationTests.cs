@@ -20,7 +20,7 @@ public sealed class ContactDeleteConfirmationTests
     [Fact]
     public async Task DeleteContactAsksForConfirmationAndDeletesOnYes()
     {
-        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
         try
         {
             using var workspace = new TestWorkspace();
@@ -48,7 +48,7 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
         }
     }
 
@@ -57,7 +57,7 @@ public sealed class ContactDeleteConfirmationTests
     [InlineData(QuestionResult.Cancel)]
     public async Task DeleteContactKeepsDataWhenConfirmationDeclines(QuestionResult answer)
     {
-        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
         try
         {
             using var workspace = new TestWorkspace();
@@ -80,14 +80,14 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
         }
     }
 
     [Fact]
     public async Task DeleteContactProceedsWithoutPromptWhenNoDialogApiIsProvided()
     {
-        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
         try
         {
             using var workspace = new TestWorkspace();
@@ -104,14 +104,14 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
         }
     }
 
     [Fact]
     public async Task DeleteContactDiscardsUnsavedDraftWithoutPrompting()
     {
-        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
         try
         {
             using var workspace = new TestWorkspace();
@@ -130,7 +130,7 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
         }
     }
 

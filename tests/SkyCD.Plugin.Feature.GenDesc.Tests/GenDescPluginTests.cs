@@ -125,15 +125,6 @@ public class GenDescPluginTests
     }
 
     [Fact]
-    public void TranslationsCoverBothLanguages()
-    {
-        var translations = new GenDescPlugin(TestHostDialogService.Instance).GetTranslations();
-
-        Assert.Contains("en", translations.Keys);
-        Assert.Contains("lt", translations.Keys);
-    }
-
-    [Fact]
     public async Task UnknownCommandsAreIgnored()
     {
         using var workspace = new TestWorkspace();

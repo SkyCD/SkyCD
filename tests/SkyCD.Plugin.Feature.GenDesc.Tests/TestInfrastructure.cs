@@ -8,7 +8,6 @@ using SkyCD.Plugin.Feature.GenDesc.Views;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Ui;
-using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
@@ -24,15 +23,12 @@ internal static class GenDescTestLocalization
         lock (Gate)
         {
             if (registered) return;
-            LocalizationService.Current.Register(GenDescKeys.Namespace, new Provider());
+            TranslationCatalogRegistration.Register(LocalizationService.Current, GenDescKeys.Namespace,
+                new GenDescPlugin(TestHostDialogService.Instance));
             registered = true;
         }
     }
 
-    private sealed class Provider : ITranslationProvider
-    {
-        public IReadOnlyDictionary<string, string> GetTranslations() => new GenDescPlugin(TestHostDialogService.Instance).GetTranslations();
-    }
 }
 
 internal sealed class RecordingHostCommandApi : IHostCommandApi

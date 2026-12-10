@@ -27,7 +27,7 @@ namespace SkyCD.Plugin.Feature.GenDesc;
 /// </summary>
 public sealed class GenDescPlugin(IHostDialogService dialogService, ITranslationProvider? translations = null) :
     IMenuPluginCapability, IDescriptionEntryFactsConsumer,
-    ILocalizationPluginCapability, IRequiredPluginConsumer, ITranslationRegistryConsumer
+    IRequiredPluginConsumer, ITranslationRegistryConsumer
 {
     private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(GenDescKeys.Text);
 
@@ -131,9 +131,6 @@ public sealed class GenDescPlugin(IHostDialogService dialogService, ITranslation
     /// <inheritdoc />
     public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
         registry.RegisterCatalog(Catalogs);
-
-    /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
     private async Task SaveNfoAsync(MenuCommandContext context, DescriptionEntryFacts entry, GenDescResult result,
         CancellationToken cancellationToken)

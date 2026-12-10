@@ -39,7 +39,7 @@ namespace SkyCD.Plugin.Feature.Loans;
 public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationProvider? translations = null) :
     IPluginCapability, ICatalogRepositoryConsumer, ICatalogFeaturePluginCapability,
     ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability,
-    IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer, ILocalizationPluginCapability,
+    IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer,
     ITranslationRegistryConsumer
 {
     private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(LoansKeys.Text);
@@ -417,9 +417,6 @@ public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationPr
     /// <inheritdoc />
     public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
         registry.RegisterCatalog(Catalogs);
-
-    /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
     private static string? Sample(IEnumerable<string> names)
     {
