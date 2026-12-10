@@ -135,7 +135,7 @@ public sealed class GenDescPlugin :
                                               or IOException or UnauthorizedAccessException)
         {
             await NotifyAsync(context, text.Format(GenDescKeys.GenerationFailed,
-                exception.Message), cancellationToken);
+                GenDescKeys.DescribeException(exception)), cancellationToken);
             return;
         }
 

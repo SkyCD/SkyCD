@@ -42,7 +42,9 @@ public sealed class CatalogFileStreamingTests
         var readStarted = false;
         var disposed = false;
         var error = new InvalidDataException("Malformed item.");
-        var manager = new FileFormatManager([new TypedFormat(read: (_, _) => ReadAsync())]);
+        var reader = new TypedFormat(read: (_, _) => ReadAsync());
+        var manager = new FileFormatManager([reader],
+            resolvePluginId: capability => ReferenceEquals(capability, reader) ? "marketplace-reader" : null);
         var read = manager.ReadCatalog("file.catalog", "typed").Records;
         Assert.False(readStarted);
         var failures = new ConcurrentBag<PluginFailure>();
@@ -56,6 +58,8 @@ public sealed class CatalogFileStreamingTests
             Assert.Equal("one", cursor.Current.Id);
             var failure = await Assert.ThrowsAsync<FileFormatReadFailedException>(() => cursor.MoveNextAsync().AsTask());
             Assert.Same(error, failure.InnerException);
+            Assert.Equal("marketplace-reader", FileFormatManager.GetFailurePluginId(failure));
+            Assert.Equal("Malformed item.", failure.Message);
             Assert.True(disposed);
             Assert.Contains(failures, failure => failure.Operation == "read");
         }
@@ -181,10 +185,11 @@ public sealed class CatalogFileStreamingTests
             {
                 await target.WriteAsync(Encoding.UTF8.GetBytes(record.Id), token);
             }
-        })]);
+        })], resolvePluginId: _ => "marketplace-writer");
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => manager.WriteCatalogFileAsync("typed", path,
+        var failure = await Assert.ThrowsAsync<InvalidDataException>(() => manager.WriteCatalogFileAsync("typed", path,
             FailingRecords()));
+        Assert.Equal("marketplace-writer", FileFormatManager.GetFailurePluginId(failure));
 
         Assert.Equal("existing data", await File.ReadAllTextAsync(path));
         Assert.Empty(Directory.GetDirectories(workspace.Root, ".skycd-save-*"));

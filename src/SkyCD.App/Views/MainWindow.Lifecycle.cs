@@ -51,7 +51,7 @@ public partial class MainWindow
             catch (Exception exception)
             {
                 vm.EndCatalogLoad();
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, exception.Message);
+                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, LocalizationService.Current.DescribeException(exception));
             }
         }
 

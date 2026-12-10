@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using SkyCD.UI.Localization;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
@@ -167,13 +168,13 @@ public sealed class OriginalLocationService
             catch (UnauthorizedAccessException exception)
             {
                 return new OriginalLocationAttempt(OriginalLocationStatus.AccessDenied, target, candidate.FullPath,
-                    exception.Message);
+                    LocalizationService.Current.DescribeException(exception));
             }
             catch (Exception exception)
             {
                 // A missing shell association or an unreadable handler must not crash the browser.
                 return new OriginalLocationAttempt(OriginalLocationStatus.Failed, target, candidate.FullPath,
-                    exception.Message);
+                    LocalizationService.Current.DescribeException(exception));
             }
 
             return new OriginalLocationAttempt(OriginalLocationStatus.Opened, target, candidate.FullPath, null);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using SkyCD.Presentation.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
@@ -260,7 +261,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
             }
             catch (InvalidOperationException exception)
             {
-                StatusText = exception.Message;
+                StatusText = PresentationExceptionText.Describe(exception);
                 return (0, 0, 0);
             }
         }
@@ -305,7 +306,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         }
         catch (InvalidOperationException exception)
         {
-            StatusText = exception.Message;
+            StatusText = PresentationExceptionText.Describe(exception);
             missingSavedQuery = current.IsDynamic;
             OnPropertyChanged(nameof(IsMissingSavedQuery));
             OnPropertyChanged(nameof(MissingMembersNotice));
@@ -443,7 +444,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         catch (Exception exception) when (exception is CollectionNameRequiredException
             || exception is CollectionDuplicateNameException)
         {
-            StatusText = exception.Message;
+            StatusText = PresentationExceptionText.Describe(exception);
         }
     }
 
@@ -474,7 +475,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         catch (Exception exception) when (exception is CollectionNameRequiredException
             || exception is CollectionDuplicateNameException)
         {
-            StatusText = exception.Message;
+            StatusText = PresentationExceptionText.Describe(exception);
         }
     }
 
@@ -537,7 +538,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         }
         catch (CollectionNotFoundException exception)
         {
-            StatusText = exception.Message;
+            StatusText = PresentationExceptionText.Describe(exception);
         }
     }
 
@@ -621,7 +622,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
             || exception is CollectionDuplicateNameException
             || exception is CollectionNotFoundException)
         {
-            StatusText = exception.Message;
+            StatusText = PresentationExceptionText.Describe(exception);
             return false;
         }
     }

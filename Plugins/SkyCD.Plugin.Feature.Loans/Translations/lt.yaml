@@ -70,3 +70,12 @@ message:
     contact_name_duplicate: "Kitas kontaktas jau naudoja šį vardą."
     contacts_import_failed: "Nepavyko perskaityti vCard failo: {0}"
     contacts_export_failed: "Nepavyko įrašyti vCard failo: {0}"
+
+exceptions:
+  sky_cd:
+    plugin:
+      feature:
+        loans:
+          exceptions:
+            contact_edit_exception: "Nepavyko atnaujinti kontakto naudojant pateiktus duomenis."
+            loan_edit_exception: "Nepavyko atnaujinti skolinimo arba skolininko naudojant pateiktus duomenis."

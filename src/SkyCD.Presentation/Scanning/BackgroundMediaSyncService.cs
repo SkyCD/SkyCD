@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json;
+using SkyCD.Presentation.Localization;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
@@ -85,8 +86,9 @@ public sealed class BackgroundMediaSyncService : IDisposable
                 }
                 catch (Exception exception)
                 {
-                    LastError = exception.Message;
-                    Failed?.Invoke(exception.Message);
+                    var message = PresentationExceptionText.Describe(exception);
+                    LastError = message;
+                    Failed?.Invoke(message);
                 }
                 await Task.Delay(interval, cancellationToken);
             }
@@ -138,8 +140,9 @@ public sealed class BackgroundMediaSyncService : IDisposable
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
-                    LastError = exception.Message;
-                    Failed?.Invoke(exception.Message);
+                    var message = PresentationExceptionText.Describe(exception);
+                    LastError = message;
+                    Failed?.Invoke(message);
                     continue;
                 }
 

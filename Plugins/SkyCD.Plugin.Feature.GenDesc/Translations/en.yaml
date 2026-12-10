@@ -58,10 +58,41 @@ window:
     list: "Templates"
     actions: "Template actions"
 message:
+  template_editor:
+    exception_details:
+      directory_not_configured: "the template directory is not configured"
+      invalid_template_id: "the template id '{0}' is not a valid file name"
+      legacy_template_syntax: "legacy '<% %>' blocks are no longer supported; use Scriban '{0}' blocks instead (for example '{1}' or '{2}'), and write a literal '<%' as '{3}'"
+      nfo_base_extends_layout: "a base NFO cannot extend another layout"
+      nfo_base_missing: "site '{0}' has no saved base NFO template"
+      nfo_block_undeclared: "block '{0}' is not declared by the site base"
+      nfo_content_outside_block: "put inherited NFO content inside a named block"
+      nfo_duplicate_block: "block '{0}' is declared more than once"
+      nfo_missing_endblock: "block '{0}' is missing endblock"
+      nfo_nested_blocks: "named NFO blocks cannot be nested"
+      nfo_parent_outside_override: "parent() can only be used inside a child override"
+      nfo_unmatched_endblock: "endblock has no matching block"
+      template_empty: "the template '{0}' rendered no text for '{1}'"
+      template_missing: "no {0} template is available"
+      translation_batch_limit: "the template exceeded {0} translation batches"
+      translation_required: "the template requires an enabled Translation plugin"
+      translation_result_count: "the translation provider returned an unexpected number of results"
+      unterminated_block: "unterminated '{0}' block, a matching '{1}' is required"
   general:
+    template_error_line: "Line {0}: {1}"
     file_unavailable: "The selected file is no longer available locally."
     host_unavailable: "This host does not provide the required dialog."
     generation_failed: "Generation failed: {0}"
     syntax_failed: "The template could not be rendered: {0}"
     duplicate: "Duplicate template"
     preview_failed: "Preview: {0}"
+
+exceptions:
+  sky_cd:
+    plugin:
+      feature:
+        gen_desc:
+          exceptions:
+            gen_desc_generation_exception: "GenDesc could not generate output: {0}."
+            template_storage_exception: "Template storage error: {0}."
+            template_syntax_exception: "Template syntax error: {0}"

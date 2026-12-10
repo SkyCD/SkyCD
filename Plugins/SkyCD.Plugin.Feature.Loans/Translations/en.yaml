@@ -70,3 +70,12 @@ message:
     contact_name_duplicate: "Another contact already uses this name."
     contacts_import_failed: "Could not read the vCard file: {0}"
     contacts_export_failed: "Could not write the vCard file: {0}"
+
+exceptions:
+  sky_cd:
+    plugin:
+      feature:
+        loans:
+          exceptions:
+            contact_edit_exception: "The contact could not be updated with the provided values."
+            loan_edit_exception: "The loan or borrower could not be updated with the provided values."

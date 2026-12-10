@@ -27,7 +27,8 @@ public static class TemplateEngine
             throw new TemplateSyntaxException(
                 "legacy '<% %>' blocks are no longer supported; use Scriban '{{ }}' blocks instead" +
                 " (for example '{{ Title }}' or '{{ if has(\"Year\") }}({{ Year }}){{ end }}')," +
-                " and write a literal '<%' as '{{ \"<%\" }}'");
+                " and write a literal '<%' as '{{ \"<%\" }}'",
+                "legacy_template_syntax", "{{ }}", "{{ Title }}", "{{ if has(\"Year\") }}({{ Year }}){{ end }}", "{{ \"<%\" }}");
         }
 
         if (template.HasErrors)
@@ -38,7 +39,8 @@ public static class TemplateEngine
 
         if (HasUnterminatedBlock(source))
         {
-            throw new TemplateSyntaxException("unterminated '{{' block, a matching '}}' is required");
+            throw new TemplateSyntaxException("unterminated '{{' block, a matching '}}' is required",
+                "unterminated_block", "{{", "}}");
         }
 
         return new CompiledTemplate(template);

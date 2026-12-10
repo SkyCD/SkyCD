@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Presentation.Localization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -343,7 +344,7 @@ public partial class MainWindow
             }
             catch (Exception exception)
             {
-                vm.StatusText = SecretSanitizer.Sanitize(exception.Message);
+                vm.StatusText = SecretSanitizer.Sanitize(PresentationExceptionText.Describe(exception));
             }
 
             return;
@@ -367,7 +368,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                vm.StatusText = SecretSanitizer.Sanitize(ex.Message);
+                vm.StatusText = SecretSanitizer.Sanitize(PresentationExceptionText.Describe(ex));
             }
 
             return;
@@ -381,7 +382,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                vm.StatusText = ex.Message;
+                vm.StatusText = PresentationExceptionText.Describe(ex);
             }
 
             return;
@@ -464,8 +465,8 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                progressVm.ReportError($"Failed to scan/add media: {ex.Message}", ex);
-                vm.StatusText = ex.Message;
+                progressVm.ReportError($"Failed to scan/add media: {PresentationExceptionText.Describe(ex)}", ex);
+                vm.StatusText = PresentationExceptionText.Describe(ex);
             }
             finally
             {
@@ -553,8 +554,8 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                progressVm.ReportError($"Failed to scan/add folder: {ex.Message}", ex);
-                vm.StatusText = ex.Message;
+                progressVm.ReportError($"Failed to scan/add folder: {PresentationExceptionText.Describe(ex)}", ex);
+                vm.StatusText = PresentationExceptionText.Describe(ex);
             }
             finally
             {

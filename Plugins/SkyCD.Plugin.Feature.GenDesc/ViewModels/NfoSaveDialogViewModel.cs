@@ -64,7 +64,7 @@ public sealed partial class NfoSaveDialogViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ErrorText = GenDescKeys.Text.Format(GenDescKeys.GenerationFailed, exception.Message);
+            ErrorText = GenDescKeys.Text.Format(GenDescKeys.GenerationFailed, GenDescKeys.DescribeException(exception));
         }
     }
 }

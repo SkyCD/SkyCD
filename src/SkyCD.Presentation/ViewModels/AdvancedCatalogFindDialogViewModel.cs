@@ -136,7 +136,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
         }
         catch (InvalidOperationException exception)
         {
-            StatusText = exception.Message;
+            StatusText = LocalizationService.Current.DescribeException(exception);
         }
     }
 
@@ -186,7 +186,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
         }
         catch (InvalidOperationException exception)
         {
-            StatusText = exception.Message;
+            StatusText = LocalizationService.Current.DescribeException(exception);
         }
     }
 
@@ -354,7 +354,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
         {
             if (!disposed && generation == searchGeneration)
             {
-                StatusText = LocalizationService.Current.Format(TextKeys.AdvancedFindFailed, exception.Message);
+                StatusText = LocalizationService.Current.Format(TextKeys.AdvancedFindFailed, LocalizationService.Current.DescribeException(exception));
             }
         }
         finally

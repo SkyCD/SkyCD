@@ -235,7 +235,7 @@ public partial class OptionsDialogViewModel
         {
             PluginFailure.Publish(GetType(), "uninstall", exception);
             PluginActionAlertMessage = LocalizationService.Current.Format(TextKeys.PluginUninstallFailed,
-                displayName, exception.Message);
+                displayName, LocalizationService.Current.DescribeException(exception));
         }
         finally
         {

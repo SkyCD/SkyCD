@@ -381,7 +381,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is TemplateStorageException or IOException or UnauthorizedAccessException)
         {
-            ErrorText = exception.Message;
+            ErrorText = GenDescKeys.DescribeException(exception);
         }
     }
 
@@ -457,7 +457,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is TemplateStorageException or IOException or UnauthorizedAccessException)
         {
-            ErrorText = exception.Message;
+            ErrorText = GenDescKeys.DescribeException(exception);
             return false;
         }
     }
@@ -516,7 +516,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or TemplateSyntaxException)
         {
-            ErrorText = exception.Message;
+            ErrorText = GenDescKeys.DescribeException(exception);
         }
     }
 
@@ -548,7 +548,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ErrorText = exception.Message;
+            ErrorText = GenDescKeys.DescribeException(exception);
         }
     }
 
@@ -729,7 +729,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         }
         catch (TemplateSyntaxException exception)
         {
-            ErrorText = exception.Message;
+            ErrorText = GenDescKeys.DescribeException(exception);
             return false;
         }
 
@@ -771,7 +771,7 @@ public sealed partial class GenDescTemplatesViewModel : ObservableObject
         {
             PreviewText = string.Empty;
             IsNfoPreviewLimited = false;
-            PreviewError = GenDescKeys.Text.Format(GenDescKeys.PreviewFailed, exception.Message);
+            PreviewError = GenDescKeys.Text.Format(GenDescKeys.PreviewFailed, GenDescKeys.DescribeException(exception));
         }
     }
 

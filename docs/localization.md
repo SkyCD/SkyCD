@@ -129,6 +129,31 @@ then the core `metadata.<Key>` catalog, and finally derives a label from the key
 itself (`FullName` becomes "Full name"). Only the display label is derived; stored
 property keys and captured values are never rewritten.
 
+## Exception messages
+
+Add exception messages under `exceptions`. Each namespace segment and the
+exception type become a lower-snake-case YAML segment. For example, an entry
+for `System.IO.FileNotFoundException` looks like this:
+
+```yaml
+exceptions:
+  system:
+    io:
+      file_not_found_exception: "The requested file could not be found."
+```
+
+The desktop app and CLI use the concrete type at user-facing error boundaries.
+Plugin commands check the owning plugin's catalog before checking the core
+catalog. Bundled plugins that display errors themselves can use the same
+lookup with their translation namespace. Each lookup uses the usual culture and English
+fallbacks. A file-not-found template can use `{0}` when the exception supplies
+a file name. If the file name is unavailable, the host skips templates that
+require it and continues looking for a fallback. For other placeholders,
+pass the values from typed exception properties at the display boundary.
+Plugin menu failures without
+a translation keep the generic error message. The host still reports the
+original exception through the plugin diagnostics pipeline.
+
 ## Verification
 
 `LocalizationTests` exercises regional and English fallback, culture change

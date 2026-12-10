@@ -53,7 +53,7 @@ public partial class MainWindow
     {
         var localization = LocalizationService.Current;
         return new QuestionRequest(localization.Get(TextKeys.SaveCatalog),
-            localization.Format(TextKeys.FailedToSaveCatalog, CatalogWriteErrorText.Describe(failure)),
+            localization.Format(TextKeys.FailedToSaveCatalog, DescribeCatalogFileFailure(failure) ?? CatalogWriteErrorText.Describe(failure)),
             QuestionButtons.Ok);
     }
 
@@ -94,6 +94,19 @@ public partial class MainWindow
             localization.Get(TextKeys.FailedToReadSelectedCatalog), QuestionButtons.Ok, [path, DescribeCatalogOpenError(failure)]);
     }
 
+    private static string? DescribeCatalogFileFailure(Exception failure)
+    {
+        var pluginId = FileFormatManager.GetFailurePluginId(failure);
+        if (pluginId is null)
+        {
+            return null;
+        }
+
+        // Catalog readers wrap invalid data to distinguish it from setup failures.
+        var cause = failure is FileFormatReadFailedException { InnerException: { } inner } ? inner : failure;
+        return LocalizationService.Current.FindExceptionTranslation(cause, pluginId);
+    }
+
     private static string DescribeCatalogOpenError(Exception failure)
     {
         var localization = LocalizationService.Current;
@@ -118,7 +131,7 @@ public partial class MainWindow
                     InvalidHistoricalAscdParentException.Cycle => TextKeys.CatalogOpenHistoricalParentCycle,
                     _ => TextKeys.CatalogOpenHistoricalParentInvalid
                 })),
-            _ => failure.Message
+            _ => DescribeCatalogFileFailure(failure) ?? localization.DescribeException(failure.InnerException ?? failure)
         };
     }
 
@@ -210,7 +223,7 @@ public partial class MainWindow
                 newCatalog?.Dispose();
                 vm.IsBackgroundMediaSyncEnabled = resumeBackgroundSync;
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToCreateNewCatalog,
-                    ex.GetBaseException().Message);
+                    LocalizationService.Current.DescribeException(ex.GetBaseException()));
                 return;
             }
 
@@ -313,11 +326,11 @@ public partial class MainWindow
             }
             catch (FileFormatNotReadableException ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginCannotReadThisFormat, ex.Message);
+                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginCannotReadThisFormat, LocalizationService.Current.DescribeException(ex));
             }
             catch (FileFormatReadFailedException ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginReadError, ex.Message);
+                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginReadError, DescribeCatalogOpenError(ex));
                 await QuestionDialog.AskAsync(window, BuildCatalogOpenErrorRequest(localPath, ex));
             }
             catch (Exception ex) when (ex is DuplicateCatalogEntryIdException or InvalidCatalogPayloadException
@@ -331,11 +344,11 @@ public partial class MainWindow
                 or UnrepresentableNativeJsonPathException)
             {
                 await QuestionDialog.AskAsync(window, new QuestionRequest(
-                    LocalizationService.Current.Get(TextKeys.OpenCatalog), ex.Message, QuestionButtons.Ok));
+                    LocalizationService.Current.Get(TextKeys.OpenCatalog), LocalizationService.Current.DescribeException(ex), QuestionButtons.Ok));
             }
             catch (Exception ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, ex.Message);
+                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, DescribeCatalogFileFailure(ex) ?? LocalizationService.Current.DescribeException(ex));
             }
         }
 
@@ -507,7 +520,7 @@ public partial class MainWindow
                     targetPath);
                 var message = FormatExportWriteError(targetPath, destinationError);
                 var retry = LocalizationService.Current.Format(TextKeys.FailedToExportCatalogStagingDetails,
-                    ex.DirectoryPath, ex.GetBaseException().Message);
+                    ex.DirectoryPath, LocalizationService.Current.DescribeException(ex.GetBaseException()));
                 await ShowExportErrorAsync($"{message}{Environment.NewLine}{Environment.NewLine}{retry}",
                     destinationError, ex);
             }
@@ -520,7 +533,7 @@ public partial class MainWindow
             {
                 window.logger.LogError(ex, "Catalog export failed for {Destination}.", targetPath);
                 await ShowExportErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToExportCatalog,
-                    CatalogWriteErrorText.Describe(ex)), ex);
+                    DescribeCatalogFileFailure(ex) ?? CatalogWriteErrorText.Describe(ex)), ex);
             }
         }
 
@@ -528,7 +541,7 @@ public partial class MainWindow
         {
             var cause = error.GetBaseException();
             var localization = LocalizationService.Current;
-            var message = localization.Format(TextKeys.FailedToExportCatalogWriteDetails, targetPath, cause.Message);
+            var message = localization.Format(TextKeys.FailedToExportCatalogWriteDetails, targetPath, localization.DescribeException(cause));
             if (cause is UnauthorizedAccessException && OperatingSystem.IsWindows() &&
                 WindowsProcessIntegrity.IsBelowMedium())
             {

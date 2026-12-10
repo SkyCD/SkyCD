@@ -221,7 +221,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            Error = localization.Format(LoansKeys.ContactsImportFailed, exception.Message);
+            Error = localization.Format(LoansKeys.ContactsImportFailed, LoansKeys.DescribeException(exception));
         }
     }
 
@@ -237,7 +237,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            Error = localization.Format(LoansKeys.ContactsExportFailed, exception.Message);
+            Error = localization.Format(LoansKeys.ContactsExportFailed, LoansKeys.DescribeException(exception));
             return string.Empty;
         }
     }

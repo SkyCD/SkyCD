@@ -1,10 +1,13 @@
 using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
+using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.SDK.Localization;
+using SkyCD.UI.Localization;
 using Xunit;
 using YamlDotNet.Serialization;
 
@@ -66,6 +69,32 @@ public sealed class LocalizationCatalogTests
             Assert.DoesNotContain(GenDescKeys.Namespace, key);
             Assert.True(english.ContainsKey(key), $"Missing key: {key}");
         }
+    }
+
+    [Fact]
+    public void ExceptionLookupUsesGenDescCatalogAndPreservesDetails()
+    {
+        var previousCulture = CultureInfo.CurrentUICulture;
+        LocalizationService localizer;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("lt");
+            localizer = new LocalizationService();
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
+
+        localizer.Register(GenDescKeys.Namespace, RegisteredCatalog().GetCatalog);
+        var externalFailure = new TemplateSyntaxException("bad token");
+        var templateFailure = new TemplateStorageException("the template directory is not configured",
+            "directory_not_configured");
+
+        Assert.Equal("Šablono sintaksės klaida: bad token", GenDescKeys.DescribeException(externalFailure, localizer));
+        Assert.Equal("Šablonų saugyklos klaida: nenustatytas šablonų katalogas.",
+            GenDescKeys.DescribeException(templateFailure, localizer));
+        Assert.Equal("Template storage error: the template directory is not configured.", templateFailure.Message);
     }
 
     private static EmbeddedTranslationCatalog RegisteredCatalog()
