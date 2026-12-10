@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -58,8 +59,8 @@ public sealed class MediaThumbnailProgressTests : IDisposable
             Size = 64,
             Properties = new PropertiesCollection
             {
-                ["FullName"] = sourcePath,
-                ["LastWriteTime"] = File.GetLastWriteTimeUtc(sourcePath).ToString("O")
+                [KnownPropertyKeys.FullName] = sourcePath,
+                [KnownPropertyKeys.LastWriteTime] = File.GetLastWriteTimeUtc(sourcePath).ToString("O")
             }
         };
     }
@@ -89,8 +90,24 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         Assert.Equal(ThumbnailBytes, thumbnail.Data);
 
         var record = Assert.Single(store.GetRecordsForEntry(EntryId));
-        Assert.True(store.TryReadArtifact(record.Id, "preview:0", out var stored));
+        Assert.True(store.TryReadArtifact(record.Id, KnownPropertyKeys.Thumbnail, out var stored));
         Assert.Equal(ThumbnailBytes, stored);
+    }
+
+    [Fact]
+    public async Task PreviewKeepsCoverAndThumbnailAndUsesEachForItsSurface()
+    {
+        using var store = new InMemoryMediaCacheStore();
+        var provider = new PreviewCapability { HasCover = true };
+        var service = new MediaMetadataService(new MediaExtensionManager([
+            new MediaProvider("plugin.preview", "1.0.0", provider)
+        ]), store);
+
+        Assert.True((await service.CollectAsync(entry, Catalog)).Stored);
+
+        var resolver = new MediaPreviewResolver(store);
+        Assert.Equal(KnownPropertyKeys.CoverImage, resolver.Resolve(entry).Artifact?.Key);
+        Assert.Equal(KnownPropertyKeys.Thumbnail, resolver.ResolveThumbnail(entry)?.Artifact?.Key);
     }
 
     [Fact]
@@ -161,7 +178,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         var preview = resolver.Resolve(manual);
         Assert.True(resolver.TryReadPayload(preview, out var stored));
         Assert.Equal(ThumbnailBytes, stored);
-        Assert.False(manual.Properties.ContainsKey(MediaMetadataService.SourcePathPropertyKey));
+        Assert.False(manual.Properties.ContainsKey(KnownPropertyKeys.FullName));
     }
 
     [Fact]
@@ -194,15 +211,23 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     {
         public string SchemaId { get; init; } = "fake.preview";
         public string Extension { get; init; } = ".mp4";
+        public bool HasCover { get; init; }
 
         public override MediaDescriptor FileDescriptor => new(
             [Extension],
             [],
-            new MediaMetadataSchema(SchemaId, 1, [new(MetadataPropertyNames.Preview)]));
+            new MediaMetadataSchema(SchemaId, 1, HasCover
+                ? [new(KnownPropertyKeys.Thumbnail), new(KnownPropertyKeys.CoverImage)]
+                : [new(KnownPropertyKeys.Thumbnail)]));
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
-            Task.FromResult(Publish(properties, (MetadataPropertyNames.Preview, new MediaPreviewArtifact("image/png", ThumbnailBytes))));
+            Task.FromResult(HasCover
+                ? Publish(properties,
+                    (KnownPropertyKeys.Thumbnail, new MediaPreviewArtifact("image/png", ThumbnailBytes)),
+                    (KnownPropertyKeys.CoverImage, new MediaPreviewArtifact("image/jpeg", new byte[] { 255, 216, 255 })))
+                : Publish(properties,
+                    (KnownPropertyKeys.Thumbnail, new MediaPreviewArtifact("image/png", ThumbnailBytes))));
     }
 
     private sealed class ManualDownloadHandler : HttpMessageHandler

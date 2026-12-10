@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,6 +9,8 @@ using SkyCD.Documents;
 using SkyCD.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Presentation.Locations;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Presentation.Catalog;
@@ -24,7 +27,7 @@ internal static class CatalogWritePreparation
             foreach (var row in rows)
             {
                 if (row["properties"] is Dictionary<string, object?> properties &&
-                    properties.TryGetValue("LastWriteTime", out var modified) && modified is not null)
+                    properties.TryGetValue(KnownPropertyKeys.LastWriteTime, out var modified) && modified is not null)
                 {
                     row["modified"] = modified;
                 }
@@ -124,13 +127,32 @@ internal static class CatalogWritePreparation
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
     {
         var payload = BuildPayload(formatId, rows, tagDefinitions, locationDefinitions);
+        var locationsById = locationDefinitions?.ToDictionary(static location => location.Id, StringComparer.Ordinal);
         var records = documents.Select((document, index) =>
         {
             var row = rows[index];
             var properties = (Dictionary<string, object?>)row["properties"]!;
-            if (row.TryGetValue("legacyHttpsPath", out var legacyHttpsPath))
+            if (locationsById is not null &&
+                properties.GetValueOrDefault(CatalogLocationService.LocationPropertyKey) is string id &&
+                locationsById.TryGetValue(id, out var location))
             {
-                properties["skycd.legacy_https_path"] = legacyHttpsPath;
+                properties = new Dictionary<string, object?>(properties, StringComparer.Ordinal)
+                {
+                    [KnownPropertyKeys.ItemLocation] = new ItemLocation
+                    {
+                        SourceId = location.Id,
+                        Name = location.Name,
+                        IsGeographic = location.IsGeographic,
+                        Address = location.Address,
+                        CountryCode = location.CountryCode,
+                        City = location.City,
+                        Floor = location.Floor,
+                        Unit = location.Unit,
+                        Latitude = location.Latitude,
+                        Longitude = location.Longitude
+                    }
+                };
+                properties.Remove(CatalogLocationService.LocationPropertyKey);
             }
 
             return CatalogRecordProjection.Project(document, properties) with

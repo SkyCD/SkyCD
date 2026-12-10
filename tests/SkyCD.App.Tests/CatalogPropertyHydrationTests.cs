@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -45,8 +46,8 @@ public sealed class CatalogPropertyHydrationTests
             Properties = new PropertiesCollection(
                 new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
-                    ["Rating"] = string.Empty,
-                    ["rating"] = "4",
+                    [KnownPropertyKeys.Rating] = string.Empty,
+                    ["Rating"] = "4",
                     ["I"] = "upper",
                     ["i"] = "lower",
                     ["Comment"] = "note",
@@ -119,8 +120,8 @@ public sealed class CatalogPropertyHydrationTests
             Assert.Equal(8, document.Properties.Count);
             Assert.Equal("canonical custom", document.Properties["StatusName"]);
             Assert.Equal("custom alias", document.Properties["statusname"]);
-            Assert.Equal("", document.Properties["Rating"]);
-            Assert.Equal("4", document.Properties["rating"]);
+            Assert.Equal("", document.Properties[KnownPropertyKeys.Rating]);
+            Assert.Equal("4", document.Properties["Rating"]);
             using var dialog = new PropertiesDialogViewModel(document.Id, document.Name, "icon",
                 string.Empty, document.Properties);
             Assert.Equal(StarRating.Unrated, dialog.Rating);
@@ -148,7 +149,7 @@ public sealed class CatalogPropertyHydrationTests
             var ambiguous = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["RATING"] = "4",
-                ["rating"] = "5"
+                ["Rating"] = "5"
             });
             using var ambiguousDialog = new PropertiesDialogViewModel("entry", "Entry", "icon", string.Empty, ambiguous);
             Assert.Equal(StarRating.Unrated, ambiguousDialog.Rating);
@@ -156,7 +157,7 @@ public sealed class CatalogPropertyHydrationTests
             var canonical = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["RATING"] = "4",
-                ["Rating"] = string.Empty
+                [KnownPropertyKeys.Rating] = string.Empty
             });
             using var clearedDialog = new PropertiesDialogViewModel("entry", "Entry", "icon", string.Empty, canonical);
             Assert.Equal(StarRating.Unrated, clearedDialog.Rating);
@@ -296,9 +297,9 @@ public sealed class CatalogPropertyHydrationTests
             {
                 ["I"] = "first",
                 ["i"] = "second",
-                ["Name"] = "internal name",
+                [KnownPropertyKeys.Name] = "internal name",
                 ["NAME"] = "distinct stored value",
-                ["Size"] = "old size",
+                [KnownPropertyKeys.Size] = "old size",
                 ["SIZE"] = "user-entered size",
                 ["ProbeIdentifier"] = "first shared label",
                 ["Probe identifier"] = "second shared label"
@@ -309,7 +310,7 @@ public sealed class CatalogPropertyHydrationTests
             Assert.Equal("second", dialog.InfoProperties["i"]);
             Assert.Equal("distinct stored value", dialog.InfoProperties["NAME"]);
             Assert.Equal("user-entered size", dialog.InfoProperties["SIZE"]);
-            Assert.DoesNotContain("Name", dialog.InfoProperties.Keys, StringComparer.Ordinal);
+            Assert.DoesNotContain(KnownPropertyKeys.Name, dialog.InfoProperties.Keys, StringComparer.Ordinal);
             Assert.Equal("first shared label", dialog.InfoProperties["ProbeIdentifier"]);
             Assert.Equal("second shared label", dialog.InfoProperties["Probe identifier"]);
 
@@ -480,12 +481,12 @@ public sealed class CatalogPropertyHydrationTests
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
             var properties = new PropertiesCollection(new Dictionary<string, object?>
             {
-                ["Rating"] = 2,
+                [KnownPropertyKeys.Rating] = 2,
                 ["RATING"] = "custom value"
             });
             using var dialog = new PropertiesDialogViewModel("entry", "Entry", "icon", string.Empty, properties);
             dialog.ApplyCustomPropertyDefaults([
-                new CustomPropertyDocument { Name = "Rating", DefaultValue = "" },
+                new CustomPropertyDocument { Name = KnownPropertyKeys.Rating, DefaultValue = "" },
                 new CustomPropertyDocument { Name = "RATING", DefaultValue = "" }
             ]);
 
@@ -498,7 +499,7 @@ public sealed class CatalogPropertyHydrationTests
             var updated = dialog.GetProperties();
             Assert.Equal("custom edit", updated["RATING"]);
             Assert.Equal(3, dialog.Rating);
-            Assert.Equal(3, StarRating.Parse(updated["Rating"]));
+            Assert.Equal(3, StarRating.Parse(updated[KnownPropertyKeys.Rating]));
         }
         finally
         {
@@ -528,7 +529,7 @@ public sealed class CatalogPropertyHydrationTests
                 ParentId = "root",
                 Properties = new PropertiesCollection(new Dictionary<string, object?>
                 {
-                    ["Rating"] = "2",
+                    [KnownPropertyKeys.Rating] = "2",
                     ["RATING"] = independentValue,
                     ["COMMENT"] = "independent comment"
                 })
@@ -537,15 +538,15 @@ public sealed class CatalogPropertyHydrationTests
 
             EditRating(2, 0);
             var cleared = Assert.IsType<CatalogDocument>(repository.Get("file")).Properties;
-            Assert.Contains("Rating", cleared.Keys, StringComparer.Ordinal);
-            Assert.Equal(string.Empty, cleared["Rating"]);
+            Assert.Contains(KnownPropertyKeys.Rating, cleared.Keys, StringComparer.Ordinal);
+            Assert.Equal(string.Empty, cleared[KnownPropertyKeys.Rating]);
             Assert.Equal(independentValue, cleared["RATING"]);
 
             EditRating(0, 3, "new canonical comment");
             var reapplied = Assert.IsType<CatalogDocument>(repository.Get("file")).Properties;
-            Assert.Equal("3", reapplied["Rating"]);
+            Assert.Equal("3", reapplied[KnownPropertyKeys.Rating]);
             Assert.Equal(independentValue, reapplied["RATING"]);
-            Assert.Equal("new canonical comment", reapplied["Comment"]);
+            Assert.Equal("new canonical comment", reapplied[KnownPropertyKeys.Comment]);
             Assert.Equal("independent comment", reapplied["COMMENT"]);
 
             void EditRating(int previous, int next, string? comments = null)
@@ -576,7 +577,7 @@ public sealed class CatalogPropertyHydrationTests
     }
 
     [Theory]
-    [InlineData("rating")]
+    [InlineData("Rating")]
     [InlineData("RATING")]
     public async Task LegacyRatingAliasRemainsReadableAndClearingItSupportsUndoAndRedo(string alias)
     {
@@ -626,7 +627,7 @@ public sealed class CatalogPropertyHydrationTests
 
             ReadOrEditRating(4, clear: true);
             var cleared = Assert.IsType<CatalogDocument>(repository.Get("file")).Properties;
-            Assert.Equal(string.Empty, cleared["Rating"]);
+            Assert.Equal(string.Empty, cleared[KnownPropertyKeys.Rating]);
             Assert.Equal("4", cleared[alias]);
             ReadOrEditRating(0);
 

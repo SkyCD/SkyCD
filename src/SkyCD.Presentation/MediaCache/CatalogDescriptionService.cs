@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -31,7 +32,7 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
     {
         var entry = repository.Get(entryId) ?? throw new DescriptionContextChangedException();
         if (entry.Type != CatalogDocumentType.File ||
-            !entry.Properties.TryGetValue(MediaMetadataService.SourcePathPropertyKey, out var source) ||
+            !entry.Properties.TryGetValue(KnownPropertyKeys.FullName, out var source) ||
             source?.ToString() is not { } path || !Path.IsPathFullyQualified(path))
             throw new Exceptions.AiDescriptionUnavailableException("the original file is not available locally");
 

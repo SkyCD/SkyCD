@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -44,7 +45,7 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
             Size = new FileInfo(archivePath).Length,
             Properties = new PropertiesCollection
             {
-                [MediaMetadataService.SourcePathPropertyKey] = archivePath,
+                [KnownPropertyKeys.FullName] = archivePath,
                 ["LastWriteTime"] = File.GetLastWriteTimeUtc(archivePath).ToString("O")
             }
         };
@@ -124,7 +125,7 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
         Assert.Equal(2, archive.ChildrenCount);
         Assert.Equal(new FileInfo(archivePath).Length, archive.Size);
         Assert.Equal(8, nested.Size);
-        Assert.False(red.Properties.ContainsKey(MediaMetadataService.SourcePathPropertyKey));
+        Assert.False(red.Properties.ContainsKey(KnownPropertyKeys.FullName));
         Assert.Equal(includeTextProvider ? 2 : 0, viewModel.MediaCache.GetRecordsForEntry(archive.Id).Count);
 
         var rootNode = Assert.Single(viewModel.TreeNodes);

@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -129,7 +130,7 @@ public sealed class CatalogMetadataWorkflow
                 continue;
             }
 
-            properties.Remove("ContentType");
+            properties.Remove(KnownPropertyKeys.MimeType);
             var requestQuery = sourceId == "wikipedia" ? wikipediaTitle
                 : tagged is { } lookup && lookup.Source == sourceId ? lookup.Query : query;
             var request = new OnlineMetadataRequest(requestQuery, null,

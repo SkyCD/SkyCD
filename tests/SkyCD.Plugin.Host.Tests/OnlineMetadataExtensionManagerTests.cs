@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -101,7 +102,7 @@ public class OnlineMetadataExtensionManagerTests
         var next = Provider("next", new StubSource("next", (properties, input, _) =>
         {
             Assert.Same(stream, input.Stream);
-            Assert.Equal("video/mp4", properties["ContentType"]);
+            Assert.Equal("video/mp4", properties[KnownPropertyKeys.MimeType]);
             Assert.Equal("tt0133093", properties!["ImdbId"]);
             properties["Title"] = "The Matrix";
             return Task.FromResult(MetadataGatheringResult.Success("next"));

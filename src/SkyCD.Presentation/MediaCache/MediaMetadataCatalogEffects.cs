@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -97,15 +98,15 @@ public static class MediaMetadataCatalogEffects
         ArgumentNullException.ThrowIfNull(record);
 
         return record.SchemaFields.Any(field => field.Role != CachedMetadataFieldRole.None ||
-            field.Key is MetadataPropertyNames.PreferredName or MetadataPropertyNames.Tags);
+            field.Key is KnownPropertyKeys.PreferredName or KnownPropertyKeys.Tags);
     }
 
     private static HashSet<string> RoleKeys(MediaCacheRecord record, CachedMetadataFieldRole role) => record
         .SchemaFields
         .Where(field => !string.IsNullOrWhiteSpace(field.Key) && (field.Role == role || field.Key == (role switch
         {
-            CachedMetadataFieldRole.PreferredName => MetadataPropertyNames.PreferredName,
-            CachedMetadataFieldRole.Tags => MetadataPropertyNames.Tags,
+            CachedMetadataFieldRole.PreferredName => KnownPropertyKeys.PreferredName,
+            CachedMetadataFieldRole.Tags => KnownPropertyKeys.Tags,
             _ => null
         })))
         .Select(field => field.Key)

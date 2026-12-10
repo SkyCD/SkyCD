@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -50,7 +51,7 @@ public sealed class MediaExtensionManager
 
     public bool HasStandardPreviewProviders => providers.Any(provider =>
         ResolveDescriptor(provider.Capability) is { IsOptIn: false } descriptor &&
-        descriptor.Schema.Fields.Any(candidate => candidate.Key == MetadataPropertyNames.Preview));
+        descriptor.Schema.Fields.Any(candidate => candidate.Key is KnownPropertyKeys.CoverImage or KnownPropertyKeys.Thumbnail));
 
     /// <summary>Allows a provider to read a complete file while preserving the other execution limits.</summary>
     public MediaExecutionLimits GetWholeFileReadLimits(long length) =>
@@ -65,7 +66,7 @@ public sealed class MediaExtensionManager
     /// without it.
     /// </summary>
     /// <remarks>
-    /// Providers that publish <see cref="MediaMimeType.SchemaFieldKey"/> run first when the source has no
+    /// Providers that publish <see cref="KnownPropertyKeys.MimeType"/> run first when the source has no
     /// specific MIME type. A single accepted detection replaces the type every later provider receives, and
     /// providers that only match the refined type are added to the pass. Detection is best effort: its
     /// failures never produce a failed record.
@@ -97,6 +98,7 @@ public sealed class MediaExtensionManager
 
             if (MediaMimeType.SelectRefined(item.ContentType, detections) is { } refined)
             {
+                pipeline.SetProperty(KnownPropertyKeys.MimeType, refined);
                 var refinedItem = item with { ContentType = refined };
                 var selected = resolved.Select(candidate => ProviderKey(candidate.Provider))
                     .ToHashSet(StringComparer.Ordinal);
@@ -129,7 +131,12 @@ public sealed class MediaExtensionManager
                 results.Add(result);
                 if (result.Result.Failed || !IsMetadataProvider(provider)) return null;
 
-                detections?.Add(MediaMimeType.ReadDetected(result.Result.Schema, result.Result.Properties));
+                if (detections is not null)
+                {
+                    detections.Add(MediaMimeType.ReadDetected(result.Result.Schema, result.Result.Properties));
+                    return null;
+                }
+
                 return static _ => { };
             });
     }
@@ -137,7 +144,7 @@ public sealed class MediaExtensionManager
     private static (int Priority, MediaProviderResult Result) FailedResult(MediaProvider provider,
         MediaDescriptor descriptor, MetadataGatheringResult result) =>
         (EffectivePriority(provider, descriptor), new MediaProviderResult(provider.PluginId, provider.PluginVersion,
-            provider.Capability.GetType().FullName!, descriptor.Schema, null, null, true, false, result.Error));
+            provider.Capability.GetType().FullName!, descriptor.Schema, null, true, false, result.Error));
 
     private async Task<(int Priority, MediaProviderResult Result)?> ExecuteAsync(MediaProvider provider,
         MediaDescriptor descriptor, MediaScanItem item, Func<CancellationToken, Task<Stream>> openSource,
@@ -377,15 +384,15 @@ public sealed class MediaExtensionManager
                 var gatherer = (IMetadataGatherer)provider.Capability;
                 var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var result = await MetadataGathererInput.GatherAsync(gatherer, target, item.Properties, token, input, published,
-                    ("ContentType", item.ContentType), ("Length", item.Length)).ConfigureAwait(false);
+                    (KnownPropertyKeys.MimeType, item.ContentType), ("Length", item.Length)).ConfigureAwait(false);
 
                 if (result is null) return null;
                 if (!result.Succeeded) return FailedResult(provider, descriptor, result);
 
-                var properties = ValidateProperties(descriptor.Schema, item.Properties, published, limits, out var preview);
+                var properties = ValidateProperties(descriptor.Schema, item.Properties, published, limits);
                 return (EffectivePriority(provider, descriptor),
                     new MediaProviderResult(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!,
-                        descriptor.Schema with { Fields = descriptor.Schema.Fields.ToArray() }, properties, preview, false, false));
+                        descriptor.Schema with { Fields = descriptor.Schema.Fields.ToArray() }, properties, false, false));
             });
         }
         finally
@@ -432,11 +439,10 @@ public sealed class MediaExtensionManager
     }
 
     private static IReadOnlyDictionary<string, object> ValidateProperties(MediaMetadataSchema schema,
-        IDictionary<string, object> gathered, ISet<string> published, MediaExecutionLimits limits, out MediaPreviewArtifact? preview)
+        IDictionary<string, object> gathered, ISet<string> published, MediaExecutionLimits limits)
     {
         var properties = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         long bytes = 0;
-        preview = null;
         foreach (var field in schema.Fields)
         {
             if (!published.Contains(field.Key) || !gathered.TryGetValue(field.Key, out var value)) continue;
@@ -455,7 +461,6 @@ public sealed class MediaExtensionManager
             if (value is MediaPreviewArtifact imageValue)
             {
                 value = new MediaPreviewArtifact(imageValue.ContentType, imageValue.Data.ToArray());
-                if (field.Key == MetadataPropertyNames.Preview) preview = (MediaPreviewArtifact)value;
             }
             properties.Add(field.Key, value);
         }
@@ -463,7 +468,7 @@ public sealed class MediaExtensionManager
     }
 
     private static MediaProviderResult Failure(MediaProvider provider, bool timedOut, string? reason) =>
-        new(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!, null, null, null,
+        new(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!, null, null,
             true, timedOut, reason);
 
     private static string FirstLine(string? value)

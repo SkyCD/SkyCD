@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Localization;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.UI.Localization;
@@ -214,7 +215,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private static bool HasLocalSource(CatalogDocument entry, IReadOnlyDictionary<string, CatalogDocument> catalog)
     {
         if (entry.Type != CatalogDocumentType.File ||
-            !entry.Properties.TryGetValue(MediaMetadataService.SourcePathPropertyKey, out var path) ||
+            !entry.Properties.TryGetValue(KnownPropertyKeys.FullName, out var path) ||
             string.IsNullOrWhiteSpace(path?.ToString()))
         {
             return false;
@@ -710,20 +711,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private static CatalogRecord ToCatalogRecord(CatalogDocument document)
     {
-        const string locationNameProperty = "skycd.location_name";
         var record = CatalogRecordProjection.Read(document) with { Path = "/" + document.Name };
-        if (!document.HasLocation && !record.Properties.ContainsKey(locationNameProperty))
+        if (!document.HasLocation)
         {
             return record;
         }
 
-        var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);
-        properties.Remove(locationNameProperty);
-        if (document.HasLocation)
+        var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal)
         {
-            properties[locationNameProperty] = document.Location;
-        }
-
+            [KnownPropertyKeys.ItemLocation] = new ItemLocation { Name = document.Location }
+        };
         return record with { Properties = properties };
     }
 
@@ -1942,7 +1939,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             }
                             if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
                             {
-                                edits["Comment"] = comments;
+                                edits[KnownPropertyKeys.Comment] = comments;
                             }
 
                             var properties = new PropertiesCollection(edits);
@@ -4285,7 +4282,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (FindCatalogDocument(documentId) is { } document)
         {
-            return document.Properties.TryGetValue("Comment", out var comment) ? comment?.ToString() ?? string.Empty : string.Empty;
+            return document.Properties.TryGetValue(KnownPropertyKeys.Comment, out var comment) ? comment?.ToString() ?? string.Empty : string.Empty;
         }
         return commentsByObjectKey.TryGetValue(objectKey, out var comments)
             ? comments
@@ -5134,7 +5131,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             await features.ExecuteOwnedEntryCommandAsync(owner, entryCommand.CommandId, GetFeatureSelection());
             return;
         }
-
 
         if (pluginCommandCancellation is not null) { pluginCommandCancellation.Cancel(); return; }
         using var cancellation = new CancellationTokenSource();

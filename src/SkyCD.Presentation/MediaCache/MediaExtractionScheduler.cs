@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -253,7 +254,8 @@ public sealed class MediaExtractionScheduler
     {
         foreach (var reference in payload.Record.Artifacts
                      .Where(reference => reference.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-                     .OrderBy(reference => reference.Key, StringComparer.Ordinal))
+                     .OrderByDescending(reference => reference.Key == KnownPropertyKeys.Thumbnail)
+                     .ThenBy(reference => reference.Key, StringComparer.Ordinal))
         {
             if (payload.Artifacts.TryGetValue(reference.Key, out var data) && data.Length > 0)
             {
@@ -422,23 +424,28 @@ public sealed class MediaExtractionScheduler
         long artifactLimit)
     {
         var artifacts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        if (result.Preview is not { } artifact)
-            return artifacts;
-
-        var data = artifact.Data.ToArray();
-        if (data.Length > artifactLimit)
-            return null;
-
-        const string key = "preview:0";
-        artifacts[key] = data;
-        record.Artifacts.Add(new MediaArtifactReference
+        var previews = result.Properties?.Where(static pair => pair.Value is MediaPreviewArtifact).ToArray() ?? [];
+        var bytes = previews.Sum(static pair => (long)((MediaPreviewArtifact)pair.Value).Data.Length);
+        if (bytes > artifactLimit)
         {
-            Key = key,
-            ContentType = artifact.ContentType,
-            Length = data.Length,
-            Sha256 = MediaCacheHashing.Sha256Hex(data)
-        });
-        record.ArtifactBytes = data.Length;
+            return null;
+        }
+
+        foreach (var (key, value) in previews)
+        {
+            var artifact = (MediaPreviewArtifact)value;
+            var data = artifact.Data.ToArray();
+            artifacts[key] = data;
+            record.Artifacts.Add(new MediaArtifactReference
+            {
+                Key = key,
+                ContentType = artifact.ContentType,
+                Length = data.Length,
+                Sha256 = MediaCacheHashing.Sha256Hex(data)
+            });
+        }
+
+        record.ArtifactBytes = bytes;
         return artifacts;
     }
 

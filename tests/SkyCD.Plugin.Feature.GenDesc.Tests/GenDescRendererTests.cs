@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Properties;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -238,7 +239,7 @@ public class GenDescRendererTests
         Assert.Equal("video/x-matroska", context.MimeType);
         Assert.Equal("Example.Movie.mkv", context.Properties["Name"]);
         Assert.Equal("2048", context.Properties["Size"]);
-        Assert.Equal(Path.GetFullPath(path), context.Properties["FullName"]);
+        Assert.Equal(Path.GetFullPath(path), context.Properties[KnownPropertyKeys.FullName]);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using SkyCD.UI.Localization;
 using System;
 using System.Collections.Generic;
@@ -432,8 +433,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         row.NameValidationMessage = string.IsNullOrEmpty(name) || CustomProperties.Any(other =>
             other != row && string.Equals(name, other.Name.Trim(), StringComparison.OrdinalIgnoreCase))
             ? LocalizationService.Current.Get(UiKeys.InvalidPropertyNames)
-            : string.Equals(name, StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase)
-                ? LocalizationService.Current.Format(UiKeys.ReservedCustomPropertyName, StarRating.PropertyKey)
+            : string.Equals(name, KnownPropertyKeys.Rating, StringComparison.OrdinalIgnoreCase)
+                ? LocalizationService.Current.Format(UiKeys.ReservedCustomPropertyName, KnownPropertyKeys.Rating)
                 : null;
     }
 

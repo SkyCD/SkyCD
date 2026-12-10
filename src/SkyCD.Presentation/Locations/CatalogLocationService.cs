@@ -1,9 +1,12 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.UI.Configuration;
 
 namespace SkyCD.Presentation.Locations;
 
@@ -22,12 +25,6 @@ public sealed class CatalogLocationService(
 {
     public const string LocationPropertyKey = "LocationId";
 
-    /// <summary>
-    /// Source-specific property keys that carry a physical location name at import time. Canonicalized
-    /// per source instead of the bare <c>Location</c> key, which other importers use for filesystem paths.
-    /// </summary>
-    public static readonly IReadOnlyList<string> ImportSourcePropertyKeys = ["PhysicalLocation", "ZdcStorageLocation"];
-
     private readonly CatalogDocumentRepository catalogRepository =
         catalogRepository ?? throw new ArgumentNullException(nameof(catalogRepository));
     private readonly LocationDocumentRepository locationRepository =
@@ -41,21 +38,6 @@ public sealed class CatalogLocationService(
         locationRepository.Get(locationId) ?? throw new LocationNotFoundException(locationId);
 
     internal void SaveLocation(LocationDocument location) => locationRepository.Save(location.Id, location);
-
-    /// <summary>
-    /// Returns an existing location with the given name or creates one. Used by importers that map a
-    /// source-specific location string into the location model.
-    /// </summary>
-    public LocationDocument EnsureLocation(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new LocationNameRequiredException();
-        }
-
-        var trimmed = name.Trim();
-        return locationRepository.FindByName(trimmed) ?? locationRepository.CreateLocation(trimmed);
-    }
 
     public void RenameLocation(string locationId, string newName)
     {
@@ -283,58 +265,38 @@ public sealed class CatalogLocationService(
         return stripped;
     }
 
-    /// <summary>
-    /// Canonicalizes source-specific location properties (<c>PhysicalLocation</c>, <c>ZdcStorageLocation</c>)
-    /// into the location model on the given entry. The source key is preserved in properties so exports
-    /// that round-trip it stay lossless. Returns the created or matched location name, or null when the
-    /// entry carried no mappable location data.
-    /// </summary>
-    public string? CanonicalizeImportedLocation(CatalogDocument entry)
+    internal void BindImportedLocation(CatalogDocument entry, IReadOnlySet<string>? sourceLocationIds)
     {
-        ArgumentNullException.ThrowIfNull(entry);
-        foreach (var key in ImportSourcePropertyKeys)
+        if (entry.Properties.GetItemLocation() is not { } itemLocation)
         {
-            if (!entry.Properties.TryGetValue(key, out var raw) || raw is null)
-            {
-                continue;
-            }
-
-            var name = Convert.ToString(raw, System.Globalization.CultureInfo.InvariantCulture)?.Trim();
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                continue;
-            }
-
-            var location = EnsureLocation(name!);
-            WriteEntryLocationId(entry.Id, location.Id);
-            return location.Name;
+            return;
         }
 
-        return null;
-    }
-
-    /// <summary>
-    /// Migrates existing catalogs to location storage without changing the source hierarchy: entries
-    /// carrying a source-specific location property are canonicalized when they have no assignment yet.
-    /// Returns the number of entries normalized.
-    /// </summary>
-    public int NormalizeAllEntries()
-    {
-        var normalized = 0;
-        foreach (var entry in catalogRepository.GetAll())
+        var location = itemLocation.SourceId is { } sourceId && sourceLocationIds?.Contains(sourceId) == true
+            ? locationRepository.Get(sourceId)
+            : null;
+        if (location is null && itemLocation.Name?.Trim() is { Length: > 0 } name)
         {
-            if (TryReadDirectLocationId(entry, out _))
+            var hasCoordinates = LocationGeography.HasValidCoordinates(itemLocation.Latitude, itemLocation.Longitude);
+            location = locationRepository.GetOrCreateFromPreset(new LocationDocument
             {
-                continue;
-            }
-
-            if (CanonicalizeImportedLocation(entry) is not null)
-            {
-                normalized++;
-            }
+                Name = name,
+                IsGeographic = itemLocation.IsGeographic ?? hasCoordinates,
+                Address = itemLocation.Address,
+                CountryCode = itemLocation.CountryCode,
+                City = itemLocation.City,
+                Floor = itemLocation.Floor,
+                Unit = itemLocation.Unit,
+                Latitude = hasCoordinates ? itemLocation.Latitude : null,
+                Longitude = hasCoordinates ? itemLocation.Longitude : null
+            });
         }
 
-        return normalized;
+        if (location is not null)
+        {
+            entry.Properties.Remove(KnownPropertyKeys.ItemLocation);
+            entry.Properties[LocationPropertyKey] = location.Id;
+        }
     }
 
     /// <summary>

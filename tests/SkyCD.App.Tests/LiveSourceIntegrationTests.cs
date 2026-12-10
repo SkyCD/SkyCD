@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -147,7 +148,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var frame = Assert.Single(context.Catalog.GetChildrenOf(dateFolder.Id));
         Assert.Equal("Frame.jpg", frame.Name);
         Assert.Equal(3, frame.Size);
-        Assert.Equal(physicalPath, frame.Properties["FullName"]);
+        Assert.Equal(physicalPath, frame.Properties[KnownPropertyKeys.FullName]);
         Assert.Equal(frame.Size, dateFolder.Size);
         Assert.Equal(frame.Size, context.Catalog.Get(folder.Id)!.Size);
         Assert.Equal(frame.Id, Assert.Single(context.Queue.GetPending()).EntryId);

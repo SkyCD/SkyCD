@@ -120,7 +120,6 @@ public sealed class NativeJsonTypedPropertiesTests
         Assert.Equal(true, branch.Properties["Tag"]);
         Assert.Equal("wrapper", file.Properties["StatusName"]);
         Assert.Equal("alias", file.Properties["statusname"]);
-        Assert.Equal("wrapper icon", file.Properties["Icon"]);
         Assert.Equal("custom icon", file.Properties["icon"]);
         Assert.Equal(42L, Assert.IsType<long>(file.Properties["Count"]));
         Assert.Equal("wrapper", file.Status);

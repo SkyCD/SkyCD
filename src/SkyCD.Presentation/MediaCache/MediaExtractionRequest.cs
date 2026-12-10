@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -63,7 +64,7 @@ public sealed class MediaExtractionRequest
         ArgumentNullException.ThrowIfNull(openSource);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Id);
 
-        var sourcePath = ReadString(entry.Properties, MediaMetadataService.SourcePathPropertyKey);
+        var sourcePath = ReadString(entry.Properties, KnownPropertyKeys.FullName);
         // The resolved type includes the extension map, so a provider that publishes a detected type only runs
         // when the source has no specific type yet.
         var contentType = ConfigFileContentType.Detect(sourcePath ?? entry.Name)

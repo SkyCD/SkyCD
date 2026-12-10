@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -22,7 +23,7 @@ internal static class VideoScanEvidence
             var contentType = Detect(header[..count]) ?? extensionType;
             if (contentType is null) return;
 
-            properties["ContentType"] = contentType;
+            properties[KnownPropertyKeys.MimeType] = contentType;
             if (!contentType.StartsWith("video/", StringComparison.Ordinal)) return;
             CaptureSidecar(path, properties);
         }

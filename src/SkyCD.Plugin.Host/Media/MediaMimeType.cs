@@ -2,23 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.SDK.Capabilities.Media;
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 
 namespace SkyCD.Plugin.Host.Media;
 
 /// <summary>
 /// Host-owned MIME type facts shared with plugins: the catalog property that stores a resolved type and the
 /// schema field a metadata provider publishes to refine a generic one. A provider that declares a text field
-/// named <see cref="SchemaFieldKey"/> is treated as a content-type detector, so the host runs it before the
+/// named <see cref="KnownPropertyKeys.MimeType"/> is treated as a content-type detector, so the host runs it before the
 /// other collectors and hands them the refined type.
 /// </summary>
 public static class MediaMimeType
 {
-    /// <summary>Catalog property that keeps the resolved type after the source is gone.</summary>
-    public const string PropertyKey = "mimetype";
-
-    /// <summary>Metadata schema field a provider publishes the detected type under.</summary>
-    public const string SchemaFieldKey = "MimeType";
-
     // Values that carry no information about the content. They describe "some bytes" rather than a format,
     // so a signature match against them is always an improvement and they are never published as a result.
     private static readonly HashSet<string> GenericTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -92,13 +87,13 @@ public static class MediaMimeType
         ArgumentNullException.ThrowIfNull(schema);
 
         return schema.Fields.Any(field =>
-            string.Equals(field.Key, SchemaFieldKey, StringComparison.OrdinalIgnoreCase));
+            string.Equals(field.Key, KnownPropertyKeys.MimeType, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>The detection value published by a captured result, or null.</summary>
     public static string? ReadDetected(MediaMetadataSchema? schema, IReadOnlyDictionary<string, object>? properties) =>
         schema is not null && DeclaresDetectionField(schema) && properties is not null &&
-        properties.TryGetValue(SchemaFieldKey, out var value) && value is string text && !string.IsNullOrWhiteSpace(text)
+        properties.TryGetValue(KnownPropertyKeys.MimeType, out var value) && value is string text && !string.IsNullOrWhiteSpace(text)
             ? text
             : null;
 }

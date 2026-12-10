@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -100,8 +101,8 @@ public sealed class VolumeSerialCaptureTests : IDisposable
         Assert.Equal(testDirectory, volume.LastTarget?.Location);
         Assert.Equal(MediaTargetKind.OpticalDisc, volume.LastTarget?.Kind);
         Assert.Equal("MusicDisc", volume.LastTarget?.Name);
-        Assert.Equal("MusicDisc", volume.LastTarget?.Facts?["VolumeLabel"]);
-        Assert.Equal("CDFS", volume.LastTarget?.Facts?["DriveFormat"]);
+        Assert.Equal("MusicDisc", volume.LastTarget?.Facts?[KnownPropertyKeys.VolumeLabel]);
+        Assert.Equal("CDFS", volume.LastTarget?.Facts?[KnownPropertyKeys.DriveFormat]);
     }
 
     [Fact]
@@ -125,7 +126,7 @@ public sealed class VolumeSerialCaptureTests : IDisposable
 
         var root = Assert.Single(result.Documents, doc => doc.ParentId is null);
         Assert.False(root.Properties.ContainsKey("VolumeSerialNumber"));
-        Assert.False(root.Properties.ContainsKey("VolumeLabel"));
+        Assert.False(root.Properties.ContainsKey(KnownPropertyKeys.VolumeLabel));
         Assert.Equal(0, volume.CaptureCount);
     }
 

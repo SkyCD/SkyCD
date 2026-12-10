@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -52,17 +53,15 @@ internal static class CatalogImport
                         CatalogLocationDefinitionRestoreService.Replace(locationRepository, locations);
                     }
 
-                    CatalogRecordReplacement.WriteInBatch(catalog, entries, cancellationToken, progress);
-                    if (locations is null)
+                    var locationService = new CatalogLocationService(catalog, locationRepository);
+                    var sourceLocationIds = locations?.Select(static location => location.Id).ToHashSet(StringComparer.Ordinal);
+                    foreach (var entry in entries)
                     {
-                        var locationService = new CatalogLocationService(catalog, locationRepository);
-                        foreach (var entry in entries)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            locationService.CanonicalizeImportedLocation(entry);
-                        }
+                        cancellationToken.ThrowIfCancellationRequested();
+                        locationService.BindImportedLocation(entry, sourceLocationIds);
                     }
 
+                    CatalogRecordReplacement.WriteInBatch(catalog, entries, cancellationToken, progress);
                     CatalogTagDefinitionRestoreService.Replace(tagRepository, tags);
                     cancellationToken.ThrowIfCancellationRequested();
                 });
@@ -718,7 +717,7 @@ internal static class CatalogImport
 
             if (!string.IsNullOrWhiteSpace(icon))
             {
-                exact.TryAdd("Icon", icon);
+                exact.TryAdd(KnownPropertyKeys.Icon, icon);
             }
 
             return new PropertiesCollection(exact);
@@ -729,9 +728,9 @@ internal static class CatalogImport
             properties["StatusName"] = status;
         }
 
-        if (!string.IsNullOrWhiteSpace(icon) && !properties.ContainsKey("Icon"))
+        if (!string.IsNullOrWhiteSpace(icon) && !properties.ContainsKey(KnownPropertyKeys.Icon))
         {
-            properties["Icon"] = icon;
+            properties[KnownPropertyKeys.Icon] = icon;
         }
 
         return properties;
@@ -944,9 +943,9 @@ internal static class CatalogImport
                 }
 
                 var entryProperties = isOwnedTerminal ? pathEntry.Properties! : new PropertiesCollection();
-                if ((isFile || isOwnedTerminal) && !string.IsNullOrWhiteSpace(pathEntry.Icon) && !entryProperties.ContainsKey("Icon"))
+                if ((isFile || isOwnedTerminal) && !string.IsNullOrWhiteSpace(pathEntry.Icon) && !entryProperties.ContainsKey(KnownPropertyKeys.Icon))
                 {
-                    entryProperties["Icon"] = pathEntry.Icon;
+                    entryProperties[KnownPropertyKeys.Icon] = pathEntry.Icon;
                 }
 
                 entries[id] = new CatalogDocument
@@ -1106,9 +1105,9 @@ internal static class CatalogImport
         if (!entries.ContainsKey(resourceNodeId))
         {
             var entryProperties = pathEntry.Properties ?? new PropertiesCollection();
-            if (!string.IsNullOrWhiteSpace(pathEntry.Icon) && !entryProperties.ContainsKey("Icon"))
+            if (!string.IsNullOrWhiteSpace(pathEntry.Icon) && !entryProperties.ContainsKey(KnownPropertyKeys.Icon))
             {
-                entryProperties["Icon"] = pathEntry.Icon;
+                entryProperties[KnownPropertyKeys.Icon] = pathEntry.Icon;
             }
 
             entries[resourceNodeId] = new CatalogDocument

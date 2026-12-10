@@ -16,6 +16,8 @@ internal sealed class MetadataPipeline(MetadataWorkQueue queue, IEnumerable<KeyV
 
     internal IReadOnlyDictionary<string, object> CollectedProperties => properties.Snapshot();
 
+    internal void SetProperty(string key, object value) => properties.Set(key, value);
+
     internal async Task RunAsync(IEnumerable<MetadataStage> stages, CancellationToken cancellationToken)
     {
         foreach (var stage in stages.OrderByDescending(stage => stage.Priority))

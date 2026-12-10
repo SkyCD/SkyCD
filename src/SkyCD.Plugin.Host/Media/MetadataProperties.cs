@@ -14,6 +14,8 @@ internal sealed class MetadataProperties(IEnumerable<KeyValuePair<string, object
     internal void AcceptEdits(Dictionary<string, object> edited) =>
         values = new Dictionary<string, object>(edited, values.Comparer);
 
+    internal void Set(string key, object value) => values[key] = value;
+
     internal void Merge(IEnumerable<KeyValuePair<string, string>> facts)
     {
         foreach (var (key, value) in facts)

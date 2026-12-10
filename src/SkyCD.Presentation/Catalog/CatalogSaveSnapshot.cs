@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -30,10 +31,11 @@ public static class CatalogSaveSnapshot
                 for (var index = 0; index < documents.Count; index++)
                 {
                     var document = documents[index];
-                    if (document.ParentId is { } parent && !includedIds.Contains(parent))
+                    if (document.ParentId is { } parent && !includedIds.Contains(parent) &&
+                        ResolveDetachedHttpsPath(document, sourceById) is { } sourcePath)
                     {
-                        // Null means the complete ancestry was checked and no URL applies.
-                        rows[index]["legacyHttpsPath"] = ResolveDetachedHttpsPath(document, sourceById);
+                        var properties = (Dictionary<string, object?>)rows[index]["properties"]!;
+                        properties.TryAdd(KnownPropertyKeys.FullName, sourcePath);
                     }
                 }
             }

@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System.Threading.Tasks;
 using System;
 using SkyCD.Core.UndoRedo;
@@ -20,7 +21,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
             string documentId,
             string? oldComment,
             string? newComment,
-            string propertyName = "Comment")
+            string propertyName = KnownPropertyKeys.Comment)
             : base("Change Comment")
         {
             _repository = repository ?? throw new ArgumentNullException(nameof(repository));

@@ -4,9 +4,9 @@ using System.Globalization;
 namespace SkyCD.Documents;
 
 /// <summary>
-/// Reads and writes the user rating stored in <c>Properties["Rating"]</c>. The rating is a whole-star value
+/// Reads and writes the user rating stored in <c>Properties["rating"]</c>. The rating is a whole-star value
 /// from 1 to <see cref="MaximumValue"/>. Clearing usually removes the property. When a historical
-/// alias remains, an empty exact <c>Rating</c> value records that the entry is unrated.
+/// alias remains, an empty exact <c>rating</c> value records that the entry is unrated.
 /// </summary>
 /// <remarks>
 /// The key is classified as a user annotation by
@@ -14,9 +14,6 @@ namespace SkyCD.Documents;
 /// </remarks>
 public static class StarRating
 {
-    /// <summary>Catalog property key that stores the rating.</summary>
-    public const string PropertyKey = "Rating";
-
     /// <summary>Value that represents "not rated".</summary>
     public const int Unrated = 0;
 

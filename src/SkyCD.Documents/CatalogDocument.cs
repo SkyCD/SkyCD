@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using IconifyBundle;
 using SkyCD.Couchbase.Attributes;
@@ -185,7 +186,7 @@ public sealed class CatalogDocument
 
     private string ResolveIconGlyph()
     {
-        if (Properties.TryGetValue("Icon", out var iconValue) && iconValue is not null)
+        if (Properties.TryGetValue(KnownPropertyKeys.Icon, out var iconValue) && iconValue is not null)
         {
             if (iconValue is byte[] bytes)
             {

@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Net.Mime;
@@ -49,8 +50,8 @@ public partial class MainWindowViewModel
                 continue;
             }
 
-            var fullPath = GetStringProperty(document, "FullName");
-            var mimeType = MediaMimeType.Normalize(GetStringProperty(document, MediaMimeType.PropertyKey))
+            var fullPath = GetStringProperty(document, KnownPropertyKeys.FullName);
+            var mimeType = MediaMimeType.Normalize(GetStringProperty(document, KnownPropertyKeys.MimeType))
                 ?? MediaTypeNames.Application.Octet;
             bool exclude;
             try

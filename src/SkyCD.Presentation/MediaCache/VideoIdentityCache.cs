@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -35,7 +36,7 @@ internal static class VideoIdentityCache
         if (existing is not null) return existing;
 
         if (!sources.SourceIds.Contains(IdentitySourceId, StringComparer.OrdinalIgnoreCase) ||
-            !entry.Properties.TryGetValue(MediaMetadataService.SourcePathPropertyKey, out var sourcePath) ||
+            !entry.Properties.TryGetValue(KnownPropertyKeys.FullName, out var sourcePath) ||
             sourcePath?.ToString() is not { } path || !Path.IsPathFullyQualified(path))
         {
             return null;

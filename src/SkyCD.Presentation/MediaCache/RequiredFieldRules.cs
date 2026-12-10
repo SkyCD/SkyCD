@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -59,7 +60,7 @@ public sealed class RequiredFieldRules
 
     internal string? ResolveFileType(CatalogDocument entry)
     {
-        entry.Properties.TryGetValue("ContentType", out var storedType);
+        entry.Properties.TryGetValue(KnownPropertyKeys.MimeType, out var storedType);
         var extension = Path.GetExtension(entry.Name);
         return MimeTypeRegistry.NormalizeMimeType(storedType?.ToString()) ??
             mimeTypes?.ResolveConfiguredExtension(extension) ??

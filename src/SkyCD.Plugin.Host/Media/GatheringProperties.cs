@@ -1,5 +1,7 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using SkyCD.SDK.Capabilities.Properties;
 
 namespace SkyCD.Plugin.Host.Media;
 
@@ -7,13 +9,30 @@ namespace SkyCD.Plugin.Host.Media;
 internal sealed class GatheringProperties(IDictionary<string, object> values, ISet<string> published)
     : IDictionary<string, object>
 {
+    private readonly PropertiesCollection candidates = new(collecting: true);
+
     public object this[string key]
     {
         get => values[key];
         set
         {
-            values[key] = value;
-            published.Add(key);
+            if (value is null || value is string text && string.IsNullOrWhiteSpace(text))
+            {
+                return;
+            }
+
+            var hadValue = values.TryGetValue(key, out var previous);
+            if (hadValue && !candidates.ContainsKey(key))
+            {
+                candidates[key] = previous;
+            }
+
+            candidates[key] = value;
+            if (candidates.TryGetValue(key, out var collected) && collected is not null)
+            {
+                values[key] = collected;
+                published.Add(key);
+            }
         }
     }
 
@@ -24,8 +43,13 @@ internal sealed class GatheringProperties(IDictionary<string, object> values, IS
 
     public void Add(string key, object value)
     {
-        values.Add(key, value);
-        published.Add(key);
+        if (values.ContainsKey(key))
+        {
+            values.Add(key, value);
+            return;
+        }
+
+        this[key] = value;
     }
 
     public void Add(KeyValuePair<string, object> item) => Add(item.Key, item.Value);
@@ -33,6 +57,7 @@ internal sealed class GatheringProperties(IDictionary<string, object> values, IS
     public bool Remove(string key)
     {
         if (!values.Remove(key)) return false;
+        candidates.Remove(key);
         published.Remove(key);
         return true;
     }
@@ -42,6 +67,7 @@ internal sealed class GatheringProperties(IDictionary<string, object> values, IS
     public void Clear()
     {
         values.Clear();
+        candidates.Clear();
         published.Clear();
     }
 
