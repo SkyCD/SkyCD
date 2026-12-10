@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -680,10 +679,9 @@ public sealed class CliHost(
         CancellationToken cancellationToken)
     {
         var commandOutput = jsonOutput ? new CommandOutputWriter(stdout) : null;
-        var trackingStderr = new TrackingTextWriter(stderr);
         var executionResult = await ExecuteWithTimeoutAsync(
             token => InvokeContributionCommandAsync(
-                consoleRedirectLock, commandOutput ?? stdout, trackingStderr, command, pluginArgs, jsonOutput, token),
+                consoleRedirectLock, commandOutput ?? stdout, stderr, command, pluginArgs, jsonOutput, token),
             cancellationToken);
 
         if (!executionResult.Success)
@@ -691,10 +689,6 @@ public sealed class CliHost(
             if (executionResult.Error is not null)
             {
                 await stderr.WriteLineAsync(executionResult.Error);
-            }
-            else if (!trackingStderr.HasWritten)
-            {
-                await stderr.WriteLineAsync($"Plugin command returned {executionResult.ExitCode}.");
             }
 
             return executionResult.ExitCode;
@@ -868,104 +862,4 @@ public sealed class CliHost(
         bool Success,
         string? Error,
         CliExitCodes ExitCode);
-
-    private sealed class TrackingTextWriter(TextWriter inner) : TextWriter
-    {
-        public bool HasWritten { get; private set; }
-
-        public override Encoding Encoding => inner.Encoding;
-
-        public override void Write(string? value)
-        {
-            if (!string.IsNullOrEmpty(value))
-            {
-                HasWritten = true;
-            }
-
-            inner.Write(value);
-        }
-
-        public override void Write(char value)
-        {
-            HasWritten = true;
-            inner.Write(value);
-        }
-
-        public override void Write(char[] buffer, int index, int count)
-        {
-            if (count > 0)
-            {
-                HasWritten = true;
-            }
-
-            inner.Write(buffer, index, count);
-        }
-
-        public override void WriteLine(string? value)
-        {
-            HasWritten = true;
-            inner.WriteLine(value);
-        }
-
-        public override void WriteLine(char value)
-        {
-            HasWritten = true;
-            inner.WriteLine(value);
-        }
-
-        public override void WriteLine(char[] buffer, int index, int count)
-        {
-            HasWritten = true;
-            inner.WriteLine(buffer, index, count);
-        }
-
-        public override Task WriteAsync(string? value)
-        {
-            if (!string.IsNullOrEmpty(value))
-            {
-                HasWritten = true;
-            }
-
-            return inner.WriteAsync(value);
-        }
-
-        public override Task WriteAsync(char value)
-        {
-            HasWritten = true;
-            return inner.WriteAsync(value);
-        }
-
-        public override Task WriteAsync(char[] buffer, int index, int count)
-        {
-            if (count > 0)
-            {
-                HasWritten = true;
-            }
-
-            return inner.WriteAsync(buffer, index, count);
-        }
-
-        public override Task WriteLineAsync(string? value)
-        {
-            HasWritten = true;
-            return inner.WriteLineAsync(value);
-        }
-
-        public override Task WriteLineAsync(char value)
-        {
-            HasWritten = true;
-            return inner.WriteLineAsync(value);
-        }
-
-        public override Task WriteLineAsync(char[] buffer, int index, int count)
-        {
-            HasWritten = true;
-            return inner.WriteLineAsync(buffer, index, count);
-        }
-
-        public override void Flush() => inner.Flush();
-
-        public override Task FlushAsync() => inner.FlushAsync();
-    }
 }
-
