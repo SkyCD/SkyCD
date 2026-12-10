@@ -27,11 +27,12 @@ namespace SkyCD.App.PluginHost;
 /// same snapshot, loss assessment and staging write as Save As. The format manager is resolved per call
 /// because plugin re-discovery replaces it.
 /// </summary>
-public sealed class CatalogSaveHostApi(
+public sealed partial class CatalogSaveHostApi(
     RepositoryManager repositories,
     OpenCatalogState openCatalog,
     Func<PluginManager> pluginManager,
-    Func<FileFormatManager> formats) : ICatalogSaveHostApi, IPlannedCatalogPartLossAssessment, IElevatedSplitPublication
+    Func<FileFormatManager> formats)
+    : ICatalogSaveHostApi, IPlannedCatalogPartLossAssessment, IElevatedSplitPublication
 {
     private readonly ConditionalWeakTable<IReadOnlyList<CatalogDocument>, Dictionary<string, CatalogDocument>>
         snapshotIndexes = new();
@@ -50,8 +51,14 @@ public sealed class CatalogSaveHostApi(
     /// <inheritdoc />
     public string ResolveRewritableFormatId(string? path)
     {
-        var rewritable = GetRewritableFormats();
-        if (rewritable.Count == 0)
+        var manager = formats();
+        return ResolveOutputFormatId(manager, manager.GetRewritableFormats(), path);
+    }
+
+    private static string ResolveOutputFormatId(FileFormatManager manager,
+        IReadOnlyList<FileFormatDescriptor> outputFormats, string? path)
+    {
+        if (outputFormats.Count == 0)
         {
             return string.Empty;
         }
@@ -60,8 +67,8 @@ public sealed class CatalogSaveHostApi(
         {
             try
             {
-                var resolved = formats().ResolveFormatId(null, path, forWrite: true);
-                if (rewritable.Any(format =>
+                var resolved = manager.ResolveFormatId(null, path, forWrite: true);
+                if (outputFormats.Any(format =>
                         format.FormatId.Equals(resolved, StringComparison.OrdinalIgnoreCase)))
                 {
                     return resolved;
@@ -70,15 +77,17 @@ public sealed class CatalogSaveHostApi(
             catch (Exception exception) when (exception is FileFormatHandlerResolutionException
                 or UnsupportedFileFormatException)
             {
-                // Fall through to the first rewritable format.
+                // Fall through to the first available output format.
             }
         }
 
-        return rewritable[0].FormatId;
+        return outputFormats[0].FormatId;
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<FileFormatDataLossItem> CollectCatalogScopeItems()
+    public IReadOnlyList<FileFormatDataLossItem> CollectCatalogScopeItems() => CaptureScope();
+
+    private CatalogScopeSnapshot CaptureScope(IReadOnlyDictionary<string, CatalogDocument>? capturedDocuments = null)
     {
         var tags = ReadTags().Select(static tag => new TagDocument { Id = tag.Id, Name = tag.Name }).ToArray();
         var locations = ReadLocations();
@@ -90,8 +99,8 @@ public sealed class CatalogSaveHostApi(
             locations,
             pluginManager().GetCapabilities<ICatalogAuxiliaryDataProvider>());
         var sourceRepository = openCatalog.Repository;
-        var sourceIndex = sourceRepository is null ? null : GetSourceIndex(sourceRepository);
-        return new CatalogScopeSnapshot(items.ToArray(), tags, locations, sourceRepository, sourceIndex, formats());
+        var sourceIndex = capturedDocuments ?? (sourceRepository is null ? null : GetSourceIndex(sourceRepository));
+        return new CatalogScopeSnapshot(items.ToArray(), tags, locations, sourceRepository, sourceIndex, formats(), capturedDocuments is not null);
     }
 
     /// <inheritdoc />
@@ -106,6 +115,13 @@ public sealed class CatalogSaveHostApi(
         var sourceIndex = GetRunSourceIndex(catalogScopeItems);
         var documents = ResolveDocuments(entries, sourceIndex);
         var manager = GetRunFormats(catalogScopeItems);
+        return AssessDocumentLoss(formatId, fileName, documents, catalogScopeItems, manager);
+    }
+
+    private IReadOnlyList<FileFormatDataLossItem> AssessDocumentLoss(string formatId, string fileName,
+        IReadOnlyList<CatalogDocument> documents, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        FileFormatManager manager)
+    {
         var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(manager, formatId, fileName);
         return [.. manager.AssessDataLoss(
             formatId, fileName, CatalogSaveSnapshot.BuildEntries(documents),
@@ -310,7 +326,7 @@ public sealed class CatalogSaveHostApi(
     // Keep the definitions paired with the loss descriptors across measurement and the final write.
     private sealed class CatalogScopeSnapshot(IList<FileFormatDataLossItem> items, IReadOnlyList<TagDocument> tags,
         IReadOnlyList<LocationDocument> locations, CatalogDocumentRepository? repository,
-        IReadOnlyDictionary<string, CatalogDocument>? sourceIndex, FileFormatManager formats)
+        IReadOnlyDictionary<string, CatalogDocument>? sourceIndex, FileFormatManager formats, bool detached)
         : ReadOnlyCollection<FileFormatDataLossItem>(items)
     {
         public IReadOnlyList<TagDocument> Tags { get; } = tags;
@@ -318,6 +334,7 @@ public sealed class CatalogSaveHostApi(
         public CatalogDocumentRepository? Repository { get; } = repository;
         public IReadOnlyDictionary<string, CatalogDocument>? SourceIndex { get; } = sourceIndex;
         public FileFormatManager Formats { get; } = formats;
+        public bool Detached { get; } = detached;
     }
 
     private IReadOnlyDictionary<string, CatalogDocument> GetRunSourceIndex(IReadOnlyList<FileFormatDataLossItem> items)
@@ -327,7 +344,7 @@ public sealed class CatalogSaveHostApi(
             return GetSourceIndex();
         }
 
-        if (snapshot.SourceIndex is not { } sourceIndex || !ReferenceEquals(snapshot.Repository, openCatalog.Repository))
+        if (snapshot.SourceIndex is not { } sourceIndex || !snapshot.Detached && !ReferenceEquals(snapshot.Repository, openCatalog.Repository))
         {
             throw new CatalogSaveSourceChangedException();
         }

@@ -104,7 +104,7 @@ public sealed class PluginRuntimeSynchronizer(
     {
         viewModel?.SetFileFormatAvailability(
             manager.GetOpenFormats().Count > 0,
-            manager.GetSaveFormats().Count > 0,
+            manager.GetCatalogSaveFormats().Count > 0,
             manager.GetRewritableFormats().Count > 0);
         viewModel?.SetExportAvailability(manager.GetExportFormats().Count > 0);
     }

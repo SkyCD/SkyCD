@@ -3,10 +3,11 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.TestSupport;
 
-public sealed class InMemoryPluginSettingsStorage : IPluginDataStorage
+public sealed class InMemoryPluginSettingsStorage : IPluginDatabaseService
 {
     private readonly ConcurrentDictionary<string, IPluginCollection> collections = new(StringComparer.Ordinal);
 

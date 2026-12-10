@@ -78,6 +78,7 @@ public static class UiKeys
     public const string TitleOnly = "core.window.general.title_only";
     public const string TitleOnlyMediaHint = "core.window.general.title_only_media_hint";
     public const string CaptureSource = "core.dialog.capture.source";
+    public const string LiveSourceDestination = "core.menu.catalog.source_destination";
     public const string CapturePause = "core.dialog.capture.pause";
     public const string CapturePlugin = "core.dialog.capture.plugin";
     public const string CaptureSourceType = "core.dialog.capture.source_type";

@@ -23,11 +23,11 @@ using Avalonia.VisualTree;
 using IconPacks.Avalonia;
 using SkyCD.UI.Controls.Inputs;
 using SkyCD.App.Views;
-using SkyCD.Presentation.Views;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Capture;
 using SkyCD.UI.Localization;
 using Xunit;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
@@ -42,25 +42,12 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class AddToListWindowLayoutTests
 {
-    private static readonly SourceKind[] CaptureKinds =
-    [
-        new("file", "File", "Video file", UseFilePicker: true),
-        new("camera", "Local device", "Camera", UseDevicePicker: true),
-        new("url", "JPEG URL", "URL"),
-    ];
-
-    private static readonly SourceDevice[] CaptureDevices =
-    [
-        new("0", "Integrated camera"),
-    ];
-
     private static readonly AddToListSourceMode[] SourceModes =
     [
         AddToListSourceMode.Media,
         AddToListSourceMode.Folder,
         AddToListSourceMode.Internet,
         AddToListSourceMode.TitleOnly,
-        AddToListSourceMode.FromAccount,
         AddToListSourceMode.CaptureSource,
     ];
 
@@ -94,57 +81,6 @@ public sealed class AddToListWindowLayoutTests
     }
 
 
-    private sealed class FakeCaptureProvider : ISourceFactoryPluginCapability, ICaptureUrlExamples
-    {
-        public IReadOnlyList<CaptureUrlOption> CaptureUrlExamples { get; } =
-            [new("Road camera", "https://example.com/live.m3u8")];
-
-        public TaskCompletionSource<SourceConfiguration> PreviewRequested { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public string ProviderId => "test-capture";
-
-        public string DisplayName => "Motion detector";
-
-        public event EventHandler? SourcesChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public IReadOnlyList<SourceKind> GetSourceKinds() => CaptureKinds;
-
-        public IReadOnlyList<SourceDevice> GetDevices(string kindId) => CaptureDevices;
-
-        public Task<SourceProbeResult> ProbeAsync(SourceConfiguration configuration,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(SourceProbeResult.Available());
-
-        public Task<SourcePreviewResult> CapturePreviewAsync(SourceConfiguration configuration,
-            CancellationToken cancellationToken = default)
-        {
-            PreviewRequested.TrySetResult(configuration);
-            return Task.FromResult(SourcePreviewResult.Failed("No frame"));
-        }
-
-        public IReadOnlyList<SourceConfiguration> GetSources() => [];
-
-        public Task<SourceConfiguration> AddSourceAsync(SourceDraft draft,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new SourceConfiguration("source", draft.KindId, draft.Location,
-                draft.DestinationFolder, draft.CatalogFolder, draft.Label));
-
-        public Task RemoveSourceAsync(string sourceId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public IReadOnlyList<SourceDetectorDescriptor> GetDetectors() => [];
-
-        public SourceDetectorSettings GetDetectorSettings() => new(null, new Dictionary<string, double>());
-
-        public Task SaveDetectorSettingsAsync(SourceDetectorSettings settings,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
-    }
-
     [AvaloniaFact]
     public void Window_UsesFixedSizeWithoutSizeToContent()
     {
@@ -164,7 +100,6 @@ public sealed class AddToListWindowLayoutTests
     [InlineData(AddToListSourceMode.Folder)]
     [InlineData(AddToListSourceMode.Internet)]
     [InlineData(AddToListSourceMode.TitleOnly)]
-    [InlineData(AddToListSourceMode.FromAccount)]
     [InlineData(AddToListSourceMode.CaptureSource)]
     public void StandardSourceFormFitsWithoutScrolling(AddToListSourceMode mode)
     {
@@ -185,8 +120,6 @@ public sealed class AddToListWindowLayoutTests
     [InlineData(AddToListSourceMode.Internet, "lt")]
     [InlineData(AddToListSourceMode.TitleOnly, "en")]
     [InlineData(AddToListSourceMode.TitleOnly, "lt")]
-    [InlineData(AddToListSourceMode.FromAccount, "en")]
-    [InlineData(AddToListSourceMode.FromAccount, "lt")]
     [InlineData(AddToListSourceMode.CaptureSource, "en")]
     [InlineData(AddToListSourceMode.CaptureSource, "lt")]
     public void SourceForm_EndsFlushWithActionsUnlessTheScrollBarNeedsItsGutter(
@@ -488,9 +421,6 @@ public sealed class AddToListWindowLayoutTests
         // Keep every source valid so the validation row cannot change the content height.
         viewModel.MediaName = "Music";
         viewModel.SourceValue = @"C:\Music";
-        viewModel.InternetHost = "example.com";
-        viewModel.InternetPath = "/";
-        viewModel.InternetCredentials.UseAnonymous = true;
         Dispatcher.UIThread.RunJobs();
         Assert.Null(viewModel.ValidationMessage);
 
@@ -513,58 +443,6 @@ public sealed class AddToListWindowLayoutTests
             Assert.True(Math.Abs(columnBounds.Bottom - panelBounds.Bottom) <= 1,
                 $"{mode}: panel bottom {panelBounds.Bottom} does not match the content bottom {columnBounds.Bottom}.");
         }
-    }
-
-    [AvaloniaFact]
-    public void ValidationCallout_IsPositionedAboveHostWithoutMovingFields()
-    {
-        using var fixture = ShowWindow(AddToListSourceMode.Internet);
-        var host = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
-            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetHost));
-        var port = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
-            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.Port));
-        var path = fixture.Window.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
-            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
-        var field = fixture.Root.GetVisualDescendants().OfType<LabeledInput>().Single(field => field.Editor == host);
-        var popup = field.FindControl<Popup>("FeedbackPopup")!;
-        var message = field.FindControl<TextBlock>("FeedbackText")!;
-        var ok = FindButton(fixture.Root, UiKeys.Ok);
-        var hostBounds = BoundsRelativeTo(host, fixture.Root);
-        var portBounds = BoundsRelativeTo(port, fixture.Root);
-        var pathBounds = BoundsRelativeTo(path, fixture.Root);
-        Assert.Equal(hostBounds.Top, portBounds.Top, 1);
-        Assert.True(hostBounds.Right < portBounds.Left);
-        Assert.False(popup.IsOpen);
-        Assert.DoesNotContain("invalid", host.Classes);
-
-        Assert.True(host.Focus());
-        Assert.True(ok.Focus());
-        Dispatcher.UIThread.RunJobs();
-        fixture.Window.UpdateLayout();
-
-        Assert.Equal(LocalizationService.Current.Get(TextKeys.AddressIsRequiredForInternetSource), message.Text);
-        Assert.True(popup.IsOpen);
-        Assert.Contains("invalid", host.Classes);
-        Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(message.Foreground).Color,
-            Assert.IsAssignableFrom<ISolidColorBrush>(host.BorderBrush).Color);
-        Assert.False(popup.ShouldUseOverlayLayer);
-        Assert.Equal(PlacementMode.Custom, popup.Placement);
-        Assert.Equal(PopupPositionerConstraintAdjustment.None, popup.PlacementConstraintAdjustment);
-        Assert.Equal(hostBounds, BoundsRelativeTo(host, fixture.Root));
-        Assert.Equal(portBounds, BoundsRelativeTo(port, fixture.Root));
-        Assert.Equal(pathBounds, BoundsRelativeTo(path, fixture.Root));
-
-        Assert.True(host.Focus());
-        fixture.ViewModel.InternetHost = "example.com";
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(popup.IsOpen);
-        Assert.True(ok.Focus());
-        Dispatcher.UIThread.RunJobs();
-        fixture.Window.UpdateLayout();
-
-        Assert.False(popup.IsOpen);
-        Assert.DoesNotContain("invalid", host.Classes);
-        Assert.Equal(pathBounds, BoundsRelativeTo(path, fixture.Root));
     }
 
     [AvaloniaFact]
@@ -621,136 +499,11 @@ public sealed class AddToListWindowLayoutTests
         }
     }
 
-    [AvaloniaFact]
-    public void SwitchingSourcesClearsErrorsAndEnterValidatesEveryFieldOnTheCurrentPage()
-    {
-        using var fixture = ShowWindow(AddToListSourceMode.Folder);
-        var vm = fixture.ViewModel;
-        var ok = FindButton(fixture.Root, UiKeys.Ok);
-
-        Assert.True(ok.Focus());
-        fixture.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        Dispatcher.UIThread.RunJobs();
-        Assert.NotNull(vm.FolderPathValidationMessage);
-        Assert.False(vm.DialogAccepted);
-
-        vm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.TitleOnly));
-        Dispatcher.UIThread.RunJobs();
-        Assert.Null(vm.FolderPathValidationMessage);
-        Assert.Null(vm.MediaNameValidationMessage);
-
-        vm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.Internet));
-        Dispatcher.UIThread.RunJobs();
-        Assert.Null(vm.InternetAddressValidationMessage);
-        Assert.Null(vm.InternetCredentialsValidationMessage);
-        Assert.True(ok.Focus());
-        fixture.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.NotNull(vm.InternetAddressValidationMessage);
-        Assert.NotNull(vm.InternetCredentialsValidationMessage);
-        Assert.False(vm.DialogAccepted);
-    }
-
-    [AvaloniaTheory]
-    [InlineData("en")]
-    [InlineData("lt")]
-    public void InternetFormScrollsWhileTheActionsStayVisible(string cultureName)
-    {
-        var previousCulture = LocalizationService.Current.CurrentCulture;
-        try
-        {
-            LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo(cultureName));
-            using var fixture = ShowWindow(AddToListSourceMode.Internet);
-            var viewer = fixture.Window.FindControl<ScrollViewer>("SourceFieldsScrollViewer")!;
-            var ok = FindButton(fixture.Root, UiKeys.Ok);
-            var actionsBefore = BoundsRelativeTo(ok, fixture.Root);
-            viewer.Height = 160;
-            fixture.Window.UpdateLayout();
-            Assert.True(viewer.Extent.Height > viewer.Viewport.Height);
-
-            var scrollBar = Assert.Single(viewer.GetVisualDescendants().OfType<ScrollBar>(),
-                bar => bar.Orientation == Orientation.Vertical && bar.IsEffectivelyVisible);
-            var mediaName = fixture.Window.FindControl<TextBox>("MediaNameTextBox")!;
-            Assert.True(BoundsRelativeTo(scrollBar, fixture.Root).Left -
-                BoundsRelativeTo(mediaName, fixture.Root).Right >= 8);
-
-            viewer.Offset = new Vector(0, viewer.Extent.Height - viewer.Viewport.Height);
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(viewer.Offset.Y > 0);
-            Assert.Equal(actionsBefore, BoundsRelativeTo(ok, fixture.Root));
-        }
-        finally
-        {
-            LocalizationService.Current.SetCulture(previousCulture);
-        }
-    }
-
-    [AvaloniaFact]
-    public void InternetProtocolDropdown_RowsShareTheFieldInsetAndAlignWithIt()
-    {
-        // Issue #1030: the popup rows inherited the theme's 2 px item padding while the closed field
-        // used the ComboBox padding, so the icon column jumped between the field and the open list.
-        using var fixture = ShowWindow(AddToListSourceMode.Internet);
-        var picker = fixture.Window.FindControl<ComboBox>("InternetProtocolComboBox")!;
-        picker.IsDropDownOpen = true;
-        fixture.Window.UpdateLayout();
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.True(Application.Current!.TryGetResource("SkyComboBoxContentPadding", null, out var token));
-        var padding = Assert.IsType<Thickness>(token);
-        var rows = picker.GetRealizedContainers().OfType<ComboBoxItem>().ToList();
-        Assert.Equal(picker.ItemCount, rows.Count);
-        var heading = Assert.Single(rows, row => !row.IsEnabled);
-        Assert.Same(rows[0], heading);
-        Assert.False(heading.Focusable);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.InternetSourceNetworkProtocols),
-            Assert.Single(heading.GetVisualDescendants().OfType<TextBlock>()).Text);
-
-        var closedIcon = picker.GetVisualDescendants().OfType<PackIconControl>().Single();
-        var closedLabel = closedIcon.GetVisualParent()!.GetVisualChildren().OfType<TextBlock>().Single();
-        var fieldPresenter = closedIcon.FindAncestorOfType<ContentControl>()!;
-        var fieldColumnSpan = LabelInset(closedIcon, closedLabel, fieldPresenter);
-
-        // The closed field insets its content by the same token the rows use.
-        Assert.Equal(padding.Left, fieldPresenter.Bounds.X, 1);
-        Assert.Equal(padding.Top, fieldPresenter.Bounds.Y, 1);
-
-        double? firstLabelLeft = null;
-        foreach (var row in rows.Where(row => row.IsEnabled))
-        {
-            var icon = row.GetVisualDescendants().OfType<PackIconControl>().Single();
-            var label = row.GetVisualDescendants().OfType<TextBlock>().Single();
-            var labelLeft = label.TranslatePoint(default, row)!.Value.X;
-
-            // One item padding around the icon and label; no row hugs its content.
-            Assert.Equal(padding, row.Padding);
-            Assert.Equal(16 + padding.Top + padding.Bottom, row.Bounds.Height, 1);
-
-            // The icon column and the label column stay put inside every row, whichever glyph or
-            // label width a protocol has, and land where the closed field already draws them.
-            Assert.Equal(padding.Left, IconInset(icon, row), 1);
-            Assert.Equal(fieldColumnSpan, LabelInset(icon, label, row), 1);
-
-            firstLabelLeft ??= labelLeft;
-            Assert.Equal(firstLabelLeft.Value, labelLeft, 1);
-
-            // The glyph is vertically centred inside its padded row.
-            Assert.Equal((row.Bounds.Height - 16) / 2, icon.TranslatePoint(default, row)!.Value.Y, 1);
-
-            // The longest label still fits inside the row inset.
-            var labelRight = label.TranslatePoint(new Point(label.Bounds.Width, 0), row)!.Value.X;
-            Assert.True(labelRight <= row.Bounds.Width - padding.Right + 0.5,
-                $"{label.Text}: label ends at {labelRight} inside the {row.Bounds.Width} px row.");
-        }
-    }
-
     [AvaloniaTheory]
     [InlineData(AddToListSourceMode.Media)]
     [InlineData(AddToListSourceMode.Folder)]
     [InlineData(AddToListSourceMode.Internet)]
     [InlineData(AddToListSourceMode.TitleOnly)]
-    [InlineData(AddToListSourceMode.FromAccount)]
     public void NameBlock_LeavesGapAboveSourceFields(AddToListSourceMode mode)
     {
         // Issue #1189: the name/Location block used to end exactly where the source panel begins.
@@ -763,31 +516,6 @@ public sealed class AddToListWindowLayoutTests
 
         Assert.True(sourceBounds.Top - nameBounds.Bottom >= 3,
             $"{mode}: source fields touch the name block (gap {sourceBounds.Top - nameBounds.Bottom}).");
-    }
-
-    [AvaloniaFact]
-    public void AccountSourceWithoutConnectedAccounts_KeepsMediaNameEditableAcrossSourceChanges()
-    {
-        using var fixture = ShowWindow(AddToListSourceMode.Folder);
-        var mediaName = fixture.Window.FindControl<TextBox>("MediaNameTextBox")!;
-        mediaName.Text = "Original name";
-
-        fixture.ViewModel.SelectSourceCommand.Execute("FromAccount");
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.True(fixture.ViewModel.ShowAccountEmptyState);
-        Assert.True(mediaName.IsEffectivelyVisible);
-        Assert.Equal("Original name", mediaName.Text);
-
-        mediaName.Text = "Edited name";
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal("Edited name", fixture.ViewModel.MediaName);
-        fixture.ViewModel.SelectSourceCommand.Execute("Folder");
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.True(mediaName.IsEffectivelyVisible);
-        Assert.Equal("Edited name", mediaName.Text);
     }
 
     [AvaloniaFact]
@@ -816,129 +544,11 @@ public sealed class AddToListWindowLayoutTests
         Assert.True(BoundsRelativeTo(target, fixture.Root).Bottom <= BoundsRelativeTo(viewer, fixture.Root).Bottom + 1);
     }
 
-    [AvaloniaFact]
-    public void InternetProtocolRow_HasLabelAndSharedFieldHeight()
-    {
-        // Issue #1189: the protocol row had no field label and the Paste URL button did not share
-        // the 26 px field height of the ComboBox in the same row.
-        using var fixture = ShowWindow(AddToListSourceMode.Internet);
-        var combo = fixture.Window.FindControl<ComboBox>("InternetProtocolComboBox")!;
-        var paste = fixture.Window.FindControl<Button>("PasteInternetUrlButton")!;
-
-        Assert.Equal(26, combo.Bounds.Height, 1);
-        Assert.Equal(26, paste.Bounds.Height, 1);
-
-        var group = (StackPanel)((Grid)combo.Parent!).Parent!;
-        var label = Assert.IsType<TextBlock>(group.Children[0]);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.InternetProtocol), label.Text);
-
-        var hostLabel = fixture.Root.GetVisualDescendants().OfType<TextBlock>().Single(text =>
-            text.IsEffectivelyVisible && text.Text == LocalizationService.Current.Get(UiKeys.InternetHost));
-        Assert.Equal(8, BoundsRelativeTo(hostLabel, fixture.Root).Top -
-            BoundsRelativeTo(combo, fixture.Root).Bottom, 1);
-    }
-
-    [AvaloniaFact]
-    public void SelectingProtocolAddsTheFieldsFromItsConnector()
-    {
-        var firstUi = new CustomConnectionUi("FTP");
-        var secondUi = new CustomConnectionUi("WEBDAV");
-        var registry = new RemoteCatalogProviderRegistry([
-            RemoteCatalogProviderRegistry.Default.Get("ftp"),
-            RemoteCatalogProviderRegistry.Default.Get("webdav"),
-        ], [firstUi, secondUi]);
-        using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
-        var form = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
-        var fields = form.FindControl<ContentControl>("ProtocolFields")!;
-        var actions = form.FindControl<ContentControl>("ProtocolActions")!;
-
-        SelectAndAssert("ftp", firstUi);
-        SelectAndAssert("webdav", secondUi);
-        SelectAndAssert("ftp", firstUi);
-
-        void SelectAndAssert(string scheme, CustomConnectionUi provider)
-        {
-            fixture.ViewModel.InternetProtocol = scheme;
-            Assert.Same(provider.Form, fields.Content);
-            Assert.Same(provider.Actions, actions.Content);
-            Assert.Equal(scheme, provider.Form.DataContext);
-            Assert.Same(form, fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single());
-        }
-    }
-
-    private sealed class CustomConnectionUi(string scheme) : IRemoteConnectionUiCapability
-    {
-        public IReadOnlyCollection<string> Schemes { get; } = [scheme];
-        public TextBlock Form { get; } = new() { Text = "Custom connection settings" };
-        public Button Actions { get; } = new() { Content = "Connector action" };
-
-        public object CreateConnectionActions(RemoteConnectionUiContext context) => Actions;
-
-        public object CreateConnectionFields(RemoteConnectionUiContext context)
-        {
-            Form.DataContext = context.Scheme;
-            return Form;
-        }
-    }
-
-    [AvaloniaFact]
-    public void ProtocolFieldsAndCheckUseEqualHeightsAndVerticalGaps()
-    {
-        var registry = new RemoteCatalogProviderRegistry(
-            [RemoteCatalogProviderRegistry.Default.Get("ftp")], [new LayoutConnectionUi()]);
-        using var fixture = ShowWindow(AddToListSourceMode.Internet, internetProviders: registry);
-        fixture.ViewModel.InternetProtocol = "ftp";
-        fixture.ViewModel.InternetCredentials.UseAnonymous = false;
-        fixture.Window.UpdateLayout();
-
-        var path = fixture.Root.GetVisualDescendants().OfType<TextBox>().Single(textBox =>
-            AutomationProperties.GetName(textBox) == LocalizationService.Current.Get(UiKeys.InternetPath));
-        var connection = fixture.Root.GetVisualDescendants().OfType<RemoteConnectionForm>().Single();
-        var credentials = connection.GetVisualDescendants().OfType<RemoteCredentialsForm>().Single();
-        var protocolFields = connection.FindControl<ContentControl>("ProtocolFields")!;
-        var credentialFields = credentials.GetVisualDescendants().Concat(protocolFields.GetVisualDescendants()).OfType<Control>()
-            .Where(control => control is TextBox or ComboBox && control.IsEffectivelyVisible)
-            .Select(control => BoundsRelativeTo(control, fixture.Root))
-            .OrderBy(bounds => bounds.Top)
-            .ToArray();
-        Assert.Equal(4, credentialFields.Length);
-
-        var check = fixture.Root.GetVisualDescendants().OfType<Button>().Single(button =>
-            button.IsEffectivelyVisible && Equals(button.Content, LocalizationService.Current.Get(UiKeys.CheckConnection)));
-        var rows = new[] { BoundsRelativeTo(path, fixture.Root) }
-            .Concat(credentialFields)
-            .Append(BoundsRelativeTo(check, fixture.Root))
-            .ToArray();
-
-        Assert.All(rows, row => Assert.Equal(26, row.Height, 1));
-        foreach (var (previous, next) in rows.Zip(rows.Skip(1)))
-        {
-            Assert.Equal(8, next.Top - previous.Bottom, 1);
-        }
-    }
-
-    private sealed class LayoutConnectionUi : IRemoteConnectionUiCapability
-    {
-        public IReadOnlyCollection<string> Schemes { get; } = ["ftp"];
-
-        public object CreateConnectionFields(RemoteConnectionUiContext context) =>
-            new ComboBox { Classes = { "source-field" } };
-
-        public object? CreateConnectionActions(RemoteConnectionUiContext context) => context.CreateStandardAction();
-    }
-
-    private static double IconInset(PackIconControl icon, Control container) =>
-        icon.TranslatePoint(default, container)!.Value.X;
-
-    private static double LabelInset(PackIconControl icon, TextBlock label, Control container) =>
-        label.TranslatePoint(default, container)!.Value.X - IconInset(icon, container);
-
     [AvaloniaTheory]
     [InlineData(AddToListSourceMode.Media)]
     [InlineData(AddToListSourceMode.Folder)]
     [InlineData(AddToListSourceMode.Internet)]
     [InlineData(AddToListSourceMode.TitleOnly)]
-    [InlineData(AddToListSourceMode.FromAccount)]
     [InlineData(AddToListSourceMode.CaptureSource)]
     public void SourceContent_StaysBetweenTheLocationPickerAndTheActionBar(AddToListSourceMode mode)
     {
@@ -1031,64 +641,85 @@ public sealed class AddToListWindowLayoutTests
     }
 
     [AvaloniaFact]
-    public async Task SelectingACameraStartsPreviewWithoutAClick()
+    public void LiveCaptureSourceEmbedsItsPageAboveTheActions()
     {
-        var provider = new FakeCaptureProvider();
-        using var fixture = ShowWindow(AddToListSourceMode.CaptureSource, provider);
-        fixture.ViewModel.SelectedCaptureKind = CaptureKinds[1];
+        var source = new TestInternetLiveSource { Type = LiveSourceType.SourceFactory };
+        var option = new AddToListCaptureSource("capture", "Motion detector", source, "test.feed");
+        using var fixture = ShowWindow(AddToListSourceMode.CaptureSource, liveCaptureSources: [option]);
+        Dispatcher.UIThread.RunJobs();
+        fixture.Window.UpdateLayout();
 
-        var requested = await provider.PreviewRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        Assert.Equal(CaptureDevices[0].Id, requested.Location);
+        Assert.True(source.Content.IsEffectivelyVisible);
+        var actions = fixture.Window.FindControl<StackPanel>("DialogActions")!;
+        Assert.True(BoundsRelativeTo(source.Content, fixture.Root).Bottom <= BoundsRelativeTo(actions, fixture.Root).Top);
     }
 
     [AvaloniaFact]
-    public async Task StreamPickerOffersExamplesAndPreviewsATypedUrl()
+    public void SwitchingToALiveInternetSourceKeepsTheNameEditable()
     {
-        var provider = new FakeCaptureProvider();
-        using var fixture = ShowWindow(AddToListSourceMode.CaptureSource, provider);
-        fixture.ViewModel.SelectedCaptureKind = CaptureKinds[2];
+        using var fixture = ShowWindow(AddToListSourceMode.Folder);
+        var name = fixture.Window.FindControl<TextBox>("MediaNameTextBox")!;
+        name.Text = "Original name";
+
+        fixture.ViewModel.SelectSourceCommand.Execute(nameof(AddToListSourceMode.Internet));
         Dispatcher.UIThread.RunJobs();
 
-        var picker = fixture.Window.FindControl<AutoCompleteBox>("CaptureUrlInput")!;
-        var panel = fixture.Window.FindControl<Border>("CapturePreviewPanel")!;
-        Assert.Equal(provider.CaptureUrlExamples, picker.ItemsSource!.Cast<CaptureUrlOption>());
-        Assert.InRange(picker.MaxDropDownHeight, 1, 250);
-        Assert.True(panel.IsVisible);
-        Assert.Equal(Colors.Black, Assert.IsAssignableFrom<ISolidColorBrush>(panel.Background).Color);
-        Assert.Null(fixture.Window.FindControl<Image>("CapturePreviewImage")!.Source);
-
-        const string customUrl = "https://example.com/my-stream";
-        picker.SetCurrentValue(AutoCompleteBox.TextProperty, customUrl);
-        var requested = await provider.PreviewRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        Assert.Equal(customUrl, requested.Location);
+        Assert.True(name.IsEffectivelyVisible);
+        Assert.Equal("Original name", name.Text);
+        name.Text = "Edited name";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Edited name", fixture.ViewModel.MediaName);
     }
 
     [AvaloniaFact]
-    public async Task SelectingANamedStreamStartsPreviewWithItsUrl()
+    public void LiveInternetSourceEmbedsItsPageInTheInternetSection()
     {
-        var provider = new FakeCaptureProvider();
-        using var fixture = ShowWindow(AddToListSourceMode.CaptureSource, provider);
-        fixture.ViewModel.SelectedCaptureKind = CaptureKinds[2];
+        var source = new TestInternetLiveSource();
+        var option = new AddToListInternetSource("Feed", LiveSource: source, FolderType: "test.feed");
+        using var fixture = ShowWindow(AddToListSourceMode.Internet, liveInternetSources: [option]);
+        var picker = fixture.Window.FindControl<ComboBox>("InternetProtocolComboBox")!;
+        picker.SelectedItem = option;
         Dispatcher.UIThread.RunJobs();
+        fixture.Window.UpdateLayout();
 
-        var picker = fixture.Window.FindControl<AutoCompleteBox>("CaptureUrlInput")!;
-        var camera = Assert.Single(provider.CaptureUrlExamples);
-        Assert.True(picker.ItemFilter!("road", camera));
-        picker.SelectedItem = camera;
-        var requested = await provider.PreviewRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(source.Content.IsEffectivelyVisible);
+        var actions = fixture.Window.FindControl<StackPanel>("DialogActions")!;
+        Assert.True(BoundsRelativeTo(source.Content, fixture.Root).Bottom <= BoundsRelativeTo(actions, fixture.Root).Top);
+    }
 
-        Assert.Equal(camera.Url, requested.Location);
+    private sealed class TestInternetLiveSource : ILiveSource
+    {
+        public LiveSourceType Type { get; init; } = LiveSourceType.InternetSource;
+        public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
+        public Control Content { get; } = new TextBox { Classes = { "source-field" } };
+
+        public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
+            string? catalogParentId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<PluginConfigurationPage?>(new(() => Content,
+                _ => Task.FromResult(new PluginConfigurationResult { Success = true })));
+
+        public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private static AddToListFixture ShowWindow(
         AddToListSourceMode initialMode,
-        FakeCaptureProvider? provider = null,
-        RemoteCatalogProviderRegistry? internetProviders = null)
+        IReadOnlyList<AddToListCaptureSource>? liveCaptureSources = null,
+        IReadOnlyList<AddToListInternetSource>? liveInternetSources = null)
     {
         var viewModel = new AddToListDialogViewModel(new FakeDriveProvider(), initialMode,
-            captureProviders: [provider ?? new FakeCaptureProvider()], internetProviders: internetProviders);
+            liveCaptureSources: liveCaptureSources ??
+                [new AddToListCaptureSource("capture", "Motion detector",
+                    new TestInternetLiveSource { Type = LiveSourceType.SourceFactory }, "test.feed")],
+            liveInternetSources: liveInternetSources ??
+                [new AddToListInternetSource("Feed", LiveSource: new TestInternetLiveSource(), FolderType: "test.feed")]);
+        if (initialMode == AddToListSourceMode.Internet)
+        {
+            viewModel.SelectSourceCommand.Execute(nameof(AddToListSourceMode.Internet));
+        }
+
         var window = new AddToListWindow { DataContext = viewModel };
         window.Show();
         Dispatcher.UIThread.RunJobs();

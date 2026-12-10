@@ -1,0 +1,307 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.Couchbase;
+using SkyCD.Documents.Enum;
+using SkyCD.Plugin.Runtime.Security;
+using SkyCD.Presentation.Exceptions;
+using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Services;
+
+namespace SkyCD.Presentation.Catalog;
+
+/// <summary>Owns the catalog services and live source registrations exposed by the desktop host.</summary>
+public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindowViewModel> resolveViewModel,
+    Action<Type, Exception> reportFailure,
+    Func<IReadOnlySet<string>>? resolveSecretNames = null)
+{
+    private readonly CatalogSnapshotReader snapshots = new(catalog, resolveSecretNames);
+    private readonly CatalogRecordReplacement replacement = new(catalog);
+    private readonly SemaphoreSlim synchronization = new(1, 1);
+    private readonly Dictionary<string, ActiveSource> activeSources = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> liveSyncAttempts = new(StringComparer.Ordinal);
+    private int liveSyncGeneration;
+
+    public ICatalogService ForPlugin(string pluginId) => new PluginCatalogService(this, pluginId);
+
+    internal async Task CreateSourceFolderAsync(ILiveSource selectedSource, int generation, string? parentId,
+        string name, string folderType,
+        IReadOnlyDictionary<string, string?> settings, string? physicalRoot,
+        IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
+    {
+        var matches = sources.Where(source => source.Source.SupportedFolderTypes.Contains(folderType, StringComparer.Ordinal))
+            .ToArray();
+        if (matches.Length > 1)
+        {
+            throw new LiveSourceTypeConflictException(folderType);
+        }
+
+        if (matches is not [var match] || !ReferenceEquals(match.Source, selectedSource))
+        {
+            throw new SourceRecordImportException();
+        }
+
+        var secretProperties = new HashSet<string>((selectedSource as IHasSecretProperties)?.SecretPropertiesNames ?? [],
+            StringComparer.OrdinalIgnoreCase);
+        await resolveViewModel().CreateLiveSourceFolderAsync(generation, parentId, name, folderType, settings, secretProperties,
+            physicalRoot, cancellationToken).ConfigureAwait(false);
+        await SynchronizeAsync(sources).ConfigureAwait(false);
+    }
+
+    internal async Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> records,
+        IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
+    {
+        await replacement.ReplaceAsync(records, cancellationToken).ConfigureAwait(false);
+        await SynchronizeAsync(sources).ConfigureAwait(false);
+        catalog.NotifyDocumentsReplaced(reportFailure);
+    }
+
+    public Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources) =>
+        SynchronizeAsync(sources, null, CancellationToken.None);
+
+    internal Task RefreshDueSourcesAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources,
+        DateTimeOffset now, CancellationToken cancellationToken) =>
+        SynchronizeAsync(sources, now, cancellationToken);
+
+    internal async Task CopyLiveSourceFileAsync(InternetSourceFile file, Stream destination, CancellationToken cancellationToken)
+    {
+        LiveCatalogRegistration token;
+        IRemoteCatalogFileSession session;
+        string path;
+        await synchronization.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (file.CatalogGeneration != catalog.Generation || file.LiveDocumentId is not { } id ||
+                !activeSources.TryGetValue(file.Source.Id, out var source) ||
+                !source.Token.IsCurrent || source.Source.Type != LiveSourceType.InternetSource ||
+                source.Source is not IRemoteCatalogFileSession files)
+            {
+                throw new InvalidCatalogMediaTokenException();
+            }
+
+            token = source.Token;
+            session = files;
+            path = DatabaseGate.Run(token.Repository.Collection.Database, () =>
+            {
+                var document = token.Repository.Get(id) ?? throw new InvalidCatalogMediaTokenException();
+                return MainWindowViewModel.RequireLiveTransferPath(document, token);
+            });
+        }
+        finally
+        {
+            synchronization.Release();
+        }
+
+        if (!token.IsCurrent)
+        {
+            throw new InvalidCatalogMediaTokenException();
+        }
+
+        await session.CopyFileToAsync(path, destination, cancellationToken).ConfigureAwait(false);
+        if (!token.IsCurrent)
+        {
+            throw new InvalidCatalogMediaTokenException();
+        }
+    }
+
+    private async Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources,
+        DateTimeOffset? scheduledAt, CancellationToken cancellationToken)
+    {
+        await synchronization.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var repository = catalog.Repository;
+            var generation = catalog.Generation;
+            if (liveSyncGeneration != generation)
+            {
+                liveSyncAttempts.Clear();
+                liveSyncGeneration = generation;
+            }
+
+            var interval = TimeSpan.FromMinutes(InternetSourceRefreshSettings.DefaultIntervalMinutes);
+            if (scheduledAt is { } time && !liveSyncAttempts.Values.Any(last => time - last >= interval))
+            {
+                return;
+            }
+
+            var candidates = sources.SelectMany(source => source.Source.SupportedFolderTypes
+                    .Distinct(StringComparer.Ordinal)
+                    .Select(type => (Type: type, source.PluginId, source.Source)))
+                .ToLookup(source => source.Type, StringComparer.Ordinal);
+            if (candidates.Count == 0 && activeSources.Count == 0)
+            {
+                return;
+            }
+
+            var expected = new Dictionary<string, (CatalogRecord Folder, string PluginId, ILiveSource Source)>(
+                StringComparer.Ordinal);
+
+            if (repository is not null && resolveViewModel().CanWriteLiveSources(repository))
+            {
+                var folders = DatabaseGate.Run(repository.Collection.Database, () =>
+                    repository.GetAll()
+                        .Where(entry => entry.Type == CatalogDocumentType.Folder &&
+                                        !MainWindowViewModel.IsPausedCaptureFolder(entry) &&
+                                        entry.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty))
+                        .ToArray());
+                foreach (var folder in folders)
+                {
+                    if (folder.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty) is not string type)
+                    {
+                        continue;
+                    }
+
+                    var matches = candidates[type].ToArray();
+                    if (matches is [var match])
+                    {
+                        try
+                        {
+                            expected.Add(folder.Id,
+                                (CatalogRecordProjection.Read(folder, readSourceConfiguration: true), match.PluginId, match.Source));
+                        }
+                        catch (SourceRecordImportException exception)
+                        {
+                            reportFailure(match.Source.GetType(), exception);
+                        }
+                    }
+                    else if (matches.Length > 1)
+                    {
+                        reportFailure(typeof(CatalogServiceHost), new LiveSourceTypeConflictException(type));
+                    }
+                }
+            }
+
+            var automatic = expected.Where(entry => entry.Value.Source.Type == LiveSourceType.InternetSource &&
+                InternetSourceRefreshSettings.IsLiveSyncEnabled(entry.Value.Folder.Properties)).Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+            foreach (var id in liveSyncAttempts.Keys.Where(id => !automatic.Contains(id)).ToArray())
+            {
+                liveSyncAttempts.Remove(id);
+            }
+
+            if (scheduledAt is null)
+            {
+                foreach (var id in automatic.Where(activeSources.ContainsKey))
+                {
+                    liveSyncAttempts.TryAdd(id, DateTimeOffset.UtcNow - interval);
+                }
+            }
+
+            var due = scheduledAt is { } now
+                ? automatic.Where(id => liveSyncAttempts.TryGetValue(id, out var last) && now - last >= interval)
+                    .ToHashSet(StringComparer.Ordinal)
+                : [];
+            var stale = activeSources
+                .Where(entry => !entry.Value.Token.IsCurrent ||
+                                !expected.TryGetValue(entry.Key, out var next) ||
+                                !ReferenceEquals(next.Source, entry.Value.Source) ||
+                                !Equals(next.Folder.Properties.GetValueOrDefault(MainWindowViewModel.LiveSourceRoot),
+                                    entry.Value.Token.PhysicalRoot) || due.Contains(entry.Key))
+                .ToArray();
+            foreach (var (id, source) in stale)
+            {
+                source.Token.Revoke();
+                activeSources.Remove(id);
+            }
+
+            foreach (var (_, source) in stale)
+            {
+                try
+                {
+                    await source.Source.UnregisterAsync(source.Token, CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception exception)
+                {
+                    reportFailure(source.Source.GetType(), exception);
+                }
+            }
+
+            if (repository is null)
+            {
+                return;
+            }
+
+            foreach (var (id, (folder, pluginId, source)) in expected)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (activeSources.ContainsKey(id) || catalog.Generation != generation ||
+                    scheduledAt.HasValue && !due.Contains(id))
+                {
+                    continue;
+                }
+
+                var protectedSource = source as IHasSecretProperties;
+                var token = new LiveCatalogRegistration(pluginId, id, folder.SourceType!, repository, generation,
+                    catalog, protectedSource?.SecretPropertiesNames ?? [],
+                    folder.Properties.GetValueOrDefault(MainWindowViewModel.LiveSourceRoot) as string);
+                if (automatic.Contains(id))
+                {
+                    liveSyncAttempts[id] = scheduledAt ?? DateTimeOffset.UtcNow;
+                }
+
+                try
+                {
+                    await CatalogPropertyProtection.RunForPluginPropertiesAsync(protectedSource, async () =>
+                    {
+                        await source.RegisterAsync(folder, token, cancellationToken).ConfigureAwait(false);
+                        return true;
+                    }).ConfigureAwait(false);
+                    activeSources.Add(id, new ActiveSource(source, token));
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    token.Revoke();
+                    throw;
+                }
+                catch (Exception exception)
+                {
+                    token.Revoke();
+                    reportFailure(source.GetType(), exception);
+                }
+            }
+        }
+        finally
+        {
+            synchronization.Release();
+        }
+    }
+
+    private sealed record ActiveSource(ILiveSource Source, LiveCatalogRegistration Token);
+
+    private sealed class PluginCatalogService(CatalogServiceHost host, string pluginId) : ICatalogService
+    {
+        public string? OpenedCatalogPath => host.OpenedCatalogPath;
+
+        public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
+            host.snapshots.Read(cancellationToken);
+
+        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+            CancellationToken cancellationToken = default) =>
+            Task.FromException(new UnauthorizedAccessException("Replacing the catalog is reserved for the host."));
+
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+            CancellationToken cancellationToken = default) =>
+            host.ResolveViewModel().UpsertLiveSourceRecordAsync(Validate(token), record, cancellationToken);
+
+        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+            CancellationToken cancellationToken = default) =>
+            host.ResolveViewModel().DeleteLiveSourceRecordAsync(Validate(token), sourceRecordId, cancellationToken);
+
+        private LiveCatalogRegistration Validate(ICatalogMediaToken token) =>
+            token is LiveCatalogRegistration registration && registration.IsCurrent &&
+            string.Equals(registration.PluginId, pluginId, StringComparison.Ordinal)
+                ? registration
+                : throw new InvalidCatalogMediaTokenException();
+    }
+
+    private string? OpenedCatalogPath => catalog.Path;
+
+    private MainWindowViewModel ResolveViewModel() => resolveViewModel();
+}

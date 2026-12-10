@@ -186,6 +186,8 @@ public partial class MainWindow
             CatalogPropertyProtection.NextSavePassword = null;
             newCatalog.AttachOpenCatalogState(window.openCatalogState);
             window.DataContext = newCatalog;
+            window.openCatalogState.AdvanceGeneration();
+            await App.SynchronizeLiveSourcesAsync(window.pluginManager);
         }
 
         private bool isOpening;
@@ -584,14 +586,14 @@ public partial class MainWindow
 
                                 CatalogPropertyProtection.CatalogPassword = password;
                                 hasLockedProperties = protectedProperties.Length > 0 && password is null;
-                            });
+                            }, afterCommit: window.openCatalogState.AdvanceGeneration);
 
                         // The plugin sees the entries after they are written, so its own storage and warnings stay
                         // a plugin concern; the host only folds the warnings into the status line.
                         var byId = entries
                             .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
                             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-                        var imported = entries.Select(entry => CatalogApiAdapter.Project(entry, byId)).ToArray();
+                        var imported = entries.Select(entry => CatalogEntryProjection.Project(entry, byId)).ToArray();
                         importWarnings = ServiceProvider.Resolve<CatalogImportExtensionManager>()
                             .RunAsync(imported, TimeSpan.FromSeconds(30))
                             .GetAwaiter()
@@ -626,6 +628,9 @@ public partial class MainWindow
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
+                await App.SynchronizeLiveSourcesAsync(window.pluginManager);
+                window.openCatalogState.NotifyDocumentsReplaced((source, exception) =>
+                    window.logger.LogError(exception, "Catalog change notification failed for {Subscriber}.", source.FullName));
                 window.logger.LogInformation("Opened catalog ({Extension}) with {ImportWarningCount} plugin import warnings and {FallbackCount} property fallbacks.",
                     extension, importWarnings.Count, nativeJsonPropertyFallbackCount);
                 if (nativeJsonPropertyFallbackCount > 0)

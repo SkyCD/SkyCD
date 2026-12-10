@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities;
 
 namespace SkyCD.Plugin.Runtime.Security;
@@ -55,20 +54,10 @@ public static class CatalogPropertyProtection
         return await action();
     }
 
-    public static Task<T> RunForAccountAsync<T>(IAccountSession session, Func<Task<T>> action) =>
-        RunForPluginPropertiesAsync(session as IHasSecretProperties, action);
-
     public static Task<T> RunForPluginPropertiesAsync<T>(IHasSecretProperties? plugin, Func<Task<T>> action) =>
         plugin is not null && CatalogPassword is { } password
             ? RunWithPasswordAsync(password, plugin.SecretPropertiesNames, action)
             : action();
-
-    public static Task RunForAccountAsync(IAccountSession session, Func<Task> action) =>
-        RunForAccountAsync(session, async () =>
-        {
-            await action();
-            return true;
-        });
 
     public static bool IsEncrypted(object? value) => Service.IsPropertyEncrypted(value);
 

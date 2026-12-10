@@ -18,6 +18,25 @@ public sealed class ProtectedFileFormatPropertyTests
     private const string Secret = "sample-session-value";
 
     [Fact]
+    public async Task ExportUsesSnapshotPasswordWithoutAllowingTheWriterToDecrypt()
+    {
+        var encryption = EncryptedPropertyService.Instance;
+        var writer = new JsonFileFormat(encryption);
+        var manager = new FileFormatManager([writer], secretPropertyProviders: [new PropertyProvider()],
+            protectionPassword: () => "later active catalog password");
+        using var stream = new MemoryStream();
+        await manager.WriteCatalogPartAsync(new FileFormatWriteRequest
+        {
+            FormatId = "test",
+            Target = stream,
+            Payload = CreateRows(Secret)
+        }, "snapshot password");
+
+        Assert.True(encryption.IsPropertyEncrypted(writer.ValueVisibleDuringWrite));
+        Assert.Equal(Secret, await ReadAsync(CreateManager("snapshot password"), stream));
+    }
+
+    [Fact]
     public async Task DeclaredPropertyCanBeReadWithTheSamePasswordOnAnotherManager()
     {
         using var stream = new MemoryStream();
@@ -111,6 +130,8 @@ public sealed class ProtectedFileFormatPropertyTests
 
     private sealed class JsonFileFormat(IEncryptedPropertyService encryption) : IFileFormatPluginCapability
     {
+        public object? ValueVisibleDuringWrite { get; private set; }
+
         public FileFormatDescriptor SupportedFormat { get; } = new("test", "Test", [".json"], [], true, true);
 
         public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
@@ -124,6 +145,9 @@ public sealed class ProtectedFileFormatPropertyTests
         public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
             CancellationToken cancellationToken = default)
         {
+            var rows = Assert.IsType<List<Dictionary<string, object?>>>(request.Payload);
+            var properties = Assert.IsType<Dictionary<string, object?>>(rows[0]["properties"]);
+            ValueVisibleDuringWrite = encryption.Parse(SecretName, properties[SecretName]);
             await JsonSerializer.SerializeAsync(request.Target, request.Payload, cancellationToken: cancellationToken);
             return new FileFormatWriteResult { Success = true };
         }

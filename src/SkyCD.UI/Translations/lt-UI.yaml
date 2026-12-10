@@ -723,4 +723,5 @@ toolbar:
     buttons: "Įrankių juostos mygtukai"
 menu:
   catalog:
+    source_destination: "Keisti šaltinio paskirties aplanką…"
     generate: "Generuoti"

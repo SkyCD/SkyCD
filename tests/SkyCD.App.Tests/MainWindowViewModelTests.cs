@@ -1287,7 +1287,7 @@ public class MainWindowViewModelTests
         using var vm = CreateViewModel();
         var state = new OpenCatalogState();
         vm.AttachOpenCatalogState(state);
-        var api = new CatalogApiAdapter(state);
+        var api = new CatalogServiceHost(state, () => vm, (_, _) => { }).ForPlugin("skycd.read-test");
 
         vm.CompleteSaveCatalogAs("catalog.scd");
 
@@ -1899,10 +1899,10 @@ public class MainWindowViewModelTests
 
         Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
 
-        vm.SetFileFormatAvailability(hasReadable: true, hasWritable: true, hasRewritable: false);
+        vm.SetFileFormatAvailability(hasReadable: false, hasWritable: true, hasRewritable: false);
 
         Assert.True(vm.IsSaveAsEnabled);
-        Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+        Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
 
         vm.SetFileFormatAvailability(hasReadable: true, hasWritable: true, hasRewritable: true);
 

@@ -23,7 +23,6 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Cli;
-using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -190,8 +189,6 @@ public sealed class CliHost(
         var pluginCapabilities = discoveredPlugins
             .SelectMany(static plugin => plugin.Capabilities)
             .OfType<ICliPluginCapability>().ToArray();
-        ApplyAccountProviders(pluginCapabilities, discoveredPlugins
-            .SelectMany(static plugin => plugin.Capabilities).OfType<IAccountSyncProvider>().ToArray());
         registry.Register(GetSystemCapabilities().Concat(pluginCapabilities));
 
         // Do not fail built-in CLI command execution when optional plugin CLI
@@ -849,16 +846,6 @@ public sealed class CliHost(
     internal static AppRunner CreateContributionRunner(object commandInstance) =>
         new AppRunner(commandInstance.GetType(), new AppSettings(), new Resources())
             .UseDependencyResolver(new CliContributionDependencyResolver(commandInstance));
-
-    internal static void ApplyAccountProviders(
-        IEnumerable<ICliPluginCapability> commands,
-        IReadOnlyList<IAccountSyncProvider> providers)
-    {
-        foreach (var consumer in commands.OfType<IAccountSyncProviderConsumer>())
-        {
-            consumer.Providers = providers;
-        }
-    }
 
     internal static void ApplyJsonOutput(object commandInstance, bool jsonOutput)
     {

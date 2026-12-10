@@ -83,7 +83,7 @@ public sealed class LegacyAscdTypedPropertiesTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var parts = await new SplitPlanner(host).SplitAsync(await new CatalogApiAdapter(state).GetEntriesAsync(),
+        var parts = await new SplitPlanner(host).SplitAsync(CatalogEntryProjection.ProjectAll(state.Repository!.GetAll()),
             new SplitRequest
             {
                 SourceName = "original",
@@ -176,7 +176,7 @@ public sealed class LegacyAscdTypedPropertiesTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
+        var entries = CatalogEntryProjection.ProjectAll(state.Repository!.GetAll());
         var result = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
         {
             SourceName = "catalog",
@@ -234,7 +234,7 @@ public sealed class LegacyAscdTypedPropertiesTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var result = await new SplitPlanner(host).SplitAsync(await new CatalogApiAdapter(state).GetEntriesAsync(),
+        var result = await new SplitPlanner(host).SplitAsync(CatalogEntryProjection.ProjectAll(state.Repository!.GetAll()),
             new SplitRequest
             {
                 SourceName = "ordinary",
@@ -276,7 +276,7 @@ public sealed class LegacyAscdTypedPropertiesTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
+        var entries = CatalogEntryProjection.ProjectAll(state.Repository!.GetAll());
         var output = workspace.CreateDirectory("parts");
         var sentinel = workspace.CreateFile(Path.Combine("parts", "existing.txt"), "unchanged");
         var request = new SplitRequest

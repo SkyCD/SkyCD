@@ -1,12 +1,9 @@
 using Avalonia.Controls;
-using Avalonia.Media;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.Documents;
-using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Scanning;
-using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.UI.Capture;
+using SkyCD.SDK.Capabilities;
 using SkyCD.UI.Localization;
 using System;
 using System.Collections.Generic;
@@ -24,7 +21,6 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 {
     private readonly IMediaDriveProvider driveProvider;
-    private readonly IReadOnlyList<IAccountSession> accountSessions;
     private readonly IDisposable localizationSubscription;
     private bool isDisposed;
 
@@ -32,21 +28,13 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         IMediaDriveProvider? driveProvider = null,
         AddToListSourceMode initialSourceMode = AddToListSourceMode.Media,
         IReadOnlyList<LocationItemViewModel>? locationOptions = null,
-        IReadOnlyList<IAccountSession>? accountSessions = null,
-        IReadOnlyList<ISourceFactoryPluginCapability>? captureProviders = null,
-        RemoteCatalogProviderRegistry? internetProviders = null,
         bool deferDriveEnumeration = false,
-        IReadOnlyList<MediaDriveInfo>? initialDrives = null)
+        IReadOnlyList<MediaDriveInfo>? initialDrives = null,
+        IReadOnlyList<AddToListInternetSource>? liveInternetSources = null,
+        IReadOnlyList<AddToListCaptureSource>? liveCaptureSources = null)
     {
         this.driveProvider = driveProvider ?? new SystemMediaDriveProvider();
-        this.accountSessions = accountSessions ?? [];
-        InternetProviders = internetProviders ?? RemoteCatalogProviderRegistry.Default;
-        InternetProtocols = InternetProviders.ManualSchemes;
-        ProtocolSources = InternetProtocols.Select(protocol => new AddToListInternetSource(
-            protocol, protocol, SourceIcon: ReadIcon(() => InternetProviders.Get(protocol).Icon))).ToArray();
-        InternetSources = ProtocolSources;
-        internetProtocol = InternetProtocols.FirstOrDefault() ?? string.Empty;
-        InternetCredentials = new LoginDialogViewModel(InternetProviders.Find(internetProtocol));
+        InternetSources = liveInternetSources ?? [];
         IsLoadingDrives = deferDriveEnumeration && initialDrives is null;
         if (!deferDriveEnumeration)
         {
@@ -54,10 +42,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
         SetLocationChoices(locationOptions ?? []);
 
-        foreach (var provider in captureProviders ?? [])
-        {
-            CaptureProviders.Add(provider);
-        }
+        CaptureSourceOptions = liveCaptureSources ?? [];
 
         RefreshLocationChoiceLabels();
         SelectedLocation = LocationChoices[0];
@@ -69,17 +54,14 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         SourceMode = initialSourceMode == AddToListSourceMode.Media && !CanUseMedia
             ? AddToListSourceMode.Folder
             : initialSourceMode;
-        SelectedCaptureProvider = CaptureProviders.FirstOrDefault();
+        SelectedCaptureOption = CaptureSourceOptions.FirstOrDefault();
 
-        InternetCredentials.ConfirmCommand.CanExecuteChanged += OnInternetCredentialsChanged;
-        InternetCredentials.PropertyChanged += OnInternetCredentialPropertyChanged;
         RecomputeValidation();
         localizationSubscription = LocalizationObserver.Observe(this, static vm =>
         {
             vm.RecomputeValidation();
             vm.RefreshValidationMessages(vm.FindValidationFailures(), vm.validationMessages.Keys.ToArray());
             vm.RefreshLocationChoiceLabels();
-            vm.OnPropertyChanged(nameof(vm.InternetSourceGroups));
             vm.OnPropertyChanged(nameof(vm.SelectedInternetSource));
             vm.OnPropertyChanged(nameof(vm.TargetParentDescription));
             vm.OnPropertyChanged(nameof(vm.HasTargetParentDescription));
@@ -139,57 +121,43 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public bool CanConfirm =>
         CanAttemptConfirm &&
-        string.IsNullOrWhiteSpace(ValidationMessage) &&
-        (!IsSourceFromAccount || SelectedAccount is { Status.IsConnected: true });
+        string.IsNullOrWhiteSpace(ValidationMessage);
 
     private bool CanAttemptConfirm =>
         !IsCatalogLocked &&
         (!IsSourceMedia || !IsLoadingDrives) &&
         (!IsTargetSelectedFolder || CanTargetSelectedFolder) &&
-        (!IsMagixSource || selectedAccountSource?.Connector is { ShowSignOut: true });
+        (!IsSourceInternet || SelectedInternetSource is not null);
 
     partial void OnIsLoadingDrivesChanged(bool value) => ConfirmCommand.NotifyCanExecuteChanged();
-
-    /// <summary>Every discovered connector shown inline so accounts are managed without leaving the dialog.</summary>
-    public ObservableCollection<AccountConnectorItemViewModel> AvailableAccountConnectors { get; } = [];
-
-    /// <summary>True when the dialog was given the open catalog's account folders.</summary>
-    public bool HasCatalogAccountFilter => catalogAccountFolders is not null;
-    public Action<string>? DisconnectAccountFolder { get; set; }
-
-    /// <summary>True when the picked account folder exists but its token is missing.</summary>
-    public bool SelectedAccountNeedsSignIn => SelectedAccount is { Status.IsConnected: false };
-
-    private IReadOnlyList<CatalogAccountDescriptor>? catalogAccountFolders;
 
     public bool IsSourceMedia => SourceMode == AddToListSourceMode.Media;
 
     public bool IsSourceFolder => SourceMode == AddToListSourceMode.Folder;
 
-    public bool IsInternetSourceSection => IsSourceInternet || IsSourceFromAccount;
 
     public bool IsSourceInternet => SourceMode == AddToListSourceMode.Internet;
 
     public bool IsSourceTitleOnly => SourceMode == AddToListSourceMode.TitleOnly;
 
-    public bool IsSourceFromAccount => SourceMode == AddToListSourceMode.FromAccount;
 
     public bool IsSourceCapture => SourceMode == AddToListSourceMode.CaptureSource;
 
     /// <summary>Plugin-provided capture source types; the button only appears while at least one is enabled.</summary>
-    public ObservableCollection<ISourceFactoryPluginCapability> CaptureProviders { get; } = [];
+    public IReadOnlyList<AddToListCaptureSource> CaptureSourceOptions { get; }
 
-    [ObservableProperty] private ISourceFactoryPluginCapability? selectedCaptureProvider;
+    [ObservableProperty] private AddToListCaptureSource? selectedCaptureOption;
 
-    public ObservableCollection<SourceKind> CaptureKinds { get; } = [];
-
-    [ObservableProperty] private SourceKind? selectedCaptureKind;
-
-    public ObservableCollection<SourceDevice> CaptureDevices { get; } = [];
-
-    [ObservableProperty] private SourceDevice? selectedCaptureDevice;
-
-    [ObservableProperty] private string captureLocation = string.Empty;
+    partial void OnSelectedCaptureOptionChanged(AddToListCaptureSource? value)
+    {
+        ReleaseCaptureSetup();
+        captureSetupOmitted = false;
+        acceptedCaptureSettings = null;
+        CaptureMessage = null;
+        OnPropertyChanged(nameof(HasCaptureSetup));
+        RecomputeValidation();
+        _ = LoadCaptureSetupAsync();
+    }
 
     [ObservableProperty] private string captureDestination = string.Empty;
 
@@ -200,38 +168,54 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     /// <summary>Inline feedback for device enumeration and preview failures, never a modal dialog.</summary>
     [ObservableProperty] private string? captureMessage;
 
-    [ObservableProperty] private bool isCapturePreviewRunning;
-
     public string? CatalogPath { get; set; }
-    public bool HasCaptureSetup => SelectedCaptureProvider is ISourceFactorySetupCapability;
-    public bool ShowLegacyCaptureFields => !HasCaptureSetup;
+    internal string CaptureSourceDisplayName => SelectedCaptureOption?.DisplayName ?? string.Empty;
+
+    internal IReadOnlyDictionary<string, string?> CaptureSettings => acceptedCaptureSettings
+        ?? new Dictionary<string, string?>();
+
+    internal bool CaptureSettingsNeedPassword => SelectedCaptureOption?.LiveSource is IHasSecretProperties source &&
+        acceptedCaptureSettings?.Any(setting => setting.Value is not null &&
+            source.SecretPropertiesNames.Contains(setting.Key, StringComparer.OrdinalIgnoreCase)) == true;
+
+    public bool HasCaptureSetup => SelectedCaptureOption is not null;
     [ObservableProperty] private object? captureSetupContent;
     private PluginConfigurationPage? captureSetupPage;
+    private bool captureSetupOmitted;
     private CancellationTokenSource? captureSetupCancellation;
     private Task? captureSetupTask;
     private IReadOnlyDictionary<string, string?>? acceptedCaptureSettings;
 
     public Task LoadCaptureSetupAsync()
     {
-        if (isDisposed || !IsSourceCapture || SelectedCaptureProvider is not ISourceFactorySetupCapability provider)
+        if (isDisposed || !IsSourceCapture || SelectedCaptureOption is not { } option)
             return Task.CompletedTask;
         if (captureSetupTask is not null) return captureSetupTask;
         var cancellation = new CancellationTokenSource();
         captureSetupCancellation = cancellation;
-        captureSetupTask = LoadCaptureSetupCoreAsync(provider, cancellation.Token);
+        captureSetupTask = LoadCaptureSetupCoreAsync(option.LiveSource, option.FolderType, option.DisplayName, cancellation.Token);
         return captureSetupTask;
     }
 
-    private async Task LoadCaptureSetupCoreAsync(ISourceFactorySetupCapability provider, CancellationToken token)
+    private async Task LoadCaptureSetupCoreAsync(ILiveSource source, string folderType, string displayName, CancellationToken token)
     {
         PluginConfigurationPage? created = null;
         try
         {
-            created = await provider.CreateSetupPageAsync(new SourceSetupContext(CatalogPath, TargetParentId), token);
+            var parentId = CanTargetSelectedFolder && TargetParentId != DropDestination.LibraryRootId
+                ? TargetParentId
+                : null;
+            created = await source.GetFormFieldsForCreateAsync(folderType, CatalogPath, parentId, token);
             if (token.IsCancellationRequested || isDisposed) return;
+            if (created is null)
+            {
+                captureSetupOmitted = true;
+                return;
+            }
+
             if (created.Content is not Control view || view is Window)
             {
-                CaptureMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationPageNotEmbeddable, provider.DisplayName);
+                CaptureMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationPageNotEmbeddable, displayName);
                 return;
             }
             captureSetupPage = created;
@@ -242,15 +226,15 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         catch (Exception)
         {
             if (!token.IsCancellationRequested && !isDisposed)
-                CaptureMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationPageUnavailable, provider.DisplayName);
+                CaptureMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationPageUnavailable, displayName);
         }
         finally
         {
-            DisposeCaptureSetupPage(created);
+            DisposeSourceSetupPage(created);
         }
     }
 
-    private static void DisposeCaptureSetupPage(PluginConfigurationPage? page)
+    private static void DisposeSourceSetupPage(PluginConfigurationPage? page)
     {
         try { page?.Dispose(); }
         catch (Exception) { /* Plugin cleanup must not prevent the host from closing. */ }
@@ -263,7 +247,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         try { cancellation?.Cancel(); }
         catch (Exception) { /* A plugin cancellation callback must not prevent cleanup. */ }
         CaptureSetupContent = null;
-        DisposeCaptureSetupPage(captureSetupPage);
+        DisposeSourceSetupPage(captureSetupPage);
         captureSetupPage = null;
         captureSetupTask = null;
         cancellation?.Dispose();
@@ -271,17 +255,17 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public async Task<bool> PrepareCaptureSetupAsync(CancellationToken cancellationToken = default)
     {
-        if (!HasCaptureSetup) return true;
+        if (!HasCaptureSetup) return false;
         if (acceptedCaptureSettings is not null) return true;
-        var selectedProvider = SelectedCaptureProvider;
+        var option = SelectedCaptureOption;
         var pending = LoadCaptureSetupAsync();
         await pending;
-        if (!ReferenceEquals(selectedProvider, SelectedCaptureProvider) || !ReferenceEquals(pending, captureSetupTask)) return false;
+        if (!ReferenceEquals(option, SelectedCaptureOption) || !ReferenceEquals(pending, captureSetupTask)) return false;
+        if (captureSetupOmitted) return CanConfirm;
         if (isDisposed || captureSetupPage is not { } page || captureSetupCancellation is not { } lifetime)
             return false;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Token);
         var token = cancellation.Token;
-        var provider = SelectedCaptureProvider!;
         try
         {
             var result = await page.AcceptAsync(token);
@@ -289,7 +273,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             if (!result.Success || result.Canceled)
             {
                 CaptureMessage = result.Error ?? LocalizationService.Current.Format(
-                    result.Canceled ? TextKeys.PluginConfigurationCanceled : TextKeys.PluginConfigurationRejected, provider.DisplayName);
+                    result.Canceled ? TextKeys.PluginConfigurationCanceled : TextKeys.PluginConfigurationRejected, CaptureSourceDisplayName);
                 return false;
             }
             acceptedCaptureSettings = new Dictionary<string, string?>(result.Settings);
@@ -300,98 +284,25 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         catch (Exception)
         {
             if (!token.IsCancellationRequested && !isDisposed)
-                CaptureMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationRejected, provider.DisplayName);
+                CaptureMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationRejected, CaptureSourceDisplayName);
             return false;
         }
     }
 
-    public bool HasCaptureProviders => CaptureProviders.Count > 0;
+    public bool HasCaptureProviders => CaptureSourceOptions.Count > 0;
 
-    public bool IsCaptureProviderPickerVisible => IsSourceCapture && CaptureProviders.Count > 1;
-
-    public bool ShowCaptureDevicePicker => IsSourceCapture && !HasCaptureSetup && SelectedCaptureKind?.UseDevicePicker == true;
-
-    public bool ShowCaptureFilePicker => IsSourceCapture && !HasCaptureSetup && SelectedCaptureKind?.UseFilePicker == true;
-
-    public bool ShowCaptureLocationField =>
-        IsSourceCapture && !HasCaptureSetup && SelectedCaptureKind is { UseDevicePicker: false, UseFilePicker: false };
-
-    public string CaptureLocationLabel => SelectedCaptureKind?.LocationLabel ?? string.Empty;
-    private ICaptureUrlExamples? loadedCaptureUrlProvider;
-    private IReadOnlyList<CaptureUrlOption>? loadedCaptureUrls;
-    private bool loadingCaptureUrls;
-
-    public IReadOnlyList<CaptureUrlOption> CaptureUrlExamples =>
-        ShowCaptureLocationField && SelectedCaptureProvider is ICaptureUrlExamples examples
-            ? (ReferenceEquals(loadedCaptureUrlProvider, examples) ? loadedCaptureUrls : null)
-              ?? examples.CaptureUrlExamples
-            : [];
-    public bool HasCaptureUrlExamples => CaptureUrlExamples.Count > 0;
-    public string? CaptureUrlDirectoryAttribution =>
-        loadedCaptureUrlProvider is { } provider && ReferenceEquals(provider, SelectedCaptureProvider) &&
-        loadedCaptureUrls is { } urls && urls.Count > provider.CaptureUrlExamples.Count
-            ? provider.CaptureUrlDirectoryAttribution
-            : null;
-
-    public async Task LoadCaptureUrlExamplesAsync()
-    {
-        if (loadingCaptureUrls || SelectedCaptureProvider is not ICaptureUrlExamples examples)
-        {
-            return;
-        }
-
-        loadingCaptureUrls = true;
-        try
-        {
-            var urls = await examples.LoadCaptureUrlExamplesAsync();
-            if (isDisposed || !ReferenceEquals(SelectedCaptureProvider, examples))
-            {
-                return;
-            }
-
-            loadedCaptureUrlProvider = examples;
-            loadedCaptureUrls = urls;
-            OnPropertyChanged(nameof(CaptureUrlExamples));
-            OnPropertyChanged(nameof(HasCaptureUrlExamples));
-            OnPropertyChanged(nameof(CaptureUrlDirectoryAttribution));
-        }
-        catch (Exception)
-        {
-            // The editable field and bundled public examples remain available if a directory is unavailable.
-        }
-        finally
-        {
-            loadingCaptureUrls = false;
-        }
-    }
-
-    public ObservableCollection<AddToListAccountChoice> AccountChoices { get; } = [];
-
-    [ObservableProperty] private AddToListAccountChoice? selectedAccount;
-
-    public bool HasConnectedAccounts => AccountChoices.Any(choice => choice.Status.IsConnected);
-
-    /// <summary>"From account" with no account folders explains itself and hosts the inline add form.</summary>
-    public bool ShowAccountEmptyState => IsSourceFromAccount && AccountChoices.Count == 0;
-
-    public bool ShowAccountPicker => IsSourceFromAccount && !IsMagixSource && AccountChoices.Count > 0;
-
-    public bool ShowAccountNoProducts => ShowAccountPicker && SelectedAccount is { Products.Count: 0 };
+    public bool IsCaptureProviderPickerVisible => IsSourceCapture && CaptureSourceOptions.Count > 1;
 
     /// <summary>Capture sources use their own name field.</summary>
     public bool IsNameEntryVisible => !IsSourceCapture;
 
-    /// <summary>An account folder always lands under the chosen destination.</summary>
-    public bool IsDestinationSectionVisible => !IsSourceCapture && (!IsSourceFromAccount || IsMagixSource);
+    public bool IsDestinationSectionVisible => !IsSourceCapture;
 
     public bool CanUseMedia => IsLoadingDrives || AvailableDrives.Count > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUseMedia))]
     private bool isLoadingDrives;
-
-    [ObservableProperty]
-    private bool isLoadingAccounts;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLocationPickerVisible))]
@@ -450,7 +361,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             TargetPlacement = AddToListTargetPlacement.NewMedia;
         }
 
-        UpdateAccountSignOutVisibility();
         RecomputeValidation();
     }
 
@@ -586,214 +496,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         RecomputeValidation();
     }
 
-    /// <summary>
-    /// Gives the dialog the open catalog's documents. The account list is derived from the account
-    /// folders in this catalog, so a different catalog starts empty even when the machine holds
-    /// connected sessions elsewhere. Null clears the filter (legacy machine-wide behavior).
-    /// </summary>
-    public void SetCatalogAccountFolders(IReadOnlyList<CatalogDocument>? catalogDocuments)
-    {
-        SetAccountFolderDescriptors(catalogDocuments is null ? null : CatalogAccountReader.ReadAccountFolders(catalogDocuments));
-    }
-
-    public void SetAccountFolderDescriptors(IReadOnlyList<CatalogAccountDescriptor>? folders)
-    {
-        catalogAccountFolders = folders;
-        OnPropertyChanged(nameof(HasCatalogAccountFilter));
-        UpdateAccountSignOutVisibility();
-        RecomputeValidation();
-    }
-
-    /// <summary>
-    /// Reads the token-free snapshots of every discovered connector; only signed-in accounts become
-    /// choices, so nothing connected shows the empty state instead of an unusable picker.
-    /// When catalog folders were provided, choices are scoped to this catalog: folders already in
-    /// the catalog appear (connected ones with live products, disconnected ones as sign-in
-    /// required), and a catalog without folders shows the empty inline add form.
-    /// </summary>
-    public async Task RefreshAccountsAsync(CancellationToken cancellationToken = default)
-    {
-        await RefreshAvailableConnectorsAsync(cancellationToken);
-        ApplyAccountSnapshots();
-    }
-
-    private void ApplyAccountSnapshots()
-    {
-        var liveAccounts = AvailableAccountConnectors
-            .Where(item => item.Status is not null)
-            .Select(item => (item.Session, Status: item.Status!))
-            .ToArray();
-
-        if (catalogAccountFolders is null)
-        {
-            ApplyAccountChoices(liveAccounts.Where(live => live.Status.IsConnected)
-                .Select(live => new AddToListAccountChoice(live.Session, live.Status, AccountCatalogBuilder.BuildPlan(live.Status)))
-                .ToArray());
-            return;
-        }
-
-        var liveByProvider = liveAccounts
-            .DistinctBy(live => live.Status.ProviderId, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(live => live.Status.ProviderId, StringComparer.OrdinalIgnoreCase);
-        var choices = new List<AddToListAccountChoice>();
-        foreach (var folder in catalogAccountFolders)
-        {
-            if (liveByProvider.TryGetValue(folder.ProviderId, out var live) &&
-                string.Equals(live.Status.AccountId, folder.AccountKey, StringComparison.OrdinalIgnoreCase) &&
-                live.Status.IsConnected)
-            {
-                choices.Add(new AddToListAccountChoice(live.Session, live.Status, AccountCatalogBuilder.BuildPlan(live.Status)));
-            }
-            else
-            {
-                if (!liveByProvider.TryGetValue(folder.ProviderId, out var match))
-                {
-                    continue;
-                }
-
-                var disconnected = new AccountSessionStatus
-                {
-                    ProviderId = folder.ProviderId,
-                    DisplayName = string.IsNullOrWhiteSpace(folder.DisplayName) ? folder.ProviderId : folder.DisplayName,
-                    AccountId = folder.AccountKey,
-                    AccountEmail = folder.AccountEmail,
-                    IsConnected = false,
-                    LastSyncedUtc = folder.LastSyncedUtc,
-                    Products = [],
-                };
-                choices.Add(new AddToListAccountChoice(
-                    match.Session, disconnected, AccountCatalogBuilder.BuildPlan(disconnected)));
-            }
-        }
-
-        connectedAccountSources = liveByProvider.Values
-            .Where(live => live.Status.IsConnected)
-            .Select(live => new AddToListAccountChoice(live.Session, live.Status, AccountCatalogBuilder.BuildPlan(live.Status)))
-            .ToArray();
-        ApplyAccountChoices(choices);
-    }
-
-    private IReadOnlyList<AddToListAccountChoice> accountChoices = [];
-    private IReadOnlyList<AddToListAccountChoice> connectedAccountSources = [];
-
-    private void ApplyAccountChoices(IReadOnlyList<AddToListAccountChoice> choices)
-    {
-        accountChoices = choices;
-        var session = IsSourceFromAccount ? selectedAccountSource?.Connector?.Session : null;
-        var visibleChoices = choices.AsEnumerable();
-        if (session is not null)
-        {
-            visibleChoices = visibleChoices.Concat(connectedAccountSources)
-                .Where(choice => ReferenceEquals(choice.Session, session))
-                .DistinctBy(choice => choice.Plan.FolderId, StringComparer.Ordinal);
-        }
-
-        var previousFolderId = SelectedAccount?.Plan.FolderId;
-        AccountChoices.Clear();
-        foreach (var choice in visibleChoices.OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase))
-        {
-            AccountChoices.Add(choice);
-        }
-
-        SelectedAccount = AccountChoices.FirstOrDefault(choice => choice.Plan.FolderId == previousFolderId)
-                          ?? AccountChoices.FirstOrDefault(choice => choice.Status.IsConnected)
-                          ?? AccountChoices.FirstOrDefault();
-        OnPropertyChanged(nameof(HasConnectedAccounts));
-        OnPropertyChanged(nameof(ShowAccountEmptyState));
-        OnPropertyChanged(nameof(ShowAccountPicker));
-        OnPropertyChanged(nameof(SelectedAccountNeedsSignIn));
-        UpdateAccountSignOutVisibility();
-        RecomputeValidation();
-    }
-
-    private static IImage? ReadIcon(Func<object> read)
-    {
-        try
-        {
-            return read() as IImage;
-        }
-        catch (PluginIconResolutionException)
-        {
-            return null;
-        }
-    }
-
-    private bool isAccountNetworkOnline = true;
-
-    public void SetAccountNetworkOnline(bool isOnline)
-    {
-        isAccountNetworkOnline = isOnline;
-        foreach (var connector in AvailableAccountConnectors)
-        {
-            connector.IsNetworkOnline = isOnline;
-        }
-    }
-
     public Func<Task<bool>>? PrepareCatalogSignInAsync { get; set; }
-
-    /// <summary>Refreshes the inline account connectors (all discovered sessions).</summary>
-    public async Task RefreshAvailableConnectorsAsync(CancellationToken cancellationToken = default)
-    {
-        foreach (var connector in AvailableAccountConnectors)
-        {
-            connector.StatusChanged -= OnConnectorStatusChanged;
-        }
-
-        AvailableAccountConnectors.Clear();
-        foreach (var session in accountSessions)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var item = new AccountConnectorItemViewModel(session)
-            {
-                IsNetworkOnline = isAccountNetworkOnline,
-                PrepareCatalogSignInAsync = PrepareCatalogSignInAsync
-            };
-            item.StatusChanged += OnConnectorStatusChanged;
-            AvailableAccountConnectors.Add(item);
-            await item.RefreshAsync(cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-        }
-
-        OnPropertyChanged(nameof(AvailableAccountConnectors));
-        var previousSession = selectedAccountSource?.Connector?.Session;
-        InternetSources = ProtocolSources.Concat(AvailableAccountConnectors
-            .OrderBy(connector => connector.ProviderName, StringComparer.CurrentCultureIgnoreCase)
-            .Select(connector => new AddToListInternetSource(connector.ProviderName, Connector: connector,
-                SourceIcon: ReadIcon(() => connector.Session.Icon))))
-            .ToArray();
-        selectedAccountSource = InternetSources.FirstOrDefault(source =>
-            source.Connector is { } connector && ReferenceEquals(connector.Session, previousSession));
-        OnPropertyChanged(nameof(InternetSources));
-        OnPropertyChanged(nameof(InternetSourceGroups));
-        OnPropertyChanged(nameof(HasInternetSources));
-        OnPropertyChanged(nameof(SelectedInternetSource));
-        OnPropertyChanged(nameof(VisibleAccountConnectors));
-    }
-
-    /// <summary>A connector signed in, synced or signed out, so the picker follows its new state.</summary>
-    private void OnConnectorStatusChanged(object? sender, EventArgs e) => ApplyAccountSnapshots();
-
-    private void UpdateAccountSignOutVisibility()
-    {
-        foreach (var connector in AvailableAccountConnectors.Where(item => item.ProviderId == "magix"))
-        {
-            var accountId = connector.Status?.AccountId;
-            var linked = catalogAccountFolders?.FirstOrDefault(folder => folder.ProviderId == "magix" &&
-                folder.FolderId == TargetParentId && folder.IsConnected && folder.HasFolderConnection &&
-                string.Equals(folder.AccountKey, accountId, StringComparison.OrdinalIgnoreCase));
-            connector.AllowSignOut = connector.ManagesRemoteCredentials && connector.Status?.IsConnected == true ||
-                accountId is { Length: > 0 } &&
-                    string.Equals(connector.AccountConnectedHere, accountId, StringComparison.OrdinalIgnoreCase);
-            connector.DisconnectFolder = linked is null ? null : () =>
-            {
-                DisconnectAccountFolder?.Invoke(linked.FolderId);
-                catalogAccountFolders = catalogAccountFolders?
-                    .Select(folder => folder.FolderId == linked.FolderId
-                        ? folder with { IsConnected = false, HasFolderConnection = false }
-                        : folder).ToArray();
-            };
-        }
-    }
 
     public ObservableCollection<DroppedSource> DroppedRoots { get; } = [];
 
@@ -839,14 +542,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
                     : source.MediaName!;
                 break;
             case AddToListSourceMode.Internet:
-                SourceMode = AddToListSourceMode.Internet;
-                if (FillInternetFromUrl(source.Value) is not null &&
-                    ToWebDavAddress(source.Value) is { } webDavAddress)
-                {
-                    // SkyCD reaches HTTP servers through WebDAV, the only HTTP transport it supports.
-                    FillInternetFromUrl(webDavAddress);
-                }
-
+                SelectLiveInternetSourceForDrop(source.Value);
                 break;
             default:
                 SourceMode = AddToListSourceMode.Folder;
@@ -856,16 +552,23 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static string? ToWebDavAddress(string address)
+    private bool SelectLiveInternetSourceForDrop(string address)
     {
-        if (address.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
         {
-            return "webdavs://" + address[8..];
+            return false;
         }
 
-        return address.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            ? "webdav://" + address[7..]
-            : null;
+        var folderType = DropSourceResolver.InternetFolderType(uri);
+        if (InternetSources.FirstOrDefault(source =>
+                string.Equals(source.FolderType, folderType, StringComparison.OrdinalIgnoreCase)) is not { } choice)
+        {
+            return false;
+        }
+
+        SelectedInternetSource = choice;
+        MediaName = uri.Host;
+        return true;
     }
 
     private MediaDriveInfo? FindDrive(string path)
@@ -890,16 +593,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
         isDisposed = true;
         ReleaseCaptureSetup();
+        ReleaseLiveInternetSetup();
         driveProvider.DrivesChanged -= OnDrivesChanged;
-        InternetCredentials.ConfirmCommand.CanExecuteChanged -= OnInternetCredentialsChanged;
-        InternetCredentials.PropertyChanged -= OnInternetCredentialPropertyChanged;
-        CheckInternetConnectionCommand.Cancel();
-        foreach (var connector in AvailableAccountConnectors)
-        {
-            connector.StatusChanged -= OnConnectorStatusChanged;
-            connector.ConnectCommand.Cancel();
-        }
-
         localizationSubscription.Dispose();
     }
 
@@ -935,7 +630,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
 
         RefreshValidationMessages(FindValidationFailures());
-        if (CanConfirm && (!IsSourceCapture || await PrepareCaptureSetupAsync()) && !isDisposed)
+        if (CanConfirm && (!IsSourceCapture || await PrepareCaptureSetupAsync()) &&
+            (!IsSourceInternet || await AcceptLiveInternetSetupAsync()) && !isDisposed)
         {
             DialogAccepted = true;
         }
@@ -946,8 +642,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         SourceMode = page switch
         {
             nameof(AddToListSourceMode.Folder) => AddToListSourceMode.Folder,
-            nameof(AddToListSourceMode.Internet) when HasInternetSources || IsLoadingAccounts =>
-                selectedAccountSource is null ? AddToListSourceMode.Internet : AddToListSourceMode.FromAccount,
+            nameof(AddToListSourceMode.Internet) when HasInternetSources => AddToListSourceMode.Internet,
             nameof(AddToListSourceMode.TitleOnly) => AddToListSourceMode.TitleOnly,
             nameof(AddToListSourceMode.CaptureSource) when HasCaptureProviders => AddToListSourceMode.CaptureSource,
             _ => CanUseMedia ? AddToListSourceMode.Media : AddToListSourceMode.Folder,
@@ -956,10 +651,10 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public void RestoreCaptureSource(string? providerId, string? kindId)
     {
-        if (CaptureProviders.FirstOrDefault(provider => provider.ProviderId == providerId) is { } provider)
+        if (CaptureSourceOptions.FirstOrDefault(option => option.ProviderId == providerId &&
+                option.FolderType == kindId) is { } choice)
         {
-            SelectedCaptureProvider = provider;
-            SelectedCaptureKind = CaptureKinds.FirstOrDefault(kind => kind.Id == kindId) ?? SelectedCaptureKind;
+            SelectedCaptureOption = choice;
         }
     }
 
@@ -981,20 +676,10 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (mode == AddToListSourceMode.Internet && ProtocolSources.Count == 0)
+        if (mode != AddToListSourceMode.Internet || HasInternetSources)
         {
-            if (InternetSources.FirstOrDefault() is { } first)
-            {
-                SelectedInternetSource = selectedAccountSource ?? first;
-                SourceMode = AddToListSourceMode.FromAccount;
-            }
-
-            return;
+            SourceMode = mode;
         }
-
-        SourceMode = mode == AddToListSourceMode.Internet && selectedAccountSource is not null
-            ? AddToListSourceMode.FromAccount
-            : mode;
     }
 
     [RelayCommand]
@@ -1007,62 +692,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnSelectedAccountChanged(AddToListAccountChoice? value)
-    {
-        OnPropertyChanged(nameof(ShowAccountNoProducts));
-        OnPropertyChanged(nameof(SelectedAccountNeedsSignIn));
-        RecomputeValidation();
-    }
-
-    partial void OnSelectedCaptureProviderChanged(ISourceFactoryPluginCapability? value)
-    {
-        ReleaseCaptureSetup();
-        acceptedCaptureSettings = null;
-        OnPropertyChanged(nameof(HasCaptureSetup));
-        OnPropertyChanged(nameof(ShowLegacyCaptureFields));
-        CaptureKinds.Clear();
-        CaptureDevices.Clear();
-        CaptureMessage = null;
-        if (value is not null)
-        {
-            foreach (var kind in value.GetSourceKinds())
-            {
-                CaptureKinds.Add(kind);
-            }
-        }
-
-        SelectedCaptureKind = CaptureKinds.FirstOrDefault();
-        NotifyCaptureStateChanged();
-        _ = LoadCaptureSetupAsync();
-    }
-
-    partial void OnSelectedCaptureKindChanged(SourceKind? value)
-    {
-        SetValidationMessage(ValidationTarget.CaptureLocation, null);
-        CaptureDevices.Clear();
-        CaptureLocation = string.Empty;
-        CaptureMessage = null;
-        if (!HasCaptureSetup && value is { UseDevicePicker: true } && SelectedCaptureProvider is { } provider)
-        {
-            foreach (var device in provider.GetDevices(value.Id))
-            {
-                CaptureDevices.Add(device);
-            }
-
-            if (CaptureDevices.Count == 0)
-            {
-                CaptureMessage = LocalizationService.Current.Get(UiKeys.CaptureNoDevices);
-            }
-        }
-
-        SelectedCaptureDevice = CaptureDevices.FirstOrDefault();
-        NotifyCaptureStateChanged();
-    }
-
-    partial void OnSelectedCaptureDeviceChanged(SourceDevice? value) => RecomputeValidation();
-
-    partial void OnCaptureLocationChanged(string value) => RecomputeValidation();
-
     partial void OnCaptureDestinationChanged(string value) => RecomputeValidation();
 
     public void SelectCaptureDestination(string path, string folderName)
@@ -1074,131 +703,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void NotifyCaptureStateChanged()
-    {
-        OnPropertyChanged(nameof(ShowCaptureDevicePicker));
-        OnPropertyChanged(nameof(ShowCaptureFilePicker));
-        OnPropertyChanged(nameof(ShowCaptureLocationField));
-        OnPropertyChanged(nameof(CaptureLocationLabel));
-        OnPropertyChanged(nameof(CaptureUrlExamples));
-        OnPropertyChanged(nameof(HasCaptureUrlExamples));
-        OnPropertyChanged(nameof(CaptureUrlDirectoryAttribution));
-        RecomputeValidation();
-    }
-
-    /// <summary>The chosen location for the current kind: a device id, a file path or a stream URL.</summary>
-    public string ResolveCaptureLocation() => HasCaptureSetup ? SelectedCaptureProvider!.ProviderId : SelectedCaptureKind switch
-    {
-        { UseDevicePicker: true } => SelectedCaptureDevice?.Id ?? string.Empty,
-        _ => CaptureLocation.Trim()
-    };
-
-    public SourceDraft CreateCaptureDraft() => new(
-        SelectedCaptureKind?.Id ?? string.Empty,
-        ResolveCaptureLocation(),
-        CaptureDestination.Trim(),
-        CatalogFolder: CaptureLabel.Trim(),
-        CaptureLabel.Trim())
-    {
-        Settings = acceptedCaptureSettings ?? new Dictionary<string, string?>()
-    };
-
-    /// <summary>Captures one frame through the plugin so its detector overlay can be inspected inline.</summary>
-    public async Task<SourcePreviewResult?> CapturePreviewAsync(CancellationToken cancellationToken = default)
-    {
-        if (HasCaptureSetup) return null;
-        if (SelectedCaptureProvider is not { } provider || SelectedCaptureKind is not { } kind)
-        {
-            CaptureMessage = LocalizationService.Current.Get(UiKeys.CaptureUnavailable);
-            return null;
-        }
-
-        IsCapturePreviewRunning = true;
-        CaptureMessage = null;
-        try
-        {
-            var result = await provider.CapturePreviewAsync(
-                new SourceConfiguration(
-                    string.Empty,
-                    kind.Id,
-                    ResolveCaptureLocation(),
-                    CaptureDestination.Trim(),
-                    CatalogFolder: string.Empty,
-                    CaptureLabel),
-                cancellationToken);
-            if (!result.Succeeded)
-            {
-                CaptureMessage = result.Message ?? LocalizationService.Current.Get(UiKeys.CaptureUnavailable);
-            }
-
-            return result;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            CaptureMessage = exception.Message;
-            return null;
-        }
-        finally
-        {
-            IsCapturePreviewRunning = false;
-        }
-    }
-
-    public async Task StreamCapturePreviewAsync(Func<SourcePreviewResult, Task> publish,
-        CancellationToken cancellationToken)
-    {
-        if (HasCaptureSetup) return;
-        if (SelectedCaptureProvider is not ILiveCapturePreview preview)
-        {
-            if (await CapturePreviewAsync(cancellationToken) is { } result)
-            {
-                await publish(result);
-            }
-
-            return;
-        }
-
-        var draft = CreateCaptureDraft();
-        if (string.IsNullOrWhiteSpace(draft.Location))
-        {
-            CaptureMessage = LocalizationService.Current.Get(TextKeys.CaptureSourceLocationRequired);
-            return;
-        }
-
-        IsCapturePreviewRunning = true;
-        CaptureMessage = null;
-        try
-        {
-            await preview.StreamPreviewAsync(
-                new SourceConfiguration(string.Empty, draft.KindId, draft.Location, draft.DestinationFolder,
-                    draft.CatalogFolder, draft.Label), publish, cancellationToken);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            CaptureMessage = exception.Message;
-        }
-        finally
-        {
-            IsCapturePreviewRunning = false;
-        }
-    }
-
-    /// <summary>Persists the configured source through the selected plugin, which owns its capture loop.</summary>
-    public async Task<SourceConfiguration> AddCaptureSourceAsync(CancellationToken cancellationToken = default)
-    {
-        if (GetCaptureValidationFailures().FirstOrDefault().Message is { } message)
-        {
-            throw new InvalidOperationException(message);
-        }
-
-        if (!await PrepareCaptureSetupAsync(cancellationToken))
-            throw new OperationCanceledException(cancellationToken);
-        var draft = CreateCaptureDraft();
-        return SelectedCaptureProvider is ICaptureCatalogPlacement placement
-            ? await placement.AddSourceAsync(draft, TargetParentId, cancellationToken)
-            : await SelectedCaptureProvider!.AddSourceAsync(draft, cancellationToken);
-    }
-
     partial void OnSourceModeChanged(AddToListSourceMode value)
     {
         if (value == AddToListSourceMode.CaptureSource)
@@ -1206,38 +710,28 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         else
         {
             ReleaseCaptureSetup();
+            captureSetupOmitted = false;
             acceptedCaptureSettings = null;
         }
-        ClearValidationMessages();
-        CheckInternetConnectionCommand.NotifyCanExecuteChanged();
-
-        if (value == AddToListSourceMode.FromAccount && CanTargetSelectedFolder)
+        if (value == AddToListSourceMode.Internet)
         {
-            // The account folder always lands under the chosen destination.
-            TargetPlacement = AddToListTargetPlacement.SelectedFolder;
+            selectedLiveInternetSource ??= InternetSources.FirstOrDefault();
         }
+        RefreshLiveInternetSetup();
+        ClearValidationMessages();
 
         RecomputeValidation();
         OnPropertyChanged(nameof(IsSourceMedia));
         OnPropertyChanged(nameof(IsSourceFolder));
         OnPropertyChanged(nameof(IsSourceInternet));
-        OnPropertyChanged(nameof(IsInternetSourceSection));
         OnPropertyChanged(nameof(SelectedInternetSource));
         OnPropertyChanged(nameof(IsSourceTitleOnly));
-        OnPropertyChanged(nameof(IsSourceFromAccount));
         OnPropertyChanged(nameof(IsSourceCapture));
         OnPropertyChanged(nameof(IsCaptureProviderPickerVisible));
-        OnPropertyChanged(nameof(ShowCaptureDevicePicker));
-        OnPropertyChanged(nameof(ShowCaptureFilePicker));
-        OnPropertyChanged(nameof(ShowCaptureLocationField));
         OnPropertyChanged(nameof(IsNameEntryVisible));
         OnPropertyChanged(nameof(IsDestinationSectionVisible));
-        OnPropertyChanged(nameof(ShowAccountEmptyState));
-        OnPropertyChanged(nameof(ShowAccountPicker));
         OnPropertyChanged(nameof(IsLocationPickerVisible));
         OnPropertyChanged(nameof(IsScannedPathNoteVisible));
-        OnPropertyChanged(nameof(CaptureUrlExamples));
-        OnPropertyChanged(nameof(HasCaptureUrlExamples));
     }
 
     partial void OnSelectedDriveChanged(MediaDriveInfo? value)
@@ -1254,6 +748,11 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     partial void OnTargetPlacementChanged(AddToListTargetPlacement value)
     {
+        if (IsSourceInternet)
+        {
+            RefreshLiveInternetSetup();
+        }
+
         SetValidationMessage(ValidationTarget.MediaName, null);
         RecomputeValidation();
         OnPropertyChanged(nameof(IsTargetSelectedFolder));
@@ -1275,14 +774,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         MediaName,
         Drive,
         FolderPath,
-        InternetAddress,
-        InternetPort,
-        InternetPath,
-        InternetCredentials,
-        Account,
-        CaptureType,
-        CaptureName,
-        CaptureLocation,
         CaptureDestination,
     }
 
@@ -1296,26 +787,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public string? FolderPathValidationMessage => MessageFor(ValidationTarget.FolderPath);
 
-    public string? InternetAddressValidationMessage => MessageFor(ValidationTarget.InternetAddress);
-
-    public string? InternetPortValidationMessage => MessageFor(ValidationTarget.InternetPort);
-
-    /// <summary>Inline error under the share and folder path.</summary>
-    public string? InternetPathValidationMessage => MessageFor(ValidationTarget.InternetPath);
-
-    /// <summary>Inline error under the credentials form.</summary>
-    public string? InternetCredentialsValidationMessage => MessageFor(ValidationTarget.InternetCredentials);
-
     /// <summary>Inline error under the account picker.</summary>
-    public string? AccountValidationMessage => MessageFor(ValidationTarget.Account);
-
-    /// <summary>Inline error under the capture source type picker.</summary>
-    public string? CaptureTypeValidationMessage => MessageFor(ValidationTarget.CaptureType);
-
-    public string? CaptureNameValidationMessage => MessageFor(ValidationTarget.CaptureName);
-
-    /// <summary>Inline error under the capture location input.</summary>
-    public string? CaptureLocationValidationMessage => MessageFor(ValidationTarget.CaptureLocation);
 
     /// <summary>Inline error under the capture destination input.</summary>
     public string? CaptureDestinationValidationMessage => MessageFor(ValidationTarget.CaptureDestination);
@@ -1378,7 +850,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
 
 
-        if (!IsSourceCapture && !IsMagixSource && TargetPlacement == AddToListTargetPlacement.NewMedia &&
+        if (IsSourceInternet && string.IsNullOrWhiteSpace(MediaName) ||
+            !IsSourceCapture && TargetPlacement == AddToListTargetPlacement.NewMedia &&
             string.IsNullOrWhiteSpace(MediaName))
         {
             yield return (ValidationTarget.MediaName,
@@ -1404,18 +877,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
                 yield return (ValidationTarget.FolderPath,
                     LocalizationService.Current.Get(TextKeys.FolderPathIsRequiredForFolderSource));
                 break;
-            case AddToListSourceMode.Internet:
-                foreach (var failure in GetInternetValidationFailures())
-                {
-                    yield return failure;
-                }
-                break;
-            case AddToListSourceMode.FromAccount when SelectedAccount is null && HasConnectedAccounts:
-                yield return (ValidationTarget.Account, LocalizationService.Current.Get(UiKeys.AccountSelectPrompt));
-                break;
-            case AddToListSourceMode.FromAccount when SelectedAccount is { Status.IsConnected: false }:
-                yield return (ValidationTarget.Account, LocalizationService.Current.Get(UiKeys.AccountNotSignedIn));
-                break;
             case AddToListSourceMode.CaptureSource:
                 foreach (var failure in GetCaptureValidationFailures())
                 {
@@ -1427,20 +888,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     private IEnumerable<(ValidationTarget Target, string Message)> GetCaptureValidationFailures()
     {
-        if (SelectedCaptureProvider is not ISourceFactorySetupCapability && string.IsNullOrWhiteSpace(CaptureLabel))
-        {
-            yield return (ValidationTarget.CaptureName, LocalizationService.Current.Get(UiKeys.CaptureNameRequired));
-        }
-
-        if (SelectedCaptureProvider is null)
-        {
-            yield return (ValidationTarget.CaptureType, LocalizationService.Current.Get(UiKeys.CaptureUnavailable));
-        }
-        else if (SelectedCaptureKind is null)
-        {
-            yield return (ValidationTarget.CaptureType, LocalizationService.Current.Get(TextKeys.CaptureSourceTypeRequired));
-        }
-
         var destination = CaptureDestination.Trim();
         if (string.IsNullOrWhiteSpace(destination))
         {
@@ -1453,22 +900,5 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
                 LocalizationService.Current.Get(TextKeys.CaptureDestinationNotAbsolute));
         }
 
-        if (HasCaptureSetup || SelectedCaptureKind is not { } kind)
-        {
-            yield break;
-        }
-
-        var location = ResolveCaptureLocation();
-        if (string.IsNullOrWhiteSpace(location))
-        {
-            yield return (ValidationTarget.CaptureLocation,
-                LocalizationService.Current.Get(TextKeys.CaptureSourceLocationRequired));
-        }
-        else if (!kind.UseDevicePicker && !kind.UseFilePicker &&
-            !Uri.TryCreate(location, UriKind.Absolute, out _))
-        {
-            yield return (ValidationTarget.CaptureLocation,
-                LocalizationService.Current.Get(TextKeys.CaptureSourceUrlInvalid));
-        }
     }
 }

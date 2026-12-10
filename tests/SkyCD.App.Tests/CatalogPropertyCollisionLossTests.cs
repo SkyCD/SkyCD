@@ -159,7 +159,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
                 repositories.For<PluginDocument>());
             var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-            var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
+            var entries = CatalogEntryProjection.ProjectAll(state.Repository!.GetAll());
             var splitWarnings = 0;
             var split = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
             {
@@ -231,7 +231,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
                 repositories.For<PluginDocument>());
             var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-            var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
+            var entries = CatalogEntryProjection.ProjectAll(state.Repository!.GetAll());
             var planner = new SplitPlanner(host);
             var request = new SplitRequest
             {

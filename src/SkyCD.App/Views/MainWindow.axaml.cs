@@ -11,9 +11,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
-using SkyCD.App.InternetSources;
 using SkyCD.App.Marketplace;
 using SkyCD.App.Connectivity;
 using SkyCD.App.Plugins;
@@ -46,7 +46,6 @@ public partial class MainWindow : Window
     private static readonly TimeSpan PluginConfigurationTimeout = TimeSpan.FromMinutes(5);
     private readonly RepositoryManager repositoryManager;
     private readonly AppOptionsDocumentRepository appOptionsRepository;
-    private readonly InternetSourceRefreshService internetSourceRefreshService;
     private readonly CatalogDocumentRepository catalogRepository;
     private readonly StatusVariantDocumentRepository statusVariantRepository;
     private readonly ScanExclusionRuleDocumentRepository scanExclusionRuleRepository;
@@ -93,7 +92,6 @@ public partial class MainWindow : Window
         IExternalPluginRemovalService externalPluginRemoval,
         OpenCatalogState openCatalogState,
         MimeTypeRegistry mimeTypeRegistry,
-        InternetSourceRefreshService internetSourceRefreshService,
         IMediaDriveProvider? mediaDriveProvider = null)
     {
         this.repositoryManager = repositoryManager;
@@ -103,7 +101,6 @@ public partial class MainWindow : Window
         this.externalPluginRemoval = externalPluginRemoval;
         this.openCatalogState = openCatalogState;
         this.mimeTypeRegistry = mimeTypeRegistry;
-        this.internetSourceRefreshService = internetSourceRefreshService;
         this.mediaDriveProvider = mediaDriveProvider ?? new SystemMediaDriveProvider();
         appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
         catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
@@ -148,14 +145,24 @@ public partial class MainWindow : Window
         };
     }
 
-    private void OnInternetSourceRefreshRequested(string id) =>
+    private void OnLiveSourceDestinationRequested(string id) =>
         _ = RunUiActionAsync(async () =>
         {
-            if (DataContext is MainWindowViewModel vm && await UnlockCatalogAsync(vm) &&
-                (!InternetSourceRefreshService.NeedsCatalogPassword(vm.GetInternetSource(id)) ||
-                    await EnsureActiveCatalogPasswordAsync()) && ReferenceEquals(DataContext, vm))
+            if (DataContext is not MainWindowViewModel vm || !await UnlockCatalogAsync(vm) ||
+                !ReferenceEquals(DataContext, vm))
             {
-                await internetSourceRefreshService.RefreshAsync(id);
+                return;
+            }
+
+            var generation = openCatalogState.Generation;
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = LocalizationService.Current.Get(UiKeys.LiveSourceDestination),
+                AllowMultiple = false
+            });
+            if (ReferenceEquals(DataContext, vm) && folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
+            {
+                await vm.ChangeLiveSourceDestinationAsync(id, path, generation, CancellationToken.None);
             }
         });
 
@@ -197,7 +204,7 @@ public partial class MainWindow : Window
         if (subscribedViewModel is not null)
         {
             subscribedViewModel.AddToListRequested -= OnAddToListRequested;
-            subscribedViewModel.InternetSourceRefreshRequested -= OnInternetSourceRefreshRequested;
+            subscribedViewModel.LiveSourceDestinationRequested -= OnLiveSourceDestinationRequested;
             subscribedViewModel.NewCatalogRequested -= OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested -= OnOpenCatalogRequested;
             subscribedViewModel.SaveCatalogAsRequested -= OnSaveCatalogAsRequested;
@@ -228,10 +235,9 @@ public partial class MainWindow : Window
         if (subscribedViewModel is not null)
         {
             subscribedViewModel.AddToListRequested += OnAddToListRequested;
-            subscribedViewModel.InternetSourceRefreshRequested += OnInternetSourceRefreshRequested;
+            subscribedViewModel.LiveSourceDestinationRequested += OnLiveSourceDestinationRequested;
             var catalog = subscribedViewModel;
             catalog.UnlockCatalogPropertiesAsync = () => UnlockCatalogAsync(catalog);
-            subscribedViewModel.SetInternetSourceNetworkOnline(NetworkAvailability.Current.IsOnline);
             subscribedViewModel.NewCatalogRequested += OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested += OnOpenCatalogRequested;
             subscribedViewModel.SaveCatalogAsRequested += OnSaveCatalogAsRequested;
@@ -457,7 +463,6 @@ public partial class MainWindow : Window
     private void RefreshNetworkStatusIndicator()
     {
         MainStatusBar.IsNetworkOnline = NetworkAvailability.Current.IsOnline;
-        subscribedViewModel?.SetInternetSourceNetworkOnline(MainStatusBar.IsNetworkOnline);
         MainStatusBar.NetworkStatusDescription = LocalizationService.Current.Get(
             MainStatusBar.IsNetworkOnline ? TextKeys.NetworkOnline : TextKeys.NetworkOffline);
     }

@@ -510,7 +510,7 @@ public sealed class SaveDataLossTests
         var folder = new CatalogDocument { Id = "folder", Name = "Folder A", Type = CatalogDocumentType.Folder };
         var file = new CatalogDocument { Id = "file", ParentId = folder.Id, Name = "test.txt", Size = 24 };
         var all = new Dictionary<string, CatalogDocument> { [folder.Id] = folder, [file.Id] = file };
-        var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, [file], [CatalogApiAdapter.Project(file, all)]);
+        var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, [file], [CatalogEntryProjection.Project(file, all)]);
         var manager = new FileFormatManager(CreateProviders());
         var fileName = "part-2" + extension;
         using var buffer = new MemoryStream();

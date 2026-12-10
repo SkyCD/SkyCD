@@ -3,7 +3,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -75,10 +74,9 @@ public sealed class OptionsListPersistenceTests
         var repositories = new RepositoryManager(database);
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         var state = new OpenCatalogState();
-        state.Attach(catalog);
         var plugin = new LoansPlugin(TestHostDialogService.Instance);
         plugin.InitializeCatalogRepository(state);
-        plugin.OnCatalogLifecycle(CatalogLifecycle.Opened, state.Path);
+        state.Attach(catalog);
     }
 
     private static (StatusVariantDocumentRepository Statuses, ScanExclusionRuleDocumentRepository Rules,

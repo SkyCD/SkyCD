@@ -27,7 +27,7 @@ internal static class CatalogImport
     internal static IReadOnlyList<CatalogDocument> ReplaceContents(RepositoryManager repositories,
         object? payload, string formatId, Action reportPropertyFallback, IProgress<int>? progress = null,
         CancellationToken cancellationToken = default,
-        Action<IReadOnlyList<CatalogDocument>>? beforeReplace = null)
+        Action<IReadOnlyList<CatalogDocument>>? beforeReplace = null, Action? afterCommit = null)
     {
         var statuses = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
             ? ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered()
@@ -39,47 +39,38 @@ internal static class CatalogImport
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         var locationRepository = (LocationDocumentRepository)repositories.For<LocationDocument>();
         var tagRepository = (TagDocumentRepository)repositories.For<TagDocument>();
-        DatabaseGate.InBatch(catalog.Collection.Database, () =>
+        var database = catalog.Collection.Database;
+        DatabaseGate.Run(database, () =>
         {
-            if (locations is not null)
+            try
             {
-                CatalogLocationDefinitionRestoreService.Replace(locationRepository, locations);
-            }
-
-            var existing = catalog.GetAll();
-            var total = Math.Max(1, existing.Count + entries.Count);
-            var processed = 0;
-            foreach (var entry in existing)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                using var document = catalog.Collection.GetDocument(entry.Id);
-                if (document is not null)
+                DatabaseGate.InBatch(database, () =>
                 {
-                    catalog.Collection.Delete(document);
-                }
+                    if (locations is not null)
+                    {
+                        CatalogLocationDefinitionRestoreService.Replace(locationRepository, locations);
+                    }
 
-                progress?.Report(++processed * 90 / total);
-            }
-            catalog.InvalidateSnapshot();
+                    CatalogRecordReplacement.WriteInBatch(catalog, entries, cancellationToken, progress);
+                    if (locations is null)
+                    {
+                        var locationService = new CatalogLocationService(catalog, locationRepository);
+                        foreach (var entry in entries)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            locationService.CanonicalizeImportedLocation(entry);
+                        }
+                    }
 
-            foreach (var entry in entries)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                catalog.Save(entry.Id, entry);
-                progress?.Report(++processed * 90 / total);
-            }
-
-            if (locations is null)
-            {
-                var locationService = new CatalogLocationService(catalog, locationRepository);
-                foreach (var entry in entries)
-                {
+                    CatalogTagDefinitionRestoreService.Replace(tagRepository, tags);
                     cancellationToken.ThrowIfCancellationRequested();
-                    locationService.CanonicalizeImportedLocation(entry);
-                }
+                });
+                afterCommit?.Invoke();
             }
-
-            CatalogTagDefinitionRestoreService.Replace(tagRepository, tags);
+            finally
+            {
+                catalog.InvalidateSnapshot();
+            }
         });
         return entries;
     }

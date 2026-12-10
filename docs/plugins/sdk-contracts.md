@@ -14,8 +14,7 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogService`, `IPluginStorageApi` / `IPluginStorageConsumer`,
-  `IPluginDataStorage`, `IOAuthService`);
+  (`ICatalogService`, `IHostCommandApi`, `IHostDialogService`, `IPluginDatabaseService`, `IOAuthService`);
   plugin translations use `ILocalizationPluginCapability`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
@@ -186,27 +185,15 @@ provider is lost. The saved enabled state of the replaced plugin is carried over
 that have no explicit choice, and the replaced plugin is hidden from Options while a replacement
 stays installed. Removing the replacement makes the old plugin visible and available again.
 
-## Plugin storage scopes (SDK 3.0, #2442)
+## Plugin document storage
 
-The host gives plugins database-neutral document storage through two sibling contracts. Both share
-`IPluginCollection` and `PluginDocumentRecord` and namespace persistent collections by the plugin id, so a plugin
-reuses its own data across releases and never collides with another plugin.
+Inject `IPluginDatabaseService` for application-wide records such as trusted remote host keys or ACP agent settings.
+The desktop and CLI hosts namespace collections by plugin ID. The collections survive restarts and are available
+without an open catalog. Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates
+an independent collection that is deleted when its handle is disposed.
 
-- **Catalog scope** — `IPluginStorageApi` received through `IPluginStorageConsumer.InitializeStorage`.
-  Collections live in the currently open catalog database. The API throws when no catalog is open, and the data
-  travels with the catalog file, so it belongs with backup/export semantics and is removed when the catalog is.
-  Use it for records that describe entries of a specific catalog (loans, per-catalog notes).
-- **Application scope** — accept `IPluginDataStorage` in a public capability constructor.
-  The desktop and CLI hosts supply it during discovery, using the plugin ID from assembly metadata
-  and the host's persistent application database. The capability can open collections during construction.
-  They survive restarts and are available with or without an open catalog. Use them for installation-wide
-  data such as trusted remote host keys or ACP agent settings.
-  Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates an independent
-  collection in the application database, and disposing the handle deletes it.
-
-When migrating from `IPluginAppStorageConsumer.InitializeAppStorage`, keep the plugin ID, collection names
-and document format. The same collections are opened in place. FTP and AI Description still import their
-older JSON settings when needed. A capability can also use the catalog consumer hook for catalog-specific data.
+Use `ICatalogService` and live-source folder registration for records that belong to a catalog. Live writes use
+the token issued by the host for the source folder.
 
 ## Embedded Options configuration (SDK 2.0 migration, #828)
 
@@ -335,7 +322,7 @@ verifies the ICO and its sizes.
 ## Runtime Discovery
 - Runtime scans assemblies for concrete capability classes with exactly one public constructor.
   It can be parameterless or accept services by their SDK contract types. Supported services include
-  `IHostDialogService`, `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, `IOAuthService`, and `IPluginDataStorage`.
+  `IHostDialogService`, `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, `IOAuthService`, and `IPluginDatabaseService`.
   Keep helper constructors non-public. In headless hosts, the dialog service declines to open windows
   and returns Cancel for confirmation requests.
 - For custom modal content, use the close callback passed to the `createContent` argument of `ShowAsync`.

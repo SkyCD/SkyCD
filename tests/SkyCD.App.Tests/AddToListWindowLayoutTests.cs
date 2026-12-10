@@ -71,13 +71,12 @@ public class AddToListWindowLayoutTests
     }
 
     [Fact]
-    public void AccountConnectorRow_LeavesTheSharedDestinationDividerAsTheOnlyBottomLine()
+    public void InternetSourceFormLeavesTheSharedDestinationDividerAsTheOnlyBottomLine()
     {
-        var connectors = Assert.Single(GetContentColumn().Descendants(Avalonia + "ItemsControl"),
-            control => (string?)control.Attribute("ItemsSource") == "{Binding VisibleAccountConnectors}");
-        var row = Assert.Single(connectors.Descendants(Avalonia + "Border"));
+        var source = Assert.Single(GetContentColumn().Descendants(Avalonia + "StackPanel"),
+            panel => (string?)panel.Attribute("IsVisible") == "{Binding IsSourceInternet}");
 
-        Assert.Null(row.Attribute("BorderThickness"));
+        Assert.DoesNotContain(source.Descendants(), element => element.Name == Avalonia + "Border");
     }
 
     [Fact]
@@ -120,7 +119,7 @@ public class AddToListWindowLayoutTests
                  {
                      "{Binding IsSourceMedia}",
                      "{Binding IsSourceFolder}",
-                     "{Binding IsInternetSourceSection}"
+                     "{Binding IsSourceInternet}"
                  })
         {
             Assert.Contains(details.Elements(),
@@ -146,19 +145,11 @@ public class AddToListWindowLayoutTests
         Assert.DoesNotContain(root.Descendants(Avalonia + "TextBlock"),
             textBlock => (string?)textBlock.Attribute(Xaml2006 + "Name") == "ValidationMessageText");
 
-        var connectionForm = XDocument.Parse(ReadRepoFile(
-            "src", "SkyCD.Presentation", "Views", "RemoteConnectionForm.axaml")).Root!;
-
         XNamespace inputs = "using:SkyCD.UI.Controls.Inputs";
         var labeledFields = new (XElement Host, string Binding)[]
         {
             (nameBlock, "MediaNameValidationMessage"),
             (sourceRegion, "FolderPathValidationMessage"),
-            (connectionForm, "InternetAddressValidationMessage"),
-            (connectionForm, "InternetPortValidationMessage"),
-            (connectionForm, "InternetPathValidationMessage"),
-            (sourceRegion, "CaptureNameValidationMessage"),
-            (sourceRegion, "CaptureLocationValidationMessage"),
             (sourceRegion, "CaptureDestinationValidationMessage"),
         };
 
@@ -171,9 +162,6 @@ public class AddToListWindowLayoutTests
         var otherFields = new (XElement Host, string Binding)[]
         {
             (sourceRegion, "DriveValidationMessage"),
-            (connectionForm, "InternetCredentialsValidationMessage"),
-            (sourceRegion, "AccountValidationMessage"),
-            (sourceRegion, "CaptureTypeValidationMessage"),
         };
 
         foreach (var (host, binding) in otherFields)

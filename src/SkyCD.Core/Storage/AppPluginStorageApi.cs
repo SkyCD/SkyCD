@@ -1,6 +1,7 @@
 using System;
 using SkyCD.SDK.Capabilities.Storage;
 using CblDatabase = Couchbase.Lite.Database;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Core.Storage;
 
@@ -9,7 +10,7 @@ namespace SkyCD.Core.Storage;
 /// live in the host's persistent working database, so the data survives SkyCD restarts and stays available
 /// when no catalog is open. Namespacing and document semantics match the catalog-scoped storage exactly.
 /// </summary>
-public sealed class AppPluginStorageApi(CblDatabase database, string pluginId) : IPluginDataStorage
+public sealed class AppPluginStorageApi(CblDatabase database, string pluginId) : IPluginDatabaseService
 {
     /// <inheritdoc />
     public IPluginTemporaryCollection CreateTemporaryCollection(string name)

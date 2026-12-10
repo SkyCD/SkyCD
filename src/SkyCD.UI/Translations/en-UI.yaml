@@ -723,4 +723,5 @@ toolbar:
     buttons: "Toolbar buttons"
 menu:
   catalog:
+    source_destination: "Change source destination…"
     generate: "Generate"

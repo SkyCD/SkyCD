@@ -20,9 +20,10 @@ internal sealed class EncryptedPropertyService : IEncryptedPropertyService
 
     internal static EncryptedPropertyService Instance { get; } = new();
 
-    internal Operation Begin(string? password, IReadOnlySet<string> secretNames, string? previousPassword = null)
+    internal Operation Begin(string? password, IReadOnlySet<string> secretNames, string? previousPassword = null,
+        bool allowRead = true)
     {
-        var scope = new Operation(this, current.Value, password, secretNames, previousPassword);
+        var scope = new Operation(this, current.Value, password, secretNames, previousPassword, allowRead);
         current.Value = scope;
         return scope;
     }
@@ -142,19 +143,20 @@ internal sealed class EncryptedPropertyService : IEncryptedPropertyService
         private byte[]? readKey;
 
         internal Operation(EncryptedPropertyService owner, Operation? previous, string? password,
-            IReadOnlySet<string> secretNames, string? previousPassword)
+            IReadOnlySet<string> secretNames, string? previousPassword, bool allowRead)
         {
             this.owner = owner;
             this.previous = previous;
             Password = password;
             PreviousPassword = previousPassword;
             SecretNames = secretNames;
+            ReadPassword = allowRead ? previousPassword ?? password : null;
             writeKey = new Lazy<byte[]>(() => DeriveKey(Password!, WriteSalt));
         }
 
         internal string? Password { get; }
         internal string? PreviousPassword { get; }
-        internal string? ReadPassword => PreviousPassword ?? Password;
+        internal string? ReadPassword { get; }
         internal IReadOnlySet<string> SecretNames { get; }
         internal byte[] WriteSalt => writeSalt.Value;
         internal byte[] WriteKey => writeKey.Value;

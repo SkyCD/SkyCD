@@ -9,7 +9,6 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
-using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.Ui;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -41,20 +40,22 @@ public sealed class DiscoveredPluginFactory
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
         new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id.Id)),
-        new(typeof(IPluginDataStorage), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
+        new(typeof(IPluginDatabaseService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
         new(typeof(ITranslationProvider), (factory, plugin) =>
             BindPluginService(factory.ResolveTranslations,
                 TranslationNamespace.FromAssemblyName(plugin.AssemblyName, plugin.Id))),
         new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
-        new(typeof(ISourceRecordImporter), (factory, _) => factory.resolveSourceRecordImporter)
+        new(typeof(ICatalogService), (factory, plugin) =>
+            BindPluginService(factory.resolveCatalogService, plugin.Id)),
+        new(typeof(IFileFormatService), (factory, _) => factory.resolveFileFormatService)
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
-        GetCapabilityConstructor(capabilityType, parameterType => ConstructorServices.Any(service =>
-            service.Contract.FullName == parameterType.FullName &&
-            service.Contract.Assembly.GetName().Name == parameterType.Assembly.GetName().Name)) is not null;
+        GetCapabilityConstructor(capabilityType, parameter => ConstructorServices.Any(service =>
+            service.Contract.FullName == parameter.ParameterType.FullName &&
+            service.Contract.Assembly.GetName().Name == parameter.ParameterType.Assembly.GetName().Name)) is not null;
 
-    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<Type, bool> supportsService)
+    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<ParameterInfo, bool> supportsService)
     {
         var constructors = capabilityType.GetConstructors();
         // Gatherers may also expose constructors that accept parser options or test fixtures.
@@ -67,7 +68,7 @@ public sealed class DiscoveredPluginFactory
         return constructors is [var constructor] && Supported(constructor) ? constructor : null;
 
         bool Supported(ConstructorInfo constructor) =>
-            constructor.GetParameters().All(parameter => supportsService(parameter.ParameterType));
+            constructor.GetParameters().All(supportsService);
     }
 
     private sealed record PluginIdentity(string Id, string? AssemblyName);
@@ -92,11 +93,12 @@ public sealed class DiscoveredPluginFactory
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IOAuthService>? resolveOAuthService;
-    private readonly Func<string, IPluginDataStorage>? resolveDataStorage;
+    private readonly Func<string, IPluginDatabaseService>? resolveDataStorage;
     private readonly PluginTranslationResolver? resolveTranslations;
-    private readonly Func<ISourceRecordImporter>? resolveSourceRecordImporter;
+    private readonly Func<string, ICatalogService>? resolveCatalogService;
 
     private readonly ILoggerFactory loggerFactory;
+    private readonly Func<IFileFormatService>? resolveFileFormatService;
 
     private PluginLogger CreatePluginLogger(string pluginId) =>
         new HostPluginLogger(loggerFactory.CreateLogger($"SkyCD.Plugins.{pluginId}"));
@@ -108,10 +110,11 @@ public sealed class DiscoveredPluginFactory
         INetworkAvailability? networkAvailability = null,
         Func<string, IOAuthService>? resolveOAuthService = null,
         Func<IHttpClient>? resolveHttpClient = null,
-        Func<string, IPluginDataStorage>? resolveDataStorage = null,
+        Func<string, IPluginDatabaseService>? resolveDataStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
         ILoggerFactory? loggerFactory = null,
-        Func<ISourceRecordImporter>? resolveSourceRecordImporter = null)
+        PluginCatalogServiceResolver? resolveCatalogService = null,
+        Func<IFileFormatService>? resolveFileFormatService = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
@@ -119,7 +122,8 @@ public sealed class DiscoveredPluginFactory
         this.resolveDataStorage = resolveDataStorage;
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
-        this.resolveSourceRecordImporter = resolveSourceRecordImporter;
+        this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
+        this.resolveFileFormatService = resolveFileFormatService;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
@@ -269,7 +273,7 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
-                    var constructor = GetCapabilityConstructor(type, services.ContainsKey);
+                    var constructor = GetCapabilityConstructor(type, parameter => services.ContainsKey(parameter.ParameterType));
                     return constructor?.Invoke(constructor.GetParameters()
                         .Select(parameter => services[parameter.ParameterType]()).ToArray()) as IPluginCapability;
                 }

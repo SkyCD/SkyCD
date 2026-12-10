@@ -31,12 +31,10 @@ using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Catalog.Locations;
 using SkyCD.SDK.Capabilities.Options;
-using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
-using SkyCD.Presentation.Sources;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Descriptions;
 using SkyCD.Presentation.MediaCache;
@@ -109,7 +107,8 @@ public partial class App : Avalonia.Application
                 mcpServerHost.UpdateConfiguration(options.IsMcpServerEnabled, options.McpPort, options.ExposedMcpTools);
                 backgroundServiceHost = appServiceProvider.Resolve<AppBackgroundServiceHost>();
                 var openCatalogState = appServiceProvider.Resolve<OpenCatalogState>();
-                openCatalogState.Changed += OnCatalogLifecycleChanged;
+                openCatalogState.Changed += OnOpenCatalogChanged;
+                openCatalogState.LiveSourceFoldersChanged += OnLiveSourceFoldersChanged;
                 var mainWindowViewModel = appServiceProvider.Resolve<MainWindowViewModel>();
                 mainWindowViewModel.AttachOpenCatalogState(openCatalogState);
                 var descriptionManager = ServiceProvider.Resolve<DescriptionExtensionManager>();
@@ -228,19 +227,27 @@ public partial class App : Avalonia.Application
         var options = appOptionsRepository.GetOrCreateAppOptions();
         var pluginPath = options.PluginPath;
         ServiceProvider.RegisterInstance<IHostDialogService>(dialogService);
+        MainWindowViewModel ResolveActiveCatalog() =>
+            (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
+            ?? appServiceProvider!.Resolve<MainWindowViewModel>();
+
+        var catalogState = appServiceProvider!.Resolve<OpenCatalogState>();
+        var exportHost = new CatalogSaveHostApi(repositoryManager, catalogState,
+            ServiceProvider.Resolve<PluginManager>, ServiceProvider.Resolve<FileFormatManager>);
+        var catalogHost = new CatalogServiceHost(catalogState,
+            ResolveActiveCatalog, (source, exception) => PluginFailure.Publish(source, "catalog", exception),
+            () => CatalogSaveHostApi.GetCatalogSecretPropertyNames(ServiceProvider.Resolve<PluginManager>()));
+        appServiceProvider.RegisterInstance(catalogHost);
+        ServiceProvider.RegisterInstance(catalogHost);
+        ServiceProvider.RegisterInstance<PluginCatalogServiceResolver>(catalogHost.ForPlugin);
+        ServiceProvider.RegisterInstance<IFileFormatService>(exportHost.FileFormats);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
         ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
-        var sourceHost = new SourceFactoryHostApi(() =>
-            (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
-            ?? appServiceProvider!.Resolve<MainWindowViewModel>());
-        ServiceProvider.RegisterInstance(sourceHost);
-        ServiceProvider.RegisterInstance<ISourceRecordImporter>(sourceHost);
-        pluginManager.PluginsChanged += (_, _) => RemoteCatalogProviderRegistry.SetEnabledProviders(
-            pluginManager.GetCapabilities<IRemoteCatalogConnectorProvider>(),
-            pluginManager.GetCapabilities<IRemoteConnectionUiCapability>());
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
         // Options can show a plugin as soon as it is enabled in the draft, before the runtime activates it.
         pluginManager.PluginsChanged += (_, _) => translations.Refresh(pluginManager.AvailablePlugins);
+        pluginManager.PluginsChanged += (_, _) => Dispatcher.UIThread.Post(async () =>
+            await SynchronizeLiveSourcesAsync(pluginManager));
         // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
         PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(
                 appServiceProvider!.Resolve<IPluginPackageInstaller>())
@@ -255,30 +262,35 @@ public partial class App : Avalonia.Application
         PluginRuntimeSynchronizer.ActivatePlugins(pluginManager);
     }
 
-    /// <summary>
-    /// Forwards catalog open/close transitions to plugins that keep runtime work tied to a catalog, such as
-    /// capture sources whose storage lives inside the open catalog.
-    /// </summary>
-    private void OnCatalogLifecycleChanged(object? sender, CatalogLifecycle lifecycle)
+    internal static async Task SynchronizeLiveSourcesAsync(PluginManager manager)
     {
-        var manager = pluginManager;
-        if (manager is null)
+        try
         {
-            return;
+            await ServiceProvider.Resolve<CatalogServiceHost>().SynchronizeAsync(GetLiveSources(manager));
         }
-
-        var path = (sender as OpenCatalogState)?.Path;
-        foreach (var capability in manager.Plugins.SelectMany(static plugin => plugin.Capabilities)
-                     .OfType<ICatalogLifecyclePluginCapability>())
+        catch (Exception exception)
         {
-            try
-            {
-                capability.OnCatalogLifecycle(lifecycle, path);
-            }
-            catch (Exception exception)
-            {
-                PluginFailure.Publish(capability.GetType(), "catalog", exception);
-            }
+            PluginFailure.Publish(typeof(CatalogServiceHost), "catalog", exception);
+        }
+    }
+
+    internal static IReadOnlyCollection<(string PluginId, ILiveSource Source)> GetLiveSources(PluginManager manager) =>
+        manager.Plugins.SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()
+            .Select(source => (plugin.Id, source))).ToArray();
+
+    private void OnLiveSourceFoldersChanged(object? sender, EventArgs args)
+    {
+        if (pluginManager is { } manager)
+        {
+            Dispatcher.UIThread.Post(async () => await SynchronizeLiveSourcesAsync(manager));
+        }
+    }
+
+    private void OnOpenCatalogChanged(object? sender, OpenCatalogChange change)
+    {
+        if (change == OpenCatalogChange.Closed)
+        {
+            OnLiveSourceFoldersChanged(sender, EventArgs.Empty);
         }
     }
 
@@ -287,10 +299,8 @@ public partial class App : Avalonia.Application
     // capability instances, so hosts must call this again after every plugin runtime sync.
     internal void InitializePluginConsumers(PluginManager pluginManager)
     {
-        var catalogApi = appServiceProvider!.Resolve<CatalogApiAdapter>();
-        var locationApi = appServiceProvider.Resolve<LocationApiAdapter>();
+        var locationApi = appServiceProvider!.Resolve<LocationApiAdapter>();
         var catalogProvider = (ICatalogRepositoryProvider)appServiceProvider.Resolve<OpenCatalogState>();
-        var storageFactory = appServiceProvider.Resolve<PluginStorageApiFactory>();
         var entryFactsApi = appServiceProvider.Resolve<DescriptionEntryFactsApi>();
         var mimeTypes = appServiceProvider.Resolve<MimeTypeRegistry>();
         var options = (AppOptionsDocumentRepository)appServiceProvider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
@@ -302,8 +312,6 @@ public partial class App : Avalonia.Application
             try { consumer.InitializeMimeTypeRegistry(mimeTypes); }
             catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "mime-types", exception); }
         }
-        var onlineMetadata = ServiceProvider.Resolve<OnlineMetadataExtensionManager>();
-        var captureHost = ServiceProvider.Resolve<SourceFactoryHostApi>();
         var catalogSaveHost = new CatalogSaveHostApi(
             appServiceProvider.Resolve<RepositoryManager>(),
             appServiceProvider.Resolve<OpenCatalogState>(),
@@ -312,12 +320,6 @@ public partial class App : Avalonia.Application
 
         foreach (var plugin in pluginManager.Plugins)
         {
-            foreach (var consumer in plugin.Capabilities.OfType<ICatalogApiConsumer>())
-            {
-                try { consumer.InitializeCatalogApi(catalogApi); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
-            }
-
             foreach (var consumer in plugin.Capabilities.OfType<ICatalogRepositoryConsumer>())
             {
                 try { consumer.InitializeCatalogRepository(catalogProvider); }
@@ -336,34 +338,16 @@ public partial class App : Avalonia.Application
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
             }
 
-            foreach (var consumer in plugin.Capabilities.OfType<IPluginStorageConsumer>())
-            {
-                try { consumer.InitializeStorage(storageFactory.ForPlugin(plugin.Id)); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
-            }
-
             foreach (var consumer in plugin.Capabilities.OfType<IOptionsNavigationConsumer>())
             {
                 try { consumer.InitializeOptionsNavigation(pageId => OpenPluginOptionsAsync(plugin.Id, pageId)); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "options", exception); }
             }
 
-            foreach (var consumer in plugin.Capabilities.OfType<ISourceFactoryHostConsumer>())
-            {
-                try { consumer.InitializeSourceFactoryHost(captureHost); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "capture", exception); }
-            }
-
             foreach (var consumer in plugin.Capabilities.OfType<IDescriptionEntryFactsConsumer>())
             {
                 try { consumer.InitializeDescriptionEntryFacts(entryFactsApi); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
-            }
-
-            foreach (var consumer in plugin.Capabilities.OfType<IOnlineMetadataConsumer>())
-            {
-                try { consumer.InitializeOnlineMetadata(onlineMetadata); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "media", exception); }
             }
         }
     }
@@ -421,8 +405,9 @@ public partial class App : Avalonia.Application
                 new InternetSourceRefreshService(
                     static () => ((Avalonia.Application.Current?.ApplicationLifetime as
                         IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow)?.ActiveInternetSourceCatalog,
-                    resolver.Resolve<PluginManager>(), resolver.Resolve<RepositoryManager>(),
-                    resolver.Resolve<ILogger<InternetSourceRefreshService>>()), Reuse.Singleton);
+                    resolver.Resolve<PluginManager>(),
+                    resolver.Resolve<ILogger<InternetSourceRefreshService>>(),
+                    resolver.Resolve<CatalogServiceHost>(IfUnresolved.ReturnDefault)), Reuse.Singleton);
             registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
                 new AppBackgroundServiceHost(
                     [resolver.Resolve<McpServerHost>(), resolver.Resolve<InternetSourceRefreshService>()],
@@ -451,11 +436,9 @@ public partial class App : Avalonia.Application
                 static resolver => resolver.Resolve<ExternalPluginRemovalService>(), Reuse.Singleton);
             registrator.Register<PluginMarketplaceService>(Reuse.Singleton);
             registrator.Register<OpenCatalogState>(Reuse.Singleton);
-            registrator.Register<CatalogApiAdapter>(Reuse.Singleton);
             registrator.Register<DescriptionEntryFactsApi>(Reuse.Singleton);
             registrator.Register<MimeTypeRegistry>(Reuse.Singleton);
             registrator.Register<LocationApiAdapter>(Reuse.Singleton);
-            registrator.Register<PluginStorageApiFactory>(Reuse.Singleton);
             registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);
             registrator.Register<MainWindowViewModel>(Reuse.Singleton);
             registrator.Register<MainWindow>(Reuse.Singleton);

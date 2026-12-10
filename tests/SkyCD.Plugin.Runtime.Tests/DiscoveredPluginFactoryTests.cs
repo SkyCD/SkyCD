@@ -9,6 +9,8 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Services;
@@ -228,7 +230,7 @@ public sealed class DiscoveredPluginFactoryTests
     [InlineData(typeof(DialogCapability), true)]
     [InlineData(typeof(IconCapability), true)]
     [InlineData(typeof(TranslationCapability), true)]
-    [InlineData(typeof(SourceRecordCapability), true)]
+    [InlineData(typeof(CatalogServiceCapability), true)]
     [InlineData(typeof(UnsupportedCapability), false)]
     [InlineData(typeof(MultipleSupportedConstructors), false)]
     [InlineData(typeof(MultiplePublicConstructors), false)]
@@ -249,47 +251,85 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Contains(assembly.Location, candidates);
 
         var plugin = new DiscoveredPluginFactory(
-            resolveSourceRecordImporter: () => new StubSourceRecordImporter()).BuildFromAssembly(assembly);
+            resolveCatalogService: _ => new StubCatalogService()).BuildFromAssembly(assembly);
         Assert.Equal(supported, plugin.Capabilities.Any(capability => capability.GetType() == capabilityType));
     }
 
     [Fact]
-    public void BuildFromAssembly_InjectsExactSourceRecordImporter()
+    public void BuildFromAssembly_InjectsExactCatalogService()
     {
-        var importer = new StubSourceRecordImporter();
-        var factory = new DiscoveredPluginFactory(resolveSourceRecordImporter: () => importer);
+        var service = new StubCatalogService();
+        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => service);
 
         var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
 
-        Assert.Same(importer, Assert.Single(plugin.Capabilities.OfType<SourceRecordCapability>()).Importer);
+        Assert.Same(service, Assert.Single(plugin.Capabilities.OfType<CatalogServiceCapability>()).Catalog);
     }
 
     [Fact]
-    public void BuildFromAssembly_DoesNotProvideFallbackImportService()
+    public void BuildFromAssembly_DoesNotProvideFallbackCatalogService()
     {
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
 
-        Assert.Empty(plugin.Capabilities.OfType<SourceRecordCapability>());
+        Assert.Empty(plugin.Capabilities.OfType<CatalogServiceCapability>());
     }
 
-    private sealed class StubSourceRecordImporter : ISourceRecordImporter
+    [Fact]
+    public void BuildFromAssembly_InjectsCatalogAndFileFormatServicesSeparately()
     {
-        public string? CatalogPath => null;
+        var catalog = new StubCatalogService();
+        var formats = new StubFileFormatService();
+        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => catalog,
+            resolveFileFormatService: () => formats);
+        var assembly = Assembly.GetExecutingAssembly();
 
-        public Task ImportAsync(SourceRecordImport request, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
+        var plugin = factory.BuildFromAssembly(assembly);
+        var capability = Assert.Single(plugin.Capabilities.OfType<FileFormatServiceCapability>());
+        Assert.Same(catalog, capability.Catalog);
+        Assert.Same(formats, capability.FileFormats);
 
-        public Task<IReadOnlyList<SourceFolderState>> ReadFoldersAsync(string catalogPath,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<SourceFolderState>>([]);
-
-        public Task SaveFolderAsync(string catalogPath, SourceFolderState folder,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
+        var withoutFormats = new DiscoveredPluginFactory(resolveCatalogService: _ => catalog).BuildFromAssembly(assembly);
+        Assert.Empty(withoutFormats.Capabilities.OfType<FileFormatServiceCapability>());
     }
 
-    private sealed class SourceRecordCapability(ISourceRecordImporter importer) : IPluginCapability
+    private sealed class StubFileFormatService : IFileFormatService
     {
-        public ISourceRecordImporter Importer { get; } = importer;
+        public IReadOnlyList<FileFormatDescriptor> ReadableFormats => [];
+        public IReadOnlyList<FileFormatDescriptor> WritableFormats => [];
+        public IReadOnlyList<FileFormatDescriptor> ExportOnlyFormats => [];
+        public string? DefaultWritingFormatId => null;
+        public string? DefaultExportFormatId => null;
+        public IFileReader GetReader(string fileName) => throw new NotSupportedException();
+        public IFileWriter GetWriter(string formatId) => throw new NotSupportedException();
+    }
+
+    private sealed class FileFormatServiceCapability(ICatalogService catalog, IFileFormatService fileFormats)
+        : IPluginCapability
+    {
+        public ICatalogService Catalog { get; } = catalog;
+        public IFileFormatService FileFormats { get; } = fileFormats;
+    }
+
+    private sealed class StubCatalogService : ICatalogService
+    {
+        public string? OpenedCatalogPath => null;
+
+        public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private sealed class CatalogServiceCapability(ICatalogService catalog) : IPluginCapability
+    {
+        public ICatalogService Catalog { get; } = catalog;
     }
 
     private sealed class NetworkOnlyCapability(INetworkAvailability network) : IPluginCapability
