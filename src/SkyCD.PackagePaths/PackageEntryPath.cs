@@ -5,7 +5,8 @@ using System.IO;
 namespace SkyCD.PackagePaths;
 
 /// <summary>Per-format deviations from the default package entry path rules.</summary>
-internal enum PackageEntryPathRules
+[Flags]
+public enum PackageEntryPathRules
 {
     /// <summary>Treats "." and ".." segments as unsafe and otherwise keeps every segment.</summary>
     None = 0,
@@ -20,11 +21,7 @@ internal enum PackageEntryPathRules
 /// <summary>
 /// Normalizes and validates package and archive entry paths so extraction cannot escape the target directory.
 /// </summary>
-/// <remarks>
-/// This file is linked into SkyCD.Core and SkyCD.Plugin.Release so their package validation
-/// rules cannot drift.
-/// </remarks>
-internal static class PackageEntryPath
+public static class PackageEntryPath
 {
     /// <summary>Rules for plugin package entries: drop "." segments and reject control characters.</summary>
     public const PackageEntryPathRules PackageRules =

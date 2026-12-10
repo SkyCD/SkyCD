@@ -1,9 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
-        <!-- Core and the release tool each compile this shared source file. -->
-        <Compile Remove="Packaging/PackageEntryPath.cs" />
-    </ItemGroup>
-    <ItemGroup>
         <ProjectReference Include="..\SkyCD.Couchbase\SkyCD.Couchbase.csproj"/>
         <ProjectReference Include="..\SkyCD.Documents\SkyCD.Documents.csproj"/>
         <ProjectReference Include="..\SkyCD.Logging\SkyCD.Logging.csproj"/>

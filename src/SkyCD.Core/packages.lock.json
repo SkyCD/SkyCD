@@ -861,6 +861,9 @@
           "System.Text.Json": "[11.0.1, )"
         }
       },
+      "skycd.packagepaths": {
+        "type": "Project"
+      },
       "skycd.plugin.host": {
         "type": "Project",
         "dependencies": {
