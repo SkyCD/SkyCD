@@ -8,7 +8,6 @@ using System.Xml;
 using System.Xml.Linq;
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
-using SkyCD.PackagePaths;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
 
@@ -126,9 +125,7 @@ internal sealed class PluginPackageInspector
 
     private static string NormalizeEntryPath(string packageId, string entryName)
     {
-        if (!PackageEntryPath.TryNormalize(entryName, out var normalized, out var safe,
-                PackageEntryPath.PackageRules) ||
-            !safe)
+        if (!PackageEntryPath.TryNormalize(entryName, out var normalized))
         {
             throw new PluginUnsafeArchivePathException(packageId, entryName);
         }
@@ -209,8 +206,7 @@ internal sealed class PluginPackageInspector
         // 'lib/<tfm>/<file>' source with an empty target, so it keeps its package-relative path. Older packages
         // without the section prefer the package-named DLL, then fall back to the first assembly.
         var entryAssembly = ReadDeclaredEntryAssembly(document) ?? entries
-            .Select(static entry => PackageEntryPath.TryNormalizeSafe(entry.FullName, out var path,
-                PackageEntryPath.PackageRules) ? path : null)
+            .Select(static entry => PackageEntryPath.TryNormalize(entry.FullName, out var path) ? path : null)
             .OfType<string>()
             .Where(static path =>
                 path.StartsWith("lib/", StringComparison.OrdinalIgnoreCase) &&
@@ -231,8 +227,8 @@ internal sealed class PluginPackageInspector
         .FirstOrDefault(static element => element.Name.LocalName == "files")?
         .Elements()
         .Where(static element => element.Name.LocalName == "file")
-        .Select(static element => PackageEntryPath.TryNormalizeSafe(
-            (string?)element.Attribute("src"), out var src, PackageEntryPath.PackageRules)
+        .Select(static element => PackageEntryPath.TryNormalize(
+            (string?)element.Attribute("src"), out var src)
             ? src
             : null)
         .FirstOrDefault(static src =>
@@ -252,8 +248,7 @@ internal sealed class PluginPackageInspector
         var files = entries
             .Where(static entry => !entry.FullName.EndsWith('/') && entry.Length > 0)
             .Select(entry => (Entry: entry,
-                Path: PackageEntryPath.TryNormalizeSafe(entry.FullName, out var path,
-                    PackageEntryPath.PackageRules) ? path : entry.FullName))
+                Path: PackageEntryPath.TryNormalize(entry.FullName, out var path) ? path : entry.FullName))
             .Where(static item =>
                 !ExcludedRootFiles.Contains(item.Path, StringComparer.OrdinalIgnoreCase) &&
                 !ExcludedPrefixes.Any(prefix => item.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))

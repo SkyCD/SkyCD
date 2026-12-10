@@ -1,10 +1,6 @@
 {
   "version": 1,
   "dependencies": {
-    "net10.0": {
-      "skycd.packagepaths": {
-        "type": "Project"
-      }
-    }
+    "net10.0": {}
   }
 }

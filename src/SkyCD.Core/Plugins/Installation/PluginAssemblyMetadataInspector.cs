@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using SkyCD.PackagePaths;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
 
@@ -31,8 +30,7 @@ internal static class PluginAssemblyMetadataInspector
             AssemblyVersion = normalizedVersion,
             MinHostVersion = attributes.MinHostVersion,
             MaxHostVersion = attributes.MaxHostVersion,
-            EntryAssemblyPath = PackageEntryPath.TryNormalizeSafe(packagePath, out var normalizedPath,
-                PackageEntryPath.PackageRules)
+            EntryAssemblyPath = PackageEntryPath.TryNormalize(packagePath, out var normalizedPath)
                 ? normalizedPath
                 : packagePath
         };
@@ -97,7 +95,7 @@ internal static class PluginAssemblyMetadataInspector
 
     /// <summary>Validates a candidate entry assembly path below the package content root.</summary>
     public static bool IsSafeRelativeAssemblyPath(string? path) =>
-        PackageEntryPath.TryNormalizeSafe(path, out var normalized, PackageEntryPath.PackageRules) &&
+        PackageEntryPath.TryNormalize(path, out var normalized) &&
         normalized.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
 
     private static string NormalizeAssemblyVersion(Version version)

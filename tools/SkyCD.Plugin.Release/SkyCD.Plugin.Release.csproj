@@ -7,6 +7,6 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference Include="../../src/SkyCD.PackagePaths/SkyCD.PackagePaths.csproj" />
+        <Compile Include="../../src/SkyCD.Core/Plugins/Installation/PackageEntryPath.cs" Link="PackageEntryPath.cs"/>
     </ItemGroup>
 </Project>

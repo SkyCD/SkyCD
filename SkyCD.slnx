@@ -13,7 +13,6 @@
         <Project Path="src/SkyCD.Icons/SkyCD.Icons.csproj"/>
         <Project Path="src/SkyCD.Logging/SkyCD.Logging.csproj"/>
         <Project Path="src/SkyCD.Plugin.Host/SkyCD.Plugin.Host.csproj"/>
-        <Project Path="src/SkyCD.PackagePaths/SkyCD.PackagePaths.csproj"/>
         <Project Path="src/SkyCD.Plugin.Runtime/SkyCD.Plugin.Runtime.csproj"/>
         <Project Path="src/SkyCD.Presentation/SkyCD.Presentation.csproj"/>
         <Project Path="src/SkyCD.UI/SkyCD.UI.csproj"/>

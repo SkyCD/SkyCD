@@ -1,5 +1,5 @@
 using System.IO.Compression;
-using SkyCD.PackagePaths;
+using SkyCD.Core.Plugins.Installation;
 using System.Security.Cryptography;
 using System.Xml;
 using System.Xml.Linq;
@@ -27,7 +27,7 @@ public static class PackageInspector
         long expanded = 0;
         foreach (var entry in archive.Entries)
         {
-            if (!PackageEntryPath.TryNormalize(entry.FullName, out var name, out var safe, PackageEntryPath.PackageRules) || !safe)
+            if (!PackageEntryPath.TryNormalize(entry.FullName, out var name))
                 throw new InvalidDataException("The package contains an unsafe entry path.");
             if (!names.Add(name))
                 throw new InvalidDataException("The package contains duplicate ZIP entries.");

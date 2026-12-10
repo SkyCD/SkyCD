@@ -999,7 +999,6 @@
           "Duende.IdentityModel": "[8.1.0, )",
           "NuGet.Packaging": "[8.0.0, )",
           "SkyCD.Couchbase": "[1.0.0, )",
-          "SkyCD.PackagePaths": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "System.Security.Cryptography.Pkcs": "[10.0.15, )",
           "System.Security.Cryptography.ProtectedData": "[11.0.0, )",
@@ -1040,9 +1039,6 @@
           "Microsoft.Extensions.Logging.EventLog": "[11.0.0, )",
           "System.Text.Json": "[11.0.1, )"
         }
-      },
-      "skycd.packagepaths": {
-        "type": "Project"
       },
       "skycd.plugin.feature.gendesc": {
         "type": "Project",

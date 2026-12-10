@@ -87,14 +87,8 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
-      "skycd.packagepaths": {
-        "type": "Project"
-      },
       "skycd.plugin.release": {
-        "type": "Project",
-        "dependencies": {
-          "SkyCD.PackagePaths": "[1.0.0, )"
-        }
+        "type": "Project"
       }
     }
   }

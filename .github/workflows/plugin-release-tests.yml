@@ -9,7 +9,7 @@ on:
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
       - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
       - 'tools/SkyCD.Plugin.Release/**'
-      - 'src/SkyCD.PackagePaths/**'
+      - 'src/SkyCD.Core/Plugins/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
   push:
     branches: [main]
@@ -19,7 +19,7 @@ on:
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
       - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
       - 'tools/SkyCD.Plugin.Release/**'
-      - 'src/SkyCD.PackagePaths/**'
+      - 'src/SkyCD.Core/Plugins/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
   workflow_dispatch:
 
