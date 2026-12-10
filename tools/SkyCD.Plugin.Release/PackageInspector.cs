@@ -31,7 +31,7 @@ public static class PackageInspector
         long expanded = 0;
         foreach (var entry in archive.Entries)
         {
-            if (!FsPath.TryNormalizeSafeEntryName(entry.FullName, out var name, PackagePathRules))
+            if (FsPath.TryNormalizeSafeEntryName(entry.FullName, PackagePathRules) is not (true, var name))
                 throw new InvalidDataException("The package contains an unsafe entry path.");
             if (!names.Add(name))
                 throw new InvalidDataException("The package contains duplicate ZIP entries.");

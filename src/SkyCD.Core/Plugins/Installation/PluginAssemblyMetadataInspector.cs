@@ -30,7 +30,7 @@ internal static class PluginAssemblyMetadataInspector
             AssemblyVersion = normalizedVersion,
             MinHostVersion = attributes.MinHostVersion,
             MaxHostVersion = attributes.MaxHostVersion,
-            EntryAssemblyPath = PackageEntryPath.TryNormalize(packagePath, out var normalizedPath)
+            EntryAssemblyPath = PackageEntryPath.TryNormalize(packagePath) is (true, var normalizedPath)
                 ? normalizedPath
                 : packagePath
         };
@@ -68,7 +68,7 @@ internal static class PluginAssemblyMetadataInspector
     public static PluginAssemblyIdentitySnapshot ReadEntryIdentity(string packageId, string contentDirectory,
         string entryAssemblyPath)
     {
-        if (!PackageEntryPath.TryResolveUnderRoot(contentDirectory, entryAssemblyPath, out var fullPath) ||
+        if (PackageEntryPath.TryResolveUnderRoot(contentDirectory, entryAssemblyPath) is not (true, var fullPath) ||
             !File.Exists(fullPath))
         {
             throw new PluginPackageAssemblyException(packageId,
@@ -95,7 +95,7 @@ internal static class PluginAssemblyMetadataInspector
 
     /// <summary>Validates a candidate entry assembly path below the package content root.</summary>
     public static bool IsSafeRelativeAssemblyPath(string? path) =>
-        PackageEntryPath.TryNormalize(path, out var normalized) &&
+        PackageEntryPath.TryNormalize(path) is (true, var normalized) &&
         normalized.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
 
     private static string NormalizeAssemblyVersion(Version version)

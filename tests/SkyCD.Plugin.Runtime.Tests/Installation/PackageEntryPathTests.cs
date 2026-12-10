@@ -16,7 +16,8 @@ public sealed class PackageEntryPathTests
     [InlineData("././lib/./plugin.dll", "lib/plugin.dll")]
     public void NormalizesPackageEntryNames(string raw, string expected)
     {
-        Assert.True(PackageEntryPath.TryNormalize(raw, out var normalized));
+        var (success, normalized) = PackageEntryPath.TryNormalize(raw);
+        Assert.True(success);
         Assert.Equal(expected, normalized);
     }
 
@@ -36,7 +37,8 @@ public sealed class PackageEntryPathTests
     [InlineData("lib/net10.0/evil\u007F.dll")]
     public void RejectsEmptyOrUnsafeEntryNames(string? raw)
     {
-        Assert.False(PackageEntryPath.TryNormalize(raw, out var normalized));
+        var (success, normalized) = PackageEntryPath.TryNormalize(raw);
+        Assert.False(success);
         Assert.Empty(normalized);
     }
 
@@ -46,9 +48,10 @@ public sealed class PackageEntryPathTests
         using var workspace = new TestWorkspace();
         var root = workspace.Root;
 
-        Assert.True(PackageEntryPath.TryResolveUnderRoot(root, "lib/net10.0/plugin.dll", out var inside));
+        var (success, inside) = PackageEntryPath.TryResolveUnderRoot(root, "lib/net10.0/plugin.dll");
+        Assert.True(success);
         Assert.Equal(Path.Combine(root, "lib", "net10.0", "plugin.dll"), inside);
 
-        Assert.False(PackageEntryPath.TryResolveUnderRoot(root, "../outside.txt", out _));
+        Assert.False(PackageEntryPath.TryResolveUnderRoot(root, "../outside.txt").Success);
     }
 }

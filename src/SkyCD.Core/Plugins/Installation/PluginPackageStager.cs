@@ -77,7 +77,7 @@ internal sealed class PluginPackageStager(HttpMessageHandler? httpHandler, Versi
             }
         }
 
-        var normalizedEntryPath = PackageEntryPath.TryNormalize(entryPath, out var normalized)
+        var normalizedEntryPath = PackageEntryPath.TryNormalize(entryPath) is (true, var normalized)
             ? normalized
             : entryPath;
         return new PluginPackagePlan(entry.PluginId, content.Manifest, entry, claimed, normalizedEntryPath);
@@ -100,14 +100,14 @@ internal sealed class PluginPackageStager(HttpMessageHandler? httpHandler, Versi
         var entryAssembly = content.Manifest.EntryAssembly;
         if (!string.IsNullOrWhiteSpace(entryAssembly))
         {
-            if (!PackageEntryPath.TryNormalize(entryAssembly, out var declared) ||
+            if (PackageEntryPath.TryNormalize(entryAssembly) is not (true, var declared) ||
                 !declared.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
             {
                 throw new PluginUnsafeArchivePathException(packageId, entryAssembly);
             }
 
             var match = content.ExtractedFiles.FirstOrDefault(path =>
-                PackageEntryPath.TryNormalize(path, out var normalizedPath) &&
+                PackageEntryPath.TryNormalize(path) is (true, var normalizedPath) &&
                 string.Equals(normalizedPath, declared, StringComparison.OrdinalIgnoreCase));
             if (match is not null)
             {
