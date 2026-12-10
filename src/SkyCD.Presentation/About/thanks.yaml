@@ -1,0 +1,24 @@
+# Credits shown on the About dialog "Thanks!" tab (issue #2758).
+# Order matters: websites are rendered first, then people.
+# `description_key` points into the core UI translation catalogs, so the
+# card body stays localized while this file owns only the data.
+websites:
+  - name: "Freeware-base.de"
+    url: "https://www.freeware-base.de/heim-und-hobby/verwaltung/skycd"
+    glyph: "◈"
+    description_key: "core.window.about.story_thanks_freeware_base"
+  - name: "SourceForge.net"
+    url: "https://sourceforge.net/projects/skycd/"
+    glyph: "⌂"
+    description_key: "core.window.about.story_thanks_source_forge"
+  - name: "Softpedia"
+    url: "https://www.softpedia.com/get/Others/File-CD-DVD-Catalog/SkyCD.shtml"
+    glyph: "▣"
+    description_key: "core.window.about.story_thanks_softpedia"
+people:
+  - name: "GBiT"
+    glyph: "✦"
+    description_key: "core.window.about.story_thanks_gbit"
+  - name: "doc. V. Slivickas"
+    glyph: "♥"
+    description_key: "core.window.about.story_thanks_slivickas"

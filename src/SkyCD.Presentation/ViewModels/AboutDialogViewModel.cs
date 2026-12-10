@@ -11,6 +11,7 @@ using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Formatting;
+using SkyCD.Presentation.About;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -109,6 +110,15 @@ public partial class AboutDialogViewModel : ObservableObject
 
         FilteredAssemblies = new ObservableCollection<LoadedAssemblyEntry>(LoadedAssemblies);
 
+        ThanksCredits = AboutThanksCatalog.Load()
+            .Select(entry => new AboutThanksCredit(
+                entry.Name,
+                entry.Url,
+                entry.Glyph,
+                entry.DescriptionKey,
+                LocalizationService.Current.Get(entry.DescriptionKey)))
+            .ToArray();
+
         currentProcess = process ?? Process.GetCurrentProcess();
         this.timeProvider = timeProvider ?? TimeProvider.System;
         lastTotalProcessorTime = currentProcess.TotalProcessorTime;
@@ -132,6 +142,9 @@ public partial class AboutDialogViewModel : ObservableObject
     public ObservableCollection<LoadedAssemblyEntry> LoadedAssemblies { get; }
 
     public ObservableCollection<LoadedAssemblyEntry> FilteredAssemblies { get; }
+
+    /// <summary>Credits rendered on the "Thanks!" tab, loaded from the YAML catalog (issue #2758).</summary>
+    public IReadOnlyList<AboutThanksCredit> ThanksCredits { get; }
 
     [ObservableProperty] private string assemblyFilterText = string.Empty;
 
