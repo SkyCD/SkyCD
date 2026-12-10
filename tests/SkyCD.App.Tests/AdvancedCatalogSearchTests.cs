@@ -922,4 +922,39 @@ public sealed class AdvancedCatalogSearchTests
         Assert.Throws<OperationCanceledException>(() =>
             AdvancedCatalogSearchService.Search(index, query, null, cts.Token));
     }
+
+    [Fact]
+    public void Search_FilenameContains_IsCaseInsensitive_MatchingMixedCaseEntries()
+    {
+        var documents = new List<CatalogDocument>
+        {
+            new() { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new() { Id = "vacation-jpg", ParentId = "root", Name = "Vacation.JPG", Type = CatalogDocumentType.File, Size = 1_024 },
+            new() { Id = "vacation-notes", ParentId = "root", Name = "vacation-notes.txt", Type = CatalogDocumentType.File, Size = 256 },
+            new() { Id = "beach-jpg", ParentId = "root", Name = "beach.jpg", Type = CatalogDocumentType.File, Size = 2_048 },
+        };
+        var index = CreateIndex(documents);
+        var query = new AdvancedCatalogQuery
+        {
+            Root = new CatalogQueryGroup
+            {
+                Predicates =
+                [
+                    new AdvancedCatalogPredicate
+                    {
+                        Field = AdvancedCatalogField.Name,
+                        Operator = AdvancedCatalogOperator.Contains,
+                        Value = "VACATION"
+                    }
+                ]
+            },
+            Take = 1000
+        };
+
+        var results = AdvancedCatalogSearchService.Search(index, query);
+
+        Assert.Equal(2, results.Count);
+        var ids = results.Select(result => result.Document.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        Assert.Equal(["vacation-jpg", "vacation-notes"], ids);
+    }
 }
