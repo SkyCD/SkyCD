@@ -17,7 +17,7 @@
         <Compile Include="..\SkyCD.Plugin.FileFormat.LegacySkyCD.Tests\LegacyAscdReaderFixture.cs" Link="LegacyAscdReaderFixture.cs" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.1]"/>
         <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.1]"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.2]"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.3]"/>
         <PackageReference Include="SkyCD.Plugin.FileFormat.Access.Export" Version="[0.1.1]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Csv.Export" Version="[0.1.1]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Json.Export" Version="[0.1.1]" />
