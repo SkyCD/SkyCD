@@ -5346,8 +5346,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         IsEnabled = IsExportEnabled
                     },
                     ..GetFilePluginMenuItems(),
-                    new MainMenuItemViewModel
-                        { Header = LocalizationService.Current.Get(TextKeys.Properties), HotKey = "Alt+Enter", InputGesture = "Alt+Enter", Command = OpenPropertiesCommand },
                     Separator(),
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Exit), Command = ExitApplicationCommand }
                 ]
@@ -5382,7 +5380,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         Command = FindCatalogCommand
                     },
                     new MainMenuItemViewModel
-                        { Header = LocalizationService.Current.Get(TextKeys.AdvancedFind), Command = AdvancedFindCatalogCommand }
+                        { Header = LocalizationService.Current.Get(TextKeys.AdvancedFind), Command = AdvancedFindCatalogCommand },
+                    Separator(),
+                    new MainMenuItemViewModel
+                        { Header = LocalizationService.Current.Get(TextKeys.Properties), HotKey = "Alt+Enter", InputGesture = "Alt+Enter", Command = OpenPropertiesCommand }
                 ]
             },
             new MainMenuItemViewModel
@@ -5442,7 +5443,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// File-menu contributions sit in their own group between Export and Properties. When no plugin
+    /// File-menu contributions sit in their own group after Export and before Exit. When no plugin
     /// contributes, the group is absent entirely, so the File menu keeps no separator for an empty section.
     /// </summary>
     private IReadOnlyList<MainMenuItemViewModel> GetFilePluginMenuItems()
@@ -5467,7 +5468,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             });
         }
 
-        items.Add(Separator());
         return items;
     }
 
