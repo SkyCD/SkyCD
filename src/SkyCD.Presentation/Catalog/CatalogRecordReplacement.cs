@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
+using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -42,22 +43,7 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog)
 
             try
             {
-                DatabaseGate.InBatch(database, () =>
-                {
-                    foreach (var existing in repository.GetAll())
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        repository.Delete(existing.Id);
-                    }
-
-                    foreach (var document in staged.Values)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        repository.Save(document.Id, document);
-                    }
-
-                    cancellationToken.ThrowIfCancellationRequested();
-                });
+                DatabaseGate.InBatch(database, () => WriteInBatch(repository, staged.Values, cancellationToken));
                 catalog.AdvanceGeneration();
             }
             finally
@@ -65,6 +51,31 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog)
                 repository.InvalidateSnapshot();
             }
         });
+    }
+
+    internal static void WriteInBatch(CatalogDocumentRepository repository,
+        IReadOnlyCollection<CatalogDocument> documents, CancellationToken cancellationToken,
+        IProgress<int>? progress = null)
+    {
+        var existing = repository.GetAll();
+        var total = Math.Max(1L, (long)existing.Count + documents.Count);
+        var processed = 0L;
+        foreach (var document in existing)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            repository.Delete(document.Id);
+            progress?.Report((int)(++processed * 90 / total));
+        }
+
+        repository.InvalidateSnapshot();
+        foreach (var document in documents)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            repository.Save(document.Id, document);
+            progress?.Report((int)(++processed * 90 / total));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private static void ValidateHierarchy(Dictionary<string, CatalogDocument> staged,

@@ -5,6 +5,7 @@ using System.IO;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Couchbase.Lite;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -98,6 +99,42 @@ public sealed class CatalogImportTests
         Assert.Equal("\t", restoredFile.Name);
         Assert.Equal(restoredFolder.Id, restoredFile.ParentId);
         Persist(opened);
+    }
+
+    [Fact]
+    public void CancelledFileImportRollsBackAfterWritingAndKeepsTheOriginalSnapshot()
+    {
+        using var workspace = new SkyCD.TestSupport.TestWorkspace();
+        using var manager = new DatabaseManager();
+        using var database = manager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(manager);
+        var catalog = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        catalog.Save("original", new CatalogDocument { Id = "original", Name = "Original" });
+        Assert.Equal("original", Assert.Single(catalog.GetAll()).Id);
+        using var cancellation = new CancellationTokenSource();
+        using var input = JsonDocument.Parse("""
+            { "nodes": [{ "id": "replacement", "name": "Replacement", "type": "File" }] }
+            """);
+        var committed = false;
+
+        Assert.ThrowsAny<OperationCanceledException>(() => CatalogImport.ReplaceContents(
+            repositories, input.RootElement, "skycd-json", () => { },
+            new InlineProgress(value =>
+            {
+                if (value == 90)
+                {
+                    cancellation.Cancel();
+                }
+            }), cancellation.Token, afterCommit: () => committed = true));
+
+        Assert.False(committed);
+        Assert.Equal("original", Assert.Single(catalog.GetAll()).Id);
+        Assert.Null(catalog.Get("replacement"));
+    }
+
+    private sealed class InlineProgress(Action<int> report) : IProgress<int>
+    {
+        public void Report(int value) => report(value);
     }
 
     [Fact]

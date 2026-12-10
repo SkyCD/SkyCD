@@ -42,49 +42,35 @@ internal static class CatalogImport
         var database = catalog.Collection.Database;
         DatabaseGate.Run(database, () =>
         {
-            DatabaseGate.InBatch(database, () =>
+            try
             {
-                if (locations is not null)
+                DatabaseGate.InBatch(database, () =>
                 {
-                    CatalogLocationDefinitionRestoreService.Replace(locationRepository, locations);
-                }
-
-                var existing = catalog.GetAll();
-                var total = Math.Max(1, existing.Count + entries.Count);
-                var processed = 0;
-                foreach (var entry in existing)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    using var document = catalog.Collection.GetDocument(entry.Id);
-                    if (document is not null)
+                    if (locations is not null)
                     {
-                        catalog.Collection.Delete(document);
+                        CatalogLocationDefinitionRestoreService.Replace(locationRepository, locations);
                     }
 
-                    progress?.Report(++processed * 90 / total);
-                }
+                    CatalogRecordReplacement.WriteInBatch(catalog, entries, cancellationToken, progress);
+                    if (locations is null)
+                    {
+                        var locationService = new CatalogLocationService(catalog, locationRepository);
+                        foreach (var entry in entries)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            locationService.CanonicalizeImportedLocation(entry);
+                        }
+                    }
+
+                    CatalogTagDefinitionRestoreService.Replace(tagRepository, tags);
+                    cancellationToken.ThrowIfCancellationRequested();
+                });
+                afterCommit?.Invoke();
+            }
+            finally
+            {
                 catalog.InvalidateSnapshot();
-
-                foreach (var entry in entries)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    catalog.Save(entry.Id, entry);
-                    progress?.Report(++processed * 90 / total);
-                }
-
-                if (locations is null)
-                {
-                    var locationService = new CatalogLocationService(catalog, locationRepository);
-                    foreach (var entry in entries)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        locationService.CanonicalizeImportedLocation(entry);
-                    }
-                }
-
-                CatalogTagDefinitionRestoreService.Replace(tagRepository, tags);
-            });
-            afterCommit?.Invoke();
+            }
         });
         return entries;
     }
