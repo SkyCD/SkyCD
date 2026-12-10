@@ -60,6 +60,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     {
         await replacement.ReplaceAsync(records, cancellationToken).ConfigureAwait(false);
         await SynchronizeAsync(sources).ConfigureAwait(false);
+        catalog.NotifyDocumentsReplaced(reportFailure);
     }
 
     public Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources) =>

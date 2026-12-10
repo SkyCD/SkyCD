@@ -446,6 +446,8 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         viewModel.AttachOpenCatalogState(state);
         var source = new TestLiveSource();
         var failures = new List<Exception>();
+        var changes = new List<(OpenCatalogChange Change, int Registrations)>();
+        state.Changed += (_, change) => changes.Add((change, source.Tokens.Count));
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => failures.Add(exception));
         var service = host.ForPlugin("skycd.test");
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
@@ -460,6 +462,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             SourceType = "test.feed"
         };
         await host.ReplaceDocumentsAsync(new[] { root, folder }.ToAsyncEnumerable(), sources, CancellationToken.None);
+        Assert.Equal((OpenCatalogChange.Changed, 1), Assert.Single(changes));
         var first = Assert.Single(source.Tokens);
         Assert.Equal(folder.Id, source.LastFolder?.Id);
         var snapshot = service.ReadDocumentsAsync();
@@ -490,6 +493,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.NotNull(context.Catalog.Get(inserted.Id));
 
         await host.ReplaceDocumentsAsync(new[] { root, folder }.ToAsyncEnumerable(), sources, CancellationToken.None);
+        Assert.Equal(new[] { (OpenCatalogChange.Changed, 1), (OpenCatalogChange.Changed, 2) }, changes);
         Assert.Same(first, Assert.Single(source.Revoked));
         Assert.Equal(2, source.Tokens.Count);
         Assert.Empty(context.Catalog.GetChildrenOf(folder.Id));

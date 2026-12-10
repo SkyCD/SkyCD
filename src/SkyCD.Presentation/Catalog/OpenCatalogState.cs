@@ -43,6 +43,26 @@ public sealed class OpenCatalogState : ICatalogRepositoryProvider
 
     string? ICatalogRepositoryProvider.CatalogPath => path;
 
+    internal void NotifyDocumentsReplaced(Action<Type, Exception> reportFailure)
+    {
+        if (Changed is not { } subscribers)
+        {
+            return;
+        }
+
+        foreach (EventHandler<OpenCatalogChange> subscriber in subscribers.GetInvocationList())
+        {
+            try
+            {
+                subscriber(this, OpenCatalogChange.Changed);
+            }
+            catch (Exception exception)
+            {
+                reportFailure(subscriber.Method.DeclaringType ?? typeof(OpenCatalogState), exception);
+            }
+        }
+    }
+
     internal void AdvanceGeneration() => Interlocked.Increment(ref generation);
 
     /// <summary>Attaches the repository of a newly opened catalog.</summary>
