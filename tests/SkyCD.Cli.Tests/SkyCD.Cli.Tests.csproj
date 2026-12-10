@@ -23,7 +23,7 @@
         <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.0]" GeneratePathProperty="true"/>
         <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.0]" GeneratePathProperty="true"/>
         <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.1]" GeneratePathProperty="true"/>
-        <PackageReference Include="SkyCD.Plugin.Feature.LicenseInventory" Version="[0.1.0]"/>
+        <PackageReference Include="SkyCD.Plugin.Feature.LicenseInventory" Version="[0.1.1]"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
         <ProjectReference Include="../SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
