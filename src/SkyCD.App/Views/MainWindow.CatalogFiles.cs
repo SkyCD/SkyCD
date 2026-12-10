@@ -20,11 +20,13 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Exceptions;
+using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
@@ -53,6 +55,36 @@ public partial class MainWindow
         return new QuestionRequest(localization.Get(TextKeys.SaveCatalog),
             localization.Format(TextKeys.FailedToSaveCatalog, CatalogWriteErrorText.Describe(failure)),
             QuestionButtons.Ok);
+    }
+
+    internal static FilePickerSaveOptions BuildExportPickerOptions(
+        FileFormatFilterCollection filters,
+        IReadOnlyList<FileFormatDescriptor> formats,
+        string title,
+        string? lastExportFormatId)
+    {
+        var suggestedIndex = 0;
+        if (!string.IsNullOrWhiteSpace(lastExportFormatId))
+        {
+            for (var index = 0; index < formats.Count; index++)
+            {
+                if (formats[index].FormatId.Equals(lastExportFormatId, StringComparison.OrdinalIgnoreCase))
+                {
+                    suggestedIndex = index;
+                    break;
+                }
+            }
+        }
+
+        return new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = "catalog",
+            DefaultExtension = formats[suggestedIndex].Extensions.FirstOrDefault()?.Trim().TrimStart('.'),
+            SuggestedFileType = suggestedIndex < filters.Count ? filters[suggestedIndex] : null,
+            FileTypeChoices = filters,
+            ShowOverwritePrompt = true
+        };
     }
 
     internal static QuestionRequest BuildCatalogOpenErrorRequest(string path, Exception failure)
@@ -426,14 +458,11 @@ public partial class MainWindow
                 return;
             }
 
-            var options = new FilePickerSaveOptions
-            {
-                Title = LocalizationService.Current.Get(TextKeys.ExportCatalog),
-                SuggestedFileName = "catalog",
-                DefaultExtension = formats[0].Extensions.FirstOrDefault()?.Trim().TrimStart('.'),
-                FileTypeChoices = filters,
-                ShowOverwritePrompt = true
-            };
+            var options = BuildExportPickerOptions(
+                filters,
+                formats,
+                LocalizationService.Current.Get(TextKeys.ExportCatalog),
+                window.LoadAppOptions().LastExportFormatId);
             var result = await window.StorageProvider.SaveFilePickerWithResultAsync(options);
             var targetPath = result.File?.TryGetLocalPath();
             if (string.IsNullOrWhiteSpace(targetPath))
@@ -454,7 +483,7 @@ public partial class MainWindow
                     window.aiScanExclusionRepository.GetOrdered(),
                     locations,
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
-                await new CatalogSaveService(manager).ExportWithElevatedRetryAsync(
+                var exportedFormatId = await new CatalogSaveService(manager).ExportWithElevatedRetryAsync(
                     targetPath,
                     selectedIndex >= 0 ? formats[selectedIndex].FormatId : null,
                     vm.GetAllCatalogEntries(),
@@ -462,6 +491,10 @@ public partial class MainWindow
                     ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null,
                     tagDefinitions: tags,
                     locationDefinitions: locations);
+
+                var appOptions = window.LoadAppOptions();
+                appOptions.LastExportFormatId = exportedFormatId;
+                window.SaveAppOptions(appOptions);
 
                 window.logger.LogInformation("Exported catalog ({Extension}).", Path.GetExtension(targetPath));
                 vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
