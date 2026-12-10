@@ -1,3 +1,5 @@
+using System;
+using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 
@@ -15,6 +17,33 @@ public static class GenDescKeys
 
     // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
     private const string PluginId = "skycd.ai-gendesc";
+
+    internal static string DescribeException(Exception exception, ILocalizationService? localizer = null)
+    {
+        localizer ??= LocalizationService.Current;
+        var scope = localizer.ForNamespace(Namespace);
+        object[] arguments = exception switch
+        {
+            GenDescGenerationException generation => [DescribeDetail(scope, generation.Reason, generation.Translation)],
+            TemplateStorageException storage => [DescribeDetail(scope, storage.Detail, storage.Translation)],
+            TemplateSyntaxException { Line: int line } syntax => [scope.Format("message.general.template_error_line", line, syntax.Detail)],
+            TemplateSyntaxException syntax => [DescribeDetail(scope, syntax.Detail, syntax.Translation)],
+            _ => []
+        };
+        return localizer.DescribeExceptionInNamespace(exception, Namespace, arguments);
+    }
+
+    private static string DescribeDetail(ILocalizationScope scope, string fallback, TemplateFailureTranslation? translation)
+    {
+        if (translation is null)
+        {
+            return fallback;
+        }
+
+        var key = "message.template_editor.exception_details." + translation.Key;
+        var text = scope.Format(key, translation.Arguments);
+        return text == key ? fallback : text;
+    }
 
     public const string GenerateNfo = "menu.catalog.nfo";
     public const string GenerateDescription = "menu.catalog.description";

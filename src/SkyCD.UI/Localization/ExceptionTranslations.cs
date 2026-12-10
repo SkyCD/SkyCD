@@ -9,11 +9,20 @@ namespace SkyCD.UI.Localization;
 public static class ExceptionTranslations
 {
     /// <summary>Returns a translation or the original exception message.</summary>
-    public static string DescribeException(this ILocalizationService localizer, Exception exception) =>
-        localizer.FindExceptionTranslation(exception) ?? exception.Message;
+    public static string DescribeException(this ILocalizationService localizer, Exception exception, params object[] arguments) =>
+        FindTranslation(localizer, exception, null, arguments) ?? exception.Message;
+
+    /// <summary>Describes a failure using the supplied catalog and typed template arguments.</summary>
+    public static string DescribeExceptionInNamespace(this ILocalizationService localizer, Exception exception,
+        string namespaceName, params object[] arguments) =>
+        FindTranslation(localizer, exception, localizer.ForNamespace(namespaceName), arguments) ?? exception.Message;
 
     /// <summary>Tries the owning plugin's catalog, then the core catalog.</summary>
-    public static string? FindExceptionTranslation(this ILocalizationService localizer, Exception exception, string? pluginId = null)
+    public static string? FindExceptionTranslation(this ILocalizationService localizer, Exception exception, string? pluginId = null) =>
+        FindTranslation(localizer, exception, pluginId is null ? null : localizer.ForPlugin(pluginId), []);
+
+    private static string? FindTranslation(ILocalizationService localizer, Exception exception,
+        ILocalizationScope? scope, object[] arguments)
     {
         var type = exception.GetType();
         if (type.IsGenericType)
@@ -23,20 +32,32 @@ public static class ExceptionTranslations
 
         var segments = (type.FullName ?? type.Name).Split(['.', '+']);
         var key = "exceptions." + string.Join('.', segments.Select(JsonNamingPolicy.SnakeCaseLower.ConvertName));
-        object[] arguments = exception is FileNotFoundException { FileName: { Length: > 0 } fileName }
-            ? [fileName]
-            : [];
-
-        if (pluginId is not null)
+        if (arguments.Length == 0 && exception is FileNotFoundException { FileName: { Length: > 0 } fileName })
         {
-            var pluginText = localizer.ForPlugin(pluginId).Format(key, arguments);
+            arguments = [fileName];
+        }
+
+        if (scope is not null)
+        {
+            var pluginText = scope.Format(key, arguments);
             if (pluginText != key)
             {
                 return pluginText;
             }
         }
 
-        var coreText = localizer.ForNamespace("core").Format(key, arguments);
+        var core = localizer.ForNamespace("core");
+        if (exception is FileNotFoundException { FileName: { Length: > 0 } })
+        {
+            var namedKey = key + "_with_file_name";
+            var namedText = core.Format(namedKey, arguments);
+            if (namedText != namedKey)
+            {
+                return namedText;
+            }
+        }
+
+        var coreText = core.Format(key, arguments);
         return coreText == key ? null : coreText;
     }
 }

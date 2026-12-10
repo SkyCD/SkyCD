@@ -7,5 +7,8 @@ public sealed class DirectoryToScanNotFoundException : DirectoryNotFoundExceptio
     public DirectoryToScanNotFoundException(string path)
         : base($"The specified folder to scan does not exist: '{path}'.")
     {
+        Path = path;
     }
+
+    public string Path { get; }
 }

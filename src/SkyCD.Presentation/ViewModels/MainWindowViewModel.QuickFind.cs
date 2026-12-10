@@ -154,7 +154,7 @@ public partial class MainWindowViewModel
         {
             if (!token.IsCancellationRequested)
             {
-                QuickFindStatus = LocalizationService.Current.Format(TextKeys.AdvancedFindFailed, exception.Message);
+                QuickFindStatus = LocalizationService.Current.Format(TextKeys.AdvancedFindFailed, LocalizationService.Current.DescribeException(exception));
             }
         }
         finally

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.UI.Localization;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.MediaCache.Exceptions;
@@ -210,7 +211,7 @@ public sealed class AiDescriptionService
             catch (Exception exception)
             {
                 results[index] = new AiDescriptionBatchItemResult(entryId, ResolveName(entryId),
-                    AiDescriptionBatchItemOutcome.Failed, exception.Message);
+                    AiDescriptionBatchItemOutcome.Failed, LocalizationService.Current.DescribeException(exception));
             }
             finally
             {

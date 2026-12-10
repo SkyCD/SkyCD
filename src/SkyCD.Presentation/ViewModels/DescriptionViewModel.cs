@@ -133,7 +133,7 @@ public sealed partial class DescriptionViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            ErrorText = LocalizationService.Current.Format(TextKeys.AiDescriptionGenerateFailed, exception.Message);
+            ErrorText = LocalizationService.Current.Format(TextKeys.AiDescriptionGenerateFailed, LocalizationService.Current.DescribeException(exception));
         }
         finally
         {

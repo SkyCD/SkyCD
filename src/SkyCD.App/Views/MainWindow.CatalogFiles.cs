@@ -131,7 +131,7 @@ public partial class MainWindow
                     InvalidHistoricalAscdParentException.Cycle => TextKeys.CatalogOpenHistoricalParentCycle,
                     _ => TextKeys.CatalogOpenHistoricalParentInvalid
                 })),
-            _ => DescribeCatalogFileFailure(failure) ?? failure.Message
+            _ => DescribeCatalogFileFailure(failure) ?? localization.DescribeException(failure.InnerException ?? failure)
         };
     }
 
@@ -223,7 +223,7 @@ public partial class MainWindow
                 newCatalog?.Dispose();
                 vm.IsBackgroundMediaSyncEnabled = resumeBackgroundSync;
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToCreateNewCatalog,
-                    ex.GetBaseException().Message);
+                    LocalizationService.Current.DescribeException(ex.GetBaseException()));
                 return;
             }
 
@@ -326,7 +326,7 @@ public partial class MainWindow
             }
             catch (FileFormatNotReadableException ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginCannotReadThisFormat, ex.Message);
+                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginCannotReadThisFormat, LocalizationService.Current.DescribeException(ex));
             }
             catch (FileFormatReadFailedException ex)
             {
@@ -344,7 +344,7 @@ public partial class MainWindow
                 or UnrepresentableNativeJsonPathException)
             {
                 await QuestionDialog.AskAsync(window, new QuestionRequest(
-                    LocalizationService.Current.Get(TextKeys.OpenCatalog), ex.Message, QuestionButtons.Ok));
+                    LocalizationService.Current.Get(TextKeys.OpenCatalog), LocalizationService.Current.DescribeException(ex), QuestionButtons.Ok));
             }
             catch (Exception ex)
             {
@@ -520,7 +520,7 @@ public partial class MainWindow
                     targetPath);
                 var message = FormatExportWriteError(targetPath, destinationError);
                 var retry = LocalizationService.Current.Format(TextKeys.FailedToExportCatalogStagingDetails,
-                    ex.DirectoryPath, ex.GetBaseException().Message);
+                    ex.DirectoryPath, LocalizationService.Current.DescribeException(ex.GetBaseException()));
                 await ShowExportErrorAsync($"{message}{Environment.NewLine}{Environment.NewLine}{retry}",
                     destinationError, ex);
             }
@@ -541,7 +541,7 @@ public partial class MainWindow
         {
             var cause = error.GetBaseException();
             var localization = LocalizationService.Current;
-            var message = localization.Format(TextKeys.FailedToExportCatalogWriteDetails, targetPath, cause.Message);
+            var message = localization.Format(TextKeys.FailedToExportCatalogWriteDetails, targetPath, localization.DescribeException(cause));
             if (cause is UnauthorizedAccessException && OperatingSystem.IsWindows() &&
                 WindowsProcessIntegrity.IsBelowMedium())
             {

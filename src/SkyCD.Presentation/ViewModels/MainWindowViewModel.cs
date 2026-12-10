@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.UI.Localization;
 using System;
@@ -2072,7 +2073,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             // The history has already put the action back on the undo stack, so state is consistent; what
             // must not happen is an exception escaping a command into the dispatcher.
             UpdateUndoRedoState();
-            StatusText = LocalizationService.Current.Format(TextKeys.UndoFailed, exception.Message);
+            StatusText = LocalizationService.Current.Format(TextKeys.UndoFailed, PresentationExceptionText.Describe(exception));
             return;
         }
 
@@ -2109,7 +2110,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             UpdateUndoRedoState();
-            StatusText = LocalizationService.Current.Format(TextKeys.RedoFailed, exception.Message);
+            StatusText = LocalizationService.Current.Format(TextKeys.RedoFailed, PresentationExceptionText.Describe(exception));
             return;
         }
 
@@ -2380,19 +2381,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             }
                             catch (Exception exception)
                             {
-                                progress?.ReportWarning(exception.Message);
+                                progress?.ReportWarning(PresentationExceptionText.Describe(exception));
                             }
                         }
                         catch (Exception exception)
                         {
-                            progress?.ReportWarning(exception.Message);
+                            progress?.ReportWarning(PresentationExceptionText.Describe(exception));
                             try
                             {
                                 mediaCacheStore.DiscardBatch(batchId);
                             }
                             catch (Exception discardException)
                             {
-                                progress?.ReportWarning(discardException.Message);
+                                progress?.ReportWarning(PresentationExceptionText.Describe(discardException));
                             }
                         }
                     }
@@ -2449,7 +2450,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (Exception exception)
         {
-            progress?.ReportWarning(LocalizationService.Current.Format(TextKeys.AiDescriptionBatchFailed, exception.Message));
+            progress?.ReportWarning(LocalizationService.Current.Format(TextKeys.AiDescriptionBatchFailed, PresentationExceptionText.Describe(exception)));
         }
     }
 
@@ -2496,7 +2497,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (Exception exception)
         {
-            progress?.ReportWarning(exception.Message);
+            progress?.ReportWarning(PresentationExceptionText.Describe(exception));
             return null;
         }
 
@@ -2515,7 +2516,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 }
                 catch (Exception exception)
                 {
-                    progress?.ReportWarning(exception.Message);
+                    progress?.ReportWarning(PresentationExceptionText.Describe(exception));
                 }
             }
 
@@ -2551,7 +2552,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    progress?.ReportWarning(exception.Message, itemPath: file.Name);
+                    progress?.ReportWarning(PresentationExceptionText.Describe(exception), itemPath: file.Name);
                 }
             }
 
@@ -2697,7 +2698,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             EndDeleteProgress();
             StatusText = LocalizationService.Current.Format(TextKeys.DeleteFailed,
-                exception.GetBaseException().Message);
+                PresentationExceptionText.Describe(exception.GetBaseException()));
         }
     }
 
@@ -5175,7 +5176,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusText = LocalizationService.Current.Format(TextKeys.PluginCommandError, ex.Message);
+            StatusText = LocalizationService.Current.Format(TextKeys.PluginCommandError, PresentationExceptionText.Describe(ex));
         }
         finally { pluginCommandCancellation = null; }
     }
@@ -5582,7 +5583,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (Exception exception)
         {
-            StatusText = LocalizationService.Current.Format(TextKeys.PluginCommandError, exception.Message);
+            StatusText = LocalizationService.Current.Format(TextKeys.PluginCommandError, PresentationExceptionText.Describe(exception));
         }
     }
 
@@ -6332,7 +6333,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception exception) when (exception is CollectionNameRequiredException
             || exception is CollectionDuplicateNameException)
         {
-            StatusText = exception.Message;
+            StatusText = PresentationExceptionText.Describe(exception);
         }
     }
 

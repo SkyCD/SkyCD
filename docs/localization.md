@@ -142,13 +142,15 @@ exceptions:
       file_not_found_exception: "The requested file could not be found."
 ```
 
-The desktop host uses the concrete type when displaying exceptions during
-catalog opening, collection management, and plugin menu command execution.
-For plugin menu commands, it checks the owning plugin's catalog before
-checking the core catalog. Each lookup uses the usual culture and English
+The desktop app and CLI use the concrete type at user-facing error boundaries.
+Plugin commands check the owning plugin's catalog before checking the core
+catalog. Bundled plugins that display errors themselves can use the same
+lookup with their translation namespace. Each lookup uses the usual culture and English
 fallbacks. A file-not-found template can use `{0}` when the exception supplies
 a file name. If the file name is unavailable, the host skips templates that
-require it and continues looking for a fallback. Plugin menu failures without
+require it and continues looking for a fallback. For other placeholders,
+pass the values from typed exception properties at the display boundary.
+Plugin menu failures without
 a translation keep the generic error message. The host still reports the
 original exception through the plugin diagnostics pipeline.
 

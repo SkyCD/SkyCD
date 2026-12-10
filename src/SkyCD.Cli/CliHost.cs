@@ -355,7 +355,7 @@ public sealed class CliHost(
         }
         catch (Exception exception)
         {
-            await stderr.WriteLineAsync($"Command failed: {exception.Message}");
+            await stderr.WriteLineAsync($"Command failed: {LocalizationService.Current.DescribeException(exception)}");
             return CliExitCodes.CommandFailed;
         }
         finally
@@ -763,13 +763,16 @@ public sealed class CliHost(
         catch (TargetInvocationException exception)
         {
             return new ContributionCommandExecutionResult(false,
-                exception.InnerException?.Message ?? exception.Message, CliExitCodes.CommandFailed);
+                DescribePluginException(exception.InnerException ?? exception, command.OwnerId), CliExitCodes.CommandFailed);
         }
         catch (Exception exception)
         {
-            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.CommandFailed);
+            return new ContributionCommandExecutionResult(false, DescribePluginException(exception, command.OwnerId), CliExitCodes.CommandFailed);
         }
     }
+
+    private static string DescribePluginException(Exception exception, string pluginId) =>
+        LocalizationService.Current.FindExceptionTranslation(exception, pluginId) ?? exception.Message;
 
     private static async Task<ContributionCommandExecutionResult> ExecuteWithTimeoutAsync(
         Func<CancellationToken, Task<ContributionCommandExecutionResult>> executor,
@@ -784,7 +787,7 @@ public sealed class CliHost(
         }
         catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
         {
-            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.Cancelled);
+            return new ContributionCommandExecutionResult(false, LocalizationService.Current.DescribeException(exception), CliExitCodes.Cancelled);
         }
         catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
         {
@@ -793,7 +796,7 @@ public sealed class CliHost(
         }
         catch (Exception exception)
         {
-            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.CommandFailed);
+            return new ContributionCommandExecutionResult(false, LocalizationService.Current.DescribeException(exception), CliExitCodes.CommandFailed);
         }
     }
 
