@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using SkyCD.Documents.Repository;
-using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -31,12 +30,12 @@ public sealed class OpenCatalogState : ICatalogRepositoryProvider
             }
 
             path = value;
-            Changed?.Invoke(this, value is null ? CatalogLifecycle.Closed : CatalogLifecycle.Changed);
+            Changed?.Invoke(this, value is null ? OpenCatalogChange.Closed : OpenCatalogChange.Changed);
         }
     }
 
     /// <summary>Raised when the catalog opens, closes or its path changes.</summary>
-    public event EventHandler<CatalogLifecycle>? Changed;
+    public event EventHandler<OpenCatalogChange>? Changed;
 
     internal event EventHandler? LiveSourceFoldersChanged;
 
@@ -56,6 +55,6 @@ public sealed class OpenCatalogState : ICatalogRepositoryProvider
 
         Repository = repository;
         AdvanceGeneration();
-        Changed?.Invoke(this, repository is null ? CatalogLifecycle.Closed : CatalogLifecycle.Opened);
+        Changed?.Invoke(this, repository is null ? OpenCatalogChange.Closed : OpenCatalogChange.Opened);
     }
 }

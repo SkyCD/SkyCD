@@ -39,7 +39,7 @@ public sealed class LoansPluginGatingTests
         var repository = OpenCatalog(database);
         repository.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
         var plugin = new LoansPlugin(TestHostDialogService.Instance);
-        plugin.InitializeCatalogRepository(new TestProvider(repository));
+        plugin.InitializeCatalogRepository(CreateProvider(repository));
 
         await plugin.OnEntriesImportedAsync([Entry]);
 
@@ -99,11 +99,10 @@ public sealed class LoansPluginGatingTests
         using var database = OpenDatabase(workspace.Root);
         var repository = OpenCatalog(database);
         repository.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
-        var provider = new TestProvider(repository);
+        var provider = CreateProvider(repository);
 
         var plugin = new LoansPlugin(TestHostDialogService.Instance);
         plugin.InitializeCatalogRepository(provider);
-        plugin.OnCatalogLifecycle(CatalogLifecycle.Opened, provider.CatalogPath);
         var features = new CatalogFeatureExtensionManager([plugin]);
         var toolbar = Assert.Single(features.GetToolbars());
         var commands = features.GetToolbarCommands(toolbar.Id);
@@ -150,7 +149,6 @@ public sealed class LoansPluginGatingTests
 
         var reEnabled = new LoansPlugin(TestHostDialogService.Instance);
         reEnabled.InitializeCatalogRepository(provider);
-        reEnabled.OnCatalogLifecycle(CatalogLifecycle.Opened, provider.CatalogPath);
         var restored = new CatalogFeatureExtensionManager([reEnabled]);
         Assert.Single(restored.GetDecorations([Entry]));
         Assert.Single(restored.GetDetailsColumns());
@@ -166,7 +164,7 @@ public sealed class LoansPluginGatingTests
         Assert.Equal("skycd.loans.details", tabRequest.TabKey);
 
         var service = CatalogLoanService.Open(repository);
-        service.CatalogPath = provider.CatalogPath!;
+        service.CatalogPath = provider.Path!;
         var active = Assert.Single(service.GetHistory("book"));
         var noActiveLoansShown = 0;
         Task ShowNoActiveLoans()
@@ -228,16 +226,10 @@ public sealed class LoansPluginGatingTests
         return repository;
     }
 
-    private sealed class TestProvider(CatalogDocumentRepository repository) : ICatalogRepositoryProvider
+    private static OpenCatalogState CreateProvider(CatalogDocumentRepository repository)
     {
-        public CatalogDocumentRepository? Repository => repository;
-
-        public string? CatalogPath => "test-catalog";
-
-        public event EventHandler<CatalogLifecycle>? Changed
-        {
-            add { }
-            remove { }
-        }
+        var state = new OpenCatalogState { Path = "test-catalog" };
+        state.Attach(repository);
+        return state;
     }
 }

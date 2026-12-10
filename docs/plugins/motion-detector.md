@@ -13,12 +13,10 @@ plugin discovery.
 
 ## Capture source
 
-The plugin contributes a source type to the **Add To List** dialog. The source button appears only
-while at least one enabled plugin provides `ISourceFactoryPluginCapability`, and disappears again when the
-plugin is disabled from Options without restarting the app. Plugin enable state is driven by the activation
-hook: `IActivatablePluginCapability` starts every saved source on activation and stops it on deactivation,
-and repeated discovery passes never start a second loop for one source. Sources pause while no catalog is
-open (`ICatalogLifecyclePluginCapability`) and while the plugin is inactive.
+The plugin contributes a source type to **Add to List** through `ILiveSource`. The source
+is available while the plugin is enabled. SkyCD registers each saved capture folder
+when its catalog opens and unregisters it when the catalog closes or the plugin
+is disabled. Each registered folder runs one capture loop.
 
 The dialog panel collects, top to bottom:
 

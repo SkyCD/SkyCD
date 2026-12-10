@@ -263,7 +263,7 @@ public sealed class LocationApiAdapter : ILocationApi, ILocationEditBatch, ILoca
         state.Changed -= OnCatalogChanged;
     }
 
-    private void OnCatalogChanged(object? sender, CatalogLifecycle lifecycle)
+    private void OnCatalogChanged(object? sender, OpenCatalogChange change)
     {
         boundRepository = null;
         service = null;

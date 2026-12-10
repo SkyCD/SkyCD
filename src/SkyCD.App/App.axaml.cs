@@ -107,7 +107,7 @@ public partial class App : Avalonia.Application
                 mcpServerHost.UpdateConfiguration(options.IsMcpServerEnabled, options.McpPort, options.ExposedMcpTools);
                 backgroundServiceHost = appServiceProvider.Resolve<AppBackgroundServiceHost>();
                 var openCatalogState = appServiceProvider.Resolve<OpenCatalogState>();
-                openCatalogState.Changed += OnCatalogLifecycleChanged;
+                openCatalogState.Changed += OnOpenCatalogChanged;
                 openCatalogState.LiveSourceFoldersChanged += OnLiveSourceFoldersChanged;
                 var mainWindowViewModel = appServiceProvider.Resolve<MainWindowViewModel>();
                 mainWindowViewModel.AttachOpenCatalogState(openCatalogState);
@@ -281,35 +281,11 @@ public partial class App : Avalonia.Application
         }
     }
 
-    /// <summary>
-    /// Forwards catalog open/close transitions to plugins that keep runtime work tied to a catalog, such as
-    /// capture sources whose storage lives inside the open catalog.
-    /// </summary>
-    private void OnCatalogLifecycleChanged(object? sender, CatalogLifecycle lifecycle)
+    private void OnOpenCatalogChanged(object? sender, OpenCatalogChange change)
     {
-        var manager = pluginManager;
-        if (manager is null)
-        {
-            return;
-        }
-
-        if (lifecycle == CatalogLifecycle.Closed)
+        if (change == OpenCatalogChange.Closed)
         {
             OnLiveSourceFoldersChanged(sender, EventArgs.Empty);
-        }
-
-        var path = (sender as OpenCatalogState)?.Path;
-        foreach (var capability in manager.Plugins.SelectMany(static plugin => plugin.Capabilities)
-                     .OfType<ICatalogLifecyclePluginCapability>())
-        {
-            try
-            {
-                capability.OnCatalogLifecycle(lifecycle, path);
-            }
-            catch (Exception exception)
-            {
-                PluginFailure.Publish(capability.GetType(), "catalog", exception);
-            }
         }
     }
 

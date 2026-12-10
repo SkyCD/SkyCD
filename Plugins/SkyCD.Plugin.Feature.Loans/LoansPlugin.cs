@@ -40,7 +40,7 @@ namespace SkyCD.Plugin.Feature.Loans;
 /// </summary>
 public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationProvider? translations = null) :
     IPluginCapability, ICatalogRepositoryConsumer, ICatalogFeaturePluginCapability,
-    ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability, ICatalogLifecyclePluginCapability,
+    ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability,
     IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer, ILocalizationPluginCapability,
     ITranslationRegistryConsumer
 {
@@ -74,8 +74,19 @@ public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationPr
     public void InitializeCatalogRepository(ICatalogRepositoryProvider catalogProvider)
     {
         ArgumentNullException.ThrowIfNull(catalogProvider);
+        if (ReferenceEquals(provider, catalogProvider))
+        {
+            return;
+        }
+
+        if (provider is not null)
+        {
+            provider.Changed -= OnCatalogChanged;
+        }
+
         provider = catalogProvider;
         catalogProvider.Changed += OnCatalogChanged;
+        RefreshCatalog();
     }
 
     /// <inheritdoc />
@@ -127,17 +138,6 @@ public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationPr
     }
 
     private Task OpenContactsAsync() => openConfigurationAsync?.Invoke(ContactsPageId) ?? Task.CompletedTask;
-
-    /// <inheritdoc />
-    public void OnCatalogLifecycle(CatalogLifecycle lifecycle, string? catalogPath)
-    {
-        if (lifecycle is CatalogLifecycle.Opened or CatalogLifecycle.Changed)
-        {
-            SeedStatusVariant();
-        }
-
-        Invalidate();
-    }
 
     /// <inheritdoc />
     public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogEntry> entries)
@@ -452,8 +452,18 @@ public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationPr
         return sample.Count == 0 ? null : string.Join(", ", sample);
     }
 
-    private void OnCatalogChanged(object? sender, CatalogLifecycle lifecycle) =>
-        OnCatalogLifecycle(lifecycle, provider?.CatalogPath);
+    private void OnCatalogChanged(object? sender, OpenCatalogChange change) =>
+        RefreshCatalog(change != OpenCatalogChange.Closed);
+
+    private void RefreshCatalog(bool seedStatus = true)
+    {
+        if (seedStatus && provider?.Repository is not null)
+        {
+            SeedStatusVariant();
+        }
+
+        Invalidate();
+    }
 
     private void Invalidate()
     {
