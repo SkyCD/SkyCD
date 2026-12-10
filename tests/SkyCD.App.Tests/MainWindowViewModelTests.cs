@@ -1752,7 +1752,6 @@ public class MainWindowViewModelTests
             vm.SaveCatalogCommand,
             vm.SaveCatalogAsCommand,
             vm.ExportCatalogCommand,
-            vm.OpenPropertiesCommand,
             vm.ExitApplicationCommand
         ];
         var commands = vm.FileMenuItems
@@ -1768,7 +1767,6 @@ public class MainWindowViewModelTests
             localization.Get(TextKeys.Save),
             localization.Get(TextKeys.SaveAs),
             localization.Get(TextKeys.ExportFileMenu),
-            localization.Get(TextKeys.Properties),
             localization.Get(TextKeys.Exit)
         ];
         var headers = vm.FileMenuItems
@@ -1787,18 +1785,17 @@ public class MainWindowViewModelTests
     {
         var vm = CreateViewModel();
 
-        // New | Open, Save, Save As | Export | Properties | Exit
+        // New | Open, Save, Save As | Export | Exit
         var separators = vm.FileMenuItems
             .Select((item, index) => (item, index))
             .Where(entry => entry.item.Header == "-")
             .Select(entry => entry.index)
             .ToArray();
-        Assert.Equal([1, 5, 8], separators);
+        Assert.Equal([1, 5, 7], separators);
 
         var items = vm.FileMenuItems.ToList();
         Assert.Equal("file_export", items[6].Key);
-        Assert.Equal(LocalizationService.Current.Get(TextKeys.Properties), items[7].Header);
-        Assert.Equal(LocalizationService.Current.Get(TextKeys.Exit), items[9].Header);
+        Assert.Equal(LocalizationService.Current.Get(TextKeys.Exit), items[8].Header);
     }
 
     [Fact]
@@ -1884,7 +1881,7 @@ public class MainWindowViewModelTests
         var splitIndex = items.IndexOf(split);
         Assert.Equal("-", items[splitIndex - 1].Header);
         Assert.Equal("-", items[splitIndex + 1].Header);
-        Assert.Same(FileMenuItem(vm, vm.OpenPropertiesCommand), items[splitIndex + 2]);
+        Assert.Equal(LocalizationService.Current.Get(TextKeys.Exit), items[splitIndex + 2].Header);
 
         vm.RefreshPluginMenuServices(new MenuExtensionManager([]));
 
@@ -2035,9 +2032,23 @@ public class MainWindowViewModelTests
             .ToList();
 
         var properties = Assert.Single(propertiesItems);
-        Assert.Contains(properties, vm.FileMenuItems);
+        Assert.Contains(properties, vm.EditMenuItems);
         Assert.Equal("Alt+Enter", properties.HotKey);
         Assert.Equal("Alt+Enter", properties.InputGesture);
+    }
+
+    [Fact]
+    public void EditMenu_PropertiesIsTheLastGroupAfterAdvancedFind()
+    {
+        var vm = CreateViewModel();
+        var localization = LocalizationService.Current;
+
+        var items = vm.EditMenuItems.ToList();
+        var properties = Assert.Single(items, item => ReferenceEquals(item.Command, vm.OpenPropertiesCommand));
+        Assert.Equal(localization.Get(TextKeys.Properties), properties.Header);
+        Assert.Equal(items.Count - 1, items.IndexOf(properties));
+        Assert.Equal("-", items[^2].Header);
+        Assert.Equal(localization.Get(TextKeys.AdvancedFind), items[^3].Header);
     }
 
     [Fact]
