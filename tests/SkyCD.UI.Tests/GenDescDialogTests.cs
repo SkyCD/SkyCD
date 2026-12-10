@@ -39,8 +39,8 @@ public sealed class GenDescDialogTests
             var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
             var api = new AvaloniaHostDialogService(() => owner);
             var plugin = new DiscoveredPluginFactory(resolveDialogService: () => api).BuildFromAssembly(assembly);
-            LocalizationService.Current.Register(localizationNamespace,
-                Assert.Single(plugin.Capabilities.OfType<ITranslationProvider>()));
+            TranslationCatalogRegistration.Register(LocalizationService.Current, localizationNamespace,
+                Assert.Single(plugin.Capabilities.OfType<ITranslationRegistryConsumer>()));
             var viewType = assembly.GetType($"SkyCD.Plugin.Feature.GenDesc.Views.{viewName}", throwOnError: true)!;
             Control? content = null;
             owner.Show();

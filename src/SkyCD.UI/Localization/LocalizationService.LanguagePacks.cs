@@ -121,7 +121,7 @@ public sealed partial class LocalizationService
         string? yaml;
         try
         {
-            yaml = provider.GetCatalog(cultureName);
+            yaml = provider(cultureName);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
         {

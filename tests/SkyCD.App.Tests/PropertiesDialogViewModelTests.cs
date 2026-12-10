@@ -162,7 +162,7 @@ public class PropertiesDialogViewModelTests
         {
             ["en"] = "metadata.Bitrate: \"Audio bitrate\""
         });
-        LocalizationService.Current.Register("plugins.demo.audio", provider);
+        LocalizationService.Current.Register("plugins.demo.audio", provider.GetCatalog);
         try
         {
             Assert.Equal("Audio bitrate", MediaMetadataValueFormatter.ResolveLabel("Bitrate", "demo.audio"));
@@ -176,9 +176,8 @@ public class PropertiesDialogViewModelTests
     }
 
     private sealed class TestTranslationProvider(IReadOnlyDictionary<string, string> translations)
-        : SkyCD.SDK.Localization.ITranslationProvider
     {
-        public IReadOnlyDictionary<string, string> GetTranslations() => translations;
+        public string? GetCatalog(string culture) => translations.GetValueOrDefault(culture);
     }
 
     [Fact]

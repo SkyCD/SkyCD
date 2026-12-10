@@ -11,7 +11,6 @@ using I18Next.Net.Backends;
 using I18Next.Net.Plugins;
 using I18Next.Net.TranslationTrees;
 using I18Next.Net.Yaml;
-using SkyCD.SDK.Localization;
 using SmartFormat;
 using SmartFormat.Core.Formatting;
 using SmartFormat.Core.Parsing;
@@ -50,7 +49,7 @@ public sealed partial class LocalizationService : ILocalizationService
             Language = ToLanguageName(CultureInfo.CurrentUICulture),
         };
         i18n.SetFallbackLanguages("en");
-        Register("core", new EmbeddedTranslationProvider());
+        Register("core", LoadCoreCatalog);
         LoadLanguagePacks(languageDirectory ?? Path.Combine(AppContext.BaseDirectory, "Data", "i18n"));
         if (userLanguageDirectory is not null)
         {
@@ -246,13 +245,13 @@ public sealed partial class LocalizationService : ILocalizationService
         yield return CultureInfo.GetCultureInfo("en");
     }
 
-    public void Register(string namespaceName, ITranslationProvider provider)
+    public void Register(string namespaceName, Func<string, string?> loadCatalog)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(namespaceName);
-        ArgumentNullException.ThrowIfNull(provider);
+        ArgumentNullException.ThrowIfNull(loadCatalog);
         lock (registryGate)
         {
-            providers[namespaceName] = new ProviderEntry(provider, providers.GetValueOrDefault(namespaceName)?.Current);
+            providers[namespaceName] = new ProviderEntry(loadCatalog, providers.GetValueOrDefault(namespaceName)?.Current);
             unavailableNamespaces.RemoveWhere(entry => entry.Namespace == namespaceName);
             if (namespaceName == "core")
             {
@@ -349,7 +348,7 @@ public sealed partial class LocalizationService : ILocalizationService
         var failed = false;
         try
         {
-            yaml = entry.Current.GetCatalog(level);
+            yaml = entry.Current(level);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
         {
@@ -382,7 +381,7 @@ public sealed partial class LocalizationService : ILocalizationService
         return ResolvePreviousLevelTable(entry.Previous, level);
     }
 
-    private static Dictionary<string, string>? ResolvePreviousLevelTable(ITranslationProvider? previous, string level)
+    private static Dictionary<string, string>? ResolvePreviousLevelTable(Func<string, string?>? previous, string level)
     {
         if (previous is null)
         {
@@ -391,7 +390,7 @@ public sealed partial class LocalizationService : ILocalizationService
 
         try
         {
-            var yaml = previous.GetCatalog(level);
+            var yaml = previous(level);
             return yaml is null ? null : ParseFlatYaml(yaml);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException and not StackOverflowException)
@@ -501,10 +500,10 @@ public sealed partial class LocalizationService : ILocalizationService
     }
 
     /// <summary>Current provider plus the one it replaced, for failure fallback.</summary>
-    private sealed class ProviderEntry(ITranslationProvider current, ITranslationProvider? previous)
+    private sealed class ProviderEntry(Func<string, string?> current, Func<string, string?>? previous)
     {
-        public ITranslationProvider Current = current;
-        public ITranslationProvider? Previous = previous;
+        public Func<string, string?> Current { get; } = current;
+        public Func<string, string?>? Previous { get; } = previous;
     }
 
     /// <summary>Serves registered provider YAML to the translator one language namespace at a time.</summary>
@@ -590,38 +589,34 @@ public sealed partial class LocalizationService : ILocalizationService
         }
     }
 
-    private sealed class EmbeddedTranslationProvider : ITranslationProvider
+    private static string? LoadCoreCatalog(string culture)
     {
-        public IReadOnlyDictionary<string, string> GetTranslations()
+        var assembly = typeof(LocalizationService).Assembly;
+        const string prefix = "SkyCD.UI.Translations.";
+        var flat = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var name in assembly.GetManifestResourceNames())
         {
-            var assembly = typeof(LocalizationService).Assembly;
-            const string prefix = "SkyCD.UI.Translations.";
-            var merged = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var name in assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix, StringComparison.Ordinal) && name.EndsWith(".yaml", StringComparison.Ordinal)))
+            if (!name.StartsWith(prefix, StringComparison.Ordinal) || !name.EndsWith(".yaml", StringComparison.Ordinal))
             {
-                var fileName = name[prefix.Length..^".yaml".Length];
-                // The final dash separates the culture (including an optional region) from the catalog group.
-                var separator = fileName.LastIndexOf('-');
-                var culture = separator < 0 ? fileName : fileName[..separator];
-                using var stream = assembly.GetManifestResourceStream(name)!;
-                using var reader = new StreamReader(stream);
-                if (!merged.TryGetValue(culture, out var flat))
-                {
-                    flat = new Dictionary<string, string>(StringComparer.Ordinal);
-                    merged[culture] = flat;
-                }
-
-                // Each embedded file is its own document. Shared roots such as window: must merge as flat keys.
-                foreach (var pair in ParseFlatYaml(reader.ReadToEnd()))
-                {
-                    flat.Add(pair.Key, pair.Value);
-                }
+                continue;
             }
 
-            return merged.ToDictionary(
-                pair => pair.Key,
-                pair => SerializeFlatYaml(pair.Value),
-                StringComparer.OrdinalIgnoreCase);
+            var fileName = name[prefix.Length..^".yaml".Length];
+            var separator = fileName.LastIndexOf('-');
+            var catalogCulture = separator < 0 ? fileName : fileName[..separator];
+            if (!string.Equals(culture, catalogCulture, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            using var stream = assembly.GetManifestResourceStream(name)!;
+            using var reader = new StreamReader(stream);
+            foreach (var pair in ParseFlatYaml(reader.ReadToEnd()))
+            {
+                flat.Add(pair.Key, pair.Value);
+            }
         }
+
+        return flat.Count == 0 ? null : SerializeFlatYaml(flat);
     }
 }

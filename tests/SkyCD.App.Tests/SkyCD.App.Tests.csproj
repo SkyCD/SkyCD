@@ -42,6 +42,9 @@
         <None Include="FormatFixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\SkyCD.Plugin.FileFormat.LegacySkyCD.Tests\Fixtures\Scd\*-sample.scd" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="TranslationFixtures/**/*.yaml" WithCulture="false" />
+    </ItemGroup>
     <!-- The views read their Twemoji artwork from the app's output (IconifyBundle Disk mode), which is not
          copied for a referencing project; mirror it so a window the tests instantiate paints its icons. -->
     <Target Name="CopyTwemojiArtwork" AfterTargets="Build">

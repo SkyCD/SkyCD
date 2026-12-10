@@ -18,8 +18,8 @@ public sealed class PluginTranslationRegistry(ILocalizationService localizer, IL
         var active = new HashSet<string>(StringComparer.Ordinal);
         foreach (var plugin in plugins)
         {
-            var providers = plugin.Capabilities.OfType<ILocalizationPluginCapability>().ToArray();
-            if (providers.Length == 0)
+            var consumers = plugin.Capabilities.OfType<ITranslationRegistryConsumer>().ToArray();
+            if (consumers.Length == 0)
             {
                 continue;
             }
@@ -27,17 +27,20 @@ public sealed class PluginTranslationRegistry(ILocalizationService localizer, IL
             // Domains follow plugin assembly names (plugins.metadata.opensubtitles), not the persisted
             // plugin IDs; anything outside the SkyCD.Plugin.* convention keeps its legacy ID-based domain.
             var namespaceName = TranslationNamespace.FromAssemblyName(
-                providers[0].GetType().Assembly.GetName().Name, plugin.Id);
-            active.Add(namespaceName);
+                consumers[0].GetType().Assembly.GetName().Name, plugin.Id);
             try
             {
-                localizer.Register(namespaceName, new PluginTranslationProvider(providers));
-                localizer.RegisterPluginNamespace(plugin.Id, namespaceName);
-                registered.Add(namespaceName);
+                if (TranslationCatalogRegistration.Register(localizer, namespaceName, consumers))
+                {
+                    localizer.RegisterPluginNamespace(plugin.Id, namespaceName);
+                    registered.Add(namespaceName);
+                    active.Add(namespaceName);
+                }
             }
             catch (Exception exception)
             {
                 // Plugin code is an isolation boundary: keep the last good catalog on refresh.
+                active.Add(namespaceName);
                 logger.LogWarning(exception, "Could not load translations for plugin '{PluginId}'.", plugin.Id);
             }
         }
