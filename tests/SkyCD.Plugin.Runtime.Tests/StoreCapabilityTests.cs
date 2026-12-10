@@ -5,7 +5,9 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
-using SkyCD.SDK.Capabilities.Accounts;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Ownership;
 using SkyCD.Plugin.Runtime.Factories;
@@ -26,35 +28,44 @@ public sealed class StoreCapabilityTests
         plugin.RegisterPluginServices(container);
 
         Assert.Same(store, container.ResolveMany<IOwnershipProvider>().Distinct().Single());
-        Assert.Same(store, container.ResolveMany<IAccountConnector>().Distinct().Single());
+        Assert.Same(store, container.ResolveMany<ILiveSource>().Distinct().Single());
         Assert.Same(store, container.Resolve<IOwnershipProvider>(serviceKey: typeof(IOwnershipProvider)));
 
         using var cancellation = new CancellationTokenSource();
         await container.ResolveMany<IOwnershipProvider>().Distinct().Single().SyncAsync(cancellation.Token);
-        var connection = await container.ResolveMany<IAccountConnector>().Distinct().Single().ConnectAsync(cancellation.Token);
-        Assert.True(connection.Success);
-        Assert.Equal("account-341", connection.AccountId);
+        var folder = new CatalogRecord("folder", "Store", CatalogRecordKind.Folder);
+        var token = new TestMediaToken();
+        await container.ResolveMany<ILiveSource>().Distinct().Single().RegisterAsync(folder, token, cancellation.Token);
 
-        Assert.Equal(new[] { "sync", "connect" }, store.Calls);
+        Assert.Equal(new[] { "sync", "register" }, store.Calls);
         Assert.All(store.Tokens, token => Assert.Equal(cancellation.Token, token));
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.SyncAsync(cancellation.Token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.ConnectAsync(cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.RegisterAsync(folder, token, cancellation.Token));
     }
+
+    private sealed class TestMediaToken : ICatalogMediaToken;
 }
 
-public sealed class StoreCapability : IOwnershipProvider, IAccountConnector
+public sealed class StoreCapability : IOwnershipProvider, ILiveSource
 {
     public List<string> Calls { get; } = [];
     public List<CancellationToken> Tokens { get; } = [];
 
     public Task SyncAsync(CancellationToken cancellationToken = default) => RecordAsync("sync", cancellationToken);
 
-    public async Task<AccountConnectionResult> ConnectAsync(CancellationToken cancellationToken = default)
-    {
-        await RecordAsync("connect", cancellationToken);
-        return new AccountConnectionResult { Success = true, AccountId = "account-341" };
-    }
+    public LiveSourceType Type => LiveSourceType.InternetSource;
+    public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.store"];
+
+    public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
+        string? catalogParentId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<PluginConfigurationPage?>(null);
+
+    public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+        RecordAsync("register", cancellationToken);
+
+    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) =>
+        RecordAsync("unregister", cancellationToken);
 
     private Task RecordAsync(string operation, CancellationToken token)
     {

@@ -65,10 +65,10 @@ public sealed record InternetSourceFile(
     {
         if (file.ParentId is not { } parentId || find(parentId) is not { } source ||
             !InternetSourceRefreshSettings.IsAccount(source) ||
-            !Equals(source.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix") ||
-            !Equals(file.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix") ||
-            !Equals(file.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey),
-                source.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey)) ||
+            !Equals(source.Properties.GetValueOrDefault(LegacyAccountProperties.ProviderKey), "magix") ||
+            !Equals(file.Properties.GetValueOrDefault(LegacyAccountProperties.ProviderKey), "magix") ||
+            !Equals(file.Properties.GetValueOrDefault(LegacyAccountProperties.KeyKey),
+                source.Properties.GetValueOrDefault(LegacyAccountProperties.KeyKey)) ||
             file.Properties.GetValueOrDefault("URL") is not string address || GetMagixDownloadUri(address) is null)
         {
             return null;
