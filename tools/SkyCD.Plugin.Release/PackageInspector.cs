@@ -1,3 +1,4 @@
+using SkyCD.IO.FileSystem.Exceptions;
 using FsPath = SkyCD.IO.FileSystem.Path;
 using SkyCD.IO.FileSystem.Enums;
 using System.IO.Compression;
@@ -31,8 +32,15 @@ public static class PackageInspector
         long expanded = 0;
         foreach (var entry in archive.Entries)
         {
-            if (FsPath.TryNormalizeSafeEntryName(entry.FullName, PackagePathRules) is not (true, var name))
-                throw new InvalidDataException("The package contains an unsafe entry path.");
+            string name;
+            try
+            {
+                name = FsPath.NormalizeSafeEntryName(entry.FullName, PackagePathRules);
+            }
+            catch (Exception exception) when (exception is EmptyEntryNameException or UnsafeEntryNameException)
+            {
+                throw new InvalidDataException("The package contains an unsafe entry path.", exception);
+            }
             if (!names.Add(name))
                 throw new InvalidDataException("The package contains duplicate ZIP entries.");
             if (((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000)

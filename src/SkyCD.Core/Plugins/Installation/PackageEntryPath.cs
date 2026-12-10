@@ -1,5 +1,6 @@
+using System;
 using SkyCD.IO.FileSystem.Enums;
-using SkyCD.IO.FileSystem.Results;
+using SkyCD.IO.FileSystem.Exceptions;
 using FsPath = SkyCD.IO.FileSystem.Path;
 
 namespace SkyCD.Core.Plugins.Installation;
@@ -9,12 +10,27 @@ internal static class PackageEntryPath
     private const EntryPathRules Rules =
         EntryPathRules.SkipCurrentDirectorySegments | EntryPathRules.RejectControlCharacters;
 
-    internal static SafeEntryNameResult TryNormalize(string? raw)
+    internal static string? NormalizeOrNull(string? raw)
     {
-        var (success, normalized) = FsPath.TryNormalizeSafeEntryName(raw, Rules);
-        return new(success, success ? normalized : string.Empty);
+        try
+        {
+            return FsPath.NormalizeSafeEntryName(raw, Rules);
+        }
+        catch (Exception exception) when (exception is EmptyEntryNameException or UnsafeEntryNameException)
+        {
+            return null;
+        }
     }
 
-    internal static PathResolutionResult TryResolveUnderRoot(string root, string normalized) =>
-        FsPath.TryResolveUnderRoot(root, normalized);
+    internal static string? ResolveUnderRootOrNull(string root, string normalized)
+    {
+        try
+        {
+            return FsPath.ResolveUnderRoot(root, normalized);
+        }
+        catch (PathOutsideRootException)
+        {
+            return null;
+        }
+    }
 }
