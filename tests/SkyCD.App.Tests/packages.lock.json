@@ -1300,6 +1300,11 @@
         "resolved": "3.119.4",
         "contentHash": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
       },
+      "SkyCD.IO.FileSystem": {
+        "type": "Transitive",
+        "resolved": "1.0.0",
+        "contentHash": "L9VnbXQGHUX4PycG7orQuVZcAOIuBy2hLcjZm8dQeeydD6PM1jDVJsb0MZoFPmSxOqUJHWh8PjmT0FdsQuluZg=="
+      },
       "SkyCD.Lookup.Twemoji": {
         "type": "Transitive",
         "resolved": "0.1.0",
@@ -1730,6 +1735,7 @@
           "Duende.IdentityModel": "[8.1.0, )",
           "NuGet.Packaging": "[8.0.0, )",
           "SkyCD.Couchbase": "[1.0.0, )",
+          "SkyCD.IO.FileSystem": "[1.0.0, 1.0.0]",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "System.Security.Cryptography.Pkcs": "[10.0.15, )",
           "System.Security.Cryptography.ProtectedData": "[11.0.0, )",

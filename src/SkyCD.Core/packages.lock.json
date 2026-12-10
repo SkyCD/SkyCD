@@ -42,6 +42,12 @@
           "System.Security.Cryptography.Pkcs": "8.0.1"
         }
       },
+      "SkyCD.IO.FileSystem": {
+        "type": "Direct",
+        "requested": "[1.0.0, 1.0.0]",
+        "resolved": "1.0.0",
+        "contentHash": "L9VnbXQGHUX4PycG7orQuVZcAOIuBy2hLcjZm8dQeeydD6PM1jDVJsb0MZoFPmSxOqUJHWh8PjmT0FdsQuluZg=="
+      },
       "System.Security.Cryptography.Pkcs": {
         "type": "Direct",
         "requested": "[10.0.15, )",

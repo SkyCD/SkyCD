@@ -1,3 +1,5 @@
+using FsStream = SkyCD.IO.FileSystem.Stream;
+using StreamCopyLimitExceededException = SkyCD.IO.FileSystem.StreamCopyLimitExceededException;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -291,20 +293,12 @@ internal sealed class PluginPackageInspector
                 using var source = entry.Open();
                 using var destination = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write,
                     FileShare.None);
-                long written = 0;
-                var buffer = new byte[81920];
-                int read;
-                while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    written += read;
-                    if (written > MaxEntryBytes)
-                    {
-                        throw new PluginArchiveCorruptException(packageId,
-                            $"entry '{entry.FullName}' exceeds the {MaxEntryBytes} byte limit");
-                    }
-
-                    destination.Write(buffer, 0, read);
-                }
+                FsStream.CopyBounded(source, destination, MaxEntryBytes);
+            }
+            catch (StreamCopyLimitExceededException)
+            {
+                throw new PluginArchiveCorruptException(packageId,
+                    $"entry '{entry.FullName}' exceeds the {MaxEntryBytes} byte limit");
             }
             catch (InvalidDataException)
             {

@@ -1,41 +1,16 @@
-using System;
-using System.IO;
-using System.Linq;
+using FsPath = SkyCD.IO.FileSystem.Path;
+using EntryPathRules = SkyCD.IO.FileSystem.EntryPathRules;
 
 namespace SkyCD.Core.Plugins.Installation;
 
-/// <summary>Applies the same entry name rules in the installer and the release validator.</summary>
 internal static class PackageEntryPath
 {
-    internal static bool TryNormalize(string? raw, out string normalized)
-    {
-        normalized = string.Empty;
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return false;
-        }
+    private const EntryPathRules Rules =
+        EntryPathRules.SkipCurrentDirectorySegments | EntryPathRules.RejectControlCharacters;
 
-        var candidate = raw.Replace('\\', '/').Trim();
-        if (Path.IsPathRooted(candidate) || candidate.StartsWith('/') || candidate.Contains(':'))
-        {
-            return false;
-        }
+    internal static bool TryNormalize(string? raw, out string normalized) =>
+        FsPath.TryNormalizeSafeEntryName(raw, out normalized, Rules);
 
-        var segments = candidate.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Any(static segment => segment == ".." || segment.Any(char.IsControl)))
-        {
-            return false;
-        }
-
-        normalized = string.Join('/', segments.Where(static segment => segment != "."));
-        return normalized.Length > 0;
-    }
-
-    internal static bool TryResolveUnderRoot(string root, string normalized, out string fullPath)
-    {
-        fullPath = Path.GetFullPath(Path.Combine(root, normalized));
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        var rootWithSeparator = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
-        return fullPath.StartsWith(rootWithSeparator, comparison) || string.Equals(fullPath, root, comparison);
-    }
+    internal static bool TryResolveUnderRoot(string root, string normalized, out string fullPath) =>
+        FsPath.TryResolveUnderRoot(root, normalized, out fullPath);
 }

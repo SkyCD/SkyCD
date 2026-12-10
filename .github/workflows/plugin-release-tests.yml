@@ -9,7 +9,6 @@ on:
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
       - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
       - 'tools/SkyCD.Plugin.Release/**'
-      - 'src/SkyCD.Core/Plugins/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
   push:
     branches: [main]
@@ -19,7 +18,6 @@ on:
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
       - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
       - 'tools/SkyCD.Plugin.Release/**'
-      - 'src/SkyCD.Core/Plugins/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
   workflow_dispatch:
 
@@ -44,6 +42,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test tests/SkyCD.Plugin.Release.Tests --configuration Release -p:RestoreLockedMode=true
+        env:
+          NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
 
   package-install:
     runs-on: ubuntu-latest

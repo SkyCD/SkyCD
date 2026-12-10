@@ -1,5 +1,6 @@
+using FsPath = SkyCD.IO.FileSystem.Path;
+using EntryPathRules = SkyCD.IO.FileSystem.EntryPathRules;
 using System.IO.Compression;
-using SkyCD.Core.Plugins.Installation;
 using System.Security.Cryptography;
 using System.Xml;
 using System.Xml.Linq;
@@ -8,6 +9,9 @@ namespace SkyCD.Plugin.Release;
 
 public static class PackageInspector
 {
+    private const EntryPathRules PackagePathRules =
+        EntryPathRules.SkipCurrentDirectorySegments | EntryPathRules.RejectControlCharacters;
+
     public static string Digest(string path)
     {
         using var stream = File.OpenRead(path);
@@ -27,7 +31,7 @@ public static class PackageInspector
         long expanded = 0;
         foreach (var entry in archive.Entries)
         {
-            if (!PackageEntryPath.TryNormalize(entry.FullName, out var name))
+            if (!FsPath.TryNormalizeSafeEntryName(entry.FullName, out var name, PackagePathRules))
                 throw new InvalidDataException("The package contains an unsafe entry path.");
             if (!names.Add(name))
                 throw new InvalidDataException("The package contains duplicate ZIP entries.");

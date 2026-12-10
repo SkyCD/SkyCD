@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+        <PackageReference Include="SkyCD.IO.FileSystem" Version="[1.0.0]" />
     <ProjectReference Include="..\SkyCD.Couchbase\SkyCD.Couchbase.csproj" />
     <ProjectReference Include="..\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj" />
   </ItemGroup>
