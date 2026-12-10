@@ -5034,7 +5034,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool CanSplitCatalog()
     {
-        if (isDisposed || IsCatalogLoading || !hasRewritableFormat)
+        if (isDisposed || IsCatalogLoading || !IsSaveAsEnabled)
         {
             return false;
         }

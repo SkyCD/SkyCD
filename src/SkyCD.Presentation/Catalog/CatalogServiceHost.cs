@@ -20,9 +20,10 @@ namespace SkyCD.Presentation.Catalog;
 
 /// <summary>Owns the catalog services and live source registrations exposed by the desktop host.</summary>
 public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindowViewModel> resolveViewModel,
-    Action<Type, Exception> reportFailure)
+    Action<Type, Exception> reportFailure,
+    Func<IReadOnlySet<string>>? resolveSecretNames = null)
 {
-    private readonly CatalogSnapshotReader snapshots = new(catalog);
+    private readonly CatalogSnapshotReader snapshots = new(catalog, resolveSecretNames);
     private readonly CatalogRecordReplacement replacement = new(catalog);
     private readonly SemaphoreSlim synchronization = new(1, 1);
     private readonly Dictionary<string, ActiveSource> activeSources = new(StringComparer.Ordinal);

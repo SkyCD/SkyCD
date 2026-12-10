@@ -231,11 +231,16 @@ public partial class App : Avalonia.Application
             (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
             ?? appServiceProvider!.Resolve<MainWindowViewModel>();
 
-        var catalogHost = new CatalogServiceHost(appServiceProvider!.Resolve<OpenCatalogState>(),
-            ResolveActiveCatalog, (source, exception) => PluginFailure.Publish(source, "catalog", exception));
+        var catalogState = appServiceProvider!.Resolve<OpenCatalogState>();
+        var exportHost = new CatalogSaveHostApi(repositoryManager, catalogState,
+            ServiceProvider.Resolve<PluginManager>, ServiceProvider.Resolve<FileFormatManager>);
+        var catalogHost = new CatalogServiceHost(catalogState,
+            ResolveActiveCatalog, (source, exception) => PluginFailure.Publish(source, "catalog", exception),
+            () => CatalogSaveHostApi.GetCatalogSecretPropertyNames(ServiceProvider.Resolve<PluginManager>()));
         appServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance<PluginCatalogServiceResolver>(catalogHost.ForPlugin);
+        ServiceProvider.RegisterInstance<IFileFormatService>(exportHost.FileFormats);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
         ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();

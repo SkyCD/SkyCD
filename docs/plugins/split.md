@@ -30,9 +30,9 @@ button stay visible but disabled so the layout does not shift, and **Close** dis
 Reopen File > Split... to change the options and try again.
 
 The dialog collects the output folder (the source folder by default), the part file name pattern,
-the maximum entries per part and an optional maximum part size as a secondary cap. It also asks for
-the saving format: only formats that can be written and read back are offered, so every part reopens
-as a valid catalog. The pattern defaults to `part #N` plus the chosen format's extension. `#N`
+the maximum entries per part and an optional maximum part size as a secondary cap. The output format
+can be any installed writer available under Save As. The pattern
+defaults to `part #N` plus the chosen format's extension. `#N`
 expands to the legacy `#1`, `#2` naming, so splitting to `.scd` reproduces the original SkyCD Split
 output; `{n}`, `{total}` and `{source}` are also available. The pattern extension must belong to the
 chosen format, and a pattern that expands to anything but a plain file name in the output folder is
@@ -42,10 +42,10 @@ serializes to, so a part file is never larger than the limit unless a single ent
 
 ## Writing the parts
 
-Parts are written through the host save surface a plugin receives as `ICatalogSaveHostApi`, so a
-plugin never binds to a catalog format. That surface uses the same save path as Save As, with the
-same catalog-scope data (virtual collections, custom status definitions, scan exclusions, AI
-exclusions and auxiliary account data) travelling into every part. Formats that do not preserve
+Split reads the active catalog through `ICatalogService.ReadDocumentsAsync` and gets its writer from
+`IFileFormatService.GetWriter`. It reuses that writer to trial-write parts for the size limit, assess
+data loss, and encode the final staged files. Each part includes catalog-scope data such as virtual collections, custom status
+definitions, scan exclusions, AI exclusions and auxiliary account data. Formats that do not preserve
 catalog scope show the existing data-loss warning once for the whole run, not once per part. Save As
 and Split also warn when entry property names differ in the source catalog but the save snapshot treats
 them as the same name. An accepted write keeps the first original name and value if the selected format

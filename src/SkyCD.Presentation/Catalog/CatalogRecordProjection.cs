@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text.Json;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Collections;
@@ -16,12 +17,13 @@ internal static class CatalogRecordProjection
 {
     internal const string SourceTypeProperty = "skycd.live_source_type";
 
-    public static CatalogRecord Read(CatalogDocument document, bool readSourceConfiguration = false)
+    public static CatalogRecord Read(CatalogDocument document, bool readSourceConfiguration = false,
+        IReadOnlySet<string>? secretNames = null, bool copyPropertyValues = false)
     {
         var properties = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var (key, stored) in document.Properties)
         {
-            if (InternetSourceRefreshSettings.IsCredentialStorageProperty(key))
+            if (InternetSourceRefreshSettings.IsCredentialStorageProperty(key) || secretNames?.Contains(key) == true)
             {
                 continue;
             }
@@ -36,11 +38,18 @@ internal static class CatalogRecordProjection
                 continue;
             }
 
-            properties.Add(key, value);
+            properties.Add(key, copyPropertyValues ? CopyPropertyValue(value) : value);
         }
 
         return Project(document, properties);
     }
+
+    internal static object? CopyPropertyValue(object? value) => value switch
+    {
+        JsonElement element => element.Clone(),
+        null or string or ValueType => value,
+        _ => JsonSerializer.SerializeToElement(value)
+    };
 
     public static CatalogDocument Import(CatalogRecord record)
     {

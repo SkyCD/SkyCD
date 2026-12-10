@@ -1,14 +1,29 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
+using System.Threading.Tasks;
+using Couchbase.Lite;
 using SkyCD.Couchbase;
+using SkyCD.Documents;
+using SkyCD.Documents.Collections;
+using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogSnapshotReader(OpenCatalogState catalog)
+internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
+    Func<IReadOnlySet<string>>? resolveSecretNames = null)
 {
+    private static readonly ConditionalWeakTable<CatalogRecord, Capture> Captures = new();
+
+    internal sealed record Capture(CatalogDocumentRepository Repository, int Generation,
+        IReadOnlyDictionary<string, CatalogDocument> Documents);
+
+    internal static Capture? GetCapture(CatalogRecord record) =>
+        Captures.TryGetValue(record, out var capture) ? capture : null;
+
     public IAsyncEnumerable<CatalogRecord> Read(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -25,13 +40,48 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog)
                 return [];
             }
 
-            var entries = repository.GetAll();
-            var byId = entries.ToDictionary(static entry => entry.Id, StringComparer.Ordinal);
-            return entries.Select(entry => CatalogRecordProjection.Read(entry) with
+            var generation = catalog.Generation;
+            var entries = repository.GetAll().ToDictionary(entry => entry.Id, CopyDocument, StringComparer.Ordinal);
+            var records = CaptureRecords(entries, resolveSecretNames?.Invoke(), cancellationToken);
+            var capture = new Capture(repository, generation, entries);
+            foreach (var record in records)
             {
-                Path = CatalogEntryProjection.BuildPath(entry, byId)
-            }).ToArray();
+                Captures.Add(record, capture);
+            }
+
+            return records;
         });
-        return snapshot.ToAsyncEnumerable();
+        return Enumerate(snapshot, cancellationToken);
+    }
+
+    private static CatalogDocument CopyDocument(CatalogDocument document) =>
+        document.WithProperties(new PropertiesCollection(document.Properties.ToDictionary(
+            property => property.Key, property => property.Value is Blob ? property.Value : CatalogRecordProjection.CopyPropertyValue(property.Value),
+            StringComparer.Ordinal)));
+
+    internal static CatalogRecord[] CaptureRecords(IReadOnlyDictionary<string, CatalogDocument> documents,
+        IReadOnlySet<string>? secretNames, CancellationToken cancellationToken)
+    {
+        var records = new List<CatalogRecord>(documents.Count);
+        foreach (var document in documents.Values)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            records.Add(CatalogRecordProjection.Read(document, secretNames: secretNames, copyPropertyValues: true) with
+            {
+                Path = CatalogEntryProjection.BuildPath(document, documents)
+            });
+        }
+
+        return records.ToArray();
+    }
+
+    internal static async IAsyncEnumerable<CatalogRecord> Enumerate(CatalogRecord[] records,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        await foreach (var record in records.ToAsyncEnumerable().WithCancellation(cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return record;
+        }
     }
 }

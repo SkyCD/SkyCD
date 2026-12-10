@@ -1902,10 +1902,10 @@ public class MainWindowViewModelTests
 
         Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
 
-        vm.SetFileFormatAvailability(hasReadable: true, hasWritable: true, hasRewritable: false);
+        vm.SetFileFormatAvailability(hasReadable: false, hasWritable: true, hasRewritable: false);
 
         Assert.True(vm.IsSaveAsEnabled);
-        Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+        Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
 
         vm.SetFileFormatAvailability(hasReadable: true, hasWritable: true, hasRewritable: true);
 

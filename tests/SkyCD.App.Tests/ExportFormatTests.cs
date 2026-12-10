@@ -9,7 +9,9 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Services;
 using Xunit;
 using SkyCD.TestSupport;
 
@@ -17,6 +19,50 @@ namespace SkyCD.App.Tests;
 
 public sealed class ExportFormatTests
 {
+    [Fact]
+    public void DefaultsPreferMatchingFormatsAndFallBackToHighestPriority()
+    {
+        var manager = new FileFormatManager([
+            new FixtureFormat("a-export", ".csv", priority: 1),
+            new FixtureFormat("b-export", ".html", priority: 3),
+            new FixtureFormat("catalog", ".scd", canRead: true, priority: 5)
+        ]);
+
+        Assert.Equal("catalog", manager.GetDefaultWritingFormatId("unknown.file"));
+        Assert.Equal("b-export", manager.GetDefaultExportFormatId("catalog.scd"));
+        Assert.Equal("catalog", manager.GetDefaultWritingFormatId("catalog.csv"));
+        Assert.Equal("a-export", manager.GetDefaultExportFormatId("catalog.csv"));
+        Assert.Equal("catalog", manager.GetWritableFormats()[0].FormatId);
+        Assert.Equal("b-export", manager.GetExportFormats()[0].FormatId);
+    }
+
+    [Fact]
+    public async Task ReaderLoadsTheSelectedFile()
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog.scd");
+        await File.WriteAllTextAsync(path, "catalog contents");
+        IFileFormatService service = new FileFormatManager([new FixtureFormat("catalog", ".scd", canRead: true)]);
+
+        IFileReader reader = service.GetReader(path);
+        var result = await reader.ReadAsync();
+
+        Assert.Equal("catalog", reader.SupportedFormat.FormatId);
+        Assert.Equal("catalog contents", Assert.IsType<string>(result.Payload));
+        using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
+    public void MarkedWriterAppearsInExportAndStaysOutOfSaveAs()
+    {
+        var manager = new FileFormatManager([new MarkedExporter()]);
+
+        Assert.Empty(manager.GetCatalogSaveFormats());
+        Assert.Null(manager.GetDefaultWritingFormatId("report.data"));
+        Assert.Equal("marked", Assert.Single(manager.GetExportFormats()).FormatId);
+        Assert.Equal("marked", manager.GetDefaultExportFormatId("report.data"));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("fixture-csv")]
@@ -182,13 +228,39 @@ public sealed class ExportFormatTests
         Assert.Equal(timestamp, rows[1]["modified"]);
     }
 
-    private sealed class FixtureFormat(string id, string extension, bool canRead = false) : IFileFormatPluginCapability
+    private sealed class MarkedExporter : IFileFormatPluginCapability, IFileExporter
     {
-        public FileFormatDescriptor SupportedFormat => new(id, id, [extension], [], canRead, true);
-        public object? Payload { get; private set; }
+        public FileFormatDescriptor SupportedFormat => new("marked", "Marked", [".data"], [], true, true);
 
         public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
+            IReadOnlyList<(string FileName, IAsyncEnumerable<CatalogRecord> Records)> parts,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<long> WriteAsync(string fileName, IAsyncEnumerable<CatalogRecord> records,
+            string destinationPath, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private sealed class FixtureFormat(string id, string extension, bool canRead = false, int priority = 0) : IFileFormatPluginCapability
+    {
+        public FileFormatDescriptor SupportedFormat => new(id, id, [extension], [], canRead, true) { Priority = priority };
+        public object? Payload { get; private set; }
+
+        public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            using var reader = new StreamReader(request.Source, leaveOpen: true);
+            return new FileFormatReadResult
+            {
+                Success = true,
+                Payload = await reader.ReadToEndAsync(cancellationToken)
+            };
+        }
 
         public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
             CancellationToken cancellationToken = default)

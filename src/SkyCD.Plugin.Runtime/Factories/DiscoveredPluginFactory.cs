@@ -46,7 +46,8 @@ public sealed class DiscoveredPluginFactory
                 TranslationNamespace.FromAssemblyName(plugin.AssemblyName, plugin.Id))),
         new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
         new(typeof(ICatalogService), (factory, plugin) =>
-            BindPluginService(factory.resolveCatalogService, plugin.Id))
+            BindPluginService(factory.resolveCatalogService, plugin.Id)),
+        new(typeof(IFileFormatService), (factory, _) => factory.resolveFileFormatService)
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
@@ -97,6 +98,7 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<string, ICatalogService>? resolveCatalogService;
 
     private readonly ILoggerFactory loggerFactory;
+    private readonly Func<IFileFormatService>? resolveFileFormatService;
 
     private PluginLogger CreatePluginLogger(string pluginId) =>
         new HostPluginLogger(loggerFactory.CreateLogger($"SkyCD.Plugins.{pluginId}"));
@@ -111,7 +113,8 @@ public sealed class DiscoveredPluginFactory
         Func<string, IPluginDatabaseService>? resolveDataStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
         ILoggerFactory? loggerFactory = null,
-        PluginCatalogServiceResolver? resolveCatalogService = null)
+        PluginCatalogServiceResolver? resolveCatalogService = null,
+        Func<IFileFormatService>? resolveFileFormatService = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
@@ -120,6 +123,7 @@ public sealed class DiscoveredPluginFactory
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
+        this.resolveFileFormatService = resolveFileFormatService;
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version

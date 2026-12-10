@@ -10,6 +10,7 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Services;
@@ -271,6 +272,42 @@ public sealed class DiscoveredPluginFactoryTests
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
 
         Assert.Empty(plugin.Capabilities.OfType<CatalogServiceCapability>());
+    }
+
+    [Fact]
+    public void BuildFromAssembly_InjectsCatalogAndFileFormatServicesSeparately()
+    {
+        var catalog = new StubCatalogService();
+        var formats = new StubFileFormatService();
+        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => catalog,
+            resolveFileFormatService: () => formats);
+        var assembly = Assembly.GetExecutingAssembly();
+
+        var plugin = factory.BuildFromAssembly(assembly);
+        var capability = Assert.Single(plugin.Capabilities.OfType<FileFormatServiceCapability>());
+        Assert.Same(catalog, capability.Catalog);
+        Assert.Same(formats, capability.FileFormats);
+
+        var withoutFormats = new DiscoveredPluginFactory(resolveCatalogService: _ => catalog).BuildFromAssembly(assembly);
+        Assert.Empty(withoutFormats.Capabilities.OfType<FileFormatServiceCapability>());
+    }
+
+    private sealed class StubFileFormatService : IFileFormatService
+    {
+        public IReadOnlyList<FileFormatDescriptor> ReadableFormats => [];
+        public IReadOnlyList<FileFormatDescriptor> WritableFormats => [];
+        public IReadOnlyList<FileFormatDescriptor> ExportOnlyFormats => [];
+        public string? DefaultWritingFormatId => null;
+        public string? DefaultExportFormatId => null;
+        public IFileReader GetReader(string fileName) => throw new NotSupportedException();
+        public IFileWriter GetWriter(string formatId) => throw new NotSupportedException();
+    }
+
+    private sealed class FileFormatServiceCapability(ICatalogService catalog, IFileFormatService fileFormats)
+        : IPluginCapability
+    {
+        public ICatalogService Catalog { get; } = catalog;
+        public IFileFormatService FileFormats { get; } = fileFormats;
     }
 
     private sealed class StubCatalogService : ICatalogService

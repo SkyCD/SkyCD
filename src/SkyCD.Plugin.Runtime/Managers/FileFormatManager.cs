@@ -19,7 +19,7 @@ namespace SkyCD.Plugin.Runtime.Managers;
 /// <summary>
 /// Shared catalog facade for file-format metadata and read/write operations.
 /// </summary>
-public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> fileFormatProviders,
+public sealed partial class FileFormatManager(IEnumerable<IFileFormatPluginCapability> fileFormatProviders,
     ILogger<FileFormatManager>? logger = null, IEnumerable<IHasSecretProperties>? secretPropertyProviders = null,
     Func<string?>? protectionPassword = null)
 {
@@ -73,9 +73,13 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     }
 
     public IReadOnlyList<FileFormatDescriptor> GetCatalogSaveFormats() =>
-        GetSaveFormats()
-            .Where(static format => format.CanRead || IsLegacyBinarySaveFormat(format))
-            .OrderByDescending(static format => format.FormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
+        fileFormatProviders
+            .Where(static capability => capability.SupportedFormat.CanWrite && !IsExportFormat(capability))
+            .Select(static capability => capability.SupportedFormat)
+            .OrderByDescending(static format => format.Priority)
+            .ThenByDescending(static format => format.FormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
+            .ThenBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
     public string ResolveCatalogSaveFormatId(string path, string? selectedFormatId)
@@ -121,8 +125,9 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return fileFormatProviders
             .Select(static capability => capability.SupportedFormat)
             .Where(static format => format.CanRead)
+            .OrderByDescending(static format => format.Priority)
+            .ThenBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 
@@ -131,8 +136,9 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return fileFormatProviders
             .Select(static capability => capability.SupportedFormat)
             .Where(static format => format.CanWrite)
+            .OrderByDescending(static format => format.Priority)
+            .ThenBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 
@@ -153,13 +159,17 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     public IReadOnlyList<FileFormatDescriptor> GetExportFormats()
     {
         return fileFormatProviders
+            .Where(static capability => capability.SupportedFormat.CanWrite && IsExportFormat(capability))
             .Select(static capability => capability.SupportedFormat)
-            .Where(static format => format.CanWrite && !format.CanRead &&
-                !IsLegacyBinarySaveFormat(format))
+            .OrderByDescending(static format => format.Priority)
+            .ThenBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
+
+    private static bool IsExportFormat(IFileFormatPluginCapability capability) =>
+        capability is IFileExporter ||
+        !capability.SupportedFormat.CanRead && !IsLegacyBinarySaveFormat(capability.SupportedFormat);
 
     public string ResolveExportFormatId(string path, string? selectedFormatId)
     {
@@ -300,6 +310,33 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return GetSaveFormats();
     }
 
+    public string? GetDefaultWritingFormatId(string? sourceFileName) =>
+        SelectDefaultFormat(GetCatalogSaveFormats(), sourceFileName);
+
+    public string? GetDefaultExportFormatId(string? sourceFileName) =>
+        SelectDefaultFormat(GetExportFormats(), sourceFileName);
+
+    private static string? SelectDefaultFormat(IReadOnlyList<FileFormatDescriptor> formats, string? sourceFileName)
+    {
+        if (!string.IsNullOrWhiteSpace(sourceFileName))
+        {
+            var match = formats
+                .Select(format => (Format: format, ExtensionLength: format.Extensions
+                    .Where(extension => MatchesExtension(sourceFileName, extension))
+                    .Select(extension => NormalizeExtension(extension).Length)
+                    .DefaultIfEmpty().Max()))
+                .Where(candidate => candidate.ExtensionLength > 0)
+                .OrderByDescending(candidate => candidate.ExtensionLength)
+                .FirstOrDefault().Format;
+            if (match is not null)
+            {
+                return match.FormatId;
+            }
+        }
+
+        return formats.FirstOrDefault()?.FormatId;
+    }
+
     public string ResolveFormatId(string? explicitFormatId, string path, bool forWrite)
     {
         var formats = forWrite ? GetSaveFormats() : GetOpenFormats();
@@ -413,6 +450,12 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             throw new FileFormatNotReadableException(formatHandler.SupportedFormat.FormatId);
         }
 
+        return await ReadAsync(formatHandler, request, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<FileFormatReadResult> ReadAsync(IFileFormatPluginCapability formatHandler,
+        FileFormatReadRequest request, CancellationToken cancellationToken)
+    {
         var formatId = formatHandler.SupportedFormat.FormatId;
         logger?.LogDebug("Reading catalog format {FormatId} with provider {Provider}.",
             formatId, formatHandler.GetType().FullName);
@@ -589,8 +632,23 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         }
     }
 
-    public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
+    public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
         CancellationToken cancellationToken = default)
+    {
+        var currentPassword = protectionPassword is null ? CatalogPropertyProtection.CatalogPassword : protectionPassword();
+        var nextPassword = protectionPassword is null ? CatalogPropertyProtection.NextSavePassword : null;
+        var fallbackPassword = protectionPassword is null ? CatalogPropertyProtection.DefaultPassword : null;
+        return WriteAsync(request, nextPassword ?? currentPassword ?? fallbackPassword,
+            nextPassword is null ? null : currentPassword, allowRead: true, cancellationToken);
+    }
+
+    /// <summary>Writes an export with the captured password and without writer-side decryption.</summary>
+    public Task<FileFormatWriteResult> WriteCatalogPartAsync(FileFormatWriteRequest request, string? snapshotPassword,
+        CancellationToken cancellationToken = default) =>
+        WriteAsync(request, snapshotPassword, previousPassword: null, allowRead: false, cancellationToken);
+
+    private async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
+        string? password, string? previousPassword, bool allowRead, CancellationToken cancellationToken)
     {
         var formatHandler = ResolveHandler(request.FormatId, request.FileName);
         if (!formatHandler.SupportedFormat.CanWrite)
@@ -601,12 +659,8 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         var formatId = formatHandler.SupportedFormat.FormatId;
         logger?.LogDebug("Writing catalog format {FormatId} with provider {Provider}.",
             formatId, formatHandler.GetType().FullName);
-        var currentPassword = protectionPassword is null ? CatalogPropertyProtection.CatalogPassword : protectionPassword();
-        var nextPassword = protectionPassword is null ? CatalogPropertyProtection.NextSavePassword : null;
-        var fallbackPassword = protectionPassword is null ? CatalogPropertyProtection.DefaultPassword : null;
-        using var protection = EncryptedPropertyService.Instance.Begin(
-            nextPassword ?? currentPassword ?? fallbackPassword,
-            secretPropertyNames, nextPassword is null ? null : currentPassword);
+        using var protection = EncryptedPropertyService.Instance.Begin(password, secretPropertyNames,
+            previousPassword, allowRead);
         var preparedPayload = CatalogPropertyPayload.Prepare(request.Payload, EncryptedPropertyService.Instance);
         if (!ReferenceEquals(preparedPayload, request.Payload))
         {
