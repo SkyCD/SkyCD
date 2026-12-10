@@ -493,6 +493,21 @@ public static class AdvancedCatalogSearchService
                     stored.Equals(candidate));
         }
 
+        // Substring operators compare the stored number's invariant text with the needle as typed,
+        // so a fragment such as "." or "2." must not need to parse as a number on its own.
+        if (predicate.Operator is AdvancedCatalogOperator.Contains
+            or AdvancedCatalogOperator.StartsWith or AdvancedCatalogOperator.EndsWith)
+        {
+            var text = stored.ToString(null, CultureInfo.InvariantCulture);
+            var needle = Convert.ToString(predicate.Value, CultureInfo.InvariantCulture) ?? string.Empty;
+            return predicate.Operator switch
+            {
+                AdvancedCatalogOperator.Contains => text.Contains(needle, StringComparison.OrdinalIgnoreCase),
+                AdvancedCatalogOperator.StartsWith => text.StartsWith(needle, StringComparison.OrdinalIgnoreCase),
+                _ => text.EndsWith(needle, StringComparison.OrdinalIgnoreCase)
+            };
+        }
+
         var normalized = normalize(predicate.Value);
         if (normalized is null)
         {
@@ -507,12 +522,6 @@ public static class AdvancedCatalogSearchService
             AdvancedCatalogOperator.GreaterThanOrEqual => stored >= normalized.Value,
             AdvancedCatalogOperator.LessThan => stored < normalized.Value,
             AdvancedCatalogOperator.LessThanOrEqual => stored <= normalized.Value,
-            AdvancedCatalogOperator.Contains => stored.ToString(null, CultureInfo.InvariantCulture)
-                .Contains(Convert.ToString(predicate.Value, CultureInfo.InvariantCulture) ?? string.Empty, StringComparison.OrdinalIgnoreCase),
-            AdvancedCatalogOperator.StartsWith => stored.ToString(null, CultureInfo.InvariantCulture)
-                .StartsWith(Convert.ToString(predicate.Value, CultureInfo.InvariantCulture) ?? string.Empty, StringComparison.OrdinalIgnoreCase),
-            AdvancedCatalogOperator.EndsWith => stored.ToString(null, CultureInfo.InvariantCulture)
-                .EndsWith(Convert.ToString(predicate.Value, CultureInfo.InvariantCulture) ?? string.Empty, StringComparison.OrdinalIgnoreCase),
             _ => false
         };
     }
