@@ -629,6 +629,8 @@ public partial class MainWindow
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
                 await App.SynchronizeLiveSourcesAsync(window.pluginManager);
+                window.openCatalogState.NotifyDocumentsReplaced((source, exception) =>
+                    window.logger.LogError(exception, "Catalog change notification failed for {Subscriber}.", source.FullName));
                 window.logger.LogInformation("Opened catalog ({Extension}) with {ImportWarningCount} plugin import warnings and {FallbackCount} property fallbacks.",
                     extension, importWarnings.Count, nativeJsonPropertyFallbackCount);
                 if (nativeJsonPropertyFallbackCount > 0)
