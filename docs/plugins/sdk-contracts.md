@@ -15,7 +15,7 @@ The package contains only the plugin-authoring surface:
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
   (`ICatalogService`, `IHostCommandApi`, `IHostDialogService`, `IPluginDatabaseService`, `IOAuthService`);
-  plugin translations use `ITranslationRegistryConsumer`, while the host localizer lives in `SkyCD.UI.Localization`;
+  plugin translations use constructor-injected `ITranslationRegistry`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
 The package deliberately contains **no third-party helper types**. SkiaSharp, XmpCore, Avalonia and

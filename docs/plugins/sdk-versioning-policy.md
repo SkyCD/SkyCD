@@ -138,7 +138,7 @@ moved next to the host code that owns them.
 | Previous contract | SDK 3.0 replacement |
 |---|---|
 | `SkyCD.SDK.Capabilities.Media.IMediaTargetMetadataProvider` / `MediaTargetProviderCapture` | `SkyCD.Plugin.Host.Media.*`; plugins implement `IMediaTargetMetadataCapability` over `MediaTarget` |
-| `SkyCD.SDK.Localization.ILocalizationService` / `LanguagePack` | `SkyCD.UI.Localization.*`; plugins keep `ITranslationRegistryConsumer`, and `ITranslationProvider` stays in the SDK |
+| `SkyCD.SDK.Localization.ILocalizationService` / `LanguagePack` | `SkyCD.UI.Localization.*`; plugins keep constructor-injected `ITranslationRegistry`, and `ITranslationProvider` stays in the SDK |
 
 ## SDK 3.0 item action contract removal (#1358)
 

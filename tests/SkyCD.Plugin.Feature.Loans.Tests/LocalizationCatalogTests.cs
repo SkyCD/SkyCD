@@ -70,17 +70,8 @@ public sealed class LocalizationCatalogTests
 
     private static EmbeddedTranslationCatalog RegisteredCatalog()
     {
-        var plugin = new LoansPlugin(TestHostDialogService.Instance);
-        var registry = new RecordingRegistry();
-        plugin.InitializeTranslationRegistry(registry);
-        return Assert.IsType<EmbeddedTranslationCatalog>(registry.Registered);
-    }
-
-    private sealed class RecordingRegistry : ITranslationRegistry
-    {
-        public EmbeddedTranslationCatalog? Registered { get; private set; }
-
-        public void RegisterCatalog(EmbeddedTranslationCatalog catalog) => Registered = catalog;
+        return Assert.Single(TestTranslationRegistry.Collect(registry =>
+            new LoansPlugin(TestHostDialogService.Instance, registry: registry)));
     }
 
     private static Dictionary<string, string?> Parse(string yaml)
