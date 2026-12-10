@@ -86,7 +86,7 @@ public sealed class AboutPresentationTests
             Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
             scroll.Offset = new Vector(0, scroll.Extent.Height);
             Dispatcher.UIThread.RunJobs();
-            var last = window.FindControl<Border>("ThanksLastCard")!;
+            var last = cards.OrderByDescending(card => card.TranslatePoint(new Point(0, 0), scroll)!.Value.Y).First();
             var bottom = last.TranslatePoint(new Point(0, last.Bounds.Height), scroll)!.Value.Y;
             Assert.True(bottom <= scroll.Viewport.Height + 1, $"Last credit ends at {bottom}; viewport height is {scroll.Viewport.Height}.");
         }

@@ -11,6 +11,7 @@ using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Formatting;
+using SkyCD.Presentation.About;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -109,6 +110,10 @@ public partial class AboutDialogViewModel : ObservableObject
 
         FilteredAssemblies = new ObservableCollection<LoadedAssemblyEntry>(LoadedAssemblies);
 
+        ThanksCredits = new ObservableCollection<AboutThanksCredit>();
+        RefreshThanksCredits();
+        LocalizationObserver.Observe(this, static vm => vm.RefreshThanksCredits());
+
         currentProcess = process ?? Process.GetCurrentProcess();
         this.timeProvider = timeProvider ?? TimeProvider.System;
         lastTotalProcessorTime = currentProcess.TotalProcessorTime;
@@ -132,6 +137,28 @@ public partial class AboutDialogViewModel : ObservableObject
     public ObservableCollection<LoadedAssemblyEntry> LoadedAssemblies { get; }
 
     public ObservableCollection<LoadedAssemblyEntry> FilteredAssemblies { get; }
+
+    /// <summary>Credits rendered on the "Thanks!" tab, loaded from the YAML catalog (issue #2758).</summary>
+    public ObservableCollection<AboutThanksCredit> ThanksCredits { get; }
+
+    private void RefreshThanksCredits()
+    {
+        var localization = LocalizationService.Current;
+        var credits = AboutThanksCatalog.Load()
+            .Select(entry => new AboutThanksCredit(
+                entry.Name,
+                entry.Url,
+                entry.Glyph,
+                entry.DescriptionKey,
+                localization.Get(entry.DescriptionKey)))
+            .ToArray();
+
+        ThanksCredits.Clear();
+        foreach (var credit in credits)
+        {
+            ThanksCredits.Add(credit);
+        }
+    }
 
     [ObservableProperty] private string assemblyFilterText = string.Empty;
 

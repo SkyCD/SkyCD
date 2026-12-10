@@ -1,9 +1,12 @@
 using System;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using SkyCD.Formatting;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -79,6 +82,55 @@ public class AboutDialogViewModelTests
         vm.ConfirmCommand.Execute(null);
 
         Assert.True(vm.DialogAccepted);
+    }
+
+    [Fact]
+    public void ThanksCredits_MirrorsTheYamlCatalogWithLocalizedDescriptions()
+    {
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.SetCulture(CultureInfo.GetCultureInfo("en"));
+        try
+        {
+            var vm = new AboutDialogViewModel("SkyCD", "3.0.0", "");
+
+            Assert.Equal(5, vm.ThanksCredits.Count);
+            Assert.Equal(
+                ["Freeware-base.de", "SourceForge.net", "Softpedia", "GBiT", "doc. V. Slivickas"],
+                vm.ThanksCredits.Select(credit => credit.Name).ToArray());
+            Assert.True(vm.ThanksCredits[0].HasUrl);
+            Assert.False(vm.ThanksCredits[0].HasNoUrl);
+            Assert.False(vm.ThanksCredits[3].HasUrl);
+            Assert.True(vm.ThanksCredits[3].HasNoUrl);
+            Assert.All(vm.ThanksCredits, credit => Assert.False(string.IsNullOrWhiteSpace(credit.Description)));
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
+        }
+    }
+
+    [Fact]
+    public void ThanksCredits_ReLocalize_WhenTheCultureChanges()
+    {
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.SetCulture(CultureInfo.GetCultureInfo("en"));
+        var vm = new AboutDialogViewModel("SkyCD", "3.0.0", "");
+        try
+        {
+            var english = vm.ThanksCredits[0].Description;
+
+            localization.SetCulture(CultureInfo.GetCultureInfo("lt"));
+            var lithuanian = vm.ThanksCredits[0].Description;
+
+            Assert.NotEqual(english, lithuanian);
+            Assert.Equal("Freeware-base.de", vm.ThanksCredits[0].Name);
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
+        }
     }
 
     [Fact]
