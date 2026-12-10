@@ -212,6 +212,19 @@ internal static class BuiltInTemplates
             : template).ToArray();
 
     /// <summary>
+    /// The standalone (pre-inheritance) body of every current NFO default. Composing an inheriting default
+    /// with its site layout reproduces this shape, so an untouched flattened file upgrades to the inheriting
+    /// default.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, TemplateInfo> LegacyNfos = Categories
+        .SelectMany(category => new[]
+        {
+            Create(TemplateInfo.NfoKind, category, "en", lithuanian: false),
+            Create(TemplateInfo.NfoKind, category, "lt", lithuanian: true)
+        })
+        .ToDictionary(template => template.Id, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Every historical NFO body shape rewritten to the alias-era file facts (<c>FileName</c>, formatted
     /// <c>Size</c>, <c>MimeType</c>). A seeded default that still uses the aliases upgrades to the stored
     /// property keys; an edited template never does.
@@ -233,6 +246,7 @@ internal static class BuiltInTemplates
     public static IReadOnlyList<TemplateInfo> All() => Catalog;
 
     internal static bool IsUntouchedOlderTemplate(TemplateInfo template) =>
+        (LegacyNfos.TryGetValue(template.Id, out var legacy) && template == legacy) ||
         (BeforeBlockIndent.TryGetValue(template.Id, out var unindented) && template == unindented) ||
         AliasFileFacts[template.Id].Contains(template) ||
         template.Language == "lt" && BeforeTranslation.Contains(template) && !Catalog.Contains(template);
