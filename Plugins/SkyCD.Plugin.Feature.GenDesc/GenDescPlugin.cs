@@ -32,11 +32,10 @@ public sealed class GenDescPlugin :
     private readonly ITranslationProvider text;
     private readonly IHostDialogService dialogs;
 
-    public GenDescPlugin(IHostDialogService dialogService, ITranslationProvider? translations = null,
-        ITranslationRegistry? registry = null)
+    public GenDescPlugin(IHostDialogService dialogService, ITranslationRegistry? registry = null)
     {
         dialogs = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
-        text = translations ?? new ScopedTranslationProvider(GenDescKeys.Text);
+        text = registry is null ? new ScopedTranslationProvider(GenDescKeys.Text) : registry;
         registry?.RegisterCatalog(Catalogs);
     }
 

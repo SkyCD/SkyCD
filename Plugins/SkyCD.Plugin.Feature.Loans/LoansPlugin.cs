@@ -44,11 +44,10 @@ public sealed class LoansPlugin :
     private readonly ITranslationProvider text;
     private readonly IHostDialogService dialogs;
 
-    public LoansPlugin(IHostDialogService dialogService, ITranslationProvider? translations = null,
-        ITranslationRegistry? registry = null)
+    public LoansPlugin(IHostDialogService dialogService, ITranslationRegistry? registry = null)
     {
         dialogs = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
-        text = translations ?? new ScopedTranslationProvider(LoansKeys.Text);
+        text = registry is null ? new ScopedTranslationProvider(LoansKeys.Text) : registry;
         registry?.RegisterCatalog(Catalogs);
     }
 

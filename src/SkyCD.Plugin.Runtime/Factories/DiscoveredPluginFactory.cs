@@ -336,9 +336,6 @@ public sealed class DiscoveredPluginFactory
     private sealed class HeadlessTranslations : ITranslationProvider
     {
         public static ITranslationProvider Instance { get; } = new HeadlessTranslations();
-
-        public IReadOnlyDictionary<string, string> GetTranslations() =>
-            System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty;
     }
 
     private sealed class PlatformNetworkAvailability : INetworkAvailability

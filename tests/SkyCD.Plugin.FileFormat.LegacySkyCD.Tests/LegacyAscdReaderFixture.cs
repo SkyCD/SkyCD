@@ -15,10 +15,16 @@ internal static class LegacyAscdReaderFixture
         var localizer = new LocalizationService();
         var namespaceName = TranslationNamespace.FromAssemblyName(
             typeof(NativeAscdPlugin).Assembly.GetName().Name, "SkyCD.Plugin.FileFormat.NativeSkyCD");
-        TranslationCatalogRegistration.Register(localizer, namespaceName, [
-            new EmbeddedTranslationCatalog(typeof(NativeAscdPlugin).Assembly,
-                "SkyCD.Plugin.FileFormat.NativeSkyCD.Translations.")
-        ]);
+        var registry = new FixtureRegistry();
+        _ = new NativeAscdTranslations(registry);
+        TranslationCatalogRegistration.Register(localizer, namespaceName, [registry.Catalog!]);
         return new ScopedTranslationProvider(localizer.ForNamespace(namespaceName));
+    }
+
+    private sealed class FixtureRegistry : ITranslationRegistry
+    {
+        public EmbeddedTranslationCatalog? Catalog { get; private set; }
+
+        public void RegisterCatalog(EmbeddedTranslationCatalog catalog) => Catalog = catalog;
     }
 }

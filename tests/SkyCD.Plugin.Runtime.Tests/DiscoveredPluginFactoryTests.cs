@@ -348,12 +348,38 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Same(RegistersTranslationCatalog.Catalog, Assert.Single(plugin.TranslationCatalogs));
     }
 
+    [Fact]
+    public void BuildFromAssembly_RegistryRoutesLookupToThePluginScope()
+    {
+        var plugin = new DiscoveredPluginFactory(
+            resolveTranslations: namespaceName => new NamespaceTranslations(namespaceName))
+            .BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var registry = Assert.Single(plugin.Capabilities.OfType<RegistersTranslationCatalog>()).Registry;
+        var scope = TranslationNamespace.FromAssemblyName(Assembly.GetExecutingAssembly().GetName().Name, plugin.Id);
+
+        Assert.Equal(scope + ".title", registry.Get("title"));
+        Assert.Equal(scope + ".count=2", registry.Format("count", 2));
+    }
+
+    private sealed class NamespaceTranslations(string scope) : ITranslationProvider
+    {
+        public string Get(string key) => scope + "." + key;
+
+        public string Format(string key, params object[] arguments) => Get(key) + "=" + arguments[0];
+    }
+
     private sealed class RegistersTranslationCatalog : IPluginCapability
     {
         public static EmbeddedTranslationCatalog Catalog { get; } =
             new(typeof(RegistersTranslationCatalog).Assembly, "Test.Valid.");
 
-        public RegistersTranslationCatalog(ITranslationRegistry registry) => registry.RegisterCatalog(Catalog);
+        public ITranslationRegistry Registry { get; }
+
+        public RegistersTranslationCatalog(ITranslationRegistry registry)
+        {
+            Registry = registry;
+            registry.RegisterCatalog(Catalog);
+        }
     }
 
     private sealed class FailedTranslationRegistration : IPluginCapability
