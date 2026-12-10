@@ -273,7 +273,9 @@ public sealed class PluginServiceRegistrator
                     .Concat<IPluginCapability>(resolver.Resolve<IEnumerable<IFileWriter>>())
                     .Distinct<IPluginCapability>(ReferenceEqualityComparer.Instance),
                 resolver.Resolve<ILogger<FileFormatManager>>(IfUnresolved.ReturnDefault),
-                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IHasSecretProperties>())),
+                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IHasSecretProperties>()),
+                resolvePluginId: capability => plugins.FirstOrDefault(plugin =>
+                    plugin.Capabilities.Any(candidate => ReferenceEquals(candidate, capability)))?.Id),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<MenuExtensionManager>(resolver =>
         {
