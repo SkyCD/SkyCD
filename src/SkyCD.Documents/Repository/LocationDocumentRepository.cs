@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 
 namespace SkyCD.Documents.Repository;
@@ -44,6 +45,40 @@ public sealed class LocationDocumentRepository : RepositoryBase<LocationDocument
         var location = new LocationDocument { Id = BuildLocationId(trimmed, GetAll()), Name = trimmed };
         Save(location.Id, location);
         return location;
+    }
+
+    public LocationDocument GetOrCreateFromPreset(LocationDocument preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        var name = preset.Name.Trim();
+        if (name.Length == 0)
+        {
+            throw new LocationNameRequiredException();
+        }
+
+        return DatabaseGate.Run(Collection.Database, () =>
+        {
+            if (FindByName(name) is { } existing)
+            {
+                return existing;
+            }
+
+            var location = new LocationDocument
+            {
+                Id = BuildLocationId(name, GetAll()),
+                Name = name,
+                IsGeographic = preset.IsGeographic,
+                Address = preset.Address,
+                CountryCode = preset.CountryCode,
+                City = preset.City,
+                Floor = preset.Floor,
+                Unit = preset.Unit,
+                Latitude = preset.Latitude,
+                Longitude = preset.Longitude
+            };
+            Save(location.Id, location);
+            return location;
+        });
     }
 
     internal static string BuildLocationId(string name, IEnumerable<LocationDocument> existing)

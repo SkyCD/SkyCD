@@ -74,7 +74,7 @@ internal static class CatalogRecordProjection
         };
     }
 
-    private static CatalogRecord Project(CatalogDocument document, Dictionary<string, object?> properties) =>
+    internal static CatalogRecord Project(CatalogDocument document, Dictionary<string, object?> properties) =>
         new(document.Id, document.Name, (CatalogRecordKind)document.Type)
         {
             ParentId = document.ParentId,

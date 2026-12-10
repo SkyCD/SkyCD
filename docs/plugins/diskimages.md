@@ -6,7 +6,7 @@
 scan the host offers every file to `DiskImagesIndexPlugin` (an `IIndexWorkItemProvider`); when the
 file name matches a supported image, the plugin lists the files contained in the image and returns
 them as work items so enabled metadata plugins can inspect them one at a time. It never writes to or
-modifies an image, and the plugin exposes no `IFileFormatPluginCapability`.
+modifies an image, and the plugin exposes no `IFileReader` or `IFileWriter`.
 
 The assembly has one discovery entry with one `[assembly: PluginId]` value, `skycd.diskimages`, so
 the Plugin Manager shows one plugin and one enable toggle for all supported image formats. The
@@ -160,7 +160,7 @@ already used by these plugins before the consolidation. DAA decoding uses
 
 `tests/SkyCD.Plugin.Metadata.DiskImages.Tests/` contains one folder per format plus
 `DiskImagesPluginDiscoveryTests`, which asserts a single index provider, the `skycd.diskimages` id
-and the absence of `IFileFormatPluginCapability`. The per-format tests keep their previous coverage:
+and the absence of `IFileReader` or `IFileWriter`. The per-format tests keep their previous coverage:
 images built in memory or from fixtures, extraction and temporary-file cleanup, entry and depth
 limits, cancellation, damaged/encrypted/missing-companion rejections, and host indexing through
 `IndexWorkItemSequence` with a metadata provider.

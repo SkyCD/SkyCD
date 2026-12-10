@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Couchbase.Lite;
 using SkyCD.Documents;
@@ -18,21 +19,21 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 
 public sealed class LoansPluginGatingTests
 {
-    private static readonly CatalogEntry Entry = new(
-        "book",
-        "Book",
-        @"C:\catalog\book",
-        null,
-        CatalogEntryKind.File,
-        42,
-        new Dictionary<string, string>
+    private static readonly CatalogRecord Entry = new("book", "Book", CatalogRecordKind.File)
+    {
+        Path = @"C:\catalog\book",
+        Size = 42,
+        Properties = new Dictionary<string, object?>
         {
             ["Borrower"] = "Alice",
             ["LoanDate"] = "2024-03-01"
-        });
+        }
+    };
 
-    [Fact]
-    public async Task AuxiliaryData_ReportsImportedLoansAndBorrowers()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AuxiliaryData_ReportsImportedLoansAndBorrowers(bool useJsonProperties)
     {
         using var workspace = new TestWorkspace();
         using var database = OpenDatabase(workspace.Root);
@@ -41,7 +42,25 @@ public sealed class LoansPluginGatingTests
         var plugin = new LoansPlugin(TestHostDialogService.Instance);
         plugin.InitializeCatalogRepository(CreateProvider(repository));
 
-        await plugin.OnEntriesImportedAsync([Entry]);
+        var entry = useJsonProperties
+            ? Entry with
+            {
+                Properties = new Dictionary<string, object?>
+                {
+                    ["borrower"] = JsonSerializer.SerializeToElement(" Alice "),
+                    ["LOANDATE"] = JsonSerializer.SerializeToElement("2024-03-01"),
+                    ["LoanUid"] = JsonSerializer.SerializeToElement(42)
+                }
+            }
+            : Entry;
+        var outcome = await plugin.OnEntriesImportedAsync([entry]);
+        Assert.NotNull(outcome);
+        Assert.Empty(outcome.Warnings);
+        var service = CatalogLoanService.Open(repository);
+        service.CatalogPath = "test-catalog";
+        var loan = Assert.Single(service.GetHistory("book"));
+        Assert.Equal("2024-03-01", loan.LoanDate);
+        Assert.Equal(useJsonProperties ? "42" : null, loan.SourceId);
 
         var data = plugin.GetAuxiliaryData();
         Assert.Contains(data, group => group.Category == "loans" && group.AffectedCount == 1 &&
@@ -106,7 +125,7 @@ public sealed class LoansPluginGatingTests
         var features = new CatalogFeatureExtensionManager([plugin]);
         var toolbar = Assert.Single(features.GetToolbars());
         var commands = features.GetToolbarCommands(toolbar.Id);
-        var media = Entry with { Kind = CatalogEntryKind.Media };
+        var media = Entry with { Kind = CatalogRecordKind.Media };
         var unloanedMedia = media with { Id = "unloaned" };
         var lend = Assert.Single(commands, binding => binding.Button.CommandId == "skycd.loans.lend").Command;
         var loanActions = commands.Where(binding => binding.Button.CommandId != lend.CommandId).ToArray();
@@ -198,19 +217,19 @@ public sealed class LoansPluginGatingTests
     }
 
     [Theory]
-    [InlineData(CatalogEntryKind.File, false)]
-    [InlineData(CatalogEntryKind.Folder, false)]
-    [InlineData(CatalogEntryKind.Other, false)]
-    [InlineData(CatalogEntryKind.Media, true)]
-    [InlineData(CatalogEntryKind.Volume, true)]
-    public void LendToolbarCommandRequiresEverySelectedEntryToBeLendable(CatalogEntryKind kind, bool expected)
+    [InlineData(CatalogRecordKind.File, false)]
+    [InlineData(CatalogRecordKind.Folder, false)]
+    [InlineData(CatalogRecordKind.NetworkFolder, false)]
+    [InlineData(CatalogRecordKind.NetworkResource, false)]
+    [InlineData(CatalogRecordKind.Media, true)]
+    public void LendToolbarCommandRequiresEverySelectedEntryToBeLendable(CatalogRecordKind kind, bool expected)
     {
         var manager = new CatalogFeatureExtensionManager([new LoansPlugin(TestHostDialogService.Instance)]);
         var toolbar = Assert.Single(manager.GetToolbars());
         Assert.Equal(3, toolbar.Buttons.Count);
         var lend = Assert.Single(manager.GetToolbarCommands(toolbar.Id),
             binding => binding.Button.CommandId == "skycd.loans.lend").Command;
-        var selection = new[] { Entry with { Kind = CatalogEntryKind.Media }, Entry with { Kind = kind } };
+        var selection = new[] { Entry with { Kind = CatalogRecordKind.Media }, Entry with { Kind = kind } };
         Assert.Equal(expected, CatalogFeatureExtensionManager.CanExecute(lend, selection));
         Assert.False(CatalogFeatureExtensionManager.CanExecute(lend, []));
     }

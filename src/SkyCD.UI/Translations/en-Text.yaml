@@ -431,6 +431,10 @@ common:
   delete: "_Delete"
   copy: "_Copy"
 dialog:
+  catalog_export:
+    elevation:
+      title: "Catalog export"
+      prompt: "Export to {0} with administrator permission?"
   capture:
     destination_is_required: "Choose a destination folder."
     destination_not_absolute: "Enter an absolute folder path."

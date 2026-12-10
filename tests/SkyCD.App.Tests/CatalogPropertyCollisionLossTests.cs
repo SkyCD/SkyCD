@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -12,8 +13,6 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.Feature.Split.Models;
-using SkyCD.Plugin.Feature.Split.Parsing;
 using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -144,7 +143,8 @@ public sealed class CatalogPropertyCollisionLossTests
             Assert.True(await new CatalogSaveService(formats).SaveAsync(savePath, [document], [], preview =>
             {
                 saveWarnings++;
-                return Confirm(preview.Items);
+                AssertWarning(preview.Items);
+                return Task.FromResult(true);
             }, selectedFormatId: "legacy-ascd"));
             Assert.Equal(1, saveWarnings);
 
@@ -159,23 +159,15 @@ public sealed class CatalogPropertyCollisionLossTests
                 new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
                 repositories.For<PluginDocument>());
             var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-            var entries = CatalogEntryProjection.ProjectAll(state.Repository!.GetAll());
-            var splitWarnings = 0;
-            var split = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
-            {
-                FormatId = "legacy-ascd",
-                SourceName = "catalog",
-                OutputFolder = workspace.GetPath("parts"),
-                FileNamePattern = "part {n}.ascd",
-                MaxEntriesPerPart = 1
-            }, preview =>
-            {
-                splitWarnings++;
-                return Confirm(preview.FormatLosses);
-            });
-            Assert.Equal(1, splitWarnings);
+            var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+                (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+            var partPath = workspace.GetPath("catalog-part.ascd");
+            var writer = host.FileFormats.GetWriter("legacy-ascd");
+            AssertWarning(await writer.AssessDataLossAsync(Path.GetFileName(partPath), entries.ToAsyncEnumerable()));
+            Assert.False(File.Exists(partPath));
+            await writer.WriteAsync(partPath, entries.ToAsyncEnumerable());
 
-            foreach (var path in new[] { savePath, Assert.Single(split.Parts).Path })
+            foreach (var path in new[] { savePath, partPath })
             {
                 var documents = await new CatalogLoadService(formats).LoadWithFormatAsync(path,
                     (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved,
@@ -187,7 +179,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 Assert.Equal("dotless", reopened[dotlessI]);
             }
 
-            static Task<bool> Confirm(IReadOnlyList<FileFormatDataLossItem> items)
+            static void AssertWarning(IReadOnlyList<FileFormatDataLossItem> items)
             {
                 var warning = Assert.Single(items);
                 Assert.Equal(CatalogPropertyCollisionLoss.OlderReaderField, warning.Name);
@@ -195,7 +187,6 @@ public sealed class CatalogPropertyCollisionLossTests
                 Assert.Contains("Report", warning.Sample);
                 Assert.Contains("I", warning.Sample);
                 Assert.Contains(dotlessI, warning.Sample);
-                return Task.FromResult(true);
             }
         }
         finally
@@ -205,7 +196,7 @@ public sealed class CatalogPropertyCollisionLossTests
     }
 
     [Fact]
-    public async Task Split_WarnsOnceAcrossAllPartsAndDoesNotMutateTheSource()
+    public async Task Writer_WarnsForEachPartWithoutMutatingTheSource()
     {
         using var workspace = new TestWorkspace();
         var previousCulture = CultureInfo.CurrentCulture;
@@ -231,36 +222,18 @@ public sealed class CatalogPropertyCollisionLossTests
                 new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
                 repositories.For<PluginDocument>());
             var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-            var entries = CatalogEntryProjection.ProjectAll(state.Repository!.GetAll());
-            var planner = new SplitPlanner(host);
-            var request = new SplitRequest
+            var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+                (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+            Assert.Equal(2, entries.Length);
+            var writer = host.FileFormats.GetWriter("skycd-json");
+            foreach (var entry in entries)
             {
-                FormatId = "skycd-json",
-                SourceName = "catalog",
-                OutputFolder = workspace.GetPath("parts"),
-                FileNamePattern = "part {n}.json",
-                MaxEntriesPerPart = 1,
-                MaxPartSizeBytes = 9999
-            };
-            var warnings = 0;
-            Task<bool> Confirm(SplitDataLossPreview preview, bool accept)
-            {
-                warnings++;
-                AssertCollisionWarning(preview.FormatLosses, "one", 2);
-                return Task.FromResult(accept);
-            }
-
-            await Assert.ThrowsAsync<OperationCanceledException>(() =>
-                planner.SplitAsync(entries, request, preview => Confirm(preview, false)));
-            Assert.Equal(1, warnings);
-            Assert.False(Directory.Exists(request.OutputFolder));
-
-            var completed = await planner.SplitAsync(entries, request, preview => Confirm(preview, true));
-            Assert.Equal(2, warnings);
-            Assert.Equal(2, completed.Parts.Count);
-            for (var index = 0; index < completed.Parts.Count; index++)
-            {
-                await AssertKeptOriginalPairAsync(completed.Parts[index].Path, original[entries[index].Id][0]);
+                var path = workspace.GetPath(entry.Id + ".json");
+                var records = new[] { entry }.ToAsyncEnumerable();
+                AssertCollisionWarning(await writer.AssessDataLossAsync(Path.GetFileName(path), records), entry.Id, 1);
+                Assert.False(File.Exists(path));
+                await writer.WriteAsync(path, records);
+                await AssertKeptOriginalPairAsync(path, original[entry.Id][0]);
             }
 
             Assert.All(source.GetAll(), document => Assert.Equal(original[document.Id], document.Properties));
@@ -271,22 +244,15 @@ public sealed class CatalogPropertyCollisionLossTests
         }
     }
 
-    private sealed class AlternateJsonWriter : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
+    private sealed class AlternateJsonWriter : IFileWriter
     {
         private readonly JsonCatalogPlugin writer = new();
 
         public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { CanRead = true };
 
-        public bool PreservesCatalogScope => writer.PreservesCatalogScope;
-
-        public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-            writer.AssessDataLoss(request);
-
-        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-            CancellationToken cancellationToken = default) => writer.ReadAsync(request, cancellationToken);
-
-        public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-            CancellationToken cancellationToken = default) => writer.WriteAsync(request, cancellationToken);
+        public Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken) =>
+            writer.WriteAsync(destinationPath, records, metadata, cancellationToken);
     }
 
     private static CatalogDocument MakeDocument(string id) => new()

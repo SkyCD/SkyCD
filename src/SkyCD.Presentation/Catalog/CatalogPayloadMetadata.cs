@@ -31,6 +31,7 @@ internal static class CatalogPayloadMetadata
 
         IEnumerable<KeyValuePair<string, JsonElement>> fields = payload switch
         {
+            CatalogFileImport import => import.Sections,
             JsonElement { ValueKind: JsonValueKind.Object } json => json.EnumerateObject()
                 .Select(property => KeyValuePair.Create(property.Name, property.Value)),
             IReadOnlyDictionary<string, object?> values => values.Where(field => field.Value is JsonElement)
@@ -64,6 +65,11 @@ internal static class CatalogPayloadMetadata
 
     internal static bool TryGetValue(object? payload, string key, out JsonElement value)
     {
+        if (payload is CatalogFileImport import)
+        {
+            return import.Sections.TryGetValue(key, out value);
+        }
+
         if (payload is JsonElement { ValueKind: JsonValueKind.Object } json)
         {
             return json.TryGetProperty(key, out value);

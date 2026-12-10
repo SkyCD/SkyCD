@@ -698,7 +698,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 ValuePath = "Plugin:" + contribution.Key,
                 Width = new Avalonia.Controls.GridLength(140, Avalonia.Controls.GridUnitType.Pixel),
                 ValueSelector = item => item is CatalogDocument document
-                    ? contribution.SelectValue(ToCatalogEntry(document))
+                    ? contribution.SelectValue(ToCatalogRecord(document))
                     : null
             }));
         OnPropertyChanged(nameof(BrowserDetailsColumns));
@@ -707,24 +707,24 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshBrowserItemsForSelection();
     }
 
-    private static CatalogEntry ToCatalogEntry(CatalogDocument document) =>
-        new(
-            document.Id,
-            document.Name,
-            "/" + document.Name,
-            document.ParentId,
-            document.Type switch
-            {
-                CatalogDocumentType.Folder or CatalogDocumentType.NetworkFolder => CatalogEntryKind.Folder,
-                CatalogDocumentType.File => CatalogEntryKind.File,
-                CatalogDocumentType.Media => CatalogEntryKind.Media,
-                _ => CatalogEntryKind.Other
-            },
-            document.Size,
-            document.Properties.ToDictionary(
-                static property => property.Key,
-                static property => property.Value?.ToString() ?? string.Empty,
-                StringComparer.Ordinal));
+    private static CatalogRecord ToCatalogRecord(CatalogDocument document)
+    {
+        const string locationNameProperty = "skycd.location_name";
+        var record = CatalogRecordProjection.Read(document) with { Path = "/" + document.Name };
+        if (!document.HasLocation && !record.Properties.ContainsKey(locationNameProperty))
+        {
+            return record;
+        }
+
+        var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);
+        properties.Remove(locationNameProperty);
+        if (document.HasLocation)
+        {
+            properties[locationNameProperty] = document.Location;
+        }
+
+        return record with { Properties = properties };
+    }
 
     private void OnCatalogFeatureDataChanged(object? sender, EventArgs e)
     {
@@ -780,7 +780,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var byId = entries
             .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-        var projected = entries.Select(entry => CatalogEntryProjection.Project(entry, byId)).ToArray();
+        locationService?.ProjectLocations(entries);
+        var projected = entries.Select(entry => ToCatalogRecord(entry) with
+        {
+            Path = CatalogEntryProjection.BuildPath(entry, byId)
+        }).ToArray();
         foreach (var decoration in catalogFeatures.GetDecorations(projected))
         {
             if (byId.TryGetValue(decoration.EntryId, out var document))
@@ -1525,10 +1529,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             .Select(field => new ContributedSearchFieldDefinition(
                 field.Key,
                 field.Title,
-                document => field.Matches(ToCatalogEntry(document)),
+                document => field.Matches(ToCatalogRecord(document)),
                 field.SelectValue is null
                     ? null
-                    : document => field.SelectValue(ToCatalogEntry(document))))
+                    : document => field.SelectValue(ToCatalogRecord(document))))
             .ToArray() ?? [];
 
     private (AdvancedCatalogSearchService.MetadataLookup? Lookup, IReadOnlyList<string> Keys) BuildAdvancedFindMetadata()
@@ -4268,7 +4272,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void AttachDetailsTabs(PropertiesDialogViewModel dialog, string? initialDetailsTabKey)
     {
         dialog.InitialDetailsTabKey = initialDetailsTabKey;
-        if (catalogFeatures is null || GetSelectedCatalogEntry() is not { } entry)
+        if (catalogFeatures is null || GetSelectedCatalogRecord() is not { } entry)
         {
             return;
         }
@@ -5504,7 +5508,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? catalogRepository?.Get(key) ?? inMemoryCatalogEntries?.FirstOrDefault(entry => entry.Id == key)
             : null;
 
-    private CatalogEntry? GetSelectedCatalogEntry()
+    private CatalogRecord? GetSelectedCatalogRecord()
     {
         var document = SelectedBrowserItem;
         if (document is null && ActivePane == ActivePane.Tree && SelectedTreeNode?.Key is { Length: > 0 } key)
@@ -5513,13 +5517,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 .FirstOrDefault(entry => entry.Id == key);
         }
 
-        return document is null ? null : ToCatalogEntry(document);
+        return document is null ? null : ToCatalogRecord(document);
     }
 
-    private IReadOnlyList<CatalogEntry> GetFeatureSelection() =>
+    private IReadOnlyList<CatalogRecord> GetFeatureSelection() =>
         ActivePane == ActivePane.Tree
-            ? GetSelectedCatalogEntry() is { } entry ? [entry] : []
-            : GetSelectedBrowserItems().Select(ToCatalogEntry).ToArray();
+            ? GetSelectedCatalogRecord() is { } entry ? [entry] : []
+            : GetSelectedBrowserItems().Select(ToCatalogRecord).ToArray();
 
     private bool CanExecuteFeatureCommand(EntryCommandContribution command) =>
         CatalogFeatureExtensionManager.CanExecute(command, GetFeatureSelection());
@@ -5534,7 +5538,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var commands = (catalogFeatures?.GetEntryCommands() ?? [])
             .Where(command => !groupedIds.Contains(command.CommandId))
             .ToArray();
-        if (commands.Length == 0 || GetSelectedCatalogEntry() is null)
+        if (commands.Length == 0 || GetSelectedCatalogRecord() is null)
         {
             return [];
         }
@@ -5564,7 +5568,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             : ExecuteFeatureEntryCommandAsync(selection => features.ExecuteEntryCommandAsync(commandId, selection));
     }
 
-    private async Task ExecuteFeatureEntryCommandAsync(Func<IReadOnlyList<CatalogEntry>, Task<bool>> executeAsync)
+    private async Task ExecuteFeatureEntryCommandAsync(Func<IReadOnlyList<CatalogRecord>, Task<bool>> executeAsync)
     {
         var selection = GetFeatureSelection();
         if (selection.Count == 0)

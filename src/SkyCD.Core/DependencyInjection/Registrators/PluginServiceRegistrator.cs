@@ -268,7 +268,9 @@ public sealed class PluginServiceRegistrator
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<FileFormatManager>(resolver => new FileFormatManager(
-                resolver.Resolve<IEnumerable<IFileFormatPluginCapability>>(),
+                resolver.Resolve<IEnumerable<IFileReader>>()
+                    .Concat<IPluginCapability>(resolver.Resolve<IEnumerable<IFileWriter>>())
+                    .Distinct<IPluginCapability>(ReferenceEqualityComparer.Instance),
                 resolver.Resolve<ILogger<FileFormatManager>>(IfUnresolved.ReturnDefault),
                 plugins.SelectMany(plugin => plugin.Capabilities.OfType<IHasSecretProperties>())),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);

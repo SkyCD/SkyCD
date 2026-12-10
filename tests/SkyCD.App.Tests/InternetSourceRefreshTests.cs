@@ -12,6 +12,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -49,17 +50,10 @@ public sealed class InternetSourceRefreshTests
     {
         var source = MakeRemoteRoot();
         source.Properties[InternetSourceRefreshSettings.EnabledKey] = true;
-        var plugin = new JsonCatalogPlugin();
-        await using var target = new MemoryStream();
-        var write = await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-json",
-            Target = target,
-            Payload = CatalogSaveSnapshot.BuildRows([source])
-        });
-        Assert.True(write.Success, write.Error);
-
-        target.Position = 0;
+        using var workspace = new TestWorkspace();
+        var output = workspace.GetPath("catalog.json");
+        await CatalogImportTests.WriteExportedJsonAsync(output, [source]);
+        await using var target = File.OpenRead(output);
         var payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(target);
 
         var reopened = Assert.Single(CatalogImportTests.Extract(payload));

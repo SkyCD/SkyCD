@@ -45,8 +45,8 @@ serializes to, so a part file is never larger than the limit unless a single ent
 Split reads the active catalog through `ICatalogService.ReadDocumentsAsync` and gets its writer from
 `IFileFormatService.GetWriter`. It reuses that writer to trial-write parts for the size limit, assess
 data loss, and encode the final staged files. Each part includes catalog-scope data such as virtual collections, custom status
-definitions, scan exclusions, AI exclusions and auxiliary account data. Formats that do not preserve
-catalog scope show the existing data-loss warning once for the whole run, not once per part. Save As
+definitions, scan exclusions, AI exclusions and auxiliary account data. Formats that cannot preserve
+this data show a single data-loss warning for the run. Save As
 and Split also warn when entry property names differ in the source catalog but the save snapshot treats
 them as the same name. An accepted write keeps the first original name and value if the selected format
 stores properties. The collision warning is listed separately from any losses reported by the format. An

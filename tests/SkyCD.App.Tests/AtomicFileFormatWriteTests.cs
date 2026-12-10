@@ -1,9 +1,12 @@
+using System.Collections.Generic;
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using Xunit;
@@ -20,19 +23,21 @@ public sealed class AtomicFileFormatWriteTests
         var path = Path.Combine(directory, "existing.fixture");
         await File.WriteAllTextAsync(path, "original");
         var manager = new FileFormatManager([new FailingWriter()]);
-        await Assert.ThrowsAsync<FileFormatWriteFailedException>(() => manager.WriteFileAsync("fail", path, new object()));
+        await Assert.ThrowsAsync<FileFormatWriteFailedException>(() => manager.WriteCatalogFileAsync("fail", path, AsyncEnumerable.Empty<CatalogRecord>()));
         Assert.Equal("original", await File.ReadAllTextAsync(path));
-        Assert.Single(Directory.GetFiles(directory));
+        Assert.Single(Directory.GetFileSystemEntries(directory));
     }
 
-    private sealed class FailingWriter : IFileFormatPluginCapability
+    private sealed class FailingWriter : IFileWriter
     {
         public FileFormatDescriptor SupportedFormat => new("fail", "Failing", [".fixture"], [], false, true);
-        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request, CancellationToken cancellationToken = default)
+
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
-            await request.Target.WriteAsync(new byte[] { 1, 2, 3 }, cancellationToken);
-            return new FileFormatWriteResult { Success = false, Error = "Provider unavailable" };
+            await using var target = new FileStream(destinationPath, FileMode.CreateNew);
+            await target.WriteAsync(new byte[] { 1, 2, 3 }, cancellationToken);
+            throw new FileFormatWriteFailedException("Provider unavailable");
         }
     }
 }

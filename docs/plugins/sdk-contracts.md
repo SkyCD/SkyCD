@@ -91,7 +91,7 @@ value. During a read, use `Parse` with that same name. When
 envelope so the catalog can be unlocked later.
 
 ## Capability Interfaces
-- `IFileFormatPluginCapability`
+- `IFileReader`, `IFileWriter`, and `IFileExporter`
   - Declares supported formats (`FileFormatDescriptor`)
   - Read/write operations with typed request/response payloads
 - `IMenuPluginCapability`
@@ -267,7 +267,7 @@ Before writing a catalog, the host asks the routed writer what the target format
 shows a confirmation dialog when anything would be lost. Declining never creates, truncates or replaces
 the file.
 
-- `IDataLossAwareFileFormatCapability` (optional, extends `IFileFormatPluginCapability`)
+- `IDataLossAwareFileFormatCapability` (optional, extends `IFileWriter`)
   - `PreservesCatalogScope` declares whether the format stores catalog-scope data (virtual collections,
     custom statuses, loans, borrowers, scan and AI exclusions). When `false`, the host appends its
     catalog-scope loss items to the plugin's list.
@@ -288,8 +288,8 @@ the file.
   `ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` and returning `CatalogAuxiliaryDataGroup` values.
 - The host dialog localizes categories and fields, groups items with counts and examples, and defaults to
   "No, Do Not Save" (Esc closes without writing).
-- `FileFormatWriteRequest.CatalogScopeItems` carries the same scope snapshot to writers. Formats that
-  preserve scope (currently the native JSON catalog) serialize it; see [json-catalog.md](json-catalog.md).
+- `CatalogFileWriteRequest.Sections` carries the catalog-wide data to writers. Formats that preserve
+  sections serialize this data alongside records; see [json-catalog.md](json-catalog.md).
 
 ## Plugin icon (SDK 3.0)
 
@@ -352,6 +352,6 @@ suite uses fixture capabilities to test the host surfaces exposed by the SDK. Th
 [shared release workflow](shared-release-workflow.md) runs the plugin's own tests and checks
 installation of the selected package in SkyCD.
 
-- [JSON catalog export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Json.Export) compiles against the `SkyCD.SDK` package and demonstrates `IFileFormatPluginCapability`.
+- [JSON catalog export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Json.Export) compiles against the `SkyCD.SDK` package and demonstrates `IFileExporter`.
 - [Sample Modal](https://github.com/SkyCD/SkyCD.Plugin.Sample.Modal) demonstrates modal registration and typed request/response payload contracts (`IModalPluginCapability`).
 - [Sample Configuration](https://github.com/SkyCD/SkyCD.Plugin.Sample.Config) demonstrates embedded Options drafts (see above).

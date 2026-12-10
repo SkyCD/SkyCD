@@ -1,14 +1,14 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.FileFormats;
-using Xunit;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.TestFixtures;
+using Xunit;
 
 namespace SkyCD.LegacyFormats.Tests;
 
@@ -21,49 +21,38 @@ public sealed class LegacyFormatCancellationTests
     public async Task LegacyFormats_PropagateCancellationFromInsideReadAndWrite(string formatId)
     {
         var manager = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), LegacyAscdReaderFixture.CreateReader()]);
-        var rows = new List<Dictionary<string, object?>>
-        {
-            new() { ["id"] = "file-1", ["kind"] = "file", ["name"] = "first.txt", ["size"] = 10 },
-            new() { ["id"] = "file-2", ["kind"] = "file", ["name"] = "second.txt", ["size"] = 20 }
-        };
+        CatalogRecord[] records =
+        [
+            new("file-1", "first.txt", CatalogRecordKind.File) { Size = 10 },
+            new("file-2", "second.txt", CatalogRecordKind.File) { Size = 20 }
+        ];
+        using var files = new LegacyScdTestFiles();
         using var writeCancellation = new CancellationTokenSource();
-        await using var cancelledTarget = new MemoryStream();
-        var writeProgress = new CancelOnProgress(writeCancellation);
-        var writeException = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            manager.WriteAsync(new FileFormatWriteRequest
-            {
-                FormatId = formatId,
-                Target = cancelledTarget,
-                Payload = rows,
-                Progress = writeProgress
-            }, writeCancellation.Token));
-        Assert.Equal(writeCancellation.Token, writeException.CancellationToken);
-        Assert.Equal(1, writeProgress.Reports);
-
-        await using var input = new MemoryStream();
-        await manager.WriteAsync(new FileFormatWriteRequest { FormatId = formatId, Target = input, Payload = rows });
-        input.Position = 0;
-        using var readCancellation = new CancellationTokenSource();
-        var readProgress = new CancelOnProgress(readCancellation);
-        var readException = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            manager.ReadAsync(new FileFormatReadRequest
-            {
-                FormatId = formatId,
-                Source = input,
-                Progress = readProgress
-            }, readCancellation.Token));
-        Assert.Equal(readCancellation.Token, readException.CancellationToken);
-        Assert.Equal(1, readProgress.Reports);
-    }
-
-    private sealed class CancelOnProgress(CancellationTokenSource cancellation) : IProgress<int>
-    {
-        public int Reports { get; private set; }
-
-        public void Report(int value)
+        var consumed = 0;
+        var canceledRecords = records.ToAsyncEnumerable().Select(record =>
         {
-            Reports++;
-            cancellation.Cancel();
-        }
+            if (++consumed == 2)
+            {
+                writeCancellation.Cancel();
+            }
+
+            return record;
+        });
+        var writeException = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            manager.WriteCatalogFileAsync(formatId, files.Output, canceledRecords,
+                cancellationToken: writeCancellation.Token));
+        Assert.Equal(writeCancellation.Token, writeException.CancellationToken);
+        Assert.Equal(2, consumed);
+        Assert.False(File.Exists(files.Output));
+
+        await manager.WriteCatalogFileAsync(formatId, files.Output, records.ToAsyncEnumerable());
+        using var readCancellation = new CancellationTokenSource();
+        await using var reader = manager.ReadCatalog(files.Output, formatId, readCancellation.Token).Records.GetAsyncEnumerator();
+        Assert.True(await reader.MoveNextAsync());
+
+        readCancellation.Cancel();
+        var readException = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await reader.MoveNextAsync());
+        Assert.Equal(readCancellation.Token, readException.CancellationToken);
     }
 }

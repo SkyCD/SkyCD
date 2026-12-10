@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Couchbase;
@@ -47,12 +48,13 @@ internal sealed class CatalogConversion(FileFormatManager formats)
             var lossScope = CatalogWritePreparation.GetLossScopeItems(destinationFormat, catalogScope, tags, locations);
             var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(formats, destinationFormat, destination);
             var rows = CatalogWritePreparation.BuildRows(destinationFormat, documents, preserveExactProperties, forExport: true);
-            var loss = CatalogWritePreparation.Assess(formats, destinationFormat, destination, documents, rows, lossScope,
+            var loss = await CatalogWritePreparation.AssessAsync(formats, destinationFormat, destination, documents, rows, lossScope,
                 CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties), cancellationToken);
-            var payload = CatalogWritePreparation.BuildPayload(destinationFormat, rows, tags,
-                locations.Count > 0 ? locations : null);
-            await formats.WriteFileAsync(destinationFormat, destination, payload, overwrite, preserveInputOrder: false,
-                cancellationToken: cancellationToken, catalogScopeItems: catalogScope, allowInPlaceFallback: false);
+            var output = CatalogWritePreparation.BuildOutput(destinationFormat, documents, rows,
+                tags, locations.Count > 0 ? locations : null);
+            await formats.WriteCatalogFileAsync(destinationFormat, destination, output.Records.ToAsyncEnumerable(),
+                output.Metadata, overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
+
             return (sourceFormat, destinationFormat, [.. unrestoredScope, .. loss]);
         }
         finally

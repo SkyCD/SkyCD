@@ -13,14 +13,13 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.Feature.Split.Models;
-using SkyCD.Plugin.Feature.Split.Parsing;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Tags;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using Xunit;
@@ -83,16 +82,13 @@ public sealed class LegacyAscdTypedPropertiesTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var parts = await new SplitPlanner(host).SplitAsync(CatalogEntryProjection.ProjectAll(state.Repository!.GetAll()),
-            new SplitRequest
-            {
-                SourceName = "original",
-                OutputFolder = workspace.GetPath("parts"),
-                FormatId = FormatId,
-                FileNamePattern = "part #N.ascd",
-                MaxEntriesPerPart = 1
-            }, _ => throw new InvalidOperationException("The status name is representable."));
-        var fromPart = Assert.Single(await Load(Assert.Single(parts.Parts).Path, []));
+        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+        var partPath = workspace.GetPath("catalog-part.ascd");
+        var writer = host.FileFormats.GetWriter(FormatId);
+        Assert.Empty(await writer.AssessDataLossAsync(Path.GetFileName(partPath), entries.ToAsyncEnumerable()));
+        await writer.WriteAsync(partPath, entries.ToAsyncEnumerable());
+        var fromPart = Assert.Single(await Load(partPath, []));
         Assert.Null(fromPart.Status);
         Assert.Equal("Archived", fromPart.UnresolvedAscdStatus);
 
@@ -157,7 +153,7 @@ public sealed class LegacyAscdTypedPropertiesTests
     }
 
     [Fact]
-    public async Task Split_ReopensTypedPropertiesInEachPartAndInAFreshCatalog()
+    public async Task Writer_ReopensTypedPropertiesInEachPartAndInAFreshCatalog()
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -176,16 +172,10 @@ public sealed class LegacyAscdTypedPropertiesTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var entries = CatalogEntryProjection.ProjectAll(state.Repository!.GetAll());
-        var result = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
-        {
-            SourceName = "catalog",
-            OutputFolder = workspace.GetPath("parts"),
-            FormatId = FormatId,
-            FileNamePattern = "part #N.ascd",
-            MaxEntriesPerPart = 1
-        }, _ => throw new InvalidOperationException("The selected entry properties are representable."));
-        Assert.Equal(2, result.Parts.Count);
+        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+        Assert.Equal(2, entries.Length);
+        var writer = host.FileFormats.GetWriter(FormatId);
 
         using var freshDatabase = new DatabaseManager();
         using var freshConnection = freshDatabase.Connect("default", workspace.GetPath("fresh-profile"));
@@ -193,9 +183,13 @@ public sealed class LegacyAscdTypedPropertiesTests
         var fresh = Assert.IsType<CatalogDocumentRepository>(freshRepositories.For<CatalogDocument>());
         var tagRepository = Assert.IsType<TagDocumentRepository>(freshRepositories.For<TagDocument>());
         var tagService = new CatalogTagService(fresh, tagRepository);
-        foreach (var part in result.Parts)
+        foreach (var entry in entries)
         {
-            var imported = Assert.Single(await LoadEntriesAsync(formats, part.Path));
+            var path = workspace.GetPath(entry.Id + ".ascd");
+            var records = new[] { entry }.ToAsyncEnumerable();
+            Assert.Empty(await writer.AssessDataLossAsync(Path.GetFileName(path), records));
+            await writer.WriteAsync(path, records);
+            var imported = Assert.Single(await LoadEntriesAsync(formats, path));
             AssertTypedProperties(imported);
             fresh.Save(imported.Id, imported);
 
@@ -208,7 +202,7 @@ public sealed class LegacyAscdTypedPropertiesTests
     }
 
     [Fact]
-    public async Task SaveAsAndSplitPreserveCustomStatusNameInOrdinaryAscd()
+    public async Task SaveAsAndWriterPreserveCustomStatusNameInOrdinaryAscd()
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -234,21 +228,17 @@ public sealed class LegacyAscdTypedPropertiesTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var result = await new SplitPlanner(host).SplitAsync(CatalogEntryProjection.ProjectAll(state.Repository!.GetAll()),
-            new SplitRequest
-            {
-                SourceName = "ordinary",
-                OutputFolder = workspace.GetPath("parts"),
-                FormatId = FormatId,
-                FileNamePattern = "part {n}.ascd",
-                MaxEntriesPerPart = 1
-            }, _ => Task.FromResult(true));
-        var reopened = Assert.Single(await LoadEntriesAsync(formats, Assert.Single(result.Parts).Path));
+        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+        var partPath = workspace.GetPath("catalog-part.ascd");
+        var writer = host.FileFormats.GetWriter(FormatId);
+        await writer.WriteAsync(partPath, entries.ToAsyncEnumerable());
+        var reopened = Assert.Single(await LoadEntriesAsync(formats, partPath));
         Assert.Equal("custom value", reopened.Properties["StatusName"]);
     }
 
     [Fact]
-    public async Task Split_ConfirmsPersistedUnsupportedValuesOnceBeforeWritingAnyPart()
+    public async Task Writer_AssessesPersistedUnsupportedValuesBeforeWritingEachPart()
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -276,41 +266,27 @@ public sealed class LegacyAscdTypedPropertiesTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var entries = CatalogEntryProjection.ProjectAll(state.Repository!.GetAll());
+        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
         var output = workspace.CreateDirectory("parts");
         var sentinel = workspace.CreateFile(Path.Combine("parts", "existing.txt"), "unchanged");
-        var request = new SplitRequest
+        Assert.Equal(2, entries.Length);
+        var writer = host.FileFormats.GetWriter(FormatId);
+        foreach (var entry in entries)
         {
-            SourceName = "catalog",
-            OutputFolder = output,
-            FormatId = FormatId,
-            FileNamePattern = "part #N.ascd",
-            MaxEntriesPerPart = 1
-        };
-        var planner = new SplitPlanner(host);
-        var confirmations = 0;
-
-        Task<bool> Confirm(SplitDataLossPreview preview, bool accept)
-        {
-            confirmations++;
-            var warning = Assert.Single(preview.FormatLosses);
+            var warning = Assert.Single(await writer.AssessDataLossAsync(
+                entry.Id + ".ascd", new[] { entry }.ToAsyncEnumerable()));
             Assert.Equal(FileFormatDataLossFields.PropertyKeyPrefix + "Artwork", warning.Name);
-            Assert.Equal(2, warning.AffectedCount);
-            return Task.FromResult(accept);
+            Assert.Equal(1, warning.AffectedCount);
         }
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            planner.SplitAsync(entries, request, preview => Confirm(preview, false)));
-        Assert.Equal(1, confirmations);
         Assert.Equal([sentinel], Directory.GetFileSystemEntries(output));
         Assert.Equal("unchanged", await File.ReadAllTextAsync(sentinel));
-
-        var result = await planner.SplitAsync(entries, request, preview => Confirm(preview, true));
-        Assert.Equal(2, confirmations);
-        Assert.Equal(2, result.Parts.Count);
-        foreach (var part in result.Parts)
+        foreach (var entry in entries)
         {
-            var reopened = Assert.Single(await LoadEntriesAsync(formats, part.Path));
+            var path = Path.Combine(output, entry.Id + ".ascd");
+            await writer.WriteAsync(path, new[] { entry }.ToAsyncEnumerable());
+            var reopened = Assert.Single(await LoadEntriesAsync(formats, path));
             Assert.IsType<string>(reopened.Properties["Artwork"]);
             Assert.Equal("Keep this note", reopened.Properties["Note"]);
         }
@@ -422,28 +398,18 @@ public sealed class LegacyAscdTypedPropertiesTests
     }
 
     [Fact]
-    public async Task WriterConvertsLegacyXmlPropertiesToJson()
+    public async Task WriterPreservesTypedPropertiesInTheRecordStream()
     {
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("catalog.ascd");
         var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
-        const string xml = """<properties><property name="Year" value="2026" encoding="skycd-json-v1" /></properties>""";
-        await formats.WriteFileAsync(FormatId, path, new List<Dictionary<string, object?>>
+        var record = new CatalogRecord("year", "Year", CatalogRecordKind.File)
         {
-            new() { ["id"] = "year", ["name"] = "Year", ["properties"] = xml }
-        });
-
-        using var stream = File.OpenRead(path);
-        var read = await formats.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = FormatId,
-            FileName = Path.GetFileName(path),
-            Source = stream
-        });
-        Assert.True(read.Success, read.Error);
-        var rows = Assert.IsType<List<Dictionary<string, object?>>>(read.Payload);
-        var properties = Assert.IsType<Dictionary<string, JsonElement>>(Assert.Single(rows)["properties"]);
-        Assert.Equal(2026L, properties["Year"].GetInt64());
+            Properties = new Dictionary<string, object?> { ["Year"] = 2026L }
+        };
+        await formats.WriteCatalogFileAsync(FormatId, path, new[] { record }.ToAsyncEnumerable());
+        var import = await CatalogFileImport.ReadAsync(formats.ReadCatalog(path, FormatId), System.Threading.CancellationToken.None);
+        Assert.Equal(2026L, Assert.IsType<JsonElement>(Assert.Single(import.Records).Properties["Year"]).GetInt64());
         var reopened = Assert.Single(await LoadEntriesAsync(formats, path));
         Assert.Equal(2026L, Assert.IsType<long>(reopened.Properties["Year"]));
     }

@@ -6,8 +6,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
-using SkyCD.Plugin.Feature.Split.Models;
-using SkyCD.Plugin.Feature.Split.Parsing;
 using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -32,7 +30,7 @@ public sealed class CatalogPropertyHydrationTests
 {
     [Theory]
     [InlineData("legacy-ascd", ".ascd")]
-    public async Task SaveAsAndSplitReopenExactPropertyNamesAndClearedRating(string formatId, string extension)
+    public async Task SaveAsAndWriterReopenExactPropertyNamesAndClearedRating(string formatId, string extension)
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -81,31 +79,17 @@ public sealed class CatalogPropertyHydrationTests
             repositories.For<PluginDocument>());
         var liveFormats = formats;
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => liveFormats);
-        var planner = new SplitPlanner(host);
-        var entries = CatalogEntryProjection.ProjectAll(state.Repository!.GetAll());
-        var request = new SplitRequest
-        {
-            SourceName = "exact",
-            OutputFolder = workspace.GetPath("parts"),
-            FormatId = formatId,
-            FileNamePattern = "part {n}" + extension,
-            MaxEntriesPerPart = 1,
-            MaxPartSizeBytes = 9999
-        };
-        await Assert.ThrowsAsync<OperationCanceledException>(() => planner.SplitAsync(entries, request, preview =>
-        {
-            AssertCompatibilityWarning(preview.FormatLosses);
-            return Task.FromResult(false);
-        }));
-        Assert.False(Directory.Exists(request.OutputFolder));
-        var split = await planner.SplitAsync(entries, request, preview =>
-        {
-            AssertCompatibilityWarning(preview.FormatLosses);
-            liveFormats = new FileFormatManager([]);
-            return Task.FromResult(true);
-        });
+        var writer = host.FileFormats.GetWriter(formatId);
+        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+        var partPath = workspace.GetPath("catalog-part" + extension);
+        AssertCompatibilityWarning(await writer.AssessDataLossAsync(
+            Path.GetFileName(partPath), entries.ToAsyncEnumerable()));
+        Assert.False(File.Exists(partPath));
+        liveFormats = new FileFormatManager([]);
+        await writer.WriteAsync(partPath, entries.ToAsyncEnumerable());
 
-        foreach (var path in new[] { savePath, Assert.Single(split.Parts).Path })
+        foreach (var path in new[] { savePath, partPath })
         {
             var documents = await new CatalogLoadService(formats).LoadWithFormatAsync(path,
                 (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved,

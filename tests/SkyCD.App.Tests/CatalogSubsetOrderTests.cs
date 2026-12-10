@@ -29,7 +29,7 @@ public sealed class CatalogSubsetOrderTests
             new() { Id = "2", ParentId = "30", Name = "Zulu" },
             new() { Id = "10", ParentId = "30", Name = "Alpha" }
         ];
-        IFileFormatPluginCapability plugin = formatId switch
+        SkyCD.SDK.Capabilities.IPluginCapability plugin = formatId switch
         {
             "skycd-toml" => new TomlCatalogPlugin(),
             _ => new YamlCatalogPlugin()

@@ -83,6 +83,39 @@ public sealed class LocationAssignmentTests : IDisposable
     }
 
     [Fact]
+    public void PresetCopiesIntoTheCatalogWithoutReplacingItsOwnLocation()
+    {
+        using var stack = CreateStack();
+        var preset = new LocationDocument
+        {
+            Id = "installation-preset",
+            Name = "Archive",
+            IsGeographic = true,
+            Address = "Warehouse 1",
+            Latitude = 54.6872,
+            Longitude = 25.2797
+        };
+
+        var stored = stack.Locations.GetOrCreateFromPreset(preset);
+        var selected = stack.Locations.GetOrCreateFromPreset(new LocationDocument
+        {
+            Name = "archive",
+            Address = "Different address"
+        });
+        stack.Catalog.Save("media", Entry("media", type: CatalogDocumentType.Media));
+        stack.Catalog.Save("file", Entry("file", "media"));
+        stack.Service.SetEntryLocation("media", selected.Id);
+
+        Assert.NotEqual(preset.Id, stored.Id);
+        Assert.Equal(stored.Id, selected.Id);
+        Assert.Equal(preset.Address, selected.Address);
+        Assert.Equal(preset.Latitude, selected.Latitude);
+        Assert.Equal(preset.Longitude, selected.Longitude);
+        Assert.Single(stack.Locations.GetAll());
+        Assert.Equal("Archive", stack.Service.GetEffectiveLocationName(stack.Catalog.Get("file")!));
+    }
+
+    [Fact]
     public void Assignments_SurviveRepositoryRecreation()
     {
         using (var stack = CreateStack())

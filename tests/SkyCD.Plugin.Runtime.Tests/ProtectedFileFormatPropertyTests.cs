@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,6 +10,8 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -24,48 +28,46 @@ public sealed class ProtectedFileFormatPropertyTests
         var writer = new JsonFileFormat(encryption);
         var manager = new FileFormatManager([writer], secretPropertyProviders: [new PropertyProvider()],
             protectionPassword: () => "later active catalog password");
-        using var stream = new MemoryStream();
-        await manager.WriteCatalogPartAsync(new FileFormatWriteRequest
-        {
-            FormatId = "test",
-            Target = stream,
-            Payload = CreateRows(Secret)
-        }, "snapshot password");
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog.json");
+        await manager.WriteCatalogPartAsync("test", path, Records(CreateRecord(Secret)), null, "snapshot password");
 
         Assert.True(encryption.IsPropertyEncrypted(writer.ValueVisibleDuringWrite));
-        Assert.Equal(Secret, await ReadAsync(CreateManager("snapshot password"), stream));
+        Assert.Equal(Secret, await ReadAsync(CreateManager("snapshot password"), path));
     }
 
     [Fact]
     public async Task DeclaredPropertyCanBeReadWithTheSamePasswordOnAnotherManager()
     {
-        using var stream = new MemoryStream();
-        var rows = CreateRows(Secret);
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog.json");
+        var record = CreateRecord(Secret);
         var writer = CreateManager("catalog password");
-        await WriteAsync(writer, stream, rows);
+        await writer.WriteCatalogAsync("test", path, Records(record));
 
-        var serialized = System.Text.Encoding.UTF8.GetString(stream.ToArray());
+        var serialized = await File.ReadAllTextAsync(path);
         Assert.DoesNotContain(Secret, serialized);
         Assert.Contains("public title", serialized);
-        Assert.Equal(Secret, Assert.IsType<Dictionary<string, object?>>(rows[0]["properties"])[SecretName]);
+        Assert.Equal(Secret, record.Properties[SecretName]);
 
-        var unlocked = await ReadAsync(CreateManager("catalog password"), stream);
+        var unlocked = await ReadAsync(CreateManager("catalog password"), path);
         Assert.Equal(Secret, unlocked);
-        var locked = await ReadAsync(CreateManager("wrong password"), stream);
+        var locked = await ReadAsync(CreateManager("wrong password"), path);
         Assert.True(EncryptedPropertyService.Instance.IsPropertyEncrypted(locked));
 
-        using var savedWhileLocked = new MemoryStream();
-        await WriteAsync(CreateManager(null), savedWhileLocked, CreateRows(locked));
+        var savedWhileLocked = workspace.GetPath("locked.json");
+        await CreateManager(null).WriteCatalogAsync("test", savedWhileLocked, Records(CreateRecord(locked)));
         Assert.Equal(Secret, await ReadAsync(CreateManager("catalog password"), savedWhileLocked));
     }
 
     [Fact]
     public async Task SavingAPlaintextSecretWithoutPasswordFailsBeforeWriting()
     {
-        using var stream = new MemoryStream();
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog.json");
         await Assert.ThrowsAsync<CatalogProtectionPasswordRequiredException>(() =>
-            WriteAsync(CreateManager(null), stream, CreateRows(Secret)));
-        Assert.Equal(0, stream.Length);
+            CreateManager(null).WriteCatalogAsync("test", path, Records(CreateRecord(Secret))));
+        Assert.False(File.Exists(path));
     }
 
     [Fact]
@@ -101,26 +103,19 @@ public sealed class ProtectedFileFormatPropertyTests
         new([new JsonFileFormat(EncryptedPropertyService.Instance)], secretPropertyProviders: [new PropertyProvider()],
             protectionPassword: () => password);
 
-    private static List<Dictionary<string, object?>> CreateRows(object? value) =>
-    [
-        new()
+    private static CatalogRecord CreateRecord(object? value) =>
+        new("item", "Item", CatalogRecordKind.File)
         {
-            ["properties"] = new Dictionary<string, object?>
-            {
-                [SecretName] = value,
-                ["title"] = "public title"
-            }
-        }
-    ];
+            Properties = new Dictionary<string, object?> { [SecretName] = value, ["title"] = "public title" }
+        };
 
-    private static Task<FileFormatWriteResult> WriteAsync(FileFormatManager manager, Stream target, object payload) =>
-        manager.WriteAsync(new FileFormatWriteRequest { FormatId = "test", Target = target, Payload = payload });
+    private static IAsyncEnumerable<CatalogRecord> Records(CatalogRecord record) =>
+        new[] { record }.ToAsyncEnumerable();
 
-    private static async Task<object?> ReadAsync(FileFormatManager manager, Stream source)
+    private static async Task<object?> ReadAsync(FileFormatManager manager, string path)
     {
-        source.Position = 0;
-        var result = await manager.ReadAsync(new FileFormatReadRequest { FormatId = "test", Source = source });
-        return result.Payload;
+        var item = await manager.ReadCatalog(path, "test").Records.SingleAsync();
+        return item.Properties[SecretName];
     }
 
     private sealed class PropertyProvider : IHasSecretProperties
@@ -128,28 +123,33 @@ public sealed class ProtectedFileFormatPropertyTests
         public string[] SecretPropertiesNames => [SecretName];
     }
 
-    private sealed class JsonFileFormat(IEncryptedPropertyService encryption) : IFileFormatPluginCapability
+    private sealed class JsonFileFormat(IEncryptedPropertyService encryption) : IFileReader, IFileWriter
     {
         public object? ValueVisibleDuringWrite { get; private set; }
 
         public FileFormatDescriptor SupportedFormat { get; } = new("test", "Test", [".json"], [], true, true);
 
-        public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-            CancellationToken cancellationToken = default)
+        public FileReadResult
+            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
+            new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
+
+        private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            using var json = await JsonDocument.ParseAsync(request.Source, cancellationToken: cancellationToken);
-            var serialized = json.RootElement[0].GetProperty("properties").GetProperty(SecretName).GetString();
-            return new FileFormatReadResult { Success = true, Payload = encryption.Parse(SecretName, serialized) };
+            await using var source = File.OpenRead(sourcePath);
+            using var json = await JsonDocument.ParseAsync(source, cancellationToken: cancellationToken);
+            var serialized = json.RootElement.GetProperty(SecretName).GetString();
+            yield return CreateRecord(encryption.Parse(SecretName, serialized));
         }
 
-        public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-            CancellationToken cancellationToken = default)
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
-            var rows = Assert.IsType<List<Dictionary<string, object?>>>(request.Payload);
-            var properties = Assert.IsType<Dictionary<string, object?>>(rows[0]["properties"]);
-            ValueVisibleDuringWrite = encryption.Parse(SecretName, properties[SecretName]);
-            await JsonSerializer.SerializeAsync(request.Target, request.Payload, cancellationToken: cancellationToken);
-            return new FileFormatWriteResult { Success = true };
+            var record = await records.SingleAsync(cancellationToken);
+            ValueVisibleDuringWrite = encryption.Parse(SecretName, record.Properties[SecretName]);
+            await using var target = new FileStream(destinationPath, FileMode.CreateNew);
+            await JsonSerializer.SerializeAsync(target, record.Properties, cancellationToken: cancellationToken);
+            return target.Length;
         }
     }
 }

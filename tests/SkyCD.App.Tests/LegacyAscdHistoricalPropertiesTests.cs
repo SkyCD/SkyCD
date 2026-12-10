@@ -13,6 +13,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
@@ -36,15 +37,9 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         var original = await new CatalogLoadService(formats).LoadAsync(input,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
         AssertProperties(original);
-        await using var stream = File.OpenRead(input);
-        var payload = await formats.ReadAsync(new SkyCD.SDK.Capabilities.FileFormats.FileFormatReadRequest
-        {
-            FormatId = "legacy-ascd",
-            FileName = Path.GetFileName(input),
-            Source = stream
-        });
-        Assert.True(payload.Success, payload.Error);
-        await formats.WriteFileAsync("legacy-ascd", rewritten, payload.Payload!);
+        var payload = await CatalogFileImport.ReadAsync(formats.ReadCatalog(input, "legacy-ascd"),
+            System.Threading.CancellationToken.None);
+        await RewriteAsync(formats, rewritten, payload);
         var reopened = await new CatalogLoadService(formats).LoadAsync(rewritten,
             (rows, _) => CatalogImportTests.Extract(rows!), new Progress<int>());
         AssertProperties(reopened);
@@ -105,44 +100,16 @@ public sealed class LegacyAscdHistoricalPropertiesTests
     }
 
     [Fact]
-    public async Task ReadProgressFailureIsNotReportedAsAnInvalidHistoricalRecord()
+    public async Task ReaderReturnsRecordsAndEmptyMetadataForHistoricalRows()
     {
         using var workspace = new TestWorkspace();
         var input = workspace.GetPath("valid.ascd");
         await WriteCatalogAsync(input, """{"id":"good","name":"Valid row","properties":{"Tag":true}}""");
-        await using var stream = File.OpenRead(input);
-        var previousCulture = CultureInfo.CurrentUICulture;
-        try
-        {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("lt");
-            const string progressError = "The read progress callback failed.";
-            var progress = new FailingReadProgress(progressError);
-            var result = await LegacyAscdReaderFixture.CreateReader().ReadAsync(new FileFormatReadRequest
-            {
-                FormatId = "legacy-ascd",
-                FileName = input,
-                Source = stream,
-                Progress = progress
-            });
-            Assert.False(result.Success);
-            Assert.Equal(1, progress.ReportCount);
-            Assert.Equal(progressError, result.Error);
-        }
-        finally
-        {
-            CultureInfo.CurrentUICulture = previousCulture;
-        }
-    }
 
-    private sealed class FailingReadProgress(string message) : IProgress<int>
-    {
-        public int ReportCount { get; private set; }
+        var (records, metadata) = LegacyAscdReaderFixture.CreateReader().ReadAsync(input);
 
-        public void Report(int value)
-        {
-            ReportCount++;
-            throw new InvalidOperationException(message);
-        }
+        Assert.Equal("good", (await records.SingleAsync()).Id);
+        Assert.Empty(metadata);
     }
 
     [Theory]
@@ -224,16 +191,10 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         if (rewrite)
         {
-            await using var stream = File.OpenRead(input);
-            var original = await formats.ReadAsync(new SkyCD.SDK.Capabilities.FileFormats.FileFormatReadRequest
-            {
-                FormatId = "legacy-ascd",
-                FileName = Path.GetFileName(input),
-                Source = stream
-            });
-            Assert.True(original.Success, original.Error);
+            var original = await CatalogFileImport.ReadAsync(formats.ReadCatalog(input, "legacy-ascd"),
+                System.Threading.CancellationToken.None);
             input = workspace.GetPath("rewritten-mixed.ascd");
-            await formats.WriteFileAsync("legacy-ascd", input, original.Payload!);
+            await RewriteAsync(formats, input, original);
         }
 
         var entries = await new CatalogLoadService(formats).LoadAsync(input,
@@ -387,15 +348,12 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         using var workspace = new TestWorkspace();
         var output = workspace.GetPath("ordinary.ascd");
         var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
-        var rows = new List<Dictionary<string, object?>>
+        var record = new CatalogRecord("ordinary", "Ordinary row", CatalogRecordKind.File)
         {
-            new()
-            {
-                ["id"] = "ordinary", ["name"] = "Ordinary row", ["type"] = "File", ["status"] = "wrapper",
-                ["properties"] = """<properties><property name="StatusName" value="custom" /></properties>"""
-            }
+            Status = "wrapper",
+            Properties = new Dictionary<string, object?> { ["StatusName"] = "custom" }
         };
-        await formats.WriteFileAsync("legacy-ascd", output, rows);
+        await formats.WriteCatalogFileAsync("legacy-ascd", output, new[] { record }.ToAsyncEnumerable());
         var documents = await new CatalogLoadService(formats).LoadAsync(output,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
         Assert.Equal("custom", Assert.Single(documents).Properties["StatusName"]);
@@ -408,31 +366,36 @@ public sealed class LegacyAscdHistoricalPropertiesTests
     [InlineData("""{"nested":{"":42}}""", "cannot be represented without data loss")]
     public async Task DirectJsonWriterRejectsInvalidPropertiesBeforeWriting(string properties, string message)
     {
-        using var source = JsonDocument.Parse(
-            $$$"""[{"id":"direct","name":"Direct input","properties":{{{properties}}}}]""");
-        await using var target = new MemoryStream();
-        var result = await LegacyAscdReaderFixture.CreateReader().WriteAsync(new FileFormatWriteRequest
+        using var workspace = new TestWorkspace();
+        using var source = JsonDocument.Parse(properties);
+        var target = workspace.GetPath("direct.ascd");
+        var record = new CatalogRecord("direct", "Direct input", CatalogRecordKind.File)
         {
-            FormatId = "legacy-ascd",
-            FileName = "direct.ascd",
-            Target = target,
-            Payload = source.RootElement
-        });
-        Assert.False(result.Success);
-        Assert.Contains(message, result.Error);
-        Assert.Equal(0L, target.Length);
+            Properties = new Dictionary<string, object?> { ["value"] = source.RootElement }
+        };
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
+        var error = await Record.ExceptionAsync(() =>
+            formats.WriteCatalogFileAsync("legacy-ascd", target, new[] { record }.ToAsyncEnumerable()));
+        Assert.NotNull(error);
+        Assert.Contains(message, error.Message);
+        Assert.False(File.Exists(target));
     }
 
     [Fact]
     public async Task DirectJsonWriterKeepsHistoricalObjectsAndCaseSensitiveNestedKeys()
     {
         using var workspace = new TestWorkspace();
-        using var source = JsonDocument.Parse("""
-            [{"id":"direct","name":"Direct input","Properties":{"nested":{"I":1,"i":2},"empty":null}}]
-            """);
         var target = workspace.GetPath("direct.ascd");
         var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
-        await formats.WriteFileAsync("legacy-ascd", target, source.RootElement);
+        var record = new CatalogRecord("direct", "Direct input", CatalogRecordKind.File)
+        {
+            Properties = new Dictionary<string, object?>
+            {
+                ["nested"] = new Dictionary<string, object?> { ["I"] = 1L, ["i"] = 2L },
+                ["empty"] = null
+            }
+        };
+        await formats.WriteCatalogFileAsync("legacy-ascd", target, new[] { record }.ToAsyncEnumerable());
         var documents = await new CatalogLoadService(formats).LoadAsync(target,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
         var properties = Assert.Single(documents).Properties;
@@ -444,50 +407,25 @@ public sealed class LegacyAscdHistoricalPropertiesTests
     }
 
     [Fact]
-    public async Task DirectJsonWriterRejectsDuplicatePropertiesWrappersBeforeWriting()
+    public async Task CatalogRewriteConvertsLegacyXmlPropertiesToJson()
     {
-        using var source = JsonDocument.Parse("""
-            [{"id":"direct","name":"Direct input","properties":{"a":1},"Properties":{"b":2}}]
-            """);
-        await using var target = new MemoryStream();
-        var result = await LegacyAscdReaderFixture.CreateReader().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "legacy-ascd",
-            FileName = "direct.ascd",
-            Target = target,
-            Payload = source.RootElement
-        });
-        Assert.False(result.Success);
-        Assert.Contains("duplicate key 'properties'", result.Error);
-        Assert.Equal(0L, target.Length);
+        using var workspace = new TestWorkspace();
+        var source = workspace.GetPath("legacy.ascd");
+        var target = workspace.GetPath("direct.ascd");
+        await WriteCatalogAsync(source,
+            """{"id":"direct","name":"Direct input","properties":"<properties><property name=\"old\" value=\"&lt;text&gt;\" /></properties>"}""");
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
+        var input = await CatalogFileImport.ReadAsync(formats.ReadCatalog(source, "legacy-ascd"),
+            System.Threading.CancellationToken.None);
+        await RewriteAsync(formats, target, input);
+        var result = await CatalogFileImport.ReadAsync(formats.ReadCatalog(target, "legacy-ascd"),
+            System.Threading.CancellationToken.None);
+        Assert.Equal("<text>", Assert.Single(result.Records).Properties["old"]?.ToString());
     }
 
-    [Fact]
-    public async Task DirectJsonWriterConvertsLegacyXmlPropertiesToJson()
-    {
-        const string xml = """<properties><property name="old" value="&lt;text&gt;" /></properties>""";
-        var source = JsonSerializer.SerializeToElement(new[] { new { id = "direct", name = "Direct input", Properties = xml } });
-        await using var target = new MemoryStream();
-        var provider = LegacyAscdReaderFixture.CreateReader();
-        Assert.True((await provider.WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "legacy-ascd",
-            FileName = "direct.ascd",
-            Target = target,
-            Payload = source
-        })).Success);
-        target.Position = 0;
-        var read = await provider.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "legacy-ascd",
-            FileName = "direct.ascd",
-            Source = target
-        });
-        Assert.True(read.Success, read.Error);
-        var row = Assert.Single(Assert.IsType<List<Dictionary<string, object?>>>(read.Payload));
-        var properties = Assert.IsType<Dictionary<string, JsonElement>>(row["properties"]);
-        Assert.Equal("<text>", properties["old"].GetString());
-    }
+    private static Task RewriteAsync(FileFormatManager formats, string path, CatalogFileImport payload) =>
+        formats.WriteCatalogFileAsync("legacy-ascd", path, payload.Records.ToAsyncEnumerable(),
+            payload.Sections.ToDictionary(section => section.Key, section => (object?)section.Value));
 
     [Theory]
     [InlineData(false)]
@@ -506,16 +444,10 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         if (rewrite)
         {
-            await using var stream = File.OpenRead(input);
-            var original = await formats.ReadAsync(new FileFormatReadRequest
-            {
-                FormatId = "legacy-ascd",
-                FileName = Path.GetFileName(input),
-                Source = stream
-            });
-            Assert.True(original.Success, original.Error);
+            var original = await CatalogFileImport.ReadAsync(formats.ReadCatalog(input, "legacy-ascd"),
+                System.Threading.CancellationToken.None);
             input = workspace.GetPath("rewritten-anchors.ascd");
-            await formats.WriteFileAsync("legacy-ascd", input, original.Payload!);
+            await RewriteAsync(formats, input, original);
         }
 
         var rows = await new CatalogLoadService(formats).LoadAsync(input,
@@ -599,16 +531,10 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         if (rewrite)
         {
-            await using var stream = File.OpenRead(input);
-            var original = await formats.ReadAsync(new FileFormatReadRequest
-            {
-                FormatId = "legacy-ascd",
-                FileName = Path.GetFileName(input),
-                Source = stream
-            });
-            Assert.True(original.Success, original.Error);
+            var original = await CatalogFileImport.ReadAsync(formats.ReadCatalog(input, "legacy-ascd"),
+                System.Threading.CancellationToken.None);
             input = workspace.GetPath("rewritten-parents.ascd");
-            await formats.WriteFileAsync("legacy-ascd", input, original.Payload!);
+            await RewriteAsync(formats, input, original);
         }
 
         var rows = await new CatalogLoadService(formats).LoadAsync(input,

@@ -3,6 +3,9 @@ namespace SkyCD.UI.Localization;
 /// <summary>Stable translation keys for static interface labels.</summary>
 public static class UiKeys
 {
+    public const string CatalogExportElevationTitle = "core.dialog.catalog_export.elevation.title";
+    public const string CatalogExportElevationPrompt = "core.dialog.catalog_export.elevation.prompt";
+
     public const string CatalogPasswordLabel = "core.dialog.catalog_password.password";
     public const string CatalogPasswordTitle = "core.dialog.catalog_password.title";
     public const string CatalogPasswordUnlock = "core.dialog.catalog_password.unlock";

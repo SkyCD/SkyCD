@@ -64,9 +64,11 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
             {
                 switch (capability)
                 {
-                    case IFileFormatPluginCapability file:
-                        var format = file.SupportedFormat;
-                        AddDescriptor(types, format.MimeTypes, format.Extensions);
+                    case IFileReader reader:
+                        AddDescriptor(types, reader.SupportedFormat.MimeTypes, reader.SupportedFormat.Extensions);
+                        break;
+                    case IFileWriter writer:
+                        AddDescriptor(types, writer.SupportedFormat.MimeTypes, writer.SupportedFormat.Extensions);
                         break;
                     case IMetadataGatherer { FileDescriptor: { } descriptor }:
                         AddMediaDescriptor(types, descriptor);
