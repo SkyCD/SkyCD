@@ -104,7 +104,7 @@ public class BuiltInTemplatesTests
         var template = BuiltInTemplates.All().Single(candidate => candidate.Id == "default-nfo-movie");
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         facts["Title"] = "Bare Movie";
-        facts["FileName"] = "Bare.Movie.mkv";
+        facts["Name"] = "Bare.Movie.mkv";
 
         var rendered = RenderNfo(template, facts);
 
@@ -136,15 +136,14 @@ public class BuiltInTemplatesTests
     private static Dictionary<string, string> SampleMovieFacts()
     {
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        facts["Name"] = "Example.Movie.2024.1080p";
+        facts["Name"] = "Example.Movie.2024.1080p.mkv";
         facts["Title"] = "Example Movie";
         facts["Year"] = "2024";
         facts["Genre"] = "Action|Drama";
         facts["Cast"] = "Actor One|Actor Two";
         facts["Plot"] = "A short plot.";
-        facts["FileName"] = "Example.Movie.2024.1080p.mkv";
-        facts["Size"] = "8.5 GB";
-        facts["MimeType"] = "video/x-matroska";
+        facts["Size"] = "9126805504";
+        facts["mimetype"] = "video/x-matroska";
         facts["CategoryTitle"] = "Movie";
         return facts;
     }

@@ -11,39 +11,43 @@ using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.Plugin.Feature.GenDesc.Rendering;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
 using SkyCD.Plugin.Feature.GenDesc.Views;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
+using SkyCD.SDK.Services;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.GenDesc;
 
 /// <summary>
 /// Generates .nfo files and torrent-site descriptions from editable templates. The two File-menu commands are
-/// enabled only for one selected local file; facts come from the host's catalog entry and metadata cache. The
-/// template editors live in the Options dialog as two pages, one per output kind.
+/// enabled only for one selected local file; template variables are the stored properties of that catalog
+/// entry, read through the injected catalog service. The template editors live in the Options dialog as two
+/// pages, one per output kind.
 /// </summary>
 public sealed class GenDescPlugin :
-    IMenuPluginCapability, IDescriptionEntryFactsConsumer,
+    IMenuPluginCapability,
     IRequiredPluginConsumer
 {
     private readonly ITranslationProvider text;
     private readonly IHostDialogService dialogs;
+    private readonly ICatalogService? catalogService;
 
-    public GenDescPlugin(IHostDialogService dialogService, ITranslationRegistry? registry = null)
+    public GenDescPlugin(IHostDialogService dialogService, ITranslationRegistry? registry = null,
+        ICatalogService? catalogService = null)
     {
         dialogs = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         text = registry is null ? new ScopedTranslationProvider(GenDescKeys.Text) : registry;
         registry?.RegisterCatalog(Catalogs);
+        this.catalogService = catalogService;
     }
 
     private const string NfoCommandId = "skycd.gendesc.nfo";
     private const string DescriptionCommandId = "skycd.gendesc.description";
     private const string FileMenuLocation = "File";
 
-    private IDescriptionEntryFactsApi? entryFacts;
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(GenDescPlugin).Assembly, "SkyCD.Plugin.Feature.GenDesc.Translations.");
 
@@ -58,10 +62,6 @@ public sealed class GenDescPlugin :
 
     /// <summary>Overrides the user template directory in tests; production uses the shared default.</summary>
     internal string? TemplateDirectory { get; set; }
-
-    /// <inheritdoc />
-    public void InitializeDescriptionEntryFacts(IDescriptionEntryFactsApi entryFacts) =>
-        this.entryFacts = entryFacts ?? throw new ArgumentNullException(nameof(entryFacts));
 
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
@@ -93,19 +93,35 @@ public sealed class GenDescPlugin :
             return;
         }
 
-        if (entryFacts is null)
+        if (catalogService is null)
         {
             await NotifyAsync(context, text.Get(GenDescKeys.HostUnavailable), cancellationToken);
             return;
         }
 
-        var entry = await entryFacts.GetEntryFactsAsync(entryId, cancellationToken);
-        if (entry is null)
+        CatalogRecord? record;
+        try
+        {
+            record = await ReadEntryAsync(entryId, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            await NotifyAsync(context, text.Format(GenDescKeys.GenerationFailed,
+                exception.Message), cancellationToken);
+            return;
+        }
+
+        if (record is not { Kind: CatalogRecordKind.File })
         {
             await NotifyAsync(context, text.Get(GenDescKeys.FileUnavailable), cancellationToken);
             return;
         }
 
+        var entry = GenDescEntryContext.FromRecord(record);
         var kind = string.Equals(commandId, NfoCommandId, StringComparison.OrdinalIgnoreCase)
             ? TemplateInfo.NfoKind
             : TemplateInfo.DescriptionKind;
@@ -133,7 +149,21 @@ public sealed class GenDescPlugin :
         }
     }
 
-    private async Task SaveNfoAsync(MenuCommandContext context, DescriptionEntryFacts entry, GenDescResult result,
+    /// <summary>Reads the stored properties of one entry from the catalog snapshot.</summary>
+    private async Task<CatalogRecord?> ReadEntryAsync(string entryId, CancellationToken cancellationToken)
+    {
+        await foreach (var record in catalogService!.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (string.Equals(record.Id, entryId, StringComparison.Ordinal))
+            {
+                return record;
+            }
+        }
+
+        return null;
+    }
+
+    private async Task SaveNfoAsync(MenuCommandContext context, GenDescEntryContext entry, GenDescResult result,
         CancellationToken cancellationToken)
     {
         var title = text.Get(GenDescKeys.SaveNfoTitle) + " - " + entry.FileName;
@@ -145,7 +175,7 @@ public sealed class GenDescPlugin :
             close => new NfoSaveDialogView(viewModel, () => close(QuestionResult.Cancel)));
     }
 
-    private async Task ShowDescriptionAsync(DescriptionEntryFacts entry, GenDescResult result)
+    private async Task ShowDescriptionAsync(GenDescEntryContext entry, GenDescResult result)
     {
         var title = text.Get(GenDescKeys.DescriptionTitle) + " - " + entry.FileName;
         await dialogs.ShowAsync(title, 640, 520,

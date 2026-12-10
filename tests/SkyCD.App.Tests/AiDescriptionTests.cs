@@ -13,7 +13,6 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Descriptions;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
@@ -963,60 +962,6 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal(source, Assert.Single(online.LastSourceIds!));
         Assert.Equal("123", online.LastRequest!.Properties[propertyKey]);
         Assert.Equal(videoName, online.LastRequest.Properties["FileName"]);
-    }
-
-    [Theory]
-    [InlineData("entry.pdf", null, "application/pdf")]
-    [InlineData("entry.pdf", "image/png", "image/png")]
-    [InlineData("entry.unknown-extension", null, null)]
-    public async Task DescriptionFacts_SaveResolvedMimeTypeAsFileProperty(string name, string? contentType,
-        string? expected)
-    {
-        using var stack = new Stack();
-        var entry = Entry("entry", name);
-        entry.Properties["Title"] = "Existing title";
-        if (contentType is not null)
-        {
-            entry.Properties["ContentType"] = contentType;
-        }
-
-        stack.Catalog.Save(entry.Id, entry);
-        var state = new OpenCatalogState();
-        state.Attach(stack.Catalog);
-
-        var facts = await new DescriptionEntryFactsApi(state).GetEntryFactsAsync(entry.Id);
-
-        Assert.Equal(expected ?? string.Empty, facts!.MimeType);
-        var saved = stack.Catalog.Get(entry.Id)!;
-        Assert.Equal(expected is not null, saved.Properties.TryGetValue("mimetype", out var mimeType));
-        Assert.Equal(expected, mimeType);
-        Assert.Equal("Existing title", saved.Properties["Title"]);
-        if (contentType is not null)
-        {
-            Assert.Equal(contentType, saved.Properties["ContentType"]);
-        }
-    }
-
-    [Fact]
-    public async Task CapturedOnlineFacts_AreVisibleToDescriptionEntryFacts()
-    {
-        using var stack = new Stack();
-        using var store = StoreOf(stack);
-        var entry = Entry("entry", name: "entry.mkv");
-        entry.Properties["ScannedImdbId"] = "665202";
-        stack.Catalog.Save("entry", entry);
-        var online = new FakeOnlineMetadataService(
-            RunOf(Ok("imdb", null, ("Title", "The Film"), ("Genre", "Drama"))), "imdb");
-        await new CatalogMetadataWorkflow(stack.Catalog, store, online)
-            .EnrichAsync("entry", CancellationToken.None);
-
-        var state = new OpenCatalogState();
-        state.Attach(stack.Catalog);
-        var facts = await new DescriptionEntryFactsApi(state).GetEntryFactsAsync("entry");
-
-        Assert.NotNull(facts);
-        Assert.Equal("Drama", facts!.Facts["Genre"]);
-        Assert.Equal("The Film", facts.Facts["Metadata.Title"]);
     }
 
     private static void InterlockedMax(ref int target, int value)

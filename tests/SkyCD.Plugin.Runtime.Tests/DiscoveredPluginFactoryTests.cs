@@ -232,6 +232,7 @@ public sealed class DiscoveredPluginFactoryTests
     [InlineData(typeof(TranslationCapability), true)]
     [InlineData(typeof(RegistersTranslationCatalog), true)]
     [InlineData(typeof(CatalogServiceCapability), true)]
+    [InlineData(typeof(OptionalCatalogServiceCapability), true)]
     [InlineData(typeof(UnsupportedCapability), false)]
     [InlineData(typeof(MultipleSupportedConstructors), false)]
     [InlineData(typeof(MultiplePublicConstructors), false)]
@@ -273,6 +274,26 @@ public sealed class DiscoveredPluginFactoryTests
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
 
         Assert.Empty(plugin.Capabilities.OfType<CatalogServiceCapability>());
+    }
+
+    [Fact]
+    public void BuildFromAssembly_InjectsOptionalCatalogServiceWhenAvailable()
+    {
+        var service = new StubCatalogService();
+        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => service);
+
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        Assert.Same(service, Assert.Single(plugin.Capabilities.OfType<OptionalCatalogServiceCapability>()).Catalog);
+    }
+
+    [Fact]
+    public void BuildFromAssembly_ActivatesOptionalCatalogServiceAsNullWhenHostHasNoResolver()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        var capability = Assert.Single(plugin.Capabilities.OfType<OptionalCatalogServiceCapability>());
+        Assert.Null(capability.Catalog);
     }
 
     [Fact]
@@ -331,6 +352,11 @@ public sealed class DiscoveredPluginFactoryTests
     private sealed class CatalogServiceCapability(ICatalogService catalog) : IPluginCapability
     {
         public ICatalogService Catalog { get; } = catalog;
+    }
+
+    private sealed class OptionalCatalogServiceCapability(ICatalogService? catalog = null) : IPluginCapability
+    {
+        public ICatalogService? Catalog { get; } = catalog;
     }
 
     private sealed class NetworkOnlyCapability(INetworkAvailability network) : IPluginCapability

@@ -130,6 +130,23 @@ description generator, so it moved next to the generator contracts in `Capabilit
 | `IGenDescHostApi.GetEntryContextAsync` | `IDescriptionEntryFactsApi.GetEntryFactsAsync` |
 | `IGenDescHostConsumer.InitializeGenDescHost` | `IDescriptionEntryFactsConsumer.InitializeDescriptionEntryFacts` |
 
+## SDK 3.0 description entry facts removal (#2771)
+
+Template variables now come from the selected entry's stored media properties, which any
+plugin reads through constructor-injected `ICatalogService` (#2750). No host callback and no
+description-specific facts contract remain: GenDesc binds the stored property keys directly,
+so the host neither synthesizes aliases nor merges a separate metadata cache.
+
+| Previous contract | SDK 3.0 replacement |
+|---|---|
+| `IDescriptionEntryFactsApi.GetEntryFactsAsync` | Removed; read `CatalogRecord.Properties` from `ICatalogService.ReadDocumentsAsync` |
+| `IDescriptionEntryFactsConsumer.InitializeDescriptionEntryFacts` | Removed; take `ICatalogService` as an optional constructor parameter |
+| `DescriptionEntryFacts` | Removed; plugins own their entry read model |
+
+The host stops implementing and injecting the callback. Delete the three types from
+`SkyCD.SDK.Capabilities.Media` in the SDK repository once no published plugin references
+them; until then they resolve but nothing in the host satisfies them.
+
 ## SDK 3.0 host-internal contract trim (#1355)
 
 Two areas named host seams in the authoring package. Plugins never implemented or called either, so they

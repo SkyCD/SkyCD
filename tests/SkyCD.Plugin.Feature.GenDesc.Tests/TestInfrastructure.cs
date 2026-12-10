@@ -5,9 +5,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Views;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.Services;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
@@ -45,25 +46,35 @@ internal sealed class RecordingHostCommandApi : IHostCommandApi
     }
 }
 
-internal sealed class FakeDescriptionEntryFactsApi : IDescriptionEntryFactsApi
+/// <summary>Serves one catalog snapshot so the plugin resolves the selected entry's stored properties.</summary>
+internal sealed class FakeCatalogService : ICatalogService
 {
-    private readonly Func<string, DescriptionEntryFacts?> resolve;
+    private readonly IReadOnlyList<CatalogRecord> records;
 
-    public FakeDescriptionEntryFactsApi(DescriptionEntryFacts? context)
-        : this(_ => context)
+    public FakeCatalogService(params CatalogRecord[] records) => this.records = records;
+
+    public string? OpenedCatalogPath => null;
+
+    public async IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        foreach (var record in records)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return record;
+        }
+
+        await Task.CompletedTask;
     }
 
-    public FakeDescriptionEntryFactsApi(Func<string, DescriptionEntryFacts?> resolve) => this.resolve = resolve;
+    public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public string? LastEntryId { get; private set; }
+    public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task<DescriptionEntryFacts?> GetEntryFactsAsync(string entryId,
-        CancellationToken cancellationToken = default)
-    {
-        LastEntryId = entryId;
-        return Task.FromResult(resolve(entryId));
-    }
+    public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 }
 
 internal sealed class RecordingFilePicker : IGenDescFilePicker
@@ -103,21 +114,28 @@ internal sealed class RecordingDialogApi : IHostDialogService
 
 internal static class GenDescTestData
 {
-    public static DescriptionEntryFacts Movie(string fileName = "Example.Movie.2024.1080p.mkv")
+    public const string MovieEntryId = "entry-1";
+
+    /// <summary>A catalog file entry carrying the properties a scan and the user would store.</summary>
+    public static CatalogRecord Movie(string fileName = "Example.Movie.2024.1080p.mkv",
+        string entryId = MovieEntryId)
     {
-        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        var properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Name"] = "Example.Movie.2024.1080p",
             ["Title"] = "Example Movie",
             ["Year"] = "2024",
             ["Genre"] = "Action|Drama",
             ["Cast"] = "Actor One|Actor Two",
             ["Plot"] = "A short plot.",
-            ["FileName"] = fileName,
-            ["Size"] = "8.5 GB",
-            ["SizeBytes"] = "9126805504",
-            ["MimeType"] = "video/x-matroska"
+            ["FullName"] = @"C:\media\" + fileName,
+            ["LastWriteTime"] = "2024-06-01T12:00:00.0000000Z",
+            ["mimetype"] = "video/x-matroska",
+            ["ContentType"] = "video/x-matroska"
         };
-        return new DescriptionEntryFacts(fileName, ".mkv", "video/x-matroska", facts);
+        return new CatalogRecord(entryId, fileName, CatalogRecordKind.File)
+        {
+            Size = 9_126_805_504,
+            Properties = properties
+        };
     }
 }

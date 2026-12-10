@@ -10,7 +10,6 @@ using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.Plugin.Feature.GenDesc.Rendering;
-using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 
@@ -168,10 +167,10 @@ internal sealed class GenDescCliOperations
             return RenderAttempt.Failed(GenDescCliExitCodes.InvalidArguments);
         }
 
-        DescriptionEntryFacts context;
+        GenDescEntryContext context;
         try
         {
-            context = await GenDescRenderer.FromFileAsync(sourcePath);
+            context = GenDescEntryContext.FromFile(sourcePath);
         }
         catch (Exception exception) when (exception is FileNotFoundException or ArgumentException
                                               or NotSupportedException)
@@ -180,25 +179,14 @@ internal sealed class GenDescCliOperations
             return RenderAttempt.Failed(GenDescCliExitCodes.CommandFailed);
         }
 
-        var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var pair in context.Facts)
-        {
-            merged[pair.Key] = pair.Value;
-        }
-
-        if (!TryApplyFacts(facts, merged, out var factError))
+        var overrides = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!TryApplyFacts(facts, overrides, out var factError))
         {
             await stderr.WriteLineAsync(factError);
             return RenderAttempt.Failed(GenDescCliExitCodes.InvalidArguments);
         }
 
-        var effectiveMime = string.IsNullOrWhiteSpace(mimeType) ? context.MimeType : mimeType.Trim();
-        if (!string.IsNullOrWhiteSpace(mimeType))
-        {
-            merged["MimeType"] = effectiveMime;
-        }
-
-        var mergedContext = new DescriptionEntryFacts(context.FileName, context.Extension, effectiveMime, merged);
+        var mergedContext = context.WithProperties(overrides).WithMimeType(mimeType);
         try
         {
             var store = GenDescTemplatePaths.LoadAndSeed(templateDirectory);
