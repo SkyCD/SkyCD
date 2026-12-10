@@ -36,16 +36,21 @@ namespace SkyCD.Plugin.Feature.Loans;
 /// First-party catalog feature plugin that tracks item loans and borrowers. The storage, service, view
 /// models, views and localization live in this assembly; the host only renders the contributions.
 /// </summary>
-public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationProvider? translations = null) :
+public sealed class LoansPlugin :
     IPluginCapability, ICatalogRepositoryConsumer, ICatalogFeaturePluginCapability,
     ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability,
-    IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer,
-    ITranslationRegistryConsumer
+    IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer
 {
-    private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(LoansKeys.Text);
+    private readonly ITranslationProvider text;
+    private readonly IHostDialogService dialogs;
 
-    private readonly IHostDialogService dialogs =
-        dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+    public LoansPlugin(IHostDialogService dialogService, ITranslationProvider? translations = null,
+        ITranslationRegistry? registry = null)
+    {
+        dialogs = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+        text = translations ?? new ScopedTranslationProvider(LoansKeys.Text);
+        registry?.RegisterCatalog(Catalogs);
+    }
 
     private const string LendCommandId = "skycd.loans.lend";
     private const string ReturnCommandId = "skycd.loans.return";
@@ -413,10 +418,6 @@ public sealed class LoansPlugin(IHostDialogService dialogService, ITranslationPr
 
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(LoansPlugin).Assembly, "SkyCD.Plugin.Feature.Loans.Translations.");
-
-    /// <inheritdoc />
-    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
-        registry.RegisterCatalog(Catalogs);
 
     private static string? Sample(IEnumerable<string> names)
     {

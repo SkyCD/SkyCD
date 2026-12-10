@@ -81,42 +81,20 @@ public class PluginTranslationRegistryTests
         Assert.Equal("Retained", service.Get("plugins.retained.title", CultureInfo.GetCultureInfo("en")));
     }
 
-    [Fact]
-    public void Refresh_DiscardsPartialRegistrationWhenConsumerThrows()
-    {
-        var service = new LocalizationService();
-        var registry = CreateRegistry(service);
-        registry.Refresh([Plugin("sample", "Original")]);
-
-        registry.Refresh([Plugin("sample", "Valid", fail: true)]);
-
-        Assert.Equal("Original", service.ForPlugin("sample").Get("title", CultureInfo.GetCultureInfo("en")));
-    }
-
     private static PluginTranslationRegistry CreateRegistry(LocalizationService service) =>
         new(service, NullLogger<PluginTranslationRegistry>.Instance);
 
-    private static DiscoveredPlugin Plugin(string id, string catalog, bool fail = false) => new()
+    private static DiscoveredPlugin Plugin(string id, string catalog) => new()
     {
         Id = id,
         Name = id,
         Version = new Version(1, 0),
         MinHostVersion = new Version(1, 0),
         FileName = id + ".dll",
-        Capabilities = [new TranslationCapability(catalog, fail)]
+        Capabilities = [new SampleCapability()],
+        TranslationCatalogs = [new EmbeddedTranslationCatalog(typeof(SampleCapability).Assembly,
+            $"SkyCD.App.Tests.TranslationFixtures.{catalog}.")]
     };
 
-    private sealed class TranslationCapability(string catalog, bool fail) :
-        SkyCD.SDK.Capabilities.IPluginCapability, ITranslationRegistryConsumer
-    {
-        public void InitializeTranslationRegistry(ITranslationRegistry registry)
-        {
-            registry.RegisterCatalog(new EmbeddedTranslationCatalog(GetType().Assembly,
-                $"SkyCD.App.Tests.TranslationFixtures.{catalog}."));
-            if (fail)
-            {
-                throw new InvalidOperationException("Registration failed.");
-            }
-        }
-    }
+    private sealed class SampleCapability : SkyCD.SDK.Capabilities.IPluginCapability;
 }

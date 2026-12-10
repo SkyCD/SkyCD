@@ -93,9 +93,11 @@ plugin formatting; it does not validate filesystem pack availability.
 
 ## Plugin translations
 
-An assembly-discovered capability can implement `ITranslationRegistryConsumer`
-and call `registry.RegisterCatalog` with an `EmbeddedTranslationCatalog` from
-`InitializeTranslationRegistry`. Embed one YAML file per culture under the
+An assembly-discovered capability can receive `ITranslationRegistry` in its
+constructor and call `RegisterCatalog` with an `EmbeddedTranslationCatalog`.
+The host publishes catalogs from successfully activated capabilities. The
+registry also provides scoped `Get` and `Format` lookups with the constructor
+service SDK release. Embed one YAML file per culture under the
 catalog's resource prefix, such as `Translations/en.yaml`. The host reads
 the requested culture on demand and registers it under an i18next namespace
 derived from the plugin assembly name (`SkyCD.Plugin.<Kind>.<Subject>` becomes
