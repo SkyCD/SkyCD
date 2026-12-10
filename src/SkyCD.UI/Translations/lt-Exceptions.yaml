@@ -1,0 +1,10 @@
+exceptions:
+  sky_cd:
+    presentation:
+      collections:
+        saved_search_exception: "Išsaugota paieška sugadinta arba nepalaikoma. Redaguokite arba ištrinkite ją ir sukurkite iš naujo."
+  system:
+    io:
+      directory_not_found_exception: "Nepavyko rasti nurodyto katalogo."
+      file_not_found_exception: "Nepavyko rasti nurodyto failo."
+    unauthorized_access_exception: "Prieiga uždrausta."

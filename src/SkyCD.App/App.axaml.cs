@@ -374,6 +374,8 @@ public partial class App : Avalonia.Application
     internal static IContainer CreateAppServiceProvider()
     {
         ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
+        ServiceProvider.RegisterInstance<PluginMenuExceptionTranslator>(
+            (pluginId, exception) => LocalizationService.Current.FindExceptionTranslation(exception, pluginId));
         ServiceProvider.RegisterInstance<PluginTranslationResolver>(
             namespaceName => new ScopedTranslationProvider(LocalizationService.Current.ForNamespace(namespaceName)));
         ServiceProvider.RegisterInstance<INetworkAvailability>(NetworkAvailability.Current);
