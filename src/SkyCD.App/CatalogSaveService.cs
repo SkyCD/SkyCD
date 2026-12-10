@@ -134,7 +134,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         ExportWithElevatedRetryAsync(path, selectedFormatId, documents, catalogScopeItems, null, cancellationToken,
             tagDefinitions, locationDefinitions);
 
-    internal Task ExportWithElevatedRetryAsync(
+    internal async Task<string> ExportWithElevatedRetryAsync(
         string path,
         string? selectedFormatId,
         IReadOnlyList<CatalogDocument> documents,
@@ -148,7 +148,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         var rows = CatalogWritePreparation.BuildRows(formatId, documents,
             CatalogWritePreparation.SupportsExactProperties(formats, formatId, path), forExport: true);
         var payload = CatalogWritePreparation.BuildOutput(formatId, documents, rows, tagDefinitions, locationDefinitions);
-        return WriteWithElevatedRetryAsync(formatId, path, payload, cancellationToken,
+        await WriteWithElevatedRetryAsync(formatId, path, payload, cancellationToken,
             commitElevated, allowInPlaceFallback: false);
+        return formatId;
     }
 }
