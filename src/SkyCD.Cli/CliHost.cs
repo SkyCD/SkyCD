@@ -690,6 +690,10 @@ public sealed class CliHost(
             {
                 await stderr.WriteLineAsync(executionResult.Error);
             }
+            else if (command.CommandInstance is not ConvertCommand)
+            {
+                await stderr.WriteLineAsync($"Plugin command returned {executionResult.ExitCode}.");
+            }
 
             return executionResult.ExitCode;
         }
