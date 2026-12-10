@@ -1,10 +1,61 @@
 exceptions:
   sky_cd:
+    documents:
+      collection_duplicate_name_exception: "A collection named '{0}' already exists."
+      collection_name_required_exception: "A collection name is required."
+      collection_not_found_exception: "Collection '{0}' does not exist."
+      location_name_required_exception: "A location name is required."
+      media_name_required_exception: "A media name is required."
+      tag_duplicate_name_exception: "A tag named '{0}' already exists. Tag names are unique ignoring case."
+      tag_name_required_exception: "A tag name is required."
+      tag_not_found_exception: "Tag '{0}' does not exist."
+    plugin:
+      runtime:
+        exceptions:
+          catalog_property_rotation_exception: "The catalog password cannot be changed while any protected property remains locked."
+          catalog_protection_password_required_exception: "Set a catalog protection password before saving protected properties."
+          file_format_handler_resolution_exception: "Unable to resolve file format handler."
     presentation:
       collections:
         saved_search_exception: "Saved search is corrupt or unsupported. Edit or delete the saved search and create it again."
+      exceptions:
+        invalid_catalog_media_token_exception: "The live source token does not authorize changes to the current catalog folder."
+        invalid_catalog_record_stream_exception: "The catalog record stream contains an invalid entry, duplicate ID, or invalid folder hierarchy."
+        source_record_import_exception: "The source record batch is invalid or its writable catalog is unavailable."
+      scanning:
+        directory_to_scan_not_found_exception: "The specified folder to scan does not exist: '{0}'."
+        media_drive_inaccessible_exception: "The media drive '{0}' cannot be accessed because its root directory is missing or inaccessible."
+        media_drive_not_found_exception: "The specified media drive was not found: '{0}'."
+        media_drive_not_ready_exception: "The media drive '{0}' is not ready or has been ejected."
+        scan_retry_exhausted_exception: "Scan operation '{0}' failed after {1} attempt(s) for '{2}'."
   system:
+    component_model:
+      win32_exception: "The operating system could not complete the request."
     io:
       directory_not_found_exception: "The requested directory could not be found."
+      drive_not_found_exception: "The requested drive could not be found."
+      end_of_stream_exception: "The data ended unexpectedly."
       file_not_found_exception: "The requested file could not be found."
+      file_not_found_exception_with_file_name: "The file '{0}' could not be found."
+      invalid_data_exception: "The data is invalid or damaged."
+      path_too_long_exception: "The file or directory path is too long."
+    net:
+      http:
+        http_request_exception: "The network request failed."
+      sockets:
+        socket_exception: "The network connection failed."
+    not_supported_exception: "This operation is not supported."
+    object_disposed_exception: "The resource is already closed."
+    operation_canceled_exception: "The operation was canceled."
+    security:
+      authentication:
+        authentication_exception: "Authentication failed."
+      cryptography:
+        cryptographic_exception: "The cryptographic operation failed."
+    text:
+      json:
+        json_exception: "The JSON data could not be read."
+    timeout_exception: "The operation timed out."
     unauthorized_access_exception: "Access was denied."
+    xml:
+      xml_exception: "The XML data could not be read."

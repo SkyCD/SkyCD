@@ -1,10 +1,61 @@
 exceptions:
   sky_cd:
+    documents:
+      collection_duplicate_name_exception: "Rinkinys „{0}“ jau yra."
+      collection_name_required_exception: "Reikia nurodyti rinkinio pavadinimą."
+      collection_not_found_exception: "Rinkinio „{0}“ nėra."
+      location_name_required_exception: "Reikia nurodyti vietos pavadinimą."
+      media_name_required_exception: "Reikia nurodyti laikmenos pavadinimą."
+      tag_duplicate_name_exception: "Žyma „{0}“ jau yra. Žymų pavadinimai turi skirtis nepaisant raidžių dydžio."
+      tag_name_required_exception: "Reikia nurodyti žymos pavadinimą."
+      tag_not_found_exception: "Žymos „{0}“ nėra."
+    plugin:
+      runtime:
+        exceptions:
+          catalog_property_rotation_exception: "Katalogo slaptažodžio negalima pakeisti, kol bent viena apsaugota ypatybė užrakinta."
+          catalog_protection_password_required_exception: "Prieš išsaugodami apsaugotas ypatybes nustatykite katalogo apsaugos slaptažodį."
+          file_format_handler_resolution_exception: "Nepavyko rasti failo formato doroklės."
     presentation:
       collections:
         saved_search_exception: "Išsaugota paieška sugadinta arba nepalaikoma. Redaguokite arba ištrinkite ją ir sukurkite iš naujo."
+      exceptions:
+        invalid_catalog_media_token_exception: "Tiesioginio šaltinio prieigos raktas neleidžia keisti dabartinio katalogo aplanko."
+        invalid_catalog_record_stream_exception: "Katalogo įrašų sraute yra netinkamas įrašas, pasikartojantis ID arba netinkama aplankų hierarchija."
+        source_record_import_exception: "Šaltinio įrašų paketas netinkamas arba katalogas, į kurį galima rašyti, nepasiekiamas."
+      scanning:
+        directory_to_scan_not_found_exception: "Nurodyto aplanko „{0}“ nėra."
+        media_drive_inaccessible_exception: "Įrenginys „{0}“ nepasiekiamas, nes jo šakninio katalogo nėra arba jis nepasiekiamas."
+        media_drive_not_found_exception: "Nepavyko rasti nurodyto įrenginio „{0}“."
+        media_drive_not_ready_exception: "Įrenginys „{0}“ neparuoštas arba laikmena išstumta."
+        scan_retry_exhausted_exception: "Nuskaitymo veiksmas „{0}“ nepavyko po {1} band. Kelias: „{2}“."
   system:
+    component_model:
+      win32_exception: "Operacinė sistema negalėjo įvykdyti užklausos."
     io:
       directory_not_found_exception: "Nepavyko rasti nurodyto katalogo."
+      drive_not_found_exception: "Nepavyko rasti nurodyto disko."
+      end_of_stream_exception: "Duomenys netikėtai nutrūko."
       file_not_found_exception: "Nepavyko rasti nurodyto failo."
+      file_not_found_exception_with_file_name: "Nepavyko rasti failo „{0}“."
+      invalid_data_exception: "Duomenys netinkami arba sugadinti."
+      path_too_long_exception: "Failo arba katalogo kelias per ilgas."
+    net:
+      http:
+        http_request_exception: "Tinklo užklausa nepavyko."
+      sockets:
+        socket_exception: "Nepavyko užmegzti tinklo ryšio."
+    not_supported_exception: "Ši operacija nepalaikoma."
+    object_disposed_exception: "Išteklius jau uždarytas."
+    operation_canceled_exception: "Operacija atšaukta."
+    security:
+      authentication:
+        authentication_exception: "Tapatybės patvirtinti nepavyko."
+      cryptography:
+        cryptographic_exception: "Kriptografinė operacija nepavyko."
+    text:
+      json:
+        json_exception: "Nepavyko perskaityti JSON duomenų."
+    timeout_exception: "Baigėsi operacijai skirtas laikas."
     unauthorized_access_exception: "Prieiga uždrausta."
+    xml:
+      xml_exception: "Nepavyko perskaityti XML duomenų."

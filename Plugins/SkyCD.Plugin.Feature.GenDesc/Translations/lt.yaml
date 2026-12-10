@@ -58,10 +58,41 @@ window:
     list: "Šablonai"
     actions: "Šablono veiksmai"
 message:
+  template_editor:
+    exception_details:
+      directory_not_configured: "nenustatytas šablonų katalogas"
+      invalid_template_id: "šablono ID „{0}“ netinka failo pavadinimui"
+      legacy_template_syntax: "senieji „<% %>“ blokai nebepalaikomi. Naudokite „Scriban“ blokus „{0}“ (pavyzdžiui, „{1}“ arba „{2}“), o pažodinį „<%“ užrašykite kaip „{3}“"
+      nfo_base_extends_layout: "bazinis NFO šablonas negali išplėsti kito maketo"
+      nfo_base_missing: "svetainei „{0}“ neišsaugotas bazinis NFO šablonas"
+      nfo_block_undeclared: "blokas „{0}“ neapibrėžtas baziniame svetainės šablone"
+      nfo_content_outside_block: "paveldimo NFO šablono turinį įdėkite į vardinį bloką"
+      nfo_duplicate_block: "blokas „{0}“ apibrėžtas daugiau nei vieną kartą"
+      nfo_missing_endblock: "blokui „{0}“ trūksta direktyvos „endblock“"
+      nfo_nested_blocks: "vardinių NFO blokų negalima įdėti vieno į kitą"
+      nfo_parent_outside_override: "parent() galima naudoti tik antrinio šablono perrašytame bloke"
+      nfo_unmatched_endblock: "direktyva „endblock“ neturi atitinkamo bloko"
+      template_empty: "šablonas „{0}“ failui „{1}“ nesugeneravo teksto"
+      template_missing: "nėra „{0}“ tipo šablono"
+      translation_batch_limit: "šablonas viršijo {0} vertimo paketų ribą"
+      translation_required: "šablonui reikia įjungto vertimo papildinio"
+      translation_result_count: "vertimo teikėjas grąžino netikėtą rezultatų skaičių"
+      unterminated_block: "neužbaigtas „{0}“ blokas, trūksta atitinkamo „{1}“"
   general:
+    template_error_line: "{0} eilutė: {1}"
     file_unavailable: "Pasirinktas failas nebepasiekiamas vietoje."
     host_unavailable: "Ši aplinka neteikia reikalingo dialogo."
     generation_failed: "Generavimas nepavyko: {0}"
     syntax_failed: "Šablono atvaizduoti nepavyko: {0}"
     duplicate: "Kopijuoti šabloną"
     preview_failed: "Peržiūra: {0}"
+
+exceptions:
+  sky_cd:
+    plugin:
+      feature:
+        gen_desc:
+          exceptions:
+            gen_desc_generation_exception: "„GenDesc“ nepavyko sugeneruoti rezultato: {0}."
+            template_storage_exception: "Šablonų saugyklos klaida: {0}."
+            template_syntax_exception: "Šablono sintaksės klaida: {0}"

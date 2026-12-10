@@ -56,7 +56,7 @@ public partial class ContactsView : UserControl
         }
         catch (Exception exception)
         {
-            viewModel.Error = LoansKeys.Text.Format(LoansKeys.ContactsImportFailed, exception.Message);
+            viewModel.Error = LoansKeys.Text.Format(LoansKeys.ContactsImportFailed, LoansKeys.DescribeException(exception));
             return;
         }
 
@@ -97,7 +97,7 @@ public partial class ContactsView : UserControl
         }
         catch (Exception exception)
         {
-            viewModel.Error = LoansKeys.Text.Format(LoansKeys.ContactsExportFailed, exception.Message);
+            viewModel.Error = LoansKeys.Text.Format(LoansKeys.ContactsExportFailed, LoansKeys.DescribeException(exception));
         }
     }
 }

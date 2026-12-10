@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 
@@ -76,11 +77,11 @@ public sealed class TemplateStore
                 }
                 catch (TemplateSyntaxException exception)
                 {
-                    errors.Add($"{Path.GetFileName(file)}: {exception.Message}");
+                    errors.Add($"{Path.GetFileName(file)}: {GenDescKeys.DescribeException(exception)}");
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
-                    errors.Add($"{Path.GetFileName(file)}: {exception.Message}");
+                    errors.Add($"{Path.GetFileName(file)}: {GenDescKeys.DescribeException(exception)}");
                 }
             }
         }
@@ -164,7 +165,8 @@ public sealed class TemplateStore
         ArgumentNullException.ThrowIfNull(template);
         if (string.IsNullOrWhiteSpace(Directory))
         {
-            throw new TemplateStorageException("the template directory is not configured");
+            throw new TemplateStorageException("the template directory is not configured",
+                "directory_not_configured");
         }
 
         var fileName = ValidateFileName(template.Id) + ".tpl";
@@ -179,7 +181,8 @@ public sealed class TemplateStore
         ArgumentNullException.ThrowIfNull(template);
         if (string.IsNullOrWhiteSpace(Directory))
         {
-            throw new TemplateStorageException("the template directory is not configured");
+            throw new TemplateStorageException("the template directory is not configured",
+                "directory_not_configured");
         }
 
         var path = Path.Combine(Directory, ValidateFileName(template.Id) + ".tpl");
@@ -245,7 +248,8 @@ public sealed class TemplateStore
         if (string.IsNullOrWhiteSpace(id) || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             id.Contains(Path.DirectorySeparatorChar) || id.Contains(Path.AltDirectorySeparatorChar))
         {
-            throw new TemplateStorageException($"the template id '{id}' is not a valid file name");
+            throw new TemplateStorageException($"the template id '{id}' is not a valid file name",
+                "invalid_template_id", id);
         }
 
         return id;

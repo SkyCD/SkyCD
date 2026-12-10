@@ -1,3 +1,5 @@
+using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -239,7 +241,7 @@ internal sealed class FileSystemCatalogTraverser
         catch (Exception exception) when (!item.IsRoot && IsPerItemFailure(exception))
         {
             item.FailureSummary ??= exception.Message;
-            ReportFail(item.Entry.FullPath, exception.Message, "process-directory", exception);
+            ReportFail(item.Entry.FullPath, PresentationExceptionText.Describe(exception), "process-directory", exception);
             completed = true;
         }
         finally
@@ -334,7 +336,7 @@ internal sealed class FileSystemCatalogTraverser
             catch (Exception exception) when (IsPerItemFailure(exception))
             {
                 item.FailureSummary ??= exception.Message;
-                ReportFail(entry.FullPath, exception.Message, "process-file", exception);
+                ReportFail(entry.FullPath, PresentationExceptionText.Describe(exception), "process-file", exception);
             }
         }
 
@@ -573,7 +575,7 @@ internal sealed class FileSystemCatalogTraverser
         catch (Exception exception) when (!item.IsRoot && IsPerItemFailure(exception))
         {
             item.FailureSummary ??= exception.Message;
-            ReportFail(item.Entry.FullPath, exception.Message, stage, exception);
+            ReportFail(item.Entry.FullPath, PresentationExceptionText.Describe(exception), stage, exception);
             return [];
         }
     }

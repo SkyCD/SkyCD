@@ -364,7 +364,7 @@ public partial class OptionsDialogViewModel
         else
         {
             request.Item.ApplyFailure(LocalizationService.Current.Format(
-                TextKeys.PluginInstallFailedDetail, exception?.Message ?? string.Empty));
+                TextKeys.PluginInstallFailedDetail, exception is null ? string.Empty : LocalizationService.Current.DescribeException(exception)));
         }
 
         request.Completion.TrySetResult();

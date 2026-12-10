@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
+using SkyCD.Presentation.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
@@ -168,7 +169,7 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is TagDuplicateNameException || exception is TagNameRequiredException)
         {
-            StatusText = exception.Message;
+            StatusText = PresentationExceptionText.Describe(exception);
         }
     }
 
@@ -207,7 +208,7 @@ public sealed partial class TagsDialogViewModel : ObservableObject
             || exception is TagNameRequiredException
             || exception is TagNotFoundException)
         {
-            StatusText = exception.Message;
+            StatusText = PresentationExceptionText.Describe(exception);
         }
     }
 
@@ -247,7 +248,7 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         }
         catch (TagNotFoundException exception)
         {
-            StatusText = exception.Message;
+            StatusText = PresentationExceptionText.Describe(exception);
         }
     }
 
@@ -289,7 +290,7 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         }
         catch (TagNotFoundException exception)
         {
-            StatusText = exception.Message;
+            StatusText = PresentationExceptionText.Describe(exception);
         }
     }
 

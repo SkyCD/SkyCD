@@ -29,6 +29,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Presentation.Plugins;
 using SkyCD.SDK.Plugins;
@@ -501,7 +502,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             logger.LogError(exception, "Main window action {Handler} failed.", handler);
-            var message = exception.GetBaseException().Message;
+            var message = PresentationExceptionText.Describe(exception.GetBaseException());
             if (DataContext is MainWindowViewModel vm)
             {
                 vm.StatusText = $"{LocalizationService.Current.Get(UiKeys.Failed)}: {message}";

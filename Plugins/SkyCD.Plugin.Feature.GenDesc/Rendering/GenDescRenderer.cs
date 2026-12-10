@@ -63,12 +63,14 @@ public sealed class GenDescRenderer
 
             if (translator is null)
             {
-                throw new GenDescGenerationException("the template requires an enabled Translation plugin");
+                throw new GenDescGenerationException("the template requires an enabled Translation plugin",
+                    "translation_required");
             }
 
             if (batch == MaxTranslationBatches)
             {
-                throw new GenDescGenerationException($"the template exceeded {MaxTranslationBatches} translation batches");
+                throw new GenDescGenerationException($"the template exceeded {MaxTranslationBatches} translation batches",
+                    "translation_batch_limit", MaxTranslationBatches);
             }
 
             var inputs = new List<string>(pending);
@@ -85,7 +87,8 @@ public sealed class GenDescRenderer
 
             if (outputs.Count != inputs.Count)
             {
-                throw new GenDescGenerationException("the translation provider returned an unexpected number of results");
+                throw new GenDescGenerationException("the translation provider returned an unexpected number of results",
+                    "translation_result_count");
             }
 
             for (var index = 0; index < inputs.Count; index++)
@@ -124,7 +127,8 @@ public sealed class GenDescRenderer
             ? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName
             : language.Trim();
         var template = store.Select(kind, context.MimeType, context.Extension, category.Key, languageKey, templateId)
-            ?? throw new GenDescGenerationException($"no {TemplateInfo.NormalizeKind(kind)} template is available");
+            ?? throw new GenDescGenerationException($"no {TemplateInfo.NormalizeKind(kind)} template is available",
+                "template_missing", TemplateInfo.NormalizeKind(kind));
 
         var inheritsLayout = template.IsNfo && NfoTemplateInheritance.UsesLayout(template.Body);
         var source = inheritsLayout
@@ -152,7 +156,8 @@ public sealed class GenDescRenderer
         if (string.IsNullOrWhiteSpace(text))
         {
             throw new GenDescGenerationException(
-                $"the template '{template.Id}' rendered no text for '{context.FileName}'");
+                $"the template '{template.Id}' rendered no text for '{context.FileName}'",
+                    "template_empty", template.Id, context.FileName);
         }
     }
 

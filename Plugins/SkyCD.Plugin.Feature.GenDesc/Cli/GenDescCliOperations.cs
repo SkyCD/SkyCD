@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
@@ -70,7 +71,7 @@ internal sealed class GenDescCliOperations
         }
         catch (ArgumentException exception)
         {
-            await stderr.WriteLineAsync(exception.Message);
+            await stderr.WriteLineAsync(GenDescKeys.DescribeException(exception));
             return GenDescCliExitCodes.InvalidArguments;
         }
 
@@ -93,7 +94,7 @@ internal sealed class GenDescCliOperations
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or ArgumentException)
         {
-            await stderr.WriteLineAsync($"Cannot write '{target}': {exception.Message}");
+            await stderr.WriteLineAsync($"Cannot write '{target}': {GenDescKeys.DescribeException(exception)}");
             return GenDescCliExitCodes.CommandFailed;
         }
 
@@ -163,7 +164,7 @@ internal sealed class GenDescCliOperations
         }
         catch (ArgumentException exception)
         {
-            await stderr.WriteLineAsync(exception.Message);
+            await stderr.WriteLineAsync(GenDescKeys.DescribeException(exception));
             return RenderAttempt.Failed(GenDescCliExitCodes.InvalidArguments);
         }
 
@@ -175,7 +176,7 @@ internal sealed class GenDescCliOperations
         catch (Exception exception) when (exception is FileNotFoundException or ArgumentException
                                               or NotSupportedException)
         {
-            await stderr.WriteLineAsync(exception.Message);
+            await stderr.WriteLineAsync(GenDescKeys.DescribeException(exception));
             return RenderAttempt.Failed(GenDescCliExitCodes.CommandFailed);
         }
 
@@ -225,7 +226,7 @@ internal sealed class GenDescCliOperations
         catch (Exception exception) when (exception is GenDescGenerationException or TemplateSyntaxException
                                               or IOException or UnauthorizedAccessException)
         {
-            await stderr.WriteLineAsync(exception.Message);
+            await stderr.WriteLineAsync(GenDescKeys.DescribeException(exception));
             return RenderAttempt.Failed(GenDescCliExitCodes.CommandFailed);
         }
     }

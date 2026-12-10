@@ -22,7 +22,8 @@ internal static partial class NfoTemplateInheritance
 
         if (layout is null)
         {
-            throw new TemplateSyntaxException($"site '{site}' has no saved base NFO template");
+            throw new TemplateSyntaxException($"site '{site}' has no saved base NFO template",
+                "nfo_base_missing", site);
         }
 
         var directive = ExtendsDirective().Match(source);
@@ -32,7 +33,8 @@ internal static partial class NfoTemplateInheritance
         {
             if (!blocks.ContainsKey(name))
             {
-                throw new TemplateSyntaxException($"block '{name}' is not declared by the site base");
+                throw new TemplateSyntaxException($"block '{name}' is not declared by the site base",
+                    "nfo_block_undeclared", name);
             }
         }
 
@@ -68,7 +70,8 @@ internal static partial class NfoTemplateInheritance
     {
         if (UsesLayout(source))
         {
-            throw new TemplateSyntaxException("a base NFO cannot extend another layout");
+            throw new TemplateSyntaxException("a base NFO cannot extend another layout",
+                "nfo_base_extends_layout");
         }
 
         var blocks = new Dictionary<string, Block>(StringComparer.Ordinal);
@@ -80,7 +83,8 @@ internal static partial class NfoTemplateInheritance
             {
                 if (opening is not null)
                 {
-                    throw new TemplateSyntaxException("named NFO blocks cannot be nested");
+                    throw new TemplateSyntaxException("named NFO blocks cannot be nested",
+                        "nfo_nested_blocks");
                 }
 
                 CheckOutsideBlock(source.AsSpan(offset, directive.Index - offset), overridesOnly);
@@ -90,7 +94,8 @@ internal static partial class NfoTemplateInheritance
 
             if (opening is null)
             {
-                throw new TemplateSyntaxException("endblock has no matching block");
+                throw new TemplateSyntaxException("endblock has no matching block",
+                    "nfo_unmatched_endblock");
             }
 
             var name = opening.Groups["name"].Value;
@@ -98,7 +103,8 @@ internal static partial class NfoTemplateInheritance
             offset = directive.Index + directive.Length;
             if (!blocks.TryAdd(name, new Block(opening.Index, offset, source[bodyStart..directive.Index])))
             {
-                throw new TemplateSyntaxException($"block '{name}' is declared more than once");
+                throw new TemplateSyntaxException($"block '{name}' is declared more than once",
+                    "nfo_duplicate_block", name);
             }
 
             opening = null;
@@ -106,13 +112,15 @@ internal static partial class NfoTemplateInheritance
 
         if (opening is not null)
         {
-            throw new TemplateSyntaxException($"block '{opening.Groups["name"].Value}' is missing endblock");
+            throw new TemplateSyntaxException($"block '{opening.Groups["name"].Value}' is missing endblock",
+                "nfo_missing_endblock", opening.Groups["name"].Value);
         }
 
         CheckOutsideBlock(source.AsSpan(offset), overridesOnly);
         if (!overridesOnly && ParentCall().IsMatch(source))
         {
-            throw new TemplateSyntaxException("parent() can only be used inside a child override");
+            throw new TemplateSyntaxException("parent() can only be used inside a child override",
+                "nfo_parent_outside_override");
         }
 
         return blocks;
@@ -122,7 +130,8 @@ internal static partial class NfoTemplateInheritance
     {
         if (overridesOnly && !text.IsWhiteSpace())
         {
-            throw new TemplateSyntaxException("put inherited NFO content inside a named block");
+            throw new TemplateSyntaxException("put inherited NFO content inside a named block",
+                "nfo_content_outside_block");
         }
     }
 

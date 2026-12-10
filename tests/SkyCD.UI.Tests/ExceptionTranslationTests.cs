@@ -4,7 +4,10 @@ using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Documents;
 using SkyCD.Plugin.Host.Menu;
+using SkyCD.Presentation.Localization;
+using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.Collections;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.UI.Localization;
@@ -36,6 +39,18 @@ public sealed class ExceptionTranslationTests
     }
 
     [Fact]
+    public void TypedDetailsSurviveTranslationWithoutParsingDiagnosticText()
+    {
+        var localizer = CreateLocalizer("lt");
+        var duplicate = new CollectionDuplicateNameException("Filmai");
+        var scanFailure = new DirectoryToScanNotFoundException("/media/archive");
+
+        Assert.Equal("Rinkinys „Filmai“ jau yra.", PresentationExceptionText.Describe(duplicate, localizer));
+        Assert.Equal("Nurodyto aplanko „/media/archive“ nėra.", PresentationExceptionText.Describe(scanFailure, localizer));
+        Assert.Equal("A collection named 'Filmai' already exists.", duplicate.Message);
+    }
+
+    [Fact]
     public async Task MenuFailureUsesOwningCatalogBeforeCoreAndKeepsUnknownFailuresGeneric()
     {
         var localizer = CreateLocalizer("lt");
@@ -60,7 +75,7 @@ public sealed class ExceptionTranslationTests
             await RunMenuAsync(new FileNotFoundException("OS diagnostic", "catalog.skycd"), "sample.reader"));
         Assert.Equal("Nepavyko rasti nurodyto failo.",
             await RunMenuAsync(new FileNotFoundException("OS diagnostic"), "sample.reader"));
-        Assert.Equal("Nepavyko rasti nurodyto failo.",
+        Assert.Equal("Nepavyko rasti failo „catalog.skycd“.",
             await RunMenuAsync(new FileNotFoundException("OS diagnostic", "catalog.skycd"), "other.reader"));
         Assert.Equal("The plugin command failed.",
             await RunMenuAsync(new InvalidOperationException("Plugin diagnostic"), "sample.reader"));
