@@ -53,7 +53,8 @@ public sealed class OptionsContributedPageLayoutTests
         contacts.SaveContactCommand.Execute(null);
         var model = new LoanDialogViewModel(service, entry.Id, () => { });
         var localization = LocalizationService.Current;
-        TranslationCatalogRegistration.Register(localization, localizationNamespace, new LoansPlugin(TestHostDialogService.Instance));
+        TranslationCatalogRegistration.Register(localization, localizationNamespace,
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, registry: registry)));
         var view = new LoanEditor { DataContext = model };
         var window = new Window
         {
@@ -124,7 +125,8 @@ public sealed class OptionsContributedPageLayoutTests
         var catalog = new OpenCatalogState { Path = "test-catalog" };
         catalog.Attach(repository);
 
-        var plugin = new LoansPlugin(TestHostDialogService.Instance);
+        var registry = new TestTranslationRegistry(new ScopedTranslationProvider(LoansKeys.Text));
+        var plugin = new LoansPlugin(TestHostDialogService.Instance, registry: registry);
         plugin.InitializeCatalogRepository(catalog);
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);
         var configuration = Assert.Single(capability.Configurations);
@@ -146,7 +148,7 @@ public sealed class OptionsContributedPageLayoutTests
 
         const string localizationNamespace = "plugins.feature.loans";
         const string contactName = "Živilė Example — a deliberately long contact name for the catalog fixture";
-        TranslationCatalogRegistration.Register(LocalizationService.Current, localizationNamespace, plugin);
+        TranslationCatalogRegistration.Register(LocalizationService.Current, localizationNamespace, registry.Catalogs);
         var window = new Window { Width = 430, Height = 440, Content = view };
         try
         {

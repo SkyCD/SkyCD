@@ -25,14 +25,19 @@ namespace SkyCD.Plugin.Feature.GenDesc;
 /// enabled only for one selected local file; facts come from the host's catalog entry and metadata cache. The
 /// template editors live in the Options dialog as two pages, one per output kind.
 /// </summary>
-public sealed class GenDescPlugin(IHostDialogService dialogService, ITranslationProvider? translations = null) :
+public sealed class GenDescPlugin :
     IMenuPluginCapability, IDescriptionEntryFactsConsumer,
-    IRequiredPluginConsumer, ITranslationRegistryConsumer
+    IRequiredPluginConsumer
 {
-    private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(GenDescKeys.Text);
+    private readonly ITranslationProvider text;
+    private readonly IHostDialogService dialogs;
 
-    private readonly IHostDialogService dialogs =
-        dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+    public GenDescPlugin(IHostDialogService dialogService, ITranslationRegistry? registry = null)
+    {
+        dialogs = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+        text = registry is null ? new ScopedTranslationProvider(GenDescKeys.Text) : registry;
+        registry?.RegisterCatalog(Catalogs);
+    }
 
     private const string NfoCommandId = "skycd.gendesc.nfo";
     private const string DescriptionCommandId = "skycd.gendesc.description";
@@ -127,10 +132,6 @@ public sealed class GenDescPlugin(IHostDialogService dialogService, ITranslation
             await ShowDescriptionAsync(entry, result);
         }
     }
-
-    /// <inheritdoc />
-    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
-        registry.RegisterCatalog(Catalogs);
 
     private async Task SaveNfoAsync(MenuCommandContext context, DescriptionEntryFacts entry, GenDescResult result,
         CancellationToken cancellationToken)

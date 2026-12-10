@@ -230,6 +230,7 @@ public sealed class DiscoveredPluginFactoryTests
     [InlineData(typeof(DialogCapability), true)]
     [InlineData(typeof(IconCapability), true)]
     [InlineData(typeof(TranslationCapability), true)]
+    [InlineData(typeof(RegistersTranslationCatalog), true)]
     [InlineData(typeof(CatalogServiceCapability), true)]
     [InlineData(typeof(UnsupportedCapability), false)]
     [InlineData(typeof(MultipleSupportedConstructors), false)]
@@ -335,6 +336,59 @@ public sealed class DiscoveredPluginFactoryTests
     private sealed class NetworkOnlyCapability(INetworkAvailability network) : IPluginCapability
     {
         public INetworkAvailability Network { get; } = network;
+    }
+
+    [Fact]
+    public void BuildFromAssembly_CollectsCatalogsOnlyFromActivatedCapabilities()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        Assert.Contains(plugin.Capabilities, capability => capability is RegistersTranslationCatalog);
+        Assert.DoesNotContain(plugin.Capabilities, capability => capability is FailedTranslationRegistration);
+        Assert.Same(RegistersTranslationCatalog.Catalog, Assert.Single(plugin.TranslationCatalogs));
+    }
+
+    [Fact]
+    public void BuildFromAssembly_RegistryRoutesLookupToThePluginScope()
+    {
+        var plugin = new DiscoveredPluginFactory(
+            resolveTranslations: namespaceName => new NamespaceTranslations(namespaceName))
+            .BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var registry = Assert.Single(plugin.Capabilities.OfType<RegistersTranslationCatalog>()).Registry;
+        var scope = TranslationNamespace.FromAssemblyName(Assembly.GetExecutingAssembly().GetName().Name, plugin.Id);
+
+        Assert.Equal(scope + ".title", registry.Get("title"));
+        Assert.Equal(scope + ".count=2", registry.Format("count", 2));
+    }
+
+    private sealed class NamespaceTranslations(string scope) : ITranslationProvider
+    {
+        public string Get(string key) => scope + "." + key;
+
+        public string Format(string key, params object[] arguments) => Get(key) + "=" + arguments[0];
+    }
+
+    private sealed class RegistersTranslationCatalog : IPluginCapability
+    {
+        public static EmbeddedTranslationCatalog Catalog { get; } =
+            new(typeof(RegistersTranslationCatalog).Assembly, "Test.Valid.");
+
+        public ITranslationRegistry Registry { get; }
+
+        public RegistersTranslationCatalog(ITranslationRegistry registry)
+        {
+            Registry = registry;
+            registry.RegisterCatalog(Catalog);
+        }
+    }
+
+    private sealed class FailedTranslationRegistration : IPluginCapability
+    {
+        public FailedTranslationRegistration(ITranslationRegistry registry)
+        {
+            registry.RegisterCatalog(new EmbeddedTranslationCatalog(GetType().Assembly, "Test.Failed."));
+            throw new InvalidOperationException("Capability activation failed.");
+        }
     }
 
     private sealed class TranslationCapability(ITranslationProvider translations) : IPluginCapability

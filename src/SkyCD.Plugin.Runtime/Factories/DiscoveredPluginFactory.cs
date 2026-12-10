@@ -51,9 +51,13 @@ public sealed class DiscoveredPluginFactory
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
-        GetCapabilityConstructor(capabilityType, parameter => ConstructorServices.Any(service =>
-            service.Contract.FullName == parameter.ParameterType.FullName &&
-            service.Contract.Assembly.GetName().Name == parameter.ParameterType.Assembly.GetName().Name)) is not null;
+        GetCapabilityConstructor(capabilityType, parameter =>
+            IsContract(parameter.ParameterType, typeof(ITranslationRegistry)) ||
+            ConstructorServices.Any(service => IsContract(parameter.ParameterType, service.Contract))) is not null;
+
+    private static bool IsContract(Type type, Type contract) =>
+        type.FullName == contract.FullName &&
+        type.Assembly.GetName().Name == contract.Assembly.GetName().Name;
 
     private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<ParameterInfo, bool> supportsService)
     {
@@ -140,7 +144,8 @@ public sealed class DiscoveredPluginFactory
                        ?? throw new PluginAssemblyIdentityException(assembly.FullName ??
                                                                     assembly.GetName().Name ?? "unknown");
 
-        var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id);
+        var translationCatalogs = new List<EmbeddedTranslationCatalog>();
+        var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id, translationCatalogs);
         if (capabilities.Count == 0)
         {
             throw new PluginAssemblyCapabilitiesMissingException(assembly.FullName ??
@@ -169,7 +174,8 @@ public sealed class DiscoveredPluginFactory
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
             ReplacedPluginIds = ReadReplacedPluginIds(assembly),
-            Capabilities = capabilities
+            Capabilities = capabilities,
+            TranslationCatalogs = translationCatalogs.ToArray()
         };
     }
 
@@ -249,7 +255,8 @@ public sealed class DiscoveredPluginFactory
         return string.IsNullOrWhiteSpace(candidate) ? null : candidate.ToLowerInvariant();
     }
 
-    private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly, string pluginId)
+    private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly, string pluginId,
+        List<EmbeddedTranslationCatalog> translationCatalogs)
     {
         Type[] types;
         try
@@ -271,6 +278,7 @@ public sealed class DiscoveredPluginFactory
                 services.Add(service.Contract, resolve);
             }
         }
+        var translationProvider = services[typeof(ITranslationProvider)];
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
@@ -278,9 +286,26 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
-                    var constructor = GetCapabilityConstructor(type, parameter => services.ContainsKey(parameter.ParameterType));
-                    return constructor?.Invoke(constructor.GetParameters()
-                        .Select(parameter => services[parameter.ParameterType]()).ToArray()) as IPluginCapability;
+                    var constructor = GetCapabilityConstructor(type, parameter =>
+                        parameter.ParameterType == typeof(ITranslationRegistry) || services.ContainsKey(parameter.ParameterType));
+                    if (constructor is null)
+                    {
+                        return null;
+                    }
+
+                    var registry = new ConstructorTranslationRegistry(
+                        () => (ITranslationProvider)translationProvider());
+                    var capability = constructor.Invoke(constructor.GetParameters().Select(parameter =>
+                        parameter.ParameterType == typeof(ITranslationRegistry)
+                            ? registry
+                            : services[parameter.ParameterType]()).ToArray()) as IPluginCapability;
+                    if (capability is null || !IsInspectable(capability))
+                    {
+                        return null;
+                    }
+
+                    translationCatalogs.AddRange(registry.Catalogs);
+                    return capability;
                 }
                 catch
                 {
@@ -289,17 +314,28 @@ public sealed class DiscoveredPluginFactory
             })
             .Where(static capability => capability is not null)
             .Select(static capability => capability!)
-            .Where(static capability => IsInspectable(capability))
             .DistinctBy(static capability => capability.GetType())
             .ToList();
+    }
+
+    private sealed class ConstructorTranslationRegistry(Func<ITranslationProvider> resolveTranslations) : ITranslationRegistry
+    {
+        public List<EmbeddedTranslationCatalog> Catalogs { get; } = [];
+
+        public string Get(string key) => resolveTranslations().Get(key);
+
+        public string Format(string key, params object[] arguments) => resolveTranslations().Format(key, arguments);
+
+        public void RegisterCatalog(EmbeddedTranslationCatalog catalog)
+        {
+            ArgumentNullException.ThrowIfNull(catalog);
+            Catalogs.Add(catalog);
+        }
     }
 
     private sealed class HeadlessTranslations : ITranslationProvider
     {
         public static ITranslationProvider Instance { get; } = new HeadlessTranslations();
-
-        public IReadOnlyDictionary<string, string> GetTranslations() =>
-            System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty;
     }
 
     private sealed class PlatformNetworkAvailability : INetworkAvailability
