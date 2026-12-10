@@ -1,5 +1,5 @@
 using FsPath = SkyCD.IO.FileSystem.Path;
-using EntryPathRules = SkyCD.IO.FileSystem.EntryPathRules;
+using SkyCD.IO.FileSystem.Enums;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Xml;

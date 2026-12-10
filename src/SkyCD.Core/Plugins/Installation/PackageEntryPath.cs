@@ -1,4 +1,5 @@
-using SkyCD.IO.FileSystem;
+using SkyCD.IO.FileSystem.Enums;
+using SkyCD.IO.FileSystem.Results;
 using FsPath = SkyCD.IO.FileSystem.Path;
 
 namespace SkyCD.Core.Plugins.Installation;
