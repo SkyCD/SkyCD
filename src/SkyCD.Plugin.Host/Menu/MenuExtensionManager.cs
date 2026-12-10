@@ -13,7 +13,8 @@ namespace SkyCD.Plugin.Host.Menu;
 /// Host facade for menu contribution discovery and guarded command execution.
 /// </summary>
 public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menuCapabilities,
-    ILogger<MenuExtensionManager>? logger = null)
+    ILogger<MenuExtensionManager>? logger = null,
+    Func<IMenuPluginCapability, Exception, string?>? translateException = null)
 {
     private readonly IReadOnlyList<(IMenuPluginCapability Capability, MenuContribution Contribution)> _bindings =
         BuildBindings(menuCapabilities);
@@ -117,7 +118,7 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
             return new MenuCommandExecutionResult
             {
                 Success = false,
-                Error = "The plugin command failed."
+                Error = translateException?.Invoke(matchingCapability, exception) ?? "The plugin command failed."
             };
         }
     }

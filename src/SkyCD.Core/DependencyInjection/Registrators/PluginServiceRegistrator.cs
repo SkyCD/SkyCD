@@ -18,6 +18,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Filtering;
@@ -274,7 +275,15 @@ public sealed class PluginServiceRegistrator
                 resolver.Resolve<ILogger<FileFormatManager>>(IfUnresolved.ReturnDefault),
                 plugins.SelectMany(plugin => plugin.Capabilities.OfType<IHasSecretProperties>())),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-        registrator.Register<MenuExtensionManager>(Reuse.Singleton,
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<MenuExtensionManager>(resolver =>
+        {
+            var translate = resolver.Resolve<PluginMenuExceptionTranslator>(IfUnresolved.ReturnDefault);
+            return new MenuExtensionManager(
+                resolver.Resolve<IEnumerable<IMenuPluginCapability>>(),
+                resolver.Resolve<ILogger<MenuExtensionManager>>(IfUnresolved.ReturnDefault),
+                translate is null ? null : (capability, exception) => translate(
+                    plugins.FirstOrDefault(plugin => plugin.Capabilities.Any(candidate => ReferenceEquals(candidate, capability)))?.Id,
+                    exception));
+        }, Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
     }
 }

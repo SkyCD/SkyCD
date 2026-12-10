@@ -1,0 +1,10 @@
+exceptions:
+  sky_cd:
+    presentation:
+      collections:
+        saved_search_exception: "Saved search is corrupt or unsupported. Edit or delete the saved search and create it again."
+  system:
+    io:
+      directory_not_found_exception: "The requested directory could not be found."
+      file_not_found_exception: "The requested file could not be found."
+    unauthorized_access_exception: "Access was denied."

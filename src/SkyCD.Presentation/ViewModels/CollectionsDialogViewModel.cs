@@ -260,7 +260,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
             }
             catch (InvalidOperationException exception)
             {
-                StatusText = exception.Message;
+                StatusText = LocalizationService.Current.DescribeException(exception);
                 return (0, 0, 0);
             }
         }
@@ -305,7 +305,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         }
         catch (InvalidOperationException exception)
         {
-            StatusText = exception.Message;
+            StatusText = LocalizationService.Current.DescribeException(exception);
             missingSavedQuery = current.IsDynamic;
             OnPropertyChanged(nameof(IsMissingSavedQuery));
             OnPropertyChanged(nameof(MissingMembersNotice));
@@ -443,7 +443,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         catch (Exception exception) when (exception is CollectionNameRequiredException
             || exception is CollectionDuplicateNameException)
         {
-            StatusText = exception.Message;
+            StatusText = LocalizationService.Current.DescribeException(exception);
         }
     }
 
@@ -474,7 +474,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         catch (Exception exception) when (exception is CollectionNameRequiredException
             || exception is CollectionDuplicateNameException)
         {
-            StatusText = exception.Message;
+            StatusText = LocalizationService.Current.DescribeException(exception);
         }
     }
 
@@ -537,7 +537,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
         }
         catch (CollectionNotFoundException exception)
         {
-            StatusText = exception.Message;
+            StatusText = LocalizationService.Current.DescribeException(exception);
         }
     }
 
@@ -621,7 +621,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
             || exception is CollectionDuplicateNameException
             || exception is CollectionNotFoundException)
         {
-            StatusText = exception.Message;
+            StatusText = LocalizationService.Current.DescribeException(exception);
             return false;
         }
     }
