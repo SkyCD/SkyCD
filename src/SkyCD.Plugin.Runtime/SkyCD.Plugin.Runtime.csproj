@@ -21,6 +21,8 @@
         <PackageReference Include="System.Reflection.MetadataLoadContext" Version="10.0.15" />
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0"/>
         <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
+        <!-- Override the transitive version affected by CVE-2026-128145. -->
+        <PackageReference Include="System.Text.Json" Version="11.0.1" />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
         <PackageReference Include="Microsoft.Extensions.Logging.EventLog" Version="11.0.0" />
     </ItemGroup>
