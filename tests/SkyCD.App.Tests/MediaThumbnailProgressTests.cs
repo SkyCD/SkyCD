@@ -28,7 +28,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     private const string EntryId = "file-thumb-1";
     private const string MediaRootId = "media-thumb-root";
 
-    private static readonly byte[] ThumbnailBytes = [0x89, 0x50, 0x4E, 0x47];
+    private static readonly byte[] ThumbnailBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     private readonly TestWorkspace workspace = new();
 
@@ -222,10 +222,10 @@ public sealed class MediaThumbnailProgressTests : IDisposable
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
             Task.FromResult(HasCover
                 ? Publish(properties,
-                    (KnownPropertyKeys.Thumbnail, new MediaPreviewArtifact("image/png", ThumbnailBytes)),
-                    (KnownPropertyKeys.CoverImage, new MediaPreviewArtifact("image/jpeg", new byte[] { 255, 216, 255 })))
+                    (KnownPropertyKeys.Thumbnail, ThumbnailBytes),
+                    (KnownPropertyKeys.CoverImage, new byte[] { 255, 216, 255 }))
                 : Publish(properties,
-                    (KnownPropertyKeys.Thumbnail, new MediaPreviewArtifact("image/png", ThumbnailBytes))));
+                    (KnownPropertyKeys.Thumbnail, ThumbnailBytes)));
     }
 
     private sealed class ManualDownloadHandler : HttpMessageHandler

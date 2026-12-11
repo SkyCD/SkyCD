@@ -89,16 +89,13 @@ internal static class VideoScanEvidence
     private static string? Detect(ReadOnlySpan<byte> header)
     {
         if (header.StartsWith("%PDF-"u8)) return "application/pdf";
-        if (header.StartsWith<byte>([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
-        if (header.StartsWith<byte>([0xff, 0xd8, 0xff])) return "image/jpeg";
+        if (MediaPreviewFormat.Detect(header) is { } imageType) return imageType;
         if (header.StartsWith("fLaC"u8)) return "audio/flac";
-        if (header.StartsWith("GIF87a"u8) || header.StartsWith("GIF89a"u8)) return "image/gif";
         if (header.Length < 12) return null;
         if (header.StartsWith("RIFF"u8))
         {
             if (header[8..].StartsWith("AVI "u8)) return "video/x-msvideo";
             if (header[8..].StartsWith("WAVE"u8)) return "audio/wav";
-            if (header[8..].StartsWith("WEBP"u8)) return "image/webp";
         }
 
         if (header[4..].StartsWith("ftyp"u8))

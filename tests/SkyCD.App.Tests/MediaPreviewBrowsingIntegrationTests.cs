@@ -35,7 +35,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
     private const string TrackEntryId = "file-track-1";
     private const string NotesEntryId = "file-notes-1";
 
-    private static readonly byte[] PreviewBytes = [9, 8, 7, 6];
+    private static readonly byte[] PreviewBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     private readonly AppDataSandbox sandbox = new();
 
@@ -340,8 +340,8 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         var png = SmallPngBytes();
         SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "plugin.text", "1.0.0",
         [
-            new MediaPreviewArtifact("text/plain", body),
-            new MediaPreviewArtifact("image/png", png)
+            ("text/plain", body),
+            ("image/png", png)
         ]);
 
         var resolver = new MediaPreviewResolver(store);
@@ -374,11 +374,11 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         // priority, the Markdown plugin publishes a page at a higher priority.
         SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "SkyCD.Plugin.Text", "1.0.0",
         [
-            new MediaPreviewArtifact("text/plain", excerpt),
-            new MediaPreviewArtifact("image/png", page)
+            ("text/plain", excerpt),
+            ("image/png", page)
         ], priority: 0);
         SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "SkyCD.Plugin.Markdown.Metadata",
-            "1.0.0", [new MediaPreviewArtifact("image/png", page)], priority: 10);
+            "1.0.0", [("image/png", page)], priority: 10);
 
         var resolver = new MediaPreviewResolver(store);
 
@@ -747,7 +747,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
     {
         var payloadBytes = bytes ?? PreviewBytes;
         SaveArtifactRecord(
-            store, entryId, state, pluginId, pluginVersion, [new MediaPreviewArtifact(contentType, payloadBytes)]);
+            store, entryId, state, pluginId, pluginVersion, [(contentType, payloadBytes)]);
     }
 
     private static void SaveArtifactRecord(
@@ -756,7 +756,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         MediaCacheRecordState state,
         string pluginId,
         string pluginVersion,
-        IReadOnlyList<MediaPreviewArtifact> artifacts,
+        IReadOnlyList<(string ContentType, byte[] Data)> artifacts,
         int priority = 0)
     {
         var payloads = new Dictionary<string, byte[]>();
@@ -816,6 +816,6 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
-            Task.FromResult(Publish(properties, (KnownPropertyKeys.Thumbnail, new MediaPreviewArtifact("image/png", PreviewBytes))));
+            Task.FromResult(Publish(properties, (KnownPropertyKeys.Thumbnail, PreviewBytes)));
     }
 }

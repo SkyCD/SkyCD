@@ -72,8 +72,8 @@ public sealed class MediaCapabilityTests
         var manager = Create(plugin);
         var result = Assert.Single(await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open));
         plugin.Bytes[0] = 99;
-        Assert.Equal(1, Assert.IsType<MediaPreviewArtifact>(result.Properties![KnownPropertyKeys.Thumbnail]).Data.Span[0]);
-        Assert.Equal(4, Assert.IsType<MediaPreviewArtifact>(result.Properties![KnownPropertyKeys.CoverImage]).Data.Span[0]);
+        Assert.Equal(1, Assert.IsType<byte[]>(result.Properties![KnownPropertyKeys.Thumbnail])[0]);
+        Assert.Equal(4, Assert.IsType<byte[]>(result.Properties![KnownPropertyKeys.CoverImage])[0]);
         manager = Create(plugin, new MediaExecutionLimits(ArtifactBytes: 3));
         Assert.True(Assert.Single(await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open)).Failed);
     }
@@ -226,7 +226,7 @@ public sealed class MediaCapabilityTests
         var result = Assert.Single(results);
         Assert.False(result.Failed);
         provider.Bytes[0] = 99;
-        Assert.Equal(1, Assert.IsType<MediaPreviewArtifact>(result.Properties![KnownPropertyKeys.Thumbnail]).Data.Span[0]);
+        Assert.Equal(1, Assert.IsType<byte[]>(result.Properties![KnownPropertyKeys.Thumbnail])[0]);
         Assert.Equal(path, provider.Context.Path);
         Assert.Equal(Path.GetExtension(path).TrimStart('.'), provider.Context.Extension);
         Assert.Equal("application/fake", provider.Context.ContentType);
@@ -402,8 +402,8 @@ public sealed class FakePreviewCapability()
     public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)
     {
-        properties[KnownPropertyKeys.CoverImage] = new MediaPreviewArtifact("image/jpeg", new byte[] { 4, 5, 6 });
-        properties[KnownPropertyKeys.Thumbnail] = new MediaPreviewArtifact("image/png", Bytes);
+        properties[KnownPropertyKeys.CoverImage] = new byte[] { 4, 5, 6 };
+        properties[KnownPropertyKeys.Thumbnail] = Bytes;
         return Task.FromResult(MetadataGatheringResult.Success(SourceId));
     }
 }
@@ -425,7 +425,7 @@ public sealed class FakeLocalPreviewCapability()
         properties.TryGetValue(KnownPropertyKeys.MimeType, out var contentType);
         properties.TryGetValue("Length", out var length);
         Context = (target.Value, input.FileExtension, contentType, length);
-        properties[KnownPropertyKeys.Thumbnail] = new MediaPreviewArtifact("image/png", Bytes);
+        properties[KnownPropertyKeys.Thumbnail] = Bytes;
         return Task.FromResult(MetadataGatheringResult.Success(SourceId));
     }
 }

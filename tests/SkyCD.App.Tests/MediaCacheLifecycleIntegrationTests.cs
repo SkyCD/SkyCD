@@ -34,7 +34,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
     private const string SecondEntryId = "file-track-2";
     private const string MediaRootId = "media-root";
 
-    private static readonly byte[] PreviewBytes = [9, 8, 7, 6];
+    private static readonly byte[] PreviewBytes = [0xff, 0xd8, 0xff, 0xe0];
 
     private readonly AppDataSandbox sandbox = new();
 
@@ -1073,7 +1073,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
                 throw new IOException("Private preview failure");
             }
 
-            return Task.FromResult(Publish(properties, (KnownPropertyKeys.Thumbnail, new MediaPreviewArtifact("image/png", Bytes))));
+            return Task.FromResult(Publish(properties, (KnownPropertyKeys.Thumbnail, Bytes)));
         }
     }
 

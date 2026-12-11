@@ -1,3 +1,4 @@
+using System.Text;
 using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -439,28 +440,26 @@ public sealed class MediaExtractionScheduler
         long artifactLimit)
     {
         var artifacts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        var previews = result.Properties?.Where(static pair => pair.Value is MediaPreviewArtifact).ToArray() ?? [];
-        var bytes = previews.Sum(static pair => (long)((MediaPreviewArtifact)pair.Value).Data.Length);
-        if (bytes > artifactLimit)
-        {
-            return null;
-        }
+        var previews = result.Properties?.Where(static pair => pair.Value is byte[] ||
+            pair is { Key: KnownPropertyKeys.TextExcerpt, Value: string }).ToArray() ?? [];
+        var totalBytes = previews.Sum(static pair => pair.Value is byte[] binary
+            ? (long)binary.Length : Encoding.UTF8.GetByteCount((string)pair.Value));
+        if (totalBytes > artifactLimit) return null;
 
         foreach (var (key, value) in previews)
         {
-            var artifact = (MediaPreviewArtifact)value;
-            var data = artifact.Data.ToArray();
+            var data = value is byte[] bytes ? (byte[])bytes.Clone() : Encoding.UTF8.GetBytes((string)value);
             artifacts[key] = data;
             record.Artifacts.Add(new MediaArtifactReference
             {
                 Key = key,
-                ContentType = artifact.ContentType,
+                ContentType = value is string ? "text/plain" : MediaPreviewFormat.Detect(data) ?? "application/octet-stream",
                 Length = data.Length,
                 Sha256 = MediaCacheHashing.Sha256Hex(data)
             });
         }
 
-        record.ArtifactBytes = bytes;
+        record.ArtifactBytes = totalBytes;
         return artifacts;
     }
 

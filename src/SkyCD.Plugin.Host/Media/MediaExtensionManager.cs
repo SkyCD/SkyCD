@@ -392,7 +392,7 @@ public sealed class MediaExtensionManager
                 string text => (long)Encoding.UTF8.GetByteCount(text),
                 long or bool or DateTimeOffset => 32,
                 double number when double.IsFinite(number) => 32,
-                MediaPreviewArtifact image when !string.IsNullOrWhiteSpace(image.ContentType) => image.Data.Length,
+                byte[] binary => binary.Length,
                 _ => -1
             };
             if (string.IsNullOrWhiteSpace(key) || valueBytes < 0)
@@ -409,9 +409,7 @@ public sealed class MediaExtensionManager
             }
 
             bytes += fieldBytes;
-            properties.Add(key, value is MediaPreviewArtifact imageValue
-                ? new MediaPreviewArtifact(imageValue.ContentType, imageValue.Data.ToArray())
-                : value);
+            properties.Add(key, value is byte[] data ? (byte[])data.Clone() : value);
         }
         return properties;
     }

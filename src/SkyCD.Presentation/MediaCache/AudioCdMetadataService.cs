@@ -226,13 +226,13 @@ public sealed class AudioCdMetadataService
 
         Dictionary<string, byte[]>? artifacts = null;
         if (properties.TryGetValue(KnownPropertyKeys.CoverImage, out var image) &&
-            image is MediaPreviewArtifact cover && !cover.Data.IsEmpty)
+            image is byte[] { Length: > 0 } cover)
         {
-            var bytes = cover.Data.ToArray();
+            var bytes = (byte[])cover.Clone();
             record.Artifacts.Add(new MediaArtifactReference
             {
                 Key = KnownPropertyKeys.CoverImage,
-                ContentType = cover.ContentType,
+                ContentType = MediaPreviewFormat.Detect(bytes) ?? "application/octet-stream",
                 Length = bytes.Length,
                 Sha256 = MediaCacheHashing.Sha256Hex(bytes)
             });
