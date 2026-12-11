@@ -95,6 +95,23 @@ public sealed class CliHostTests
         Assert.Contains("Line 2: Invalid JSON record.", error.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Convert_MissingInputFile_WritesInputPathToStderrAndReturnsNonzeroExitCode()
+    {
+        using var workspace = new TestWorkspace();
+        var missingPath = workspace.GetPath("does-not-exist.ascd");
+        var outputPath = workspace.GetPath("catalog.csv");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var result = await new CliHost(output, error).TryRunAsync(
+            ["convert", "--in", missingPath, "--out", outputPath]);
+
+        Assert.True(result.Handled);
+        Assert.NotEqual(CliExitCodes.Success, result.ExitCode);
+        Assert.Contains(missingPath, error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Plugin command returned", error.ToString(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("open")]
     [InlineData("convert")]
