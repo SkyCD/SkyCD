@@ -53,6 +53,29 @@ public class GenDescRendererTests
         Assert.Equal(new[] { "Science Fiction", "A short plot." }, provider.Values);
     }
 
+    [Fact]
+    public async Task TranslationFailureKeepsTheOriginalProviderException()
+    {
+        var template = Template("translator", TemplateInfo.DescriptionKind, "movie", "lt",
+            body: "{{ Plot | translate }}");
+        var context = MovieContext(("Plot", "A short plot."));
+        var providerFailure = new InvalidOperationException("Provider diagnostic detail.");
+        var renderer = new GenDescRenderer(Store(template), new FailingTranslator(providerFailure));
+
+        var failure = await Assert.ThrowsAsync<GenDescGenerationException>(() =>
+            renderer.RenderAsync(context, template.Kind, "lt", null));
+
+        Assert.Same(providerFailure, failure.InnerException);
+        Assert.DoesNotContain(providerFailure.Message, failure.Message);
+    }
+
+    private sealed class FailingTranslator(InvalidOperationException failure) : ITranslator
+    {
+        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
+            CancellationToken cancellationToken) =>
+            Task.FromException<IReadOnlyList<string>>(failure);
+    }
+
     private sealed class RecordingTranslator : ITranslator
     {
         public List<string> Values { get; } = [];

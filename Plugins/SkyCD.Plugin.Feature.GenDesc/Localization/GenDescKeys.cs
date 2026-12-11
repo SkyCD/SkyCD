@@ -21,6 +21,12 @@ public static class GenDescKeys
     internal static string DescribeException(Exception exception, ILocalizationService? localizer = null)
     {
         localizer ??= LocalizationService.Current;
+        if (exception is GenDescGenerationException { InnerException: InvalidOperationException providerFailure } &&
+            localizer.FindExceptionTranslation(providerFailure, GenDescPlugin.TranslationProviderId) is { } providerText)
+        {
+            return providerText;
+        }
+
         var scope = localizer.ForNamespace(Namespace);
         object[] arguments = exception switch
         {

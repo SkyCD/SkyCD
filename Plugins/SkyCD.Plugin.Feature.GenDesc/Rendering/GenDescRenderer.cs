@@ -82,7 +82,7 @@ public sealed class GenDescRenderer
             }
             catch (InvalidOperationException exception)
             {
-                throw new GenDescGenerationException(exception.Message);
+                throw new GenDescGenerationException(exception);
             }
 
             if (outputs.Count != inputs.Count)

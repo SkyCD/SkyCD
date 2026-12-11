@@ -8,8 +8,12 @@ namespace SkyCD.Plugin.Feature.GenDesc.Exceptions;
 /// </summary>
 public sealed class GenDescGenerationException : Exception
 {
-    public GenDescGenerationException(string reason)
-        : base($"GenDesc could not generate output: {reason}.")
+    public GenDescGenerationException(string reason) : this(reason, innerException: null)
+    {
+    }
+
+    private GenDescGenerationException(string reason, Exception? innerException)
+        : base($"GenDesc could not generate output: {reason}.", innerException)
     {
         Reason = reason;
     }
@@ -18,6 +22,12 @@ public sealed class GenDescGenerationException : Exception
         : this(reason)
     {
         Translation = new TemplateFailureTranslation(key, arguments);
+    }
+
+    internal GenDescGenerationException(InvalidOperationException providerFailure)
+        : this("the translation provider did not complete the request", providerFailure)
+    {
+        Translation = new TemplateFailureTranslation("translation_failed", []);
     }
 
     internal TemplateFailureTranslation? Translation { get; }

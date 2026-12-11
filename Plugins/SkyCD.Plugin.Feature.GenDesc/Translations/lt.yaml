@@ -76,6 +76,7 @@ message:
       template_missing: "nėra „{0}“ tipo šablono"
       translation_batch_limit: "šablonas viršijo {0} vertimo paketų ribą"
       translation_required: "šablonui reikia įjungto vertimo papildinio"
+      translation_failed: "vertimo teikėjui nepavyko įvykdyti užklausos"
       translation_result_count: "vertimo teikėjas grąžino netikėtą rezultatų skaičių"
       unterminated_block: "neužbaigtas „{0}“ blokas, trūksta atitinkamo „{1}“"
   general:
