@@ -78,8 +78,8 @@ public sealed class OptionsMimeTypesTests
         public string SourceId => "test";
         public string DisplayName => "Test";
         public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
-        public IReadOnlyList<string> FileExtensions => withExtension ? ["SCDMETA", ".scdmeta", "*"] : [];
-        public IReadOnlyList<string> FileContentTypes => withExtension
+        public IReadOnlyList<string> SupportedExtensions => withExtension ? ["SCDMETA", ".scdmeta", "*"] : [];
+        public IReadOnlyList<string> SupportedContentTypes => withExtension
             ? ["APPLICATION/VND.SKYCD.TEST", "video/*"]
             : ["application/vnd.skycd.extensionless"];
 

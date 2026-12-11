@@ -77,8 +77,8 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                 if (result is null) return;
 
                 var gatherer = provider.Capability;
-                var capture = new MediaRootOutput(gatherer.TargetSchemaId, gatherer.TargetSchemaVersion,
-                    gatherer.TargetPropertyKeys, gatherer.TargetUnits)
+                var capture = new MediaRootOutput(gatherer.OutputSchemaId, gatherer.OutputSchemaVersion,
+                    gatherer.OutputPropertyKeys, gatherer.OutputUnits)
                 {
                     PartSchemaId = gatherer.PartSchemaId,
                     PartSchemaVersion = gatherer.PartSchemaVersion,
@@ -130,7 +130,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                candidates.Add((provider, provider.PriorityOverride ?? provider.Capability.TargetPriority));
+                candidates.Add((provider, provider.PriorityOverride ?? provider.Capability.GatheringPriority));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

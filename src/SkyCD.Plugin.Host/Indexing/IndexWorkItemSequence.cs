@@ -32,7 +32,7 @@ public sealed class IndexWorkItemSequence
         this.media = media ?? throw new ArgumentNullException(nameof(media));
         this.providers = (providers ?? []).OfType<IMetadataGatherer>()
             .Where(static gatherer => gatherer.Scopes.HasFlag(MetadataGatheringScope.Index))
-            .OrderByDescending(provider => MetadataPluginPriority.Read(provider) ?? 0)
+            .OrderByDescending(provider => MetadataPluginPriority.Read(provider) ?? provider.GatheringPriority)
             .ThenBy(provider => provider.GetType().FullName, StringComparer.Ordinal)
             .ToArray();
     }
@@ -50,7 +50,7 @@ public sealed class IndexWorkItemSequence
         foreach (var provider in providers)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var set = await media.MetadataQueue.EnqueueAsync(MetadataPluginPriority.Read(provider) ?? 0,
+            var set = await media.MetadataQueue.EnqueueAsync(MetadataPluginPriority.Read(provider) ?? provider.GatheringPriority,
                 token => GetWorkItemsAsync(provider, request, token), cancellationToken).ConfigureAwait(false);
             if (set is null)
             {

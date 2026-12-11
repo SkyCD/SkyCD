@@ -12,10 +12,10 @@ internal abstract class FixtureFileGatherer : IMetadataGatherer
     public string DisplayName => SourceId;
     public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
     public abstract FileMetadataOutput FileOutput { get; }
-    public IReadOnlyList<string> FileExtensions => FileOutput.Extensions;
-    public IReadOnlyList<string> FileContentTypes => FileOutput.ContentTypes;
-    public int FilePriority => FileOutput.Priority;
-    public bool IsFileOptIn => FileOutput.IsOptIn;
+    public IReadOnlyList<string> SupportedExtensions => FileOutput.Extensions;
+    public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
+    public int GatheringPriority => FileOutput.Priority;
+    public bool IsOptIn => FileOutput.IsOptIn;
     public string OutputSchemaId => FileOutput.SchemaId;
     public int OutputSchemaVersion => FileOutput.SchemaVersion;
     public IReadOnlyList<string> OutputPropertyKeys => FileOutput.PropertyKeys;

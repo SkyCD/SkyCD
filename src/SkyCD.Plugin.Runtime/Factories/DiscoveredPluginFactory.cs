@@ -216,8 +216,7 @@ public sealed class DiscoveredPluginFactory
         foreach (var gatherer in capabilities.OfType<IMetadataGatherer>())
         {
             var extension = TryResolveFirstExtension(() =>
-                gatherer.Scopes.HasFlag(MetadataGatheringScope.File) ? gatherer.FileExtensions
-                    : gatherer.TargetFileExtension is { } primary ? [primary] : []);
+                gatherer.SupportedExtensions);
             if (extension is not null)
             {
                 return extension;

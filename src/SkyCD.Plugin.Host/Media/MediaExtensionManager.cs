@@ -360,10 +360,10 @@ public sealed class MediaExtensionManager
         return new FileMetadataOutput(gatherer.OutputSchemaId, gatherer.OutputSchemaVersion,
             gatherer.OutputPropertyKeys, gatherer.OutputUnits)
         {
-            Extensions = gatherer.FileExtensions,
-            ContentTypes = gatherer.FileContentTypes,
-            Priority = gatherer.FilePriority,
-            IsOptIn = gatherer.IsFileOptIn
+            Extensions = gatherer.SupportedExtensions,
+            ContentTypes = gatherer.SupportedContentTypes,
+            Priority = gatherer.GatheringPriority,
+            IsOptIn = gatherer.IsOptIn
         };
     }
 

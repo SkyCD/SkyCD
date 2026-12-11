@@ -266,7 +266,7 @@ already manages, and published atomically with the file records:
 - `SystemMediaDriveProvider` / `MediaCatalogScanner` — on Unix an audio CD exists only as a device node;
   sysfs and IOKit probes offer it for scanning, and the scanner catalogues it as a media root without
   traversing a filesystem;
-- `DiscoveredPluginFactory` falls back to `IMetadataGatherer.TargetFileExtension` when no file-level
+- `DiscoveredPluginFactory` falls back to `IMetadataGatherer.SupportedExtensions` when no file-level
   capability supplies an extension; here the metadata capability does, so the plugin icon identity stays
   `mp3` while the audio CD capability still advertises `cda`;
 - `MainWindowViewModel.StageMetadataAsync` runs the disc step before the file loop and reports failures as a

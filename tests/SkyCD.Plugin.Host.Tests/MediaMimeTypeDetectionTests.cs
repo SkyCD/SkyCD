@@ -167,10 +167,10 @@ public sealed class MediaMimeTypeDetectionTests
         public string SourceId => id;
         public string DisplayName => id;
         public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
-        public IReadOnlyList<string> FileExtensions => descriptor.Extensions;
-        public IReadOnlyList<string> FileContentTypes => descriptor.ContentTypes;
-        public int FilePriority => descriptor.Priority;
-        public bool IsFileOptIn => descriptor.IsOptIn;
+        public IReadOnlyList<string> SupportedExtensions => descriptor.Extensions;
+        public IReadOnlyList<string> SupportedContentTypes => descriptor.ContentTypes;
+        public int GatheringPriority => descriptor.Priority;
+        public bool IsOptIn => descriptor.IsOptIn;
         public string OutputSchemaId => descriptor.SchemaId;
         public int OutputSchemaVersion => descriptor.SchemaVersion;
         public IReadOnlyList<string> OutputPropertyKeys => descriptor.PropertyKeys;

@@ -15,7 +15,7 @@ public sealed record OnlineMetadataProvider(string PluginId, string PluginVersio
 {
     internal IProvidesMetadataSuggestions? Suggestions => Capability as IProvidesMetadataSuggestions;
 
-    public int Priority { get; init; } = MetadataPluginPriority.Read(Capability) ?? 0;
+    public int Priority { get; init; } = MetadataPluginPriority.Read(Capability) ?? Capability.GatheringPriority;
 
     public string? RequiredSourceId { get; init; } =
         MetadataPluginPriority.ReadAssemblyMetadata(Capability, "SkyCD.OnlineMetadata.Requires");
