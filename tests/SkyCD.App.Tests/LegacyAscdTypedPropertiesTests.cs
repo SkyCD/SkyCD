@@ -60,7 +60,7 @@ public sealed class LegacyAscdTypedPropertiesTests
                 CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId, () => { }, variants),
                 new Progress<int>(_ => { }));
 
-        var unresolved = Assert.Single(await Load(original, []));
+        var unresolved = Assert.Single(await Load(original, []), item => item.Id == "entry");
         Assert.Null(unresolved.Status);
         Assert.Equal("Archived", unresolved.UnresolvedAscdStatus);
         Assert.False(unresolved.Properties.ContainsKey("StatusName"));
@@ -70,7 +70,7 @@ public sealed class LegacyAscdTypedPropertiesTests
 
         Assert.True(await save.SaveAsync(copy, [persisted], [], UnexpectedLoss, selectedFormatId: FormatId));
         var matched = Assert.Single(await Load(copy,
-            [new StatusVariantDocument { Name = "archived", IconGlyph = "check" }]));
+            [new StatusVariantDocument { Name = "archived", IconGlyph = "check" }]), item => item.Id == "entry");
         Assert.Equal("archived", matched.Status);
         Assert.Equal("check", matched.Properties["StatusIconGlyph"]);
         Assert.Null(matched.UnresolvedAscdStatus);
@@ -88,7 +88,7 @@ public sealed class LegacyAscdTypedPropertiesTests
         var writer = host.FileFormats.GetWriter(FormatId);
         Assert.Empty(await writer.AssessDataLossAsync(Path.GetFileName(partPath), entries.ToAsyncEnumerable()));
         await writer.WriteAsync(partPath, entries.ToAsyncEnumerable());
-        var fromPart = Assert.Single(await Load(partPath, []));
+        var fromPart = Assert.Single(await Load(partPath, []), item => item.Id == "entry");
         Assert.Null(fromPart.Status);
         Assert.Equal("Archived", fromPart.UnresolvedAscdStatus);
 

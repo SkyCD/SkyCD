@@ -812,7 +812,7 @@ public sealed class CliHostTests
         var payload = roundTrip.RootElement.GetProperty("payload");
         Assert.Equal("Favorite", payload.GetProperty("tagDefinitions")[0].GetProperty("name").GetString());
         Assert.Equal("Shelf", payload.GetProperty("locationDefinitions")[0].GetProperty("name").GetString());
-        Assert.Equal("Root", payload.GetProperty("nodes")[0].GetProperty("name").GetString());
+        Assert.Contains(payload.GetProperty("nodes").EnumerateArray(), node => node.GetProperty("name").GetString() == "Root");
     }
 
     [Fact]
@@ -979,7 +979,7 @@ public sealed class CliHostTests
         Assert.True(result.Handled);
         Assert.True(result.ExitCode == CliExitCodes.Success, error.ToString());
         var converted = await File.ReadAllTextAsync(outputPath, Encoding.UTF8);
-        Assert.Contains("1,,folder,Å½Ä…sis,0", converted, StringComparison.Ordinal);
+        Assert.Contains("1,library,folder,Å½Ä…sis,0", converted, StringComparison.Ordinal);
         Assert.Contains("2,1,file,æ—¥æœ¬èªž,9007199254740993", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("customFields", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("virtualCollections", converted, StringComparison.Ordinal);

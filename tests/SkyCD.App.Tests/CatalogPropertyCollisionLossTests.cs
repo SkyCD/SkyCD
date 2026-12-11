@@ -173,7 +173,7 @@ public sealed class CatalogPropertyCollisionLossTests
                     (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved,
                         () => throw new InvalidOperationException("The exact writer should preserve both values.")),
                     new Progress<int>());
-                var reopened = Assert.Single(documents).Properties;
+                var reopened = Assert.Single(documents, entry => entry.Id != "library").Properties;
                 Assert.Equal(2, reopened.Count);
                 Assert.Equal("uppercase", reopened["I"]);
                 Assert.Equal("dotless", reopened[dotlessI]);

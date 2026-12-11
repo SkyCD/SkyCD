@@ -162,7 +162,7 @@ public sealed class NativeJsonTypedPropertiesTests
         var warnings = 0;
         var entry = Assert.Single(await ExtractJsonFixtureAsync(path,
             (payload, formatId, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId,
-                () => warnings++), new Progress<int>()));
+                () => warnings++), new Progress<int>()), row => row.Id == "entry");
 
         Assert.Equal(3, warnings);
         Assert.Equal("0.1234567890123456789012345", entry.Properties["Rounded"]);
@@ -218,7 +218,7 @@ public sealed class NativeJsonTypedPropertiesTests
         var warnings = 0;
         var entry = Assert.Single(await ExtractJsonFixtureAsync(path,
             (payload, formatId, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId,
-                () => warnings++), new Progress<int>()));
+                () => warnings++), new Progress<int>()), row => row.Id == "entry");
 
         Assert.Equal(2, warnings);
         Assert.Equal(long.MinValue, BitConverter.DoubleToInt64Bits(Assert.IsType<double>(entry.Properties["Negative zero"])));
@@ -246,7 +246,7 @@ public sealed class NativeJsonTypedPropertiesTests
             [{"id":"entry","name":"Entry","properties":{"Year":2026,"Items":[1],"Missing":null}}]
             """);
         var entry = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(document.RootElement,
-            "third-party", () => throw new InvalidOperationException("The native conversion must not run.")));
+            "third-party", () => throw new InvalidOperationException("The native conversion must not run.")), row => row.Id == "entry");
 
         Assert.Equal("2026", entry.Properties["Year"]);
         Assert.Equal("[1]", entry.Properties["Items"]);

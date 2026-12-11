@@ -39,7 +39,7 @@ public sealed class FileFormatCompatibilityTests
 
         Assert.True(saved);
         var entries = await ReadEntriesAsync(manager, path);
-        Assert.Equal(documents.Length, entries.Count);
+        Assert.Equal(documents.Length + 1, entries.Count);
         foreach (var document in documents)
         {
             Assert.Equal(document.ContentsState, Assert.Single(entries, entry => entry.Id == document.Id).ContentsState);
@@ -58,7 +58,7 @@ public sealed class FileFormatCompatibilityTests
         var path = workspace.GetPath(fileName);
 
         Assert.True(await new CatalogSaveService(manager).SaveAsync(path, [folder], [], _ => Task.FromResult(true)));
-        var reopened = Assert.Single(await ReadEntriesAsync(manager, path));
+        var reopened = Assert.Single(await ReadEntriesAsync(manager, path), entry => entry.Id == "capture");
         Assert.True(bool.Parse(reopened.Properties["CapturePaused"]!.ToString()!));
         Assert.Equal("street-1", reopened.Properties["SkyCD.Capture.SourceId"]?.ToString());
     }
@@ -90,7 +90,7 @@ public sealed class FileFormatCompatibilityTests
         var ascdPath = workspace.GetPath("copy.ascd");
         await WriteImportAsync(manager, "legacy-ascd", ascdPath, await ReadImportAsync(manager, sourcePath));
         var import = await ReadImportAsync(manager, ascdPath);
-        var reopened = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(import, "legacy-ascd", () => { }));
+        var reopened = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(import, "legacy-ascd", () => { }), entry => entry.Id == "capture");
         if (convertBackToJson)
         {
             var jsonPath = workspace.GetPath("reopened.json");

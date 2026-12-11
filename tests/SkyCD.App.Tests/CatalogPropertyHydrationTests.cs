@@ -96,7 +96,7 @@ public sealed class CatalogPropertyHydrationTests
                 (payload, resolved, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, resolved,
                     () => throw new InvalidOperationException("The exact property fixture should not lose values.")),
                 new Progress<int>());
-            var reopened = Assert.Single(documents);
+            var reopened = Assert.Single(documents, entry => entry.Id != "library");
             AssertBag(reopened);
 
             using var fresh = new DatabaseManager();

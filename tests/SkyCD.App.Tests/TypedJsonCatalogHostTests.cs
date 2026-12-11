@@ -73,7 +73,7 @@ public sealed class TypedJsonCatalogHostTests
 
         Assert.Equal(AscdFormat, result.InputFormatId);
         Assert.Equal(JsonFormat, result.OutputFormatId);
-        await AssertJsonV1Async(target);
+        await AssertJsonV1Async(target, expectSyntheticRoot: true);
     }
 
     private static TagDocument CreateTag() => new() { Id = "favorite", Name = "Favorite" };
@@ -98,7 +98,7 @@ public sealed class TypedJsonCatalogHostTests
         }
     ];
 
-    private static async Task AssertJsonV1Async(string path)
+    private static async Task AssertJsonV1Async(string path, bool expectSyntheticRoot = false)
     {
         await using var stream = File.OpenRead(path);
         using var output = await JsonDocument.ParseAsync(stream);
@@ -110,7 +110,11 @@ public sealed class TypedJsonCatalogHostTests
         Assert.Equal("shelf", Assert.Single(payload.GetProperty("locationDefinitions").EnumerateArray())
             .GetProperty("id").GetString());
         var nodes = payload.GetProperty("nodes").EnumerateArray().ToArray();
-        Assert.Equal(2, nodes.Length);
+        Assert.Equal(expectSyntheticRoot ? 3 : 2, nodes.Length);
+        if (expectSyntheticRoot)
+        {
+            Assert.Contains(nodes, node => node.GetProperty("id").GetString() == "library");
+        }
         var track = Assert.Single(nodes, node => node.GetProperty("id").GetString() == "track");
         Assert.Equal("root", track.GetProperty("parentId").GetString());
         Assert.Equal(Modified, track.GetProperty("modified").GetString());
