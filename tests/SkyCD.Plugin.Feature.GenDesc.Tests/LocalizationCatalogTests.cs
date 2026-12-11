@@ -97,6 +97,40 @@ public sealed class LocalizationCatalogTests
         Assert.Equal("Template storage error: the template directory is not configured.", templateFailure.Message);
     }
 
+    [Fact]
+    public void TranslationFailureUsesTheProviderCatalogAndKeepsTheOriginalDiagnostic()
+    {
+        var previousCulture = CultureInfo.CurrentUICulture;
+        LocalizationService localizer;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("lt");
+            localizer = new LocalizationService();
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
+
+        localizer.Register(GenDescKeys.Namespace, RegisteredCatalog().GetCatalog);
+        var diagnostic = new TranslationProviderTestException();
+        var exception = new GenDescGenerationException(diagnostic);
+        Assert.Same(diagnostic, exception.InnerException);
+        Assert.Equal("„GenDesc“ nepavyko sugeneruoti rezultato: vertimo teikėjui nepavyko įvykdyti užklausos.",
+            GenDescKeys.DescribeException(exception, localizer));
+
+        const string providerNamespace = "plugins.feature.translation";
+        var key = ExceptionTranslationKey.FromType(diagnostic.GetType());
+        localizer.Register(providerNamespace, culture => culture == "lt"
+            ? $"{key}: Vertimo užklausos laikas baigėsi."
+            : null);
+        localizer.RegisterPluginNamespace(GenDescPlugin.TranslationProviderId, providerNamespace);
+
+        Assert.Equal("Vertimo užklausos laikas baigėsi.", GenDescKeys.DescribeException(exception, localizer));
+    }
+
+    private sealed class TranslationProviderTestException() : InvalidOperationException("Provider diagnostic detail.");
+
     private static EmbeddedTranslationCatalog RegisteredCatalog()
     {
         return Assert.Single(TestTranslationRegistry.Collect(registry =>
