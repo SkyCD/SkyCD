@@ -201,7 +201,7 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
 
     private sealed class TextCapability : FixtureFileGatherer
     {
-        public override MediaDescriptor FileDescriptor { get; } = new MediaDescriptor("fixture.text", 1, ["text"]) { Extensions = [".txt"] };
+        public override FileMetadataOutput FileOutput { get; } = new FileMetadataOutput("fixture.text", 1, ["text"]) { Extensions = [".txt"] };
 
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)

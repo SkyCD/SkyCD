@@ -10,9 +10,20 @@ public sealed record MediaTargetProviderCapture(
     string PluginId,
     string PluginVersion,
     string Capability,
-    MediaTargetCapture Capture)
+    MediaRootOutput Capture)
 {
     public IReadOnlyDictionary<string, object> Properties { get; init; } = new Dictionary<string, object>();
+}
+
+/// <summary>A host snapshot of the declared media-root properties and the parts returned by the gatherer.</summary>
+public sealed record MediaRootOutput(string SchemaId, int SchemaVersion, IReadOnlyList<string> PropertyKeys,
+    IReadOnlyDictionary<string, string>? Units = null)
+{
+    public string? PartSchemaId { get; init; }
+    public int PartSchemaVersion { get; init; } = 1;
+    public IReadOnlyList<string> PartPropertyKeys { get; init; } = [];
+    public IReadOnlyDictionary<string, string>? PartUnits { get; init; }
+    public IReadOnlyList<MediaTargetPart>? Parts { get; init; }
 }
 
 /// <summary>

@@ -1,3 +1,4 @@
+using SkyCD.Plugin.Host.Media;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,10 +8,18 @@ namespace SkyCD.App.Tests;
 
 internal abstract class FixtureFileGatherer : IMetadataGatherer
 {
-    public string SourceId => FileDescriptor.SchemaId;
+    public string SourceId => FileOutput.SchemaId;
     public string DisplayName => SourceId;
     public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
-    public abstract MediaDescriptor FileDescriptor { get; }
+    public abstract FileMetadataOutput FileOutput { get; }
+    public IReadOnlyList<string> FileExtensions => FileOutput.Extensions;
+    public IReadOnlyList<string> FileContentTypes => FileOutput.ContentTypes;
+    public int FilePriority => FileOutput.Priority;
+    public bool IsFileOptIn => FileOutput.IsOptIn;
+    public string OutputSchemaId => FileOutput.SchemaId;
+    public int OutputSchemaVersion => FileOutput.SchemaVersion;
+    public IReadOnlyList<string> OutputPropertyKeys => FileOutput.PropertyKeys;
+    public IReadOnlyDictionary<string, string>? OutputUnits => FileOutput.Units;
 
     public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
         input.FileName is not null;

@@ -38,7 +38,7 @@ public sealed class VolumeSerialCaptureTests : IDisposable
             d => d.Name == drivePathOrName || d.RootDirectory == drivePathOrName);
     }
 
-    private static readonly MediaTargetCapture FakeSchema = new("fake", 1, []);
+    private static readonly MediaRootOutput FakeSchema = new("fake", 1, []);
 
     private sealed class FakeVolumeProvider : IMediaTargetMetadataProvider
     {

@@ -76,16 +76,21 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                     .ConfigureAwait(false);
                 if (result is null) return;
 
-                var capture = result.TargetCapture;
-                if (capture is not null)
+                var gatherer = provider.Capability;
+                var capture = new MediaRootOutput(gatherer.TargetSchemaId, gatherer.TargetSchemaVersion,
+                    gatherer.TargetPropertyKeys, gatherer.TargetUnits)
                 {
-                    captures.Add(new MediaTargetProviderCapture(provider.PluginId, provider.PluginVersion,
-                        provider.ImplementationType.FullName ?? provider.PluginId, capture)
-                    {
-                        Properties = snapshot.ReadWrites()
-                    });
-                }
-
+                    PartSchemaId = gatherer.PartSchemaId,
+                    PartSchemaVersion = gatherer.PartSchemaVersion,
+                    PartPropertyKeys = gatherer.PartPropertyKeys,
+                    PartUnits = gatherer.PartUnits,
+                    Parts = result.TargetParts
+                };
+                captures.Add(new MediaTargetProviderCapture(provider.PluginId, provider.PluginVersion,
+                    provider.ImplementationType.FullName ?? provider.PluginId, capture)
+                {
+                    Properties = snapshot.ReadWrites()
+                });
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -125,8 +130,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var descriptor = provider.Capability.TargetDescriptor ?? new();
-                candidates.Add((provider, provider.PriorityOverride ?? descriptor.Priority));
+                candidates.Add((provider, provider.PriorityOverride ?? provider.Capability.TargetPriority));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

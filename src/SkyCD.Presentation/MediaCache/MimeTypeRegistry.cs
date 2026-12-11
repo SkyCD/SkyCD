@@ -70,8 +70,8 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
                     case IFileWriter writer:
                         AddDescriptor(types, writer.SupportedFormat.MimeTypes, writer.SupportedFormat.Extensions);
                         break;
-                    case IMetadataGatherer { FileDescriptor: { } descriptor }:
-                        AddMediaDescriptor(types, descriptor);
+                    case IMetadataGatherer gatherer when gatherer.Scopes.HasFlag(MetadataGatheringScope.File):
+                        AddDescriptor(types, gatherer.FileContentTypes, gatherer.FileExtensions);
                         break;
                 }
             }
@@ -100,9 +100,6 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
             .Order(StringComparer.Ordinal)
             .FirstOrDefault();
     }
-
-    private static void AddMediaDescriptor(Dictionary<string, HashSet<string>> types, MediaDescriptor descriptor) =>
-        AddDescriptor(types, descriptor.ContentTypes, descriptor.Extensions);
 
     private static void AddDescriptor(Dictionary<string, HashSet<string>> types,
         IEnumerable<string> mimeTypes, IEnumerable<string> extensions)

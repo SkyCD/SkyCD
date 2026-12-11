@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.Plugin.Host.Media;
 
 namespace SkyCD.Presentation.MediaCache;
 
 /// <summary>
-/// Persisted property declaration from a <see cref="MediaDescriptor"/>. The schema travels with the record so captured
+/// Persisted property declaration from a <see cref="FileMetadataOutput"/>. The schema travels with the record so captured
 /// metadata stays describable offline, after the producing plugin is disabled or uninstalled.
 /// </summary>
 public sealed class MediaMetadataFieldRecord

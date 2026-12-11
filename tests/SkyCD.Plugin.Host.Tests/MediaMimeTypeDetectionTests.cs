@@ -159,15 +159,22 @@ public sealed class MediaMimeTypeDetectionTests
         MediaScanItem item) =>
         manager.ProcessAsync(item, _ => Task.FromResult<Stream>(new MemoryStream()));
 
-    private static MediaDescriptor DetectorSchema() =>
+    private static FileMetadataOutput DetectorSchema() =>
         new("test.mime", 1, [KnownPropertyKeys.MimeType]);
 
-    private abstract class Gatherer(string id, MediaDescriptor descriptor) : IMetadataGatherer
+    private abstract class Gatherer(string id, FileMetadataOutput descriptor) : IMetadataGatherer
     {
         public string SourceId => id;
         public string DisplayName => id;
         public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
-        public MediaDescriptor FileDescriptor => descriptor;
+        public IReadOnlyList<string> FileExtensions => descriptor.Extensions;
+        public IReadOnlyList<string> FileContentTypes => descriptor.ContentTypes;
+        public int FilePriority => descriptor.Priority;
+        public bool IsFileOptIn => descriptor.IsOptIn;
+        public string OutputSchemaId => descriptor.SchemaId;
+        public int OutputSchemaVersion => descriptor.SchemaVersion;
+        public IReadOnlyList<string> OutputPropertyKeys => descriptor.PropertyKeys;
+        public IReadOnlyDictionary<string, string>? OutputUnits => descriptor.Units;
 
         public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
             input.FileName is not null;
@@ -214,7 +221,7 @@ public sealed class MediaMimeTypeDetectionTests
 
     private sealed class Collector(List<string?> seen, string[]? contentTypes = null, string[]? extensions = null,
         Action? onGathering = null)
-        : Gatherer("collector", new MediaDescriptor("test.collector", 1, ["value"])
+        : Gatherer("collector", new FileMetadataOutput("test.collector", 1, ["value"])
         { Extensions = extensions ?? ["*"], ContentTypes = contentTypes ?? ["*"], Priority = 10 })
     {
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,

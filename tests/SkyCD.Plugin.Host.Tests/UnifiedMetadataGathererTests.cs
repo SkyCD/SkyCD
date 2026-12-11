@@ -15,7 +15,7 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public sealed class UnifiedMetadataGathererTests
 {
-    private static readonly MediaDescriptor Schema = new("test.unified-metadata", 1,
+    private static readonly FileMetadataOutput Schema = new("test.unified-metadata", 1,
         ["Title"]);
 
     [Fact]
@@ -147,7 +147,15 @@ public sealed class UnifiedMetadataGathererTests
         public string SourceId => "index-file";
         public string DisplayName => "Index and file";
         public MetadataGatheringScope Scopes => MetadataGatheringScope.Index | MetadataGatheringScope.File;
-        public MediaDescriptor FileDescriptor => Schema with { Extensions = [".test"] };
+        private FileMetadataOutput FileOutput => Schema with { Extensions = [".test"] };
+        public IReadOnlyList<string> FileExtensions => FileOutput.Extensions;
+        public IReadOnlyList<string> FileContentTypes => FileOutput.ContentTypes;
+        public int FilePriority => FileOutput.Priority;
+        public bool IsFileOptIn => FileOutput.IsOptIn;
+        public string OutputSchemaId => FileOutput.SchemaId;
+        public int OutputSchemaVersion => FileOutput.SchemaVersion;
+        public IReadOnlyList<string> OutputPropertyKeys => FileOutput.PropertyKeys;
+        public IReadOnlyDictionary<string, string>? OutputUnits => FileOutput.Units;
         public bool Disposed { get; private set; }
 
         public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
@@ -207,7 +215,7 @@ public sealed class UnifiedMetadataGathererTests
     {
         public string SourceId => "root";
         public string DisplayName => "Root";
-        public MediaTargetDescriptor TargetDescriptor => new();
+        public MetadataGatheringScope Scopes => MetadataGatheringScope.Target;
 
         public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, CancellationToken cancellationToken)
@@ -237,8 +245,19 @@ public sealed class UnifiedMetadataGathererTests
         public string DisplayName => "Test gatherer";
         public MetadataGatheringScope Scopes =>
             MetadataGatheringScope.File | MetadataGatheringScope.Lookup | MetadataGatheringScope.Target;
-        public MediaDescriptor FileDescriptor => Schema with { Extensions = [".test"], Priority = 10 };
-        public MediaTargetDescriptor TargetDescriptor => new();
+        private FileMetadataOutput FileOutput => Schema with { Extensions = [".test"], Priority = 10 };
+        public IReadOnlyList<string> FileExtensions => FileOutput.Extensions;
+        public IReadOnlyList<string> FileContentTypes => FileOutput.ContentTypes;
+        public int FilePriority => FileOutput.Priority;
+        public bool IsFileOptIn => FileOutput.IsOptIn;
+        public string OutputSchemaId => FileOutput.SchemaId;
+        public int OutputSchemaVersion => FileOutput.SchemaVersion;
+        public IReadOnlyList<string> OutputPropertyKeys => FileOutput.PropertyKeys;
+        public IReadOnlyDictionary<string, string>? OutputUnits => FileOutput.Units;
+        public string TargetSchemaId => Schema.SchemaId;
+        public int TargetSchemaVersion => Schema.SchemaVersion;
+        public IReadOnlyList<string> TargetPropertyKeys => Schema.PropertyKeys;
+        public IReadOnlyDictionary<string, string>? TargetUnits => Schema.Units;
         public List<string> Operations { get; } = [];
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
@@ -262,10 +281,7 @@ public sealed class UnifiedMetadataGathererTests
                 Assert.Equal("Volume", mediaKind);
                 Assert.Equal("Known label", properties["VolumeLabel"]);
                 properties["Title"] = "root: " + target.Value;
-                return Task.FromResult(MetadataGatheringResult.Success(SourceId) with
-                {
-                    TargetCapture = new MediaTargetCapture(Schema.SchemaId, Schema.SchemaVersion, Schema.PropertyKeys, Schema.Units)
-                });
+                return Task.FromResult(MetadataGatheringResult.Success(SourceId));
             }
 
             Operations.Add("lookup");
@@ -279,7 +295,15 @@ public sealed class UnifiedMetadataGathererTests
         public string SourceId => "earlier";
         public string DisplayName => "Earlier file provider";
         public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
-        public MediaDescriptor FileDescriptor => Schema with { SchemaId = "test.earlier", Extensions = [".test"], Priority = 90 };
+        private FileMetadataOutput FileOutput => Schema with { SchemaId = "test.earlier", Extensions = [".test"], Priority = 90 };
+        public IReadOnlyList<string> FileExtensions => FileOutput.Extensions;
+        public IReadOnlyList<string> FileContentTypes => FileOutput.ContentTypes;
+        public int FilePriority => FileOutput.Priority;
+        public bool IsFileOptIn => FileOutput.IsOptIn;
+        public string OutputSchemaId => FileOutput.SchemaId;
+        public int OutputSchemaVersion => FileOutput.SchemaVersion;
+        public IReadOnlyList<string> OutputPropertyKeys => FileOutput.PropertyKeys;
+        public IReadOnlyDictionary<string, string>? OutputUnits => FileOutput.Units;
 
         public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
             input.FileExtension == "test";

@@ -170,8 +170,8 @@ public sealed class VolumeCapabilityTests
 
 public sealed class FakeVolumeCapability : IMetadataGatherer
 {
-    private static readonly MediaTargetCapture Schema = new("fake", 1,
-        ["fakeSerial"]);
+    public string TargetSchemaId => "fake";
+    public IReadOnlyList<string> TargetPropertyKeys => ["fakeSerial"];
 
     public bool Fail { get; init; }
     public int Priority { get; init; }
@@ -181,7 +181,7 @@ public sealed class FakeVolumeCapability : IMetadataGatherer
     public Action? OnDescriptorRead { get; init; }
     public bool WasCaptured { get; private set; }
 
-    public MediaTargetDescriptor TargetDescriptor
+    public int TargetPriority
     {
         get
         {
@@ -191,7 +191,7 @@ public sealed class FakeVolumeCapability : IMetadataGatherer
                 throw DescriptorException;
             }
 
-            return new MediaTargetDescriptor(Priority);
+            return Priority;
         }
     }
 
@@ -212,6 +212,6 @@ public sealed class FakeVolumeCapability : IMetadataGatherer
         }
 
         properties["fakeSerial"] = Text;
-        return Task.FromResult(MetadataGatheringResult.Success(SourceId) with { TargetCapture = Schema });
+        return Task.FromResult(MetadataGatheringResult.Success(SourceId));
     }
 }

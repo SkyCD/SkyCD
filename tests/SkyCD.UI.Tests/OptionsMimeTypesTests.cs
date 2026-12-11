@@ -77,9 +77,11 @@ public sealed class OptionsMimeTypesTests
     {
         public string SourceId => "test";
         public string DisplayName => "Test";
-        public MediaDescriptor FileDescriptor { get; } = withExtension
-            ? new MediaDescriptor("test", 1, []) { Extensions = ["SCDMETA", ".scdmeta", "*"], ContentTypes = ["APPLICATION/VND.SKYCD.TEST", "video/*"] }
-            : new MediaDescriptor("test", 1, []) { ContentTypes = ["application/vnd.skycd.extensionless"] };
+        public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
+        public IReadOnlyList<string> FileExtensions => withExtension ? ["SCDMETA", ".scdmeta", "*"] : [];
+        public IReadOnlyList<string> FileContentTypes => withExtension
+            ? ["APPLICATION/VND.SKYCD.TEST", "video/*"]
+            : ["application/vnd.skycd.extensionless"];
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => throw new NotSupportedException();
