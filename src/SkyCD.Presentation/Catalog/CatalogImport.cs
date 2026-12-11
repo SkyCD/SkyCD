@@ -145,7 +145,7 @@ internal static class CatalogImport
 
         if (TryExtractPathEntries(payload, out var pathEntries))
         {
-            return BuildEntriesFromPaths(pathEntries);
+            return BuildEntriesFromPaths(pathEntries, includeSyntheticRoot: false);
         }
 
         throw new InvalidCatalogPayloadException();
@@ -363,7 +363,7 @@ internal static class CatalogImport
             return BuildEntriesFromPaths(rows.Select(row => new PathEntry(
                 ReadString(row, "fullPath"), ReadLong(row, "size", "sizeBytes"), false, null,
                 ReadString(row, "kind").Equals("folder", StringComparison.OrdinalIgnoreCase),
-                ReadString(row, "icon", "Icon"))).ToArray());
+                ReadString(row, "icon", "Icon"))).ToArray(), includeSyntheticRoot: false);
         }
 
         return BuildStructuredEntries(rows, reportPropertyFallback, nativeJson);
@@ -455,7 +455,10 @@ internal static class CatalogImport
             var matchedAnchorIds = new HashSet<string>(StringComparer.Ordinal);
             var pathTerminalParents = new Dictionary<string, string?>(StringComparer.Ordinal);
             var projectedIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var document in BuildEntriesFromPaths(paths, pathTerminalParents, anchors, matchedAnchorIds, nativeJson))
+            var hasLibraryParent = entries.TryGetValue("library", out var existingLibrary) &&
+                existingLibrary.ParentId is null && existingLibrary.Type == CatalogDocumentType.Folder;
+            foreach (var document in BuildEntriesFromPaths(paths, pathTerminalParents, anchors, matchedAnchorIds, nativeJson,
+                         includeSyntheticRoot: hasLibraryParent))
             {
                 if (!projectedIds.Add(document.Id))
                 {

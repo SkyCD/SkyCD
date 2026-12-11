@@ -256,7 +256,25 @@ public sealed class CatalogImportTests
         var error = Assert.Throws<TargetInvocationException>(() => Extract(new object()));
         Assert.IsAssignableFrom<InvalidOperationException>(error.InnerException);
         Assert.Contains("unsupported catalog payload", error.InnerException!.Message);
-        Assert.Equal("library", Assert.Single(Extract(new LegacyScdCatalog())).Id);
+        Assert.Empty(Extract(new LegacyScdCatalog()));
+    }
+
+    [Fact]
+    public void PathBearingImportDoesNotInventLibraryRecord()
+    {
+        using var json = JsonDocument.Parse("""
+            { "nodes": [
+              { "id": "folder", "name": "Disk", "kind": "folder", "fullPath": "Disk", "properties": {} },
+              { "id": "file", "name": "note.txt", "kind": "file", "fullPath": "Disk/note.txt", "properties": {} }
+            ] }
+            """);
+
+        var documents = Extract(json.RootElement);
+
+        Assert.DoesNotContain(documents, entry => entry.Name == "Library");
+        var disk = Assert.Single(documents, entry => entry.Name == "Disk");
+        Assert.Null(disk.ParentId);
+        Assert.Equal(disk.Id, Assert.Single(documents, entry => entry.Name == "note.txt").ParentId);
     }
 
     [Fact]
@@ -367,7 +385,7 @@ public sealed class CatalogImportTests
         var vm = MainWindowViewModel.CreateForInMemoryCatalog(documents);
         foreach (var folder in documents.Where(entry => entry.Name.Equals("disk1", StringComparison.OrdinalIgnoreCase)))
         {
-            var diskNode = vm.TreeNodes.Single().Children.Single(node => node.Key == folder.ParentId);
+            var diskNode = vm.TreeNodes.Single(node => node.Key == folder.ParentId);
             vm.SelectedTreeNode = diskNode;
             vm.SelectedBrowserItem = vm.BrowserItems.Single(item => item.Id == folder.Id);
             vm.NavigateToFolderCommand.Execute(null);
