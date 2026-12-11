@@ -48,19 +48,26 @@ public sealed class CatalogDocument
         init
         {
             properties = value;
-            if (!properties.TryGetValue(KnownPropertyKeys.ItemLocation, out var raw) ||
-                raw is not (JsonElement { ValueKind: JsonValueKind.Object } or IReadOnlyDictionary<string, object?>))
-                return;
+            if (properties.TryGetValue(KnownPropertyKeys.ItemLocation, out var raw) && raw is not ItemLocation)
+                properties[KnownPropertyKeys.ItemLocation] = ReadStoredItemLocation(raw);
+        }
+    }
 
-            try
+    private static ItemLocation? ReadStoredItemLocation(object? raw)
+    {
+        try
+        {
+            return raw switch
             {
-                var json = raw is JsonElement element ? element : JsonSerializer.SerializeToElement(raw);
-                properties[KnownPropertyKeys.ItemLocation] = json.Deserialize<ItemLocation>(LocationJsonOptions);
-            }
-            catch (JsonException)
-            {
-                // Preserve malformed values when reading the catalog.
-            }
+                JsonElement { ValueKind: JsonValueKind.Object } json => json.Deserialize<ItemLocation>(LocationJsonOptions),
+                IReadOnlyDictionary<string, object?> fields =>
+                    JsonSerializer.SerializeToElement(fields).Deserialize<ItemLocation>(LocationJsonOptions),
+                _ => null
+            };
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
