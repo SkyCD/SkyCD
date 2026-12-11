@@ -91,7 +91,8 @@ internal static class CatalogImport
         {
             return BuildEntriesFromPaths(pathImport.Records.Where(record => !string.IsNullOrWhiteSpace(record.Path))
                 .Select(record => CreatePathEntry(record.Path!, record.Size, record.Kind == CatalogRecordKind.Folder,
-                    record.Properties.TryGetValue("icon", out var icon) ? icon as string : null)).ToArray());
+                    record.Properties.TryGetValue("icon", out var icon) ? icon as string : null)).ToArray(),
+                includeSyntheticRoot: false);
         }
 
         var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
@@ -865,19 +866,22 @@ internal static class CatalogImport
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromPaths(IReadOnlyList<PathEntry> pathEntries,
         IDictionary<string, string?>? ownedParents = null, IReadOnlyList<PathEntry>? anchors = null,
-        ISet<string>? matchedAnchorIds = null, bool nativeJson = false)
+        ISet<string>? matchedAnchorIds = null, bool nativeJson = false, bool includeSyntheticRoot = true)
     {
         var entries = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
         var rootId = "library";
-        entries[rootId] = new CatalogDocument
+        if (includeSyntheticRoot)
         {
-            Id = rootId,
-            Name = "Library",
-            ParentId = null,
-            Type = CatalogDocumentType.Folder,
-            Size = 0,
-            ChildrenCount = 0
-        };
+            entries[rootId] = new CatalogDocument
+            {
+                Id = rootId,
+                Name = "Library",
+                ParentId = null,
+                Type = CatalogDocumentType.Folder,
+                Size = 0,
+                ChildrenCount = 0
+            };
+        }
 
         var ownedTerminals = new Dictionary<string, (string? SourceId, string? SourceParentId, bool HasMetadata)>(StringComparer.Ordinal);
         foreach (var pathEntry in pathEntries
@@ -888,6 +892,12 @@ internal static class CatalogImport
             if (pathEntry.IsHttps)
             {
                 BuildHttpsEntry(entries, rootId, pathEntry, ownedTerminals);
+                if (!includeSyntheticRoot && !string.IsNullOrWhiteSpace(pathEntry.Domain))
+                {
+                    var domainId = CreateImportedNodeId(rootId, pathEntry.Domain);
+                    var node = entries[domainId];
+                    entries[domainId] = CopyImportedDocument(node, domainId, null, node.ChildrenCount);
+                }
                 continue;
             }
 
@@ -952,7 +962,7 @@ internal static class CatalogImport
                 {
                     Id = id,
                     Name = name,
-                    ParentId = currentParentId,
+                    ParentId = !includeSyntheticRoot && i == 0 ? null : currentParentId,
                     Type = isFile
                         ? CatalogDocumentType.File
                         : isMediaRoot
