@@ -7,6 +7,9 @@ on:
         description: Preview minor releases without creating PRs or tags
         type: boolean
         default: true
+      repository:
+        description: Optional repository name for a single-plugin run
+        type: string
 
 permissions:
   contents: read
@@ -21,11 +24,11 @@ concurrency:
 
 jobs:
   discover:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || inputs.dry-run
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      repositories: ${{ steps.discover.outputs.repositories }}
+      repositories: ${{ steps.select.outputs.repositories }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -38,12 +41,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: dotnet run --project tools/SkyCD.Plugin.Release --configuration Release --property:RestoreLockedMode=true -- discover-standalone
+      - name: Select repositories
+        id: select
+        env:
+          DISCOVERED: ${{ steps.discover.outputs.repositories }}
+          REQUESTED: ${{ inputs.repository }}
+        run: |
+          if [ -z "$REQUESTED" ]; then
+            selected="$DISCOVERED"
+          else
+            selected="$(jq -ce --arg repo "${GITHUB_REPOSITORY_OWNER}/$REQUESTED" 'map(select(. == $repo)) | select(length == 1)' <<< "$DISCOVERED")" || {
+              echo 'Select an active standalone SkyCD plugin repository.' >&2
+              exit 1
+            }
+          fi
+          printf 'repositories=%s\n' "$selected" >> "$GITHUB_OUTPUT"
 
   release:
     needs: discover
     if: needs.discover.outputs.repositories != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -56,15 +74,28 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      - name: Create a SkyCD Bot token for this plugin
+        if: ${{ !inputs.dry-run || inputs.repository != '' }}
+        id: bot
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.SKYCD_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.SKYCD_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ matrix.repository }}
+          permission-actions: read
+          permission-checks: read
+          permission-statuses: read
+          permission-contents: ${{ inputs.dry-run && 'read' || 'write' }}
+          permission-pull-requests: ${{ inputs.dry-run && 'read' || 'write' }}
       - name: Prepare minor bump, await checks and release
         env:
-          # Cross-repository writes must trigger the plugins' own validation and release workflows.
-          GH_TOKEN: ${{ inputs.dry-run && github.token || secrets.PLUGIN_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ inputs.dry-run && inputs.repository == '' && github.token || steps.bot.outputs.token }}
           PLUGIN_REPOSITORY: ${{ matrix.repository }}
           DRY_RUN: ${{ inputs.dry-run }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
-            printf '%s\n' 'Configure PLUGIN_RELEASE_TOKEN before running with dry-run disabled.' >&2
+            echo 'GitHub authentication is unavailable for this release job.' >&2
             exit 1
           fi
           args=()
