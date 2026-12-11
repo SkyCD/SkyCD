@@ -6,6 +6,8 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using DryIoc;
+using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities;
@@ -21,6 +23,28 @@ namespace SkyCD.Plugin.Runtime.Tests;
 
 public sealed class DiscoveredPluginFactoryTests
 {
+    [Fact]
+    public void FactoryCreatedBeforeHostRegistrationDiscoversCapabilitiesUsingCatalogAndFormats()
+    {
+        using var container = new Container();
+        new CommonRuntimeServiceRegistrator().RegisterServices(container);
+        new PluginServiceRegistrator().RegisterServices(container);
+        var factory = container.Resolve<DiscoveredPluginFactory>();
+        var beforeRegistration = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+        Assert.Empty(beforeRegistration.Capabilities.OfType<FileFormatServiceCapability>());
+        Assert.Null(Assert.Single(beforeRegistration.Capabilities.OfType<OptionalCatalogServiceCapability>()).Catalog);
+        var catalog = new StubCatalogService();
+        var formats = new StubFileFormatService();
+        container.RegisterInstance<PluginCatalogServiceResolver>(_ => catalog);
+        container.RegisterInstance<IFileFormatService>(formats);
+
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        var capability = Assert.Single(plugin.Capabilities.OfType<FileFormatServiceCapability>());
+        Assert.Same(catalog, capability.Catalog);
+        Assert.Same(formats, capability.FileFormats);
+    }
+
     [Fact]
     public void BuildFromAssembly_InjectsTemporaryFileServiceAndCleansUpSidecars()
     {

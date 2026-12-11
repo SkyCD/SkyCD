@@ -108,6 +108,7 @@ Spacing, typography and control metrics come from
 - Render and visually inspect changed views before opening a PR. Check field alignment, text and icon widths, and clipping at the smallest supported window size and with longer localized labels.
 
 ## Build, Test, and PR Validation
+- When the user explicitly asks to verify a feature, manually exercise its main workflows end to end in the running application and inspect the results. Automated tests supplement this check; report any workflow that could not be exercised.
 - Restore: `dotnet restore SkyCD.slnx`
 - Build (required before PR): `dotnet build SkyCD.slnx --configuration Release --no-restore`
 - Test: `dotnet test SkyCD.slnx --configuration Release --no-build`
