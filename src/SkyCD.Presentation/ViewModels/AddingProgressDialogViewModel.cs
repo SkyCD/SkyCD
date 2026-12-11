@@ -668,7 +668,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     public void ReportSkipped(string itemPath, string reason, string? stage = null) =>
         ReportLog(OperationLogLevel.ItemSkipped, $"Skipped: {reason}", stage, itemPath, reason);
 
-    private readonly Dictionary<string, PluginFailureGroup> pluginFailureGroups = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Fingerprint, string? TranslatedMessage), PluginFailureGroup> pluginFailureGroups = new();
 
     private sealed class PluginFailureGroup
     {
@@ -683,7 +683,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     /// Routes a plugin failure into the operation log while an add is running, so no global error
     /// dialog interrupts the operation. The line names the plugin and the reason instead of only
     /// a hash prefix, and repeats with the same fingerprint collapse into one line with a count
-    /// and the affected files instead of one line per item. Unavailable optional decoders render
+    /// and the affected files when the translated message also matches. Unavailable optional decoders render
     /// as warnings; real failures stay errors. The full fingerprint is kept in the log for later
     /// triage.
     /// </summary>
@@ -691,13 +691,15 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     {
         ArgumentNullException.ThrowIfNull(failure);
 
+        var translatedFailure = LocalizationService.Current.FindPluginFailureTranslation(failure);
+        var groupKey = (failure.Fingerprint, translatedFailure);
         PluginFailureGroup group;
         lock (gate)
         {
-            if (!pluginFailureGroups.TryGetValue(failure.Fingerprint, out var existing))
+            if (!pluginFailureGroups.TryGetValue(groupKey, out var existing))
             {
                 existing = new PluginFailureGroup { Failure = failure };
-                pluginFailureGroups.Add(failure.Fingerprint, existing);
+                pluginFailureGroups.Add(groupKey, existing);
             }
 
             group = existing;
@@ -710,7 +712,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
             }
 
             var previous = group.Entry;
-            var updated = BuildPluginFailureEntry(group);
+            var updated = BuildPluginFailureEntry(group, translatedFailure);
             group.Entry = updated;
 
             if (previous is null)
@@ -754,10 +756,9 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
         });
     }
 
-    private static OperationLogEntry BuildPluginFailureEntry(PluginFailureGroup group)
+    private static OperationLogEntry BuildPluginFailureEntry(PluginFailureGroup group, string? translatedFailure)
     {
         var failure = group.Failure;
-        var translatedFailure = LocalizationService.Current.FindPluginFailureTranslation(failure);
         var suffix = group.Count <= 1
             ? string.Empty
             : group.Files.Count == 0
