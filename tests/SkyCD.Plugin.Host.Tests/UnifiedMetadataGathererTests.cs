@@ -38,9 +38,16 @@ public sealed class UnifiedMetadataGathererTests
 
         Assert.Equal("file: From an earlier file provider", Assert.Single(file, result => result.PluginId == "gatherer").Properties!["Title"]);
         Assert.Equal("lookup: Entry", lookup.Facts["Title"]);
-        var rootProperties = Assert.Single(root).Properties;
-        Assert.Equal("root: Root", rootProperties["Title"]);
-        Assert.DoesNotContain("VolumeLabel", rootProperties.Keys);
+        var rootResult = Assert.Single(root);
+        Assert.Equal("root: Root", rootResult.Properties["Title"]);
+        Assert.DoesNotContain("VolumeLabel", rootResult.Properties.Keys);
+        Assert.Equal(gatherer.TargetSchemaId, rootResult.Capture.SchemaId);
+        Assert.Equal(gatherer.PartSchemaId, rootResult.Capture.PartSchemaId);
+        Assert.Equal(gatherer.PartSchemaVersion, rootResult.Capture.PartSchemaVersion);
+        Assert.Equal("s", rootResult.Capture.PartUnits!["Duration"]);
+        var part = Assert.Single(rootResult.Capture.Parts!);
+        Assert.Equal(1, part.Number);
+        Assert.Equal(42L, part.Properties["Duration"]);
         Assert.Equal(["file", "lookup", "root"], gatherer.Operations);
     }
 
@@ -258,6 +265,10 @@ public sealed class UnifiedMetadataGathererTests
         public int TargetSchemaVersion => Schema.SchemaVersion;
         public IReadOnlyList<string> TargetPropertyKeys => Schema.PropertyKeys;
         public IReadOnlyDictionary<string, string>? TargetUnits => Schema.Units;
+        public string PartSchemaId => "test.track";
+        public int PartSchemaVersion => 2;
+        public IReadOnlyList<string> PartPropertyKeys => ["Duration"];
+        public IReadOnlyDictionary<string, string> PartUnits => new Dictionary<string, string> { ["Duration"] = "s" };
         public List<string> Operations { get; } = [];
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
@@ -281,7 +292,10 @@ public sealed class UnifiedMetadataGathererTests
                 Assert.Equal("Volume", mediaKind);
                 Assert.Equal("Known label", properties["VolumeLabel"]);
                 properties["Title"] = "root: " + target.Value;
-                return Task.FromResult(MetadataGatheringResult.Success(SourceId));
+                return Task.FromResult(MetadataGatheringResult.Success(SourceId) with
+                {
+                    TargetParts = [new MediaTargetPart(1, new Dictionary<string, object> { ["Duration"] = 42L })]
+                });
             }
 
             Operations.Add("lookup");
