@@ -142,20 +142,15 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
                         request with { Properties = requestProperties }, timeoutSource.Token)
                     .WaitAsync(timeoutSource.Token).ConfigureAwait(false);
                 results.Add(result);
-                if (result.Succeeded)
+                logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
+                    sourceId, result.Facts.Count);
+                editable.Clear();
+                foreach (var (key, value) in requestProperties) editable[key] = value;
+                return properties =>
                 {
-                    logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
-                        sourceId, result.Facts.Count);
-                    editable.Clear();
-                    foreach (var (key, value) in requestProperties) editable[key] = value;
-                    return properties =>
-                    {
-                        Merge(merged, result.Facts);
-                        properties.Merge(result.Facts);
-                    };
-                }
-
-                logger?.LogWarning("Online metadata source {SourceId} reported a lookup failure.", sourceId);
+                    Merge(merged, result.Facts);
+                    properties.Merge(result.Facts);
+                };
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {

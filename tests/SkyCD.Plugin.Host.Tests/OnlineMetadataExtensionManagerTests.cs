@@ -64,9 +64,9 @@ public class OnlineMetadataExtensionManagerTests
         var manager = new OnlineMetadataExtensionManager(
         [
             Provider("b", Succeeds("b", null, "Title", "B")),
-            Provider("a", new StubSource("a", (_, _, _) => Task.FromResult(MetadataGatheringResult.Failure("a", null, "x")),
+            Provider("a", new StubSource("a", (_, _, _) => Task.FromResult(MetadataGatheringResult.Skip("a")),
                 "imdb.com", "wikipedia.org")),
-            Provider("c", new StubSource("c", (_, _, _) => Task.FromResult(MetadataGatheringResult.Failure("c", null, "x")),
+            Provider("c", new StubSource("c", (_, _, _) => Task.FromResult(MetadataGatheringResult.Skip("c")),
                 "imdb.com"))
         ]);
 
@@ -133,7 +133,7 @@ public class OnlineMetadataExtensionManagerTests
         var failed = Provider("failed", new StubSource("failed", (properties, _, _) =>
         {
             properties["ImdbId"] = "tt9999999";
-            return Task.FromResult(MetadataGatheringResult.Failure("failed", null, "failed"));
+            throw new HttpRequestException("Gathering failed after writing a property.");
         })) with
         {
             Priority = 10
@@ -149,6 +149,8 @@ public class OnlineMetadataExtensionManagerTests
 
         var run = await manager.FetchAsync(["last", "failed", "first"], request, LookupTimeout, CancellationToken.None);
 
+        Assert.False(run.Results[1].Succeeded);
+        Assert.Contains("Gathering failed after writing a property.", run.Results[1].Error);
         Assert.True(run.Results[2].Succeeded);
         Assert.Equal("tt0133093", run.CollectedProperties!["ImdbId"]);
         Assert.False(run.CollectedProperties.ContainsKey("Obsolete"));
@@ -221,8 +223,8 @@ public class OnlineMetadataExtensionManagerTests
         var seen = new List<string>();
         var manager = new OnlineMetadataExtensionManager(
         [
-            Provider("a", new StubSource("a", (_, _, _) => { seen.Add("a"); return Task.FromResult(MetadataGatheringResult.Failure("a", null, "x")); })),
-            Provider("b", new StubSource("b", (_, _, _) => { seen.Add("b"); return Task.FromResult(MetadataGatheringResult.Failure("b", null, "x")); }))
+            Provider("a", new StubSource("a", (_, _, _) => { seen.Add("a"); return Task.FromResult(MetadataGatheringResult.Skip("a")); })),
+            Provider("b", new StubSource("b", (_, _, _) => { seen.Add("b"); return Task.FromResult(MetadataGatheringResult.Skip("b")); }))
         ]);
 
         await manager.FetchAsync(["b", "a"], Request(), LookupTimeout, CancellationToken.None);
@@ -239,7 +241,7 @@ public class OnlineMetadataExtensionManagerTests
             Provider("a", new StubSource("a", (_, _, _) =>
             {
                 fetched = true;
-                return Task.FromResult(MetadataGatheringResult.Failure("a", null, "x"));
+                return Task.FromResult(MetadataGatheringResult.Skip("a"));
             }))
         ]);
 
@@ -259,7 +261,7 @@ public class OnlineMetadataExtensionManagerTests
             Provider("a", new StubSource("a", async (_, _, token) =>
             {
                 await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, token);
-                return MetadataGatheringResult.Failure("a", null, "x");
+                return MetadataGatheringResult.Skip("a");
             }))
         ]);
 

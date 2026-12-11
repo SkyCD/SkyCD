@@ -141,11 +141,6 @@ public sealed class MediaExtensionManager
             });
     }
 
-    private static (int Priority, MediaProviderResult Result) FailedResult(MediaProvider provider,
-        MediaDescriptor descriptor, MetadataGatheringResult result) =>
-        (EffectivePriority(provider, descriptor), new MediaProviderResult(provider.PluginId, provider.PluginVersion,
-            provider.Capability.GetType().FullName!, descriptor.Schema, null, true, false, result.Error));
-
     private async Task<(int Priority, MediaProviderResult Result)?> ExecuteAsync(MediaProvider provider,
         MediaDescriptor descriptor, MediaScanItem item, Func<CancellationToken, Task<Stream>> openSource,
         IProgress<MediaProgress>? progress, CancellationToken cancellationToken, MediaExecutionLimits effective,
@@ -387,7 +382,6 @@ public sealed class MediaExtensionManager
                     (KnownPropertyKeys.MimeType, item.ContentType), ("Length", item.Length)).ConfigureAwait(false);
 
                 if (result is null) return null;
-                if (!result.Succeeded) return FailedResult(provider, descriptor, result);
 
                 var properties = ValidateProperties(descriptor.Schema, item.Properties, published, limits);
                 return (EffectivePriority(provider, descriptor),

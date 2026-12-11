@@ -31,9 +31,6 @@ internal static class OnlineMetadataLookup
         if (result is null)
             return OnlineMetadataResult.Success(gatherer.SourceId, null, new Dictionary<string, string>());
 
-        if (!result.Succeeded)
-            return OnlineMetadataResult.Failure(result.SourceId, result.SourceUrl, result.Error);
-
         request.Properties.Clear();
         foreach (var (key, value) in MetadataProperties.ToStrings(properties)) request.Properties[key] = value;
         var facts = MetadataProperties.ToStrings(properties.Where(pair => published.Contains(pair.Key)));

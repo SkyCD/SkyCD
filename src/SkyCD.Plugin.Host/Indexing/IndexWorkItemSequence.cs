@@ -92,7 +92,7 @@ public sealed class IndexWorkItemSequence
                 var result = await MetadataGathererInput.GatherAsync(provider, target,
                     new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase), cancellationToken, input)
                     .ConfigureAwait(false);
-                if (result is { Succeeded: true })
+                if (result is not null)
                     return queue.CreateSet();
             }
             catch

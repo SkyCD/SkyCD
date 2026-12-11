@@ -74,7 +74,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                 var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var result = await MetadataTargetAdapter.GatherAsync(provider.Capability, providerTarget, editable, published, token)
                     .ConfigureAwait(false);
-                if (result is not { Succeeded: true }) return null;
+                if (result is null) return null;
 
                 var capture = result.TargetCapture;
                 if (capture is not null)
