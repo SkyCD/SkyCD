@@ -441,7 +441,7 @@ public sealed class MediaExtractionScheduler
     {
         var artifacts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         var previews = result.Properties?.Where(static pair => pair.Value is byte[] ||
-            pair is { Key: KnownPropertyKeys.TextExcerpt, Value: string }).ToArray() ?? [];
+            pair is { Key: KnownPropertyKeys.Thumbnail, Value: string }).ToArray() ?? [];
         var totalBytes = previews.Sum(static pair => pair.Value is byte[] binary
             ? (long)binary.Length : Encoding.UTF8.GetByteCount((string)pair.Value));
         if (totalBytes > artifactLimit) return null;

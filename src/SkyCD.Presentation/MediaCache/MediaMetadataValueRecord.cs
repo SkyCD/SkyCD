@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Properties;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -28,6 +28,8 @@ public sealed class MediaMetadataValueRecord
         var values = new List<MediaMetadataValueRecord>();
         foreach (var (key, value) in properties ?? (IEnumerable<KeyValuePair<string, object>>)[])
         {
+            if (key == KnownPropertyKeys.Thumbnail) continue;
+
             var record = value switch
             {
                 string text => new MediaMetadataValueRecord { Type = CachedMetadataType.Text, Text = text },

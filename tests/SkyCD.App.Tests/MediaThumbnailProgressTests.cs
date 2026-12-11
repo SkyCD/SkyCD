@@ -95,6 +95,23 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     }
 
     [Fact]
+    public void TextFallbackFromTheThumbnailPropertyIsStoredAsPlainText()
+    {
+        var properties = new Dictionary<string, object> { [KnownPropertyKeys.Thumbnail] = "Plain text preview" };
+        var result = new MediaProviderResult("text", "1.0", "preview", null, properties,
+            Failed: false, TimedOut: false);
+        var record = new MediaCacheRecord();
+
+        var payloads = MediaExtractionScheduler.ReadArtifacts(result, record, 100);
+
+        var artifact = Assert.Single(record.Artifacts);
+        Assert.Equal(KnownPropertyKeys.Thumbnail, artifact.Key);
+        Assert.Equal("text/plain", artifact.ContentType);
+        Assert.Equal("Plain text preview"u8.ToArray(), payloads![KnownPropertyKeys.Thumbnail]);
+        Assert.Empty(MediaMetadataValueRecord.FromProperties(properties));
+    }
+
+    [Fact]
     public async Task PreviewKeepsCoverAndThumbnailAndUsesEachForItsSurface()
     {
         using var store = new InMemoryMediaCacheStore();
