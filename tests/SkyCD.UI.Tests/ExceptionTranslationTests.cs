@@ -10,6 +10,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.Collections;
 using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Plugins;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -28,6 +29,31 @@ public sealed class ExceptionTranslationTests
         Assert.Equal(expected, localizer.DescribeException(exception));
         Assert.Equal("OS diagnostic", exception.Message);
         Assert.Equal("Unknown failure", localizer.DescribeException(new InvalidOperationException("Unknown failure")));
+    }
+
+    [Theory]
+    [InlineData("en", "A file or stream operation failed.")]
+    [InlineData("lt", "Nepavyko atlikti operacijos su failu arba duomenų srautu.")]
+    public void GenericPluginIoFailureUsesCoreWhenTheOwningCatalogHasNoMessage(string culture, string expected)
+    {
+        var localizer = CreateLocalizer(culture);
+        var exception = new IOException("Private stream diagnostic");
+        var failure = PluginFailure.Create(GetType(), "read", exception) with
+        {
+            PluginId = "sample.stream"
+        };
+
+        Assert.Equal(expected, localizer.DescribeException(exception));
+        Assert.Equal(expected, localizer.FindPluginFailureTranslation(failure));
+        Assert.Equal("Private stream diagnostic", exception.Message);
+
+        localizer.Register("plugins.sample.stream", _ => """
+            exceptions:
+              system:
+                io:
+                  io_exception: "The sample plugin failed to open the input stream."
+            """);
+        Assert.Equal("The sample plugin failed to open the input stream.", localizer.FindPluginFailureTranslation(failure));
     }
 
     [Fact]

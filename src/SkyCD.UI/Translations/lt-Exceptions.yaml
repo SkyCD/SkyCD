@@ -38,6 +38,7 @@ exceptions:
       file_not_found_exception: "Nepavyko rasti nurodyto failo."
       file_not_found_exception_with_file_name: "Nepavyko rasti failo „{0}“."
       invalid_data_exception: "Duomenys netinkami arba sugadinti."
+      io_exception: "Nepavyko atlikti operacijos su failu arba duomenų srautu."
       path_too_long_exception: "Failo arba katalogo kelias per ilgas."
     net:
       http:
