@@ -193,7 +193,7 @@ public sealed class PluginFailureReportingTests
 
     private sealed class ThrowingPreviewCapability : FixtureFileGatherer
     {
-        public override MediaDescriptor FileDescriptor => new([".mp4"], [], new MediaMetadataSchema("fake.preview", 1, [KnownPropertyKeys.Thumbnail]));
+        public override MediaDescriptor FileDescriptor => new MediaDescriptor("fake.preview", 1, [KnownPropertyKeys.Thumbnail]) { Extensions = [".mp4"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("preview failure");
@@ -201,10 +201,7 @@ public sealed class PluginFailureReportingTests
 
     private sealed class ThrowingMetadataCapability : FixtureFileGatherer
     {
-        public override MediaDescriptor FileDescriptor => new(
-            [".mp3"],
-            ["audio/mpeg"],
-            new MediaMetadataSchema("fake.metadata", 1, []));
+        public override MediaDescriptor FileDescriptor => new MediaDescriptor("fake.metadata", 1, []) { Extensions = [".mp3"], ContentTypes = ["audio/mpeg"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("metadata failure");
@@ -212,7 +209,7 @@ public sealed class PluginFailureReportingTests
 
     private sealed class UnavailablePreviewCapability : FixtureFileGatherer, IMediaPreviewAvailability
     {
-        public override MediaDescriptor FileDescriptor => new([".mp4"], [], new MediaMetadataSchema("fake.poster", 1, [KnownPropertyKeys.Thumbnail]));
+        public override MediaDescriptor FileDescriptor => new MediaDescriptor("fake.poster", 1, [KnownPropertyKeys.Thumbnail]) { Extensions = [".mp4"] };
 
         public string? PreviewUnavailableReason => "poster decoder unavailable";
 

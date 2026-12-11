@@ -256,7 +256,6 @@ public sealed class AiScanExclusionTests : IDisposable
 
         public string ImplementationName => "Counting";
 
-        public MediaMetadataSchema Schema => new("test.ai-scan.schema", 1, []);
 
         public Task<GeneratedDescription> GenerateAsync(DescriptionContext context, CancellationToken cancellationToken)
         {

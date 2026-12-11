@@ -348,8 +348,8 @@ public sealed class MediaExtractionScheduler
             // A failed result carries no schema, so its identity is completed from the registered provider
             // to keep one stable record per provider across failure and success.
             var provider = ResolveIdentity(result, identities);
-            var schemaId = result.Schema?.Id ?? provider?.SchemaId;
-            var schemaVersion = result.Schema?.Version ?? provider?.SchemaVersion ?? 0;
+            var schemaId = result.Descriptor?.SchemaId ?? provider?.SchemaId;
+            var schemaVersion = result.Descriptor?.SchemaVersion ?? provider?.SchemaVersion ?? 0;
             var identityKey = IdentityKey(
                 result.PluginId, result.PluginVersion, result.Capability, schemaId, schemaVersion,
                 provider?.SettingsRevision);
@@ -390,14 +390,14 @@ public sealed class MediaExtractionScheduler
                 record.State = MediaCacheRecordState.Failed;
                 record.TimedOut = result.TimedOut;
                 record.FailureReason = result.TimedOut ? ReasonTimeout : ReasonFailed;
-                record.SchemaFields = MediaMetadataFieldRecord.FromSchema(provider?.Schema);
+                record.SchemaFields = MediaMetadataFieldRecord.FromKeys(provider?.Descriptor?.PropertyKeys, provider?.Descriptor?.Units);
                 payloads.Add(new MediaCachePayload(record));
                 continue;
             }
 
             record.State = MediaCacheRecordState.Captured;
             record.Metadata = MediaMetadataValueRecord.FromProperties(result.Properties);
-            record.SchemaFields = MediaMetadataFieldRecord.FromSchema(result.Schema);
+            record.SchemaFields = MediaMetadataFieldRecord.FromKeys(result.Descriptor?.PropertyKeys, result.Descriptor?.Units);
 
             var artifacts = ReadArtifacts(result, record, artifactLimit);
             if (artifacts is null)

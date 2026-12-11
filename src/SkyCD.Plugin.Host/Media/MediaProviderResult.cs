@@ -4,7 +4,7 @@ using SkyCD.SDK.Capabilities.Media;
 namespace SkyCD.Plugin.Host.Media;
 
 public sealed record MediaProviderResult(string PluginId, string PluginVersion, string Capability,
-    MediaMetadataSchema? Schema, IReadOnlyDictionary<string, object>? Properties,
+    MediaDescriptor? Descriptor, IReadOnlyDictionary<string, object>? Properties,
     bool Failed, bool TimedOut, string? FailureReason = null);
 
 /// <summary>Per-provider execution budget.</summary>

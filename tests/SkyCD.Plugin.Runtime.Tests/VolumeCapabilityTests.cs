@@ -170,7 +170,7 @@ public sealed class VolumeCapabilityTests
 
 public sealed class FakeVolumeCapability : IMetadataGatherer
 {
-    private static readonly MediaMetadataSchema Schema = new("fake", 1,
+    private static readonly MediaTargetCapture Schema = new("fake", 1,
         ["fakeSerial"]);
 
     public bool Fail { get; init; }
@@ -212,6 +212,6 @@ public sealed class FakeVolumeCapability : IMetadataGatherer
         }
 
         properties["fakeSerial"] = Text;
-        return Task.FromResult(MetadataGatheringResult.Success(SourceId) with { TargetCapture = new MediaTargetCapture(Schema) });
+        return Task.FromResult(MetadataGatheringResult.Success(SourceId) with { TargetCapture = Schema });
     }
 }

@@ -51,7 +51,7 @@ public sealed class MediaExtensionManager
 
     public bool HasStandardPreviewProviders => providers.Any(provider =>
         ResolveDescriptor(provider.Capability) is { IsOptIn: false } descriptor &&
-        descriptor.Schema.PropertyKeys.Any(key => key is KnownPropertyKeys.CoverImage or KnownPropertyKeys.Thumbnail));
+        descriptor.PropertyKeys.Any(key => key is KnownPropertyKeys.CoverImage or KnownPropertyKeys.Thumbnail));
 
     /// <summary>Allows a provider to read a complete file while preserving the other execution limits.</summary>
     public MediaExecutionLimits GetWholeFileReadLimits(long length) =>
@@ -132,7 +132,7 @@ public sealed class MediaExtensionManager
 
                 if (detections is not null)
                 {
-                    detections.Add(MediaMimeType.ReadDetected(result.Result.Schema, result.Result.Properties));
+                    detections.Add(MediaMimeType.ReadDetected(result.Result.Descriptor, result.Result.Properties));
                     if (!result.Result.Failed && result.Result.Properties is not { Count: > 0 }) return;
                 }
 
@@ -160,7 +160,7 @@ public sealed class MediaExtensionManager
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(effective.TimeoutMilliseconds);
-        var schemaId = descriptor.Schema.Id;
+        var schemaId = descriptor.SchemaId;
         if (logger?.IsEnabled(LogLevel.Debug) == true)
         {
             logger.LogDebug("Running media provider {PluginId} schema {SchemaId} for {Selection}.",
@@ -192,9 +192,9 @@ public sealed class MediaExtensionManager
             Observe(operation);
             var timedOut = timeout.IsCancellationRequested;
             if (timedOut) snapshot.Discard();
-            var partial = timedOut ? null : ValidateProperties(descriptor.Schema, snapshot.ReadWrites(),
+            var partial = timedOut ? null : ValidateProperties(descriptor, snapshot.ReadWrites(),
                 effective, allowPartial: true);
-            if (partial is not null) snapshot.RestoreUncaptured(descriptor.Schema.PropertyKeys, partial);
+            if (partial is not null) snapshot.RestoreUncaptured(descriptor.PropertyKeys, partial);
             if (bestEffort)
             {
                 // Detection failures only affect routing when the detector already supplied usable metadata.
@@ -203,7 +203,7 @@ public sealed class MediaExtensionManager
                     provider.PluginId, schemaId, timedOut, exception.GetType().Name);
                 return partial is not { Count: > 0 } ? null
                     : (EffectivePriority(provider, descriptor), new MediaProviderResult(provider.PluginId,
-                        provider.PluginVersion, provider.Capability.GetType().FullName!, descriptor.Schema,
+                        provider.PluginVersion, provider.Capability.GetType().FullName!, descriptor,
                         partial, true, timedOut, FirstLine(exception.Message)));
             }
 
@@ -217,7 +217,7 @@ public sealed class MediaExtensionManager
             // stored one by this result. The dialog still collapses the published failure by
             // fingerprint, so a missing poster does not spam one error line per file.
             return (EffectivePriority(provider, descriptor), new MediaProviderResult(provider.PluginId,
-                provider.PluginVersion, provider.Capability.GetType().FullName!, descriptor.Schema,
+                provider.PluginVersion, provider.Capability.GetType().FullName!, descriptor,
                 partial, true, timedOut, FirstLine(exception.Message)));
         }
     }
@@ -240,10 +240,10 @@ public sealed class MediaExtensionManager
                 provider.PluginId,
                 provider.PluginVersion,
                 provider.Capability.GetType().FullName!,
-                descriptor.Schema.Id,
-                descriptor.Schema.Version,
+                descriptor.SchemaId,
+                descriptor.SchemaVersion,
                 EffectivePriority(provider, descriptor),
-                descriptor.Schema,
+                descriptor,
                 revisions.TryGetValue(provider.PluginId, out var revision) ? revision : string.Empty));
         }
 
@@ -360,7 +360,7 @@ public sealed class MediaExtensionManager
 
     /// <summary>A metadata provider that can replace a generic source type before other collectors run.</summary>
     private static bool IsContentTypeProvider(MediaProvider provider, MediaDescriptor descriptor) =>
-        IsMetadataProvider(provider) && MediaMimeType.DeclaresDetectionField(descriptor.Schema);
+        IsMetadataProvider(provider) && MediaMimeType.DeclaresDetectionField(descriptor);
 
     private static string ProviderKey(MediaProvider provider) =>
         provider.PluginId + '\n' + provider.Capability.GetType().FullName;
@@ -375,7 +375,7 @@ public sealed class MediaExtensionManager
             return await Task.Run<(int Priority, MediaProviderResult Result)?>(async () =>
             {
                 token.ThrowIfCancellationRequested();
-                ValidateSchema(descriptor.Schema);
+                ValidateSchema(descriptor);
                 var localPath = sourcePath is not null && Path.IsPathFullyQualified(sourcePath) ? sourcePath : null;
                 var fileName = item.FileName ?? (localPath is null ? "source" + item.Extension : Path.GetFileName(localPath));
                 var target = localPath is null ? MetadataTarget.Text(fileName) : MetadataTarget.FilePath(localPath);
@@ -391,13 +391,13 @@ public sealed class MediaExtensionManager
 
                 if (result is null) return null;
 
-                var properties = ValidateProperties(descriptor.Schema, snapshot.ReadWrites(), limits);
+                var properties = ValidateProperties(descriptor, snapshot.ReadWrites(), limits);
                 return (EffectivePriority(provider, descriptor),
                     new MediaProviderResult(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!,
-                        descriptor.Schema with
+                        descriptor with
                         {
-                            PropertyKeys = descriptor.Schema.PropertyKeys.ToArray(),
-                            Units = descriptor.Schema.Units?.ToDictionary(unit => unit.Key, unit => unit.Value,
+                            PropertyKeys = descriptor.PropertyKeys.ToArray(),
+                            Units = descriptor.Units?.ToDictionary(unit => unit.Key, unit => unit.Value,
                                 StringComparer.Ordinal)
                         }, properties, false, false));
             });
@@ -437,22 +437,22 @@ public sealed class MediaExtensionManager
         };
     }
 
-    private static void ValidateSchema(MediaMetadataSchema schema)
+    private static void ValidateSchema(MediaDescriptor descriptor)
     {
-        if (string.IsNullOrWhiteSpace(schema.Id) || schema.Version < 1 ||
-            schema.PropertyKeys.Any(string.IsNullOrWhiteSpace) ||
-            schema.PropertyKeys.Distinct(StringComparer.Ordinal).Count() != schema.PropertyKeys.Count ||
-            schema.Units is not null && schema.Units.Any(unit =>
-                !schema.PropertyKeys.Contains(unit.Key, StringComparer.Ordinal) || string.IsNullOrWhiteSpace(unit.Value)))
+        if (string.IsNullOrWhiteSpace(descriptor.SchemaId) || descriptor.SchemaVersion < 1 ||
+            descriptor.PropertyKeys.Any(string.IsNullOrWhiteSpace) ||
+            descriptor.PropertyKeys.Distinct(StringComparer.Ordinal).Count() != descriptor.PropertyKeys.Count ||
+            descriptor.Units is not null && descriptor.Units.Any(unit =>
+                !descriptor.PropertyKeys.Contains(unit.Key, StringComparer.Ordinal) || string.IsNullOrWhiteSpace(unit.Value)))
             throw new MediaLimitExceededException("metadata schema");
     }
 
-    private static IReadOnlyDictionary<string, object> ValidateProperties(MediaMetadataSchema schema,
+    private static IReadOnlyDictionary<string, object> ValidateProperties(MediaDescriptor descriptor,
         IReadOnlyDictionary<string, object> writes, MediaExecutionLimits limits, bool allowPartial = false)
     {
         var properties = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         long bytes = 0;
-        foreach (var key in schema.PropertyKeys)
+        foreach (var key in descriptor.PropertyKeys)
         {
             if (!writes.TryGetValue(key, out var value)) continue;
 

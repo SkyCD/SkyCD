@@ -7,7 +7,7 @@ namespace SkyCD.App.Tests;
 
 internal abstract class FixtureFileGatherer : IMetadataGatherer
 {
-    public string SourceId => FileDescriptor.Schema.Id;
+    public string SourceId => FileDescriptor.SchemaId;
     public string DisplayName => SourceId;
     public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
     public abstract MediaDescriptor FileDescriptor { get; }

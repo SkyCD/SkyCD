@@ -34,7 +34,7 @@ public sealed class MediaCapabilityTests
         var manager = new MediaExtensionManager(enabled.SelectMany(p => p.Capabilities.Select(c =>
             new MediaProvider(p.Id, p.Version.ToString(), c))));
         var results = await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open);
-        var result = Assert.Single(results, r => r.Schema?.Id == "test");
+        var result = Assert.Single(results, r => r.Descriptor?.SchemaId == "test");
         Assert.Equal(plugin.Id, result.PluginId);
         Assert.Equal(plugin.Version.ToString(), result.PluginVersion);
         Assert.Equal(3L, result.Properties!["length"]);
@@ -273,7 +273,7 @@ public sealed class MediaCapabilityTests
         Assert.Equal("accept", result.Properties!["format"]);
     }
 
-    private sealed class HeaderAndTailGatherer() : TestFileGatherer("script", new([".script"], [], new("script", 1, ["value"])))
+    private sealed class HeaderAndTailGatherer() : TestFileGatherer("script", new MediaDescriptor("script", 1, ["value"]) { Extensions = [".script"] })
     {
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken token)
@@ -310,7 +310,7 @@ public sealed class MediaCapabilityTests
     }
 
     private sealed class BlockedMediaCapability(TaskCompletionSource entered, TaskCompletionSource release)
-        : TestFileGatherer("blocked", new([".fake"], [], new("blocked", 1, [])))
+        : TestFileGatherer("blocked", new MediaDescriptor("blocked", 1, []) { Extensions = [".fake"] })
     {
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken token)
@@ -352,7 +352,7 @@ public abstract class TestFileGatherer(string id, MediaDescriptor descriptor) : 
 }
 
 public sealed class FakeMediaCapability()
-    : TestFileGatherer("test", new([".fake"], ["application/fake"], new("test", 1, ["length"], new Dictionary<string, string> { ["length"] = "byte" })))
+    : TestFileGatherer("test", new MediaDescriptor("test", 1, ["length"], new Dictionary<string, string> { ["length"] = "byte" }) { Extensions = [".fake"], ContentTypes = ["application/fake"] })
 {
     public bool Delay { get; init; }
     public bool Fail { get; init; }
@@ -371,7 +371,7 @@ public sealed class FakeMediaCapability()
 }
 
 public sealed class FakeLocalMetadataCapability()
-    : TestFileGatherer("local-test", new(["*"], [], new("local-test", 1, ["evidence"])))
+    : TestFileGatherer("local-test", new MediaDescriptor("local-test", 1, ["evidence"]) { Extensions = ["*"] })
 {
     public bool InvalidValue { get; init; }
     public int Calls { get; private set; }
@@ -393,7 +393,7 @@ public sealed class FakeLocalMetadataCapability()
 }
 
 public sealed class FakePreviewCapability()
-    : TestFileGatherer("preview", new([".fake"], [], new("preview", 1, [KnownPropertyKeys.CoverImage, KnownPropertyKeys.Thumbnail])))
+    : TestFileGatherer("preview", new MediaDescriptor("preview", 1, [KnownPropertyKeys.CoverImage, KnownPropertyKeys.Thumbnail]) { Extensions = [".fake"] })
 {
     public byte[] Bytes { get; } = [1, 2, 3];
 
@@ -407,7 +407,7 @@ public sealed class FakePreviewCapability()
 }
 
 public sealed class FakeLocalPreviewCapability()
-    : TestFileGatherer("local-preview", new([".fake"], [], new("local-preview", 1, [KnownPropertyKeys.Thumbnail])))
+    : TestFileGatherer("local-preview", new MediaDescriptor("local-preview", 1, [KnownPropertyKeys.Thumbnail]) { Extensions = [".fake"] })
 {
     public int Calls { get; private set; }
     public (string Path, string? Extension, object? ContentType, object? Length) Context { get; private set; }
@@ -429,7 +429,7 @@ public sealed class FakeLocalPreviewCapability()
 }
 
 public sealed class ProbeAcceptingMetadataCapability()
-    : TestFileGatherer("probe-accept", new([".probe"], [], new("probe-accept", 1, ["format"])))
+    : TestFileGatherer("probe-accept", new MediaDescriptor("probe-accept", 1, ["format"]) { Extensions = [".probe"] })
 {
     public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)
@@ -443,7 +443,7 @@ public sealed class ProbeAcceptingMetadataCapability()
 }
 
 public sealed class ProbeRejectingMetadataCapability()
-    : TestFileGatherer("probe-reject", new([".probe"], [], new("probe-reject", 1, ["format"])))
+    : TestFileGatherer("probe-reject", new MediaDescriptor("probe-reject", 1, ["format"]) { Extensions = [".probe"] })
 {
     public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)

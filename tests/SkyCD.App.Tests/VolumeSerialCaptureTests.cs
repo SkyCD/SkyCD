@@ -38,7 +38,7 @@ public sealed class VolumeSerialCaptureTests : IDisposable
             d => d.Name == drivePathOrName || d.RootDirectory == drivePathOrName);
     }
 
-    private static readonly MediaMetadataSchema FakeSchema = new("fake", 1, []);
+    private static readonly MediaTargetCapture FakeSchema = new("fake", 1, []);
 
     private sealed class FakeVolumeProvider : IMediaTargetMetadataProvider
     {
@@ -65,7 +65,7 @@ public sealed class VolumeSerialCaptureTests : IDisposable
             return Task.FromResult<IReadOnlyList<MediaTargetProviderCapture>>(Values.Count == 0
                 ? []
                 : [new MediaTargetProviderCapture("fake", "1", "fake",
-                    new MediaTargetCapture(FakeSchema))
+                    FakeSchema)
                 {
                     Properties = new Dictionary<string, object>(Values)
                 }]);

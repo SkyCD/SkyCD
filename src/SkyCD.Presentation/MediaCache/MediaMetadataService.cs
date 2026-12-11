@@ -248,18 +248,18 @@ public sealed class MediaMetadataService
                         continue;
                     }
 
-                    var schema = result.Schema;
+                    var descriptor = result.Descriptor;
                     var record = new MediaCacheRecord
                     {
                         Id = MediaCacheRecord.CreateId(fingerprint, result.PluginId, result.PluginVersion,
-                            result.Capability, schema?.Id, schema?.Version ?? 0),
+                            result.Capability, descriptor?.SchemaId, descriptor?.SchemaVersion ?? 0),
                         EntryId = entry.Id,
                         Fingerprint = fingerprint,
                         PluginId = result.PluginId,
                         PluginVersion = result.PluginVersion,
                         Capability = result.Capability,
-                        SchemaId = schema?.Id,
-                        SchemaVersion = schema?.Version ?? 0,
+                        SchemaId = descriptor?.SchemaId,
+                        SchemaVersion = descriptor?.SchemaVersion ?? 0,
                         Priority = priority,
                         State = MediaCacheRecordState.Captured,
                         TimedOut = result.TimedOut,
@@ -268,7 +268,7 @@ public sealed class MediaMetadataService
                         LastUsedAtUtc = now,
                         SourceLength = item.SizeBytes,
                         Metadata = MediaMetadataValueRecord.FromProperties(result.Properties),
-                        SchemaFields = MediaMetadataFieldRecord.FromSchema(schema)
+                        SchemaFields = MediaMetadataFieldRecord.FromKeys(descriptor?.PropertyKeys, descriptor?.Units)
                     };
                     var artifacts = MediaExtractionScheduler.ReadArtifacts(result, record, store.Policy.MaxArtifactBytesPerRecord);
                     if (artifacts is null)

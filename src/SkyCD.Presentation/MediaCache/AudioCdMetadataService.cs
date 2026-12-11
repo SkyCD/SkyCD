@@ -149,15 +149,15 @@ public sealed class AudioCdMetadataService
         }
 
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(root.RootDocument, catalog);
-        store.Stage(batchId, BuildPayload(root.RootDocument.Id, fingerprint, captured, captured.Capture.Schema,
-            captured.Properties));
+        store.Stage(batchId, BuildPayload(root.RootDocument.Id, fingerprint, captured, captured.Capture.SchemaId,
+            captured.Capture.SchemaVersion, captured.Capture.PropertyKeys, captured.Capture.Units, captured.Properties));
         return 1;
     }
 
     private int StageTracks(AudioCdDiscRoot root, MediaTargetProviderCapture captured,
         IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogDocument> catalog, string batchId)
     {
-        if (captured.Capture.Parts is not { Count: > 0 } parts || captured.Capture.PartSchema is not { } partSchema)
+        if (captured.Capture.Parts is not { Count: > 0 } parts || captured.Capture.PartSchemaId is not { } partSchemaId)
         {
             return 0;
         }
@@ -192,8 +192,8 @@ public sealed class AudioCdMetadataService
             }
 
             var fingerprint = MediaSourceFingerprint.ForCatalogEntry(document, catalog);
-            store.Stage(batchId, BuildPayload(document.Id, fingerprint, captured, partSchema,
-                part.Properties));
+            store.Stage(batchId, BuildPayload(document.Id, fingerprint, captured, partSchemaId,
+                captured.Capture.PartSchemaVersion, captured.Capture.PartPropertyKeys, captured.Capture.PartUnits, part.Properties));
             staged++;
         }
 
@@ -201,27 +201,28 @@ public sealed class AudioCdMetadataService
     }
 
     private MediaCachePayload BuildPayload(string entryId, string fingerprint, MediaTargetProviderCapture captured,
-        MediaMetadataSchema schema, IReadOnlyDictionary<string, object> properties)
+        string schemaId, int schemaVersion, IReadOnlyList<string> propertyKeys, IReadOnlyDictionary<string, string>? units,
+        IReadOnlyDictionary<string, object> properties)
     {
         var now = timeProvider.GetUtcNow();
         var record = new MediaCacheRecord
         {
             Id = MediaCacheRecord.CreateId(fingerprint, captured.PluginId, captured.PluginVersion,
-                captured.Capability, schema.Id, schema.Version),
+                captured.Capability, schemaId, schemaVersion),
             EntryId = entryId,
             Fingerprint = fingerprint,
             PluginId = captured.PluginId,
             PluginVersion = captured.PluginVersion,
             Capability = captured.Capability,
-            SchemaId = schema.Id,
-            SchemaVersion = schema.Version,
+            SchemaId = schemaId,
+            SchemaVersion = schemaVersion,
             Priority = 0,
             State = MediaCacheRecordState.Captured,
             CapturedAtUtc = now,
             LastUsedAtUtc = now,
             SourceLength = 0,
             Metadata = MediaMetadataValueRecord.FromProperties(properties),
-            SchemaFields = MediaMetadataFieldRecord.FromSchema(schema)
+            SchemaFields = MediaMetadataFieldRecord.FromKeys(propertyKeys, units)
         };
 
         Dictionary<string, byte[]>? artifacts = null;

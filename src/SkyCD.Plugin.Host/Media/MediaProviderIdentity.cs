@@ -15,5 +15,5 @@ public sealed record MediaProviderIdentity(
     string SchemaId,
     int SchemaVersion,
     int Priority,
-    MediaMetadataSchema Schema,
+    MediaDescriptor Descriptor,
     string SettingsRevision = "");

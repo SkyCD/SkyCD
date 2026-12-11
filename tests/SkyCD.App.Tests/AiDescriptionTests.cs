@@ -204,7 +204,6 @@ public sealed class AiDescriptionTests : IDisposable
 
         public string ImplementationName => "Fake";
 
-        public MediaMetadataSchema Schema => new("test.description.schema", 1, []);
 
         public Task<GeneratedDescription> GenerateAsync(DescriptionContext context, CancellationToken cancellationToken)
         {

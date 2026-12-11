@@ -15,7 +15,7 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public sealed class UnifiedMetadataGathererTests
 {
-    private static readonly MediaMetadataSchema Schema = new("test.unified-metadata", 1,
+    private static readonly MediaDescriptor Schema = new("test.unified-metadata", 1,
         ["Title"]);
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class UnifiedMetadataGathererTests
         public string SourceId => "index-file";
         public string DisplayName => "Index and file";
         public MetadataGatheringScope Scopes => MetadataGatheringScope.Index | MetadataGatheringScope.File;
-        public MediaDescriptor FileDescriptor => new([".test"], [], Schema);
+        public MediaDescriptor FileDescriptor => Schema with { Extensions = [".test"] };
         public bool Disposed { get; private set; }
 
         public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
@@ -237,7 +237,7 @@ public sealed class UnifiedMetadataGathererTests
         public string DisplayName => "Test gatherer";
         public MetadataGatheringScope Scopes =>
             MetadataGatheringScope.File | MetadataGatheringScope.Lookup | MetadataGatheringScope.Target;
-        public MediaDescriptor FileDescriptor => new([".test"], [], Schema, Priority: 10);
+        public MediaDescriptor FileDescriptor => Schema with { Extensions = [".test"], Priority = 10 };
         public MediaTargetDescriptor TargetDescriptor => new();
         public List<string> Operations { get; } = [];
 
@@ -264,7 +264,7 @@ public sealed class UnifiedMetadataGathererTests
                 properties["Title"] = "root: " + target.Value;
                 return Task.FromResult(MetadataGatheringResult.Success(SourceId) with
                 {
-                    TargetCapture = new MediaTargetCapture(Schema)
+                    TargetCapture = new MediaTargetCapture(Schema.SchemaId, Schema.SchemaVersion, Schema.PropertyKeys, Schema.Units)
                 });
             }
 
@@ -279,7 +279,7 @@ public sealed class UnifiedMetadataGathererTests
         public string SourceId => "earlier";
         public string DisplayName => "Earlier file provider";
         public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
-        public MediaDescriptor FileDescriptor => new([".test"], [], Schema with { Id = "test.earlier" }, Priority: 90);
+        public MediaDescriptor FileDescriptor => Schema with { SchemaId = "test.earlier", Extensions = [".test"], Priority = 90 };
 
         public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
             input.FileExtension == "test";
