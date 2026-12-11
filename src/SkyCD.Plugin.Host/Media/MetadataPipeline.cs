@@ -17,12 +17,6 @@ internal sealed class MetadataPipeline(MetadataWorkQueue queue, IDictionary<stri
 
     internal void Commit() => properties.Commit();
 
-    internal void SetProperty(string key, object? value)
-    {
-        if (value is null) properties.Remove(key);
-        else properties[key] = value;
-    }
-
     internal static PropertiesCollection CreateCollection(IEnumerable<KeyValuePair<string, object>>? initial)
     {
         var properties = new PropertiesCollection();

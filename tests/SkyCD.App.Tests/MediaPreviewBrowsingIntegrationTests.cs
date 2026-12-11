@@ -799,7 +799,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
 
     private sealed class FakeAudioMetadataCapability : FixtureFileGatherer
     {
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.audio", 1)
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.audio", 1)
         {
             Extensions = [".mp3"],
             ContentTypes = ["audio/mpeg"]
@@ -812,7 +812,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
 
     private sealed class FakePreviewCapability : FixtureFileGatherer
     {
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.preview", 1) { Extensions = [".mp3"] };
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.preview", 1) { Extensions = [".mp3"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>

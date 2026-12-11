@@ -61,11 +61,6 @@ public sealed class MediaExtensionManager
     /// it is available; providers that read OS-assigned metadata or sibling artwork need it and are skipped
     /// without it.
     /// </summary>
-    /// <remarks>
-    /// Providers that publish <see cref="KnownPropertyKeys.MimeType"/> run first when the source has no
-    /// specific MIME type. A single accepted detection replaces the type every later provider receives, and
-    /// providers that only match the refined type are added to the pass.
-    /// </remarks>
     public async Task<IReadOnlyList<MediaProviderResult>> ProcessAsync(MediaScanItem item,
         Func<CancellationToken, Task<Stream>> openSource, IProgress<MediaProgress>? progress = null,
         CancellationToken cancellationToken = default, MediaExecutionLimits? limits = null,
@@ -77,60 +72,20 @@ public sealed class MediaExtensionManager
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(effective.TimeoutMilliseconds);
         ApplySettings();
 
-        var resolved = ResolveProviders(item, selection, cancellationToken).ToArray();
-        var detectors = resolved.Where(candidate => IsContentTypeProvider(candidate.Provider))
-            .ToArray();
-        var collectors = resolved.Where(candidate => !IsContentTypeProvider(candidate.Provider))
-            .ToList();
         var results = new List<(int Priority, MediaProviderResult Result)>();
         var pipeline = new MetadataPipeline(MetadataQueue, item.Properties);
-
-        if (detectors.Length > 0)
-        {
-            var detections = new List<string?>(detectors.Length);
-            await pipeline.RunAsync(detectors.Select(candidate =>
-                CreateStage(candidate.Provider, candidate.Descriptor, bestEffort: true, detections)), cancellationToken);
-
-            var refined = MediaMimeType.SelectRefined(item.ContentType, detections);
-            if (detections.Count > 0) pipeline.SetProperty(KnownPropertyKeys.MimeType, refined ?? item.ContentType);
-
-            if (refined is not null)
-            {
-                var refinedItem = item with { ContentType = refined };
-                var selected = resolved.Select(candidate => ProviderKey(candidate.Provider))
-                    .ToHashSet(StringComparer.Ordinal);
-                var extra = ResolveProviders(refinedItem, selection, cancellationToken)
-                    .Where(candidate => !IsContentTypeProvider(candidate.Provider) &&
-                                        selected.Add(ProviderKey(candidate.Provider)));
-                collectors = collectors.Concat(extra)
-                    .OrderByDescending(candidate => IsMetadataProvider(candidate.Provider)
-                        ? EffectivePriority(candidate.Provider, candidate.Descriptor)
-                        : 0)
-                    .ThenBy(static candidate => candidate.Provider.PluginId, StringComparer.Ordinal)
-                    .ThenBy(static candidate => candidate.Provider.Capability.GetType().FullName, StringComparer.Ordinal)
-                    .ToList();
-                item = refinedItem;
-            }
-        }
-
-        await pipeline.RunAsync(collectors.Select(candidate =>
-            CreateStage(candidate.Provider, candidate.Descriptor, bestEffort: false)), cancellationToken);
+        var candidates = SelectProviders(selection, cancellationToken);
+        await pipeline.RunAsync(candidates.Select(candidate =>
+            CreateStage(candidate.Provider, candidate.Descriptor)), cancellationToken);
         pipeline.Commit();
-        return results.OrderByDescending(r => r.Priority).Select(r => r.Result).ToArray();
+        return results.Select(result => result.Result).ToArray();
 
-        MetadataStage CreateStage(MediaProvider provider, FileMetadataOutput descriptor,
-            bool bestEffort, List<string?>? detections = null) =>
-            new(IsMetadataProvider(provider) ? EffectivePriority(provider, descriptor) : 0, async (editable, token) =>
+        MetadataStage CreateStage(MediaProvider provider, FileMetadataOutput descriptor) =>
+            new(EffectivePriority(provider, descriptor), async (editable, token) =>
             {
                 var executed = await ExecuteAsync(provider, descriptor, item, editable,
-                    openSource, progress, token, effective, selection, sourcePath, bestEffort);
+                    openSource, progress, token, effective, selection, sourcePath);
                 if (executed is not { } result) return;
-
-                if (detections is not null)
-                {
-                    detections.Add(MediaMimeType.ReadDetected(result.Result.Properties));
-                    if (!result.Result.Failed && result.Result.Properties is not { Count: > 0 }) return;
-                }
 
                 results.Add(result);
             });
@@ -140,20 +95,8 @@ public sealed class MediaExtensionManager
         FileMetadataOutput descriptor, MediaScanItem item, PropertiesCollectionSnapshot snapshot,
         Func<CancellationToken, Task<Stream>> openSource,
         IProgress<MediaProgress>? progress, CancellationToken cancellationToken, MediaExecutionLimits effective,
-        MediaProviderSelection selection, string? sourcePath, bool bestEffort)
+        MediaProviderSelection selection, string? sourcePath)
     {
-        if (provider.Capability is IMediaPreviewAvailability { PreviewUnavailableReason: { } reason })
-        {
-            // The decoder is known to be missing before any work starts: one clearly named
-            // warning per plugin (collapsed by fingerprint in the dialog) and no per-file
-            // error spam, while the entry outcome stays stored (issue #1202).
-            var itemName = sourcePath is null ? null : Path.GetFileName(sourcePath);
-            PluginFailure.Publish(provider.Capability.GetType(), "media",
-                new PreviewDecoderUnavailableException(reason), provider.PluginId, reason, itemName,
-                isWarning: true);
-            return null;
-        }
-
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(effective.TimeoutMilliseconds);
         var schemaId = descriptor.SchemaId;
@@ -191,18 +134,6 @@ public sealed class MediaExtensionManager
             var partial = timedOut ? null : ValidateProperties(snapshot.ReadWrites(),
                 effective, allowPartial: true);
             if (partial is not null) snapshot.RestoreUncaptured(partial);
-            if (bestEffort)
-            {
-                // Detection failures only affect routing when the detector already supplied usable metadata.
-                logger?.LogDebug(
-                    "Media MIME detector {PluginId} schema {SchemaId} gave no result (timeout: {TimedOut}, exception: {ExceptionType}).",
-                    provider.PluginId, schemaId, timedOut, exception.GetType().Name);
-                return partial is not { Count: > 0 } ? null
-                    : (EffectivePriority(provider, descriptor), new MediaProviderResult(provider.PluginId,
-                        provider.PluginVersion, provider.Capability.GetType().FullName!, descriptor,
-                        partial, true, timedOut, FirstLine(exception.Message)));
-            }
-
             logger?.LogWarning("Media provider {PluginId} schema {SchemaId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
                 provider.PluginId, schemaId, timedOut, exception.GetType().Name);
             var itemName = sourcePath is null ? null : Path.GetFileName(sourcePath);
@@ -224,14 +155,15 @@ public sealed class MediaExtensionManager
     /// without executing any plugin.
     /// </summary>
     public IReadOnlyList<MediaProviderIdentity> ResolveProviders(MediaScanItem item,
-        MediaProviderSelection selection = MediaProviderSelection.All)
+        MediaProviderSelection selection = MediaProviderSelection.All, string? sourcePath = null)
     {
         ArgumentNullException.ThrowIfNull(item);
 
         var revisions = SettingsRevisions(ApplySettings());
         var identities = new List<MediaProviderIdentity>();
-        foreach (var (provider, descriptor) in ResolveProviders(item, selection, CancellationToken.None))
+        foreach (var (provider, descriptor) in SelectProviders(selection, CancellationToken.None))
         {
+            if (!Accepts(provider, item, sourcePath)) continue;
             identities.Add(new MediaProviderIdentity(
                 provider.PluginId,
                 provider.PluginVersion,
@@ -312,8 +244,8 @@ public sealed class MediaExtensionManager
         return revisions;
     }
 
-    private IEnumerable<(MediaProvider Provider, FileMetadataOutput Descriptor)> ResolveProviders(
-        MediaScanItem item, MediaProviderSelection selection, CancellationToken cancellationToken)
+    private IEnumerable<(MediaProvider Provider, FileMetadataOutput Descriptor)> SelectProviders(
+        MediaProviderSelection selection, CancellationToken cancellationToken)
     {
         var candidates = new List<(MediaProvider Provider, FileMetadataOutput Descriptor)>();
         foreach (var provider in providers)
@@ -322,7 +254,7 @@ public sealed class MediaExtensionManager
             try
             {
                 if (ReadFileOutput(provider.Capability) is { } descriptor &&
-                    IsSelected(provider, descriptor, item, selection))
+                    IsSelected(descriptor, selection))
                 {
                     candidates.Add((provider, descriptor));
                 }
@@ -350,27 +282,47 @@ public sealed class MediaExtensionManager
 
     private static FileMetadataOutput? ReadFileOutput(IPluginCapability capability)
     {
-        if (capability is not IMetadataGatherer gatherer || !gatherer.Scopes.HasFlag(MetadataGatheringScope.File))
+        if (capability is not IMetadataGatherer gatherer)
             return null;
 
         return new FileMetadataOutput(gatherer.SourceId)
         {
-            Extensions = gatherer.SupportedExtensions,
-            ContentTypes = gatherer.SupportedContentTypes,
             Priority = gatherer.GatheringPriority,
             IsOptIn = gatherer.IsOptIn
         };
     }
 
     private static bool IsMetadataProvider(MediaProvider provider) =>
-        provider.Capability is IMetadataGatherer gatherer && gatherer.Scopes.HasFlag(MetadataGatheringScope.File);
+        provider.Capability is IMetadataGatherer;
 
-    /// <summary>A metadata provider that can replace a generic source type before other collectors run.</summary>
-    private static bool IsContentTypeProvider(MediaProvider provider) =>
-        provider.Capability is IMetadataGatherer gatherer && gatherer.Scopes.HasFlag(MetadataGatheringScope.MimeDetection);
+    private static bool Accepts(MediaProvider provider, MediaScanItem item, string? sourcePath)
+    {
+        var (target, fileName) = CreateFileTarget(item, sourcePath);
+        using var snapshot = new PropertiesCollectionSnapshot(item.Properties);
+        using var input = new MetadataGatheringInput
+        {
+            FileName = fileName,
+            GroupKey = item.GroupKey,
+            Target = target,
+            Properties = PrepareFileProperties(snapshot, item, CancellationToken.None)
+        };
+        try
+        {
+            return ((IMetadataGatherer)provider.Capability).IsSupported(input);
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(provider.Capability.GetType(), "media-selection", exception);
+            return false;
+        }
+    }
 
-    private static string ProviderKey(MediaProvider provider) =>
-        provider.PluginId + '\n' + provider.Capability.GetType().FullName;
+    private static (MetadataTarget Target, string FileName) CreateFileTarget(MediaScanItem item, string? sourcePath)
+    {
+        var path = sourcePath is not null && Path.IsPathFullyQualified(sourcePath) ? sourcePath : null;
+        var fileName = item.FileName ?? (path is null ? "source" + item.Extension : Path.GetFileName(path));
+        return (path is null ? MetadataTarget.Text(fileName) : MetadataTarget.FilePath(path), fileName);
+    }
 
     private async Task<(int Priority, MediaProviderResult Result)?> RunAsync(MediaProvider provider, FileMetadataOutput descriptor,
         MediaScanItem item, PropertiesCollectionSnapshot snapshot, Func<CancellationToken, Task<Stream>> openSource,
@@ -382,20 +334,27 @@ public sealed class MediaExtensionManager
             return await Task.Run<(int Priority, MediaProviderResult Result)?>(async () =>
             {
                 token.ThrowIfCancellationRequested();
-                var localPath = sourcePath is not null && Path.IsPathFullyQualified(sourcePath) ? sourcePath : null;
-                var fileName = item.FileName ?? (localPath is null ? "source" + item.Extension : Path.GetFileName(localPath));
-                var target = localPath is null ? MetadataTarget.Text(fileName) : MetadataTarget.FilePath(localPath);
+                var (target, fileName) = CreateFileTarget(item, sourcePath);
                 using var input = new FileMetadataGatheringInput(openSource, limits.SourceBytes, token)
                 {
                     FileName = fileName,
                     GroupKey = item.GroupKey,
-                    Progress = progress
+                    Progress = progress,
+                    Target = target,
+                    Properties = PrepareFileProperties(snapshot, item, token)
                 };
                 var gatherer = (IMetadataGatherer)provider.Capability;
-                var result = await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, token, input,
-                    (KnownPropertyKeys.MimeType, item.ContentType), ("Length", item.Length)).ConfigureAwait(false);
+                if (!gatherer.IsSupported(input)) return null;
 
-                if (result is null) return null;
+                if (gatherer is IMediaPreviewAvailability { PreviewUnavailableReason: { } reason })
+                {
+                    PluginFailure.Publish(gatherer.GetType(), "media", new PreviewDecoderUnavailableException(reason),
+                        provider.PluginId, reason, fileName, isWarning: true);
+                    return null;
+                }
+
+                var result = await gatherer.GatherAsync(target, snapshot.GathererProperties, input, token).ConfigureAwait(false);
+                if (result.Skipped) return null;
 
                 var properties = ValidateProperties(snapshot.ReadWrites(), limits);
                 snapshot.RestoreUncaptured(properties);
@@ -410,34 +369,16 @@ public sealed class MediaExtensionManager
         }
     }
 
-    private static bool Matches(FileMetadataOutput descriptor, MediaScanItem item) =>
-        descriptor.Extensions.Contains("*", StringComparer.Ordinal) ||
-        descriptor.ContentTypes.Contains("*", StringComparer.Ordinal) ||
-        descriptor.Extensions.Contains(item.Extension, StringComparer.OrdinalIgnoreCase) ||
-        (item.ContentType is not null && descriptor.ContentTypes.Contains(item.ContentType, StringComparer.OrdinalIgnoreCase));
+    private static IReadOnlyDictionary<string, object> PrepareFileProperties(
+        PropertiesCollectionSnapshot snapshot, MediaScanItem item, CancellationToken token) =>
+        MetadataGathererInput.Prepare(snapshot, token, (KnownPropertyKeys.MimeType, item.ContentType), ("Length", item.Length));
 
-    private static bool IsSelected(MediaProvider provider, FileMetadataOutput descriptor, MediaScanItem item,
-        MediaProviderSelection selection)
+    private static bool IsSelected(FileMetadataOutput descriptor, MediaProviderSelection selection) => selection switch
     {
-        if (!Matches(descriptor, item))
-        {
-            return false;
-        }
-
-        // A known, specific type is never second-guessed by signature detection; that also keeps the
-        // detector's identity out of the cache for files that cannot be refined.
-        if (IsContentTypeProvider(provider) && !MediaMimeType.IsGeneric(item.ContentType))
-        {
-            return false;
-        }
-
-        return selection switch
-        {
-            MediaProviderSelection.Standard or MediaProviderSelection.StandardMetadata => !descriptor.IsOptIn,
-            MediaProviderSelection.OptInOnly or MediaProviderSelection.OptInMetadata => descriptor.IsOptIn,
-            _ => true
-        };
-    }
+        MediaProviderSelection.Standard or MediaProviderSelection.StandardMetadata => !descriptor.IsOptIn,
+        MediaProviderSelection.OptInOnly or MediaProviderSelection.OptInMetadata => descriptor.IsOptIn,
+        _ => true
+    };
 
     private static IReadOnlyDictionary<string, object> ValidateProperties(
         IReadOnlyDictionary<string, object> writes, MediaExecutionLimits limits, bool allowPartial = false)

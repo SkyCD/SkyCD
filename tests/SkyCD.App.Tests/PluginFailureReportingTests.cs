@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -193,7 +194,7 @@ public sealed class PluginFailureReportingTests
 
     private sealed class ThrowingPreviewCapability : FixtureFileGatherer
     {
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.preview", 1) { Extensions = [".mp4"] };
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.preview", 1) { Extensions = [".mp4"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("preview failure");
@@ -201,7 +202,7 @@ public sealed class PluginFailureReportingTests
 
     private sealed class ThrowingMetadataCapability : FixtureFileGatherer
     {
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.metadata", 1) { Extensions = [".mp3"], ContentTypes = ["audio/mpeg"] };
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.metadata", 1) { Extensions = [".mp3"], ContentTypes = ["audio/mpeg"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("metadata failure");
@@ -209,7 +210,7 @@ public sealed class PluginFailureReportingTests
 
     private sealed class UnavailablePreviewCapability : FixtureFileGatherer, IMediaPreviewAvailability
     {
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.poster", 1) { Extensions = [".mp4"] };
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.poster", 1) { Extensions = [".mp4"] };
 
         public string? PreviewUnavailableReason => "poster decoder unavailable";
 

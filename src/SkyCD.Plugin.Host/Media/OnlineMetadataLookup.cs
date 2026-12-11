@@ -9,7 +9,7 @@ namespace SkyCD.Plugin.Host.Media;
 
 internal static class OnlineMetadataLookup
 {
-    internal static async Task<OnlineMetadataResult> FetchAsync(IMetadataGatherer gatherer, OnlineMetadataRequest request,
+    internal static async Task<OnlineMetadataResult?> FetchAsync(IMetadataGatherer gatherer, OnlineMetadataRequest request,
         PropertiesCollectionSnapshot snapshot, CancellationToken cancellationToken)
     {
         var target = request.Url is { Length: > 0 } url ? MetadataTarget.Url(url)
@@ -17,16 +17,21 @@ internal static class OnlineMetadataLookup
             : request.FilePath is { Length: > 0 } path ? MetadataTarget.FilePath(path)
             : MetadataTarget.Text(string.Empty);
         var file = request.File;
-        using var input = file is null ? new MetadataGatheringInput() : new MetadataGatheringInput(file.Source)
-        {
-            FileName = request.FilePath is { Length: > 0 } filePath ? System.IO.Path.GetFileName(filePath) : null
-        };
-        var result = await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, cancellationToken, input,
+        var properties = MetadataGathererInput.Prepare(snapshot, cancellationToken,
             ("Language", request.Language), ("Query", target.Kind == MetadataTargetKind.Url ? request.Query : null),
-            (KnownPropertyKeys.MimeType, file?.ContentType), ("Length", file?.Source.CanSeek == true ? file.Source.Length : null))
+            (KnownPropertyKeys.MimeType, file?.ContentType), ("Length", file?.Source.CanSeek == true ? file.Source.Length : null));
+        using var input = file is null
+            ? new MetadataGatheringInput { Target = target, Properties = properties, OnlineLookup = request }
+            : new MetadataGatheringInput(file.Source)
+            {
+                Target = target,
+                Properties = properties,
+                OnlineLookup = request,
+                FileName = request.FilePath is { Length: > 0 } pathToFile ? System.IO.Path.GetFileName(pathToFile) : null
+            };
+        var result = await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, cancellationToken, input)
             .ConfigureAwait(false);
-        if (result is null)
-            return OnlineMetadataResult.Success(gatherer.SourceId, null, new Dictionary<string, string>());
+        if (result is null) return null;
 
         var facts = ReadPublished(snapshot);
         return OnlineMetadataResult.Success(result.SourceId, result.SourceUrl, facts);

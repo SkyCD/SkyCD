@@ -233,7 +233,6 @@ public sealed class PluginServiceRegistrator
         // owning site parsing; only enabled plugins reach this list, which is what makes each source disable-able.
         registrator.RegisterDelegate<OnlineMetadataExtensionManager>(resolver => new OnlineMetadataExtensionManager(
                 plugins.SelectMany(plugin => plugin.Capabilities.OfType<IMetadataGatherer>()
-                    .Where(static gatherer => gatherer.Scopes.HasFlag(MetadataGatheringScope.Lookup))
                     .Select(gatherer => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), gatherer))),
                 resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault), ProcessMetadataQueue),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
@@ -251,12 +250,8 @@ public sealed class PluginServiceRegistrator
         // Capture-time settings are read from the configuration store so a persisted change applies to the
         // next scan without restarting the host. Every medium (volume, optical disc) runs through one seam.
         registrator.RegisterDelegate<MediaTargetExtensionManager>(resolver => new MediaTargetExtensionManager(
-                plugins.SelectMany(plugin => plugin.Capabilities.Select(capability => capability switch
-                {
-                    IMetadataGatherer gatherer when gatherer.Scopes.HasFlag(MetadataGatheringScope.Target) =>
-                        new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), gatherer),
-                    _ => null
-                }).OfType<MediaTargetProvider>()),
+                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IMetadataGatherer>()
+                    .Select(gatherer => new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), gatherer))),
                 resolver.Resolve<PluginConfigurationStore>().GetSettings, ProcessMetadataQueue),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IMediaTargetMetadataProvider>(

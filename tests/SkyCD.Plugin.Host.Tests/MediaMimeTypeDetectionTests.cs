@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -14,7 +15,7 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public sealed class MediaMimeTypeDetectionTests
 {
-    private static MediaScanItem GenericItem => new(".bin", "application/octet-stream", 0);
+    private static MediaScanItem GenericItem => new("", "application/octet-stream", 0);
 
     [Fact]
     public async Task DetectorRefinesTheTypeEveryLaterCollectorReceives()
@@ -55,17 +56,17 @@ public sealed class MediaMimeTypeDetectionTests
     }
 
     [Fact]
-    public async Task DetectorsThatDisagreeKeepTheOriginalType()
+    public async Task LaterDetectorSkipsWhenEarlierDetectorHasSetASpecificType()
     {
         var seen = new List<string?>();
         var manager = new MediaExtensionManager([
             new MediaProvider("first", "1", new Detector("image/png", [])),
-            new MediaProvider("second", "1", new Detector("image/jpeg", [])),
+            new MediaProvider("second", "1", new Detector("image/jpeg", [], priority: 900)),
             new MediaProvider("collector", "1", new Collector(seen))]);
 
         await ProcessAsync(manager, GenericItem);
 
-        Assert.Equal(["application/octet-stream"], seen);
+        Assert.Equal(["image/png"], seen);
     }
 
     [Fact]
@@ -79,9 +80,8 @@ public sealed class MediaMimeTypeDetectionTests
         var results = await ProcessAsync(manager, GenericItem);
 
         Assert.Equal(["application/octet-stream"], seen);
-        var result = Assert.Single(results);
-        Assert.Equal("collector", result.PluginId);
-        Assert.False(result.Failed);
+        Assert.Contains(results, result => result.PluginId == "broken" && result.Failed);
+        Assert.Contains(results, result => result.PluginId == "collector" && !result.Failed);
     }
 
     [Fact]
@@ -159,29 +159,29 @@ public sealed class MediaMimeTypeDetectionTests
         MediaScanItem item) =>
         manager.ProcessAsync(item, _ => Task.FromResult<Stream>(new MemoryStream()));
 
-    private static FileMetadataOutput DetectorSchema() =>
+    private static TestFileGathererOptions DetectorSchema() =>
         new("test.mime", 1);
 
-    private abstract class Gatherer(string id, FileMetadataOutput descriptor) : IMetadataGatherer
+    private abstract class Gatherer(string id, TestFileGathererOptions descriptor) : IMetadataGatherer
     {
         public string SourceId => id;
         public string DisplayName => id;
-        public MetadataGatheringScope Scopes => MetadataGatheringScope.File |
-            (descriptor.SchemaId == "test.mime" ? MetadataGatheringScope.MimeDetection : 0);
         public IReadOnlyList<string> SupportedExtensions => descriptor.Extensions;
         public IReadOnlyList<string> SupportedContentTypes => descriptor.ContentTypes;
         public int GatheringPriority => descriptor.Priority;
         public bool IsOptIn => descriptor.IsOptIn;
 
-        public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
-            input.FileName is not null;
+        public bool IsSupported(MetadataGatheringInput input) =>
+            descriptor.SchemaId == "test.mime"
+                ? input.FileName is not null && MediaMimeType.IsGeneric(input.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType) as string)
+                : input.MatchesFile(SupportedExtensions, SupportedContentTypes);
 
         public abstract Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken);
     }
 
-    private sealed class Detector(string mimeType, List<string> calls)
-        : Gatherer("detector", DetectorSchema() with { Extensions = ["*"], ContentTypes = ["*"], Priority = 1000 })
+    private sealed class Detector(string mimeType, List<string> calls, int priority = 1000)
+        : Gatherer("detector", DetectorSchema() with { Priority = priority })
     {
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
@@ -193,7 +193,7 @@ public sealed class MediaMimeTypeDetectionTests
     }
 
     private sealed class ThrowingDetector(string? mimeType = null)
-        : Gatherer("broken", DetectorSchema() with { Extensions = ["*"], ContentTypes = ["*"], Priority = 1000 })
+        : Gatherer("broken", DetectorSchema() with { Priority = 1000 })
     {
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
@@ -204,7 +204,7 @@ public sealed class MediaMimeTypeDetectionTests
     }
 
     private sealed class SlowDetector(TaskCompletionSource started)
-        : Gatherer("slow", DetectorSchema() with { Extensions = ["*"], ContentTypes = ["*"], Priority = 1000 })
+        : Gatherer("slow", DetectorSchema() with { Priority = 1000 })
     {
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, CancellationToken cancellationToken)
@@ -218,7 +218,7 @@ public sealed class MediaMimeTypeDetectionTests
 
     private sealed class Collector(List<string?> seen, string[]? contentTypes = null, string[]? extensions = null,
         Action? onGathering = null)
-        : Gatherer("collector", new FileMetadataOutput("test.collector", 1)
+        : Gatherer("collector", new TestFileGathererOptions("test.collector", 1)
         { Extensions = extensions ?? ["*"], ContentTypes = contentTypes ?? ["*"], Priority = 10 })
     {
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,

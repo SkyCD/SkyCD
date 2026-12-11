@@ -70,9 +70,6 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
                     case IFileWriter writer:
                         AddDescriptor(types, writer.SupportedFormat.MimeTypes, writer.SupportedFormat.Extensions);
                         break;
-                    case IMetadataGatherer gatherer when gatherer.Scopes.HasFlag(MetadataGatheringScope.File):
-                        AddDescriptor(types, gatherer.SupportedContentTypes, gatherer.SupportedExtensions);
-                        break;
                 }
             }
             catch (Exception exception)

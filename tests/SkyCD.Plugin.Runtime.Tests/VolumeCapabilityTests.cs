@@ -37,7 +37,6 @@ public sealed class VolumeCapabilityTests
         enabled.Import([plugin], [descriptor]);
         var manager = new MediaTargetExtensionManager(enabled.SelectMany(p => p.Capabilities
             .OfType<IMetadataGatherer>()
-            .Where(capability => capability.Scopes.HasFlag(MetadataGatheringScope.Target))
             .Select(capability => new MediaTargetProvider(p.Id, p.Version.ToString(), capability))));
         var capture = Assert.Single(Capture(manager));
         Assert.Equal("fake-serial", capture.Properties["fakeSerial"]);
@@ -195,9 +194,8 @@ public sealed class FakeVolumeCapability : IMetadataGatherer
 
     public string SourceId => "test-volume";
     public string DisplayName => "Test volume";
-    public MetadataGatheringScope Scopes => MetadataGatheringScope.Target;
 
-    public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
+    public bool IsSupported(MetadataGatheringInput input) =>
         input.MediaRoot?.Kind == MediaTargetKind.Volume;
 
     public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,

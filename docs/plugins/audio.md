@@ -256,8 +256,8 @@ capture time by the host, so a change takes effect on the next scan without relo
 The plugin never writes the catalog. Records are staged into the media cache batch the scanning view model
 already manages, and published atomically with the file records:
 
-- `IMetadataGatherer` declares media-root and track properties. The host supplies a `MediaTarget` through the
-  gathering input, and the result carries numbered track values in `TargetParts`.
+- The audio CD gatherer checks the medium in `IsSupported(MetadataGatheringInput)`. It writes disc properties
+  and returns numbered track values in `TargetParts`.
 - `MediaTargetExtensionManager` (`src/SkyCD.Plugin.Host/Media/`) — generic host manager: priority order,
   per-plugin settings resolution, failure isolation through `PluginFailure.Publish`, cancellation passthrough,
   registered as `IMediaTargetMetadataProvider`;
@@ -266,9 +266,6 @@ already manages, and published atomically with the file records:
 - `SystemMediaDriveProvider` / `MediaCatalogScanner` — on Unix an audio CD exists only as a device node;
   sysfs and IOKit probes offer it for scanning, and the scanner catalogues it as a media root without
   traversing a filesystem;
-- `DiscoveredPluginFactory` falls back to `IMetadataGatherer.SupportedExtensions` when no file-level
-  capability supplies an extension; here the metadata capability does, so the plugin icon identity stays
-  `mp3` while the audio CD capability still advertises `cda`;
 - `MainWindowViewModel.StageMetadataAsync` runs the disc step before the file loop and reports failures as a
   scan warning.
 

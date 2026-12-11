@@ -213,16 +213,6 @@ public sealed class DiscoveredPluginFactory
             }
         }
 
-        foreach (var gatherer in capabilities.OfType<IMetadataGatherer>())
-        {
-            var extension = TryResolveFirstExtension(() =>
-                gatherer.SupportedExtensions);
-            if (extension is not null)
-            {
-                return extension;
-            }
-        }
-
         return null;
     }
 

@@ -63,8 +63,8 @@ public sealed class MediaExtractionScheduler
 
         var now = timeProvider.GetUtcNow();
         var existing = store.GetRecordsForEntry(request.EntryId);
-        var allIdentities = manager.ResolveProviders(request.Item);
-        var identities = manager.ResolveProviders(request.Item, request.ProviderSelection);
+        var allIdentities = manager.ResolveProviders(request.Item, sourcePath: request.SourcePath);
+        var identities = manager.ResolveProviders(request.Item, request.ProviderSelection, request.SourcePath);
         var identityKeys = allIdentities.Select(IdentityKey).ToHashSet(StringComparer.Ordinal);
         var selectedIdentityKeys = identities.Select(IdentityKey).ToHashSet(StringComparer.Ordinal);
 

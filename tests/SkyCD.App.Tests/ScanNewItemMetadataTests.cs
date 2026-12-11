@@ -150,7 +150,7 @@ public sealed class ScanNewItemMetadataTests : IDisposable
 
     private sealed class TextCapability : FixtureFileGatherer
     {
-        public override FileMetadataOutput FileOutput { get; } = new FileMetadataOutput("fixture.text", 1) { Extensions = [".txt"] };
+        public override TestFileGathererOptions FileOutput { get; } = new TestFileGathererOptions("fixture.text", 1) { Extensions = [".txt"] };
 
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)

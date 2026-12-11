@@ -11,9 +11,16 @@ internal static class MetadataTargetAdapter
     internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer, MediaTarget target,
         PropertiesCollectionSnapshot snapshot, CancellationToken cancellationToken)
     {
-        using var input = new MetadataGatheringInput { MediaRoot = target };
-        return await MetadataGathererInput.GatherAsync(gatherer, ToTarget(target), snapshot, cancellationToken,
-            input, ("MediaKind", target.Kind.ToString()), ("Name", target.Name)).ConfigureAwait(false);
+        var metadataTarget = ToTarget(target);
+        using var input = new MetadataGatheringInput
+        {
+            MediaRoot = target,
+            Target = metadataTarget,
+            Properties = MetadataGathererInput.Prepare(snapshot, cancellationToken,
+                ("MediaKind", target.Kind.ToString()), ("Name", target.Name))
+        };
+        return await MetadataGathererInput.GatherAsync(gatherer, metadataTarget, snapshot, cancellationToken, input)
+            .ConfigureAwait(false);
     }
 
     private static MetadataTarget ToTarget(MediaTarget target)

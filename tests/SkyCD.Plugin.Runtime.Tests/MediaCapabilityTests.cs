@@ -194,7 +194,7 @@ public sealed class MediaCapabilityTests
         var manager = new MediaExtensionManager([new MediaProvider("test", "1", new FakeLocalMetadataCapability())]);
         var item = new MediaScanItem(".fake", null, 3);
 
-        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.StandardMetadata));
+        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.StandardMetadata, Path.GetFullPath("fixture.fake")));
         Assert.Empty(manager.ResolveProviders(item, MediaProviderSelection.OptInMetadata));
     }
 
@@ -239,8 +239,8 @@ public sealed class MediaCapabilityTests
         var manager = new MediaExtensionManager([new MediaProvider("test", "1", new FakeLocalPreviewCapability())]);
         var item = new MediaScanItem(".fake", null, 3);
 
-        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.Standard));
-        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.StandardMetadata));
+        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.Standard, Path.GetFullPath("fixture.fake")));
+        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.StandardMetadata, Path.GetFullPath("fixture.fake")));
         Assert.Empty(manager.ResolveProviders(item, MediaProviderSelection.OptInMetadata));
         Assert.True(manager.HasMetadataProviders);
     }
@@ -273,7 +273,7 @@ public sealed class MediaCapabilityTests
         Assert.Equal("accept", result.Properties!["format"]);
     }
 
-    private sealed class HeaderAndTailGatherer() : TestFileGatherer("script", new FileMetadataOutput("script", 1) { Extensions = [".script"] })
+    private sealed class HeaderAndTailGatherer() : TestFileGatherer("script", new TestFileGathererOptions("script", 1) { Extensions = [".script"] })
     {
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken token)
@@ -310,7 +310,7 @@ public sealed class MediaCapabilityTests
     }
 
     private sealed class BlockedMediaCapability(TaskCompletionSource entered, TaskCompletionSource release)
-        : TestFileGatherer("blocked", new FileMetadataOutput("blocked", 1) { Extensions = [".fake"] })
+        : TestFileGatherer("blocked", new TestFileGathererOptions("blocked", 1) { Extensions = [".fake"] })
     {
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken token)
@@ -337,17 +337,16 @@ public sealed class MediaCapabilityTests
     private static Task<Stream> Open(CancellationToken token) => Task.FromResult<Stream>(new MemoryStream([1, 2, 3]));
 }
 
-public abstract class TestFileGatherer(string id, FileMetadataOutput descriptor) : IMetadataGatherer
+public abstract class TestFileGatherer(string id, TestFileGathererOptions descriptor) : IMetadataGatherer
 {
     public string SourceId => id;
     public string DisplayName => id;
-    public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
     public IReadOnlyList<string> SupportedExtensions => descriptor.Extensions;
     public IReadOnlyList<string> SupportedContentTypes => descriptor.ContentTypes;
     public int GatheringPriority => descriptor.Priority;
     public bool IsOptIn => descriptor.IsOptIn;
-    public virtual bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
-        input.FileName is not null;
+    public virtual bool IsSupported(MetadataGatheringInput input) =>
+        input.MatchesFile(SupportedExtensions, SupportedContentTypes);
     public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         CancellationToken token) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
     public abstract Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
@@ -355,7 +354,7 @@ public abstract class TestFileGatherer(string id, FileMetadataOutput descriptor)
 }
 
 public sealed class FakeMediaCapability()
-    : TestFileGatherer("test", new FileMetadataOutput("test", 1) { Extensions = [".fake"], ContentTypes = ["application/fake"] })
+    : TestFileGatherer("test", new TestFileGathererOptions("test", 1) { Extensions = [".fake"], ContentTypes = ["application/fake"] })
 {
     public bool Delay { get; init; }
     public bool Fail { get; init; }
@@ -374,14 +373,14 @@ public sealed class FakeMediaCapability()
 }
 
 public sealed class FakeLocalMetadataCapability()
-    : TestFileGatherer("local-test", new FileMetadataOutput("local-test", 1) { Extensions = ["*"] })
+    : TestFileGatherer("local-test", new TestFileGathererOptions("local-test", 1) { Extensions = ["*"] })
 {
     public bool InvalidValue { get; init; }
     public int Calls { get; private set; }
     public (string Path, string? Extension, object? ContentType, object? Length) Context { get; private set; }
 
-    public override bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
-        target.Kind == MetadataTargetKind.FilePath;
+    public override bool IsSupported(MetadataGatheringInput input) =>
+        input.OnlineLookup is null && input.FileName is not null && input.Target?.Kind == MetadataTargetKind.FilePath;
 
     public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)
@@ -396,7 +395,7 @@ public sealed class FakeLocalMetadataCapability()
 }
 
 public sealed class FakePreviewCapability()
-    : TestFileGatherer("preview", new FileMetadataOutput("preview", 1) { Extensions = [".fake"] })
+    : TestFileGatherer("preview", new TestFileGathererOptions("preview", 1) { Extensions = [".fake"] })
 {
     public byte[] Bytes { get; } = [1, 2, 3];
 
@@ -410,14 +409,14 @@ public sealed class FakePreviewCapability()
 }
 
 public sealed class FakeLocalPreviewCapability()
-    : TestFileGatherer("local-preview", new FileMetadataOutput("local-preview", 1) { Extensions = [".fake"] })
+    : TestFileGatherer("local-preview", new TestFileGathererOptions("local-preview", 1) { Extensions = [".fake"] })
 {
     public int Calls { get; private set; }
     public (string Path, string? Extension, object? ContentType, object? Length) Context { get; private set; }
     public byte[] Bytes { get; } = [1, 2, 3];
 
-    public override bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
-        target.Kind == MetadataTargetKind.FilePath;
+    public override bool IsSupported(MetadataGatheringInput input) =>
+        input.OnlineLookup is null && input.FileName is not null && input.Target?.Kind == MetadataTargetKind.FilePath;
 
     public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)
@@ -432,7 +431,7 @@ public sealed class FakeLocalPreviewCapability()
 }
 
 public sealed class ProbeAcceptingMetadataCapability()
-    : TestFileGatherer("probe-accept", new FileMetadataOutput("probe-accept", 1) { Extensions = [".probe"] })
+    : TestFileGatherer("probe-accept", new TestFileGathererOptions("probe-accept", 1) { Extensions = [".probe"] })
 {
     public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)
@@ -446,7 +445,7 @@ public sealed class ProbeAcceptingMetadataCapability()
 }
 
 public sealed class ProbeRejectingMetadataCapability()
-    : TestFileGatherer("probe-reject", new FileMetadataOutput("probe-reject", 1) { Extensions = [".probe"] })
+    : TestFileGatherer("probe-reject", new TestFileGathererOptions("probe-reject", 1) { Extensions = [".probe"] })
 {
     public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)

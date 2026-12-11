@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,7 +16,7 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public sealed class UnifiedMetadataGathererTests
 {
-    private static readonly FileMetadataOutput Schema = new("test.unified-metadata", 1);
+    private static readonly TestFileGathererOptions Schema = new("test.unified-metadata", 1);
 
     [Fact]
     public async Task TheSameGathererReceivesFileLookupAndRootRequests()
@@ -149,15 +150,14 @@ public sealed class UnifiedMetadataGathererTests
     {
         public string SourceId => "index-file";
         public string DisplayName => "Index and file";
-        public MetadataGatheringScope Scopes => MetadataGatheringScope.Index | MetadataGatheringScope.File;
-        private FileMetadataOutput FileOutput => Schema with { Extensions = [".test"] };
+        private TestFileGathererOptions FileOutput => Schema with { Extensions = [".test"] };
         public IReadOnlyList<string> SupportedExtensions => FileOutput.Extensions;
         public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
         public int GatheringPriority => FileOutput.Priority;
         public bool IsOptIn => FileOutput.IsOptIn;
         public bool Disposed { get; private set; }
 
-        public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
+        public bool IsSupported(MetadataGatheringInput input) =>
             input.IndexSource is not null || input.FileExtension == "test";
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
@@ -214,7 +214,7 @@ public sealed class UnifiedMetadataGathererTests
     {
         public string SourceId => "root";
         public string DisplayName => "Root";
-        public MetadataGatheringScope Scopes => MetadataGatheringScope.Target;
+        public bool IsSupported(MetadataGatheringInput input) => input.MediaRoot is not null;
 
         public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, CancellationToken cancellationToken)
@@ -242,14 +242,16 @@ public sealed class UnifiedMetadataGathererTests
     {
         public string SourceId => "gatherer";
         public string DisplayName => "Test gatherer";
-        public MetadataGatheringScope Scopes =>
-            MetadataGatheringScope.File | MetadataGatheringScope.Lookup | MetadataGatheringScope.Target;
-        private FileMetadataOutput FileOutput => Schema with { Extensions = [".test"], Priority = 10 };
+        private TestFileGathererOptions FileOutput => Schema with { Extensions = [".test"], Priority = 10 };
         public IReadOnlyList<string> SupportedExtensions => FileOutput.Extensions;
         public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
         public int GatheringPriority => FileOutput.Priority;
         public bool IsOptIn => FileOutput.IsOptIn;
         public List<string> Operations { get; } = [];
+
+        public bool IsSupported(MetadataGatheringInput input) =>
+            input.MediaRoot is not null || input.OnlineLookup is not null ||
+            (input.FileExtension == "test" && input.Target?.Kind == MetadataTargetKind.FilePath);
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => throw new InvalidOperationException();
@@ -288,14 +290,13 @@ public sealed class UnifiedMetadataGathererTests
     {
         public string SourceId => "earlier";
         public string DisplayName => "Earlier file provider";
-        public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
-        private FileMetadataOutput FileOutput => Schema with { SchemaId = "test.earlier", Extensions = [".test"], Priority = 90 };
+        private TestFileGathererOptions FileOutput => Schema with { SchemaId = "test.earlier", Extensions = [".test"], Priority = 90 };
         public IReadOnlyList<string> SupportedExtensions => FileOutput.Extensions;
         public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
         public int GatheringPriority => FileOutput.Priority;
         public bool IsOptIn => FileOutput.IsOptIn;
 
-        public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
+        public bool IsSupported(MetadataGatheringInput input) =>
             input.FileExtension == "test";
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,

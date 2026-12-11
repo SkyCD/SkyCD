@@ -31,7 +31,6 @@ public sealed class IndexWorkItemSequence
     {
         this.media = media ?? throw new ArgumentNullException(nameof(media));
         this.providers = (providers ?? []).OfType<IMetadataGatherer>()
-            .Where(static gatherer => gatherer.Scopes.HasFlag(MetadataGatheringScope.Index))
             .OrderByDescending(provider => MetadataPluginPriority.Read(provider) ?? provider.GatheringPriority)
             .ThenBy(provider => provider.GetType().FullName, StringComparer.Ordinal)
             .ToArray();
@@ -89,9 +88,15 @@ public sealed class IndexWorkItemSequence
             var queue = new WorkItemQueue();
             try
             {
-                using var input = new MetadataGatheringInput { IndexSource = request, IndexQueue = queue };
-                var result = await MetadataGathererInput.GatherAsync(provider, target,
-                    new PropertiesCollectionSnapshot(new PropertiesCollection()), cancellationToken, input)
+                using var snapshot = new PropertiesCollectionSnapshot(new PropertiesCollection());
+                using var input = new MetadataGatheringInput
+                {
+                    IndexSource = request,
+                    IndexQueue = queue,
+                    Target = target,
+                    Properties = MetadataGathererInput.Prepare(snapshot, cancellationToken)
+                };
+                var result = await MetadataGathererInput.GatherAsync(provider, target, snapshot, cancellationToken, input)
                     .ConfigureAwait(false);
                 if (result is not null)
                     return queue.CreateSet();

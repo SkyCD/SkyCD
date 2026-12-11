@@ -1005,7 +1005,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         public bool FailAfterComment { get; set; }
         public int ExtractCount { get; private set; }
 
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput(SchemaId)
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions(SchemaId)
         {
             Extensions = [".mp3"],
             ContentTypes = ["audio/mpeg"]
@@ -1037,7 +1037,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         public string Comment { get; init; } = "captured comment";
         public int ProbeCount { get; private set; }
 
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput(SchemaId, 1) { Extensions = [".mp3"], ContentTypes = ["audio/mpeg"] };
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions(SchemaId, 1) { Extensions = [".mp3"], ContentTypes = ["audio/mpeg"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
@@ -1051,7 +1051,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
 
     private sealed class FakeFlacMetadataCapability : FixtureFileGatherer
     {
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.flac", 1) { Extensions = [".flac"], ContentTypes = ["audio/flac"] };
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.flac", 1) { Extensions = [".flac"], ContentTypes = ["audio/flac"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
@@ -1063,7 +1063,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         public byte[] Bytes { get; init; } = PreviewBytes;
         public bool Fail { get; set; }
 
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.preview", 1) { Extensions = [".mp3"] };
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.preview", 1) { Extensions = [".mp3"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
@@ -1079,7 +1079,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
 
     private sealed class CancellingCapability(CancellationTokenSource cancellation) : FixtureFileGatherer
     {
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.cancel", 1) { Extensions = [".mp3"] };
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.cancel", 1) { Extensions = [".mp3"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)

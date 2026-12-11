@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -55,16 +56,16 @@ public sealed class MetadataProviderPriorityTests
         Assert.All(results, result => Assert.False(result.Failed));
     }
 
-    private static FileMetadataOutput Descriptor(int priority) =>
-        new FileMetadataOutput("test.priority", 1) { Extensions = [".test"], Priority = priority };
+    private static TestFileGathererOptions Descriptor(int priority) =>
+        new TestFileGathererOptions("test.priority", 1) { Extensions = [".test"], Priority = priority };
 
     private sealed class StreamMetadata(Action onExtract, Action<IDictionary<string, object>>? inspect = null)
         : IMetadataGatherer
     {
         public string SourceId => "stream";
         public string DisplayName => "Stream";
-        public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
-        private FileMetadataOutput FileOutput => Descriptor(20);
+        private TestFileGathererOptions FileOutput => Descriptor(20);
+        public bool IsSupported(MetadataGatheringInput input) => input.FileExtension == "test";
         public IReadOnlyList<string> SupportedExtensions => FileOutput.Extensions;
         public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
         public int GatheringPriority => FileOutput.Priority;
@@ -84,8 +85,8 @@ public sealed class MetadataProviderPriorityTests
     {
         public string SourceId => "path";
         public string DisplayName => "Path";
-        public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
-        private FileMetadataOutput FileOutput => Descriptor(-10);
+        private TestFileGathererOptions FileOutput => Descriptor(-10);
+        public bool IsSupported(MetadataGatheringInput input) => input.FileExtension == "test";
         public IReadOnlyList<string> SupportedExtensions => FileOutput.Extensions;
         public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
         public int GatheringPriority => FileOutput.Priority;

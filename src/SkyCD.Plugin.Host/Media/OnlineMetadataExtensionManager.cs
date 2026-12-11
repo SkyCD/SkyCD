@@ -144,6 +144,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             {
                 var result = await operation.WaitAsync(timeoutSource.Token).ConfigureAwait(false);
                 timeoutSource.Token.ThrowIfCancellationRequested();
+                if (result is null) return;
                 results.Add(result);
                 Merge(merged, OnlineMetadataLookup.ReadPublished(snapshot));
                 logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",

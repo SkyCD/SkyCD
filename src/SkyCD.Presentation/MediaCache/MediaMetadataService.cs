@@ -124,7 +124,7 @@ public sealed class MediaMetadataService
             var request = MediaExtractionRequest.ForCatalogEntry(
                 entry, token => OpenReadAsync(path, token), catalog, batchId: batchId, providerSelection: selection,
                 temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length);
-            if (manager.ResolveProviders(request.Item, selection).Count == 0)
+            if (manager.ResolveProviders(request.Item, selection, request.SourcePath).Count == 0)
             {
                 continue;
             }
