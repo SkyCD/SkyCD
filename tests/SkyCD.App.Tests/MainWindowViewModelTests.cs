@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -1419,10 +1420,10 @@ public class MainWindowViewModelTests
             Properties = new SkyCD.Documents.Collections.PropertiesCollection
             {
                 ["nAmE"] = "Stored name",
-                ["RealDirectoryName"] = "Stored directory",
+                [KnownPropertyKeys.RealDirectoryName] = "Stored directory",
                 ["cOmMeNt"] = "Imported comment",
                 ["Comments"] = "Other comment",
-                ["FullName"] = "/item"
+                [KnownPropertyKeys.FullName] = "/item"
             }
         };
         var root = new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder };
@@ -1443,7 +1444,7 @@ public class MainWindowViewModelTests
         Assert.Equal("Imported comment", request.Dialog.Comments);
         Assert.Equal(["Comments", "Full name", "Size"], request.Dialog.InfoProperties.Keys);
         Assert.Equal("Stored name", request.Dialog.GetProperties()["Name"]);
-        Assert.Equal("Stored directory", request.Dialog.GetProperties()["RealDirectoryName"]);
+        Assert.Equal("Stored directory", request.Dialog.GetProperties()[KnownPropertyKeys.RealDirectoryName]);
         request.Complete(false, "Canceled comment");
         Assert.Equal("Imported comment", entry.Properties["Comment"]);
 
@@ -1453,7 +1454,7 @@ public class MainWindowViewModelTests
         Assert.Equal("Imported comment", request.Dialog.Comments);
         request.Complete(true, request.Dialog.Comments);
         Assert.Equal("Stored name", entry.Properties["Name"]);
-        Assert.Equal("Stored directory", entry.Properties["RealDirectoryName"]);
+        Assert.Equal("Stored directory", entry.Properties[KnownPropertyKeys.RealDirectoryName]);
         Assert.Equal("Imported comment", entry.Properties["Comment"]);
         Assert.Equal("Other comment", entry.Properties["Comments"]);
     }

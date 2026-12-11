@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -120,7 +121,7 @@ public sealed class MediaMimeTypeDetectionTests
         manager.ProcessAsync(item, _ => Task.FromResult<Stream>(new MemoryStream()));
 
     private static MediaMetadataSchema DetectorSchema() =>
-        new("test.mime", 1, [new MediaMetadataField("MimeType")]);
+        new("test.mime", 1, [new MediaMetadataField(KnownPropertyKeys.MimeType)]);
 
     private abstract class Gatherer(string id, MediaDescriptor descriptor) : IMetadataGatherer
     {
@@ -143,7 +144,7 @@ public sealed class MediaMimeTypeDetectionTests
             CancellationToken cancellationToken)
         {
             calls.Add("detector");
-            properties["MimeType"] = mimeType;
+            properties[KnownPropertyKeys.MimeType] = mimeType;
             return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
@@ -165,7 +166,7 @@ public sealed class MediaMimeTypeDetectionTests
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
-            seen.Add(properties.TryGetValue("ContentType", out var type) ? type as string : null);
+            seen.Add(properties.TryGetValue(KnownPropertyKeys.MimeType, out var type) ? type as string : null);
             return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }

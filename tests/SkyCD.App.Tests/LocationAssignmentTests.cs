@@ -1,3 +1,5 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -132,6 +134,9 @@ public sealed class LocationAssignmentTests : IDisposable
         var location = service.GetLocations().Single();
         Assert.Equal("Garage", location.Name);
         Assert.Equal(location.Id, service.GetEntryOwnLocationId("media"));
+        var persisted = reopened.Catalog.Get("media")!.Properties;
+        Assert.Equal(location.Id, persisted.GetItemLocation()?.SourceId);
+        Assert.DoesNotContain("LocationId", persisted.Keys);
         Assert.Equal(location.Id, service.GetEntryEffectiveLocationId("file"));
     }
 
@@ -147,6 +152,9 @@ public sealed class LocationAssignmentTests : IDisposable
 
         Assert.Equal(garage.Id, stack.Service.GetEntryEffectiveLocationId("file"));
         Assert.Null(stack.Service.GetEntryOwnLocationId("file"));
+        var projected = stack.Service.ProjectLocations(stack.Catalog.GetAll()).Single(entry => entry.Id == "file");
+        Assert.Equal(garage.Id, projected.ProjectedLocation?.SourceId);
+        Assert.Equal("Garage", projected.ProjectedLocation?.Name);
         Assert.Equal("Garage", stack.Service.GetEffectiveLocationName(stack.Catalog.Get("file")!));
     }
 
@@ -258,7 +266,7 @@ public sealed class LocationAssignmentTests : IDisposable
         var entry = stack.Catalog.Get("a")!;
         var tampered = new PropertiesCollection(entry.Properties)
         {
-            ["LocationId"] = "loc-ghost"
+            [KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = "loc-ghost" }
         };
         stack.Catalog.Save("a", new CatalogDocument
         {
@@ -280,35 +288,42 @@ public sealed class LocationAssignmentTests : IDisposable
     }
 
     [Fact]
-    public void CanonicalizeImportedLocation_MapsSourceKeysAndKeepsThemForRoundTrip()
+    public void ImportedItemLocationBindsByNameWhenTheSourceIdIsOutsideTheCatalog()
     {
         using var stack = CreateStack();
-        stack.Catalog.Save("a", new CatalogDocument
+        var existing = stack.Service.CreateLocation("Other shelf");
+        var entry = new CatalogDocument
         {
             Id = "a",
             Name = "a",
-            Type = CatalogDocumentType.File,
-            Properties = new PropertiesCollection(new Dictionary<string, object?>
+            Properties = new PropertiesCollection
             {
-                ["PhysicalLocation"] = "Shelf B"
-            })
-        });
+                [KnownPropertyKeys.ItemLocation] = new ItemLocation
+                {
+                    SourceId = existing.Id,
+                    Name = "Shelf B",
+                    Floor = "2",
+                    City = "Vilnius"
+                }
+            }
+        };
 
-        var name = stack.Service.CanonicalizeImportedLocation(stack.Catalog.Get("a")!);
+        stack.Service.BindImportedLocation(entry, sourceLocationIds: null);
+        stack.Catalog.Save(entry.Id, entry);
 
-        Assert.Equal("Shelf B", name);
-        Assert.Equal("loc-shelf-b", stack.Service.GetEntryOwnLocationId("a"));
-        Assert.Equal("Shelf B", stack.Catalog.Get("a")!.Properties["PhysicalLocation"]?.ToString());
-        Assert.Equal("Shelf B", stack.Service.GetLocations().Single().Name);
-
-        // Normalizing again is a no-op once an assignment exists.
-        Assert.Equal(0, stack.Service.NormalizeAllEntries());
+        var location = Assert.Single(stack.Service.GetLocations(), item => item.Name == "Shelf B");
+        Assert.Equal(location.Id, stack.Service.GetEntryOwnLocationId("a"));
+        Assert.Equal("2", location.Floor);
+        Assert.Equal("Vilnius", location.City);
+        Assert.Equal(location.Id, entry.Properties.GetItemLocation()?.SourceId);
+        Assert.DoesNotContain("LocationId", entry.Properties.Keys);
     }
 
     [Fact]
     public void LocationId_IsAUserAnnotationAndSurvivesRescanMerge()
     {
         Assert.True(MediaAnnotationPolicy.IsUserAnnotation("LocationId"));
+        Assert.True(MediaAnnotationPolicy.IsUserAnnotation(KnownPropertyKeys.ItemLocation));
 
         var staged = new[]
         {

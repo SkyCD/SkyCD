@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -34,13 +35,13 @@ public sealed class FolderCatalogScannerTests : IDisposable
         var documents = new FolderCatalogScanner().Scan(new FolderScanOptions(testDirectory));
 
         var episode = Assert.Single(documents, doc => doc.Name == "episode");
-        Assert.Equal("video/x-msvideo", episode.Properties["ContentType"]);
+        Assert.Equal("video/x-msvideo", episode.Properties[KnownPropertyKeys.MimeType]);
         Assert.Contains("mimetype", episode.Properties.Keys);
         Assert.Equal("video/x-msvideo", episode.Properties["mimetype"]);
         Assert.False(episode.Properties.ContainsKey("OpenSubtitlesHash"));
         Assert.Equal("665202", episode.Properties["ScannedImdbId"]);
         var document = Assert.Single(documents, doc => doc.Name == "document.mkv");
-        Assert.Equal("application/pdf", document.Properties["ContentType"]);
+        Assert.Equal("application/pdf", document.Properties[KnownPropertyKeys.MimeType]);
         Assert.False(document.Properties.ContainsKey("OpenSubtitlesHash"));
     }
 
@@ -208,13 +209,13 @@ public sealed class FolderCatalogScannerTests : IDisposable
         var documents = scanner.Scan(options);
 
         var rootDoc = documents.First(doc => doc.Type == CatalogDocumentType.Folder);
-        Assert.True(rootDoc.Properties.ContainsKey("FullName"));
-        Assert.True(rootDoc.Properties.ContainsKey("RealDirectoryFullName"));
-        Assert.True(rootDoc.Properties.ContainsKey("RealDirectoryName"));
-        Assert.True(rootDoc.Properties.ContainsKey("LastWriteTime"));
+        Assert.True(rootDoc.Properties.ContainsKey(KnownPropertyKeys.FullName));
+        Assert.True(rootDoc.Properties.ContainsKey(KnownPropertyKeys.RealDirectoryFullName));
+        Assert.True(rootDoc.Properties.ContainsKey(KnownPropertyKeys.RealDirectoryName));
+        Assert.True(rootDoc.Properties.ContainsKey(KnownPropertyKeys.LastWriteTime));
 
         var fileDoc = documents.First(doc => doc.Type == CatalogDocumentType.File);
-        Assert.True(fileDoc.Properties.ContainsKey("FullName"));
+        Assert.True(fileDoc.Properties.ContainsKey(KnownPropertyKeys.FullName));
         Assert.True(fileDoc.Properties.ContainsKey("Size"));
         Assert.True(fileDoc.Properties.ContainsKey("Attributes"));
         Assert.True(fileDoc.Properties.ContainsKey("IsReadOnly"));
@@ -260,7 +261,7 @@ public sealed class FolderCatalogScannerTests : IDisposable
         Assert.Equal(MediaTargetKind.Folder, mediaTargets.LastTarget?.Kind);
         Assert.Equal(testDirectory, mediaTargets.LastTarget?.Location);
         Assert.Equal(root.Name, mediaTargets.LastTarget?.Name);
-        Assert.Equal(testDirectory, mediaTargets.LastTarget?.Facts?["FullName"]);
+        Assert.Equal(testDirectory, mediaTargets.LastTarget?.Facts?[KnownPropertyKeys.FullName]);
     }
 
     [Fact]

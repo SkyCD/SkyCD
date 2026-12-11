@@ -15,12 +15,12 @@
     </ItemGroup>
     <ItemGroup>
         <Compile Include="..\SkyCD.Plugin.FileFormat.LegacySkyCD.Tests\LegacyAscdReaderFixture.cs" Link="LegacyAscdReaderFixture.cs" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.1]"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.1]"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.4]"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.2]"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.2]"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.5]"/>
         <PackageReference Include="SkyCD.Plugin.FileFormat.Access.Export" Version="[0.1.1]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Csv.Export" Version="[0.1.1]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Json.Export" Version="[0.1.1]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Json.Export" Version="[0.1.2]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Toml.Export" Version="[0.1.1]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Yaml.Export" Version="[0.1.1]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Playlist" Version="[0.1.2]" />
@@ -29,7 +29,7 @@
         <PackageReference Include="SkyCD.Plugin.FileFormat.Markdown.Export" Version="[0.1.1]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.PlainText.Export" Version="[0.1.1]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Xml.Export" Version="[0.1.1]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.WinCatalog" Version="[0.1.4]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.WinCatalog" Version="[0.1.5]" />
         <PackageReference Include="SkyCD.Plugin.FileFormat.Katalog" Version="[0.1.4]" />
         <ProjectReference Include="..\..\src\SkyCD.App\SkyCD.App.csproj" />
         <ProjectReference Include="..\..\src\SkyCD.Presentation\SkyCD.Presentation.csproj" />

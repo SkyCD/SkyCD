@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +26,7 @@ internal static class OnlineMetadataLookup
         var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = await MetadataGathererInput.GatherAsync(gatherer, target, properties, cancellationToken, input, published,
             ("Language", request.Language), ("Query", target.Kind == MetadataTargetKind.Url ? request.Query : null),
-            ("ContentType", file?.ContentType), ("Length", file?.Source.CanSeek == true ? file.Source.Length : null))
+            (KnownPropertyKeys.MimeType, file?.ContentType), ("Length", file?.Source.CanSeek == true ? file.Source.Length : null))
             .ConfigureAwait(false);
         if (result is null)
             return OnlineMetadataResult.Success(gatherer.SourceId, null, new Dictionary<string, string>());

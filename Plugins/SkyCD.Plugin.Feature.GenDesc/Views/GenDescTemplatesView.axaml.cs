@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Properties;
 using System;
 using System.ComponentModel;
 using System.Globalization;
@@ -27,7 +28,7 @@ public partial class GenDescTemplatesView : UserControl
 {
     private static readonly string[] CompletionNames = TemplateFunctions.Names.Concat(
         ["Name", "Title", "Year", "Genre", "Runtime", "Director", "Cast", "Rating", "Plot", "Size",
-         "FullName", "LastWriteTime", "CreationTime", "ContentType", "mimetype", "Category", "CategoryTitle",
+         KnownPropertyKeys.FullName, KnownPropertyKeys.LastWriteTime, KnownPropertyKeys.CreationTime, KnownPropertyKeys.MimeType, "Category", "CategoryTitle",
          "if", "else", "end", "for", "in", "true", "false", "null", "translate"])
         .Order(StringComparer.OrdinalIgnoreCase).ToArray();
     private static readonly string[] NfoCompletionNames = CompletionNames

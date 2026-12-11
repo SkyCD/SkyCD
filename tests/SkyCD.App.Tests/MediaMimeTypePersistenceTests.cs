@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -13,12 +14,11 @@ public sealed class MediaMimeTypePersistenceTests
     public void DetectionReplacesAGenericContentTypeAndKeepsTheResolvedType()
     {
         var entry = FileEntry("photo", "IMG_0001.bin");
-        entry.Properties["ContentType"] = "application/octet-stream";
+        entry.Properties[KnownPropertyKeys.MimeType] = "application/octet-stream";
 
         MediaMetadataService.ApplyDetectedMimeType(entry, [Detection("image/png")]);
 
-        Assert.Equal("image/png", entry.Properties["ContentType"]);
-        Assert.Equal("image/png", entry.Properties[FileMimeTypeResolver.PropertyKey]);
+        Assert.Equal("image/png", entry.Properties[KnownPropertyKeys.MimeType]);
         Assert.Equal("image/png", FileMimeTypeResolver.Resolve(entry));
     }
 
@@ -29,33 +29,30 @@ public sealed class MediaMimeTypePersistenceTests
 
         MediaMetadataService.ApplyDetectedMimeType(entry, [Detection("application/pdf")]);
 
-        Assert.Equal("application/pdf", entry.Properties["ContentType"]);
-        Assert.Equal("application/pdf", entry.Properties[FileMimeTypeResolver.PropertyKey]);
+        Assert.Equal("application/pdf", entry.Properties[KnownPropertyKeys.MimeType]);
     }
 
     [Fact]
     public void DetectionNeverOverwritesASpecificContentType()
     {
         var entry = FileEntry("document", "document");
-        entry.Properties["ContentType"] = "application/pdf";
+        entry.Properties[KnownPropertyKeys.MimeType] = "application/pdf";
 
         MediaMetadataService.ApplyDetectedMimeType(entry, [Detection("application/zip")]);
 
-        Assert.Equal("application/pdf", entry.Properties["ContentType"]);
-        Assert.False(entry.Properties.ContainsKey(FileMimeTypeResolver.PropertyKey));
+        Assert.Equal("application/pdf", entry.Properties[KnownPropertyKeys.MimeType]);
     }
 
     [Fact]
     public void DetectionKeepsTheTypeWhenDetectorsDisagree()
     {
         var entry = FileEntry("ambiguous", "blob");
-        entry.Properties["ContentType"] = "application/octet-stream";
+        entry.Properties[KnownPropertyKeys.MimeType] = "application/octet-stream";
 
         MediaMetadataService.ApplyDetectedMimeType(entry,
             [Detection("image/png"), Detection("image/jpeg")]);
 
-        Assert.Equal("application/octet-stream", entry.Properties["ContentType"]);
-        Assert.False(entry.Properties.ContainsKey(FileMimeTypeResolver.PropertyKey));
+        Assert.Equal("application/octet-stream", entry.Properties[KnownPropertyKeys.MimeType]);
     }
 
     [Fact]
@@ -65,8 +62,7 @@ public sealed class MediaMimeTypePersistenceTests
 
         MediaMetadataService.ApplyDetectedMimeType(entry, [Detection("image/png", declaresField: false)]);
 
-        Assert.False(entry.Properties.ContainsKey("ContentType"));
-        Assert.False(entry.Properties.ContainsKey(FileMimeTypeResolver.PropertyKey));
+        Assert.False(entry.Properties.ContainsKey(KnownPropertyKeys.MimeType));
     }
 
     [Fact]
@@ -76,25 +72,22 @@ public sealed class MediaMimeTypePersistenceTests
 
         MediaMetadataService.ApplyDetectedMimeType(entry, [Detection("image/png")]);
 
-        Assert.False(entry.Properties.ContainsKey("ContentType"));
-        Assert.False(entry.Properties.ContainsKey(FileMimeTypeResolver.PropertyKey));
+        Assert.False(entry.Properties.ContainsKey(KnownPropertyKeys.MimeType));
     }
 
     [Fact]
-    public void ResolverPrefersASpecificContentTypeThenTheDetectedTypeThenTheExtension()
+    public void ResolverPrefersTheStoredMimeTypeAndFallsBackToTheExtension()
     {
         var generic = FileEntry("generic", "photo.png");
-        generic.Properties["ContentType"] = "application/octet-stream";
-        generic.Properties[FileMimeTypeResolver.PropertyKey] = "image/webp";
+        generic.Properties[KnownPropertyKeys.MimeType] = "image/webp";
         Assert.Equal("image/webp", FileMimeTypeResolver.Resolve(generic));
 
         var specific = FileEntry("specific", "photo.png");
-        specific.Properties["ContentType"] = "application/pdf";
-        specific.Properties[FileMimeTypeResolver.PropertyKey] = "image/webp";
+        specific.Properties[KnownPropertyKeys.MimeType] = "application/pdf";
         Assert.Equal("application/pdf", FileMimeTypeResolver.Resolve(specific));
 
         var byExtension = FileEntry("extension", "photo.png");
-        byExtension.Properties[FileMimeTypeResolver.PropertyKey] = "application/octet-stream";
+        byExtension.Properties[KnownPropertyKeys.MimeType] = "application/octet-stream";
         Assert.Equal("image/png", FileMimeTypeResolver.Resolve(byExtension));
     }
 
@@ -113,12 +106,12 @@ public sealed class MediaMimeTypePersistenceTests
         State = MediaCacheRecordState.Captured,
         SchemaFields = declaresField ? [new MediaMetadataFieldRecord
         {
-            Key = "MimeType",
+            Key = KnownPropertyKeys.MimeType,
             Type = CachedMetadataType.Text
         }] : new List<MediaMetadataFieldRecord>(),
         Metadata =
         [
-            new MediaMetadataValueRecord { Key = "MimeType", Type = CachedMetadataType.Text, Text = mimeType }
+            new MediaMetadataValueRecord { Key = KnownPropertyKeys.MimeType, Type = CachedMetadataType.Text, Text = mimeType }
         ]
     };
 }

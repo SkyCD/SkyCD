@@ -36,11 +36,11 @@
       },
       "SkyCD.Plugin.FileFormat.CompressedTextSkyCD": {
         "type": "Direct",
-        "requested": "[3.0.1, 3.0.1]",
-        "resolved": "3.0.1",
-        "contentHash": "PrkDlcgyfVdIXib8VFyPMDWYUyFgypn6/BucGg8vr8DYY+aMpVEKh5ZOAFDkm2X0asz58K7uUdUWoaWHc37dOg==",
+        "requested": "[3.0.2, 3.0.2]",
+        "resolved": "3.0.2",
+        "contentHash": "L6xiLa0V3/4mvmVFaQUX9MC7qpv8mJQltobmmZL8Q+6EqD1bJCYgVtjMZqurf1TplWwUvC02wUyP/aV13hU4PQ==",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.58]"
+          "SkyCD.SDK": "[3.0.0-alpha.63]"
         }
       },
       "SkyCD.Plugin.FileFormat.Csv.Export": {
@@ -65,11 +65,11 @@
       },
       "SkyCD.Plugin.FileFormat.Json.Export": {
         "type": "Direct",
-        "requested": "[0.1.1, 0.1.1]",
-        "resolved": "0.1.1",
-        "contentHash": "fimP6pw7R1cLxoFJ1KgWB0iJ5eO6K5MTB9i/uXjSuSMwS7WB/i7ZDKT+Np2oU/7o1AFO/RfDWqq9H6rEbP4cWg==",
+        "requested": "[0.1.2, 0.1.2]",
+        "resolved": "0.1.2",
+        "contentHash": "ZDrFXlGQ7wjbNkway6hsy4OoKKv6H2Y4jI/8H15DHC9Z9wFF6MGklaimWFxlbXhaXeLwz9pC9OYSQy4aQY0NnQ==",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.58]"
+          "SkyCD.SDK": "[3.0.0-alpha.63]"
         }
       },
       "SkyCD.Plugin.FileFormat.Katalog": {
@@ -85,11 +85,11 @@
       },
       "SkyCD.Plugin.FileFormat.LegacySkyCD": {
         "type": "Direct",
-        "requested": "[3.0.1, 3.0.1]",
-        "resolved": "3.0.1",
-        "contentHash": "K8Nc2ZmaKPhzxcvIXqCC5Op5B36NBhWMmyc4siGCXNXgPKII5DiPc35Bsnlqk4g4ojHeC5f3e/Jz9tGthXV5JQ==",
+        "requested": "[3.0.2, 3.0.2]",
+        "resolved": "3.0.2",
+        "contentHash": "40psCydIbRwM88+gKxaOpA0RHIL5pXQ0/c9M5wsbWEiJXcP/K8rNjqwjoEc5u8PR2HUlNpC2RlhP42CoWwZp+Q==",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.58]",
+          "SkyCD.SDK": "[3.0.0-alpha.63]",
           "SkyCD.Text.Encodings": "1.0.0"
         }
       },
@@ -104,11 +104,11 @@
       },
       "SkyCD.Plugin.FileFormat.NativeSkyCD": {
         "type": "Direct",
-        "requested": "[3.0.4, 3.0.4]",
-        "resolved": "3.0.4",
-        "contentHash": "fYjI7FwLtJ15PGdSFsZOXUn2y9OgBoKOaekh9ZyZl+U+G2CI1pxHOvxIoJc0AYZfLN3/umjL1CUCJNgHX7a+PA==",
+        "requested": "[3.0.5, 3.0.5]",
+        "resolved": "3.0.5",
+        "contentHash": "z/Vw8b+V0oqRrYYFl8aeDv10ASRwPfK/ncq/C4O4KKrvFbbhxl98JymFQaENHtTRx3TF/tJZPwWWVsBUMlbylQ==",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.58]"
+          "SkyCD.SDK": "[3.0.0-alpha.63]"
         }
       },
       "SkyCD.Plugin.FileFormat.PlainText.Export": {
@@ -152,14 +152,14 @@
       },
       "SkyCD.Plugin.FileFormat.WinCatalog": {
         "type": "Direct",
-        "requested": "[0.1.4, 0.1.4]",
-        "resolved": "0.1.4",
-        "contentHash": "Vb1jlod0//mRvzaaECXNVCTxvGAfSsoQ5XqBL3GuWINsC/pUETKEEGC+nC8658GuRXfR7cX8qj1CfZUCRY6aJg==",
+        "requested": "[0.1.5, 0.1.5]",
+        "resolved": "0.1.5",
+        "contentHash": "yFgQilU/qxEofXc7zeEWOtmFS3m4DA4lZ2CMl+Oi+M6nkczWlNrnCv6uqMZb+Xx+Zlzkc0aSvK0uqEPG0E0tWQ==",
         "dependencies": {
           "CsvHelper": "34.0.0",
           "Microsoft.Data.Sqlite": "11.0.0",
           "SQLitePCLRaw.lib.e_sqlite3": "2.1.14",
-          "SkyCD.SDK": "[3.0.0-alpha.58]",
+          "SkyCD.SDK": "[3.0.0-alpha.63]",
           "SkyCD.Text.Encodings": "1.0.0"
         }
       },
@@ -184,9 +184,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.61, 3.0.0-alpha.61]",
-        "resolved": "3.0.0-alpha.61",
-        "contentHash": "7VcuySQOqGC2stH6n6DHhqHhQ0WeggWhbBvwjMf7YzFuCqNGmyyZ5Vrah38VMvpfVXxYO30aX44kykQylU23+w=="
+        "requested": "[3.0.0-alpha.63, 3.0.0-alpha.63]",
+        "resolved": "3.0.0-alpha.63",
+        "contentHash": "fMl7PozpDq2iVyfJet3F1agN6p8BJBj9W4sq/ZNqJ+OrpCg2o8DpeVLIr7koH+1/Ro64OqBt29931FZORkQ7NA=="
       },
       "xunit": {
         "type": "Direct",
@@ -1723,7 +1723,7 @@
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.61, 3.0.0-alpha.61]"
+          "SkyCD.SDK": "[3.0.0-alpha.63, 3.0.0-alpha.63]"
         }
       },
       "skycd.core": {
@@ -1796,7 +1796,7 @@
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.61, 3.0.0-alpha.61]",
+          "SkyCD.SDK": "[3.0.0-alpha.63, 3.0.0-alpha.63]",
           "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )",
           "vCardLib.dll": "[6.3.2, )"
@@ -1806,7 +1806,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.61, 3.0.0-alpha.61]"
+          "SkyCD.SDK": "[3.0.0-alpha.63, 3.0.0-alpha.63]"
         }
       },
       "skycd.plugin.runtime": {
@@ -1826,7 +1826,7 @@
           "SkyCD.Logging": "[1.0.0, )",
           "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.61, 3.0.0-alpha.61]",
+          "SkyCD.SDK": "[3.0.0-alpha.63, 3.0.0-alpha.63]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )",
           "System.Text.Json": "[11.0.1, )",
           "Zio": "[0.25.0, )"
@@ -1845,7 +1845,7 @@
           "SkyCD.Formatting": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.61, 3.0.0-alpha.61]",
+          "SkyCD.SDK": "[3.0.0-alpha.63, 3.0.0-alpha.63]",
           "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI": "[1.0.0, )",
           "YamlDotNet": "[18.1.0, )"
@@ -1854,7 +1854,7 @@
       "skycd.testsupport": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.61, 3.0.0-alpha.61]",
+          "SkyCD.SDK": "[3.0.0-alpha.63, 3.0.0-alpha.63]",
           "SkyCD.Testing": "[3.0.0-alpha.2, 3.0.0-alpha.2]"
         }
       },
@@ -1868,7 +1868,7 @@
           "IconPacks.Avalonia.Lucide": "[2.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
           "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.61, 3.0.0-alpha.61]",
+          "SkyCD.SDK": "[3.0.0-alpha.63, 3.0.0-alpha.63]",
           "SmartFormat": "[3.6.2, )",
           "YamlDotNet": "[18.1.0, )"
         }

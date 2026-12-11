@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System.IO;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
@@ -23,7 +24,7 @@ public sealed class MediaTargetFactoryTests
     {
         var root = Root(CatalogDocumentType.File, new PropertiesCollection
         {
-            ["FullName"] = Path.Combine("media", "disc.iso")
+            [KnownPropertyKeys.FullName] = Path.Combine("media", "disc.iso")
         });
 
         var target = MediaTargetFactory.FromCatalogRoot(root);
@@ -38,7 +39,7 @@ public sealed class MediaTargetFactoryTests
     {
         var root = Root(CatalogDocumentType.Media, new PropertiesCollection
         {
-            ["FullName"] = @"C:\Media\Album"
+            [KnownPropertyKeys.FullName] = @"C:\Media\Album"
         });
 
         var target = MediaTargetFactory.FromCatalogRoot(root);
@@ -52,7 +53,7 @@ public sealed class MediaTargetFactoryTests
     {
         var root = Root(CatalogDocumentType.Folder, new PropertiesCollection
         {
-            ["FullName"] = @"\\server\share\media"
+            [KnownPropertyKeys.FullName] = @"\\server\share\media"
         });
 
         var target = MediaTargetFactory.FromCatalogRoot(root);
@@ -94,8 +95,8 @@ public sealed class MediaTargetFactoryTests
     {
         var root = Root(CatalogDocumentType.Media, new PropertiesCollection
         {
-            ["RootDirectory"] = "E:\\",
-            ["DriveType"] = "Fixed"
+            [KnownPropertyKeys.RootDirectory] = "E:\\",
+            [KnownPropertyKeys.DriveType] = "Fixed"
         });
 
         var target = MediaTargetFactory.FromCatalogRoot(root);
@@ -109,8 +110,8 @@ public sealed class MediaTargetFactoryTests
     {
         var root = Root(CatalogDocumentType.Media, new PropertiesCollection
         {
-            ["RootDirectory"] = "E:\\",
-            ["DriveType"] = "CDRom"
+            [KnownPropertyKeys.RootDirectory] = "E:\\",
+            [KnownPropertyKeys.DriveType] = "CDRom"
         });
 
         var target = MediaTargetFactory.FromCatalogRoot(root);
@@ -134,15 +135,15 @@ public sealed class MediaTargetFactoryTests
     {
         var root = Root(CatalogDocumentType.Media, new PropertiesCollection
         {
-            ["RootDirectory"] = "E:\\",
-            ["DriveType"] = "Fixed",
-            ["TotalSize"] = 42L
+            [KnownPropertyKeys.RootDirectory] = "E:\\",
+            [KnownPropertyKeys.DriveType] = "Fixed",
+            [KnownPropertyKeys.TotalSize] = 42L
         });
 
         var target = MediaTargetFactory.FromCatalogRoot(root);
 
-        Assert.Equal("Fixed", target.Facts?["DriveType"]);
-        Assert.Equal("42", target.Facts?["TotalSize"]);
+        Assert.Equal("Fixed", target.Facts?[KnownPropertyKeys.DriveType]);
+        Assert.Equal("42", target.Facts?[KnownPropertyKeys.TotalSize]);
     }
 
     [Fact]

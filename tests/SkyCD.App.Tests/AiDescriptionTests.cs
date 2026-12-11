@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -82,13 +83,13 @@ public sealed class AiDescriptionTests : IDisposable
             ["Title"] = "  Film title  ",
             ["Genre"] = "Comedy",
             ["Description"] = " ",
-            ["FullName"] = "unexpected"
+            [KnownPropertyKeys.FullName] = "unexpected"
         });
 
         var saved = Assert.IsType<CatalogDocument>(stack.Catalog.Get(movie.Id));
         Assert.Equal("Film title", saved.Properties["Title"]);
         Assert.Equal("Drama", saved.Properties["Genre"]);
-        Assert.False(saved.Properties.ContainsKey("FullName"));
+        Assert.False(saved.Properties.ContainsKey(KnownPropertyKeys.FullName));
         Assert.Equal(new[] { "Description" }, editor.GetMissingFields(movie.Id));
         Assert.Contains(MediaEntryMetadataProjection.Project(saved, []), field =>
             field.Key == "Title" && Equals(field.Value, "Film title"));
@@ -153,7 +154,7 @@ public sealed class AiDescriptionTests : IDisposable
         var unknown = Entry("unknown", "item");
         var remapped = Entry("remapped", "clip.avi");
         var storedType = Entry("stored-type", "old.avi");
-        storedType.Properties["ContentType"] = "VIDEO/MP4; profile=example";
+        storedType.Properties[KnownPropertyKeys.MimeType] = "VIDEO/MP4; profile=example";
         foreach (var item in new[] { mp4, mkv, audio, unknown, remapped, storedType })
         {
             stack.Catalog.Save(item.Id, item);
@@ -695,8 +696,8 @@ public sealed class AiDescriptionTests : IDisposable
         var entry = Entry("entry", "The Film.unknown-extension");
         var path = Path.Combine(workspace.Root, entry.Name);
         await File.WriteAllBytesAsync(path, [1]);
-        entry.Properties["FullName"] = path;
-        entry.Properties["ContentType"] = "video/mp4";
+        entry.Properties[KnownPropertyKeys.FullName] = path;
+        entry.Properties[KnownPropertyKeys.MimeType] = "video/mp4";
         entry.Properties["ImdbId"] = "123";
         entry.Properties["AniDbId"] = "456";
         entry.Properties["ScannedAnimeNewsNetworkId"] = "789";
@@ -722,11 +723,11 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Contains(store.GetRecordsForEntry(entry.Id), record => record.Capability == VideoIdentityCache.Capability);
 
         entry = stack.Catalog.Get(entry.Id)!;
-        entry.Properties.Remove("ContentType");
-        entry.Properties.Remove(FileMimeTypeResolver.PropertyKey);
+        entry.Properties.Remove(KnownPropertyKeys.MimeType);
+        entry.Properties.Remove(KnownPropertyKeys.MimeType);
         if (contentType is not null)
         {
-            entry.Properties["ContentType"] = contentType;
+            entry.Properties[KnownPropertyKeys.MimeType] = contentType;
         }
         if (!isFile)
         {
@@ -773,7 +774,7 @@ public sealed class AiDescriptionTests : IDisposable
             Type = CatalogDocumentType.File,
             Size = 1
         };
-        entry.Properties["FullName"] = path;
+        entry.Properties[KnownPropertyKeys.FullName] = path;
         stack.Catalog.Save("entry", entry);
         var order = new List<string>();
         var identity = new RecordingVideoIdentitySource(order);
@@ -785,7 +786,7 @@ public sealed class AiDescriptionTests : IDisposable
 
         Assert.Equal([identity.SourceId, "imdb"], order);
         Assert.Equal("665202", imdb.ObservedProperties!["ImdbId"]);
-        Assert.Equal("video/x-matroska", imdb.ObservedProperties["ContentType"]);
+        Assert.Equal("video/x-matroska", imdb.ObservedProperties[KnownPropertyKeys.MimeType]);
         Assert.Equal(1L, imdb.ObservedProperties["Length"]);
         Assert.Equal(MetadataTargetKind.Text, imdb.Target?.Kind);
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
@@ -922,7 +923,7 @@ public sealed class AiDescriptionTests : IDisposable
         using var stack = new Stack();
         using var store = StoreOf(stack);
         var entry = Entry("entry", "Series.S01E01");
-        entry.Properties["ContentType"] = "video/x-msvideo";
+        entry.Properties[KnownPropertyKeys.MimeType] = "video/x-msvideo";
         entry.Properties["AniDbId"] = "123";
         stack.Catalog.Save("entry", entry);
         var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann", "imdb", "wikipedia");

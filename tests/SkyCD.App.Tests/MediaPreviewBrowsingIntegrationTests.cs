@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -600,8 +601,8 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         await CaptureAsync(store, entry, catalog);
 
         // The catalog points at a path that does not exist; browsing must not care.
-        var disconnected = WithProperty(entry, "FullName", Path.Combine(sandbox.DatabaseDirectory, "gone", "track.mp3"));
-        Assert.False(File.Exists(disconnected.Properties["FullName"]!.ToString()));
+        var disconnected = WithProperty(entry, KnownPropertyKeys.FullName, Path.Combine(sandbox.DatabaseDirectory, "gone", "track.mp3"));
+        Assert.False(File.Exists(disconnected.Properties[KnownPropertyKeys.FullName]!.ToString()));
 
         var snapshot = new MediaPreviewResolver(store).Resolve(disconnected);
 
@@ -682,8 +683,8 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         Size = 64,
         Properties = new PropertiesCollection
         {
-            ["FullName"] = @"D:\Music\Mixtape\track.mp3",
-            ["LastWriteTime"] = new DateTimeOffset(2024, 3, 1, 12, 0, 0, TimeSpan.Zero).ToString("O")
+            [KnownPropertyKeys.FullName] = @"D:\Music\Mixtape\track.mp3",
+            [KnownPropertyKeys.LastWriteTime] = new DateTimeOffset(2024, 3, 1, 12, 0, 0, TimeSpan.Zero).ToString("O")
         }
     };
 
@@ -798,10 +799,10 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
 
     private sealed class FakePreviewCapability : FixtureFileGatherer
     {
-        public override MediaDescriptor FileDescriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, [new(MetadataPropertyNames.Preview)]));
+        public override MediaDescriptor FileDescriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, [new(KnownPropertyKeys.Thumbnail)]));
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
-            Task.FromResult(Publish(properties, (MetadataPropertyNames.Preview, new MediaPreviewArtifact("image/png", PreviewBytes))));
+            Task.FromResult(Publish(properties, (KnownPropertyKeys.Thumbnail, new MediaPreviewArtifact("image/png", PreviewBytes))));
     }
 }

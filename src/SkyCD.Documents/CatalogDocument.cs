@@ -1,3 +1,5 @@
+using SkyCD.SDK.Capabilities.Catalog;
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using IconifyBundle;
 using SkyCD.Couchbase.Attributes;
@@ -59,7 +61,7 @@ public sealed class CatalogDocument
         Status = Status,
         UnresolvedAscdStatus = UnresolvedAscdStatus,
         Properties = properties,
-        locationName = locationName,
+        ProjectedLocation = ProjectedLocation,
         displayName = displayName,
         badgeText = badgeText,
         badgeIcon = badgeIcon,
@@ -114,18 +116,19 @@ public sealed class CatalogDocument
         badgeAttention = attention;
     }
 
-    private string? locationName;
+    [CouchbaseTransient]
+    public ItemLocation? ProjectedLocation { get; private set; }
 
     /// <summary>
     /// Resolved physical storage location name, projected from the assigned location id. Persisted
-    /// assignments live in <c>Properties["LocationId"]</c> and are inherited from ancestors, so this
+    /// assignments live in <c>Properties["item_location"]</c> and are inherited from ancestors, so this
     /// value is computed at projection time and is never serialized.
     /// </summary>
-    public string Location => locationName ?? string.Empty;
+    public string Location => ProjectedLocation?.Name ?? string.Empty;
 
-    public bool HasLocation => !string.IsNullOrEmpty(locationName);
+    public bool HasLocation => !string.IsNullOrEmpty(ProjectedLocation?.Name);
 
-    public void SetLocationName(string? name) => locationName = name;
+    public void SetProjectedLocation(ItemLocation? location) => ProjectedLocation = location;
 
     public string DisplayType => Type.ToDisplayName();
 
@@ -172,7 +175,7 @@ public sealed class CatalogDocument
             Status = Status,
             UnresolvedAscdStatus = UnresolvedAscdStatus,
             Properties = properties,
-            locationName = locationName,
+            ProjectedLocation = ProjectedLocation,
             displayName = displayName,
             badgeText = badgeText,
             badgeIcon = badgeIcon,
@@ -185,7 +188,7 @@ public sealed class CatalogDocument
 
     private string ResolveIconGlyph()
     {
-        if (Properties.TryGetValue("Icon", out var iconValue) && iconValue is not null)
+        if (Properties.TryGetValue(KnownPropertyKeys.Icon, out var iconValue) && iconValue is not null)
         {
             if (iconValue is byte[] bytes)
             {

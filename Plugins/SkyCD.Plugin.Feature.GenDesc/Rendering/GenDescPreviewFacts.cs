@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Properties;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -25,10 +26,10 @@ internal static class GenDescPreviewFacts
             ["Name"] = sample.FileName,
             ["Title"] = sample.Title,
             ["Size"] = sample.SizeBytes.ToString(CultureInfo.InvariantCulture),
-            ["FullName"] = Path.Combine("C:", "Media", sample.FileName),
-            ["LastWriteTime"] = new DateTime(2024, 6, 1, 12, 0, 0, DateTimeKind.Utc)
+            [KnownPropertyKeys.FullName] = Path.Combine("C:", "Media", sample.FileName),
+            [KnownPropertyKeys.LastWriteTime] = new DateTime(2024, 6, 1, 12, 0, 0, DateTimeKind.Utc)
                 .ToString("O", CultureInfo.InvariantCulture),
-            ["ContentType"] = mimeType,
+
             ["mimetype"] = mimeType,
             ["Category"] = categoryKey,
             ["CategoryTitle"] = GenDescCategory.TitleFor(categoryKey)

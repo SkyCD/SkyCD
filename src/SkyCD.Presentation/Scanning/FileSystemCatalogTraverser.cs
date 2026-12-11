@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using System;
@@ -288,8 +289,8 @@ internal sealed class FileSystemCatalogTraverser
                 context.ThrowIfCancellationRequested();
                 var fileProperties = new PropertiesCollection
                 {
-                    ["FullName"] = entry.FullPath,
-                    ["LastWriteTime"] = entry.LastWriteTime.ToString("O")
+                    [KnownPropertyKeys.FullName] = entry.FullPath,
+                    [KnownPropertyKeys.LastWriteTime] = entry.LastWriteTime.ToString("O")
                 };
                 if (includeExtendedInfo)
                 {
@@ -314,7 +315,7 @@ internal sealed class FileSystemCatalogTraverser
 
                 if (FileMimeTypeResolver.Resolve(fileDoc) is { } mimeType)
                 {
-                    fileProperties[FileMimeTypeResolver.PropertyKey] = mimeType;
+                    fileProperties[KnownPropertyKeys.MimeType] = mimeType;
                 }
 
                 store.Add(entry.FullPath, fileDoc);
@@ -746,26 +747,26 @@ internal sealed class FileSystemCatalogTraverser
 
     private static void PopulateFileProperties(PropertiesCollection properties, ScanFileSystemEntry file)
     {
-        properties["Name"] = file.Name;
-        properties["Size"] = file.Length.ToString(CultureInfo.InvariantCulture);
-        properties["LastWriteTime"] = file.LastWriteTime.ToString("O");
-        properties["LastAccessTime"] = file.LastAccessTime.ToString("O");
-        properties["CreationTime"] = file.CreationTime.ToString("O");
+        properties[KnownPropertyKeys.Name] = file.Name;
+        properties[KnownPropertyKeys.Size] = file.Length.ToString(CultureInfo.InvariantCulture);
+        properties[KnownPropertyKeys.LastWriteTime] = file.LastWriteTime.ToString("O");
+        properties[KnownPropertyKeys.LastAccessTime] = file.LastAccessTime.ToString("O");
+        properties[KnownPropertyKeys.CreationTime] = file.CreationTime.ToString("O");
         properties["IsReadOnly"] = file.IsReadOnly.ToString();
-        properties["Attributes"] = file.Attributes.ToString();
-        properties["FullName"] = file.FullPath;
+        properties[KnownPropertyKeys.Attributes] = file.Attributes.ToString();
+        properties[KnownPropertyKeys.FullName] = file.FullPath;
     }
 
     private static void PopulateDirectoryProperties(PropertiesCollection properties, ScanFileSystemEntry dir)
     {
-        properties["Name"] = dir.Name;
-        properties["LastWriteTime"] = dir.LastWriteTime.ToString("O");
-        properties["LastAccessTime"] = dir.LastAccessTime.ToString("O");
-        properties["CreationTime"] = dir.CreationTime.ToString("O");
-        properties["Attributes"] = dir.Attributes.ToString();
-        properties["FullName"] = dir.FullPath;
-        properties["RealDirectoryFullName"] = dir.FullPath;
-        properties["RealDirectoryName"] = dir.Name;
+        properties[KnownPropertyKeys.Name] = dir.Name;
+        properties[KnownPropertyKeys.LastWriteTime] = dir.LastWriteTime.ToString("O");
+        properties[KnownPropertyKeys.LastAccessTime] = dir.LastAccessTime.ToString("O");
+        properties[KnownPropertyKeys.CreationTime] = dir.CreationTime.ToString("O");
+        properties[KnownPropertyKeys.Attributes] = dir.Attributes.ToString();
+        properties[KnownPropertyKeys.FullName] = dir.FullPath;
+        properties[KnownPropertyKeys.RealDirectoryFullName] = dir.FullPath;
+        properties[KnownPropertyKeys.RealDirectoryName] = dir.Name;
     }
 
     private sealed class DirectoryWorkItem

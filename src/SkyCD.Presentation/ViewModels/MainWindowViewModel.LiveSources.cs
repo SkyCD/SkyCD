@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -109,7 +110,7 @@ public partial class MainWindowViewModel
             }
 
             properties[LiveSourceRoot] = Path.GetFullPath(physicalRoot);
-            properties["Icon"] = CatalogDocument.CaptureFolderIconGlyph;
+            properties[KnownPropertyKeys.Icon] = CatalogDocument.CaptureFolderIconGlyph;
         }
 
         properties[CatalogRecordProjection.SourceTypeProperty] = folderType;
@@ -193,7 +194,7 @@ public partial class MainWindowViewModel
             var properties = existing is null ? new PropertiesCollection() : new PropertiesCollection(existing.Properties);
             foreach (var (key, value) in record.Properties)
             {
-                if (key.Equals("FullName", StringComparison.OrdinalIgnoreCase) ||
+                if (key.Equals(KnownPropertyKeys.FullName, StringComparison.OrdinalIgnoreCase) ||
                     key.StartsWith("skycd.live_source_", StringComparison.OrdinalIgnoreCase) ||
                     InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
                     CatalogPropertyProtection.IsEncrypted(value))
@@ -210,7 +211,7 @@ public partial class MainWindowViewModel
             {
                 var (physicalPath, segments) = RequireLiveSourceFile(folder, sourceFile);
                 parentId = EnsureLiveSourceDirectories(registration, segments);
-                properties["FullName"] = physicalPath;
+                properties[KnownPropertyKeys.FullName] = physicalPath;
                 size = new FileInfo(physicalPath).Length;
             }
             else if (catalogDirectories is not null)

@@ -12,6 +12,7 @@ using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
@@ -98,7 +99,8 @@ public sealed class NativeAscdCatalogStreamTests
         Assert.Equal(24L, photo.Size);
         Assert.Equal("Upper", photo.Properties["Rating"]);
         Assert.False(Assert.IsType<bool>(photo.Properties["rating"]));
-        Assert.Equal(location.Id, photo.Properties["LocationId"]);
+        Assert.Equal(location.Id, photo.Properties.GetItemLocation()?.SourceId);
+        Assert.DoesNotContain("LocationId", photo.Properties.Keys);
         Assert.Equal(tag.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(photo.Properties["Tags"])));
         Assert.Equal(tag.Name, Assert.Single(tags.GetAll()).Name);
         var restoredLocation = Assert.Single(locations.GetAll());

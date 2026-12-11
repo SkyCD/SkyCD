@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -68,7 +69,7 @@ public class LegacyScdPluginTests
             ParentId = "not-in-output",
             Path = "/https://example.test/Folder/File.txt",
             Size = 24,
-            Properties = new Dictionary<string, object?> { ["skycd.legacy_https_path"] = detachedPath }
+            Properties = new Dictionary<string, object?> { [KnownPropertyKeys.FullName] = detachedPath }
         };
         var length = await new LegacyScdPlugin().WriteAsync(files.Output, new[] { record }.ToAsyncEnumerable());
 

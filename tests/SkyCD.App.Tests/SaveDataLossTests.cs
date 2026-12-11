@@ -149,21 +149,15 @@ public sealed class SaveDataLossTests
         object? payload = ascd
             ? await CatalogFileImport.ReadAsync(manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None)
             : await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
-        var definitions = Assert.IsAssignableFrom<IReadOnlyList<LocationDocument>>(
-            CatalogLocationDefinitionRestoreService.Extract(payload));
         using var databaseManager = new DatabaseManager();
         using var database = databaseManager.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(databaseManager);
         var locationRepository = repositories.For<LocationDocument>();
         locationRepository.Save("stale", new LocationDocument { Id = "stale", Name = "Stale" });
-        CatalogLocationDefinitionRestoreService.Replace(locationRepository, definitions);
+        CatalogImport.ReplaceContents(repositories, payload, formatId, () => { });
 
         var catalogRepository = Assert.IsType<SkyCD.Documents.Repository.CatalogDocumentRepository>(
             repositories.For<CatalogDocument>());
-        foreach (var entry in CatalogImportTests.Extract(payload!))
-        {
-            catalogRepository.Save(entry.Id, entry);
-        }
 
         var restored = Assert.IsType<SkyCD.Documents.Repository.LocationDocumentRepository>(locationRepository);
         var locationsService = new SkyCD.Presentation.Locations.CatalogLocationService(catalogRepository, restored);

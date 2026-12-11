@@ -1,3 +1,5 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.FileFormats;
@@ -62,14 +64,19 @@ internal static class LegacyRowPaths
 
                 var savedPath = ReadString(current, "path").TrimStart('/');
                 var name = ReadString(current, "name");
-                var hasDetachedHttpsPath = TryGet(current, "legacyHttpsPath", out var detachedPath);
-                var detachedHttpsPath = detachedPath?.ToString();
+                var sourcePath = current.GetValueOrDefault("properties") is IReadOnlyDictionary<string, object?> properties
+                    ? properties.GetValueOrDefault(KnownPropertyKeys.FullName)?.ToString()
+                    : null;
+                var sourceHttpsPath = Uri.TryCreate(sourcePath, UriKind.Absolute, out var sourceUri) &&
+                                      sourceUri.Scheme == Uri.UriSchemeHttps
+                    ? sourcePath
+                    : null;
                 var isNetwork = IsNetworkRow(current);
                 var explicitHttpsPath = LegacyHttpsPaths.Compose(string.Empty, name,
                     allowExplicitUrl: string.IsNullOrWhiteSpace(parentId) || isNetwork);
-                if (explicitHttpsPath is not null || !string.IsNullOrEmpty(detachedHttpsPath))
+                if (explicitHttpsPath is not null || sourceHttpsPath is not null)
                 {
-                    paths[current] = (explicitHttpsPath ?? detachedHttpsPath!, false);
+                    paths[current] = (explicitHttpsPath ?? sourceHttpsPath!, false);
                 }
                 else if (string.IsNullOrWhiteSpace(parentId))
                 {
@@ -81,12 +88,8 @@ internal static class LegacyRowPaths
                 }
                 else
                 {
-                    // Untagged saved paths can also describe literal filesystem names.
-                    var isHttps = !hasDetachedHttpsPath && textFormat && IsHttpsPath(savedPath);
-                    paths[current] = isHttps
-                        ? (savedPath, false)
-                        : (savedPath.Replace('/', '\\'), savedPath.Split('/')
-                            .SkipLast(1).Any(segment => segment.Length > 0 && string.IsNullOrWhiteSpace(segment)));
+                    paths[current] = (savedPath.Replace('/', '\\'), savedPath.Split('/')
+                        .SkipLast(1).Any(segment => segment.Length > 0 && string.IsNullOrWhiteSpace(segment)));
                 }
 
                 break;

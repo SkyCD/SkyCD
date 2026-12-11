@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Properties;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,11 +20,6 @@ public sealed record GenDescEntryContext(
     string MimeType,
     IReadOnlyDictionary<string, string> Properties)
 {
-    private const string MimeTypePropertyKey = "mimetype";
-    private const string ContentTypePropertyKey = "ContentType";
-    private const string NamePropertyKey = "Name";
-    private const string SizePropertyKey = "Size";
-
     /// <summary>Binds a catalog record's stored properties directly as template variables.</summary>
     public static GenDescEntryContext FromRecord(CatalogRecord record)
     {
@@ -36,14 +32,14 @@ public sealed record GenDescEntryContext(
 
         // Name and Size are catalog columns that carry the same keys the scanner stores. A stored property
         // wins; the column fills the gap for a scan that omitted extended file info.
-        if (!properties.ContainsKey(NamePropertyKey))
+        if (!properties.ContainsKey(KnownPropertyKeys.Name))
         {
-            Add(properties, NamePropertyKey, record.Name);
+            Add(properties, KnownPropertyKeys.Name, record.Name);
         }
 
-        if (!properties.ContainsKey(SizePropertyKey) && record.Size > 0)
+        if (!properties.ContainsKey(KnownPropertyKeys.Size) && record.Size > 0)
         {
-            Add(properties, SizePropertyKey, record.Size.ToString(CultureInfo.InvariantCulture));
+            Add(properties, KnownPropertyKeys.Size, record.Size.ToString(CultureInfo.InvariantCulture));
         }
 
         var extension = ExtensionOf(record.Name);
@@ -63,18 +59,17 @@ public sealed record GenDescEntryContext(
         var extension = ExtensionOf(file.Name);
         var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            [NamePropertyKey] = file.Name,
-            [SizePropertyKey] = file.Length.ToString(CultureInfo.InvariantCulture),
-            ["FullName"] = file.FullName,
-            ["LastWriteTime"] = file.LastWriteTime.ToString("O", CultureInfo.InvariantCulture),
-            ["LastAccessTime"] = file.LastAccessTime.ToString("O", CultureInfo.InvariantCulture),
-            ["CreationTime"] = file.CreationTime.ToString("O", CultureInfo.InvariantCulture),
+            [KnownPropertyKeys.Name] = file.Name,
+            [KnownPropertyKeys.Size] = file.Length.ToString(CultureInfo.InvariantCulture),
+            [KnownPropertyKeys.FullName] = file.FullName,
+            [KnownPropertyKeys.LastWriteTime] = file.LastWriteTime.ToString("O", CultureInfo.InvariantCulture),
+            [KnownPropertyKeys.LastAccessTime] = file.LastAccessTime.ToString("O", CultureInfo.InvariantCulture),
+            [KnownPropertyKeys.CreationTime] = file.CreationTime.ToString("O", CultureInfo.InvariantCulture),
             ["IsReadOnly"] = file.IsReadOnly.ToString(),
-            ["Attributes"] = file.Attributes.ToString()
+            [KnownPropertyKeys.Attributes] = file.Attributes.ToString()
         };
         var mimeType = GenDescCategory.MimeFromExtension(extension);
-        properties[ContentTypePropertyKey] = mimeType;
-        properties[MimeTypePropertyKey] = mimeType;
+        properties[KnownPropertyKeys.MimeType] = mimeType;
         return new GenDescEntryContext(file.Name, extension, mimeType, properties);
     }
 
@@ -88,7 +83,7 @@ public sealed record GenDescEntryContext(
 
         var properties = new Dictionary<string, string>(Properties, StringComparer.OrdinalIgnoreCase)
         {
-            [MimeTypePropertyKey] = mimeType.Trim()
+            [KnownPropertyKeys.MimeType] = mimeType.Trim()
         };
         return this with { MimeType = mimeType.Trim(), Properties = properties };
     }
@@ -107,15 +102,9 @@ public sealed record GenDescEntryContext(
 
     private static string ResolveMimeType(IReadOnlyDictionary<string, string> properties, string extension)
     {
-        foreach (var key in new[] { MimeTypePropertyKey, ContentTypePropertyKey })
-        {
-            if (properties.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value))
-            {
-                return value.Trim();
-            }
-        }
-
-        return GenDescCategory.MimeFromExtension(extension);
+        return properties.TryGetValue(KnownPropertyKeys.MimeType, out var value) && !string.IsNullOrWhiteSpace(value)
+            ? value.Trim()
+            : GenDescCategory.MimeFromExtension(extension);
     }
 
     private static void Add(Dictionary<string, string> properties, string key, string? value)

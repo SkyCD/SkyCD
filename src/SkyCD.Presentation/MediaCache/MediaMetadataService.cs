@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,7 +20,6 @@ namespace SkyCD.Presentation.MediaCache;
 
 public sealed class MediaMetadataService
 {
-    public const string SourcePathPropertyKey = "FullName";
 
     private const int FileBufferBytes = 128 * 1024;
     private readonly MediaExtensionManager manager;
@@ -62,7 +62,7 @@ public sealed class MediaMetadataService
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(catalog);
 
-        var path = ReadString(entry.Properties, SourcePathPropertyKey);
+        var path = ReadString(entry.Properties, KnownPropertyKeys.FullName);
         var inspectDownload = string.IsNullOrWhiteSpace(path) && MagixRemoteMetadataSource.CanRead(entry);
         if (inspectDownload)
         {
@@ -108,7 +108,7 @@ public sealed class MediaMetadataService
 
         if (download is not null)
         {
-            entry.Properties["ContentType"] = download.ContentType;
+            entry.Properties[KnownPropertyKeys.MimeType] = download.ContentType;
         }
         else if (file.Length != entry.Size || !MatchesRecordedTimestamp(entry, file))
         {
@@ -329,7 +329,7 @@ public sealed class MediaMetadataService
 
     internal static bool MatchesRecordedTimestamp(CatalogDocument entry, FileInfo file)
     {
-        if (!entry.Properties.TryGetValue("LastWriteTime", out var raw) || raw is null)
+        if (!entry.Properties.TryGetValue(KnownPropertyKeys.LastWriteTime, out var raw) || raw is null)
         {
             return true;
         }
@@ -369,25 +369,20 @@ public sealed class MediaMetadataService
             return;
         }
 
-        if (MediaMimeType.IsGeneric(ReadString(entry.Properties, "ContentType")))
-        {
-            entry.Properties["ContentType"] = mimeType;
-        }
-
-        entry.Properties[MediaMimeType.PropertyKey] = mimeType;
+        entry.Properties[KnownPropertyKeys.MimeType] = mimeType;
     }
 
     private static string? ReadDetectedMimeType(MediaCacheRecord record)
     {
         if (!record.SchemaFields.Any(field =>
-                string.Equals(field.Key, MediaMimeType.SchemaFieldKey, StringComparison.OrdinalIgnoreCase)))
+                string.Equals(field.Key, KnownPropertyKeys.MimeType, StringComparison.OrdinalIgnoreCase)))
         {
             return null;
         }
 
         return record.Metadata
             .Where(value => value.Type == CachedMetadataType.Text &&
-                            string.Equals(value.Key, MediaMimeType.SchemaFieldKey, StringComparison.OrdinalIgnoreCase))
+                            string.Equals(value.Key, KnownPropertyKeys.MimeType, StringComparison.OrdinalIgnoreCase))
             .Select(value => value.Text)
             .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
     }

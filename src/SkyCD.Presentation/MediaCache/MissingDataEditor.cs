@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -119,7 +120,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
 
         var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["ContentType"] = requiredFields.ResolveFileType(entry)!,
+            [KnownPropertyKeys.MimeType] = requiredFields.ResolveFileType(entry)!,
             ["FileName"] = entry.Name
         };
         var sourceIds = new List<string>();

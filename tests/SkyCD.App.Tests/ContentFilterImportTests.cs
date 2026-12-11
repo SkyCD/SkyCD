@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.IO;
 using System.Linq;
@@ -50,7 +51,7 @@ public sealed class ContentFilterImportTests : IDisposable
         var scan = new FolderCatalogScanner().Scan(new FolderScanOptions(workspace.Root, TargetParentId: parentId));
         if (!keepMimeType)
         {
-            scan.Single(document => document.Name == "secret.txt").Properties.Remove(MediaMimeType.PropertyKey);
+            scan.Single(document => document.Name == "secret.txt").Properties.Remove(KnownPropertyKeys.MimeType);
         }
 
         await viewModel.AddImportedDocumentsAsync(scan);

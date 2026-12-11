@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -158,7 +159,7 @@ public sealed class CatalogEntryMerger
                 if (string.Equals(key, CatalogDocument.SizeKnownPropertyKey, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(key, "OpenSubtitlesHash",
                         StringComparison.OrdinalIgnoreCase) ||
-                    key.Equals(SkyCD.Presentation.MediaCache.FileMimeTypeResolver.PropertyKey,
+                    key.Equals(KnownPropertyKeys.MimeType,
                         StringComparison.OrdinalIgnoreCase) ||
                     key.Equals("ScannedImdbId", StringComparison.OrdinalIgnoreCase) ||
                     key.Equals("ScannedAniDbId", StringComparison.OrdinalIgnoreCase) ||

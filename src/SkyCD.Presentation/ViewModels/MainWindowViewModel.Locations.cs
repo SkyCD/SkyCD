@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,18 +24,18 @@ public partial class MainWindowViewModel
 
         var all = GetAllCatalogEntries();
         locationService.ProjectLocations(all);
-        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        var locations = new Dictionary<string, ItemLocation>(StringComparer.Ordinal);
         foreach (var entry in all)
         {
-            if (entry.HasLocation)
+            if (entry.ProjectedLocation is { } location)
             {
-                names[entry.Id] = entry.Location;
+                locations[entry.Id] = location;
             }
         }
 
         foreach (var entry in entries)
         {
-            entry.SetLocationName(names.TryGetValue(entry.Id, out var name) ? name : null);
+            entry.SetProjectedLocation(locations.GetValueOrDefault(entry.Id));
         }
 
         return entries;

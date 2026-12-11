@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -34,7 +35,7 @@ public sealed class AiScanExclusionTests : IDisposable
     public void FileMimeTypeResolver_PrefersStoredContentTypeOverExtension()
     {
         var entry = Entry("entry", "photo.png");
-        entry.Properties["ContentType"] = "application/pdf";
+        entry.Properties[KnownPropertyKeys.MimeType] = "application/pdf";
 
         Assert.Equal("application/pdf", FileMimeTypeResolver.Resolve(entry));
     }

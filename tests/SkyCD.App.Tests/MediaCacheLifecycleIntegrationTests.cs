@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -77,7 +78,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
             Assert.Equal("kbps", metadata.SchemaFields.Single(field => field.Key == "Bitrate").Unit);
 
             var preview = records.Single(record => record.Artifacts.Count > 0);
-            Assert.True(store.TryReadArtifact(preview.Id, "preview:0", out var data));
+            Assert.True(store.TryReadArtifact(preview.Id, KnownPropertyKeys.Thumbnail, out var data));
             Assert.Equal(PreviewBytes, data);
             Assert.Equal(Sha256(PreviewBytes), preview.Artifacts[0].Sha256);
 
@@ -192,8 +193,8 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
 
         Assert.Equal(MediaMetadataOrigin.UserEdited, fields.Single(field => field.Key == "Tags").Origin);
         Assert.Equal(MediaMetadataOrigin.UserEdited, fields.Single(field => field.Key == "CustomRating").Origin);
-        Assert.DoesNotContain(fields, field => field.Key == "FullName");
-        Assert.DoesNotContain(fields, field => field.Key == "LastWriteTime");
+        Assert.DoesNotContain(fields, field => field.Key == KnownPropertyKeys.FullName);
+        Assert.DoesNotContain(fields, field => field.Key == KnownPropertyKeys.LastWriteTime);
     }
 
     [Fact]
@@ -317,7 +318,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         Assert.All(records, record => Assert.Equal(MediaCacheRecordState.Captured, record.State));
 
         var previewRecord = records.Single(record => record.Artifacts.Count > 0);
-        Assert.True(store.TryReadArtifact(previewRecord.Id, "preview:0", out var data));
+        Assert.True(store.TryReadArtifact(previewRecord.Id, KnownPropertyKeys.Thumbnail, out var data));
         Assert.Equal(PreviewBytes, data);
     }
 
@@ -572,7 +573,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         Assert.Equal("artifact-limit", record.FailureReason);
         Assert.Empty(record.Artifacts);
         Assert.Equal(0, record.ArtifactBytes);
-        Assert.False(store.TryReadArtifact(record.Id, "preview:0", out _));
+        Assert.False(store.TryReadArtifact(record.Id, KnownPropertyKeys.Thumbnail, out _));
 
         var oversized = BuildArtifactRecord("entry-oversized", "fingerprint-oversized", PreviewBytes);
         Assert.Throws<MediaCacheArtifactTooLargeException>(() => store.Save(oversized));
@@ -602,7 +603,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         var preview = store.GetRecordsForEntry(EntryId).Single(record => record.Artifacts.Count > 0);
         store.DeleteRecord(preview.Id);
         store.Save(new MediaCachePayload(preview));
-        Assert.False(store.TryReadArtifact(preview.Id, "preview:0", out _));
+        Assert.False(store.TryReadArtifact(preview.Id, KnownPropertyKeys.Thumbnail, out _));
 
         var integrity = store.VerifyArtifacts();
         Assert.Equal(1, integrity.MissingRecordCount);
@@ -615,7 +616,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         Assert.Equal(0, imported.MissingArtifactCount);
         Assert.Equal(0, imported.IncompleteRecordCount);
 
-        Assert.True(store.TryReadArtifact(preview.Id, "preview:0", out var restored));
+        Assert.True(store.TryReadArtifact(preview.Id, KnownPropertyKeys.Thumbnail, out var restored));
         Assert.Equal(PreviewBytes, restored);
         Assert.Equal(MediaCacheRecordState.Captured, store.GetRecord(preview.Id)!.State);
         Assert.Equal(0, store.VerifyArtifacts().MissingRecordCount);
@@ -688,7 +689,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
 
         Assert.Equal(2, store.GetRecordsForEntry(EntryId).Count(record => record.State == MediaCacheRecordState.Captured));
         var preview = store.GetRecordsForEntry(EntryId).Single(record => record.Artifacts.Count > 0);
-        Assert.True(store.TryReadArtifact(preview.Id, "preview:0", out var data));
+        Assert.True(store.TryReadArtifact(preview.Id, KnownPropertyKeys.Thumbnail, out var data));
         Assert.Equal(PreviewBytes, data);
 
         await ExtractAsync(
@@ -848,8 +849,8 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
             Size = 64,
             Properties = new PropertiesCollection
             {
-                ["FullName"] = @"D:\Music\Mixtape\track.mp3",
-                ["LastWriteTime"] = new DateTimeOffset(2024, 3, 1, 12, 0, 0, TimeSpan.Zero).ToString("O")
+                [KnownPropertyKeys.FullName] = @"D:\Music\Mixtape\track.mp3",
+                [KnownPropertyKeys.LastWriteTime] = new DateTimeOffset(2024, 3, 1, 12, 0, 0, TimeSpan.Zero).ToString("O")
             }
         };
 
@@ -952,7 +953,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
             [
                 new MediaArtifactReference
                 {
-                    Key = "preview:0",
+                    Key = KnownPropertyKeys.Thumbnail,
                     ContentType = "image/png",
                     Length = bytes.Length,
                     Sha256 = Sha256(bytes)
@@ -960,7 +961,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
             ]
         };
 
-        return new MediaCachePayload(record, new Dictionary<string, byte[]> { ["preview:0"] = bytes });
+        return new MediaCachePayload(record, new Dictionary<string, byte[]> { [KnownPropertyKeys.Thumbnail] = bytes });
     }
 
     private static string SaveMetadataRecord(
@@ -1067,7 +1068,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         public byte[] Bytes { get; init; } = PreviewBytes;
         public bool Fail { get; set; }
 
-        public override MediaDescriptor FileDescriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, [new(MetadataPropertyNames.Preview)]));
+        public override MediaDescriptor FileDescriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, [new(KnownPropertyKeys.Thumbnail)]));
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
@@ -1077,7 +1078,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
                 throw new IOException("Private preview failure");
             }
 
-            return Task.FromResult(Publish(properties, (MetadataPropertyNames.Preview, new MediaPreviewArtifact("image/png", Bytes))));
+            return Task.FromResult(Publish(properties, (KnownPropertyKeys.Thumbnail, new MediaPreviewArtifact("image/png", Bytes))));
         }
     }
 

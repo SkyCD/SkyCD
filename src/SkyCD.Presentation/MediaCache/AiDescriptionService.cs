@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -148,7 +149,7 @@ public sealed class AiDescriptionService
         }
 
         if (fillMissingData && (Read(entryId).HasText ||
-            (entry?.Properties.TryGetValue("Description", out var existing) == true &&
+            (entry?.Properties.TryGetValue(KnownPropertyKeys.Description, out var existing) == true &&
                 !string.IsNullOrWhiteSpace(existing?.ToString()))))
         {
             return new AiDescriptionGenerationOutcome(Read(entryId), Skipped: true);

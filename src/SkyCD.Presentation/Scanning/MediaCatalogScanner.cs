@@ -1,3 +1,5 @@
+using SkyCD.SDK.Capabilities.Catalog;
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -9,7 +11,6 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Operations;
-using SkyCD.Presentation.Locations;
 
 namespace SkyCD.Presentation.Scanning;
 
@@ -99,13 +100,13 @@ public sealed class MediaCatalogScanner(
         {
             // These two keys identify the drive for media metadata capture; without a filesystem they are
             // the only facts the entry can carry, so they do not depend on the optional media-info setting.
-            rootProperties["RootDirectory"] = driveInfo.RootDirectory;
-            rootProperties["DriveType"] = driveInfo.DriveType.ToString();
+            rootProperties[KnownPropertyKeys.RootDirectory] = driveInfo.RootDirectory;
+            rootProperties[KnownPropertyKeys.DriveType] = driveInfo.DriveType.ToString();
         }
 
         if (!string.IsNullOrWhiteSpace(options.LocationId))
         {
-            rootProperties[CatalogLocationService.LocationPropertyKey] = options.LocationId.Trim();
+            rootProperties[KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = options.LocationId.Trim() };
         }
 
         var rootDoc = new CatalogDocument
@@ -143,16 +144,16 @@ public sealed class MediaCatalogScanner(
 
     private static void PopulateMediaDriveProperties(PropertiesCollection properties, MediaDriveInfo drive)
     {
-        properties["Title"] = drive.Name;
-        properties["VolumeLabel"] = drive.VolumeLabel ?? string.Empty;
-        properties["RootDirectory"] = drive.RootDirectory;
-        properties["AvailableFreeSpace"] = drive.AvailableFreeSpace.ToString(CultureInfo.InvariantCulture);
-        properties["TotalFreeSpace"] = drive.TotalFreeSpace.ToString(CultureInfo.InvariantCulture);
-        properties["TotalSize"] = drive.TotalSize.ToString(CultureInfo.InvariantCulture);
-        properties["DriveType"] = drive.DriveType.ToString();
+        properties[KnownPropertyKeys.Name] = drive.Name;
+        properties[KnownPropertyKeys.VolumeLabel] = drive.VolumeLabel ?? string.Empty;
+        properties[KnownPropertyKeys.RootDirectory] = drive.RootDirectory;
+        properties[KnownPropertyKeys.AvailableFreeSpace] = drive.AvailableFreeSpace.ToString(CultureInfo.InvariantCulture);
+        properties[KnownPropertyKeys.TotalFreeSpace] = drive.TotalFreeSpace.ToString(CultureInfo.InvariantCulture);
+        properties[KnownPropertyKeys.TotalSize] = drive.TotalSize.ToString(CultureInfo.InvariantCulture);
+        properties[KnownPropertyKeys.DriveType] = drive.DriveType.ToString();
         if (!string.IsNullOrWhiteSpace(drive.DriveFormat))
         {
-            properties["DriveFormat"] = drive.DriveFormat;
+            properties[KnownPropertyKeys.DriveFormat] = drive.DriveFormat;
         }
     }
 

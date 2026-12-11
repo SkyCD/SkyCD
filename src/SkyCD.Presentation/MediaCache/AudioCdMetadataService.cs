@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -24,8 +25,6 @@ public sealed record AudioCdDiscRoot(string RootPath, CatalogDocument? RootDocum
 /// </summary>
 public sealed class AudioCdMetadataService
 {
-    private const string RootDirectoryPropertyKey = "RootDirectory";
-    private const string DriveTypePropertyKey = "DriveType";
     private const string TrackExtension = ".cda";
 
     private readonly IMediaTargetMetadataProvider provider;
@@ -103,7 +102,7 @@ public sealed class AudioCdMetadataService
                 continue;
             }
 
-            var rootPath = ReadProperty(document.Properties, RootDirectoryPropertyKey)?.Trim();
+            var rootPath = ReadProperty(document.Properties, KnownPropertyKeys.RootDirectory)?.Trim();
             if (string.IsNullOrEmpty(rootPath) || !IsOpticalDrive(document))
             {
                 continue;
@@ -120,7 +119,7 @@ public sealed class AudioCdMetadataService
                 continue;
             }
 
-            var fullName = ReadProperty(document.Properties, MediaMetadataService.SourcePathPropertyKey);
+            var fullName = ReadProperty(document.Properties, KnownPropertyKeys.FullName);
             if (string.IsNullOrWhiteSpace(fullName))
             {
                 continue;
@@ -172,7 +171,7 @@ public sealed class AudioCdMetadataService
                 continue;
             }
 
-            var fullName = ReadProperty(document.Properties, MediaMetadataService.SourcePathPropertyKey);
+            var fullName = ReadProperty(document.Properties, KnownPropertyKeys.FullName);
             if (!IsDirectlyUnder(fullName, root.RootPath))
             {
                 continue;
@@ -226,19 +225,18 @@ public sealed class AudioCdMetadataService
         };
 
         Dictionary<string, byte[]>? artifacts = null;
-        if (properties.TryGetValue(MetadataPropertyNames.Preview, out var image) &&
+        if (properties.TryGetValue(KnownPropertyKeys.CoverImage, out var image) &&
             image is MediaPreviewArtifact cover && !cover.Data.IsEmpty)
         {
             var bytes = cover.Data.ToArray();
-            const string key = "preview:0";
             record.Artifacts.Add(new MediaArtifactReference
             {
-                Key = key,
+                Key = KnownPropertyKeys.CoverImage,
                 ContentType = cover.ContentType,
                 Length = bytes.Length,
                 Sha256 = MediaCacheHashing.Sha256Hex(bytes)
             });
-            artifacts = new Dictionary<string, byte[]>(StringComparer.Ordinal) { [key] = bytes };
+            artifacts = new Dictionary<string, byte[]>(StringComparer.Ordinal) { [KnownPropertyKeys.CoverImage] = bytes };
         }
 
         record.WithRecalculatedSizes();
@@ -257,7 +255,7 @@ public sealed class AudioCdMetadataService
     }
 
     private static bool IsOpticalDrive(CatalogDocument document) =>
-        string.Equals(ReadProperty(document.Properties, DriveTypePropertyKey), "CDRom",
+        string.Equals(ReadProperty(document.Properties, KnownPropertyKeys.DriveType), "CDRom",
             StringComparison.OrdinalIgnoreCase);
 
     private static bool IsDirectlyUnder(string? fullName, string rootPath)

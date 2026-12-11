@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -87,7 +88,7 @@ public sealed class TypedJsonCatalogHostTests
             Id = "track", Name = "Track", ParentId = "root", Type = CatalogDocumentType.File,
             Properties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["LastWriteTime"] = Modified,
+                [KnownPropertyKeys.LastWriteTime] = Modified,
                 ["Reading"] = true,
                 ["reading"] = 42,
                 ["SkyCD.InternetSource.EncryptedConnection"] = ProtectedValue,
@@ -114,7 +115,7 @@ public sealed class TypedJsonCatalogHostTests
         Assert.Equal("root", track.GetProperty("parentId").GetString());
         Assert.Equal(Modified, track.GetProperty("modified").GetString());
         var properties = track.GetProperty("properties");
-        Assert.Equal(Modified, properties.GetProperty("LastWriteTime").GetString());
+        Assert.Equal(Modified, properties.GetProperty(KnownPropertyKeys.LastWriteTime).GetString());
         Assert.True(properties.GetProperty("Reading").GetBoolean());
         Assert.Equal(42, properties.GetProperty("reading").GetInt32());
         Assert.True(properties.TryGetProperty(InternetSourceRefreshSettings.EncryptedConnectionKey, out var protection));

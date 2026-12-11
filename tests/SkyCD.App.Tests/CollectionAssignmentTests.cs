@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -384,10 +385,10 @@ public sealed class CollectionAssignmentTests : IDisposable
         Type = CatalogDocumentType.Media,
         Properties = new SkyCD.Documents.Collections.PropertiesCollection
         {
-            ["RootDirectory"] = "test-root",
-            ["VolumeLabel"] = "Test media",
-            ["TotalSize"] = "1000",
-            ["DriveFormat"] = "TEST"
+            [KnownPropertyKeys.RootDirectory] = "test-root",
+            [KnownPropertyKeys.VolumeLabel] = "Test media",
+            [KnownPropertyKeys.TotalSize] = "1000",
+            [KnownPropertyKeys.DriveFormat] = "TEST"
         }
     };
 

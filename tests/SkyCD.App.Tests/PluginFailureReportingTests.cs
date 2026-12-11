@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -192,7 +193,7 @@ public sealed class PluginFailureReportingTests
 
     private sealed class ThrowingPreviewCapability : FixtureFileGatherer
     {
-        public override MediaDescriptor FileDescriptor => new([".mp4"], [], new MediaMetadataSchema("fake.preview", 1, [new(MetadataPropertyNames.Preview)]));
+        public override MediaDescriptor FileDescriptor => new([".mp4"], [], new MediaMetadataSchema("fake.preview", 1, [new(KnownPropertyKeys.Thumbnail)]));
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("preview failure");
@@ -211,7 +212,7 @@ public sealed class PluginFailureReportingTests
 
     private sealed class UnavailablePreviewCapability : FixtureFileGatherer, IMediaPreviewAvailability
     {
-        public override MediaDescriptor FileDescriptor => new([".mp4"], [], new MediaMetadataSchema("fake.poster", 1, [new(MetadataPropertyNames.Preview)]));
+        public override MediaDescriptor FileDescriptor => new([".mp4"], [], new MediaMetadataSchema("fake.poster", 1, [new(KnownPropertyKeys.Thumbnail)]));
 
         public string? PreviewUnavailableReason => "poster decoder unavailable";
 
