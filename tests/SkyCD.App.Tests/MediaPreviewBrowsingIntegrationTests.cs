@@ -89,6 +89,10 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
             MediaMetadataValueFormatter.FormatProperty(KnownPropertyKeys.Bitrate, 192_500L, CachedMetadataType.Integer));
         Assert.Equal(48_000L.ToString("N0", culture) + " Hz",
             MediaMetadataValueFormatter.FormatProperty(KnownPropertyKeys.SampleRate, 48_000L, CachedMetadataType.Integer));
+        Assert.Equal("f/" + 2.8.ToString("0.###", culture),
+            MediaMetadataValueFormatter.FormatProperty(KnownPropertyKeys.Aperture, 2.8, CachedMetadataType.Number));
+        Assert.Equal(2.5.ToString("0.###", culture) + " ms",
+            MediaMetadataValueFormatter.FormatProperty(KnownPropertyKeys.ExposureTime, 0.0025, CachedMetadataType.Number));
         Assert.Equal("42", MediaMetadataValueFormatter.FormatProperty("plugin_count", 42L, CachedMetadataType.Integer));
     }
 

@@ -160,10 +160,16 @@ public static class MediaMetadataValueFormatter
             KnownPropertyKeys.AvailableFreeSpace && value is long bytes)
             return SizeFormatting.FormatBytes(bytes, formatProvider: LocalizationService.Current.CurrentCulture);
 
+        if (key == KnownPropertyKeys.Aperture && value is not null)
+            return "f/" + Format(value, type, null, localizer);
+
+        if (key == KnownPropertyKeys.ExposureTime && value is double exposure && exposure is > 0 and < 0.1)
+            return Format(exposure * 1000, CachedMetadataType.Number, "ms", localizer);
+
         var unit = key switch
         {
             KnownPropertyKeys.SampleRate => "Hz",
-            KnownPropertyKeys.Duration => "s",
+            KnownPropertyKeys.Duration or KnownPropertyKeys.ExposureTime => "s",
             KnownPropertyKeys.Width or KnownPropertyKeys.Height => "px",
             KnownPropertyKeys.RotationDegrees => "deg",
             KnownPropertyKeys.FocalLength => "mm",
