@@ -488,7 +488,7 @@ public partial class MainWindowViewModel
         }
     }
 
-    private static string ResolveCaptureParent(CatalogDocumentRepository repository, string? parentId)
+    private static string? ResolveCaptureParent(CatalogDocumentRepository repository, string? parentId)
     {
         if (parentId is not null && repository.Get(parentId) is { } parent && DropDestination.IsContainer(parent.Type))
         {
@@ -501,14 +501,7 @@ public partial class MainWindowViewModel
             return root.Id;
         }
 
-        var libraryId = DropDestination.LibraryRootId;
-        repository.Save(libraryId, new CatalogDocument
-        {
-            Id = libraryId,
-            Name = "Library",
-            Type = CatalogDocumentType.Folder
-        });
-        return libraryId;
+        return null;
     }
 
     internal bool CanWriteLiveSources(CatalogDocumentRepository repository) =>
