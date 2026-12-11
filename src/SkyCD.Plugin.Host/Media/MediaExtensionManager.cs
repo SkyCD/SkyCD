@@ -348,8 +348,9 @@ public sealed class MediaExtensionManager
 
                 if (gatherer is IMediaPreviewAvailability { PreviewUnavailableReason: { } reason })
                 {
+                    var itemName = item.FileName ?? Path.GetFileName(sourcePath);
                     PluginFailure.Publish(gatherer.GetType(), "media", new PreviewDecoderUnavailableException(reason),
-                        provider.PluginId, reason, fileName, isWarning: true);
+                        provider.PluginId, reason, itemName, isWarning: true);
                     return null;
                 }
 
