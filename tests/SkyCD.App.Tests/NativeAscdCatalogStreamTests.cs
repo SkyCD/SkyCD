@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -99,7 +100,7 @@ public sealed class NativeAscdCatalogStreamTests
         Assert.Equal(24L, photo.Size);
         Assert.Equal("Upper", photo.Properties["Rating"]);
         Assert.False(Assert.IsType<bool>(photo.Properties["rating"]));
-        Assert.Equal(location.Id, photo.Properties.GetItemLocation()?.SourceId);
+        Assert.Equal(location.Id, Assert.IsType<ItemLocation>(photo.Properties[KnownPropertyKeys.ItemLocation]).SourceId);
         Assert.DoesNotContain("LocationId", photo.Properties.Keys);
         Assert.Equal(tag.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(photo.Properties["Tags"])));
         Assert.Equal(tag.Name, Assert.Single(tags.GetAll()).Name);

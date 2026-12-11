@@ -135,7 +135,7 @@ public sealed class LocationAssignmentTests : IDisposable
         Assert.Equal("Garage", location.Name);
         Assert.Equal(location.Id, service.GetEntryOwnLocationId("media"));
         var persisted = reopened.Catalog.Get("media")!.Properties;
-        Assert.Equal(location.Id, persisted.GetItemLocation()?.SourceId);
+        Assert.Equal(location.Id, Assert.IsType<ItemLocation>(persisted[KnownPropertyKeys.ItemLocation]).SourceId);
         Assert.DoesNotContain("LocationId", persisted.Keys);
         Assert.Equal(location.Id, service.GetEntryEffectiveLocationId("file"));
     }
@@ -315,7 +315,7 @@ public sealed class LocationAssignmentTests : IDisposable
         Assert.Equal(location.Id, stack.Service.GetEntryOwnLocationId("a"));
         Assert.Equal("2", location.Floor);
         Assert.Equal("Vilnius", location.City);
-        Assert.Equal(location.Id, entry.Properties.GetItemLocation()?.SourceId);
+        Assert.Equal(location.Id, Assert.IsType<ItemLocation>(entry.Properties[KnownPropertyKeys.ItemLocation]).SourceId);
         Assert.DoesNotContain("LocationId", entry.Properties.Keys);
     }
 

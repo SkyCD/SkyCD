@@ -139,7 +139,7 @@ internal static class CatalogWritePreparation
                 {
                     [KnownPropertyKeys.ItemLocation] = location is not null
                         ? CatalogLocationService.ToItemLocation(location)
-                        : document.Properties.GetItemLocation() ?? new ItemLocation { SourceId = id }
+                        : (document.Properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation) ?? new ItemLocation { SourceId = id }
                 };
                 properties.Remove(CatalogLocationService.LegacyLocationPropertyKey);
             }
