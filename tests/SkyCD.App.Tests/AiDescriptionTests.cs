@@ -795,6 +795,7 @@ public sealed class AiDescriptionTests : IDisposable
     {
         public string SourceId => VideoIdentityCache.IdentitySourceId;
         public string DisplayName => "Fixture video identity";
+        public bool IsSupported(MetadataGatheringInput input) => input.MimeType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
         public IReadOnlyList<string> KnownHosts => [];
 
         public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,

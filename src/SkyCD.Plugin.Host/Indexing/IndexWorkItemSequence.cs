@@ -93,8 +93,8 @@ public sealed class IndexWorkItemSequence
                 {
                     IndexSource = request,
                     IndexQueue = queue,
-                    Target = target,
-                    Properties = MetadataGathererInput.Prepare(snapshot, cancellationToken)
+                    Path = request.SourcePath,
+                    MimeType = MetadataGathererInput.Prepare(snapshot, cancellationToken)
                 };
                 var result = await MetadataGathererInput.GatherAsync(provider, target, snapshot, cancellationToken, input)
                     .ConfigureAwait(false);

@@ -17,16 +17,16 @@ internal static class OnlineMetadataLookup
             : request.FilePath is { Length: > 0 } path ? MetadataTarget.FilePath(path)
             : MetadataTarget.Text(string.Empty);
         var file = request.File;
-        var properties = MetadataGathererInput.Prepare(snapshot, cancellationToken,
+        var mimeType = MetadataGathererInput.Prepare(snapshot, cancellationToken,
             ("Language", request.Language), ("Query", target.Kind == MetadataTargetKind.Url ? request.Query : null),
             (KnownPropertyKeys.MimeType, file?.ContentType), ("Length", file?.Source.CanSeek == true ? file.Source.Length : null));
+        var location = target.Kind is MetadataTargetKind.FilePath or MetadataTargetKind.Url ? target.Value : null;
         using var input = file is null
-            ? new MetadataGatheringInput { Target = target, Properties = properties, OnlineLookup = request }
+            ? new MetadataGatheringInput { Path = location, MimeType = mimeType }
             : new MetadataGatheringInput(file.Source)
             {
-                Target = target,
-                Properties = properties,
-                OnlineLookup = request,
+                Path = location,
+                MimeType = mimeType,
                 FileName = request.FilePath is { Length: > 0 } pathToFile ? System.IO.Path.GetFileName(pathToFile) : null
             };
         var result = await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, cancellationToken, input)

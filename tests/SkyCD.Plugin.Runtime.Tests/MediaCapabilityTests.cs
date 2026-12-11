@@ -380,7 +380,7 @@ public sealed class FakeLocalMetadataCapability()
     public (string Path, string? Extension, object? ContentType, object? Length) Context { get; private set; }
 
     public override bool IsSupported(MetadataGatheringInput input) =>
-        input.OnlineLookup is null && input.FileName is not null && input.Target?.Kind == MetadataTargetKind.FilePath;
+        input.FileName is not null && input.Path is { } path && Path.IsPathFullyQualified(path);
 
     public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)
@@ -416,7 +416,7 @@ public sealed class FakeLocalPreviewCapability()
     public byte[] Bytes { get; } = [1, 2, 3];
 
     public override bool IsSupported(MetadataGatheringInput input) =>
-        input.OnlineLookup is null && input.FileName is not null && input.Target?.Kind == MetadataTargetKind.FilePath;
+        input.FileName is not null && input.Path is { } path && Path.IsPathFullyQualified(path);
 
     public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)

@@ -173,7 +173,7 @@ public sealed class MediaMimeTypeDetectionTests
 
         public bool IsSupported(MetadataGatheringInput input) =>
             descriptor.SchemaId == "test.mime"
-                ? input.FileName is not null && MediaMimeType.IsGeneric(input.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType) as string)
+                ? input.FileName is not null && MediaMimeType.IsGeneric(input.MimeType)
                 : input.MatchesFile(SupportedExtensions, SupportedContentTypes);
 
         public abstract Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,

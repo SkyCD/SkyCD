@@ -250,8 +250,8 @@ public sealed class UnifiedMetadataGathererTests
         public List<string> Operations { get; } = [];
 
         public bool IsSupported(MetadataGatheringInput input) =>
-            input.MediaRoot is not null || input.OnlineLookup is not null ||
-            (input.FileExtension == "test" && input.Target?.Kind == MetadataTargetKind.FilePath);
+            input.MediaRoot is not null || input.FileName is null ||
+            (input.FileExtension == "test" && input.Path is { } path && Path.IsPathFullyQualified(path));
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => throw new InvalidOperationException();

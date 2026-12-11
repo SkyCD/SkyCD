@@ -303,8 +303,8 @@ public sealed class MediaExtensionManager
         {
             FileName = fileName,
             GroupKey = item.GroupKey,
-            Target = target,
-            Properties = PrepareFileProperties(snapshot, item, CancellationToken.None)
+            Path = target.Kind == MetadataTargetKind.FilePath ? target.Value : null,
+            MimeType = PrepareFileInput(snapshot, item, CancellationToken.None)
         };
         try
         {
@@ -340,8 +340,8 @@ public sealed class MediaExtensionManager
                     FileName = fileName,
                     GroupKey = item.GroupKey,
                     Progress = progress,
-                    Target = target,
-                    Properties = PrepareFileProperties(snapshot, item, token)
+                    Path = target.Kind == MetadataTargetKind.FilePath ? target.Value : null,
+                    MimeType = PrepareFileInput(snapshot, item, token)
                 };
                 var gatherer = (IMetadataGatherer)provider.Capability;
                 if (!gatherer.IsSupported(input)) return null;
@@ -369,7 +369,7 @@ public sealed class MediaExtensionManager
         }
     }
 
-    private static IReadOnlyDictionary<string, object> PrepareFileProperties(
+    private static string? PrepareFileInput(
         PropertiesCollectionSnapshot snapshot, MediaScanItem item, CancellationToken token) =>
         MetadataGathererInput.Prepare(snapshot, token, (KnownPropertyKeys.MimeType, item.ContentType), ("Length", item.Length));
 

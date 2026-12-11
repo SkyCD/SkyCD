@@ -1,18 +1,17 @@
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Properties;
 
 namespace SkyCD.Plugin.Host.Media;
 
 internal static class MetadataGathererInput
 {
-    internal static IReadOnlyDictionary<string, object> Prepare(PropertiesCollectionSnapshot snapshot,
+    internal static string? Prepare(PropertiesCollectionSnapshot snapshot,
         CancellationToken token, params (string Key, object? Value)[] context)
     {
         snapshot.SetContext(token, context);
-        return new ReadOnlyDictionary<string, object>(snapshot.GathererProperties);
+        return snapshot.TryGetValue(KnownPropertyKeys.MimeType, out var contentType) ? contentType as string : null;
     }
 
     internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer, MetadataTarget target,

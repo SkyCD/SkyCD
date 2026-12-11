@@ -15,8 +15,8 @@ internal static class MetadataTargetAdapter
         using var input = new MetadataGatheringInput
         {
             MediaRoot = target,
-            Target = metadataTarget,
-            Properties = MetadataGathererInput.Prepare(snapshot, cancellationToken,
+            Path = metadataTarget.Kind is MetadataTargetKind.FilePath or MetadataTargetKind.Url ? metadataTarget.Value : null,
+            MimeType = MetadataGathererInput.Prepare(snapshot, cancellationToken,
                 ("MediaKind", target.Kind.ToString()), ("Name", target.Name))
         };
         return await MetadataGathererInput.GatherAsync(gatherer, metadataTarget, snapshot, cancellationToken, input)
