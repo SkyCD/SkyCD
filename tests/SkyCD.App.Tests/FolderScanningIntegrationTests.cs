@@ -107,7 +107,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         public int Calls => Volatile.Read(ref calls);
         public void Release() => gate.TrySetResult();
         public override MediaDescriptor FileDescriptor { get; } = new(["*"], ["*"],
-            new MediaMetadataSchema("test.hash", 1, [new MediaMetadataField("hash")]),
+            new MediaMetadataSchema("test.hash", 1, ["hash"]),
             Priority: 0, IsOptIn: true);
 
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,

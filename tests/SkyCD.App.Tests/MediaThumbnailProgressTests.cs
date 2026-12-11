@@ -217,8 +217,8 @@ public sealed class MediaThumbnailProgressTests : IDisposable
             [Extension],
             [],
             new MediaMetadataSchema(SchemaId, 1, HasCover
-                ? [new(KnownPropertyKeys.Thumbnail), new(KnownPropertyKeys.CoverImage)]
-                : [new(KnownPropertyKeys.Thumbnail)]));
+                ? [KnownPropertyKeys.Thumbnail, KnownPropertyKeys.CoverImage]
+                : [KnownPropertyKeys.Thumbnail]));
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
@@ -245,7 +245,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         public override MediaDescriptor FileDescriptor => new(
             [".mp4"],
             [],
-            new MediaMetadataSchema("fake.audio", 1, [new("Title")]));
+            new MediaMetadataSchema("fake.audio", 1, ["Title"]));
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>

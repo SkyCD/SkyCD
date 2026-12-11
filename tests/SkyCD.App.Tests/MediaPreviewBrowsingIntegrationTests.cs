@@ -790,7 +790,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
             new MediaMetadataSchema(
                 "fake.audio",
                 1,
-                [new("Comments"), new("Bitrate", "kbps")]));
+                ["Comments", "Bitrate"], new Dictionary<string, string> { ["Bitrate"] = "kbps" }));
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
@@ -799,7 +799,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
 
     private sealed class FakePreviewCapability : FixtureFileGatherer
     {
-        public override MediaDescriptor FileDescriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, [new(KnownPropertyKeys.Thumbnail)]));
+        public override MediaDescriptor FileDescriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, [KnownPropertyKeys.Thumbnail]));
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>

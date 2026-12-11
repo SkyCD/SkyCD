@@ -1,6 +1,5 @@
 namespace SkyCD.Plugin.Host.Media;
 
-using System.Collections.Generic;
 using SkyCD.SDK.Capabilities.Media;
 
 /// <summary>
@@ -16,5 +15,5 @@ public sealed record MediaProviderIdentity(
     string SchemaId,
     int SchemaVersion,
     int Priority,
-    IReadOnlyList<MediaMetadataField> SchemaFields,
+    MediaMetadataSchema Schema,
     string SettingsRevision = "");

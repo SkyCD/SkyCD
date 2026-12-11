@@ -51,7 +51,7 @@ public sealed class MediaExtensionManager
 
     public bool HasStandardPreviewProviders => providers.Any(provider =>
         ResolveDescriptor(provider.Capability) is { IsOptIn: false } descriptor &&
-        descriptor.Schema.Fields.Any(candidate => candidate.Key is KnownPropertyKeys.CoverImage or KnownPropertyKeys.Thumbnail));
+        descriptor.Schema.PropertyKeys.Any(key => key is KnownPropertyKeys.CoverImage or KnownPropertyKeys.Thumbnail));
 
     /// <summary>Allows a provider to read a complete file while preserving the other execution limits.</summary>
     public MediaExecutionLimits GetWholeFileReadLimits(long length) =>
@@ -241,7 +241,7 @@ public sealed class MediaExtensionManager
                 descriptor.Schema.Id,
                 descriptor.Schema.Version,
                 EffectivePriority(provider, descriptor),
-                descriptor.Schema.Fields,
+                descriptor.Schema,
                 revisions.TryGetValue(provider.PluginId, out var revision) ? revision : string.Empty));
         }
 
@@ -392,7 +392,12 @@ public sealed class MediaExtensionManager
                 var properties = ValidateProperties(descriptor.Schema, item.Properties, published, limits);
                 return (EffectivePriority(provider, descriptor),
                     new MediaProviderResult(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!,
-                        descriptor.Schema with { Fields = descriptor.Schema.Fields.ToArray() }, properties, false, false));
+                        descriptor.Schema with
+                        {
+                            PropertyKeys = descriptor.Schema.PropertyKeys.ToArray(),
+                            Units = descriptor.Schema.Units?.ToDictionary(unit => unit.Key, unit => unit.Value,
+                                StringComparer.Ordinal)
+                        }, properties, false, false));
             });
         }
         finally
@@ -433,8 +438,10 @@ public sealed class MediaExtensionManager
     private static void ValidateSchema(MediaMetadataSchema schema)
     {
         if (string.IsNullOrWhiteSpace(schema.Id) || schema.Version < 1 ||
-            schema.Fields.Any(f => string.IsNullOrWhiteSpace(f.Key)) ||
-            schema.Fields.Select(f => f.Key).Distinct(StringComparer.Ordinal).Count() != schema.Fields.Count)
+            schema.PropertyKeys.Any(string.IsNullOrWhiteSpace) ||
+            schema.PropertyKeys.Distinct(StringComparer.Ordinal).Count() != schema.PropertyKeys.Count ||
+            schema.Units is not null && schema.Units.Any(unit =>
+                !schema.PropertyKeys.Contains(unit.Key, StringComparer.Ordinal) || string.IsNullOrWhiteSpace(unit.Value)))
             throw new MediaLimitExceededException("metadata schema");
     }
 
@@ -445,9 +452,9 @@ public sealed class MediaExtensionManager
         long bytes = 0;
         lock (gathered)
         {
-            foreach (var field in schema.Fields)
+            foreach (var key in schema.PropertyKeys)
             {
-                if (!published.Contains(field.Key) || !gathered.TryGetValue(field.Key, out var value)) continue;
+                if (!published.Contains(key) || !gathered.TryGetValue(key, out var value)) continue;
 
                 var valueBytes = value switch
                 {
@@ -463,7 +470,7 @@ public sealed class MediaExtensionManager
                     throw new MediaLimitExceededException("metadata schema");
                 }
 
-                var fieldBytes = Encoding.UTF8.GetByteCount(field.Key) + valueBytes;
+                var fieldBytes = Encoding.UTF8.GetByteCount(key) + valueBytes;
                 if (fieldBytes > limits.ArtifactBytes - bytes)
                 {
                     if (allowPartial) continue;
@@ -473,7 +480,7 @@ public sealed class MediaExtensionManager
                 bytes += fieldBytes;
                 if (value is MediaPreviewArtifact imageValue)
                     value = new MediaPreviewArtifact(imageValue.ContentType, imageValue.Data.ToArray());
-                properties.Add(field.Key, value);
+                properties.Add(key, value);
             }
         }
         return properties;

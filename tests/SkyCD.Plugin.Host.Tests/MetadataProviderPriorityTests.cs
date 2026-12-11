@@ -56,7 +56,7 @@ public sealed class MetadataProviderPriorityTests
     }
 
     private static MediaDescriptor Descriptor(int priority) =>
-        new([".test"], [], new MediaMetadataSchema("test.priority", 1, [new("ImdbId")]), Priority: priority);
+        new([".test"], [], new MediaMetadataSchema("test.priority", 1, ["ImdbId"]), Priority: priority);
 
     private sealed class StreamMetadata(Action onExtract, Action<IDictionary<string, object>>? inspect = null)
         : IMetadataGatherer

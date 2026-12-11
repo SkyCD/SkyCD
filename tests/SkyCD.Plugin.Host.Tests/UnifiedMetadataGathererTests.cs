@@ -15,7 +15,7 @@ namespace SkyCD.Plugin.Host.Tests;
 public sealed class UnifiedMetadataGathererTests
 {
     private static readonly MediaMetadataSchema Schema = new("test.unified-metadata", 1,
-        [new("Title")]);
+        ["Title"]);
 
     [Fact]
     public async Task TheSameGathererReceivesFileLookupAndRootRequests()

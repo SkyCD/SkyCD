@@ -86,8 +86,7 @@ public static class MediaMimeType
     {
         ArgumentNullException.ThrowIfNull(schema);
 
-        return schema.Fields.Any(field =>
-            string.Equals(field.Key, KnownPropertyKeys.MimeType, StringComparison.OrdinalIgnoreCase));
+        return schema.PropertyKeys.Contains(KnownPropertyKeys.MimeType, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>The detection value published by a captured result, or null.</summary>

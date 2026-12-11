@@ -1037,7 +1037,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
             new MediaMetadataSchema(
                 SchemaId,
                 SchemaVersion,
-                [new("Comments"), new("Bitrate", "kbps")]));
+                ["Comments", "Bitrate"], new Dictionary<string, string> { ["Bitrate"] = "kbps" }));
 
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
@@ -1068,7 +1068,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         public override MediaDescriptor FileDescriptor => new(
             [".mp3"],
             ["audio/mpeg"],
-            new MediaMetadataSchema(SchemaId, 1, [new("Comments")]));
+            new MediaMetadataSchema(SchemaId, 1, ["Comments"]));
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
@@ -1085,7 +1085,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         public override MediaDescriptor FileDescriptor => new(
             [".flac"],
             ["audio/flac"],
-            new MediaMetadataSchema("fake.flac", 1, [new("Channels")]));
+            new MediaMetadataSchema("fake.flac", 1, ["Channels"]));
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
@@ -1097,7 +1097,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         public byte[] Bytes { get; init; } = PreviewBytes;
         public bool Fail { get; set; }
 
-        public override MediaDescriptor FileDescriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, [new(KnownPropertyKeys.Thumbnail)]));
+        public override MediaDescriptor FileDescriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, [KnownPropertyKeys.Thumbnail]));
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)

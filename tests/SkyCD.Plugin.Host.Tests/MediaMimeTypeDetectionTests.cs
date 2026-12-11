@@ -136,7 +136,7 @@ public sealed class MediaMimeTypeDetectionTests
         manager.ProcessAsync(item, _ => Task.FromResult<Stream>(new MemoryStream()));
 
     private static MediaMetadataSchema DetectorSchema() =>
-        new("test.mime", 1, [new MediaMetadataField(KnownPropertyKeys.MimeType)]);
+        new("test.mime", 1, [KnownPropertyKeys.MimeType]);
 
     private abstract class Gatherer(string id, MediaDescriptor descriptor) : IMetadataGatherer
     {
@@ -177,7 +177,7 @@ public sealed class MediaMimeTypeDetectionTests
 
     private sealed class Collector(List<string?> seen, string[]? contentTypes = null, string[]? extensions = null)
         : Gatherer("collector", new(extensions ?? ["*"], contentTypes ?? ["*"],
-            new("test.collector", 1, [new("value")]), Priority: 10))
+            new("test.collector", 1, ["value"]), Priority: 10))
     {
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)

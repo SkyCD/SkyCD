@@ -171,7 +171,7 @@ public sealed class VolumeCapabilityTests
 public sealed class FakeVolumeCapability : IMetadataGatherer
 {
     private static readonly MediaMetadataSchema Schema = new("fake", 1,
-        [new MediaMetadataField("fakeSerial")]);
+        ["fakeSerial"]);
 
     public bool Fail { get; init; }
     public int Priority { get; init; }

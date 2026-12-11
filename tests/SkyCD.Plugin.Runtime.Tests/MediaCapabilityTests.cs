@@ -273,7 +273,7 @@ public sealed class MediaCapabilityTests
         Assert.Equal("accept", result.Properties!["format"]);
     }
 
-    private sealed class HeaderAndTailGatherer() : TestFileGatherer("script", new([".script"], [], new("script", 1, [new("value")])))
+    private sealed class HeaderAndTailGatherer() : TestFileGatherer("script", new([".script"], [], new("script", 1, ["value"])))
     {
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken token)
@@ -352,7 +352,7 @@ public abstract class TestFileGatherer(string id, MediaDescriptor descriptor) : 
 }
 
 public sealed class FakeMediaCapability()
-    : TestFileGatherer("test", new([".fake"], ["application/fake"], new("test", 1, [new("length", "byte")])))
+    : TestFileGatherer("test", new([".fake"], ["application/fake"], new("test", 1, ["length"], new Dictionary<string, string> { ["length"] = "byte" })))
 {
     public bool Delay { get; init; }
     public bool Fail { get; init; }
@@ -371,7 +371,7 @@ public sealed class FakeMediaCapability()
 }
 
 public sealed class FakeLocalMetadataCapability()
-    : TestFileGatherer("local-test", new(["*"], [], new("local-test", 1, [new("evidence")])))
+    : TestFileGatherer("local-test", new(["*"], [], new("local-test", 1, ["evidence"])))
 {
     public bool InvalidValue { get; init; }
     public int Calls { get; private set; }
@@ -393,7 +393,7 @@ public sealed class FakeLocalMetadataCapability()
 }
 
 public sealed class FakePreviewCapability()
-    : TestFileGatherer("preview", new([".fake"], [], new("preview", 1, [new(KnownPropertyKeys.CoverImage), new(KnownPropertyKeys.Thumbnail)])))
+    : TestFileGatherer("preview", new([".fake"], [], new("preview", 1, [KnownPropertyKeys.CoverImage, KnownPropertyKeys.Thumbnail])))
 {
     public byte[] Bytes { get; } = [1, 2, 3];
 
@@ -407,7 +407,7 @@ public sealed class FakePreviewCapability()
 }
 
 public sealed class FakeLocalPreviewCapability()
-    : TestFileGatherer("local-preview", new([".fake"], [], new("local-preview", 1, [new(KnownPropertyKeys.Thumbnail)])))
+    : TestFileGatherer("local-preview", new([".fake"], [], new("local-preview", 1, [KnownPropertyKeys.Thumbnail])))
 {
     public int Calls { get; private set; }
     public (string Path, string? Extension, object? ContentType, object? Length) Context { get; private set; }
@@ -429,7 +429,7 @@ public sealed class FakeLocalPreviewCapability()
 }
 
 public sealed class ProbeAcceptingMetadataCapability()
-    : TestFileGatherer("probe-accept", new([".probe"], [], new("probe-accept", 1, [new("format")])))
+    : TestFileGatherer("probe-accept", new([".probe"], [], new("probe-accept", 1, ["format"])))
 {
     public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)
@@ -443,7 +443,7 @@ public sealed class ProbeAcceptingMetadataCapability()
 }
 
 public sealed class ProbeRejectingMetadataCapability()
-    : TestFileGatherer("probe-reject", new([".probe"], [], new("probe-reject", 1, [new("format")])))
+    : TestFileGatherer("probe-reject", new([".probe"], [], new("probe-reject", 1, ["format"])))
 {
     public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)

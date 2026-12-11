@@ -221,7 +221,7 @@ public sealed class AudioCdMetadataService
             LastUsedAtUtc = now,
             SourceLength = 0,
             Metadata = MediaMetadataValueRecord.FromProperties(properties),
-            SchemaFields = schema.Fields.Select(MediaMetadataFieldRecord.From).ToList()
+            SchemaFields = MediaMetadataFieldRecord.FromSchema(schema)
         };
 
         Dictionary<string, byte[]>? artifacts = null;

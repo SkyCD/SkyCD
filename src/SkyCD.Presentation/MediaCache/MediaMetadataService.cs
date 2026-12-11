@@ -268,7 +268,7 @@ public sealed class MediaMetadataService
                         LastUsedAtUtc = now,
                         SourceLength = item.SizeBytes,
                         Metadata = MediaMetadataValueRecord.FromProperties(result.Properties),
-                        SchemaFields = (schema?.Fields ?? []).Select(MediaMetadataFieldRecord.From).ToList()
+                        SchemaFields = MediaMetadataFieldRecord.FromSchema(schema)
                     };
                     var artifacts = MediaExtractionScheduler.ReadArtifacts(result, record, store.Policy.MaxArtifactBytesPerRecord);
                     if (artifacts is null)
