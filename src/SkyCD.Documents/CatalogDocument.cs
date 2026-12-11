@@ -1,5 +1,5 @@
 using SkyCD.SDK.Capabilities.Catalog;
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using System.Text.Json;
 using IconifyBundle;

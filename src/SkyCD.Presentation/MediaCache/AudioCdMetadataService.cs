@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -157,7 +157,7 @@ public sealed class AudioCdMetadataService
     private int StageTracks(AudioCdDiscRoot root, MediaTargetProviderCapture captured,
         IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogDocument> catalog, string batchId)
     {
-        if (captured.Capture.Parts is not { Count: > 0 } parts)
+        if (captured.IndexedItems.Count == 0)
         {
             return 0;
         }
@@ -184,16 +184,17 @@ public sealed class AudioCdMetadataService
         }
 
         var staged = 0;
-        foreach (var part in parts)
+        foreach (var item in captured.IndexedItems)
         {
-            if (!byNumber.TryGetValue(part.Number, out var document))
+            if (!string.Equals(Path.GetExtension(item.Name), TrackExtension, StringComparison.OrdinalIgnoreCase) ||
+                !TryReadTrackNumber(item.Name, out var number) || !byNumber.TryGetValue(number, out var document))
             {
                 continue;
             }
 
             var fingerprint = MediaSourceFingerprint.ForCatalogEntry(document, catalog);
             store.Stage(batchId, BuildPayload(document.Id, fingerprint, captured, captured.Capture.SchemaId + ":part",
-                captured.Capture.SchemaVersion, part.Properties));
+                captured.Capture.SchemaVersion, item.Properties ?? new Dictionary<string, object>()));
             staged++;
         }
 

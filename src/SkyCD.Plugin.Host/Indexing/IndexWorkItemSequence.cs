@@ -8,14 +8,17 @@ using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Properties;
+using SkyCD.SDK.Properties;
 using SkyCD.Plugin.Host.Media;
 
 namespace SkyCD.Plugin.Host.Indexing;
 
 /// <summary>One extra source that was indexed, with every provider result captured for it.</summary>
 public sealed record IndexedWorkItem(string Name, long SizeBytes, DateTimeOffset? ModifiedUtc,
-    IReadOnlyList<MediaProviderResult> Results);
+    IReadOnlyList<MediaProviderResult> Results)
+{
+    public IReadOnlyDictionary<string, object>? Properties { get; init; }
+}
 
 /// <summary>
 /// Runs the registered work-item providers for one source and then the existing metadata providers over
@@ -56,24 +59,33 @@ public sealed class IndexWorkItemSequence
                 continue;
             }
 
-            await using (set.ConfigureAwait(false))
-            {
-                foreach (var item in set.Items)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var mediaItem = new MediaScanItem(Path.GetExtension(item.Name), ConfigFileContentType.Detect(item.Name), item.SizeBytes)
-                    {
-                        FileName = item.Name
-                    };
-                    var results = media.ResolveProviders(mediaItem, MediaProviderSelection.StandardMetadata).Count == 0
-                        ? []
-                        : await media.ProcessAsync(mediaItem, item.OpenSource, cancellationToken: cancellationToken,
-                            selection: MediaProviderSelection.StandardMetadata).ConfigureAwait(false);
-                    indexed.Add(new IndexedWorkItem(item.Name, item.SizeBytes, item.ModifiedUtc, results));
-                }
-            }
+            indexed.AddRange(await IndexAsync(set, cancellationToken).ConfigureAwait(false));
         }
 
+        return indexed;
+    }
+
+    internal async Task<IReadOnlyList<IndexedWorkItem>> IndexAsync(IndexWorkItemSet set, CancellationToken cancellationToken)
+    {
+        await using var ownedSet = set.ConfigureAwait(false);
+        var indexed = new List<IndexedWorkItem>(set.Items.Count);
+        foreach (var item in set.Items)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var properties = MetadataPipeline.CreateCollection(item.Properties);
+            var mediaItem = new MediaScanItem(Path.GetExtension(item.Name), ConfigFileContentType.Detect(item.Name), item.SizeBytes)
+            {
+                FileName = item.Name,
+                Properties = properties
+            };
+            var results = await media.ProcessAsync(mediaItem, item.OpenSource, cancellationToken: cancellationToken,
+                selection: MediaProviderSelection.StandardMetadata).ConfigureAwait(false);
+            indexed.Add(new IndexedWorkItem(item.Name, item.SizeBytes, item.ModifiedUtc, results)
+            {
+                Properties = properties.Where(pair => pair.Value is not null)
+                    .ToDictionary(pair => pair.Key, pair => pair.Value!, StringComparer.OrdinalIgnoreCase)
+            });
+        }
         return indexed;
     }
 
@@ -118,21 +130,6 @@ public sealed class IndexWorkItemSequence
         {
             PluginFailure.Publish(provider.GetType(), "index", exception);
             return null;
-        }
-    }
-
-    private sealed class WorkItemQueue : IIndexWorkItemQueue, IAsyncDisposable
-    {
-        private readonly List<IndexWorkItemSet> sets = [];
-
-        public void Enqueue(IndexWorkItemSet items) => sets.Add(items);
-
-        public IndexWorkItemSet CreateSet() => new(sets.SelectMany(set => set.Items).ToArray(), DisposeAsync);
-
-        public async ValueTask DisposeAsync()
-        {
-            foreach (var set in sets)
-                await set.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.Plugin.Host.Indexing;
 
 namespace SkyCD.Plugin.Host.Media;
 
@@ -27,15 +28,19 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
 
     private readonly MediaTargetProvider[] providers;
     private readonly MetadataWorkQueue metadataQueue;
+    private readonly IndexWorkItemSequence workItems;
     private readonly Func<string, IReadOnlyDictionary<string, string?>>? settingsResolver;
 
     public MediaTargetExtensionManager(IEnumerable<MediaTargetProvider> providers,
-        Func<string, IReadOnlyDictionary<string, string?>>? settingsResolver = null, MetadataWorkQueue? metadataQueue = null)
+        Func<string, IReadOnlyDictionary<string, string?>>? settingsResolver = null, MetadataWorkQueue? metadataQueue = null, IndexWorkItemSequence? workItems = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
         this.providers = providers.ToArray();
         this.settingsResolver = settingsResolver;
         this.metadataQueue = metadataQueue ?? new MetadataWorkQueue();
+        this.workItems = workItems ?? new IndexWorkItemSequence(new MediaExtensionManager(
+            this.providers.Select(provider => new MediaProvider(provider.PluginId, provider.PluginVersion, provider.Capability)),
+            metadataQueue: this.metadataQueue), []);
     }
 
     public bool HasProviders => providers.Length > 0;
@@ -70,17 +75,20 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                 Settings = ResolveSettings(provider.PluginId),
                 Facts = facts.Count == 0 && target.Facts is null ? null : facts
             };
+            await using var queue = new WorkItemQueue();
             try
             {
-                var result = await MetadataTargetAdapter.GatherAsync(provider.Capability, providerTarget, snapshot, token)
+                var result = await MetadataTargetAdapter.GatherAsync(provider.Capability, providerTarget, snapshot, queue, token)
                     .ConfigureAwait(false);
                 if (result is null) return;
 
                 var gatherer = provider.Capability;
-                var capture = new MediaRootOutput(gatherer.SourceId) { Parts = result.TargetParts };
+                var capture = new MediaRootOutput(gatherer.SourceId);
+                var indexed = await workItems.IndexAsync(queue.CreateSet(), token).ConfigureAwait(false);
                 captures.Add(new MediaTargetProviderCapture(provider.PluginId, provider.PluginVersion,
                     provider.ImplementationType.FullName ?? provider.PluginId, capture)
                 {
+                    IndexedItems = indexed,
                     Properties = snapshot.ReadWrites()
                 });
             }

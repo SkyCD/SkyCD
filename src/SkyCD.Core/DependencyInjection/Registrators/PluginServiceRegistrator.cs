@@ -252,7 +252,8 @@ public sealed class PluginServiceRegistrator
         registrator.RegisterDelegate<MediaTargetExtensionManager>(resolver => new MediaTargetExtensionManager(
                 plugins.SelectMany(plugin => plugin.Capabilities.OfType<IMetadataGatherer>()
                     .Select(gatherer => new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), gatherer))),
-                resolver.Resolve<PluginConfigurationStore>().GetSettings, ProcessMetadataQueue),
+                resolver.Resolve<PluginConfigurationStore>().GetSettings, ProcessMetadataQueue,
+                resolver.Resolve<IndexWorkItemSequence>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IMediaTargetMetadataProvider>(
             resolver => resolver.Resolve<MediaTargetExtensionManager>(),

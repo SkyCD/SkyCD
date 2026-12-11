@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using SkyCD.SDK.Capabilities.Properties;
+using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.Host.Media;
 

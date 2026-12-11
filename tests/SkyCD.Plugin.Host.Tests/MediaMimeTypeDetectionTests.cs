@@ -1,5 +1,5 @@
 using SkyCD.TestSupport;
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Properties;
+using SkyCD.SDK.Properties;
 using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;

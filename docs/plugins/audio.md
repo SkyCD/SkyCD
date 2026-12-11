@@ -257,7 +257,7 @@ The plugin never writes the catalog. Records are staged into the media cache bat
 already manages, and published atomically with the file records:
 
 - The audio CD gatherer checks the medium in `IsSupported(MetadataGatheringInput)`. It writes disc properties
-  and returns numbered track values in `TargetParts`.
+  and enqueues each track as an `IndexWorkItem` with its known properties.
 - `MediaTargetExtensionManager` (`src/SkyCD.Plugin.Host/Media/`) — generic host manager: priority order,
   per-plugin settings resolution, failure isolation through `PluginFailure.Publish`, cancellation passthrough,
   registered as `IMediaTargetMetadataProvider`;

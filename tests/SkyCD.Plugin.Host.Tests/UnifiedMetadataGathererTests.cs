@@ -9,7 +9,7 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Properties;
+using SkyCD.SDK.Properties;
 using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
@@ -42,9 +42,10 @@ public sealed class UnifiedMetadataGathererTests
         Assert.Equal("root: Root", rootResult.Properties["Title"]);
         Assert.DoesNotContain("VolumeLabel", rootResult.Properties.Keys);
         Assert.Equal(gatherer.SourceId, rootResult.Capture.SchemaId);
-        var part = Assert.Single(rootResult.Capture.Parts!);
-        Assert.Equal(1, part.Number);
-        Assert.Equal(42L, part.Properties["Duration"]);
+        var track = Assert.Single(rootResult.IndexedItems);
+        Assert.Equal("Track01.test", track.Name);
+        Assert.Equal(42L, track.Properties!["Duration"]);
+        Assert.Equal("collected track", Assert.Single(track.Results).Properties!["Comment"]);
         Assert.Equal(["file", "lookup", "root"], gatherer.Operations);
     }
 
@@ -251,7 +252,8 @@ public sealed class UnifiedMetadataGathererTests
 
         public bool IsSupported(MetadataGatheringInput input) =>
             input.MediaRoot is not null || input.FileName is null ||
-            (input.FileExtension == "test" && input.Path is { } path && Path.IsPathFullyQualified(path));
+            (input.FileExtension == "test" && input.Path is { } path && Path.IsPathFullyQualified(path)) ||
+            input.FileName == "Track01.test";
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => throw new InvalidOperationException();
@@ -274,10 +276,20 @@ public sealed class UnifiedMetadataGathererTests
                 Assert.Equal("Volume", mediaKind);
                 Assert.Equal("Known label", properties["VolumeLabel"]);
                 properties["Title"] = "root: " + target.Value;
-                return Task.FromResult(MetadataGatheringResult.Success(SourceId) with
-                {
-                    TargetParts = [new MediaTargetPart(1, new Dictionary<string, object> { ["Duration"] = 42L })]
-                });
+                input.IndexQueue!.Enqueue(new IndexWorkItemSet([
+                    new IndexWorkItem("Track01.test", 0, static _ => Task.FromResult(Stream.Null))
+                    {
+                        Properties = new Dictionary<string, object> { ["Duration"] = 42L }
+                    }
+                ]));
+                return Task.FromResult(MetadataGatheringResult.Success(SourceId));
+            }
+
+            if (input.FileName == "Track01.test")
+            {
+                Assert.Equal(42L, properties["Duration"]);
+                properties["Comment"] = "collected track";
+                return Task.FromResult(MetadataGatheringResult.Success(SourceId));
             }
 
             Operations.Add("lookup");
