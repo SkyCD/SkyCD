@@ -1,0 +1,72 @@
+name: Release unreleased standalone plugins
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Preview minor releases without creating PRs or tags
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ github.token }};ValidAuthenticationTypes=Basic
+
+concurrency:
+  group: release-standalone-plugins
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      repositories: ${{ steps.discover.outputs.repositories }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Discover active standalone plugin repositories
+        id: discover
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: dotnet run --project tools/SkyCD.Plugin.Release --configuration Release --property:RestoreLockedMode=true -- discover-standalone
+
+  release:
+    needs: discover
+    if: needs.discover.outputs.repositories != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        repository: ${{ fromJSON(needs.discover.outputs.repositories) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Prepare minor bump, await checks and release
+        env:
+          # Cross-repository writes must trigger the plugins' own validation and release workflows.
+          GH_TOKEN: ${{ inputs.dry-run && github.token || secrets.PLUGIN_RELEASE_TOKEN }}
+          PLUGIN_REPOSITORY: ${{ matrix.repository }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            printf '%s\n' 'Configure PLUGIN_RELEASE_TOKEN before running with dry-run disabled.' >&2
+            exit 1
+          fi
+          args=()
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          dotnet run --project tools/SkyCD.Plugin.Release --configuration Release --property:RestoreLockedMode=true -- release-standalone "$PLUGIN_REPOSITORY" "${args[@]}"

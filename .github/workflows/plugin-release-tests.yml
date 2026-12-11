@@ -5,6 +5,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/plugin-release*.yml'
+      - '.github/workflows/release-standalone-plugins.yml'
       - '.github/workflows/plugin-package-host.yml'
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
       - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
@@ -14,6 +15,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/plugin-release*.yml'
+      - '.github/workflows/release-standalone-plugins.yml'
       - '.github/workflows/plugin-package-host.yml'
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
       - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'

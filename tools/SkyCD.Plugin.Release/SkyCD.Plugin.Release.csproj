@@ -8,5 +8,6 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.IO.FileSystem" Version="[1.1.0]" />
+        <InternalsVisibleTo Include="SkyCD.Plugin.Release.Tests" />
     </ItemGroup>
 </Project>

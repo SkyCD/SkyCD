@@ -163,6 +163,35 @@ Old tags used for manual mirroring must contain any configured hook scripts. A m
 fails validation rather than silently dropping the check. Adding this foundation does not
 make historical tags or bespoke native aggregation pipelines immediately migration-ready.
 
+## Manual batch releases
+
+Run **Release unreleased standalone plugins** (`release-standalone-plugins.yml`) from
+SkyCD's Actions page on `main`. This is a separate dispatcher, not a replacement for
+plugin release pipelines. Its default `dry-run: true` previews without creating branches,
+PRs or tags. Disable dry run to release, with at most two repositories processed at once.
+
+Configure the SkyCD repository secret `PLUGIN_RELEASE_TOKEN` with access to the standalone
+plugin repositories: contents and pull requests write, and Actions, checks and commit
+statuses read. Use a dedicated automation identity without branch-protection bypass rights.
+The token must be able to create `v*` tags under the existing rulesets. The dispatcher never
+changes those rules. Its normal `GITHUB_TOKEN` is sufficient only for read-only previews;
+plugin publication continues to use each plugin pipeline's own token.
+
+Discovery includes public, active, non-fork `SkyCD.Plugin.*` repositories. A stable GitHub
+release containing the repository's named `.nupkg` is the published baseline. Only changes
+outside `.github/` and `tests/` trigger a bump. Versions must be literal stable
+`major.minor.patch` properties in project files or `Directory.Build.props`; unsupported or
+ambiguous layouts fail rather than guessing. Companion project versions are bumped in the
+same PR. The next version is one minor above the highest declared, tagged or published
+version, with patch reset to zero. Projects whose primary version is a prerelease are skipped.
+
+The dispatcher waits for checks and normal review/merge requirements before tagging the
+merged bump. It does not force merge, replace tags or repin the host's package references.
+A timeout leaves the PR/tag intact: resolve review/check failures or rerun the plugin's
+failed tag workflow, then retry the batch. Existing unfinished release tags are not bumped
+again. Per-repository results appear in the Actions job summaries. Publication confirmation
+checks the primary GitHub release asset; marketplace Pages propagation is separate.
+
 ## Local checks and rollout
 
 ```sh
