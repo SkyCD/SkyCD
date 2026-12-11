@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Plugins;
 
@@ -26,12 +27,18 @@ public static class ExceptionTranslations
         string.IsNullOrWhiteSpace(failure.TranslationKey)
             ? null
             : FindTranslation(localizer, failure.TranslationKey,
-                string.IsNullOrWhiteSpace(failure.PluginId) ? null : localizer.ForPlugin(failure.PluginId), []);
+                string.IsNullOrWhiteSpace(failure.PluginId) ? null : localizer.ForPlugin(failure.PluginId),
+                failure.TranslationArguments.ToArray());
 
     private static string? FindTranslation(ILocalizationService localizer, Exception exception,
         ILocalizationScope? scope, object[] arguments)
     {
         var key = ExceptionTranslationKey.FromType(exception.GetType());
+        if (arguments.Length == 0)
+        {
+            arguments = ExceptionTranslationKey.GetArguments(exception);
+        }
+
         var fileName = (exception as FileNotFoundException)?.FileName;
         if (arguments.Length == 0 && fileName is { Length: > 0 })
         {

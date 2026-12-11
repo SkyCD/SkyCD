@@ -10,6 +10,7 @@ using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -133,6 +134,60 @@ public sealed class PluginFailureReportingTests
     }
 
     [Fact]
+    public void ReportPluginFailure_FormatsSafeArgumentsAndGroupsMatchingMessages()
+    {
+        const string pluginId = "sample.failure-arguments";
+        const string catalog = "plugins.sample.failure-arguments";
+        var localizer = LocalizationService.Current;
+        localizer.Register(catalog, culture => culture == "en" ? """
+            exceptions:
+              sky_cd:
+                app:
+                  tests:
+                    plugin_failure_reporting_tests:
+                      catalog_limit_exception: "{0} is limited to {1} entries."
+            """ : null);
+        try
+        {
+            var vm = new AddingProgressDialogViewModel();
+            var exception = new CatalogLimitException("Catalog A", 42);
+            Assert.Equal("Catalog A is limited to 42 entries.", localizer.FindExceptionTranslation(exception, pluginId));
+            var catalogA = PluginFailure.Create(GetType(), "read", exception) with
+            {
+                PluginId = pluginId
+            };
+            var catalogB = PluginFailure.Create(GetType(), "read", new CatalogLimitException("Catalog B", 10)) with
+            {
+                PluginId = pluginId
+            };
+            Assert.Equal(catalogA.Fingerprint, catalogB.Fingerprint);
+
+            vm.ReportPluginFailure(catalogA);
+            vm.ReportPluginFailure(catalogA);
+            vm.ReportPluginFailure(catalogB);
+
+            Assert.Collection(vm.LogEntries,
+                first =>
+                {
+                    Assert.Contains("Catalog A is limited to 42 entries.", first.DisplayText, StringComparison.Ordinal);
+                    Assert.Contains("×2", first.DisplayText, StringComparison.Ordinal);
+                },
+                second => Assert.Contains("Catalog B is limited to 10 entries.", second.DisplayText, StringComparison.Ordinal));
+            Assert.DoesNotContain("private diagnostic", vm.GetFullLogText(), StringComparison.Ordinal);
+
+            var fallback = new AddingProgressDialogViewModel();
+            fallback.ReportPluginFailure(catalogA with { PluginId = "missing.catalog" });
+            var entry = Assert.Single(fallback.LogEntries);
+            Assert.Contains(nameof(CatalogLimitException), entry.DisplayText, StringComparison.Ordinal);
+            Assert.DoesNotContain("Catalog A", entry.DisplayText, StringComparison.Ordinal);
+        }
+        finally
+        {
+            localizer.Unregister(catalog);
+        }
+    }
+
+    [Fact]
     public void ReportPluginFailure_WarningRendersWarningLevel()
     {
         var vm = new AddingProgressDialogViewModel();
@@ -226,6 +281,12 @@ public sealed class PluginFailureReportingTests
         {
             PluginFailure.Reported -= Handler;
         }
+    }
+
+    private sealed class CatalogLimitException(string displayName, int limit)
+        : Exception("private diagnostic"), IExceptionTranslationArguments
+    {
+        public IReadOnlyList<object> TranslationArguments { get; } = [displayName, limit];
     }
 
     private sealed class ThrowingPreviewCapability : FixtureFileGatherer

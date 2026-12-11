@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Localization;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -17,7 +19,7 @@ public sealed class PluginErrorReportTests
         var directory = workspace.Root;
 
         const string secret = "password=secret token=abcdef C:\\Users\\private /home/private account page";
-        var failure = PluginFailure.Create(typeof(PluginErrorReportTests), "menu", new InvalidOperationException(secret));
+        var failure = PluginFailure.Create(typeof(PluginErrorReportTests), "menu", new ReportException(secret));
         var report = PluginErrorReport.Create(failure, directory);
         var next = PluginErrorReport.Create(failure, directory);
         Assert.Equal(report.InstallationId, next.InstallationId);
@@ -27,6 +29,9 @@ public sealed class PluginErrorReportTests
         Assert.DoesNotContain(secret, report.ToJson());
         Assert.DoesNotContain("private", report.ToJson());
         Assert.NotNull(failure.TranslationKey);
+        Assert.Equal(new object[] { "Catalog A", 42 }, failure.TranslationArguments);
+        Assert.DoesNotContain("Catalog A", report.ToJson());
+        Assert.DoesNotContain(nameof(PluginFailure.TranslationArguments), report.ToJson());
         Assert.DoesNotContain(failure.TranslationKey, report.ToJson());
         Assert.DoesNotContain(failure.TranslationKey, Uri.UnescapeDataString(report.ReviewUrl));
         Assert.Contains(failure.Fingerprint, Uri.UnescapeDataString(report.ReviewUrl));
@@ -73,5 +78,10 @@ public sealed class PluginErrorReportTests
     public void HostControlledOperations_ArePreservedInReports(string operation)
     {
         Assert.Equal(operation, PluginFailure.Create(GetType(), operation, new InvalidOperationException()).Operation);
+    }
+
+    private sealed class ReportException(string message) : Exception(message), IExceptionTranslationArguments
+    {
+        public IReadOnlyList<object> TranslationArguments { get; } = ["Catalog A", 42];
     }
 }
