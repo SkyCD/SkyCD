@@ -116,6 +116,39 @@ public class OnlineMetadataExtensionManagerTests
     }
 
     [Fact]
+    public async Task GatheringRulesApplyAcrossProviderSnapshots()
+    {
+        var first = new StubSource("first", (properties, _, _) =>
+        {
+            properties[KnownPropertyKeys.Comment] = "short";
+            properties[KnownPropertyKeys.Tags] = "Archive; photos";
+            properties[KnownPropertyKeys.Rating] = 0;
+            properties[KnownPropertyKeys.Rating] = 2;
+            properties["Count"] = 0L;
+            return Task.FromResult(MetadataGatheringResult.Success("first"));
+        });
+        var next = new StubSource("next", (properties, _, _) =>
+        {
+            properties[KnownPropertyKeys.Comment] = " longer\0 text ";
+            properties[KnownPropertyKeys.Comment] = " ";
+            properties[KnownPropertyKeys.Tags] = "PHOTOS, video";
+            properties[KnownPropertyKeys.Rating] = 5L;
+            properties["Count"] = 10L;
+            return Task.FromResult(MetadataGatheringResult.Success("next"));
+        });
+        var manager = new OnlineMetadataExtensionManager([Provider("first", first), Provider("next", next)]);
+
+        var run = await manager.FetchAsync(["first", "next"], Request(), LookupTimeout, CancellationToken.None);
+
+        Assert.All(run.Results, result => Assert.True(result.Succeeded));
+        Assert.NotNull(run.CollectedProperties);
+        Assert.Equal("longer text", run.CollectedProperties[KnownPropertyKeys.Comment]);
+        Assert.Equal("Archive; photos; video", run.CollectedProperties[KnownPropertyKeys.Tags]);
+        Assert.Equal("2", run.CollectedProperties[KnownPropertyKeys.Rating]);
+        Assert.Equal("0", run.CollectedProperties["Count"]);
+    }
+
+    [Fact]
     public async Task PublishedPropertiesCarryForwardWhenProviderThrows()
     {
         var request = Request();
@@ -220,13 +253,13 @@ public class OnlineMetadataExtensionManagerTests
     }
 
     [Fact]
-    public async Task TimedOutProviderCannotPublishAfterTheNextProviderStarts()
+    public async Task TimedOutProviderDiscardsEarlierWritesAndRejectsLateWrites()
     {
         var nextProvider = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var rejected = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var slow = new StubSource("slow", async (properties, _, _) =>
         {
-            properties["Partial"] = "kept";
+            properties["Partial"] = "discarded";
             await nextProvider.Task;
             var failure = Record.Exception(() => properties["Late"] = "discarded");
             rejected.SetResult(failure is OperationCanceledException or ObjectDisposedException);
@@ -236,7 +269,7 @@ public class OnlineMetadataExtensionManagerTests
         {
             nextProvider.SetResult();
             Assert.True(await rejected.Task.WaitAsync(LookupTimeout));
-            Assert.Equal("kept", properties["Partial"]);
+            Assert.False(properties.ContainsKey("Partial"));
             Assert.False(properties.ContainsKey("Late"));
             return MetadataGatheringResult.Success("next");
         });
@@ -247,7 +280,8 @@ public class OnlineMetadataExtensionManagerTests
 
         Assert.False(run.Results[0].Succeeded);
         Assert.True(run.Results[1].Succeeded);
-        Assert.Equal("kept", run.Facts["Partial"]);
+        Assert.False(run.Facts.ContainsKey("Partial"));
+        Assert.False(run.CollectedProperties!.ContainsKey("Partial"));
     }
 
     [Fact]

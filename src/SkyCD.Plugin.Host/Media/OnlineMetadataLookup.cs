@@ -11,7 +11,7 @@ namespace SkyCD.Plugin.Host.Media;
 internal static class OnlineMetadataLookup
 {
     internal static async Task<OnlineMetadataResult> FetchAsync(IMetadataGatherer gatherer, OnlineMetadataRequest request,
-        IDictionary<string, object> properties, ISet<string> published, CancellationToken cancellationToken)
+        PropertiesCollectionSnapshot snapshot, CancellationToken cancellationToken)
     {
         var target = request.Url is { Length: > 0 } url ? MetadataTarget.Url(url)
             : request.Query is { Length: > 0 } query ? MetadataTarget.Text(query)
@@ -22,21 +22,17 @@ internal static class OnlineMetadataLookup
         {
             FileName = request.FilePath is { Length: > 0 } filePath ? System.IO.Path.GetFileName(filePath) : null
         };
-        var result = await MetadataGathererInput.GatherAsync(gatherer, target, properties, cancellationToken, input, published,
+        var result = await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, cancellationToken, input,
             ("Language", request.Language), ("Query", target.Kind == MetadataTargetKind.Url ? request.Query : null),
             (KnownPropertyKeys.MimeType, file?.ContentType), ("Length", file?.Source.CanSeek == true ? file.Source.Length : null))
             .ConfigureAwait(false);
         if (result is null)
             return OnlineMetadataResult.Success(gatherer.SourceId, null, new Dictionary<string, string>());
 
-        var facts = ReadPublished(properties, published);
+        var facts = ReadPublished(snapshot);
         return OnlineMetadataResult.Success(result.SourceId, result.SourceUrl, facts);
     }
 
-    internal static Dictionary<string, string> ReadPublished(IDictionary<string, object> properties,
-        ISet<string> published)
-    {
-        lock (properties)
-            return MetadataPropertyText.ToStrings(properties.Where(pair => published.Contains(pair.Key)));
-    }
+    internal static Dictionary<string, string> ReadPublished(PropertiesCollectionSnapshot snapshot) =>
+        MetadataPropertyText.ToStrings(snapshot.Where(pair => snapshot.Published.Contains(pair.Key)));
 }

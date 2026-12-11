@@ -8,6 +8,7 @@ using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Properties;
 using SkyCD.Plugin.Host.Media;
 
 namespace SkyCD.Plugin.Host.Indexing;
@@ -90,7 +91,7 @@ public sealed class IndexWorkItemSequence
             {
                 using var input = new MetadataGatheringInput { IndexSource = request, IndexQueue = queue };
                 var result = await MetadataGathererInput.GatherAsync(provider, target,
-                    new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase), cancellationToken, input)
+                    new PropertiesCollectionSnapshot(new PropertiesCollection()), cancellationToken, input)
                     .ConfigureAwait(false);
                 if (result is not null)
                     return queue.CreateSet();

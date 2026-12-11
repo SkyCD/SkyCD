@@ -10,7 +10,7 @@ internal static class MetadataPropertyText
     internal static Dictionary<string, object> FromStrings(IEnumerable<KeyValuePair<string, string>> values) =>
         values.ToDictionary(pair => pair.Key, pair => (object)pair.Value, StringComparer.OrdinalIgnoreCase);
 
-    internal static Dictionary<string, string> ToStrings(IEnumerable<KeyValuePair<string, object>> values)
+    internal static Dictionary<string, string> ToStrings(IEnumerable<KeyValuePair<string, object?>> values)
     {
         var strings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in values)
@@ -18,7 +18,7 @@ internal static class MetadataPropertyText
         return strings;
     }
 
-    private static string? ToText(object value) => value switch
+    private static string? ToText(object? value) => value switch
     {
         string text => text,
         long integer => integer.ToString(CultureInfo.InvariantCulture),

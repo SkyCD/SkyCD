@@ -117,7 +117,8 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<OnlineMetadataResult>();
-        var pipeline = new MetadataPipeline(metadataQueue, MetadataPropertyText.FromStrings(request.Properties));
+        var properties = MetadataPipeline.CreateCollection(MetadataPropertyText.FromStrings(request.Properties));
+        var pipeline = new MetadataPipeline(metadataQueue, properties);
 
         var selected = sourceIds
             .Select(sourceId => available.FirstOrDefault(candidate =>
@@ -126,42 +127,51 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
         await pipeline.RunAsync(selected.Select(provider => new MetadataStage(provider.Priority,
             (editable, token) => RunProviderAsync(provider, editable, token))), cancellationToken);
 
-        return new OnlineMetadataRun(merged, results) { CollectedProperties = MetadataPropertyText.ToStrings(pipeline.CollectedProperties) };
+        pipeline.Commit();
+        return new OnlineMetadataRun(merged, results) { CollectedProperties = MetadataPropertyText.ToStrings(properties) };
 
         async Task RunProviderAsync(OnlineMetadataProvider provider,
-            IDictionary<string, object> editable, CancellationToken token)
+            PropertiesCollectionSnapshot snapshot, CancellationToken token)
         {
             var sourceId = provider.Capability.SourceId;
             logger?.LogInformation("Looking up online metadata using {SourceId} from {PluginId}.", sourceId, provider.PluginId);
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeoutSource.CancelAfter(timeout);
-            var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var deadlineToken = timeoutSource.Token;
+            var operation = Task.Run(() => OnlineMetadataLookup.FetchAsync(provider.Capability, request, snapshot,
+                deadlineToken), deadlineToken);
             try
             {
-                var result = await OnlineMetadataLookup.FetchAsync(provider.Capability, request, editable, published,
-                        timeoutSource.Token)
-                    .WaitAsync(timeoutSource.Token).ConfigureAwait(false);
+                var result = await operation.WaitAsync(timeoutSource.Token).ConfigureAwait(false);
+                timeoutSource.Token.ThrowIfCancellationRequested();
                 results.Add(result);
-                Merge(merged, OnlineMetadataLookup.ReadPublished(editable, published));
+                Merge(merged, OnlineMetadataLookup.ReadPublished(snapshot));
                 logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
                     sourceId, result.Facts.Count);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
+                Observe(operation);
                 logger?.LogInformation("Online metadata lookup using {SourceId} was canceled.", sourceId);
                 throw;
             }
             catch (Exception exception)
             {
+                Observe(operation);
+                var timedOut = timeoutSource.IsCancellationRequested;
+                if (timedOut) snapshot.Discard();
                 logger?.LogWarning("Online metadata lookup using {SourceId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
-                    sourceId, timeoutSource.IsCancellationRequested, exception.GetType().Name);
+                    sourceId, timedOut, exception.GetType().Name);
                 PluginFailure.Publish(provider.Capability.GetType(), "online-metadata", exception);
-                Merge(merged, OnlineMetadataLookup.ReadPublished(editable, published));
+                if (!timedOut) Merge(merged, OnlineMetadataLookup.ReadPublished(snapshot));
                 results.Add(OnlineMetadataResult.Failure(provider.Capability.SourceId, null,
                     $"{exception.GetType().Name}: {exception.Message}"));
             }
         }
     }
+
+    private static void Observe(Task task) => _ = task.ContinueWith(t => _ = t.Exception,
+        CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
     /// <summary>Copies facts under first-wins precedence so an earlier source is never overwritten.</summary>
     private static void Merge(Dictionary<string, string> merged, IReadOnlyDictionary<string, string> facts)

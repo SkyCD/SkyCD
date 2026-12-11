@@ -68,8 +68,7 @@ public sealed class MediaExtensionManager
     /// <remarks>
     /// Providers that publish <see cref="KnownPropertyKeys.MimeType"/> run first when the source has no
     /// specific MIME type. A single accepted detection replaces the type every later provider receives, and
-    /// providers that only match the refined type are added to the pass. Detection is best effort: its
-    /// failures never produce a failed record.
+    /// providers that only match the refined type are added to the pass.
     /// </remarks>
     public async Task<IReadOnlyList<MediaProviderResult>> ProcessAsync(MediaScanItem item,
         Func<CancellationToken, Task<Stream>> openSource, IProgress<MediaProgress>? progress = null,
@@ -120,13 +119,14 @@ public sealed class MediaExtensionManager
 
         await pipeline.RunAsync(collectors.Select(candidate =>
             CreateStage(candidate.Provider, candidate.Descriptor, bestEffort: false)), cancellationToken);
+        pipeline.Commit();
         return results.OrderByDescending(r => r.Priority).Select(r => r.Result).ToArray();
 
         MetadataStage CreateStage(MediaProvider provider, MediaDescriptor descriptor,
             bool bestEffort, List<string?>? detections = null) =>
             new(IsMetadataProvider(provider) ? EffectivePriority(provider, descriptor) : 0, async (editable, token) =>
             {
-                var executed = await ExecuteAsync(provider, descriptor, item with { Properties = editable },
+                var executed = await ExecuteAsync(provider, descriptor, item, editable,
                     openSource, progress, token, effective, selection, sourcePath, bestEffort);
                 if (executed is not { } result) return;
 
@@ -141,7 +141,8 @@ public sealed class MediaExtensionManager
     }
 
     private async Task<(int Priority, MediaProviderResult Result)?> ExecuteAsync(MediaProvider provider,
-        MediaDescriptor descriptor, MediaScanItem item, Func<CancellationToken, Task<Stream>> openSource,
+        MediaDescriptor descriptor, MediaScanItem item, PropertiesCollectionSnapshot snapshot,
+        Func<CancellationToken, Task<Stream>> openSource,
         IProgress<MediaProgress>? progress, CancellationToken cancellationToken, MediaExecutionLimits effective,
         MediaProviderSelection selection, string? sourcePath, bool bestEffort)
     {
@@ -166,13 +167,12 @@ public sealed class MediaExtensionManager
                 provider.PluginId, schemaId, selection);
         }
 
-        var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var operation = RunAsync(provider, descriptor, item, openSource, progress, timeout.Token, effective, sourcePath,
-            published);
+        var operation = RunAsync(provider, descriptor, item, snapshot, openSource, progress, timeout.Token, effective, sourcePath);
 
         try
         {
             var result = await operation.WaitAsync(timeout.Token);
+            timeout.Token.ThrowIfCancellationRequested();
             if (logger?.IsEnabled(LogLevel.Debug) == true)
             {
                 logger.LogDebug("Media provider {PluginId} schema {SchemaId} finished (returned result: {HasResult}).",
@@ -190,22 +190,25 @@ public sealed class MediaExtensionManager
         catch (Exception exception)
         {
             Observe(operation);
+            var timedOut = timeout.IsCancellationRequested;
+            if (timedOut) snapshot.Discard();
+            var partial = timedOut ? null : ValidateProperties(descriptor.Schema, snapshot.GathererProperties,
+                snapshot.Published, effective, allowPartial: true);
+            if (partial is not null) snapshot.RestoreUncaptured(descriptor.Schema.PropertyKeys, partial);
             if (bestEffort)
             {
-                // A detector that cannot read or parse the source is an expected outcome, not a failed
-                // entry: the existing type is kept and later collectors still run.
+                // Detection failures only affect routing when the detector already supplied usable metadata.
                 logger?.LogDebug(
                     "Media MIME detector {PluginId} schema {SchemaId} gave no result (timeout: {TimedOut}, exception: {ExceptionType}).",
-                    provider.PluginId, schemaId, timeout.IsCancellationRequested, exception.GetType().Name);
-                var detected = ValidateProperties(descriptor.Schema, item.Properties, published, effective, allowPartial: true);
-                return detected.Count == 0 ? null
+                    provider.PluginId, schemaId, timedOut, exception.GetType().Name);
+                return partial is not { Count: > 0 } ? null
                     : (EffectivePriority(provider, descriptor), new MediaProviderResult(provider.PluginId,
                         provider.PluginVersion, provider.Capability.GetType().FullName!, descriptor.Schema,
-                        detected, true, timeout.IsCancellationRequested, FirstLine(exception.Message)));
+                        partial, true, timedOut, FirstLine(exception.Message)));
             }
 
             logger?.LogWarning("Media provider {PluginId} schema {SchemaId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
-                provider.PluginId, schemaId, timeout.IsCancellationRequested, exception.GetType().Name);
+                provider.PluginId, schemaId, timedOut, exception.GetType().Name);
             var itemName = sourcePath is null ? null : Path.GetFileName(sourcePath);
             PluginFailure.Publish(provider.Capability.GetType(), "media", exception, provider.PluginId,
                 FirstLine(exception.Message), itemName);
@@ -213,10 +216,9 @@ public sealed class MediaExtensionManager
             // refresh as "keep the previous capture", and callers tell a timed-out poster from a
             // stored one by this result. The dialog still collapses the published failure by
             // fingerprint, so a missing poster does not spam one error line per file.
-            var partial = ValidateProperties(descriptor.Schema, item.Properties, published, effective, allowPartial: true);
             return (EffectivePriority(provider, descriptor), new MediaProviderResult(provider.PluginId,
                 provider.PluginVersion, provider.Capability.GetType().FullName!, descriptor.Schema,
-                partial, true, timeout.IsCancellationRequested, FirstLine(exception.Message)));
+                partial, true, timedOut, FirstLine(exception.Message)));
         }
     }
 
@@ -364,8 +366,8 @@ public sealed class MediaExtensionManager
         provider.PluginId + '\n' + provider.Capability.GetType().FullName;
 
     private async Task<(int Priority, MediaProviderResult Result)?> RunAsync(MediaProvider provider, MediaDescriptor descriptor,
-        MediaScanItem item, Func<CancellationToken, Task<Stream>> openSource, IProgress<MediaProgress>? progress,
-        CancellationToken token, MediaExecutionLimits limits, string? sourcePath, ISet<string> published)
+        MediaScanItem item, PropertiesCollectionSnapshot snapshot, Func<CancellationToken, Task<Stream>> openSource,
+        IProgress<MediaProgress>? progress, CancellationToken token, MediaExecutionLimits limits, string? sourcePath)
     {
         await slots.WaitAsync(token);
         try
@@ -384,12 +386,12 @@ public sealed class MediaExtensionManager
                     Progress = progress
                 };
                 var gatherer = (IMetadataGatherer)provider.Capability;
-                var result = await MetadataGathererInput.GatherAsync(gatherer, target, item.Properties, token, input, published,
+                var result = await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, token, input,
                     (KnownPropertyKeys.MimeType, item.ContentType), ("Length", item.Length)).ConfigureAwait(false);
 
                 if (result is null) return null;
 
-                var properties = ValidateProperties(descriptor.Schema, item.Properties, published, limits);
+                var properties = ValidateProperties(descriptor.Schema, snapshot.GathererProperties, snapshot.Published, limits);
                 return (EffectivePriority(provider, descriptor),
                     new MediaProviderResult(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!,
                         descriptor.Schema with

@@ -7,25 +7,31 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Properties;
 using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
 
 public sealed class MediaMimeTypeDetectionTests
 {
-    private static readonly MediaScanItem GenericItem = new(".bin", "application/octet-stream", 0);
+    private static MediaScanItem GenericItem => new(".bin", "application/octet-stream", 0);
 
     [Fact]
     public async Task DetectorRefinesTheTypeEveryLaterCollectorReceives()
     {
         var calls = new List<string>();
         var seen = new List<string?>();
+        var item = GenericItem;
+        item.Properties[KnownPropertyKeys.MimeType] = item.ContentType;
+        var collector = new Collector(seen, onGathering: () =>
+            Assert.Equal("application/octet-stream", item.Properties[KnownPropertyKeys.MimeType]));
         var manager = new MediaExtensionManager([
             new MediaProvider("detector", "1", new Detector("image/png", calls)),
-            new MediaProvider("collector", "1", new Collector(seen))]);
+            new MediaProvider("collector", "1", collector)]);
 
-        await ProcessAsync(manager, GenericItem);
+        await ProcessAsync(manager, item);
 
+        Assert.Equal("image/png", item.Properties[KnownPropertyKeys.MimeType]);
         Assert.Equal(["detector"], calls);
         Assert.Equal(["image/png"], seen);
     }
@@ -91,6 +97,24 @@ public sealed class MediaMimeTypeDetectionTests
         Assert.Equal(["image/png"], seen);
         var failure = Assert.Single(results, result => result.Failed);
         Assert.Equal("image/png", failure.Properties![KnownPropertyKeys.MimeType]);
+    }
+
+    [Fact]
+    public async Task TimedOutDetectorDoesNotRefineMimeType()
+    {
+        var seen = new List<string?>();
+        var item = GenericItem;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var manager = new MediaExtensionManager([
+            new MediaProvider("slow", "1", new SlowDetector(started)),
+            new MediaProvider("collector", "1", new Collector(seen))]);
+
+        await manager.ProcessAsync(item, _ => Task.FromResult<Stream>(new MemoryStream()),
+            limits: new MediaExecutionLimits(TimeoutMilliseconds: 500));
+
+        Assert.True(started.Task.IsCompletedSuccessfully);
+        Assert.Equal(["application/octet-stream"], seen);
+        Assert.False(item.Properties.ContainsKey(KnownPropertyKeys.MimeType));
     }
 
     [Fact]
@@ -175,13 +199,29 @@ public sealed class MediaMimeTypeDetectionTests
         }
     }
 
-    private sealed class Collector(List<string?> seen, string[]? contentTypes = null, string[]? extensions = null)
+    private sealed class SlowDetector(TaskCompletionSource started)
+        : Gatherer("slow", new(["*"], ["*"], DetectorSchema(), Priority: 1000))
+    {
+        public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, CancellationToken cancellationToken)
+        {
+            properties[KnownPropertyKeys.MimeType] = "image/png";
+            started.SetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return MetadataGatheringResult.Success(SourceId);
+        }
+    }
+
+    private sealed class Collector(List<string?> seen, string[]? contentTypes = null, string[]? extensions = null,
+        Action? onGathering = null)
         : Gatherer("collector", new(extensions ?? ["*"], contentTypes ?? ["*"],
             new("test.collector", 1, ["value"]), Priority: 10))
     {
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
+            Assert.IsAssignableFrom<IPropertiesCollection>(properties);
+            onGathering?.Invoke();
             seen.Add(properties.TryGetValue(KnownPropertyKeys.MimeType, out var type) ? type as string : null);
             return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }

@@ -8,6 +8,7 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Properties;
 using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
@@ -109,13 +110,14 @@ public sealed class UnifiedMetadataGathererTests
         var manager = new MediaExtensionManager([new("gatherer", "1", gatherer)]);
         var item = new MediaScanItem(".test", null, 0)
         {
-            Properties = new Dictionary<string, object> { ["Title"] = "Known title" }
+            Properties = new PropertiesCollection { ["Title"] = "Known title" }
         };
 
         var results = await manager.ProcessAsync(item, _ => throw new InvalidOperationException(),
             sourcePath: Path.GetFullPath("fixture.test"));
 
         Assert.Equal("file: Known title", Assert.Single(results).Properties!["Title"]);
+        Assert.Equal("file: Known title", item.Properties["Title"]);
         var pathless = await manager.ProcessAsync(item, _ => throw new InvalidOperationException());
         Assert.Empty(pathless);
         Assert.Equal(["file"], gatherer.Operations);

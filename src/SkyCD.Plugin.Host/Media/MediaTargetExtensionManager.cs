@@ -46,15 +46,16 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
         ArgumentNullException.ThrowIfNull(target);
 
         var captures = new List<MediaTargetProviderCapture>();
-        var pipeline = new MetadataPipeline(metadataQueue, target.Facts?.Where(pair => pair.Value is not null)
-            .Select(pair => new KeyValuePair<string, object>(pair.Key, pair.Value!)));
+        var pipeline = new MetadataPipeline(metadataQueue, MetadataPipeline.CreateCollection(target.Facts?.Where(pair => pair.Value is not null)
+            .Select(pair => new KeyValuePair<string, object>(pair.Key, pair.Value!))));
         await pipeline.RunAsync(OrderedProviders(cancellationToken).Select(candidate =>
             new MetadataStage(candidate.Priority, (editable, token) => CaptureProviderAsync(candidate.Provider, editable, token))),
             cancellationToken).ConfigureAwait(false);
+        pipeline.Commit();
         return captures;
 
         async Task CaptureProviderAsync(MediaTargetProvider provider,
-            IDictionary<string, object> editable, CancellationToken token)
+            PropertiesCollectionSnapshot snapshot, CancellationToken token)
         {
             var facts = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
             if (target.Facts is not null)
@@ -62,7 +63,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                 foreach (var (key, value) in target.Facts)
                     if (value is null) facts[key] = null;
             }
-            foreach (var (key, value) in MetadataPropertyText.ToStrings(editable)) facts[key] = value;
+            foreach (var (key, value) in MetadataPropertyText.ToStrings(snapshot)) facts[key] = value;
 
             var providerTarget = target with
             {
@@ -71,8 +72,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
             };
             try
             {
-                var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var result = await MetadataTargetAdapter.GatherAsync(provider.Capability, providerTarget, editable, published, token)
+                var result = await MetadataTargetAdapter.GatherAsync(provider.Capability, providerTarget, snapshot, token)
                     .ConfigureAwait(false);
                 if (result is null) return;
 
@@ -82,7 +82,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                     captures.Add(new MediaTargetProviderCapture(provider.PluginId, provider.PluginVersion,
                         provider.ImplementationType.FullName ?? provider.PluginId, capture)
                     {
-                        Properties = editable.Where(pair => published.Contains(pair.Key))
+                        Properties = snapshot.GathererProperties.Where(pair => snapshot.Published.Contains(pair.Key))
                             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase)
                     });
                 }

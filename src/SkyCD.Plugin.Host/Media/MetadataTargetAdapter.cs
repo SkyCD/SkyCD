@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,11 +9,11 @@ namespace SkyCD.Plugin.Host.Media;
 internal static class MetadataTargetAdapter
 {
     internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer, MediaTarget target,
-        IDictionary<string, object> properties, ISet<string> published, CancellationToken cancellationToken)
+        PropertiesCollectionSnapshot snapshot, CancellationToken cancellationToken)
     {
         using var input = new MetadataGatheringInput { MediaRoot = target };
-        return await MetadataGathererInput.GatherAsync(gatherer, ToTarget(target), properties, cancellationToken,
-            input, published, ("MediaKind", target.Kind.ToString()), ("Name", target.Name)).ConfigureAwait(false);
+        return await MetadataGathererInput.GatherAsync(gatherer, ToTarget(target), snapshot, cancellationToken,
+            input, ("MediaKind", target.Kind.ToString()), ("Name", target.Name)).ConfigureAwait(false);
     }
 
     private static MetadataTarget ToTarget(MediaTarget target)
