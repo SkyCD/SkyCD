@@ -132,27 +132,16 @@ internal static class CatalogWritePreparation
         {
             var row = rows[index];
             var properties = (Dictionary<string, object?>)row["properties"]!;
-            if (locationsById is not null &&
-                properties.GetValueOrDefault(CatalogLocationService.LocationPropertyKey) is string id &&
-                locationsById.TryGetValue(id, out var location))
+            if (CatalogLocationService.TryReadDirectLocationId(document, out var id))
             {
+                var location = locationsById?.GetValueOrDefault(id);
                 properties = new Dictionary<string, object?>(properties, StringComparer.Ordinal)
                 {
-                    [KnownPropertyKeys.ItemLocation] = new ItemLocation
-                    {
-                        SourceId = location.Id,
-                        Name = location.Name,
-                        IsGeographic = location.IsGeographic,
-                        Address = location.Address,
-                        CountryCode = location.CountryCode,
-                        City = location.City,
-                        Floor = location.Floor,
-                        Unit = location.Unit,
-                        Latitude = location.Latitude,
-                        Longitude = location.Longitude
-                    }
+                    [KnownPropertyKeys.ItemLocation] = location is not null
+                        ? CatalogLocationService.ToItemLocation(location)
+                        : document.Properties.GetItemLocation() ?? new ItemLocation { SourceId = id }
                 };
-                properties.Remove(CatalogLocationService.LocationPropertyKey);
+                properties.Remove(CatalogLocationService.LegacyLocationPropertyKey);
             }
 
             return CatalogRecordProjection.Project(document, properties) with

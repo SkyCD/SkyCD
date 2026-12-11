@@ -1,3 +1,5 @@
+using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -17,7 +19,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Locations;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Plugin.Host.Media;
@@ -439,7 +440,7 @@ public partial class MainWindow
                 if (scannedDocuments.FirstOrDefault() is { } media &&
                     vm.ResolveLocationChoice(dialogVm.SelectedLocation) is { } locationId)
                 {
-                    media.Properties[CatalogLocationService.LocationPropertyKey] = locationId;
+                    media.Properties[KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = locationId };
                 }
 
                 await vm.AddImportedDocumentsAsync(scannedDocuments, progressVm.CancellationToken, progressVm,

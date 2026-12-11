@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -10,7 +11,6 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Operations;
-using SkyCD.Presentation.Locations;
 
 namespace SkyCD.Presentation.Scanning;
 
@@ -106,7 +106,7 @@ public sealed class MediaCatalogScanner(
 
         if (!string.IsNullOrWhiteSpace(options.LocationId))
         {
-            rootProperties[CatalogLocationService.LocationPropertyKey] = options.LocationId.Trim();
+            rootProperties[KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = options.LocationId.Trim() };
         }
 
         var rootDoc = new CatalogDocument

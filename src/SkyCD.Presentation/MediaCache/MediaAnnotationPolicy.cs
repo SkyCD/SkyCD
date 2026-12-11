@@ -45,7 +45,8 @@ public static class MediaAnnotationPolicy
         "Tags",
         "Rating",
         "Status",
-        "LocationId"
+        "LocationId",
+        KnownPropertyKeys.ItemLocation
     };
 
     public static bool IsScanFact(string key)

@@ -12,7 +12,7 @@ namespace SkyCD.Presentation.Locations;
 
 /// <summary>
 /// Assigns physical storage locations to catalog entries. Assignments are stored as stable location ids
-/// in each entry's <c>LocationId</c> property, so they travel with the native catalog document through
+/// in each entry's <see cref="ItemLocation"/> property, so they travel with the native catalog document through
 /// repository recreation and restart. Location definitions live in <see cref="LocationDocumentRepository"/>
 /// and are referenced by stable ids, so renaming never orphans assignments.
 ///
@@ -23,7 +23,7 @@ public sealed class CatalogLocationService(
     CatalogDocumentRepository catalogRepository,
     LocationDocumentRepository locationRepository)
 {
-    public const string LocationPropertyKey = "LocationId";
+    internal const string LegacyLocationPropertyKey = "LocationId";
 
     private readonly CatalogDocumentRepository catalogRepository =
         catalogRepository ?? throw new ArgumentNullException(nameof(catalogRepository));
@@ -214,12 +214,11 @@ public sealed class CatalogLocationService(
     {
         ArgumentNullException.ThrowIfNull(entries);
         var lookup = BuildLookup(entries);
-        var names = BuildNameLookup();
+        var locations = locationRepository.GetAll().ToDictionary(location => location.Id, ToItemLocation, StringComparer.Ordinal);
         foreach (var entry in entries)
         {
             var locationId = ResolveEffectiveLocationId(entry, lookup);
-            entry.SetLocationName(
-                locationId is not null && names.TryGetValue(locationId, out var name) ? name : null);
+            entry.SetProjectedLocation(locationId is not null ? locations.GetValueOrDefault(locationId) : null);
         }
 
         return entries;
@@ -267,7 +266,14 @@ public sealed class CatalogLocationService(
 
     internal void BindImportedLocation(CatalogDocument entry, IReadOnlySet<string>? sourceLocationIds)
     {
-        if (entry.Properties.GetItemLocation() is not { } itemLocation)
+        var itemLocation = entry.Properties.GetItemLocation();
+        if (itemLocation is null && TryReadDirectLocationId(entry, out var legacyId))
+        {
+            itemLocation = new ItemLocation { SourceId = legacyId };
+        }
+
+        entry.Properties.Remove(LegacyLocationPropertyKey);
+        if (itemLocation is null)
         {
             return;
         }
@@ -294,9 +300,15 @@ public sealed class CatalogLocationService(
 
         if (location is not null)
         {
-            entry.Properties.Remove(KnownPropertyKeys.ItemLocation);
-            entry.Properties[LocationPropertyKey] = location.Id;
+            itemLocation = ToItemLocation(location);
         }
+        else if (itemLocation.SourceId is { } unboundId && locationRepository.Get(unboundId) is not null)
+        {
+            // The same id in the destination catalog refers to a different location.
+            itemLocation = itemLocation with { SourceId = null };
+        }
+
+        entry.Properties[KnownPropertyKeys.ItemLocation] = itemLocation;
     }
 
     /// <summary>
@@ -363,22 +375,29 @@ public sealed class CatalogLocationService(
             .ToDictionary(static location => location.Id, static location => location.Name, StringComparer.Ordinal);
     }
 
-    private static bool TryReadDirectLocationId(CatalogDocument entry, out string locationId)
+    internal static ItemLocation ToItemLocation(LocationDocument location) => new()
     {
-        locationId = string.Empty;
-        if (!entry.Properties.TryGetValue(LocationPropertyKey, out var raw) || raw is null)
-        {
-            return false;
-        }
+        SourceId = location.Id,
+        Name = location.Name,
+        IsGeographic = location.IsGeographic,
+        Address = location.Address,
+        CountryCode = location.CountryCode,
+        City = location.City,
+        Floor = location.Floor,
+        Unit = location.Unit,
+        Latitude = location.Latitude,
+        Longitude = location.Longitude
+    };
 
-        var text = Convert.ToString(raw, System.Globalization.CultureInfo.InvariantCulture)?.Trim();
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return false;
-        }
-
-        locationId = text!;
-        return true;
+    internal static bool TryReadDirectLocationId(CatalogDocument entry, out string locationId)
+    {
+        var location = entry.Properties.GetItemLocation();
+        var id = location is not null
+            ? location.SourceId
+            : Convert.ToString(entry.Properties.GetValueOrDefault(LegacyLocationPropertyKey),
+                System.Globalization.CultureInfo.InvariantCulture);
+        locationId = id?.Trim() ?? string.Empty;
+        return locationId.Length > 0;
     }
 
     private void WriteEntryLocationId(string entryId, string locationId)
@@ -391,21 +410,23 @@ public sealed class CatalogLocationService(
 
         var properties = new PropertiesCollection(entry.Properties)
         {
-            [LocationPropertyKey] = locationId
+            [KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = locationId }
         };
+        properties.Remove(LegacyLocationPropertyKey);
         SaveWithProperties(entry, properties);
     }
 
     private void ClearEntryLocationId(string entryId)
     {
         var entry = catalogRepository.Get(entryId);
-        if (entry is null || !entry.Properties.ContainsKey(LocationPropertyKey))
+        if (entry is null || !TryReadDirectLocationId(entry, out _))
         {
             return;
         }
 
         var properties = new PropertiesCollection(entry.Properties);
-        properties.Remove(LocationPropertyKey);
+        properties.Remove(KnownPropertyKeys.ItemLocation);
+        properties.Remove(LegacyLocationPropertyKey);
         SaveWithProperties(entry, properties);
     }
 

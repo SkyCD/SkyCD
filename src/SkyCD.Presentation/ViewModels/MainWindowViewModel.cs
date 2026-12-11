@@ -712,15 +712,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private static CatalogRecord ToCatalogRecord(CatalogDocument document)
     {
         var record = CatalogRecordProjection.Read(document) with { Path = "/" + document.Name };
-        if (!document.HasLocation)
+        var location = document.ProjectedLocation;
+        if (location is null && !record.Properties.ContainsKey(CatalogLocationService.LegacyLocationPropertyKey))
         {
             return record;
         }
 
-        var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal)
+        var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);
+        properties.Remove(CatalogLocationService.LegacyLocationPropertyKey);
+        if (location is not null)
         {
-            [KnownPropertyKeys.ItemLocation] = new ItemLocation { Name = document.Location }
-        };
+            properties[KnownPropertyKeys.ItemLocation] = location;
+        }
+
         return record with { Properties = properties };
     }
 
@@ -2200,7 +2204,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var document = TitleOnlyMedia.Create(mediaName, parentId);
         if (!string.IsNullOrWhiteSpace(locationId))
         {
-            document.Properties[CatalogLocationService.LocationPropertyKey] = locationId;
+            document.Properties[KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = locationId };
         }
 
         PublishImportedDocuments([document], CancellationToken.None);

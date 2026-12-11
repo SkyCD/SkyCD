@@ -108,5 +108,6 @@ public sealed class RequiredFieldRules
         !string.IsNullOrWhiteSpace(field) &&
         !field.Equals("Status", StringComparison.OrdinalIgnoreCase) &&
         !field.Equals("LocationId", StringComparison.OrdinalIgnoreCase) &&
+        !field.Equals(KnownPropertyKeys.ItemLocation, StringComparison.OrdinalIgnoreCase) &&
         (field.Equals("Title", StringComparison.OrdinalIgnoreCase) || MediaAnnotationPolicy.IsUserAnnotation(field));
 }
