@@ -63,7 +63,7 @@ public sealed class CatalogLoadServiceTests
     }
 
     [Fact]
-    public async Task SaveAndReopenCscdKeepsOneSyntheticLibraryRoot()
+    public async Task SaveAndReopenCscdDoesNotAddLibraryRoot()
     {
         using var workspace = new TestWorkspace();
         var source = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", "catalog-sample.cscd");
@@ -80,8 +80,7 @@ public sealed class CatalogLoadServiceTests
             Assert.True(await saver.SaveAsync(destination, entries, [], confirmLoss: null));
             entries = await ReadCatalog(destination);
 
-            var root = Assert.Single(entries, entry => entry.Name == "Library");
-            Assert.Null(root.ParentId);
+            Assert.DoesNotContain(entries, entry => entry.Name == "Library");
             Assert.Equal(initial, entries.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
         }
 
