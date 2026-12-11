@@ -26,6 +26,9 @@ public sealed class PluginErrorReportTests
         Assert.False(report.FollowFixes);
         Assert.DoesNotContain(secret, report.ToJson());
         Assert.DoesNotContain("private", report.ToJson());
+        Assert.NotNull(failure.TranslationKey);
+        Assert.DoesNotContain(failure.TranslationKey, report.ToJson());
+        Assert.DoesNotContain(failure.TranslationKey, Uri.UnescapeDataString(report.ReviewUrl));
         Assert.Contains(failure.Fingerprint, Uri.UnescapeDataString(report.ReviewUrl));
         Assert.Contains(failure.Fingerprint, Uri.UnescapeDataString(report.FixesUrl));
         using var stream = new MemoryStream();
