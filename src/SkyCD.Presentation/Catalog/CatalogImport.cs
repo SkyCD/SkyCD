@@ -135,11 +135,15 @@ internal static class CatalogImport
             return entries;
         }
 
+        const string rootId = "library";
         var ids = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
-        var rootId = "library";
-        while (ids.Contains(rootId))
+        string? remappedId = null;
+        if (ids.Contains(rootId))
         {
-            rootId = $"library-{Guid.NewGuid():N}";
+            do
+            {
+                remappedId = $"import-{Guid.NewGuid():N}";
+            } while (ids.Contains(remappedId));
         }
 
         var root = new CatalogDocument
@@ -148,9 +152,14 @@ internal static class CatalogImport
             Name = "Library",
             Type = CatalogDocumentType.Folder
         };
-        return new[] { root }.Concat(entries.Select(entry => entry.ParentId is null
-            ? CopyImportedDocument(entry, entry.Id, rootId, entry.ChildrenCount)
-            : entry)).ToArray();
+        return new[] { root }.Concat(entries.Select(entry =>
+        {
+            var id = entry.Id == rootId ? remappedId! : entry.Id;
+            var parentId = entry.ParentId is null ? rootId :
+                entry.ParentId == rootId && remappedId is not null ? remappedId : entry.ParentId;
+            return id == entry.Id && parentId == entry.ParentId
+                ? entry : CopyImportedDocument(entry, id, parentId, entry.ChildrenCount);
+        })).ToArray();
     }
 
     private static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesCore(

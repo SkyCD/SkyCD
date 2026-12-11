@@ -61,7 +61,8 @@ public sealed class CatalogImportTests
         var root = Assert.Single(entries, entry => entry.ParentId is null);
         var folder = Assert.Single(entries, entry => entry.Name == "Real folder");
         var file = Assert.Single(entries, entry => entry.Name == "File.txt");
-        Assert.NotEqual("library", root.Id);
+        Assert.Equal("library", root.Id);
+        Assert.NotEqual("library", folder.Id);
         Assert.Equal(root.Id, folder.ParentId);
         Assert.Equal(folder.Id, file.ParentId);
         Assert.Equal(12, file.Size);
