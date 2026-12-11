@@ -13,7 +13,7 @@
                         </LinearGradientBrush>
                     </Border.Background>
                     <Grid>
-                        <Image Name="ArtImage" Stretch="UniformToFill" IsHitTestVisible="False"
+                        <Image Name="ArtImage" Stretch="Uniform" IsHitTestVisible="False"
                                AutomationProperties.AccessibilityView="Raw" />
                         <ContentControl Name="ArtOverlayHost" />
                     </Grid>
