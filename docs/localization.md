@@ -93,11 +93,13 @@ plugin formatting; it does not validate filesystem pack availability.
 
 ## Plugin translations
 
-A plugin may implement `ILocalizationPluginCapability`, which combines the normal
-plugin capability marker and `ITranslationProvider`. `GetTranslations()` returns
-an `IReadOnlyDictionary<string, string>` mapping culture names (such as `en` or
-`fr-CA`) to complete YAML documents, and `GetCatalog(culture)` serves one
-language at a time. The host registers the provider under an i18next namespace
+An assembly-discovered capability can receive `ITranslationRegistry` in its
+constructor and call `RegisterCatalog` with an `EmbeddedTranslationCatalog`.
+The host publishes catalogs from successfully activated capabilities. The
+registry also provides scoped `Get` and `Format` lookups. Embed one YAML file
+per culture under the
+catalog's resource prefix, such as `Translations/en.yaml`. The host reads
+the requested culture on demand and registers it under an i18next namespace
 derived from the plugin assembly name (`SkyCD.Plugin.<Kind>.<Subject>` becomes
 `plugins.<kind>.<subject>`, for example `plugins.metadata.opensubtitles`); assemblies
 outside that convention keep the legacy `plugins.{PluginId}` namespace. For example,
@@ -115,8 +117,8 @@ catalogs for compatible discovered plugins so Options can show translated labels
 as soon as a plugin is enabled in the dialog. Catalogs leave the registry when
 the plugin is no longer available. Discovery uses assembly metadata.
 
-Plugin authors can embed one YAML file per culture and return the file contents
-from `GetTranslations()`. For desktop plugins using `SkyCD.UI.Localization`,
+Plugin constructors can receive `ITranslationProvider` for scoped `Get` and
+`Format` lookups. For desktop plugins using `SkyCD.UI.Localization`,
 resolve configuration titles and group labels when the `Configurations` property
 is read so changing the app language can refresh the Options sidebar.
 
@@ -126,6 +128,31 @@ namespace (resolved through the plugin id, so assembly-derived namespaces work),
 then the core `metadata.<Key>` catalog, and finally derives a label from the key
 itself (`FullName` becomes "Full name"). Only the display label is derived; stored
 property keys and captured values are never rewritten.
+
+## Exception messages
+
+Add exception messages under `exceptions`. Each namespace segment and the
+exception type become a lower-snake-case YAML segment. For example, an entry
+for `System.IO.FileNotFoundException` looks like this:
+
+```yaml
+exceptions:
+  system:
+    io:
+      file_not_found_exception: "The requested file could not be found."
+```
+
+The desktop app and CLI use the concrete type at user-facing error boundaries.
+Plugin commands check the owning plugin's catalog before checking the core
+catalog. Bundled plugins that display errors themselves can use the same
+lookup with their translation namespace. Each lookup uses the usual culture and English
+fallbacks. A file-not-found template can use `{0}` when the exception supplies
+a file name. If the file name is unavailable, the host skips templates that
+require it and continues looking for a fallback. For other placeholders,
+pass the values from typed exception properties at the display boundary.
+Plugin menu failures without
+a translation keep the generic error message. The host still reports the
+original exception through the plugin diagnostics pipeline.
 
 ## Verification
 

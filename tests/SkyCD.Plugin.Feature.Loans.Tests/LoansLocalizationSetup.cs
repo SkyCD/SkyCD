@@ -10,5 +10,6 @@ internal static class LoansLocalizationSetup
 {
     [ModuleInitializer]
     internal static void Initialize() =>
-        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry)));
 }

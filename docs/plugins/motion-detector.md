@@ -13,12 +13,10 @@ plugin discovery.
 
 ## Capture source
 
-The plugin contributes a source type to the **Add To List** dialog. The source button appears only
-while at least one enabled plugin provides `ISourceFactoryPluginCapability`, and disappears again when the
-plugin is disabled from Options without restarting the app. Plugin enable state is driven by the activation
-hook: `IActivatablePluginCapability` starts every saved source on activation and stops it on deactivation,
-and repeated discovery passes never start a second loop for one source. Sources pause while no catalog is
-open (`ICatalogLifecyclePluginCapability`) and while the plugin is inactive.
+The plugin contributes a source type to **Add to List** through `ILiveSource`. The source
+is available while the plugin is enabled. SkyCD registers each saved capture folder
+when its catalog opens and unregisters it when the catalog closes or the plugin
+is disabled. Each registered folder runs one capture loop.
 
 The dialog panel collects, top to bottom:
 
@@ -28,12 +26,11 @@ The dialog panel collects, top to bottom:
 - a physical destination folder, required and always absolute;
 - an optional source label.
 
-Multiple sources can be configured at once. The plugin owns their configuration: `AddSourceAsync` persists
-each source through `IPluginStorageApi` in the open catalog, and the host keeps no motion-detector state.
+Each capture source is configured on a catalog folder. SkyCD registers the folder with Motion Detector through
+`ILiveSource` and issues an `ICatalogMediaToken` for operations within that folder.
 
-Captured frames are written by the plugin into the physical destination folder and reported to the host
-through `ISourceFactoryHostApi.ImportSourceFilesAsync`. The host creates the catalog entries under
-`<root>/<capture folder>/<yyyy-MM-dd>/`, recalculates ancestor sizes and refreshes the browser.
+Motion Detector writes frames into the configured physical destination and registers them with
+`ICatalogService.UpsertAsync`. SkyCD updates the catalog hierarchy and ancestor sizes and refreshes the browser.
 
 ## Detectors
 

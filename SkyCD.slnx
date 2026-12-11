@@ -1,17 +1,7 @@
 <Solution>
     <Folder Name="/Plugins/">
-        <Project Path="Plugins/SkyCD.Plugin.InternetSource.Core/SkyCD.Plugin.InternetSource.Core.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.InternetSource.Magix/SkyCD.Plugin.InternetSource.Magix.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.GenDesc/SkyCD.Plugin.Feature.GenDesc.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Loans/SkyCD.Plugin.Feature.Loans.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Feature.Locations/SkyCD.Plugin.Feature.Locations.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.FileFormat.LegacySkyCD/SkyCD.Plugin.FileFormat.LegacySkyCD.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Filter.AiContent.Contracts/SkyCD.Plugin.Filter.AiContent.Contracts.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Filter.AiContent/SkyCD.Plugin.Filter.AiContent.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Metadata.AniDb/SkyCD.Plugin.Metadata.AniDb.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Metadata.AnimeNewsNetwork/SkyCD.Plugin.Metadata.AnimeNewsNetwork.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Metadata.Imdb/SkyCD.Plugin.Metadata.Imdb.csproj"/>
-        <Project Path="Plugins/SkyCD.Plugin.Metadata.Wikipedia/SkyCD.Plugin.Metadata.Wikipedia.csproj"/>
     </Folder>
     <Folder Name="/src/">
         <Project Path="src/SkyCD.App/SkyCD.App.csproj"/>
@@ -34,19 +24,11 @@
         <Project Path="tests/SkyCD.Couchbase.Tests/SkyCD.Couchbase.Tests.csproj"/>
         <Project Path="tests/SkyCD.Formatting.Tests/SkyCD.Formatting.Tests.csproj"/>
         <Project Path="tests/SkyCD.Logging.Tests/SkyCD.Logging.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.InternetSource.Core.Tests/SkyCD.Plugin.InternetSource.Core.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.GenDesc.Tests/SkyCD.Plugin.Feature.GenDesc.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.Loans.Tests/SkyCD.Plugin.Feature.Loans.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Feature.Locations.Tests/SkyCD.Plugin.Feature.Locations.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Host.Tests/SkyCD.Plugin.Host.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Filter.AiContent.Tests/SkyCD.Plugin.Filter.AiContent.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Metadata.AniDb.Tests/SkyCD.Plugin.Metadata.AniDb.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Metadata.AnimeNewsNetwork.Tests/SkyCD.Plugin.Metadata.AnimeNewsNetwork.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Metadata.Imdb.Tests/SkyCD.Plugin.Metadata.Imdb.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Metadata.Wikipedia.Tests/SkyCD.Plugin.Metadata.Wikipedia.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Runtime.Tests/SkyCD.Plugin.Runtime.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Storage.Tests/SkyCD.Plugin.Storage.Tests.csproj"/>
         <Project Path="tests/SkyCD.TestSupport.Tests/SkyCD.TestSupport.Tests.csproj"/>
         <Project Path="tests/SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
         <Project Path="tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj"/>

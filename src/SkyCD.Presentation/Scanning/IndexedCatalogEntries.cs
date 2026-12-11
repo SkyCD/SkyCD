@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -113,7 +114,7 @@ internal static class IndexedCatalogEntries
             var properties = new PropertiesCollection();
             if (ModifiedUtc is { } modified)
             {
-                properties["LastWriteTime"] = modified.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+                properties[KnownPropertyKeys.LastWriteTime] = modified.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
             }
 
             return new CatalogDocument

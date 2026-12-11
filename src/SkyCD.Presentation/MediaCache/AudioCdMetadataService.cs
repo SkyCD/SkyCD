@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -24,8 +25,6 @@ public sealed record AudioCdDiscRoot(string RootPath, CatalogDocument? RootDocum
 /// </summary>
 public sealed class AudioCdMetadataService
 {
-    private const string RootDirectoryPropertyKey = "RootDirectory";
-    private const string DriveTypePropertyKey = "DriveType";
     private const string TrackExtension = ".cda";
 
     private readonly IMediaTargetMetadataProvider provider;
@@ -103,7 +102,7 @@ public sealed class AudioCdMetadataService
                 continue;
             }
 
-            var rootPath = ReadProperty(document.Properties, RootDirectoryPropertyKey)?.Trim();
+            var rootPath = ReadProperty(document.Properties, KnownPropertyKeys.RootDirectory)?.Trim();
             if (string.IsNullOrEmpty(rootPath) || !IsOpticalDrive(document))
             {
                 continue;
@@ -120,7 +119,7 @@ public sealed class AudioCdMetadataService
                 continue;
             }
 
-            var fullName = ReadProperty(document.Properties, MediaMetadataService.SourcePathPropertyKey);
+            var fullName = ReadProperty(document.Properties, KnownPropertyKeys.FullName);
             if (string.IsNullOrWhiteSpace(fullName))
             {
                 continue;
@@ -150,15 +149,15 @@ public sealed class AudioCdMetadataService
         }
 
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(root.RootDocument, catalog);
-        store.Stage(batchId, BuildPayload(root.RootDocument.Id, fingerprint, captured, captured.Capture.Schema,
-            captured.Capture.Values, captured.Capture.Cover));
+        store.Stage(batchId, BuildPayload(root.RootDocument.Id, fingerprint, captured, captured.Capture.SchemaId,
+            captured.Capture.SchemaVersion, captured.Properties));
         return 1;
     }
 
     private int StageTracks(AudioCdDiscRoot root, MediaTargetProviderCapture captured,
         IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogDocument> catalog, string batchId)
     {
-        if (captured.Capture.Parts is not { Count: > 0 } parts || captured.Capture.PartSchema is not { } partSchema)
+        if (captured.IndexedItems.Count == 0)
         {
             return 0;
         }
@@ -172,7 +171,7 @@ public sealed class AudioCdMetadataService
                 continue;
             }
 
-            var fullName = ReadProperty(document.Properties, MediaMetadataService.SourcePathPropertyKey);
+            var fullName = ReadProperty(document.Properties, KnownPropertyKeys.FullName);
             if (!IsDirectlyUnder(fullName, root.RootPath))
             {
                 continue;
@@ -185,16 +184,17 @@ public sealed class AudioCdMetadataService
         }
 
         var staged = 0;
-        foreach (var part in parts)
+        foreach (var item in captured.IndexedItems)
         {
-            if (!byNumber.TryGetValue(part.Number, out var document))
+            if (!string.Equals(Path.GetExtension(item.Name), TrackExtension, StringComparison.OrdinalIgnoreCase) ||
+                !TryReadTrackNumber(item.Name, out var number) || !byNumber.TryGetValue(number, out var document))
             {
                 continue;
             }
 
             var fingerprint = MediaSourceFingerprint.ForCatalogEntry(document, catalog);
-            store.Stage(batchId, BuildPayload(document.Id, fingerprint, captured, partSchema,
-                part.Values, part.Cover));
+            store.Stage(batchId, BuildPayload(document.Id, fingerprint, captured, captured.Capture.SchemaId + ":part",
+                captured.Capture.SchemaVersion, item.Properties ?? new Dictionary<string, object>()));
             staged++;
         }
 
@@ -202,42 +202,42 @@ public sealed class AudioCdMetadataService
     }
 
     private MediaCachePayload BuildPayload(string entryId, string fingerprint, MediaTargetProviderCapture captured,
-        MediaMetadataSchema schema, IReadOnlyList<MediaMetadataValue> values, MediaPreviewArtifact? cover)
+        string schemaId, int schemaVersion, IReadOnlyDictionary<string, object> properties)
     {
         var now = timeProvider.GetUtcNow();
         var record = new MediaCacheRecord
         {
             Id = MediaCacheRecord.CreateId(fingerprint, captured.PluginId, captured.PluginVersion,
-                captured.Capability, schema.Id, schema.Version),
+                captured.Capability, schemaId, schemaVersion),
             EntryId = entryId,
             Fingerprint = fingerprint,
             PluginId = captured.PluginId,
             PluginVersion = captured.PluginVersion,
             Capability = captured.Capability,
-            SchemaId = schema.Id,
-            SchemaVersion = schema.Version,
+            SchemaId = schemaId,
+            SchemaVersion = schemaVersion,
             Priority = 0,
             State = MediaCacheRecordState.Captured,
             CapturedAtUtc = now,
             LastUsedAtUtc = now,
             SourceLength = 0,
-            Metadata = values.Select(MediaMetadataValueRecord.From).ToList(),
-            SchemaFields = schema.Fields.Select(MediaMetadataFieldRecord.From).ToList()
+            Metadata = MediaMetadataValueRecord.FromProperties(properties),
+            SchemaFields = MediaMetadataFieldRecord.FromKeys(properties.Keys)
         };
 
         Dictionary<string, byte[]>? artifacts = null;
-        if (cover is not null && !cover.Data.IsEmpty)
+        if (properties.TryGetValue(KnownPropertyKeys.CoverImage, out var image) &&
+            image is byte[] { Length: > 0 } cover)
         {
-            var bytes = cover.Data.ToArray();
-            const string key = "preview:0";
+            var bytes = (byte[])cover.Clone();
             record.Artifacts.Add(new MediaArtifactReference
             {
-                Key = key,
-                ContentType = cover.ContentType,
+                Key = KnownPropertyKeys.CoverImage,
+                ContentType = MediaPreviewFormat.Detect(bytes) ?? "application/octet-stream",
                 Length = bytes.Length,
                 Sha256 = MediaCacheHashing.Sha256Hex(bytes)
             });
-            artifacts = new Dictionary<string, byte[]>(StringComparer.Ordinal) { [key] = bytes };
+            artifacts = new Dictionary<string, byte[]>(StringComparer.Ordinal) { [KnownPropertyKeys.CoverImage] = bytes };
         }
 
         record.WithRecalculatedSizes();
@@ -256,7 +256,7 @@ public sealed class AudioCdMetadataService
     }
 
     private static bool IsOpticalDrive(CatalogDocument document) =>
-        string.Equals(ReadProperty(document.Properties, DriveTypePropertyKey), "CDRom",
+        string.Equals(ReadProperty(document.Properties, KnownPropertyKeys.DriveType), "CDRom",
             StringComparison.OrdinalIgnoreCase);
 
     private static bool IsDirectlyUnder(string? fullName, string rootPath)

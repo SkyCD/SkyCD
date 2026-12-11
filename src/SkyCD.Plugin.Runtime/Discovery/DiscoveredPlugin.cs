@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using DryIoc;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 
@@ -56,6 +57,8 @@ public sealed class DiscoveredPlugin
     public string AssemblyLocation { get; init; } = string.Empty;
 
     public required IReadOnlyCollection<IPluginCapability> Capabilities { get; init; }
+
+    public IReadOnlyList<EmbeddedTranslationCatalog> TranslationCatalogs { get; init; } = [];
 
     public IReadOnlyList<string> RequiredPluginIds { get; init; } = [];
 

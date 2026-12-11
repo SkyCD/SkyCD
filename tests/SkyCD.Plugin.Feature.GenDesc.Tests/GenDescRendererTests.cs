@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,7 +9,7 @@ using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.Plugin.Feature.GenDesc.Rendering;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -31,7 +32,7 @@ public class GenDescRendererTests
         Assert.Equal("Example Movie\nTrumpas siužetas.\nTrumpas siužetas.", result.Text);
         Assert.Equal("A short plot.", Assert.Single(provider.Values));
         Assert.Equal("lt", provider.Language);
-        Assert.Equal("A short plot.", context.Facts["Plot"]);
+        Assert.Equal("A short plot.", context.Properties["Plot"]);
     }
 
     [Fact]
@@ -73,24 +74,28 @@ public class GenDescRendererTests
     private static TemplateStore Store(params TemplateInfo[] templates) => new(templates);
 
     private static TemplateInfo Template(string id, string kind, string category, string language = "en",
-        string mime = "video/*", string extensions = ".mkv", string body = "{{ default(\"Title\", Name) }}") =>
+        string mime = "video/*", string extensions = ".mkv", string body = "{{ Title }}") =>
         new(id, kind, category, language, TemplateInfo.DefaultSite, "1", mime, extensions, body);
 
-    private static DescriptionEntryFacts MovieContext(params (string Key, string Value)[] extra)
+    private static GenDescEntryContext MovieContext(params (string Key, string Value)[] extra)
     {
-        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        var properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Name"] = "Example.Movie.2024.1080p",
+            ["Name"] = "Example.Movie.2024.1080p.mkv",
             ["Title"] = "Example Movie",
-            ["FileName"] = "Example.Movie.2024.1080p.mkv",
-            ["MimeType"] = "video/x-matroska"
+            ["mimetype"] = "video/x-matroska",
+            ["ContentType"] = "video/x-matroska"
         };
         foreach (var pair in extra)
         {
-            facts[pair.Key] = pair.Value;
+            properties[pair.Key] = pair.Value;
         }
 
-        return new DescriptionEntryFacts("Example.Movie.2024.1080p.mkv", ".mkv", "video/x-matroska", facts);
+        var record = new CatalogRecord("entry", "Example.Movie.2024.1080p.mkv", CatalogRecordKind.File)
+        {
+            Properties = properties
+        };
+        return GenDescEntryContext.FromRecord(record);
     }
 
     [Fact]
@@ -151,28 +156,27 @@ public class GenDescRendererTests
     }
 
     [Fact]
-    public void LocalIdentityFactsWinOverHostValues()
+    public void StoredPropertiesAreTheOnlyTemplateVariables()
     {
-        var store = Store(Template("identity", TemplateInfo.DescriptionKind, "movie",
-            body: "{{ Name }}|{{ FileName }}|{{ Extension }}|{{ MimeType }}|{{ Category }}|{{ CategoryTitle }}"));
-        var context = MovieContext(("Name", "Wrong"), ("FileName", "Wrong.mkv"), ("Title", "Wrong"));
+        var store = Store(Template("stored", TemplateInfo.DescriptionKind, "movie",
+            body: "{{ Name }}|{{ mimetype }}|{{ Category }}|{{ CategoryTitle }}"));
+        var context = MovieContext(("Name", "Wrong"), ("Title", "Wrong"));
 
         var result = new GenDescRenderer(store).Render(context, TemplateInfo.DescriptionKind, "en");
 
-        Assert.Equal("Example.Movie.2024.1080p|Example.Movie.2024.1080p.mkv|.mkv|video/x-matroska|movie|Movie",
-            result.Text);
+        Assert.Equal("Wrong|video/x-matroska|movie|Movie", result.Text);
     }
 
     [Fact]
-    public void MissingTitleFallsBackToTheFileNameWithoutExtension()
+    public void HostAliasesAreNotSynthesized()
     {
-        var store = Store(Template("title", TemplateInfo.DescriptionKind, "movie", body: "{{ Title }}"));
-        var context = new DescriptionEntryFacts("Some.File.mkv", ".mkv", "video/x-matroska",
-            new Dictionary<string, string>());
+        var store = Store(Template("aliases", TemplateInfo.DescriptionKind, "movie",
+            body: "[{{ FileName }}][{{ Extension }}][{{ SizeBytes }}][{{ Path }}][{{ Directory }}]"));
+        var context = MovieContext();
 
         var result = new GenDescRenderer(store).Render(context, TemplateInfo.DescriptionKind, "en");
 
-        Assert.Equal("Some.File", result.Text);
+        Assert.Equal("[][][][][]", result.Text);
     }
 
     [Fact]
@@ -223,29 +227,27 @@ public class GenDescRendererTests
     }
 
     [Fact]
-    public async Task FromFileAsyncDescribesTheLocalFile()
+    public void FromFileDescribesTheLocalFile()
     {
         using var workspace = new TestWorkspace();
         var path = workspace.CreateFile("Shows/Example.Movie.mkv", new byte[2048]);
 
-        var context = await GenDescRenderer.FromFileAsync(path);
+        var context = GenDescEntryContext.FromFile(path);
 
         Assert.Equal("Example.Movie.mkv", context.FileName);
         Assert.Equal(".mkv", context.Extension);
         Assert.Equal("video/x-matroska", context.MimeType);
-        Assert.Equal("Example.Movie", context.Facts["Name"]);
-        Assert.Equal("2048", context.Facts["SizeBytes"]);
-        Assert.Equal("2 KB", context.Facts["Size"]);
-        Assert.Equal(Path.GetFullPath(path), context.Facts["Path"]);
-        Assert.Equal(Path.GetDirectoryName(Path.GetFullPath(path)), context.Facts["Directory"]);
+        Assert.Equal("Example.Movie.mkv", context.Properties["Name"]);
+        Assert.Equal("2048", context.Properties["Size"]);
+        Assert.Equal(Path.GetFullPath(path), context.Properties[KnownPropertyKeys.FullName]);
     }
 
     [Fact]
-    public async Task FromFileAsyncRejectsAMissingFile()
+    public void FromFileRejectsAMissingFile()
     {
         using var workspace = new TestWorkspace();
 
-        await Assert.ThrowsAsync<FileNotFoundException>(() =>
-            GenDescRenderer.FromFileAsync(workspace.GetPath("absent.mkv")));
+        Assert.Throws<FileNotFoundException>(() =>
+            GenDescEntryContext.FromFile(workspace.GetPath("absent.mkv")));
     }
 }

@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -92,7 +93,7 @@ public class FilePluginMenuTests
     private static IReadOnlyList<CatalogDocument> Catalog()
     {
         static PropertiesCollection Path(string value) =>
-            new(new Dictionary<string, object?> { ["FullName"] = value });
+            new(new Dictionary<string, object?> { [KnownPropertyKeys.FullName] = value });
 
         return
         [

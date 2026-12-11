@@ -1,9 +1,11 @@
 using SkyCD.Presentation.Catalog;
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Couchbase;
@@ -11,12 +13,15 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 using SkyCD.TestSupport;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -44,7 +49,8 @@ public sealed class CatalogLoadServiceTests
             Assert.False(task.IsCompleted);
             Assert.Contains(0, progress.Values);
             release.Set();
-            Assert.Equal("catalog", await task.WaitAsync(TimeSpan.FromSeconds(10)));
+            var import = Assert.IsType<CatalogFileImport>(await task.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Equal("catalog", Assert.Single(import.Records).Name);
             Assert.Equal(progress.Values.Order(), progress.Values);
             Assert.Equal(100, progress.Values.Last());
             Assert.InRange(progress.Values.Count, 1, 102);
@@ -80,7 +86,8 @@ public sealed class CatalogLoadServiceTests
         }
 
         Task<System.Collections.Generic.IReadOnlyList<CatalogDocument>> ReadCatalog(string path) =>
-            loader.LoadAsync(path, (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
+            loader.LoadWithFormatAsync(path, (payload, formatId, _) =>
+                CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId, () => { }), new RecordingProgress());
     }
 
     [Fact]
@@ -232,7 +239,7 @@ public sealed class CatalogLoadServiceTests
     {
         var originalPath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "text-sample.scd");
         var originalBytes = await File.ReadAllBytesAsync(originalPath);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyAscdReaderFixture.CreateReader()]);
         var loader = new CatalogLoadService(formats);
         var original = await loader.LoadAsync(originalPath,
             (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
@@ -383,22 +390,24 @@ public sealed class CatalogLoadServiceTests
         public void Report(int value) => Values.Enqueue(value);
     }
 
-    private sealed class BlockingReader(ManualResetEventSlim release) : IFileFormatPluginCapability
+    private sealed class BlockingReader(ManualResetEventSlim release) : IFileReader
     {
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Stream? Source { get; private set; }
         public FileFormatDescriptor SupportedFormat => new("blocking", "Blocking reader", [".tmp"], [], true, false);
 
-        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request, CancellationToken cancellationToken = default)
+        public FileReadResult
+            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
+            new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
+
+        private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            Source = request.Source;
+            await using var source = File.OpenRead(sourcePath);
+            Source = source;
             Entered.TrySetResult();
             if (!release.Wait(TimeSpan.FromSeconds(10), cancellationToken)) throw new TimeoutException();
-            for (var i = 0; i <= 1000; i++) request.Progress!.Report(i % 101);
-            return Task.FromResult(new FileFormatReadResult { Success = true, Payload = "catalog" });
+            yield return new CatalogRecord("one", "catalog", CatalogRecordKind.File);
         }
-
-        public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request, CancellationToken cancellationToken = default)
-            => Task.FromResult(new FileFormatWriteResult { Success = false });
     }
 }

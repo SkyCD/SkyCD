@@ -1,13 +1,14 @@
 using System;
+using Avalonia.Controls;
+using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Catalog;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -26,222 +27,126 @@ public class AddToListCaptureSourceTests
         public MediaDriveInfo? GetDrive(string drivePathOrName) => null;
     }
 
-    private sealed class FakeCaptureProvider(IReadOnlyList<SourceDevice>? devices = null, string providerId = "fake-capture")
-        : ISourceFactoryPluginCapability
+    private sealed class SetupProvider : ILiveSource
     {
-        public SourceDraft? LastDraft { get; private set; }
+        public int Disposals { get; private set; }
+        public bool Invalid { get; set; }
+        public bool OmitPage { get; init; }
+        public (string FolderType, string? CatalogPath, string? ParentId)? Context { get; private set; }
+        public LiveSourceType Type => LiveSourceType.SourceFactory;
+        public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["file", "camera", "mjpeg"];
+        public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+        public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
+        public TaskCompletionSource<PluginConfigurationPage>? Pending { get; set; }
+        public CancellationToken SetupToken { get; private set; }
 
-        public string ProviderId => providerId;
+        public PluginConfigurationPage CreatePage() => new(() => new Control(), _ =>
+            Task.FromResult(new PluginConfigurationResult
+            {
+                Success = !Invalid,
+                Error = Invalid ? "Invalid test draft" : null,
+                Settings = new Dictionary<string, string?> { ["account_id"] = "account-1" }
+            }), () => Disposals++);
 
-        public string DisplayName => "Fake capture";
-
-        public IReadOnlyList<SourceKind> GetSourceKinds() =>
-        [
-            new("file", "File", "Capture file", UseFilePicker: true),
-            new("camera", "Local device", "Capture device", UseDevicePicker: true),
-            new("mjpeg", "MJPEG URL", "MJPEG stream URL")
-        ];
-
-        public IReadOnlyList<SourceDevice> GetDevices(string kindId) => devices ?? [];
-
-        public Task<SourceProbeResult> ProbeAsync(SourceConfiguration configuration,
-            CancellationToken cancellationToken = default) => Task.FromResult(SourceProbeResult.Available());
-
-        public Task<SourcePreviewResult> CapturePreviewAsync(SourceConfiguration configuration,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(SourcePreviewResult.Failed("Camera is busy."));
-
-        public IReadOnlyList<SourceConfiguration> GetSources() => [];
-
-        public Task<SourceConfiguration> AddSourceAsync(SourceDraft draft,
+        public async Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath, string? catalogParentId,
             CancellationToken cancellationToken = default)
         {
-            LastDraft = draft;
-            return Task.FromResult(new SourceConfiguration("source-1", draft.KindId, draft.Location,
-                draft.DestinationFolder, draft.CatalogFolder, draft.Label));
-        }
+            Context = (folderType, catalogPath, catalogParentId);
+            SetupToken = cancellationToken;
+            if (OmitPage)
+                return null;
 
-        public Task RemoveSourceAsync(string sourceId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public IReadOnlyList<SourceDetectorDescriptor> GetDetectors() => [];
-
-        public SourceDetectorSettings GetDetectorSettings() =>
-            new(null, new Dictionary<string, double>());
-
-        public Task SaveDetectorSettingsAsync(SourceDetectorSettings settings,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public event EventHandler? SourcesChanged
-        {
-            add { }
-            remove { }
+            return Pending is { } pending ? await pending.Task : CreatePage();
         }
     }
 
-    private static string Destination => Path.GetFullPath(Path.Combine(Path.GetTempPath(), "skycd-captures"));
-
-    private static AddToListDialogViewModel CreateViewModel(FakeCaptureProvider provider) =>
-        new(new FakeDriveProvider(), captureProviders: [provider]);
-
-    private static AddToListDialogViewModel CreateUrlViewModel(FakeCaptureProvider provider,
-        string location = "http://example.com/stream.mjpg", string? destination = null)
+    [Fact]
+    public async Task CaptureSetupUsesTheSelectedTypeAndPreservesAcceptedSettingsAfterClose()
     {
-        var vm = CreateViewModel(provider);
+        var source = new SetupProvider();
+        using var vm = CreateViewModel(new AddToListCaptureSource("test", "Camera", source, "camera"));
+        vm.CatalogPath = "/catalog.skycd";
+        vm.SetTargetParent("parent", "Selected folder");
         vm.SourceMode = AddToListSourceMode.CaptureSource;
-        vm.SelectedCaptureKind = vm.CaptureKinds.First(kind => kind.Id == "mjpeg");
-        vm.CaptureDestination = destination ?? Destination;
-        vm.CaptureLocation = location;
-        vm.CaptureLabel = "Front door";
-        return vm;
+        vm.CaptureDestination = Destination;
+
+        await vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(vm.DialogAccepted);
+        Assert.Equal(("camera", "/catalog.skycd", "parent"), source.Context);
+        vm.Dispose();
+        Assert.Equal("account-1", vm.CaptureSettings["account_id"]);
+        Assert.Equal(1, source.Disposals);
     }
 
     [Fact]
-    public void RestoreCaptureSource_PreselectsProviderAndSourceType()
+    public async Task ChangingTypeCancelsAndDisposesThePreviousPage()
     {
-        var rememberedProvider = new FakeCaptureProvider(providerId: "remembered");
-        using var vm = new AddToListDialogViewModel(new FakeDriveProvider(),
-            captureProviders: [new FakeCaptureProvider(), rememberedProvider]);
-
-        vm.RestoreCaptureSource(rememberedProvider.ProviderId, "mjpeg");
-        vm.RestoreSourcePage("CaptureSource");
-
-        Assert.True(vm.IsSourceCapture);
-        Assert.Same(rememberedProvider, vm.SelectedCaptureProvider);
-        Assert.Equal("mjpeg", vm.SelectedCaptureKind?.Id);
-    }
-
-    [Fact]
-    public void CaptureSource_RequiresPhysicalDestination()
-    {
-        using var vm = CreateUrlViewModel(new FakeCaptureProvider(), destination: "  ");
-
-        Assert.False(vm.CanConfirm);
-        Assert.Equal(LocalizationService.Current.Get(TextKeys.CaptureDestinationIsRequired), vm.ValidationMessage);
-    }
-
-    [Fact]
-    public void CaptureSource_RejectsRelativeDestination()
-    {
-        using var vm = CreateUrlViewModel(new FakeCaptureProvider(), destination: "captures");
-
-        Assert.False(vm.CanConfirm);
-        Assert.Equal(LocalizationService.Current.Get(TextKeys.CaptureDestinationNotAbsolute), vm.ValidationMessage);
-        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.CaptureDestination);
-        Assert.Equal(vm.ValidationMessage, vm.CaptureDestinationValidationMessage);
-        Assert.Null(vm.CaptureLocationValidationMessage);
-    }
-
-    [Fact]
-    public void CaptureSource_RequiresLocation()
-    {
-        using var vm = CreateUrlViewModel(new FakeCaptureProvider(), location: "  ");
-
-        Assert.False(vm.CanConfirm);
-        Assert.Equal(LocalizationService.Current.Get(TextKeys.CaptureSourceLocationRequired), vm.ValidationMessage);
-        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.CaptureLocation);
-        Assert.Equal(vm.ValidationMessage, vm.CaptureLocationValidationMessage);
-        Assert.Null(vm.CaptureDestinationValidationMessage);
-    }
-
-    [Fact]
-    public void UrlKind_RejectsAnInvalidUrl()
-    {
-        using var vm = CreateUrlViewModel(new FakeCaptureProvider(), location: "not a stream");
-
-        Assert.False(vm.CanConfirm);
-        Assert.Equal(LocalizationService.Current.Get(TextKeys.CaptureSourceUrlInvalid), vm.ValidationMessage);
-        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.CaptureLocation);
-        Assert.Equal(vm.ValidationMessage, vm.CaptureLocationValidationMessage);
-    }
-
-    [Fact]
-    public void UrlKind_AcceptsAnAbsoluteUrl()
-    {
-        using var vm = CreateUrlViewModel(new FakeCaptureProvider());
-
-        Assert.Null(vm.ValidationMessage);
-        Assert.True(vm.CanConfirm);
-    }
-
-    [Fact]
-    public void DeviceKind_FillsThePickerAndDefaultsTheSelection()
-    {
-        var provider = new FakeCaptureProvider([new SourceDevice("cam-0", "Integrated camera")]);
-        using var vm = CreateViewModel(provider);
+        var first = new SetupProvider();
+        var second = new SetupProvider();
+        using var vm = CreateViewModel(new AddToListCaptureSource("test", "Camera", first, "camera"), new("test", "File", second, "file"));
         vm.SourceMode = AddToListSourceMode.CaptureSource;
+        await vm.LoadCaptureSetupAsync();
 
-        vm.SelectedCaptureKind = vm.CaptureKinds.First(kind => kind.Id == "camera");
+        vm.RestoreCaptureSource("test", "file");
+        await vm.LoadCaptureSetupAsync();
 
-        Assert.True(vm.ShowCaptureDevicePicker);
-        Assert.False(vm.ShowCaptureLocationField);
-        Assert.Single(vm.CaptureDevices);
-        Assert.Equal("cam-0", vm.SelectedCaptureDevice?.Id);
-        Assert.Equal("cam-0", vm.ResolveCaptureLocation());
+        Assert.Equal(("file", null, null), second.Context);
+        Assert.True(first.SetupToken.IsCancellationRequested);
+        Assert.Equal(1, first.Disposals);
+        Assert.NotNull(vm.CaptureSetupContent);
+        vm.Dispose();
+        Assert.Equal(1, second.Disposals);
     }
 
     [Fact]
-    public void DeviceKind_WithoutDevices_ShowsAnInlineMessage()
+    public async Task APageThatFinishesAfterSwitchingIsDisposed()
     {
-        using var vm = CreateViewModel(new FakeCaptureProvider());
-
+        var first = new SetupProvider { Pending = new TaskCompletionSource<PluginConfigurationPage>() };
+        var second = new SetupProvider { OmitPage = true };
+        using var vm = CreateViewModel(new AddToListCaptureSource("first", "Camera", first, "camera"), new("second", "File", second, "file"));
         vm.SourceMode = AddToListSourceMode.CaptureSource;
-        vm.SelectedCaptureKind = vm.CaptureKinds.First(kind => kind.Id == "camera");
+        var loading = vm.LoadCaptureSetupAsync();
+        vm.RestoreCaptureSource("second", "file");
+        first.Pending.SetResult(first.CreatePage());
+        await loading;
 
-        Assert.Empty(vm.CaptureDevices);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.CaptureNoDevices), vm.CaptureMessage);
+        Assert.Equal(1, first.Disposals);
+        Assert.Null(vm.CaptureSetupContent);
+        vm.CaptureDestination = Destination;
+        await vm.ConfirmCommand.ExecuteAsync(null);
+        Assert.True(vm.DialogAccepted);
+        Assert.Empty(vm.CaptureSettings);
     }
 
     [Fact]
-    public void FileKind_UsesTheTrimmedPathAsLocation()
+    public async Task InvalidPluginSettingsLeaveTheDialogOpen()
     {
-        using var vm = CreateViewModel(new FakeCaptureProvider());
+        var source = new SetupProvider { Invalid = true };
+        using var vm = CreateViewModel(new AddToListCaptureSource("test", "Camera", source, "camera"));
         vm.SourceMode = AddToListSourceMode.CaptureSource;
-        vm.SelectedCaptureKind = vm.CaptureKinds.First(kind => kind.Id == "file");
+        vm.CaptureDestination = Destination;
+        await vm.ConfirmCommand.ExecuteAsync(null);
 
-        vm.CaptureLocation = "  C:\\frames\\0001.jpg  ";
-
-        Assert.True(vm.ShowCaptureFilePicker);
-        Assert.Equal("C:\\frames\\0001.jpg", vm.ResolveCaptureLocation());
+        Assert.False(vm.DialogAccepted);
+        Assert.Equal("Invalid test draft", vm.CaptureMessage);
+        Assert.Empty(vm.CaptureSettings);
     }
 
-    [Fact]
-    public void CreateCaptureDraft_UsesTheRequiredNameAsTheCatalogFolder()
+    [Theory]
+    [InlineData("")]
+    [InlineData("relative")]
+    public void CaptureRequiresAnAbsoluteDestination(string destination)
     {
-        using var vm = CreateUrlViewModel(new FakeCaptureProvider());
-
-        var draft = vm.CreateCaptureDraft();
-
-        Assert.Equal("mjpeg", draft.KindId);
-        Assert.Equal("http://example.com/stream.mjpg", draft.Location);
-        Assert.Equal(Destination, draft.DestinationFolder);
-        Assert.Equal("Front door", draft.CatalogFolder);
-        Assert.Equal("Front door", draft.Label);
-    }
-
-    [Fact]
-    public void CaptureSource_RequiresAName()
-    {
-        using var vm = CreateUrlViewModel(new FakeCaptureProvider());
-
-        vm.CaptureLabel = "  ";
+        using var vm = CreateViewModel(new AddToListCaptureSource("test", "Camera", new SetupProvider(), "camera"));
+        vm.SourceMode = AddToListSourceMode.CaptureSource;
+        vm.CaptureDestination = destination;
 
         Assert.False(vm.CanConfirm);
-        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.CaptureName);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.CaptureNameRequired), vm.CaptureNameValidationMessage);
-    }
-
-    [Fact]
-    public void SelectCaptureDestination_FillsBlankNameAndPreservesExistingName()
-    {
-        using var vm = CreateUrlViewModel(new FakeCaptureProvider());
-        vm.CaptureLabel = "  ";
-
         vm.SelectCaptureDestination(Destination, "Driveway");
-
-        Assert.Equal(Destination, vm.CaptureDestination);
-        Assert.Equal("Driveway", vm.CaptureLabel);
         Assert.True(vm.CanConfirm);
+        Assert.Equal("Driveway", vm.CaptureLabel);
 
         vm.CaptureLabel = "Front door";
         vm.SelectCaptureDestination(Destination, "Back door");
@@ -249,50 +154,17 @@ public class AddToListCaptureSourceTests
     }
 
     [Fact]
-    public async Task AddCaptureSourceAsync_DelegatesTheDraftToTheProvider()
+    public void SelectSourceRejectsCaptureWithoutProviders()
     {
-        var provider = new FakeCaptureProvider();
-        using var vm = CreateUrlViewModel(provider);
-        vm.CaptureLabel = "Front door";
-
-        var configuration = await vm.AddCaptureSourceAsync();
-
-        Assert.Equal("source-1", configuration.SourceId);
-        Assert.NotNull(provider.LastDraft);
-        Assert.Equal("Front door", provider.LastDraft!.Label);
-        Assert.Equal(Destination, provider.LastDraft.DestinationFolder);
-    }
-
-    [Fact]
-    public async Task CapturePreviewAsync_ReportsFailuresInline()
-    {
-        using var vm = CreateUrlViewModel(new FakeCaptureProvider());
-
-        var result = await vm.CapturePreviewAsync();
-
-        Assert.False(result?.Succeeded ?? true);
-        Assert.Equal("Camera is busy.", vm.CaptureMessage);
-        Assert.False(vm.IsCapturePreviewRunning);
-    }
-
-    [Fact]
-    public void SelectSource_RejectsCaptureWithoutProviders()
-    {
-        using var vm = new AddToListDialogViewModel(new FakeDriveProvider());
-
+        using var vm = CreateViewModel();
         vm.SelectSourceCommand.Execute("CaptureSource");
 
         Assert.False(vm.HasCaptureProviders);
         Assert.NotEqual(AddToListSourceMode.CaptureSource, vm.SourceMode);
     }
 
-    [Fact]
-    public void CaptureMode_HidesTheNameAndDestinationRows()
-    {
-        using var vm = CreateUrlViewModel(new FakeCaptureProvider());
+    private static string Destination => Path.GetFullPath(Path.Combine(Path.GetTempPath(), "skycd-captures"));
 
-        Assert.True(vm.IsSourceCapture);
-        Assert.False(vm.IsNameEntryVisible);
-        Assert.False(vm.IsDestinationSectionVisible);
-    }
+    private static AddToListDialogViewModel CreateViewModel(params AddToListCaptureSource[] options) =>
+        new(new FakeDriveProvider(), liveCaptureSources: options);
 }

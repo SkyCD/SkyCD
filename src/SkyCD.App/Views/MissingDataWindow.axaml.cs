@@ -4,8 +4,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Interactivity;
 using SkyCD.Documents;
+using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;
@@ -17,20 +21,27 @@ public sealed partial class MissingDataWindow : Window
     private readonly CatalogDocument[] files;
     private readonly MissingDataEditor editor;
     private readonly AiDescriptionService? descriptions;
+    private readonly CatalogMetadataWorkflow? metadata;
     private readonly Dictionary<string, TextBox> inputs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, IReadOnlyList<VideoProviderMatch>> matches = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TextBox> providerInputs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly OnlineMetadataExtensionManager? sources;
+    private bool savedForClose;
     private int step;
-    private int pluginCompleted;
     private bool busy;
     private bool pluginAttempted;
     private string pluginStatus = string.Empty;
 
-    public MissingDataWindow(CatalogDocument[] files, MissingDataEditor editor, AiDescriptionService? descriptions)
+    public MissingDataWindow(CatalogDocument[] files, MissingDataEditor editor, AiDescriptionService? descriptions,
+        CatalogMetadataWorkflow? metadata = null, OnlineMetadataExtensionManager? sources = null)
     {
         this.files = files;
         this.editor = editor;
         this.descriptions = descriptions;
+        this.metadata = metadata;
+        this.sources = sources;
         InitializeComponent();
-        Closing += (_, args) => args.Cancel = busy || !SaveCurrent();
+        Closing += OnWindowClosing;
         RenderStep();
     }
 
@@ -42,6 +53,7 @@ public sealed partial class MissingDataWindow : Window
         PageScroll.Offset = default;
         Form.Children.Clear();
         inputs.Clear();
+        providerInputs.Clear();
         SaveError.IsVisible = false;
         StepText.Text = Format(UiKeys.MissingDataStep, step + 1, LastStep + 1);
         StepRing.Maximum = LastStep;
@@ -67,8 +79,13 @@ public sealed partial class MissingDataWindow : Window
         {
             Heading.Text = file.Name;
             var fields = editor.GetMissingFields(file.Id);
-            Instructions.Text = fields.Count == 0 ? Text(UiKeys.MissingDataNoFields) : string.Empty;
-            foreach (var field in fields)
+            var pending = matches.GetValueOrDefault(file.Id) ?? [];
+            var providerFields = pending.Where(match => editor.IsProviderIdMissing(file.Id, match.Provider)).ToArray();
+            Instructions.Text = providerFields.Length > 0 ? Text(UiKeys.MissingDataProviderInstructions)
+                : fields.Count == 0 ? Text(UiKeys.MissingDataNoFields) : string.Empty;
+            foreach (var match in providerFields)
+                AddProviderInput(match);
+            foreach (var field in fields.Where(field => !providerInputs.ContainsKey(field)))
             {
                 var labelText = MediaMetadataValueFormatter.ResolveLabel(field);
                 var input = new LabeledTextBox { Label = labelText, AcceptsReturn = field.Equals("Description", StringComparison.OrdinalIgnoreCase) };
@@ -90,7 +107,7 @@ public sealed partial class MissingDataWindow : Window
 
     private async void OnNext(object? sender, RoutedEventArgs e)
     {
-        if (!SaveCurrent())
+        if (busy || !await SaveCurrentAsync())
         {
             return;
         }
@@ -112,9 +129,9 @@ public sealed partial class MissingDataWindow : Window
         }
     }
 
-    private void OnBack(object? sender, RoutedEventArgs e)
+    private async void OnBack(object? sender, RoutedEventArgs e)
     {
-        if (SaveCurrent())
+        if (!busy && await SaveCurrentAsync())
         {
             step--;
             RenderStep();
@@ -123,16 +140,71 @@ public sealed partial class MissingDataWindow : Window
 
     private void OnClose(object? sender, RoutedEventArgs e) => Close();
 
-    private bool SaveCurrent()
+    private async void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (CurrentFile is not { } file || inputs.Count == 0)
+        if (savedForClose || (!busy && CurrentFile is null)) return;
+
+        e.Cancel = true;
+        if (busy) return;
+
+        var save = SaveCurrentAsync();
+        if (save.IsCompletedSuccessfully)
         {
-            return true;
+            e.Cancel = !save.Result;
+            return;
         }
+
+        if (await save)
+        {
+            savedForClose = true;
+            Close();
+        }
+    }
+
+    private void AddProviderInput(VideoProviderMatch match)
+    {
+        var input = new LabeledTextBox { Label = Format(UiKeys.MissingDataProviderId, match.Provider.DisplayName) };
+        if (match.Candidates.Count > 0)
+        {
+            var picker = new ComboBox
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                PlaceholderText = Format(UiKeys.MissingDataProviderCandidate, match.Provider.DisplayName),
+                ItemTemplate = new FuncDataTemplate<string>((label, _) =>
+                    new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap }),
+                ItemsSource = match.Candidates.Select(candidate => string.IsNullOrEmpty(candidate.Details)
+                    ? $"{candidate.Title} ({candidate.ProviderId})"
+                    : $"{candidate.Title} ({candidate.Details}, {candidate.ProviderId})").ToArray()
+            };
+            Avalonia.Automation.AutomationProperties.SetName(picker, picker.PlaceholderText);
+            picker.SelectionChanged += (_, _) =>
+            {
+                if (picker.SelectedIndex >= 0)
+                    input.Text = match.Candidates[picker.SelectedIndex].ProviderId;
+            };
+            Form.Children.Add(picker);
+        }
+        Form.Children.Add(input);
+        providerInputs.Add(match.Provider.ProviderIdProperty, input);
+    }
+
+    private async Task<bool> SaveCurrentAsync()
+    {
+        if (CurrentFile is not { } file) return true;
 
         try
         {
             editor.Save(file.Id, inputs.ToDictionary(pair => pair.Key, pair => pair.Value.Text));
+            if (sources is not null && providerInputs.Count > 0)
+            {
+                var saved = editor.SaveProviderIds(file.Id, sources.SuggestionProviders,
+                    providerInputs.ToDictionary(pair => pair.Key, pair => pair.Value.Text));
+                if (saved.Count > 0)
+                {
+                    SetBusy(true);
+                    await editor.FetchProviderMetadataAsync(file.Id, sources, saved, CancellationToken.None);
+                }
+            }
             return true;
         }
         catch (Exception)
@@ -140,12 +212,27 @@ public sealed partial class MissingDataWindow : Window
             SaveError.IsVisible = true;
             return false;
         }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private void SetBusy(bool value)
+    {
+        busy = value;
+        Form.IsEnabled = !value;
+        NextButton.IsEnabled = !value;
+        BackButton.IsEnabled = !value && step > 0;
+        CloseButton.IsEnabled = !value;
     }
 
     private async Task RunPluginsAsync()
     {
         pluginAttempted = true;
-        if (descriptions?.GetProviderInfo().IsEnabled != true)
+        var canEnrich = metadata?.IsAvailable == true;
+        var canDescribe = descriptions?.GetProviderInfo().IsEnabled == true;
+        if (!canEnrich && !canDescribe && sources is not { SuggestionProviders.Count: > 0 })
         {
             pluginStatus = Text(UiKeys.MissingDataUnavailable);
             RenderStep();
@@ -157,21 +244,54 @@ public sealed partial class MissingDataWindow : Window
         RenderStep();
         try
         {
+            if (sources is { SuggestionProviders.Count: > 0 })
+            {
+                foreach (var file in files)
+                {
+                    var found = await editor.SuggestVideoMatchesAsync(file.Id, sources, CancellationToken.None);
+                    matches[file.Id] = found;
+                    var automatic = found.Where(match => match.AutomaticMatch is not null)
+                        .ToDictionary(match => match.Provider.ProviderIdProperty, match => match.AutomaticMatch?.ProviderId);
+                    editor.SaveProviderIds(file.Id, sources.SuggestionProviders, automatic);
+                    await editor.FetchProviderMetadataAsync(file.Id, sources, sources.SuggestionProviders, CancellationToken.None);
+                }
+            }
+
             var ids = files.Where(file => editor.GetMissingFields(file.Id).Count > 0)
                 .Select(file => file.Id).ToArray();
-            var progress = new Progress<AiDescriptionBatchProgress>(value =>
+            var completed = 0;
+            var failed = 0;
+            IProgress<int> progress = new Progress<int>(count =>
             {
                 if (busy)
                 {
-                    pluginCompleted = Math.Max(pluginCompleted, value.Completed);
-                    StepRing.Value = 1d + (double)pluginCompleted / value.Total;
+                    StepRing.Value = Math.Max(StepRing.Value, 1d + (double)count / ids.Length);
                 }
             });
-            var result = await Task.Run(() => descriptions.GenerateBatchAsync(ids, regenerate: true, progress,
-                CancellationToken.None, fillMissingData: true));
-            pluginStatus = result.FailedCount == 0
+            await Parallel.ForEachAsync(ids, new ParallelOptions { MaxDegreeOfParallelism = 2 },
+                async (id, cancellationToken) =>
+                {
+                    try
+                    {
+                        if (canEnrich)
+                        {
+                            await metadata!.EnrichAsync(id, cancellationToken, preserveMissingFacts: true);
+                        }
+                        if (canDescribe)
+                        {
+                            await descriptions!.GenerateAsync(id, regenerate: true, cancellationToken,
+                                fillMissingData: true);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        Interlocked.Increment(ref failed);
+                    }
+                    progress.Report(Interlocked.Increment(ref completed));
+                });
+            pluginStatus = failed == 0
                 ? Text(UiKeys.MissingDataAutomaticDone)
-                : Format(UiKeys.MissingDataAutomaticResult, result.FailedCount);
+                : Format(UiKeys.MissingDataAutomaticResult, failed);
         }
         catch (Exception)
         {

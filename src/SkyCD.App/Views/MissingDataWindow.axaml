@@ -39,9 +39,9 @@
                     <TextBlock Name="StepText" Classes="caption" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
-                    <Button Name="BackButton" Click="OnBack" Content="{i18n:Translate {x:Static i18n:UiKeys.Back}}" />
-                    <Button Name="NextButton" Click="OnNext" IsDefault="True" />
-                    <Button Name="CloseButton" Click="OnClose" IsCancel="True" />
+                    <Button Classes="text-action" Name="BackButton" Click="OnBack" Content="{i18n:Translate {x:Static i18n:UiKeys.Back}}" />
+                    <Button Classes="text-action" Name="NextButton" Click="OnNext" IsDefault="True" />
+                    <Button Classes="text-action" Name="CloseButton" Click="OnClose" IsCancel="True" />
                 </StackPanel>
             </Grid>
         </Border>

@@ -1,12 +1,16 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Presentation.Locations;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Presentation.Catalog;
@@ -23,7 +27,7 @@ internal static class CatalogWritePreparation
             foreach (var row in rows)
             {
                 if (row["properties"] is Dictionary<string, object?> properties &&
-                    properties.TryGetValue("LastWriteTime", out var modified) && modified is not null)
+                    properties.TryGetValue(KnownPropertyKeys.LastWriteTime, out var modified) && modified is not null)
                 {
                     row["modified"] = modified;
                 }
@@ -33,13 +37,15 @@ internal static class CatalogWritePreparation
         return rows;
     }
 
-    internal static IReadOnlyList<FileFormatDataLossItem> Assess(
+    internal static async Task<IReadOnlyList<FileFormatDataLossItem>> AssessAsync(
         FileFormatManager formats, string formatId, string path, IReadOnlyList<CatalogDocument> documents,
         List<Dictionary<string, object?>> rows, IReadOnlyList<FileFormatDataLossItem> lossScopeItems,
         IReadOnlyList<FileFormatDataLossItem> collisionLoss, CancellationToken cancellationToken)
     {
-        var entries = CatalogSaveSnapshot.BuildEntries(documents);
-        var loss = formats.AssessDataLoss(formatId, Path.GetFileName(path), entries, lossScopeItems)
+        var records = documents.Select(document => CatalogRecordProjection.Read(document));
+        var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
+            records.ToAsyncEnumerable(), lossScopeItems, cancellationToken).ConfigureAwait(false);
+        var loss = reportedLoss
             .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents))
             .Concat(collisionLoss).ToList();
         if (LegacyPathCaseCollisions.SupportsFormat(formatId))
@@ -116,12 +122,49 @@ internal static class CatalogWritePreparation
         return payload;
     }
 
+    internal static CatalogFileOutput BuildOutput(string formatId,
+        IReadOnlyList<CatalogDocument> documents, List<Dictionary<string, object?>> rows,
+        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
+    {
+        var payload = BuildPayload(formatId, rows, tagDefinitions, locationDefinitions);
+        var locationsById = locationDefinitions?.ToDictionary(static location => location.Id, StringComparer.Ordinal);
+        var records = documents.Select((document, index) =>
+        {
+            var row = rows[index];
+            var properties = (Dictionary<string, object?>)row["properties"]!;
+            if (CatalogLocationService.TryReadDirectLocationId(document, out var id))
+            {
+                var location = locationsById?.GetValueOrDefault(id);
+                properties = new Dictionary<string, object?>(properties, StringComparer.Ordinal)
+                {
+                    [KnownPropertyKeys.ItemLocation] = location is not null
+                        ? CatalogLocationService.ToItemLocation(location)
+                        : (document.Properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation) ?? new ItemLocation { SourceId = id }
+                };
+                properties.Remove(CatalogLocationService.LegacyLocationPropertyKey);
+            }
+
+            return CatalogRecordProjection.Project(document, properties) with
+            {
+                Path = row.GetValueOrDefault("path") as string,
+                ParentId = row["parentId"] as string,
+                ChildrenCount = (long)row["childrenCount"]!
+            };
+        });
+        var sections = payload is IReadOnlyDictionary<string, object?> fields
+            ? fields.Where(field => !string.Equals(field.Key, "nodes", StringComparison.Ordinal))
+                .ToDictionary(field => field.Key, field => field.Value, StringComparer.Ordinal)
+            : null;
+
+        return new CatalogFileOutput(records, sections);
+    }
+
     internal static bool SupportsExactProperties(FileFormatManager manager, string formatId, string? fileName)
     {
         var expectedType = formatId.ToLowerInvariant() switch
         {
             "skycd-json" => "SkyCD.Plugin.FileFormat.Json.Export.JsonCatalogPlugin",
-            "legacy-ascd" => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyAscdPlugin",
+            "legacy-ascd" => "SkyCD.Plugin.FileFormat.NativeSkyCD.NativeAscdPlugin",
             _ => null
         };
         if (expectedType is null)

@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -59,7 +60,7 @@ public sealed class RequiredFieldRules
 
     internal string? ResolveFileType(CatalogDocument entry)
     {
-        entry.Properties.TryGetValue("ContentType", out var storedType);
+        entry.Properties.TryGetValue(KnownPropertyKeys.MimeType, out var storedType);
         var extension = Path.GetExtension(entry.Name);
         return MimeTypeRegistry.NormalizeMimeType(storedType?.ToString()) ??
             mimeTypes?.ResolveConfiguredExtension(extension) ??
@@ -107,5 +108,6 @@ public sealed class RequiredFieldRules
         !string.IsNullOrWhiteSpace(field) &&
         !field.Equals("Status", StringComparison.OrdinalIgnoreCase) &&
         !field.Equals("LocationId", StringComparison.OrdinalIgnoreCase) &&
+        !field.Equals(KnownPropertyKeys.ItemLocation, StringComparison.OrdinalIgnoreCase) &&
         (field.Equals("Title", StringComparison.OrdinalIgnoreCase) || MediaAnnotationPolicy.IsUserAnnotation(field));
 }

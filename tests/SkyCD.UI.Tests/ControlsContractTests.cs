@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -173,10 +174,10 @@ public class ControlsContractTests
         var vm = new PropertiesDialogViewModel("key", "item", "icon", "note", new PropertiesCollection
         {
             ["nAmE"] = "item",
-            ["RealDirectoryName"] = "directory",
+            [KnownPropertyKeys.RealDirectoryName] = "directory",
             ["Comment"] = "note",
             ["Comments"] = "imported note",
-            ["FullName"] = "/item"
+            [KnownPropertyKeys.FullName] = "/item"
         });
         var list = new PropertiesList();
         var tab = new TabItem { Content = list, DataContext = vm };

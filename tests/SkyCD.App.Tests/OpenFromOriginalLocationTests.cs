@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -242,7 +243,7 @@ public class OriginalLocationServiceTests
 
         Assert.Equal(new[] { alternate }, OriginalLocationService.ReadAlternateSourcePaths(updated));
         Assert.DoesNotContain(OriginalLocationService.AlternateSourcePathsPropertyKey, root.Properties.Keys);
-        Assert.Equal(VolumeRoot, root.Properties["RootDirectory"]);
+        Assert.Equal(VolumeRoot, root.Properties[KnownPropertyKeys.RootDirectory]);
 
         var cleared = OriginalLocationService.WithAlternateSourcePaths(updated, []);
         Assert.Empty(OriginalLocationService.ReadAlternateSourcePaths(cleared));
@@ -258,7 +259,7 @@ public class OriginalLocationServiceTests
             Type = CatalogDocumentType.Folder,
             Properties = recordedRoot is null
                 ? new PropertiesCollection()
-                : new PropertiesCollection { ["RootDirectory"] = recordedRoot }
+                : new PropertiesCollection { [KnownPropertyKeys.RootDirectory] = recordedRoot }
         };
         return alternatePaths.Length == 0
             ? root
@@ -271,7 +272,7 @@ public class OriginalLocationServiceTests
         ParentId = "volume",
         Name = name,
         Type = CatalogDocumentType.File,
-        Properties = fullName is null ? new PropertiesCollection() : new PropertiesCollection { ["FullName"] = fullName }
+        Properties = fullName is null ? new PropertiesCollection() : new PropertiesCollection { [KnownPropertyKeys.FullName] = fullName }
     };
 
     private static string Full(string basePath, params string[] segments) =>
@@ -436,7 +437,7 @@ public class OpenFromOriginalLocationViewModelTests
                 Id = VolumeId,
                 Name = "Share",
                 Type = CatalogDocumentType.Folder,
-                Properties = new PropertiesCollection { ["RootDirectory"] = "ftp://example.test/share" }
+                Properties = new PropertiesCollection { [KnownPropertyKeys.RootDirectory] = "ftp://example.test/share" }
             },
             new CatalogDocument { Id = FileId, ParentId = VolumeId, Name = "song.mp3", Type = CatalogDocumentType.File }
         ]);
@@ -468,7 +469,7 @@ public class OpenFromOriginalLocationViewModelTests
                 Id = VolumeId,
                 Name = "Audio disc",
                 Type = CatalogDocumentType.Folder,
-                Properties = new PropertiesCollection { ["RootDirectory"] = VolumeRoot }
+                Properties = new PropertiesCollection { [KnownPropertyKeys.RootDirectory] = VolumeRoot }
             },
             new()
             {
@@ -476,7 +477,7 @@ public class OpenFromOriginalLocationViewModelTests
                 ParentId = VolumeId,
                 Name = "song.mp3",
                 Type = CatalogDocumentType.File,
-                Properties = new PropertiesCollection { ["FullName"] = OriginalFile }
+                Properties = new PropertiesCollection { [KnownPropertyKeys.FullName] = OriginalFile }
             }
         };
         if (alternatePaths.Length > 0)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -98,25 +99,23 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         Assert.NotNull(catalog.Get(firstFile.Id));
     }
 
-    private sealed class CountingMetadataCapability : IMediaMetadataCapability
+    private sealed class CountingMetadataCapability : FixtureFileGatherer
     {
         private int calls;
         private readonly TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Calls => Volatile.Read(ref calls);
         public void Release() => gate.TrySetResult();
-        public MediaDescriptor Descriptor { get; } = new(["*"], ["*"],
-            new MediaMetadataSchema("test.hash", 1, [new MediaMetadataField("hash", MediaMetadataType.Text)]),
-            Priority: 0, IsOptIn: true);
+        public override TestFileGathererOptions FileOutput { get; } = new TestFileGathererOptions("test.hash", 1) { Extensions = ["*"], ContentTypes = ["*"], Priority = 0, IsOptIn = true };
 
-        public async Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+        public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref calls);
             Started.TrySetResult();
             await gate.Task.WaitAsync(cancellationToken);
-            await source.ReadAsync(0, (int)Math.Min(item.Length, 1), cancellationToken);
-            return new MediaExtractionResult([new MediaMetadataValue("hash", MediaMetadataType.Text, Text: "captured")]);
+            await input.Stream.ReadAtLeastAsync(new byte[1], 1, throwOnEndOfStream: false, cancellationToken);
+            return Publish(properties, ("hash", "captured"));
         }
     }
 

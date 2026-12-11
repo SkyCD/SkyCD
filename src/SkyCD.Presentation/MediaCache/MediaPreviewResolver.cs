@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -145,28 +146,20 @@ public sealed class MediaPreviewResolver
             return null;
         }
 
-        foreach (var record in OrderPreviewRecords(store.GetRecordsForEntry(entry.Id)))
-        {
-            if (record.State == MediaCacheRecordState.Missing)
-            {
-                continue;
-            }
+        var selected = OrderPreviewRecords(store.GetRecordsForEntry(entry.Id))
+            .Where(record => record.State != MediaCacheRecordState.Missing)
+            .SelectMany(record => record.Artifacts
+                .OrderBy(artifact => artifact.Key, StringComparer.Ordinal)
+                .Select(artifact => (Record: record, Artifact: artifact)))
+            .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Artifact.Key) &&
+                candidate.Artifact.Length <= Policy.MaxDecodedArtifactBytes &&
+                ClassifyPayload(candidate.Artifact.ContentType) == PreviewPayloadKind.Image)
+            .OrderByDescending(candidate => candidate.Artifact.Key == KnownPropertyKeys.Thumbnail)
+            .FirstOrDefault();
 
-            foreach (var artifact in record.Artifacts
-                         .Where(artifact => !string.IsNullOrWhiteSpace(artifact.Key))
-                         .OrderBy(artifact => artifact.Key, StringComparer.Ordinal))
-            {
-                if (artifact.Length > Policy.MaxDecodedArtifactBytes ||
-                    ClassifyPayload(artifact.ContentType) != PreviewPayloadKind.Image)
-                {
-                    continue;
-                }
-
-                return BuildPayloadSnapshot(entry.Id, record, artifact, []);
-            }
-        }
-
-        return null;
+        return selected.Artifact is { } artifact
+            ? BuildPayloadSnapshot(entry.Id, selected.Record, artifact, [])
+            : null;
     }
 
     /// <summary>Reads the stored bytes of a resolved payload; false when the payload is unavailable.</summary>

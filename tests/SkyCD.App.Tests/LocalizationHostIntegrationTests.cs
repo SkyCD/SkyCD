@@ -1,10 +1,18 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using DryIoc;
+using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Core.DependencyInjection;
+using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.Core.Versioning;
+using SkyCD.Plugin.Feature.Loans;
+using SkyCD.Plugin.Feature.Loans.Models;
+using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -27,6 +35,71 @@ public sealed class LocalizationHostIntegrationTests
         ServiceProvider.ReregisterPluginsService();
 
         Assert.Same(LocalizationService.Current, ServiceProvider.Resolve<ILocalizationService>());
+    }
+
+    [Fact]
+    public void ConstructorLookupFollowsPluginRegistrationAndLanguageChanges()
+    {
+        var service = new LocalizationService();
+        var originalCulture = CultureInfo.CurrentCulture;
+        var originalUiCulture = CultureInfo.CurrentUICulture;
+        var originalDefaultCulture = CultureInfo.DefaultThreadCurrentCulture;
+        var originalDefaultUiCulture = CultureInfo.DefaultThreadCurrentUICulture;
+        try
+        {
+            service.SetCulture(CultureInfo.GetCultureInfo("en"));
+            ITranslationProvider? injected = null;
+            using var container = new Container();
+            container.RegisterInstance(new HostVersionProvider());
+            new PluginServiceRegistrator().RegisterServices(container);
+            var factory = container.Resolve<DiscoveredPluginFactory>();
+            container.RegisterInstance<PluginTranslationResolver>(namespaceName =>
+            {
+                Assert.Equal(LoansKeys.Namespace, namespaceName);
+                return injected = new ScopedTranslationProvider(service.ForNamespace(namespaceName));
+            });
+            var plugin = factory.BuildFromAssembly(typeof(LoansPlugin).Assembly);
+            var loans = Assert.Single(plugin.Capabilities.OfType<LoansPlugin>());
+            var registry = new PluginTranslationRegistry(service, NullLogger<PluginTranslationRegistry>.Instance);
+
+            Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == LoansKeys.MarkLent);
+
+            registry.Refresh([plugin]);
+            var english = service.ForNamespace(LoansKeys.Namespace).Get(LoansKeys.MarkLent);
+            Assert.NotEqual(LoansKeys.MarkLent, english);
+            Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == english);
+
+            service.SetCulture(CultureInfo.GetCultureInfo("lt"));
+            var lithuanian = service.ForNamespace(LoansKeys.Namespace).Get(LoansKeys.MarkLent);
+            Assert.NotEqual(english, lithuanian);
+            Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == lithuanian);
+
+            service.SetCulture(CultureInfo.GetCultureInfo("fr"));
+            Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == english);
+
+            Assert.NotNull(injected);
+            Assert.Equal("message.missing", injected.Get("message.missing"));
+            Assert.Equal("message.missing", injected.Format("message.missing", 42));
+
+            registry.Refresh([]);
+            Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == LoansKeys.MarkLent);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+            CultureInfo.CurrentUICulture = originalUiCulture;
+            CultureInfo.DefaultThreadCurrentCulture = originalDefaultCulture;
+            CultureInfo.DefaultThreadCurrentUICulture = originalDefaultUiCulture;
+        }
+    }
+
+    [Fact]
+    public void HeadlessDiscoveryActivatesCapabilitiesThatRequestTranslations()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(LoansPlugin).Assembly);
+        var loans = Assert.Single(plugin.Capabilities.OfType<LoansPlugin>());
+
+        Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == LoansKeys.MarkLent);
     }
 
     [Theory]

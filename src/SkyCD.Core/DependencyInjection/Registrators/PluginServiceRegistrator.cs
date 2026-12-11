@@ -16,9 +16,10 @@ using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Indexing;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.Plugin.Filter.AiContent.Contracts;
+using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Indexing;
@@ -42,6 +43,8 @@ namespace SkyCD.Core.DependencyInjection.Registrators;
 
 public sealed class PluginServiceRegistrator
 {
+    private static readonly MetadataWorkQueue ProcessMetadataQueue = new();
+
     /// <summary>Overrides local application data for the catalog plugin root, staging area and receipts.</summary>
     public const string PluginStateDirectoryEnvironmentVariable = "SKYCD_PLUGIN_STATE_DIRECTORY";
 
@@ -69,7 +72,15 @@ public sealed class PluginServiceRegistrator
                 resolver.Resolve<HostVersionProvider>().Current,
                 resolver.Resolve<INetworkAvailability>(IfUnresolved.ReturnDefault),
                 pluginId => resolver.Resolve<OAuthService>().ForPlugin(pluginId),
-                resolveSettingsStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId)),
+                resolveDataStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId),
+                resolveTranslations: namespaceName => resolver
+                    .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
+                loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
+                resolveCatalogService: resolver.Resolve<PluginCatalogServiceResolver>(IfUnresolved.ReturnDefault),
+                resolveFileFormatService: resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault) is { } fileFormats
+                    ? () => fileFormats
+                    : null,
+                resolveUserConfigurationService: resolver.Resolve<UserConfigurationServiceResolver>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {
@@ -201,30 +212,30 @@ public sealed class PluginServiceRegistrator
                 plugins.SelectMany(plugin => plugin.Capabilities
                     .Select(capability => new MediaProvider(plugin.Id, plugin.Version.ToString(), capability))),
                 settingsSource: configurationStore is null ? null : configurationStore.GetSettings,
-                logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault)),
+                logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault),
+                metadataQueue: ProcessMetadataQueue),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<IndexWorkItemSequence>(resolver => new IndexWorkItemSequence(
                 resolver.Resolve<MediaExtensionManager>(),
-                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IIndexWorkItemProvider>())),
+                plugins.SelectMany(plugin => plugin.Capabilities)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterInstance(new DescriptionExtensionManager(plugins.SelectMany(plugin =>
             plugin.Capabilities.OfType<IDescriptionGeneratorCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        // Content-based exclusion aggregates every enabled filter plugin. Only configured filters
-        // (with an active prompt) take part, so the funnel stays a no-op without the filter plugin.
+        // Aggregate enabled filter plugins.
         registrator.RegisterInstance(new ContentFilterExtensionManager(plugins.SelectMany(plugin =>
-            plugin.Capabilities.OfType<IAiContentFilterCapability>())),
+            plugin.Capabilities.OfType<IContentFilterCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Online metadata sources are aggregated host-side so a description generator consumes facts without
         // owning site parsing; only enabled plugins reach this list, which is what makes each source disable-able.
         registrator.RegisterDelegate<OnlineMetadataExtensionManager>(resolver => new OnlineMetadataExtensionManager(
-                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IOnlineMetadataSourceCapability>()
-                    .Select(capability => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), capability))),
-                resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault)),
+                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IMetadataGatherer>()
+                    .Select(gatherer => new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), gatherer))),
+                resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault), ProcessMetadataQueue),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Catalog feature contributions (decorations, columns, search fields, entry commands) and post-import
@@ -240,17 +251,33 @@ public sealed class PluginServiceRegistrator
         // Capture-time settings are read from the configuration store so a persisted change applies to the
         // next scan without restarting the host. Every medium (volume, optical disc) runs through one seam.
         registrator.RegisterDelegate<MediaTargetExtensionManager>(resolver => new MediaTargetExtensionManager(
-                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IMediaTargetMetadataCapability>()
-                    .Select(capability => new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), capability))),
-                resolver.Resolve<PluginConfigurationStore>().GetSettings),
+                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IMetadataGatherer>()
+                    .Select(gatherer => new MediaTargetProvider(plugin.Id, plugin.Version.ToString(), gatherer))),
+                resolver.Resolve<PluginConfigurationStore>().GetSettings, ProcessMetadataQueue,
+                resolver.Resolve<IndexWorkItemSequence>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IMediaTargetMetadataProvider>(
             resolver => resolver.Resolve<MediaTargetExtensionManager>(),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        registrator.Register<FileFormatManager>(Reuse.Singleton,
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-        registrator.Register<MenuExtensionManager>(Reuse.Singleton,
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<FileFormatManager>(resolver => new FileFormatManager(
+                resolver.Resolve<IEnumerable<IFileReader>>()
+                    .Concat<IPluginCapability>(resolver.Resolve<IEnumerable<IFileWriter>>())
+                    .Distinct<IPluginCapability>(ReferenceEqualityComparer.Instance),
+                resolver.Resolve<ILogger<FileFormatManager>>(IfUnresolved.ReturnDefault),
+                plugins.SelectMany(plugin => plugin.Capabilities.OfType<IHasSecretProperties>()),
+                resolvePluginId: capability => plugins.FirstOrDefault(plugin =>
+                    plugin.Capabilities.Any(candidate => ReferenceEquals(candidate, capability)))?.Id),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<MenuExtensionManager>(resolver =>
+        {
+            var translate = resolver.Resolve<PluginMenuExceptionTranslator>(IfUnresolved.ReturnDefault);
+            return new MenuExtensionManager(
+                resolver.Resolve<IEnumerable<IMenuPluginCapability>>(),
+                resolver.Resolve<ILogger<MenuExtensionManager>>(IfUnresolved.ReturnDefault),
+                translate is null ? null : (capability, exception) => translate(
+                    plugins.FirstOrDefault(plugin => plugin.Capabilities.Any(candidate => ReferenceEquals(candidate, capability)))?.Id,
+                    exception));
+        }, Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
     }
 }

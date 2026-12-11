@@ -1,4 +1,8 @@
 dialog:
+  catalog_password:
+    title: "Katalogo slaptažodis"
+    password: "Slaptažodis"
+    unlock: "Atrakinti"
   wizard:
     back: "< _Atgal"
     next: "_Toliau >"
@@ -95,6 +99,11 @@ common:
   browse: "Naršyti..."
   save: "Įrašyti"
 window:
+  missing_data:
+    provider_match:
+      instructions: "Pasirinkite atitikmenį arba įveskite teikėjo ID. Jei norite praleisti teikėją, palikite ID lauką tuščią."
+      hint: "Pasirinkite atitikmenį iš „{0}“"
+      id_label: "„{0}“ ID"
   add_to_list:
     account_sign_in:
       offline_hint: "MAGIX prisijungimas nepasiekiamas be tinklo ryšio."
@@ -522,8 +531,8 @@ window:
     reset_toolbar: "Atkurti"
     fill_missing_data: "Užpildyti trūkstamus duomenis…"
     missing_data_welcome: "Trūkstamų duomenų vedlys"
-    missing_data_intro: "Vedlys bandys užpildyti {0} pasirinktų failų trūkstamus duomenis naudodamas aprašymų papildinius. Tada galėsite įvesti likusius duomenis. Uždarius vedlį įvesti duomenys išsaugomi."
-    missing_data_automatic: "Duomenų pildymas naudojant aprašymų papildinius"
+    missing_data_intro: "Vedlys bandys užpildyti {0} pasirinktų failų trūkstamus duomenis naudodamas pasiekiamus papildinius. Tada galėsite įvesti likusius duomenis. Uždarius vedlį įvesti duomenys išsaugomi."
+    missing_data_automatic: "Automatinis duomenų pildymas"
     missing_data_running: "Atnaujinami pasirinkti failai…"
     missing_data_automatic_result: "Papildinių darbas baigtas. Nepavyko atnaujinti failų: {0}. Spauskite „Toliau“ ir peržiūrėkite likusius laukus."
     missing_data_automatic_done: "Papildinių darbas baigtas. Spauskite „Toliau“ ir peržiūrėkite likusius laukus."
@@ -574,6 +583,8 @@ window:
     operator: "Operatorius"
     key: "Raktas"
   options:
+    catalog_password:
+      button: "Keisti katalogo slaptažodį"
     title: "Parinktys"
   plugins:
     path: "Papildinių kelias:"
@@ -644,6 +655,10 @@ window:
     issues_save_as_text: "Išsaugoti tekstu…"
     issues_saved: "Nuskaitymo problemos išsaugotos."
 message:
+  catalog_password:
+    unlock_prompt: "Įveskite slaptažodį, kad atrakintumėte apsaugotas katalogo savybes."
+    retry_prompt: "Apsaugotų katalogo savybių atrakinti nepavyko. Bandykite kitą slaptažodį."
+    set_prompt: "Įveskite apsaugotų savybių slaptažodį. Atvertam ir atrakintam katalogui jis įsigalios kitą kartą išsaugojus."
   catalog_data_loss:
     field:
       windows_1252_names: "Įrašų pavadinimai, kuriuos pakeis „Windows-1252“ koduotė"
@@ -698,6 +713,8 @@ message:
     missing: "{0} nerastas nė viename šaltinio kelyje."
     no_source_status: "Elementui {0} neužfiksuota šaltinio vieta."
     access_denied: "Atveriant {0} nepakako teisių."
+  add_to_list:
+    catalog_locked: "Prieš pridėdami elementų, atrakinkite šį katalogą."
 toolbar:
   main:
     toolbars: "Įrankių juostos"
@@ -706,4 +723,5 @@ toolbar:
     buttons: "Įrankių juostos mygtukai"
 menu:
   catalog:
+    source_destination: "Keisti šaltinio paskirties aplanką…"
     generate: "Generuoti"

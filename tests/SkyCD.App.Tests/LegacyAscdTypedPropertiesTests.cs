@@ -6,7 +6,6 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using System.Xml.Linq;
 using Couchbase.Lite;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
@@ -14,18 +13,17 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.Feature.Split.Models;
-using SkyCD.Plugin.Feature.Split.Parsing;
-using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Tags;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -41,7 +39,7 @@ public sealed class LegacyAscdTypedPropertiesTests
         using var database = new DatabaseManager();
         using var connection = database.Connect("default", workspace.GetPath("status-profile"));
         var repository = Assert.IsType<CatalogDocumentRepository>(new RepositoryManager(database).For<CatalogDocument>());
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var save = new CatalogSaveService(formats);
         var original = workspace.GetPath("original.ascd");
         var copy = workspace.GetPath("copy.ascd");
@@ -84,16 +82,13 @@ public sealed class LegacyAscdTypedPropertiesTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var parts = await new SplitPlanner(host).SplitAsync(await new CatalogApiAdapter(state).GetEntriesAsync(),
-            new SplitRequest
-            {
-                SourceName = "original",
-                OutputFolder = workspace.GetPath("parts"),
-                FormatId = FormatId,
-                FileNamePattern = "part #N.ascd",
-                MaxEntriesPerPart = 1
-            }, _ => throw new InvalidOperationException("The status name is representable."));
-        var fromPart = Assert.Single(await Load(Assert.Single(parts.Parts).Path, []));
+        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+        var partPath = workspace.GetPath("catalog-part.ascd");
+        var writer = host.FileFormats.GetWriter(FormatId);
+        Assert.Empty(await writer.AssessDataLossAsync(Path.GetFileName(partPath), entries.ToAsyncEnumerable()));
+        await writer.WriteAsync(partPath, entries.ToAsyncEnumerable());
+        var fromPart = Assert.Single(await Load(partPath, []));
         Assert.Null(fromPart.Status);
         Assert.Equal("Archived", fromPart.UnresolvedAscdStatus);
 
@@ -113,7 +108,7 @@ public sealed class LegacyAscdTypedPropertiesTests
         }
 
         var target = workspace.GetPath("numbers.ascd");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         Assert.True(await new CatalogSaveService(formats).SaveAsync(target, [entry], [],
             _ => throw new InvalidOperationException("These numbers are representable."), selectedFormatId: FormatId));
         var imported = Assert.Single(await LoadEntriesAsync(formats, target));
@@ -132,11 +127,11 @@ public sealed class LegacyAscdTypedPropertiesTests
     }
 
     [Fact]
-    public async Task SaveAs_ReopensTypedPropertiesAndKeepsTheLegacyXmlValuesAvailable()
+    public async Task SaveAs_ReopensTypedPropertiesStoredAsJson()
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog.ascd");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var saved = await new CatalogSaveService(formats).SaveAsync(target, [CreateEntry("first")], [],
             _ => throw new InvalidOperationException("The selected entry properties are representable."),
             selectedFormatId: FormatId);
@@ -145,26 +140,20 @@ public sealed class LegacyAscdTypedPropertiesTests
         var reopened = Assert.Single(await LoadEntriesAsync(formats, target));
         AssertTypedProperties(reopened);
 
-        // A previous desktop version only reads the name and value attributes.
         using var encoded = File.OpenRead(target);
-        var read = await formats.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = FormatId,
-            FileName = Path.GetFileName(target),
-            Source = encoded
-        });
-        Assert.True(read.Success, read.Error);
-        var raw = Assert.IsType<List<Dictionary<string, object?>>>(read.Payload);
-        var xml = XElement.Parse(Assert.IsType<string>(Assert.Single(raw)["properties"]));
-        var oldValues = xml.Elements("property").ToDictionary(
-            property => (string)property.Attribute("name")!, property => (string)property.Attribute("value")!);
-        Assert.Equal("[\"tag-favorite\",\"tag-archive\"]", oldValues["Tags"]);
-        Assert.Equal("9007199254740993", oldValues["Year"]);
-        Assert.Equal("{\"literal\":true}", oldValues["Note"]);
+        using var compressed = new DeflateStream(encoded, CompressionMode.Decompress);
+        using var reader = new StreamReader(compressed);
+        Assert.Equal("# format: skycd-nf 2.0", await reader.ReadLineAsync());
+        using var record = JsonDocument.Parse((await reader.ReadLineAsync())!);
+        var properties = record.RootElement.GetProperty("properties");
+        Assert.Equal(["tag-favorite", "tag-archive"], properties.GetProperty("Tags")
+            .EnumerateArray().Select(tag => tag.GetString()!).ToArray());
+        Assert.Equal(9007199254740993L, properties.GetProperty("Year").GetInt64());
+        Assert.Equal("{\"literal\":true}", properties.GetProperty("Note").GetString());
     }
 
     [Fact]
-    public async Task Split_ReopensTypedPropertiesInEachPartAndInAFreshCatalog()
+    public async Task Writer_ReopensTypedPropertiesInEachPartAndInAFreshCatalog()
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -176,23 +165,17 @@ public sealed class LegacyAscdTypedPropertiesTests
             source.Save(id, CreateEntry(id));
         }
 
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var state = new OpenCatalogState();
         state.Attach(source);
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
-        var result = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
-        {
-            SourceName = "catalog",
-            OutputFolder = workspace.GetPath("parts"),
-            FormatId = FormatId,
-            FileNamePattern = "part #N.ascd",
-            MaxEntriesPerPart = 1
-        }, _ => throw new InvalidOperationException("The selected entry properties are representable."));
-        Assert.Equal(2, result.Parts.Count);
+        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+        Assert.Equal(2, entries.Length);
+        var writer = host.FileFormats.GetWriter(FormatId);
 
         using var freshDatabase = new DatabaseManager();
         using var freshConnection = freshDatabase.Connect("default", workspace.GetPath("fresh-profile"));
@@ -200,9 +183,13 @@ public sealed class LegacyAscdTypedPropertiesTests
         var fresh = Assert.IsType<CatalogDocumentRepository>(freshRepositories.For<CatalogDocument>());
         var tagRepository = Assert.IsType<TagDocumentRepository>(freshRepositories.For<TagDocument>());
         var tagService = new CatalogTagService(fresh, tagRepository);
-        foreach (var part in result.Parts)
+        foreach (var entry in entries)
         {
-            var imported = Assert.Single(await LoadEntriesAsync(formats, part.Path));
+            var path = workspace.GetPath(entry.Id + ".ascd");
+            var records = new[] { entry }.ToAsyncEnumerable();
+            Assert.Empty(await writer.AssessDataLossAsync(Path.GetFileName(path), records));
+            await writer.WriteAsync(path, records);
+            var imported = Assert.Single(await LoadEntriesAsync(formats, path));
             AssertTypedProperties(imported);
             fresh.Save(imported.Id, imported);
 
@@ -215,7 +202,7 @@ public sealed class LegacyAscdTypedPropertiesTests
     }
 
     [Fact]
-    public async Task SaveAsAndSplitPreserveCustomStatusNameInOrdinaryAscd()
+    public async Task SaveAsAndWriterPreserveCustomStatusNameInOrdinaryAscd()
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -229,7 +216,7 @@ public sealed class LegacyAscdTypedPropertiesTests
             Status = "wrapper value",
             Properties = new PropertiesCollection { ["StatusName"] = "custom value" }
         });
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var save = workspace.GetPath("ordinary.ascd");
         Assert.True(await new CatalogSaveService(formats).SaveAsync(save, source.GetAll(), [],
             _ => Task.FromResult(true), selectedFormatId: FormatId));
@@ -241,21 +228,17 @@ public sealed class LegacyAscdTypedPropertiesTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var result = await new SplitPlanner(host).SplitAsync(await new CatalogApiAdapter(state).GetEntriesAsync(),
-            new SplitRequest
-            {
-                SourceName = "ordinary",
-                OutputFolder = workspace.GetPath("parts"),
-                FormatId = FormatId,
-                FileNamePattern = "part {n}.ascd",
-                MaxEntriesPerPart = 1
-            }, _ => Task.FromResult(true));
-        var reopened = Assert.Single(await LoadEntriesAsync(formats, Assert.Single(result.Parts).Path));
+        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+        var partPath = workspace.GetPath("catalog-part.ascd");
+        var writer = host.FileFormats.GetWriter(FormatId);
+        await writer.WriteAsync(partPath, entries.ToAsyncEnumerable());
+        var reopened = Assert.Single(await LoadEntriesAsync(formats, partPath));
         Assert.Equal("custom value", reopened.Properties["StatusName"]);
     }
 
     [Fact]
-    public async Task Split_ConfirmsPersistedUnsupportedValuesOnceBeforeWritingAnyPart()
+    public async Task Writer_AssessesPersistedUnsupportedValuesBeforeWritingEachPart()
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -276,48 +259,34 @@ public sealed class LegacyAscdTypedPropertiesTests
         }
 
         Assert.All(source.GetAll(), entry => Assert.IsType<Blob>(entry.Properties["Artwork"]));
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var state = new OpenCatalogState();
         state.Attach(source);
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
+        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
         var output = workspace.CreateDirectory("parts");
         var sentinel = workspace.CreateFile(Path.Combine("parts", "existing.txt"), "unchanged");
-        var request = new SplitRequest
+        Assert.Equal(2, entries.Length);
+        var writer = host.FileFormats.GetWriter(FormatId);
+        foreach (var entry in entries)
         {
-            SourceName = "catalog",
-            OutputFolder = output,
-            FormatId = FormatId,
-            FileNamePattern = "part #N.ascd",
-            MaxEntriesPerPart = 1
-        };
-        var planner = new SplitPlanner(host);
-        var confirmations = 0;
-
-        Task<bool> Confirm(SplitDataLossPreview preview, bool accept)
-        {
-            confirmations++;
-            var warning = Assert.Single(preview.FormatLosses);
+            var warning = Assert.Single(await writer.AssessDataLossAsync(
+                entry.Id + ".ascd", new[] { entry }.ToAsyncEnumerable()));
             Assert.Equal(FileFormatDataLossFields.PropertyKeyPrefix + "Artwork", warning.Name);
-            Assert.Equal(2, warning.AffectedCount);
-            return Task.FromResult(accept);
+            Assert.Equal(1, warning.AffectedCount);
         }
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            planner.SplitAsync(entries, request, preview => Confirm(preview, false)));
-        Assert.Equal(1, confirmations);
         Assert.Equal([sentinel], Directory.GetFileSystemEntries(output));
         Assert.Equal("unchanged", await File.ReadAllTextAsync(sentinel));
-
-        var result = await planner.SplitAsync(entries, request, preview => Confirm(preview, true));
-        Assert.Equal(2, confirmations);
-        Assert.Equal(2, result.Parts.Count);
-        foreach (var part in result.Parts)
+        foreach (var entry in entries)
         {
-            var reopened = Assert.Single(await LoadEntriesAsync(formats, part.Path));
+            var path = Path.Combine(output, entry.Id + ".ascd");
+            await writer.WriteAsync(path, new[] { entry }.ToAsyncEnumerable());
+            var reopened = Assert.Single(await LoadEntriesAsync(formats, path));
             Assert.IsType<string>(reopened.Properties["Artwork"]);
             Assert.Equal("Keep this note", reopened.Properties["Note"]);
         }
@@ -330,7 +299,7 @@ public sealed class LegacyAscdTypedPropertiesTests
     {
         using var workspace = new TestWorkspace();
         var path = workspace.CreateFile("catalog.ascd", "original contents");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var entry = CreateEntry("unsupported");
         entry.Properties["Nonfinite"] = double.NaN;
         var confirmations = 0;
@@ -375,7 +344,7 @@ public sealed class LegacyAscdTypedPropertiesTests
             "Invalid Unicode", "Invalid JSON Unicode", "Duplicate Keys",
             "Rounded Number", "Underflow", "Too Large", "Too Small", "Decimal", "Matrix", "Nonzero Bound"
         };
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var saver = new CatalogSaveService(formats);
 
         Task<bool> Confirm(CatalogSavePreview preview, bool accept)
@@ -401,27 +370,46 @@ public sealed class LegacyAscdTypedPropertiesTests
     }
 
     [Fact]
-    public async Task WriterPassesThroughThePreEncodedXmlFieldUsedByEarlierAscdWriters()
+    public async Task Version1XmlPropertyTypesSurviveSavingAsVersion2()
+    {
+        using var workspace = new TestWorkspace();
+        var input = workspace.GetPath("original.ascd");
+        await using (var stream = File.Create(input))
+        await using (var compressed = new DeflateStream(stream, CompressionMode.Compress))
+        await using (var writer = new StreamWriter(compressed))
+        {
+            await writer.WriteLineAsync("# format: skycd-nf 1.0");
+            await writer.WriteLineAsync("""
+                INSERT INTO list VALUES ('1', 'Original', '-1', 'scdFile', '<?xml version="1.0" encoding="utf-16"?><ArrayOfScdPropertyItem xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><scdPropertyItem><Key>Count</Key><Value xsi:type="xsd:long">42</Value></scdPropertyItem><scdPropertyItem><Key>Enabled</Key><Value xsi:type="xsd:boolean">true</Value></scdPropertyItem></ArrayOfScdPropertyItem>', '0', '<?Application_ID?>')
+                """);
+        }
+
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
+        var entry = Assert.Single(await LoadEntriesAsync(formats, input));
+        Assert.Equal(42L, entry.Properties["Count"]);
+        Assert.Equal(true, entry.Properties["Enabled"]);
+
+        var output = workspace.GetPath("saved.ascd");
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(output, [entry], [],
+            _ => Task.FromResult(false), selectedFormatId: FormatId));
+        var reopened = Assert.Single(await LoadEntriesAsync(formats, output));
+        Assert.Equal(42L, reopened.Properties["Count"]);
+        Assert.Equal(true, reopened.Properties["Enabled"]);
+    }
+
+    [Fact]
+    public async Task WriterPreservesTypedPropertiesInTheRecordStream()
     {
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("catalog.ascd");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
-        const string xml = """<properties><property name="Year" value="2026" encoding="skycd-json-v1" /></properties>""";
-        await formats.WriteFileAsync(FormatId, path, new List<Dictionary<string, object?>>
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
+        var record = new CatalogRecord("year", "Year", CatalogRecordKind.File)
         {
-            new() { ["id"] = "year", ["name"] = "Year", ["properties"] = xml }
-        });
-
-        using var stream = File.OpenRead(path);
-        var read = await formats.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = FormatId,
-            FileName = Path.GetFileName(path),
-            Source = stream
-        });
-        Assert.True(read.Success, read.Error);
-        var rows = Assert.IsType<List<Dictionary<string, object?>>>(read.Payload);
-        Assert.Equal(xml, Assert.Single(rows)["properties"]);
+            Properties = new Dictionary<string, object?> { ["Year"] = 2026L }
+        };
+        await formats.WriteCatalogFileAsync(FormatId, path, new[] { record }.ToAsyncEnumerable());
+        var import = await CatalogFileImport.ReadAsync(formats.ReadCatalog(path, FormatId), System.Threading.CancellationToken.None);
+        Assert.Equal(2026L, Assert.IsType<JsonElement>(Assert.Single(import.Records).Properties["Year"]).GetInt64());
         var reopened = Assert.Single(await LoadEntriesAsync(formats, path));
         Assert.Equal(2026L, Assert.IsType<long>(reopened.Properties["Year"]));
     }
@@ -431,7 +419,7 @@ public sealed class LegacyAscdTypedPropertiesTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog.ascd");
-        var formats = new FileFormatManager([new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var entry = CreateEntry("locale");
         var caseSensitive = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
@@ -490,7 +478,7 @@ public sealed class LegacyAscdTypedPropertiesTests
                 """);
         }
 
-        var entries = await LoadEntriesAsync(new FileFormatManager([new LegacyAscdPlugin()]), path);
+        var entries = await LoadEntriesAsync(new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]), path);
         var properties = Assert.Single(entries).Properties;
         Assert.Equal("7", Assert.IsType<string>(properties["Count"]));
         Assert.Equal("true", Assert.IsType<string>(properties["Flag"]));

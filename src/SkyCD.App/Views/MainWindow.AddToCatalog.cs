@@ -1,99 +1,38 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Presentation.Localization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using SkyCD.App.Connectivity;
-using SkyCD.App.InternetSources;
 using SkyCD.Core.DependencyInjection;
+using SkyCD.Core.Storage;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.Presentation.Accounts;
+using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.Plugin.InternetSource.Magix;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
     private void TrackAddingDialog(AddingProgressDialogViewModel progressVm) => openAddingDialogs.Add(progressVm);
-
-    private async Task AddMagixCatalogAsync(MainWindowViewModel vm, AccountFolderPlan plan, string? parentId,
-        string mediaName, MagixAccountSession session)
-    {
-        var includeMetadata = LoadAppOptions().IncludeMetadata;
-        var traversal = BuildScanTraversalOptions(ScanSourceProfile.Network);
-        var progress = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger) { CanCancel = true, SourceKind = AddingProgressSourceKind.Internet };
-        var window = new AddingProgressWindow { DataContext = progress };
-        window.Show(this);
-        TrackAddingDialog(progress);
-        var added = false;
-        try
-        {
-            var refresh = LocalizationService.Current.Get(UiKeys.SourceRefresh);
-            progress.ReportStage(refresh);
-            progress.ReportInfo(refresh);
-            await session.SyncAsync(progress.CancellationToken);
-            var status = await session.GetStatusAsync(progress.CancellationToken);
-            if (!status.IsConnected || status.AccountId != plan.AccountKey)
-            {
-                vm.StatusText = LocalizationService.Current.Get(UiKeys.InternetSourceSignInRequired);
-                return;
-            }
-
-            var updatedPlan = AccountCatalogBuilder.BuildPlan(status);
-            var existing = vm.GetInternetSource(updatedPlan.FolderId);
-            var folderName = string.IsNullOrWhiteSpace(mediaName) ? existing?.Name : mediaName.Trim();
-            if (!string.IsNullOrWhiteSpace(folderName) &&
-                (!string.IsNullOrWhiteSpace(mediaName) || folderName != "MAGIX — MAGIX Service Center"))
-            {
-                updatedPlan = updatedPlan with { FolderName = folderName };
-            }
-
-            var destination = parentId == updatedPlan.FolderId ? existing?.ParentId : parentId;
-            var documents = await MagixCatalogEntries.BuildAsync(updatedPlan, destination, session, pluginManager, traversal,
-                progress.CancellationToken);
-            var adding = LocalizationService.Current.Get(UiKeys.Adding);
-            progress.ReportStage(adding);
-            foreach (var document in documents)
-            {
-                progress.ReportInfo(adding, document.Name);
-            }
-
-            await vm.AddImportedDocumentsAsync(documents, progress.CancellationToken, progress, traversal, includeMetadata);
-            added = !progress.CancellationToken.IsCancellationRequested;
-            if (added)
-            {
-                foreach (var document in documents)
-                {
-                    progress.ReportInfo(LocalizationService.Current.Format(TextKeys.Added, document.Name));
-                }
-
-                await session.EndImportSessionAsync(updatedPlan.AccountKey);
-                progress.ReportFinished();
-            }
-
-            vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Added, updatedPlan.FolderName));
-        }
-        finally
-        {
-            FinishAddingDialog(progress, window, keepLogOpen: added);
-        }
-    }
 
     private void UntrackAddingDialog(AddingProgressDialogViewModel progressVm) => openAddingDialogs.Remove(progressVm);
 
@@ -173,7 +112,7 @@ public partial class MainWindow
         // Drive enumeration can stall on network volumes; never run it on the UI thread (#1060).
         var drives = dragDrives ??= await Task.Run(() => mediaDriveProvider.GetSupportedDrives());
         dragDrives = null;
-        var sources = DropSourceResolver.Resolve(paths, text, drives);
+        var sources = DropSourceResolver.Resolve(paths, text, drives, GetLiveInternetFolderTypes());
         if (sources.Count == 0)
         {
             return;
@@ -182,9 +121,15 @@ public partial class MainWindow
         await ShowAddToListDialogAsync(vm, sources, destination, drives);
     }
 
-    private static bool HasDropPayload(DragEventArgs e) =>
+    private bool HasDropPayload(DragEventArgs e) =>
         (e.DataTransfer.TryGetFiles()?.Any(item => item is IStorageFolder) ?? false) ||
-        DropSourceResolver.TryResolveUrl(e.DataTransfer.TryGetText()) is not null;
+        DropSourceResolver.TryResolveUrl(e.DataTransfer.TryGetText(), liveFolderTypes: GetLiveInternetFolderTypes()) is not null;
+
+    private IReadOnlySet<string> GetLiveInternetFolderTypes() =>
+        pluginManager.GetCapabilities<ILiveSource>()
+            .Where(source => source.Type == LiveSourceType.InternetSource)
+            .SelectMany(source => source.SupportedFolderTypes)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     private static (IReadOnlyList<DroppedPath> Paths, string? Text) ReadDropPayload(DragEventArgs e)
     {
@@ -271,19 +216,33 @@ public partial class MainWindow
         var targetParent = dropDestination ?? (vm.SelectedTreeNode is { } node
             ? DropDestination.FromTreeNode(node.Key, node.Title)
             : DropDestination.LibraryRoot);
+        var generation = openCatalogState.Generation;
         var savedSelection = LoadAppOptions();
-        var accounts = pluginManager.GetCapabilities<IAccountSession>();
+        var liveInternetSources = pluginManager.Plugins
+            .SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()
+                .Where(source => source.Type == LiveSourceType.InternetSource)
+                .SelectMany(source => source.SupportedFolderTypes.Select(folderType =>
+                    new AddToListInternetSource(source.SupportedFolderTypes.Count == 1 ? plugin.Name : folderType,
+                        LiveSource: source, FolderType: folderType))))
+            .ToArray();
+        var liveCaptureSources = pluginManager.Plugins
+            .SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()
+                .Where(source => source.Type == LiveSourceType.SourceFactory)
+                .SelectMany(source => source.SupportedFolderTypes.Select(folderType =>
+                    new AddToListCaptureSource(plugin.Id, source.SupportedFolderTypes.Count == 1 ? plugin.Name : folderType,
+                        LiveSource: source, FolderType: folderType))))
+            .ToArray();
         var dialogVm = new AddToListDialogViewModel(
             mediaDriveProvider,
-            accountSessions: accounts,
-            captureProviders: pluginManager.GetCapabilities<ISourceFactoryPluginCapability>(),
             deferDriveEnumeration: true,
-            initialDrives: initialDrives)
+            initialDrives: initialDrives,
+            liveInternetSources: liveInternetSources,
+            liveCaptureSources: liveCaptureSources)
         {
-            IsLoadingAccounts = accounts.Count > 0,
+            CatalogPath = vm.CurrentCatalogPath,
             IsLoadingLocations = true,
-            DisconnectAccountFolder = vm.DisconnectInternetSourceAccount,
         };
+        dialogVm.IsCatalogLocked = vm.HasLockedCatalogProperties;
         dialogVm.SetTargetParent(targetParent.ParentId, targetParent.DisplayName,
             vm.CanAddToCatalogParent(targetParent.ParentId));
         dialogVm.RestoreInternetProtocol(savedSelection.AddToListInternetProtocol);
@@ -302,16 +261,29 @@ public partial class MainWindow
             DataContext = dialogVm
         };
 
+        dialogVm.PrepareCatalogSignInAsync = async () =>
+            !vm.HasLockedCatalogProperties && ReferenceEquals(DataContext, vm) &&
+            await EnsureActiveCatalogPasswordAsync(dialog) && ReferenceEquals(DataContext, vm);
+
         using var preparation = new CancellationTokenSource();
         var preparationToken = preparation.Token;
-        dialog.Opened += (_, _) => _ = RunUiActionAsync(() => Task.WhenAll(LoadLocationsAsync(), LoadAccountsAsync()));
+        dialog.Opened += (_, _) => _ = RunUiActionAsync(LoadLocationsAsync);
         dialog.Closed += (_, _) => preparation.Cancel();
 
         async Task LoadLocationsAsync()
         {
             try
             {
-                var locations = await Task.Run(vm.GetLocationChoices, preparationToken);
+                var locations = await Task.Run(() =>
+                {
+                    var hasLocationsPlugin = pluginManager.Plugins.Any(plugin =>
+                        plugin.Id.Equals("skycd.locations", StringComparison.OrdinalIgnoreCase));
+                    var presets = hasLocationsPlugin
+                        ? ServiceProvider.Resolve<AppPluginStorageApiFactory>().ForPlugin("skycd.locations")
+                            .OpenCollection("location-presets").GetAll()
+                        : null;
+                    return vm.GetLocationChoices(presets);
+                }, preparationToken);
                 preparationToken.ThrowIfCancellationRequested();
                 dialogVm.SetLocationChoices(locations);
             }
@@ -324,65 +296,34 @@ public partial class MainWindow
             }
         }
 
-        async Task LoadAccountsAsync()
-        {
-            if (!dialogVm.IsLoadingAccounts)
-            {
-                return;
-            }
-
-            var initialInternetSource = dialogVm.SelectedInternetSource;
-            try
-            {
-                var folders = await Task.Run(
-                    () => CatalogAccountReader.ReadAccountFolders(vm.GetAllCatalogEntries()), preparationToken);
-                preparationToken.ThrowIfCancellationRequested();
-                dialogVm.SetAccountFolderDescriptors(folders);
-                await dialogVm.RefreshAccountsAsync(preparationToken);
-            }
-            finally
-            {
-                if (!preparationToken.IsCancellationRequested)
-                {
-                    dialogVm.IsLoadingAccounts = false;
-                    if (droppedSources is not { Count: > 0 } && dialogVm.SelectedInternetSource == initialInternetSource)
-                    {
-                        dialogVm.RestoreInternetAccount(savedSelection.AddToListInternetAccount);
-                    }
-
-                    if (dialogVm.IsInternetSourceSection && !dialogVm.HasInternetSources)
-                    {
-                        dialogVm.RestoreSourcePage(null);
-                    }
-                    else if (dialogVm.IsSourceInternet && dialogVm.SelectedInternetSource is null)
-                    {
-                        dialogVm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.Internet));
-                    }
-                }
-            }
-        }
-
         var accepted = await dialog.ShowDialog<bool?>(this);
         if (accepted != true)
         {
-            dialogVm.ClearInternetSecrets();
+            return;
+        }
+
+        if (vm.HasLockedCatalogProperties)
+        {
+            return;
+        }
+
+        var needsPassword = dialogVm.IsSourceCapture && dialogVm.CaptureSettingsNeedPassword;
+        if (needsPassword && !await EnsureActiveCatalogPasswordAsync())
+        {
             return;
         }
 
         var options = LoadAppOptions();
-        options.AddToListPage = dialogVm.IsInternetSourceSection
-            ? nameof(AddToListSourceMode.Internet)
-            : dialogVm.SourceMode.ToString();
-        if (dialogVm.IsInternetSourceSection)
+        options.AddToListPage = dialogVm.SourceMode.ToString();
+        if (dialogVm.IsSourceInternet)
         {
-            options.AddToListInternetProtocol = dialogVm.InternetProtocol;
-            options.AddToListInternetAccount = dialogVm.SelectedInternetAccountId;
+            options.AddToListInternetProtocol = dialogVm.SelectedInternetSource?.FolderType;
         }
 
         if (dialogVm.IsSourceCapture)
         {
-            options.AddToListCaptureProvider = dialogVm.SelectedCaptureProvider?.ProviderId;
-            options.AddToListCaptureKind = dialogVm.SelectedCaptureKind?.Id;
+            options.AddToListCaptureProvider = dialogVm.SelectedCaptureOption?.ProviderId;
+            options.AddToListCaptureKind = dialogVm.SelectedCaptureOption?.FolderType;
         }
 
         SaveAppOptions(options);
@@ -393,158 +334,42 @@ public partial class MainWindow
             return;
         }
 
-        if (dialogVm.SourceMode == AddToListSourceMode.CaptureSource)
+        if (dialogVm.IsSourceInternet &&
+            dialogVm.SelectedInternetSource is { } internet)
         {
-            var catalogPath = vm.CurrentCatalogPath;
             try
             {
-                var source = await dialogVm.AddCaptureSourceAsync();
-                var captureParentId = dialogVm.SelectedCaptureProvider is SkyCD.UI.Capture.ICaptureCatalogPlacement
-                    && dialogVm.CanTargetSelectedFolder ? dialogVm.TargetParentId
-                    : null;
-                if (vm.CurrentCatalogPath == catalogPath && !string.IsNullOrWhiteSpace(source.CatalogFolder))
-                {
-                    await vm.EnsureCaptureFolderAsync(source.CatalogFolder, captureParentId, source.SourceId);
-                }
+                await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(internet.LiveSource, generation,
+                    targetParentId, dialogVm.MediaName.Trim(), internet.FolderType, dialogVm.AcceptedLiveInternetSettings,
+                    physicalRoot: null, App.GetLiveSources(pluginManager), CancellationToken.None);
             }
-            catch (Exception ex)
+            catch (Exception exception)
             {
-                vm.StatusText = SecretSanitizer.Sanitize(ex.Message);
+                vm.StatusText = SecretSanitizer.Sanitize(PresentationExceptionText.Describe(exception));
             }
 
             return;
         }
 
-        if (dialogVm.SourceMode == AddToListSourceMode.FromAccount)
+        if (dialogVm.SourceMode == AddToListSourceMode.CaptureSource)
         {
-            if (dialogVm.SelectedAccount is not { Status.IsConnected: true } account)
+            if (dialogVm.SelectedCaptureOption is not { } capture)
             {
                 return;
             }
 
             try
             {
-                if (account.Session is MagixAccountSession magix)
-                {
-                    await AddMagixCatalogAsync(vm, account.Plan, targetParentId, dialogVm.MediaName, magix);
-                }
-                else
-                {
-                    var documents = AccountCatalogBuilder.BuildDocuments(account.Plan, targetParentId);
-                    await vm.AddImportedDocumentsAsync(documents, CancellationToken.None);
-                    vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.Added, account.Plan.FolderName));
-                }
+                var name = string.IsNullOrWhiteSpace(dialogVm.CaptureLabel)
+                    ? dialogVm.CaptureSourceDisplayName
+                    : dialogVm.CaptureLabel.Trim();
+                await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(capture.LiveSource, generation,
+                    targetParentId, name, capture.FolderType, dialogVm.CaptureSettings, dialogVm.CaptureDestination.Trim(),
+                    App.GetLiveSources(pluginManager), CancellationToken.None);
             }
             catch (Exception ex)
             {
-                vm.StatusText = SecretSanitizer.Sanitize(ex.Message);
-            }
-
-            return;
-        }
-
-        if (dialogVm.SourceMode == AddToListSourceMode.Internet)
-        {
-            var scanErrorOptions = LoadAppOptions();
-            var scanTraversal = BuildScanTraversalOptions(ScanSourceProfile.Network);
-            var scanOptions = dialogVm.CreateInternetScanOptions(
-                targetParentId,
-                scanTraversal,
-                includeExtendedInfo: scanErrorOptions.IncludeMetadata);
-            dialogVm.ClearInternetSecrets();
-
-            var scanner = new RemoteCatalogScanner(ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
-            var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
-            {
-                CanCancel = true,
-                SourceKind = AddingProgressSourceKind.Internet
-            };
-            var progressDialog = new AddingProgressWindow
-            {
-                DataContext = progressVm
-            };
-            progressDialog.Show(this);
-            TrackAddingDialog(progressVm);
-
-            IReadOnlyList<ScanIssue> scanIssues = [];
-            var scanCompleted = false;
-            try
-            {
-                var scanResult = await NetworkAvailability.Current.RunWhenOnlineAsync(
-                    token => Task.Run(() => scanner.ScanDetailed(scanOptions, progressVm, token), token),
-                    () => progressVm.ReportWarning(LocalizationService.Current.Get(TextKeys.NetworkScanWaiting)),
-                    () =>
-                    {
-                        progressVm.ClearScanIssues();
-                        progressVm.ReportInfo(LocalizationService.Current.Get(TextKeys.NetworkScanResumed));
-                    },
-                    progressVm.CancellationToken);
-                progressVm.CancellationToken.ThrowIfCancellationRequested();
-                progressVm.ReportScanStatistics(scanResult.Statistics);
-                scanIssues = progressVm.GetScanIssues();
-                var scannedDocuments = scanResult.Documents;
-                try
-                {
-                    await InternetSourceRefreshService.SaveConnectionAsync(scannedDocuments, scanOptions, progressVm.CancellationToken);
-                }
-                catch (Exception) when (!progressVm.CancellationToken.IsCancellationRequested)
-                {
-                    scannedDocuments[0].Properties[InternetSourceRefreshSettings.ErrorKey] =
-                        LocalizationService.Current.Get(UiKeys.InternetSourceSignInRequired);
-                }
-
-                progressVm.ReportStage(LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications), stagePercentage: 100, overallPercentage: 80);
-                progressVm.ReportInfo(LocalizationService.Current.Get(TextKeys.PreparingDatabaseForModifications));
-                await Task.Delay(50, progressVm.CancellationToken);
-
-                progressVm.ReportStage("Importing documents...", stagePercentage: null, overallPercentage: 90);
-                progressVm.ReportInfo($"Importing {scannedDocuments.Count} catalog documents into library.");
-                progressVm.CancellationToken.ThrowIfCancellationRequested();
-                await vm.AddImportedDocumentsAsync(scannedDocuments, progressVm.CancellationToken, progressVm,
-                    scanTraversal, scanErrorOptions.IncludeMetadata);
-                progressVm.CanCancel = false;
-
-                if (scanErrorOptions.SaveScanErrorsToComments)
-                {
-                    vm.ApplyScanIssuesToComments(progressVm.GetScanIssues());
-                }
-
-                progressVm.ReportStage(LocalizationService.Current.Get(TextKeys.UpdatingIndexes), stagePercentage: 100, overallPercentage: 100);
-                progressVm.ReportInfo(LocalizationService.Current.Get(TextKeys.UpdatingIndexes));
-                await Task.Delay(50);
-
-                scanCompleted = scanResult.Statistics.Failed == 0;
-                vm.StatusText = LocalizationService.Current.Get(
-                    scanCompleted ? TextKeys.Done : TextKeys.NetworkScanPartial);
-                if (!scanCompleted)
-                {
-                    progressVm.ReportWarning(vm.StatusText);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                vm.StatusText = LocalizationService.Current.Get(TextKeys.ScanCanceled);
-                progressVm.ReportInfo(vm.StatusText);
-            }
-            catch (Exception ex)
-            {
-                var message = SecretSanitizer.Sanitize(ex.Message);
-                progressVm.ReportError(message);
-                vm.StatusText = message;
-            }
-            finally
-            {
-                FinishAddingDialog(progressVm, progressDialog);
-            }
-
-            if (scanCompleted)
-            {
-                ApplyScanCompletionEffects(scanErrorOptions, mediaSource: null);
-            }
-
-            if (scanErrorOptions.ShowScanErrorsAfterScan && scanIssues.Count > 0)
-            {
-                await new ScanIssuesWindow(scanIssues).ShowDialog(this);
+                vm.StatusText = SecretSanitizer.Sanitize(PresentationExceptionText.Describe(ex));
             }
 
             return;
@@ -554,11 +379,11 @@ public partial class MainWindow
         {
             try
             {
-                vm.AddTitleOnlyMedia(dialogVm.MediaName, targetParentId, dialogVm.SelectedLocationId);
+                vm.AddTitleOnlyMedia(dialogVm.MediaName, targetParentId, vm.ResolveLocationChoice(dialogVm.SelectedLocation));
             }
             catch (Exception ex)
             {
-                vm.StatusText = ex.Message;
+                vm.StatusText = PresentationExceptionText.Describe(ex);
             }
 
             return;
@@ -579,8 +404,7 @@ public partial class MainWindow
                 RootType: rootType,
                 IncludeMediaInfo: dialogVm.IncludeMediaInfo,
                 IncludeExtendedInfo: scanErrorOptions.IncludeMetadata,
-                Traversal: scanTraversal,
-                LocationId: dialogVm.SelectedLocationId);
+                Traversal: scanTraversal);
 
             var scanner = new MediaCatalogScanner(mediaDriveProvider,
                 mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
@@ -613,6 +437,12 @@ public partial class MainWindow
                 progressVm.ReportStage("Importing documents...", stagePercentage: null, overallPercentage: 80);
                 progressVm.ReportInfo($"Importing {scannedDocuments.Count} catalog documents into library.");
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
+                if (scannedDocuments.FirstOrDefault() is { } media &&
+                    vm.ResolveLocationChoice(dialogVm.SelectedLocation) is { } locationId)
+                {
+                    media.Properties[KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = locationId };
+                }
+
                 await vm.AddImportedDocumentsAsync(scannedDocuments, progressVm.CancellationToken, progressVm,
                     scanTraversal, scanErrorOptions.IncludeMetadata);
                 progressVm.CanCancel = false;
@@ -636,8 +466,8 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                progressVm.ReportError($"Failed to scan/add media: {ex.Message}", ex);
-                vm.StatusText = ex.Message;
+                progressVm.ReportError($"Failed to scan/add media: {PresentationExceptionText.Describe(ex)}", ex);
+                vm.StatusText = PresentationExceptionText.Describe(ex);
             }
             finally
             {
@@ -725,8 +555,8 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                progressVm.ReportError($"Failed to scan/add folder: {ex.Message}", ex);
-                vm.StatusText = ex.Message;
+                progressVm.ReportError($"Failed to scan/add folder: {PresentationExceptionText.Describe(ex)}", ex);
+                vm.StatusText = PresentationExceptionText.Describe(ex);
             }
             finally
             {

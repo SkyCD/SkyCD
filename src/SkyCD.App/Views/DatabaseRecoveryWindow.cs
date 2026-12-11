@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using SkyCD.UI.Localization;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -45,7 +46,7 @@ public sealed class DatabaseRecoveryWindow : Window
             }
             catch (Exception exception)
             {
-                status.Text = "Could not create a new database: " + exception.Message;
+                status.Text = "Could not create a new database: " + LocalizationService.Current.DescribeException(exception);
                 create.IsEnabled = true;
             }
         };
@@ -58,7 +59,7 @@ public sealed class DatabaseRecoveryWindow : Window
             {
                 new TextBlock { Text = "SkyCD could not open or write its internal database.", FontSize = 20, TextWrapping = TextWrapping.Wrap },
                 new TextBlock { Text = "Create a new database? The existing database will be kept as a backup. SkyCD will reopen the last catalog file if its path is available and the file still exists.", TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = failure.GetBaseException().Message, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = LocalizationService.Current.DescribeException(failure.GetBaseException()), TextWrapping = TextWrapping.Wrap },
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { create, close } },
                 status
             }

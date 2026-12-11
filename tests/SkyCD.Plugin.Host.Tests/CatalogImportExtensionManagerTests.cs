@@ -12,8 +12,8 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class CatalogImportExtensionManagerTests
 {
-    private static IReadOnlyList<CatalogEntry> Entries() =>
-        [new CatalogEntry("1", "name", "a/b", null, CatalogEntryKind.File, 1, new Dictionary<string, string>())];
+    private static IReadOnlyList<CatalogRecord> Entries() =>
+        [new CatalogRecord("1", "name", CatalogRecordKind.File) { Path = "a/b", Size = 1 }];
 
     [Fact]
     public async Task RunAsync_AggregatesWarningsAndSkipsNullAndIsolatesFailure()
@@ -114,7 +114,7 @@ public class CatalogImportExtensionManagerTests
         : ICatalogImportPluginCapability
     {
         public Task<ImportOutcome?> OnEntriesImportedAsync(
-            IReadOnlyList<CatalogEntry> entries, CancellationToken cancellationToken = default) =>
+            IReadOnlyList<CatalogRecord> entries, CancellationToken cancellationToken = default) =>
             callback(cancellationToken);
     }
 
@@ -135,7 +135,7 @@ public class CatalogImportExtensionManagerTests
         : ICatalogImportPluginCapability
     {
         public Task<ImportOutcome?> OnEntriesImportedAsync(
-            IReadOnlyList<CatalogEntry> entries, CancellationToken cancellationToken = default)
+            IReadOnlyList<CatalogRecord> entries, CancellationToken cancellationToken = default)
         {
             if (throws)
             {

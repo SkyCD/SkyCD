@@ -20,15 +20,12 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"/>
     </ItemGroup>
     <ItemGroup>
-    </ItemGroup>
-    <ItemGroup>
         <ProjectReference Include="..\..\src\SkyCD.App\SkyCD.App.csproj"/>
         <ProjectReference Include="../SkyCD.Plugin.Host.Tests/Fixtures/SkyCD.Plugin.Host.SettingsFixture/SkyCD.Plugin.Host.SettingsFixture.csproj" />
         <ProjectReference Include="..\..\src\SkyCD.UI\SkyCD.UI.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Presentation\SkyCD.Presentation.csproj"/>
         <PackageReference Include="SkyCD.Plugin.Feature.Translation.Contracts" Version="[0.2.0]" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Loans\SkyCD.Plugin.Feature.Loans.csproj"/>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Locations\SkyCD.Plugin.Feature.Locations.csproj"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.GenDesc\SkyCD.Plugin.Feature.GenDesc.csproj" ReferenceOutputAssembly="false"/>
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj"/>
     </ItemGroup>

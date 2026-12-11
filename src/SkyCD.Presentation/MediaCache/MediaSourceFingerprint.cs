@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -66,7 +67,7 @@ public static class MediaSourceFingerprint
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        if (!entry.Properties.TryGetValue("LastWriteTime", out var raw) || raw is null)
+        if (!entry.Properties.TryGetValue(KnownPropertyKeys.LastWriteTime, out var raw) || raw is null)
         {
             return null;
         }

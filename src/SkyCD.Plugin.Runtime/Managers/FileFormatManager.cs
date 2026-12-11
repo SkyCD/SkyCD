@@ -1,13 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using Microsoft.Extensions.Logging;
+using SkyCD.Documents;
+using SkyCD.Documents.Collections;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Exceptions;
+using SkyCD.Plugin.Runtime.Security;
+using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Plugin.Runtime.Managers;
@@ -15,9 +23,60 @@ namespace SkyCD.Plugin.Runtime.Managers;
 /// <summary>
 /// Shared catalog facade for file-format metadata and read/write operations.
 /// </summary>
-public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> fileFormatProviders,
-    ILogger<FileFormatManager>? logger = null)
+public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fileFormatProviders,
+    ILogger<FileFormatManager>? logger = null, IEnumerable<IHasSecretProperties>? secretPropertyProviders = null,
+    Func<string?>? protectionPassword = null, Func<IPluginCapability, string?>? resolvePluginId = null)
 {
+    private readonly HashSet<string> secretPropertyNames = (secretPropertyProviders ??
+        fileFormatProviders.OfType<IHasSecretProperties>()).SelectMany(provider => provider.SecretPropertiesNames)
+        .Where(name => !string.IsNullOrWhiteSpace(name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly ConditionalWeakTable<Exception, string> FailurePluginIds = new();
+
+    /// <summary>Returns the discovered plugin that failed while reading or writing a catalog.</summary>
+    public static string? GetFailurePluginId(Exception exception) =>
+        FailurePluginIds.TryGetValue(exception, out var pluginId) ? pluginId : null;
+
+    private void RememberFailureOwner(IPluginCapability provider, Exception exception)
+    {
+        if (resolvePluginId?.Invoke(provider) is { } pluginId)
+        {
+            FailurePluginIds.AddOrUpdate(exception, pluginId);
+        }
+    }
+
+    public CatalogDocument ProtectForStorage(CatalogDocument document)
+    {
+        if (secretPropertyNames.Count == 0)
+        {
+            return document;
+        }
+
+        var password = protectionPassword is null
+            ? CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword
+            : protectionPassword();
+        var service = EncryptedPropertyService.Instance;
+        using var protection = service.Begin(password, secretPropertyNames);
+        PropertiesCollection? protectedProperties = null;
+        foreach (var (name, value) in document.Properties)
+        {
+            var protectedValue = service.Prepare(name, value);
+            if (!ReferenceEquals(protectedValue, value))
+            {
+                protectedProperties ??= new PropertiesCollection(document.Properties);
+                protectedProperties[name] = protectedValue;
+            }
+        }
+
+        if (protectedProperties is null)
+        {
+            return document;
+        }
+
+        CatalogPropertyProtection.UseCatalogPassword(password);
+        return document.WithProperties(protectedProperties);
+    }
+
     public FileFormatFilterCollection GetOpenFilters()
     {
         return BuildFilters(GetOpenFormats());
@@ -32,9 +91,12 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     }
 
     public IReadOnlyList<FileFormatDescriptor> GetCatalogSaveFormats() =>
-        GetSaveFormats()
-            .Where(static format => format.CanRead || IsLegacyBinarySaveFormat(format))
-            .OrderByDescending(static format => format.FormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
+        fileFormatProviders.OfType<IFileWriter>().Where(static writer => writer is not IFileExporter)
+            .Select(static writer => writer.SupportedFormat)
+            .OrderByDescending(static format => format.Priority)
+            .ThenByDescending(static format => format.FormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
+            .ThenBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
     public string ResolveCatalogSaveFormatId(string path, string? selectedFormatId)
@@ -66,59 +128,37 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             : throw new AmbiguousCatalogSaveFormatException(path);
     }
 
-    private static bool IsLegacyBinarySaveFormat(FileFormatDescriptor format) =>
-        format.FormatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase);
-
     public FileFormatFilterCollection GetExportFilters(out IReadOnlyList<FileFormatDescriptor> formats)
     {
         formats = GetExportFormats();
         return BuildFilters(formats);
     }
 
-    public IReadOnlyList<FileFormatDescriptor> GetOpenFormats()
-    {
-        return fileFormatProviders
-            .Select(static capability => capability.SupportedFormat)
-            .Where(static format => format.CanRead)
-            .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
+    public IReadOnlyList<FileFormatDescriptor> GetOpenFormats() =>
+        OrderFormats(fileFormatProviders.OfType<IFileReader>().Select(static reader => reader.SupportedFormat));
 
-    public IReadOnlyList<FileFormatDescriptor> GetSaveFormats()
-    {
-        return fileFormatProviders
-            .Select(static capability => capability.SupportedFormat)
-            .Where(static format => format.CanWrite)
-            .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
+    public IReadOnlyList<FileFormatDescriptor> GetSaveFormats() =>
+        OrderFormats(fileFormatProviders.OfType<IFileWriter>().Select(static writer => writer.SupportedFormat));
 
     public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats()
     {
-        var hasSharedScdReader = GetOpenFormats().Any(static format =>
-            format.FormatId.Equals("legacy-scd", StringComparison.OrdinalIgnoreCase));
-        return GetSaveFormats()
-            .Where(format => format.CanRead || (hasSharedScdReader && IsLegacyBinarySaveFormat(format)))
-            .OrderByDescending(static format => format.CanRead)
-            .ToList();
+        var readerExtensions = GetOpenFormats().SelectMany(format => format.Extensions
+            .Select(NormalizeExtension)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return GetCatalogSaveFormats().Where(format => format.Extensions
+            .Any(extension => readerExtensions.Contains(NormalizeExtension(extension))))
+            .OrderByDescending(format => format.Priority)
+            .ThenByDescending(format => format.CanRead)
+            .ToArray();
     }
 
-    /// <summary>
-    /// Write-only export formats. Legacy binary SCD is a catalog save format whose reader is
-    /// provided by a separate capability.
-    /// </summary>
-    public IReadOnlyList<FileFormatDescriptor> GetExportFormats()
-    {
-        return fileFormatProviders
-            .Select(static capability => capability.SupportedFormat)
-            .Where(static format => format.CanWrite && !format.CanRead &&
-                !IsLegacyBinarySaveFormat(format))
+    public IReadOnlyList<FileFormatDescriptor> GetExportFormats() =>
+        OrderFormats(fileFormatProviders.OfType<IFileExporter>().Select(static writer => writer.SupportedFormat));
+
+    private static IReadOnlyList<FileFormatDescriptor> OrderFormats(IEnumerable<FileFormatDescriptor> formats) =>
+        formats.OrderByDescending(static format => format.Priority)
+            .ThenBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
+            .ToArray();
 
     public string ResolveExportFormatId(string path, string? selectedFormatId)
     {
@@ -139,29 +179,20 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             : throw new UnsupportedFileFormatException(path);
     }
 
-    public IFileFormatPluginCapability GetInstanceFor(string fileName)
-    {
-        return GetInstanceFor(fileName, contentStream: null);
-    }
+    public IFileReader GetReaderFor(string fileName, Stream? contentStream = null) =>
+        GetReaderFor(fileName, contentStream, fileFormatProviders.OfType<IFileReader>());
 
-    public IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream) =>
-        GetInstanceFor(fileName, contentStream, fileFormatProviders);
-
-    public IFileFormatPluginCapability GetReaderFor(string fileName, Stream? contentStream) =>
-        GetInstanceFor(fileName, contentStream, fileFormatProviders.Where(provider => provider.SupportedFormat.CanRead));
-
-    private static IFileFormatPluginCapability GetInstanceFor(string fileName, Stream? contentStream,
-        IEnumerable<IFileFormatPluginCapability> providers)
+    private static IFileReader GetReaderFor(string fileName, Stream? contentStream, IEnumerable<IFileReader> readers)
     {
         if (Directory.Exists(fileName))
         {
-            foreach (var folderCapability in providers.OfType<IFolderAwareFileFormatCapability>())
+            foreach (var folderCapability in readers.OfType<IFolderAwareFileFormatCapability>())
             {
                 try
                 {
                     if (folderCapability.CanHandleFolder(fileName))
                     {
-                        return (IFileFormatPluginCapability)folderCapability;
+                        return (IFileReader)folderCapability;
                     }
                 }
                 catch
@@ -170,7 +201,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
                 }
             }
 
-            var folderCandidates = providers
+            var folderCandidates = readers
                 .Where(capability => capability.SupportedFormat.SupportsFolder)
                 .ToList();
 
@@ -180,7 +211,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             }
         }
 
-        var candidates = providers
+        var candidates = readers
             .Where(capability => capability.SupportedFormat.Extensions.Any(extension => MatchesExtension(fileName, extension)))
             .OrderByDescending(capability =>
                 capability.SupportedFormat.Extensions.Where(extension => MatchesExtension(fileName, extension))
@@ -222,7 +253,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
                     {
                         if (candidate.CanHandleContent(stream, fileName))
                         {
-                            return (IFileFormatPluginCapability)candidate;
+                            return (IFileReader)candidate;
                         }
                     }
                     catch
@@ -237,7 +268,7 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
             openedStream?.Dispose();
         }
 
-        return candidates.FirstOrDefault(static candidate => candidate.SupportedFormat.CanWrite) ?? candidates[0];
+        return candidates[0];
     }
 
     public string GetPreferredSaveExtension(string fallback = "scd")
@@ -257,6 +288,35 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
     public IReadOnlyList<FileFormatDescriptor> GetWritableFormats()
     {
         return GetSaveFormats();
+    }
+
+    public string? GetDefaultWritingFormatId(string? sourceFileName) =>
+        SelectDefaultFormat(GetCatalogSaveFormats(), sourceFileName);
+
+    public string? GetDefaultExportFormatId(string? sourceFileName) =>
+        SelectDefaultFormat(GetExportFormats(), sourceFileName);
+
+    private static string? SelectDefaultFormat(IReadOnlyList<FileFormatDescriptor> formats, string? sourceFileName)
+    {
+        if (!string.IsNullOrWhiteSpace(sourceFileName))
+        {
+            var match = formats
+                .Select(format => (Format: format, ExtensionLength: format.Extensions
+                    .Where(extension => MatchesExtension(sourceFileName, extension))
+                    .Select(extension => NormalizeExtension(extension).Length)
+                    .DefaultIfEmpty().Max()))
+                .Where(candidate => candidate.ExtensionLength > 0)
+                .OrderByDescending(candidate => candidate.ExtensionLength)
+                .ThenByDescending(candidate => candidate.Format.Priority)
+                .ThenByDescending(candidate => candidate.Format.CanRead)
+                .FirstOrDefault().Format;
+            if (match is not null)
+            {
+                return match.FormatId;
+            }
+        }
+
+        return formats.FirstOrDefault()?.FormatId;
     }
 
     public string ResolveFormatId(string? explicitFormatId, string path, bool forWrite)
@@ -318,149 +378,200 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         return byExtension is null ? throw new UnsupportedFileFormatException(path) : byExtension.FormatId;
     }
 
-    /// <summary>
-    /// Assesses the catalog data a write would drop. Formats without loss awareness are treated as
-    /// representable for entry data, but catalog-scope items are always reported because they are
-    /// outside plugin knowledge.
-    /// </summary>
-    public IReadOnlyList<FileFormatDataLossItem> AssessDataLoss(
-        string formatId,
-        string? fileName,
-        IReadOnlyList<FileFormatDataLossEntry> entries,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems)
+    public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
+        string formatId, string fileName, IAsyncEnumerable<CatalogRecord> records,
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken)
     {
-        var formatHandler = ResolveHandler(formatId, fileName);
-        if (formatHandler is not IDataLossAwareFileFormatCapability aware)
-        {
-            return catalogScopeItems;
-        }
-
+        var writer = GetWriterForFormat(formatId, fileName);
         try
         {
-            logger?.LogDebug("Checking data loss for catalog format {FormatId} with provider {Provider}.",
-                formatId, formatHandler.GetType().FullName);
-            var assessment = aware.AssessDataLoss(new FileFormatDataLossRequest(
-                formatId,
-                fileName,
-                entries,
-                catalogScopeItems,
-                System.Globalization.CultureInfo.CurrentUICulture.Name));
-            var items = aware.PreservesCatalogScope
-                ? assessment.Items
-                : [.. assessment.Items, .. catalogScopeItems];
-            logger?.LogDebug("Data-loss assessment for catalog format {FormatId} reported {ItemCount} items.",
-                formatId, items.Count);
-            return items;
+            var entryLoss = await writer.AssessDataLossAsync(fileName, records, cancellationToken)
+                .ConfigureAwait(false);
+            return [.. entryLoss, .. catalogScopeItems];
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger?.LogWarning("Data-loss assessment for catalog format {FormatId} failed ({ExceptionType}) and used the fallback.",
                 formatId, exception.GetType().FullName);
-            PluginFailure.Publish(formatHandler.GetType(), "assess", exception);
+            PluginFailure.Publish(writer.GetType(), "assess", exception);
             return catalogScopeItems;
         }
     }
 
-    public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-        CancellationToken cancellationToken = default)
+    public FileReadResult
+        ReadCatalog(string sourcePath, string? formatId = null, CancellationToken cancellationToken = default)
     {
-        var formatHandler = string.IsNullOrWhiteSpace(request.FormatId) && !string.IsNullOrWhiteSpace(request.FileName)
-            ? GetReaderFor(request.FileName, request.Source)
-            : ResolveHandler(request.FormatId, request.FileName, request.Source);
-        if (!formatHandler.SupportedFormat.CanRead)
-        {
-            throw new FileFormatNotReadableException(formatHandler.SupportedFormat.FormatId);
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var provider = formatId is null
+            ? GetReaderFor(sourcePath)
+            : fileFormatProviders.OfType<IFileReader>().FirstOrDefault(reader =>
+                reader.SupportedFormat.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
+                ?? throw new FileFormatNotReadableException(formatId);
+        return ReadCatalog(provider, sourcePath, cancellationToken);
+    }
 
-        var formatId = formatHandler.SupportedFormat.FormatId;
+    private FileReadResult
+        ReadCatalog(IFileReader provider, string sourcePath, CancellationToken cancellationToken)
+    {
+        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
+        return new FileReadResult(ReadCatalogRecordsAsync(provider, sourcePath, metadata, cancellationToken),
+            new ReadOnlyDictionary<string, object?>(metadata));
+    }
+
+    private async IAsyncEnumerable<CatalogRecord> ReadCatalogRecordsAsync(IFileReader provider, string sourcePath,
+        Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var formatId = provider.SupportedFormat.FormatId;
         logger?.LogDebug("Reading catalog format {FormatId} with provider {Provider}.",
-            formatId, formatHandler.GetType().FullName);
-        FileFormatReadResult result;
+            formatId, provider.GetType().FullName);
+        var password = protectionPassword is null ? CatalogPropertyProtection.DefaultPassword : protectionPassword();
+        var encryption = EncryptedPropertyService.Instance;
+        IAsyncEnumerator<CatalogRecord> reader;
+        IReadOnlyDictionary<string, object?> sourceMetadata;
         try
         {
-            result = await formatHandler.ReadAsync(request, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            using var protection = encryption.Begin(password, secretPropertyNames);
+            var source = provider.ReadAsync(sourcePath, cancellationToken);
+            reader = source.Records.GetAsyncEnumerator(cancellationToken);
+            sourceMetadata = source.Metadata;
         }
-        catch (OperationCanceledException)
+        catch (InvalidDataException exception)
         {
-            logger?.LogDebug("Catalog format {FormatId} read was canceled.", formatId);
-            throw;
+            throw ReportInvalidCatalogData(provider, exception);
         }
         catch (Exception exception)
         {
-            logger?.LogWarning("Catalog format {FormatId} read failed ({ExceptionType}).",
-                formatId, exception.GetType().FullName);
-            PluginFailure.Publish(formatHandler.GetType(), "read", exception);
+            ReportReadFailure(provider, exception);
             throw;
         }
-        if (!result.Success)
+
+        var readFailed = false;
+        try
         {
-            logger?.LogWarning("The provider reported that catalog format {FormatId} could not be read.", formatId);
-            var failure = new FileFormatReadFailedException(result.Error);
-            PluginFailure.Publish(formatHandler.GetType(), "read", failure);
-            throw failure;
+            while (true)
+            {
+                CatalogRecord record;
+                try
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    // A suspended iterator resumes in the caller's context. Apply protection to each
+                    // provider call without leaving it active while the caller handles the item.
+                    using var protection = encryption.Begin(password, secretPropertyNames);
+                    if (!await reader.MoveNextAsync().ConfigureAwait(false))
+                    {
+                        foreach (var (key, value) in sourceMetadata)
+                        {
+                            metadata.Add(key, value is JsonElement element ? element.Clone() : value);
+                        }
+
+                        break;
+                    }
+
+                    record = reader.Current;
+                }
+                catch (InvalidDataException exception)
+                {
+                    readFailed = true;
+                    throw ReportInvalidCatalogData(provider, exception);
+                }
+                catch (Exception exception)
+                {
+                    readFailed = true;
+                    ReportReadFailure(provider, exception);
+                    throw;
+                }
+
+                yield return record;
+            }
+        }
+        finally
+        {
+            try
+            {
+                using var protection = encryption.Begin(password, secretPropertyNames);
+                await reader.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (InvalidDataException exception) when (!readFailed)
+            {
+                throw ReportInvalidCatalogData(provider, exception);
+            }
+            catch (Exception exception)
+            {
+                ReportReadFailure(provider, exception);
+                if (!readFailed)
+                {
+                    throw;
+                }
+            }
         }
 
         logger?.LogDebug("Catalog format {FormatId} read completed.", formatId);
-        return result;
     }
 
-    /// <summary>Writes beside the destination and replaces it only after successful serialization.</summary>
-    public Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
-        IProgress<int>? progress = null, CancellationToken cancellationToken = default,
-        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
-        WriteFileAsync(formatId, path, payload, overwrite: true, progress, cancellationToken, catalogScopeItems);
+    private FileFormatReadFailedException ReportInvalidCatalogData(IFileReader provider,
+        InvalidDataException exception)
+    {
+        var failure = new FileFormatReadFailedException(exception.Message, exception);
+        ReportReadFailure(provider, failure);
+        return failure;
+    }
 
-    public Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
-        bool overwrite, IProgress<int>? progress = null, CancellationToken cancellationToken = default,
-        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
-        WriteFileAsync(formatId, path, payload, overwrite, preserveInputOrder: false, progress, cancellationToken,
-            catalogScopeItems);
+    private void ReportReadFailure(IFileReader provider, Exception exception)
+    {
+        var formatId = provider.SupportedFormat.FormatId;
+        if (exception is OperationCanceledException)
+        {
+            logger?.LogDebug("Catalog format {FormatId} read was canceled.", formatId);
+            return;
+        }
 
-    public async Task<FileFormatWriteResult> WriteFileAsync(string formatId, string path, object payload,
-        bool overwrite, bool preserveInputOrder, IProgress<int>? progress = null,
-        CancellationToken cancellationToken = default,
-        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null, bool allowInPlaceFallback = true)
+        logger?.LogWarning("Catalog format {FormatId} read failed ({ExceptionType}).",
+            formatId, exception.GetType().FullName);
+        RememberFailureOwner(provider, exception);
+        PluginFailure.Publish(provider.GetType(), "read", exception);
+    }
+
+    /// <summary>Writes a catalog beside the destination and replaces it after successful serialization.</summary>
+    public async Task WriteCatalogFileAsync(string formatId, string path, IAsyncEnumerable<CatalogRecord> records,
+        IReadOnlyDictionary<string, object?>? metadata = null, bool overwrite = true,
+        CancellationToken cancellationToken = default, bool allowInPlaceFallback = true)
     {
         var destination = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(destination)!;
+        DirectoryInfo? staging = null;
         try
         {
-            Directory.CreateDirectory(directory);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            throw new CatalogSaveIOException(directory, exception);
-        }
-
-        var temporary = Path.Combine(directory, $".{Path.GetFileName(destination)}.{Guid.NewGuid():N}.tmp");
-        try
-        {
-            FileFormatWriteResult result;
-            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            try
             {
-                result = await WriteAsync(new FileFormatWriteRequest
-                {
-                    FormatId = formatId,
-                    FileName = Path.GetFileName(destination),
-                    Target = stream,
-                    Payload = payload,
-                    Progress = progress,
-                    CatalogScopeItems = catalogScopeItems ?? [],
-                    PreserveInputOrder = preserveInputOrder
-                }, cancellationToken);
-                await stream.FlushAsync(cancellationToken);
+                Directory.CreateDirectory(directory);
+                var stagingPath = Path.Combine(directory, $".skycd-save-{Guid.NewGuid():N}");
+                staging = OperatingSystem.IsWindows()
+                    ? Directory.CreateDirectory(stagingPath)
+                    : Directory.CreateDirectory(stagingPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
+            catch (UnauthorizedAccessException) when (allowInPlaceFallback && overwrite && IsReplaceOnly(destination))
+            {
+                staging = Directory.CreateTempSubdirectory("skycd-save-");
+            }
+
+            var target = Path.Combine(staging.FullName, Path.GetFileName(destination));
+            await WriteCatalogAsync(formatId, target, records, metadata, cancellationToken).ConfigureAwait(false);
+
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destination, overwrite);
-            return result;
-        }
-        catch (UnauthorizedAccessException) when (allowInPlaceFallback && overwrite && IsReplaceOnly(destination))
-        {
-            // The folder denies creating siblings but the catalog file itself is writable, so the
-            // advertised writability still holds: serialize fully to memory first, so a format error
-            // can never touch the destination, then replace its bytes in place.
-            return await WriteInPlaceAsync(formatId, destination, payload, progress, cancellationToken,
-                catalogScopeItems, preserveInputOrder);
+            try
+            {
+                File.Move(target, destination, overwrite);
+            }
+            catch (UnauthorizedAccessException) when (allowInPlaceFallback && overwrite && IsReplaceOnly(destination))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await using var source = File.OpenRead(target);
+                await using var output = new FileStream(destination, FileMode.Open, FileAccess.Write, FileShare.None);
+                // Finish the in-place commit once the existing file is open for replacement.
+                await source.CopyToAsync(output).ConfigureAwait(false);
+                output.SetLength(output.Position);
+            }
         }
         catch (UnauthorizedAccessException exception)
         {
@@ -468,42 +579,11 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         }
         finally
         {
-            TryDeleteTempFile(temporary);
+            if (staging is not null)
+            {
+                TryDeleteStagingDirectory(staging.FullName);
+            }
         }
-    }
-
-    private async Task<FileFormatWriteResult> WriteInPlaceAsync(
-        string formatId,
-        string destination,
-        object payload,
-        IProgress<int>? progress,
-        CancellationToken cancellationToken,
-        IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems,
-        bool preserveInputOrder)
-    {
-        using var buffer = new MemoryStream();
-        var result = await WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = formatId,
-            FileName = Path.GetFileName(destination),
-            Target = buffer,
-            Payload = payload,
-            Progress = progress,
-            CatalogScopeItems = catalogScopeItems ?? [],
-            PreserveInputOrder = preserveInputOrder
-        }, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        try
-        {
-            await File.WriteAllBytesAsync(destination, buffer.ToArray(), cancellationToken);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            throw new CatalogSaveIOException(Path.GetDirectoryName(destination)!, exception);
-        }
-
-        return result;
     }
 
     private static bool IsReplaceOnly(string destination)
@@ -527,88 +607,111 @@ public sealed class FileFormatManager(IEnumerable<IFileFormatPluginCapability> f
         }
     }
 
-    private static void TryDeleteTempFile(string temporary)
+    private static void TryDeleteStagingDirectory(string path)
     {
-        // A leftover temp file must never mask or replace the save result.
         try
         {
-            if (File.Exists(temporary))
-            {
-                File.Delete(temporary);
-            }
+            Directory.Delete(path, recursive: true);
         }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
         }
     }
 
-    public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        var formatHandler = ResolveHandler(request.FormatId, request.FileName);
-        if (!formatHandler.SupportedFormat.CanWrite)
-        {
-            throw new FileFormatReadOnlyException(formatHandler.SupportedFormat.FormatId);
-        }
+    public Task<long> WriteCatalogAsync(string formatId, string destinationPath,
+        IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata = null,
+        CancellationToken cancellationToken = default) =>
+        WriteCatalogAsync(formatId, destinationPath, records, metadata, BeginWriteProtection, cancellationToken);
 
-        var formatId = formatHandler.SupportedFormat.FormatId;
+    public Task<long> WriteCatalogPartAsync(string formatId, string destinationPath,
+        IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
+        string? snapshotPassword, CancellationToken cancellationToken = default) =>
+        WriteCatalogAsync(formatId, destinationPath, records, metadata,
+            () => EncryptedPropertyService.Instance.Begin(snapshotPassword, secretPropertyNames, allowRead: false),
+            cancellationToken);
+
+    private async Task<long> WriteCatalogAsync(string formatId, string destinationPath,
+        IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
+        Func<EncryptedPropertyService.Operation> beginProtection, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var provider = GetWriterForFormat(formatId, Path.GetFileName(destinationPath));
         logger?.LogDebug("Writing catalog format {FormatId} with provider {Provider}.",
-            formatId, formatHandler.GetType().FullName);
-        FileFormatWriteResult result;
+            formatId, provider.GetType().FullName);
+        using var protection = beginProtection();
         try
         {
-            result = await formatHandler.WriteAsync(request, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            logger?.LogDebug("Catalog format {FormatId} write was canceled.", formatId);
-            throw;
+            var bytes = await provider.WriteAsync(destinationPath, PrepareCatalogRecordsAsync(records, cancellationToken),
+                metadata, cancellationToken).ConfigureAwait(false);
+            logger?.LogDebug("Catalog format {FormatId} write completed.", formatId);
+            return bytes;
         }
         catch (Exception exception)
         {
-            logger?.LogWarning("Catalog format {FormatId} write failed ({ExceptionType}).",
-                formatId, exception.GetType().FullName);
-            PluginFailure.Publish(formatHandler.GetType(), "write", exception);
+            ReportWriteFailure(provider, exception);
             throw;
         }
-
-        if (!result.Success)
-        {
-            logger?.LogWarning("The provider reported that catalog format {FormatId} could not be written.", formatId);
-            var failure = new FileFormatWriteFailedException(result.Error);
-            PluginFailure.Publish(formatHandler.GetType(), "write", failure);
-            throw failure;
-        }
-
-        logger?.LogDebug("Catalog format {FormatId} write completed.", formatId);
-        return result;
     }
 
-    /// <summary>Returns the provider selected by format identifier.</summary>
-    public IFileFormatPluginCapability GetWriterForFormat(string formatId) => ResolveHandler(formatId, fileName: null);
-
-    /// <summary>Returns the provider selected by the same format and filename lookup as a write.</summary>
-    public IFileFormatPluginCapability GetWriterForFormat(string formatId, string? fileName) =>
-        ResolveHandler(formatId, fileName);
-
-    private IFileFormatPluginCapability ResolveHandler(string? formatId, string? fileName, Stream? contentStream = null)
+    private static async IAsyncEnumerable<CatalogRecord> PrepareCatalogRecordsAsync(IAsyncEnumerable<CatalogRecord> records,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(formatId))
+        await foreach (var record in records.WithCancellation(cancellationToken).ConfigureAwait(false))
         {
-            var byFormatId = fileFormatProviders.FirstOrDefault(capability =>
-                capability.SupportedFormat.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase));
-            if (byFormatId is not null)
+            cancellationToken.ThrowIfCancellationRequested();
+            Dictionary<string, object?>? protectedProperties = null;
+            foreach (var (name, value) in record.Properties)
             {
-                return byFormatId;
+                var protectedValue = EncryptedPropertyService.Instance.Prepare(name, value);
+                if (!ReferenceEquals(protectedValue, value))
+                {
+                    protectedProperties ??= new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);
+                    protectedProperties[name] = protectedValue;
+                }
             }
+
+            yield return protectedProperties is null ? record : record with { Properties = protectedProperties };
+        }
+    }
+
+    private EncryptedPropertyService.Operation BeginWriteProtection()
+    {
+        var currentPassword = protectionPassword is null ? CatalogPropertyProtection.CatalogPassword : protectionPassword();
+        var nextPassword = protectionPassword is null ? CatalogPropertyProtection.NextSavePassword : null;
+        var fallbackPassword = protectionPassword is null ? CatalogPropertyProtection.DefaultPassword : null;
+        return EncryptedPropertyService.Instance.Begin(
+            nextPassword ?? currentPassword ?? fallbackPassword,
+            secretPropertyNames, nextPassword is null ? null : currentPassword);
+    }
+
+    private void ReportWriteFailure(IFileWriter provider, Exception exception)
+    {
+        var formatId = provider.SupportedFormat.FormatId;
+        if (exception is OperationCanceledException)
+        {
+            logger?.LogDebug("Catalog format {FormatId} write was canceled.", formatId);
+            return;
         }
 
-        return !string.IsNullOrWhiteSpace(fileName)
-            ? GetInstanceFor(fileName, contentStream)
-            : throw new FileFormatHandlerResolutionException();
+        logger?.LogWarning("Catalog format {FormatId} write failed ({ExceptionType}).",
+            formatId, exception.GetType().FullName);
+        RememberFailureOwner(provider, exception);
+        PluginFailure.Publish(provider.GetType(), "write", exception);
+    }
+
+    /// <summary>Returns the writer for the specified format or file name.</summary>
+    public IFileWriter GetWriterForFormat(string formatId, string? fileName = null)
+    {
+        var writers = fileFormatProviders.OfType<IFileWriter>();
+        var writer = writers.FirstOrDefault(candidate =>
+            candidate.SupportedFormat.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase));
+        if (writer is null && fileName is not null)
+        {
+            writer = writers.Where(candidate => candidate.SupportedFormat.Extensions.Any(extension => MatchesExtension(fileName, extension)))
+                .OrderByDescending(candidate => candidate.SupportedFormat.Priority).FirstOrDefault();
+        }
+
+        return writer ?? throw new FileFormatReadOnlyException(formatId);
     }
 
     private static FileFormatFilterCollection BuildFilters(IReadOnlyList<FileFormatDescriptor> formats)

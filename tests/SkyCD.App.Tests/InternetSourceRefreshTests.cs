@@ -12,6 +12,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -27,9 +28,9 @@ public sealed class InternetSourceRefreshTests
             Type = CatalogDocumentType.Folder,
             Properties = new PropertiesCollection
             {
-                [CatalogAccountReader.ProviderKey] = "jetbrains",
-                [CatalogAccountReader.KeyKey] = "default",
-                [CatalogAccountReader.LastSyncKey] = now.AddMinutes(-10).ToString("O"),
+                [LegacyAccountProperties.ProviderKey] = "jetbrains",
+                [LegacyAccountProperties.KeyKey] = "default",
+                [LegacyAccountProperties.LastSyncKey] = now.AddMinutes(-10).ToString("O"),
                 [InternetSourceRefreshSettings.IntervalKey] = 15L
             }
         };
@@ -49,17 +50,10 @@ public sealed class InternetSourceRefreshTests
     {
         var source = MakeRemoteRoot();
         source.Properties[InternetSourceRefreshSettings.EnabledKey] = true;
-        var plugin = new JsonCatalogPlugin();
-        await using var target = new MemoryStream();
-        var write = await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-json",
-            Target = target,
-            Payload = CatalogSaveSnapshot.BuildRows([source])
-        });
-        Assert.True(write.Success, write.Error);
-
-        target.Position = 0;
+        using var workspace = new TestWorkspace();
+        var output = workspace.GetPath("catalog.json");
+        await CatalogImportTests.WriteExportedJsonAsync(output, [source]);
+        await using var target = File.OpenRead(output);
         var payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(target);
 
         var reopened = Assert.Single(CatalogImportTests.Extract(payload));
@@ -114,39 +108,6 @@ public sealed class InternetSourceRefreshTests
     }
 
     [Fact]
-    public void MagixManualRefreshFollowsConnectivityWhileCatalogContentsRemainVisible()
-    {
-        var account = new CatalogDocument
-        {
-            Id = "magix-account",
-            Name = "MAGIX",
-            Type = CatalogDocumentType.Folder,
-            Properties = new PropertiesCollection
-            {
-                [CatalogAccountReader.ProviderKey] = "magix",
-                [CatalogAccountReader.KeyKey] = "saved-account"
-            }
-        };
-        var product = new CatalogDocument { Id = "product", Name = "Saved product", ParentId = account.Id, Type = CatalogDocumentType.File };
-        var remote = MakeRemoteRoot();
-        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog([account, product, remote]);
-        var command = catalog.RefreshInternetSourceCommand;
-        var availabilityChanges = 0;
-        command.CanExecuteChanged += (_, _) => availabilityChanges++;
-
-        Assert.True(command.CanExecute(account.Id));
-
-        catalog.SetInternetSourceNetworkOnline(false);
-        Assert.False(command.CanExecute(account.Id));
-        Assert.True(command.CanExecute(remote.Id));
-        Assert.Contains(catalog.GetAllCatalogEntries(), entry => entry.Id == product.Id);
-
-        catalog.SetInternetSourceNetworkOnline(true);
-        Assert.True(command.CanExecute(account.Id));
-        Assert.Equal(2, availabilityChanges);
-    }
-
-    [Fact]
     public void AddDestinationRejectsSourceRootsAndTheirNestedFolders()
     {
         var source = MakeRemoteRoot();
@@ -163,117 +124,46 @@ public sealed class InternetSourceRefreshTests
     }
 
     [Fact]
-    public void RefreshPreservesTheRootAndReconcilesOnlySourceOwnedEntries()
+    public async Task EnablingAutoSyncRequiresUnlockingTheCatalog()
     {
         var source = MakeRemoteRoot();
-        var original = RemoteFile("old-id", "keep", source.Id, 5);
-        original.Properties["Comment"] = "Saved note";
-        var removed = RemoteFile("stale-id", "remove", source.Id, 5);
-        var manual = new CatalogDocument { Id = "manual-id", Name = "Manual", ParentId = source.Id };
-        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog([source, original, removed, manual]);
-        var attempt = DateTimeOffset.Parse("2026-11-30T12:00:00Z");
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog([source]);
+        catalog.HasLockedCatalogProperties = true;
+        var prompts = 0;
+        catalog.UnlockCatalogPropertiesAsync = () =>
+        {
+            prompts++;
+            return Task.FromResult(false);
+        };
 
-        catalog.CompleteInternetSourceRefresh(source, attempt, null, "Connection failed");
-        Assert.Equal(4, catalog.GetAllCatalogEntries().Count);
-        Assert.Equal("Connection failed", catalog.GetInternetSource(source.Id)?.Properties[InternetSourceRefreshSettings.ErrorKey]);
+        await catalog.ToggleInternetSourceRefreshCommand.ExecuteAsync(source.Id);
+        Assert.Equal(1, prompts);
+        Assert.False(InternetSourceRefreshSettings.IsEnabled(catalog.GetInternetSource(source.Id)!));
 
-        catalog.CompleteInternetSourceRefresh(source, attempt.AddMinutes(1),
-        [
-            new CatalogDocument { Id = "new-root", Name = "Scanned", Type = CatalogDocumentType.NetworkFolder },
-            RemoteFile("new-id", "keep", "new-root", 12),
-            RemoteFile("added-id", "add", "new-root", 8)
-        ], null);
-
-        var saved = catalog.GetAllCatalogEntries().ToDictionary(document => document.Id);
-        Assert.Equal("Saved folder", saved[source.Id].Name);
-        Assert.False(saved[source.Id].Properties.ContainsKey(InternetSourceRefreshSettings.ErrorKey));
-        Assert.Equal(12, saved[original.Id].Size);
-        Assert.Equal("Saved note", saved[original.Id].Properties["Comment"]);
-        Assert.Equal(source.Id, saved["added-id"].ParentId);
-        Assert.Contains(manual.Id, saved.Keys);
-        Assert.DoesNotContain(removed.Id, saved.Keys);
+        catalog.UnlockCatalogPropertiesAsync = () =>
+        {
+            catalog.HasLockedCatalogProperties = false;
+            return Task.FromResult(true);
+        };
+        await catalog.ToggleInternetSourceRefreshCommand.ExecuteAsync(source.Id);
+        Assert.True(InternetSourceRefreshSettings.IsEnabled(catalog.GetInternetSource(source.Id)!));
     }
 
     [Fact]
-    public void InternetSourceFileDropFollowsTheOwningSourcesKeepUpdatedSetting()
+    public void LockedCatalogBlocksAnOtherwiseValidAddToList()
     {
-        var source = MakeRemoteRoot();
-        var folder = new CatalogDocument
+        using var dialog = new AddToListDialogViewModel
         {
-            Id = "folder",
-            Name = "folder",
-            ParentId = source.Id,
-            Type = CatalogDocumentType.Folder,
-            Properties = new PropertiesCollection
-            {
-                [InternetSourceRefreshSettings.OwnerKey] = "source-owner"
-            }
+            SourceMode = AddToListSourceMode.TitleOnly,
+            MediaName = "Catalog item",
+            IsCatalogLocked = true
         };
-        var file = RemoteFile("file", "file.txt", folder.Id, 24);
-        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog([source, folder, file]);
 
-        Assert.False(ResolveFile().CanDrop);
-
-        catalog.ToggleInternetSourceRefreshCommand.Execute(source.Id);
-
-        var download = ResolveFile();
-        Assert.True(download.CanDrop);
-        Assert.Equal(source.Id, download.Source.Id);
-        Assert.Equal("folder/file.txt", download.Path);
-
-        catalog.ToggleInternetSourceRefreshCommand.Execute(source.Id);
-
-        Assert.False(ResolveFile().CanDrop);
-
-        InternetSourceFile ResolveFile() => Assert.IsType<InternetSourceFile>(catalog.GetInternetSourceFile(file.Id));
-    }
-
-    [Theory]
-    [InlineData(null, null, "original folder/original.txt")]
-    [InlineData(null, "/files/old-path.txt", "/files/old-path.txt")]
-    [InlineData("/redirected/original.txt", "/files/old-path.txt", "/redirected/original.txt")]
-    public void InternetSourceFileUsesImportedPathAfterRename(
-        string? storedPath, string? legacyFullName, string expectedPath)
-    {
-        var root = MakeRemoteRoot();
-        var folder = new CatalogDocument
-        {
-            Id = "folder",
-            ParentId = root.Id,
-            Name = "Renamed folder",
-            Type = CatalogDocumentType.Folder,
-            Properties = new PropertiesCollection
-            {
-                [InternetSourceRefreshSettings.OwnerKey] = "source-owner",
-                [InternetSourceRefreshSettings.EntryNameKey] = "original folder",
-            }
-        };
-        var file = new CatalogDocument
-        {
-            Id = "file",
-            ParentId = folder.Id,
-            Name = "Renamed.txt",
-            Type = CatalogDocumentType.File,
-            Size = 24,
-            Properties = new PropertiesCollection
-            {
-                [InternetSourceRefreshSettings.OwnerKey] = "source-owner",
-                [InternetSourceRefreshSettings.EntryNameKey] = "original.txt",
-                [InternetSourceRefreshSettings.FilePathKey] = storedPath,
-                ["FullName"] = legacyFullName,
-            }
-        };
-        var catalog = new[] { root, folder }.ToDictionary(document => document.Id);
-
-        var download = Assert.IsType<InternetSourceFile>(
-            InternetSourceFile.Resolve(file, id => catalog.GetValueOrDefault(id)));
-
-        Assert.Same(root, download.Source);
-        Assert.Equal("Renamed.txt", download.Name);
-        Assert.Equal(expectedPath, download.Path);
-
-        folder.Properties[InternetSourceRefreshSettings.OwnerKey] = "different-source";
-        Assert.Null(InternetSourceFile.Resolve(file, id => catalog.GetValueOrDefault(id)));
+        Assert.False(dialog.CanConfirm);
+        Assert.False(dialog.ConfirmCommand.CanExecute(null));
+        Assert.False(string.IsNullOrWhiteSpace(dialog.ValidationMessage));
+        dialog.IsCatalogLocked = false;
+        Assert.True(dialog.CanConfirm);
     }
 
     [Theory]
@@ -290,8 +180,8 @@ public sealed class InternetSourceRefreshTests
             Type = CatalogDocumentType.Folder,
             Properties = new PropertiesCollection
             {
-                [CatalogAccountReader.ProviderKey] = "magix",
-                [CatalogAccountReader.KeyKey] = "account"
+                [LegacyAccountProperties.ProviderKey] = "magix",
+                [LegacyAccountProperties.KeyKey] = "account"
             }
         };
         var file = new CatalogDocument
@@ -311,7 +201,6 @@ public sealed class InternetSourceRefreshTests
         if (download is not null)
         {
             Assert.Equal(address, download.Address);
-            Assert.Null(download.Path);
         }
     }
 

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Couchbase;
@@ -11,7 +10,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.FileFormats;
 using System.Reflection;
-using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 using SkyCD.Plugin.Runtime.Exceptions;
@@ -27,61 +25,16 @@ namespace SkyCD.App.PluginHost;
 /// same snapshot, loss assessment and staging write as Save As. The format manager is resolved per call
 /// because plugin re-discovery replaces it.
 /// </summary>
-public sealed class CatalogSaveHostApi(
+public sealed partial class CatalogSaveHostApi(
     RepositoryManager repositories,
     OpenCatalogState openCatalog,
     Func<PluginManager> pluginManager,
-    Func<FileFormatManager> formats) : ICatalogSaveHostApi, IPlannedCatalogPartLossAssessment, IElevatedSplitPublication
+    Func<FileFormatManager> formats)
 {
-    private readonly ConditionalWeakTable<IReadOnlyList<CatalogDocument>, Dictionary<string, CatalogDocument>>
-        snapshotIndexes = new();
-
-    Task<(int PublishedCount, bool CleanupFailed)> IElevatedSplitPublication.PublishSplitElevatedAsync(
-        string stagingFolder, string destinationFolder, IReadOnlyList<string> fileNames,
-        CancellationToken cancellationToken) =>
-        ElevatedSplitPublication.PublishAsync(stagingFolder, destinationFolder, fileNames, cancellationToken);
-
-    /// <inheritdoc />
-    public IReadOnlyList<FileFormatDescriptor> GetRewritableFormats()
+    private CatalogScopeSnapshot CaptureScope(IReadOnlyDictionary<string, CatalogDocument> capturedDocuments)
     {
-        return formats().GetRewritableFormats();
-    }
-
-    /// <inheritdoc />
-    public string ResolveRewritableFormatId(string? path)
-    {
-        var rewritable = GetRewritableFormats();
-        if (rewritable.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        if (!string.IsNullOrWhiteSpace(path))
-        {
-            try
-            {
-                var resolved = formats().ResolveFormatId(null, path, forWrite: true);
-                if (rewritable.Any(format =>
-                        format.FormatId.Equals(resolved, StringComparison.OrdinalIgnoreCase)))
-                {
-                    return resolved;
-                }
-            }
-            catch (Exception exception) when (exception is FileFormatHandlerResolutionException
-                or UnsupportedFileFormatException)
-            {
-                // Fall through to the first rewritable format.
-            }
-        }
-
-        return rewritable[0].FormatId;
-    }
-
-    /// <inheritdoc />
-    public IReadOnlyList<FileFormatDataLossItem> CollectCatalogScopeItems()
-    {
-        var tags = ReadTags().Select(static tag => new TagDocument { Id = tag.Id, Name = tag.Name }).ToArray();
-        var locations = ReadLocations();
+        var tags = ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered().Select(static tag => new TagDocument { Id = tag.Id, Name = tag.Name }).ToArray();
+        var locations = repositories.For<LocationDocument>().GetAll();
         var items = CatalogScopeDataService.Collect(
             ((VirtualCollectionDocumentRepository)repositories.For<VirtualCollectionDocument>()).GetOrdered(),
             ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered(),
@@ -89,110 +42,46 @@ public sealed class CatalogSaveHostApi(
             ((AiScanExclusionDocumentRepository)repositories.For<AiScanExclusionDocument>()).GetOrdered(),
             locations,
             pluginManager().GetCapabilities<ICatalogAuxiliaryDataProvider>());
-        var sourceRepository = openCatalog.Repository;
-        var sourceIndex = sourceRepository is null ? null : GetSourceIndex(sourceRepository);
-        return new CatalogScopeSnapshot(items.ToArray(), tags, locations, sourceRepository, sourceIndex, formats());
+        return new CatalogScopeSnapshot(items.ToArray(), tags, locations, capturedDocuments, formats());
     }
 
-    /// <inheritdoc />
-    public IReadOnlyList<FileFormatDataLossItem> AssessDataLoss(
-        string formatId,
-        string fileName,
-        IReadOnlyList<CatalogEntry> entries,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems)
+    private async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDocumentLossAsync(string formatId, string fileName,
+        IReadOnlyList<CatalogDocument> documents, CatalogScopeSnapshot scope, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(entries);
-        ArgumentNullException.ThrowIfNull(catalogScopeItems);
-        var sourceIndex = GetRunSourceIndex(catalogScopeItems);
-        var documents = ResolveDocuments(entries, sourceIndex);
-        var manager = GetRunFormats(catalogScopeItems);
+        var manager = scope.Formats;
         var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(manager, formatId, fileName);
-        return [.. manager.AssessDataLoss(
-            formatId, fileName, CatalogSaveSnapshot.BuildEntries(documents),
-            CatalogWritePreparation.GetLossScopeItems(formatId, catalogScopeItems, ReadTags(catalogScopeItems),
-                ReadLocations(catalogScopeItems))),
-            .. LegacyAscdPropertyLoss.Assess(formatId, documents),
+        var records = documents.Select(document => CatalogRecordProjection.Read(document));
+        var reportedLoss = await manager.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(),
+            CatalogWritePreparation.GetLossScopeItems(formatId, scope, scope.Tags, scope.Locations),
+            cancellationToken).ConfigureAwait(false);
+        return [.. reportedLoss, .. LegacyAscdPropertyLoss.Assess(formatId, documents),
             .. CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties)];
     }
 
-    /// <inheritdoc />
-    public async Task WriteAsync(
-        string formatId,
-        string fileName,
-        Stream target,
-        IReadOnlyList<CatalogEntry> entries,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(target);
-        ArgumentNullException.ThrowIfNull(entries);
-        ArgumentNullException.ThrowIfNull(catalogScopeItems);
-        var sourceIndex = GetRunSourceIndex(catalogScopeItems);
-        var documents = ResolveDocuments(entries, sourceIndex);
-        var manager = GetRunFormats(catalogScopeItems);
-        await manager.WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = formatId,
-            FileName = fileName,
-            Target = target,
-            Payload = BuildPayload(manager, formatId, fileName, documents, entries, catalogScopeItems, sourceIndex),
-            CatalogScopeItems = catalogScopeItems,
-            PreserveInputOrder = true
-        }, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async Task WriteFileAsync(
-        string formatId,
-        string path,
-        IReadOnlyList<CatalogEntry> entries,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(entries);
-        ArgumentNullException.ThrowIfNull(catalogScopeItems);
-        var sourceIndex = GetRunSourceIndex(catalogScopeItems);
-        var documents = ResolveDocuments(entries, sourceIndex);
-        var manager = GetRunFormats(catalogScopeItems);
-        await manager.WriteFileAsync(
-                formatId,
-                path,
-                BuildPayload(manager, formatId, path, documents, entries, catalogScopeItems, sourceIndex),
-                overwrite: true,
-                preserveInputOrder: true,
-                cancellationToken: cancellationToken,
-                catalogScopeItems: catalogScopeItems)
-            .ConfigureAwait(false);
-    }
-
-    public IReadOnlyList<FileFormatDataLossItem> AssessPlannedPartLosses(string formatId,
-        IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, CancellationToken cancellationToken) =>
-        AssessPlannedPartLosses(formatId, parts, includeSizes: false, GetSourceIndex(), cancellationToken) ?? [];
-
-    public (bool HasExactSizes, IReadOnlyList<FileFormatDataLossItem> Losses)? AssessPlannedPartLossesWithExactSizes(string formatId,
-        IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+    private (bool HasExactSizes, IReadOnlyList<FileFormatDataLossItem> Losses)? AssessPlannedPartLossesWithExactSizes(string formatId,
+        IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, CatalogScopeSnapshot snapshot,
         CancellationToken cancellationToken)
     {
-        if (!LegacyPathCaseCollisions.SupportsFormat(formatId) || catalogScopeItems is not CatalogScopeSnapshot snapshot)
+        if (!LegacyPathCaseCollisions.SupportsFormat(formatId))
         {
             return null;
         }
 
-        var sourceIndex = GetRunSourceIndex(snapshot);
+        var sourceIndex = snapshot.SourceIndex;
         try
         {
             var provider = snapshot.Formats.GetWriterForFormat(formatId);
             var providerType = provider.GetType();
-            var expectedType = formatId.ToLowerInvariant() switch
+            // Match both the current writer and older installations that still bundle CSCD with SCD.
+            var assemblyName = providerType.Assembly.GetName().Name;
+            var expectedType = (formatId.ToLowerInvariant(), assemblyName) switch
             {
-                "legacy-scd" => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdPlugin",
-                "legacy-cscd" => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyCscdPlugin",
-                _ => "SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdBinaryPlugin"
+                ("legacy-scd", "SkyCD.Plugin.FileFormat.LegacySkyCD") => "LegacyScdPlugin",
+                ("legacy-scd-binary", "SkyCD.Plugin.FileFormat.LegacySkyCD") => "LegacyScdBinaryPlugin",
+                ("legacy-cscd", "SkyCD.Plugin.FileFormat.CompressedTextSkyCD" or "SkyCD.Plugin.FileFormat.LegacySkyCD") => "LegacyCscdPlugin",
+                _ => null
             };
-            // Plugin loading can use a separate assembly load context. Match the first-party
-            // assembly and the projection version exposed by the selected writer.
-            if (providerType.FullName == expectedType &&
-                providerType.Assembly.GetName().Name == "SkyCD.Plugin.FileFormat.LegacySkyCD" &&
+            if (expectedType is not null && providerType.FullName == $"{assemblyName}.{expectedType}" &&
                 providerType.GetProperty("LegacyFinalSizeProjectionVersion")?.GetValue(provider) is 1 &&
                 AssessPlannedPartLosses(formatId, parts, includeSizes: true, sourceIndex, cancellationToken) is { } exact)
             {
@@ -285,78 +174,14 @@ public sealed class CatalogSaveHostApi(
         return losses;
     }
 
-    private object BuildPayload(FileFormatManager manager, string formatId, string fileName,
-        IReadOnlyList<CatalogDocument> documents,
-        IReadOnlyList<CatalogEntry> entries, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        IReadOnlyDictionary<string, CatalogDocument> sourceIndex)
-    {
-        var locations = ReadLocations(catalogScopeItems);
-        var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(manager, formatId, fileName);
-        var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries, sourceIndex, preserveExactProperties);
-        return CatalogWritePreparation.BuildPayload(formatId, rows,
-            ReadTags(catalogScopeItems), locations.Count > 0 ? locations : null);
-    }
-
-    private IReadOnlyList<TagDocument> ReadTags(IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
-        catalogScopeItems is CatalogScopeSnapshot snapshot
-            ? snapshot.Tags
-            : ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered();
-
-    private IReadOnlyList<LocationDocument> ReadLocations(IReadOnlyList<FileFormatDataLossItem>? catalogScopeItems = null) =>
-        catalogScopeItems is CatalogScopeSnapshot snapshot
-            ? snapshot.Locations
-            : repositories.For<LocationDocument>().GetAll();
-
-    // Keep the definitions paired with the loss descriptors across measurement and the final write.
     private sealed class CatalogScopeSnapshot(IList<FileFormatDataLossItem> items, IReadOnlyList<TagDocument> tags,
-        IReadOnlyList<LocationDocument> locations, CatalogDocumentRepository? repository,
-        IReadOnlyDictionary<string, CatalogDocument>? sourceIndex, FileFormatManager formats)
-        : ReadOnlyCollection<FileFormatDataLossItem>(items)
+        IReadOnlyList<LocationDocument> locations, IReadOnlyDictionary<string, CatalogDocument> sourceIndex,
+        FileFormatManager formats) : ReadOnlyCollection<FileFormatDataLossItem>(items)
     {
         public IReadOnlyList<TagDocument> Tags { get; } = tags;
         public IReadOnlyList<LocationDocument> Locations { get; } = locations;
-        public CatalogDocumentRepository? Repository { get; } = repository;
-        public IReadOnlyDictionary<string, CatalogDocument>? SourceIndex { get; } = sourceIndex;
+        public IReadOnlyDictionary<string, CatalogDocument> SourceIndex { get; } = sourceIndex;
         public FileFormatManager Formats { get; } = formats;
-    }
-
-    private IReadOnlyDictionary<string, CatalogDocument> GetRunSourceIndex(IReadOnlyList<FileFormatDataLossItem> items)
-    {
-        if (items is not CatalogScopeSnapshot snapshot)
-        {
-            return GetSourceIndex();
-        }
-
-        if (snapshot.SourceIndex is not { } sourceIndex || !ReferenceEquals(snapshot.Repository, openCatalog.Repository))
-        {
-            throw new CatalogSaveSourceChangedException();
-        }
-
-        return sourceIndex;
-    }
-
-    private FileFormatManager GetRunFormats(IReadOnlyList<FileFormatDataLossItem> items) =>
-        items is CatalogScopeSnapshot snapshot ? snapshot.Formats : formats();
-
-    /// <summary>
-    /// Maps the plugin's entry snapshot back to the stored documents, so the written rows keep the fields the
-    /// neutral read model does not carry (status, child count, contents state).
-    /// </summary>
-    private IReadOnlyDictionary<string, CatalogDocument> GetSourceIndex()
-    {
-        var repository = openCatalog.Repository;
-        if (repository is null)
-        {
-            throw new CatalogSaveSourceChangedException();
-        }
-
-        return GetSourceIndex(repository);
-    }
-
-    private IReadOnlyDictionary<string, CatalogDocument> GetSourceIndex(CatalogDocumentRepository repository)
-    {
-        return snapshotIndexes.GetValue(repository.GetAll(), static snapshot =>
-            snapshot.ToDictionary(static document => document.Id, StringComparer.Ordinal));
     }
 
     private static IReadOnlyList<CatalogDocument> ResolveDocuments(IReadOnlyList<CatalogEntry> entries,

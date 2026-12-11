@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -61,7 +62,7 @@ public class PropertiesWindowRatingTests
     [AvaloniaFact]
     public void GeneralTab_ShowsStarControlBoundToTheDraftRating()
     {
-        var (window, _, stars) = ShowProperties(new PropertiesCollection { [StarRating.PropertyKey] = "3" });
+        var (window, _, stars) = ShowProperties(new PropertiesCollection { [KnownPropertyKeys.Rating] = "3" });
         try
         {
             Assert.Equal(3, stars.Value);
@@ -97,7 +98,7 @@ public class PropertiesWindowRatingTests
     [AvaloniaFact]
     public void SelectingAStar_UpdatesTheDialogImmediatelyWithoutTouchingTheStoredProperties()
     {
-        var source = new PropertiesCollection { [StarRating.PropertyKey] = "2" };
+        var source = new PropertiesCollection { [KnownPropertyKeys.Rating] = "2" };
         var (window, viewModel, stars) = ShowProperties(source);
         try
         {
@@ -105,8 +106,8 @@ public class PropertiesWindowRatingTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(4, viewModel.Rating);
-            Assert.Equal("4", viewModel.GetProperties()[StarRating.PropertyKey]);
-            Assert.Equal("2", source[StarRating.PropertyKey]);
+            Assert.Equal("4", viewModel.GetProperties()[KnownPropertyKeys.Rating]);
+            Assert.Equal("2", source[KnownPropertyKeys.Rating]);
         }
         finally
         {
@@ -117,7 +118,7 @@ public class PropertiesWindowRatingTests
     [AvaloniaFact]
     public void Cancelling_KeepsTheStoredRatingAndReopenRestoresIt()
     {
-        var source = new PropertiesCollection { [StarRating.PropertyKey] = "2" };
+        var source = new PropertiesCollection { [KnownPropertyKeys.Rating] = "2" };
         var (window, viewModel, stars) = ShowProperties(source);
         try
         {
@@ -126,7 +127,7 @@ public class PropertiesWindowRatingTests
             cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
             Assert.False(viewModel.DialogAccepted);
-            Assert.Equal("2", source[StarRating.PropertyKey]);
+            Assert.Equal("2", source[KnownPropertyKeys.Rating]);
         }
         finally
         {
@@ -158,9 +159,9 @@ public class PropertiesWindowRatingTests
             viewModel.ConfirmCommand.Execute(null);
 
             Assert.True(viewModel.DialogAccepted);
-            Assert.Equal("4", viewModel.GetProperties()[StarRating.PropertyKey]);
+            Assert.Equal("4", viewModel.GetProperties()[KnownPropertyKeys.Rating]);
             // The dialog hands the confirmed properties back to the caller, which persists them.
-            source[StarRating.PropertyKey] = viewModel.GetProperties()[StarRating.PropertyKey];
+            source[KnownPropertyKeys.Rating] = viewModel.GetProperties()[KnownPropertyKeys.Rating];
         }
         finally
         {
@@ -182,7 +183,7 @@ public class PropertiesWindowRatingTests
     [AvaloniaFact]
     public void ClearingTheRating_RemovesTheStoredValueOnConfirm_ButNotFromTheSourceUntilThen()
     {
-        var source = new PropertiesCollection { [StarRating.PropertyKey] = "3" };
+        var source = new PropertiesCollection { [KnownPropertyKeys.Rating] = "3" };
         var (window, viewModel, stars) = ShowProperties(source);
         try
         {
@@ -190,8 +191,8 @@ public class PropertiesWindowRatingTests
             Assert.Equal(0, viewModel.Rating);
             viewModel.ConfirmCommand.Execute(null);
 
-            Assert.False(viewModel.GetProperties().ContainsKey(StarRating.PropertyKey));
-            Assert.Equal("3", source[StarRating.PropertyKey]);
+            Assert.False(viewModel.GetProperties().ContainsKey(KnownPropertyKeys.Rating));
+            Assert.Equal("3", source[KnownPropertyKeys.Rating]);
         }
         finally
         {
@@ -202,7 +203,7 @@ public class PropertiesWindowRatingTests
     [AvaloniaFact]
     public void KeyboardOnTheFocusedControl_ChangesTheBoundRating()
     {
-        var (window, viewModel, stars) = ShowProperties(new PropertiesCollection { [StarRating.PropertyKey] = "2" });
+        var (window, viewModel, stars) = ShowProperties(new PropertiesCollection { [KnownPropertyKeys.Rating] = "2" });
         try
         {
             Assert.True(stars.Focus());
@@ -290,11 +291,11 @@ public class PropertiesWindowRatingTests
     [AvaloniaFact]
     public void RatingRow_IsNotDuplicatedInTheInfoTab()
     {
-        var (window, viewModel, _) = ShowProperties(new PropertiesCollection { [StarRating.PropertyKey] = "2" });
+        var (window, viewModel, _) = ShowProperties(new PropertiesCollection { [KnownPropertyKeys.Rating] = "2" });
         try
         {
             Assert.DoesNotContain(viewModel.InfoProperties.Keys,
-                key => string.Equals(key, StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase));
+                key => string.Equals(key, KnownPropertyKeys.Rating, StringComparison.OrdinalIgnoreCase));
         }
         finally
         {
@@ -328,7 +329,7 @@ public class PropertiesWindowRatingTests
     [AvaloniaFact]
     public void RatingRow_ShowsLabelLeftAndStarsRightAlignedBelowTheNameField()
     {
-        var (window, _, stars) = ShowProperties(new PropertiesCollection { [StarRating.PropertyKey] = "3" });
+        var (window, _, stars) = ShowProperties(new PropertiesCollection { [KnownPropertyKeys.Rating] = "3" });
         try
         {
             var content = (Control)window.Content!;

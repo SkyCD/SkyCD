@@ -144,7 +144,7 @@ public class FeatureContextMenuTests
             remove { }
         }
 
-        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogEntry> entries) => [];
+        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries) => [];
 
         public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => [];
 
@@ -154,7 +154,7 @@ public class FeatureContextMenuTests
         public int EntryExecutions { get; private set; }
         public int MenuExecutions { get; private set; }
 
-        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogEntry entry,
+        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogRecord entry,
             CancellationToken cancellationToken = default)
         {
             EntryExecutions++;

@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -68,9 +69,8 @@ public class PropertiesDialogViewModelTests
     [InlineData("Name")]
     [InlineData("name")]
     [InlineData("NaMe")]
-    [InlineData("RealDirectoryName")]
-    [InlineData("realdirectoryname")]
-    [InlineData("rEaLdIrEcToRyNaMe")]
+    [InlineData(KnownPropertyKeys.RealDirectoryName)]
+    [InlineData("rEaL_dIrEcToRy_NaMe")]
     [InlineData("Comment")]
     [InlineData("cOmMeNt")]
     public void Constructor_HidesGeneralTabPropertiesWithoutChangingStoredValues(string key)
@@ -110,7 +110,7 @@ public class PropertiesDialogViewModelTests
         {
             LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo("lt"));
             var vm = new PropertiesDialogViewModel("key", "name", "icon", string.Empty,
-                new PropertiesCollection { ["Description"] = "Importuotas aprašymas", ["Size"] = 1, ["FullName"] = "/item" });
+                new PropertiesCollection { ["Description"] = "Importuotas aprašymas", ["Size"] = 1, [KnownPropertyKeys.FullName] = "/item" });
 
             // The description position does not depend on the localized label's alphabetical place.
             Assert.Equal([vm.DescriptionHeader, "Dydis", "Pilnas pavadinimas"], vm.InfoProperties.Keys);
@@ -123,11 +123,11 @@ public class PropertiesDialogViewModelTests
     }
 
     [Theory]
-    [InlineData("en", "FullName", "Full name")]
-    [InlineData("en", "LastWriteTime", "Last modified")]
+    [InlineData("en", KnownPropertyKeys.FullName, "Full name")]
+    [InlineData("en", KnownPropertyKeys.LastWriteTime, "Last modified")]
     [InlineData("en", "IsReadOnly", "Read-only")]
-    [InlineData("lt", "FullName", "Pilnas pavadinimas")]
-    [InlineData("lt", "LastWriteTime", "Paskutinio keitimo laikas")]
+    [InlineData("lt", KnownPropertyKeys.FullName, "Pilnas pavadinimas")]
+    [InlineData("lt", KnownPropertyKeys.LastWriteTime, "Paskutinio keitimo laikas")]
     [InlineData("lt", "IsReadOnly", "Tik skaitymui")]
     public void ResolveLabel_UsesCoreMetadataCatalog(string cultureName, string key, string expected)
     {
@@ -145,8 +145,8 @@ public class PropertiesDialogViewModelTests
     }
 
     [Theory]
-    [InlineData("FullName", "Full name")]
-    [InlineData("LastWriteTime", "Last write time")]
+    [InlineData(KnownPropertyKeys.FullName, "Full name")]
+    [InlineData(KnownPropertyKeys.LastWriteTime, "Last write time")]
     [InlineData("sizeBytes", "Size bytes")]
     [InlineData("ContentsState", "Contents state")]
     [InlineData("SHA256", "SHA256")]
@@ -162,7 +162,7 @@ public class PropertiesDialogViewModelTests
         {
             ["en"] = "metadata.Bitrate: \"Audio bitrate\""
         });
-        LocalizationService.Current.Register("plugins.demo.audio", provider);
+        LocalizationService.Current.Register("plugins.demo.audio", provider.GetCatalog);
         try
         {
             Assert.Equal("Audio bitrate", MediaMetadataValueFormatter.ResolveLabel("Bitrate", "demo.audio"));
@@ -176,9 +176,8 @@ public class PropertiesDialogViewModelTests
     }
 
     private sealed class TestTranslationProvider(IReadOnlyDictionary<string, string> translations)
-        : SkyCD.SDK.Localization.ITranslationProvider
     {
-        public IReadOnlyDictionary<string, string> GetTranslations() => translations;
+        public string? GetCatalog(string culture) => translations.GetValueOrDefault(culture);
     }
 
     [Fact]
@@ -259,10 +258,10 @@ public class PropertiesDialogViewModelTests
         var source = new PropertiesCollection
         {
             ["Name"] = "item",
-            ["RealDirectoryName"] = "directory",
+            [KnownPropertyKeys.RealDirectoryName] = "directory",
             ["Comment"] = "general comment",
             ["Comments"] = "imported comments",
-            ["FullName"] = @"C:\item",
+            [KnownPropertyKeys.FullName] = @"C:\item",
             ["Size"] = 1024,
             ["Created"] = "2016-06-05T16:49:14",
             ["Attributes"] = "ReadOnly"
@@ -282,7 +281,7 @@ public class PropertiesDialogViewModelTests
             Assert.Equal(@"C:\item", vm.InfoProperties["Full name"]);
             Assert.Equal("1 KB (1,024 bytes)", vm.InfoProperties["Size"]);
             Assert.Equal("item", vm.GetProperties()["Name"]);
-            Assert.Equal("directory", vm.GetProperties()["RealDirectoryName"]);
+            Assert.Equal("directory", vm.GetProperties()[KnownPropertyKeys.RealDirectoryName]);
             Assert.Equal("general comment", vm.GetProperties()["Comment"]);
             Assert.Equal(1024, vm.GetProperties()["Size"]);
         }
@@ -294,7 +293,7 @@ public class PropertiesDialogViewModelTests
 
     [Theory]
     [InlineData("Name", "nAmE")]
-    [InlineData("RealDirectoryName", "realdirectoryname")]
+    [InlineData(KnownPropertyKeys.RealDirectoryName, "real_directory_name")]
     [InlineData("Comment", "comment")]
     public void CustomPropertyDefaults_UseHiddenRawValuesAndPreserveEditSemantics(string storedKey, string configuredKey)
     {

@@ -4,20 +4,27 @@ using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
-using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities.Ui;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.SDK.Services;
+using SkyCD.Plugin.Runtime.Logging;
+using PluginLogger = SkyCD.SDK.Capabilities.Logging.ILogger;
 using SkyCD.SDK.OAuth;
 using SkyCD.SDK.Lifecycle;
+using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Security;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
@@ -26,29 +33,68 @@ public sealed class DiscoveredPluginFactory
     public static IPluginIconResolver HeadlessIconResolver { get; } = new HeadlessResolver();
     public static IHostDialogService HeadlessDialogService { get; } = new HeadlessHostDialogService();
 
+    public static IUserConfigurationService HeadlessUserConfigurationService { get; } = new HeadlessConfigurationService();
+
     private static readonly ConstructorService[] ConstructorServices =
     [
+        new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
         new(typeof(IHostDialogService), (factory, _) => factory.resolveDialogService),
+        new(typeof(IPluginTemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
-        new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id)),
-        new(typeof(IPluginSettingsStorage), (factory, id) => BindPluginService(factory.resolveSettingsStorage, id))
+        new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id.Id)),
+        new(typeof(IPluginDatabaseService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
+        new(typeof(ITranslationProvider), (factory, plugin) =>
+            BindPluginService(factory.ResolveTranslations,
+                TranslationNamespace.FromAssemblyName(plugin.AssemblyName, plugin.Id))),
+        new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
+        new(typeof(ICatalogService), (factory, plugin) =>
+            BindPluginService(factory.resolveCatalogService, plugin.Id)),
+        new(typeof(IUserConfigurationService), (factory, plugin) =>
+            BindPluginService(factory.resolveUserConfigurationService.Invoke, plugin.Id)),
+        new(typeof(IFileFormatService), (factory, _) => factory.resolveFileFormatService)
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
-        GetCapabilityConstructor(capabilityType, parameterType => ConstructorServices.Any(service =>
-            service.Contract.FullName == parameterType.FullName &&
-            service.Contract.Assembly.GetName().Name == parameterType.Assembly.GetName().Name)) is not null;
+        GetCapabilityConstructor(capabilityType, parameter =>
+            IsContract(parameter.ParameterType, typeof(ITranslationRegistry)) ||
+            IsSatisfiableContract(parameter) ||
+            ConstructorServices.Any(service => IsContract(parameter.ParameterType, service.Contract))) is not null;
 
-    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<Type, bool> supportsService) =>
-        capabilityType.GetConstructors() is [var constructor] &&
-        constructor.GetParameters().All(parameter => supportsService(parameter.ParameterType))
-            ? constructor
-            : null;
+    private static bool IsContract(Type type, Type contract) =>
+        type.FullName == contract.FullName &&
+        type.Assembly.GetName().Name == contract.Assembly.GetName().Name;
+
+    /// <summary>
+    /// An optional constructor parameter that names a host service activates even when this host does not
+    /// register that service; the capability receives the parameter default instead. A required parameter
+    /// still drops the capability, so a plugin never half-activates on a host that cannot serve it.
+    /// </summary>
+    private static bool IsSatisfiableContract(ParameterInfo parameter) =>
+        parameter.IsOptional &&
+        ConstructorServices.Any(service => IsContract(parameter.ParameterType, service.Contract));
+
+    private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<ParameterInfo, bool> supportsService)
+    {
+        var constructors = capabilityType.GetConstructors();
+        // Gatherers may also expose constructors that accept parser options or test fixtures.
+        // Discover the unambiguous constructor whose services the host can supply.
+        if (capabilityType.GetInterfaces().Any(contract =>
+                contract.FullName == typeof(IMetadataGatherer).FullName &&
+                contract.Assembly.GetName().Name == typeof(IMetadataGatherer).Assembly.GetName().Name))
+            constructors = constructors.Where(Supported).ToArray();
+
+        return constructors is [var constructor] && Supported(constructor) ? constructor : null;
+
+        bool Supported(ConstructorInfo constructor) =>
+            constructor.GetParameters().All(supportsService);
+    }
+
+    private sealed record PluginIdentity(string Id, string? AssemblyName);
 
     private sealed record ConstructorService(Type Contract,
-        Func<DiscoveredPluginFactory, string, Func<object>?> Bind);
+        Func<DiscoveredPluginFactory, PluginIdentity, Func<object>?> Bind);
 
     private static Func<object>? BindPluginService<TService>(Func<string, TService>? resolve, string pluginId)
         where TService : class
@@ -67,7 +113,16 @@ public sealed class DiscoveredPluginFactory
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IOAuthService>? resolveOAuthService;
-    private readonly Func<string, IPluginSettingsStorage>? resolveSettingsStorage;
+    private readonly Func<string, IPluginDatabaseService>? resolveDataStorage;
+    private readonly PluginTranslationResolver? resolveTranslations;
+    private readonly Func<string, ICatalogService>? resolveCatalogService;
+
+    private readonly ILoggerFactory loggerFactory;
+    private readonly Func<IFileFormatService>? resolveFileFormatService;
+    private readonly UserConfigurationServiceResolver resolveUserConfigurationService;
+
+    private PluginLogger CreatePluginLogger(string pluginId) =>
+        new HostPluginLogger(loggerFactory.CreateLogger($"SkyCD.Plugins.{pluginId}"));
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
@@ -76,12 +131,22 @@ public sealed class DiscoveredPluginFactory
         INetworkAvailability? networkAvailability = null,
         Func<string, IOAuthService>? resolveOAuthService = null,
         Func<IHttpClient>? resolveHttpClient = null,
-        Func<string, IPluginSettingsStorage>? resolveSettingsStorage = null)
+        Func<string, IPluginDatabaseService>? resolveDataStorage = null,
+        PluginTranslationResolver? resolveTranslations = null,
+        ILoggerFactory? loggerFactory = null,
+        PluginCatalogServiceResolver? resolveCatalogService = null,
+        Func<IFileFormatService>? resolveFileFormatService = null,
+        UserConfigurationServiceResolver? resolveUserConfigurationService = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
         this.resolveOAuthService = resolveOAuthService;
-        this.resolveSettingsStorage = resolveSettingsStorage;
+        this.resolveDataStorage = resolveDataStorage;
+        this.resolveTranslations = resolveTranslations;
+        this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
+        this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
+        this.resolveFileFormatService = resolveFileFormatService;
+        this.resolveUserConfigurationService = resolveUserConfigurationService ?? (_ => HeadlessUserConfigurationService);
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
@@ -89,13 +154,17 @@ public sealed class DiscoveredPluginFactory
             this.networkAvailability)));
     }
 
+    private ITranslationProvider ResolveTranslations(string namespaceName) =>
+        resolveTranslations?.Invoke(namespaceName) ?? HeadlessTranslations.Instance;
+
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)
     {
         var metadata = ResolveAssemblyMetadata(assembly)
                        ?? throw new PluginAssemblyIdentityException(assembly.FullName ??
                                                                     assembly.GetName().Name ?? "unknown");
 
-        var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id);
+        var translationCatalogs = new List<EmbeddedTranslationCatalog>();
+        var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id, translationCatalogs);
         if (capabilities.Count == 0)
         {
             throw new PluginAssemblyCapabilitiesMissingException(assembly.FullName ??
@@ -124,7 +193,8 @@ public sealed class DiscoveredPluginFactory
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
             ReplacedPluginIds = ReadReplacedPluginIds(assembly),
-            Capabilities = capabilities
+            Capabilities = capabilities,
+            TranslationCatalogs = translationCatalogs.ToArray()
         };
     }
 
@@ -138,49 +208,14 @@ public sealed class DiscoveredPluginFactory
 
     private static string? ResolvePrimaryExtension(IReadOnlyList<IPluginCapability> capabilities)
     {
-        foreach (var capability in capabilities.OfType<IFileFormatPluginCapability>())
+        foreach (var capability in capabilities)
         {
-            var extension = TryResolveFirstExtension(() => capability.SupportedFormat.Extensions);
-            if (extension is not null)
+            var extension = capability switch
             {
-                return extension;
-            }
-        }
-
-        foreach (var capability in capabilities.OfType<IMediaMetadataCapability>())
-        {
-            var extension = TryResolveFirstExtension(() => capability.Descriptor.Extensions);
-            if (extension is not null)
-            {
-                return extension;
-            }
-        }
-
-        foreach (var capability in capabilities.OfType<IMediaPreviewCapability>())
-        {
-            var extension = TryResolveFirstExtension(() => capability.Descriptor.Extensions);
-            if (extension is not null)
-            {
-                return extension;
-            }
-        }
-
-        foreach (var capability in capabilities.OfType<ILocalMediaPreviewCapability>())
-        {
-            var extension = TryResolveFirstExtension(() => capability.Descriptor.Extensions);
-            if (extension is not null)
-            {
-                return extension;
-            }
-        }
-
-        foreach (var capability in capabilities.OfType<IMediaTargetMetadataCapability>())
-        {
-            var extension = TryResolveFirstExtension(() =>
-            {
-                var primary = capability.Descriptor.PrimaryExtension;
-                return primary is null ? [] : [primary];
-            });
+                IFileReader reader => TryResolveFirstExtension(() => reader.SupportedFormat.Extensions),
+                IFileWriter writer => TryResolveFirstExtension(() => writer.SupportedFormat.Extensions),
+                _ => null
+            };
             if (extension is not null)
             {
                 return extension;
@@ -228,7 +263,8 @@ public sealed class DiscoveredPluginFactory
         return string.IsNullOrWhiteSpace(candidate) ? null : candidate.ToLowerInvariant();
     }
 
-    private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly, string pluginId)
+    private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly, string pluginId,
+        List<EmbeddedTranslationCatalog> translationCatalogs)
     {
         Type[] types;
         try
@@ -242,13 +278,15 @@ public sealed class DiscoveredPluginFactory
         }
 
         var services = new Dictionary<Type, Func<object>>();
+        var identity = new PluginIdentity(pluginId, assembly.GetName().Name);
         foreach (var service in ConstructorServices)
         {
-            if (service.Bind(this, pluginId) is { } resolve)
+            if (service.Bind(this, identity) is { } resolve)
             {
                 services.Add(service.Contract, resolve);
             }
         }
+        var translationProvider = services[typeof(ITranslationProvider)];
         return types
             .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
@@ -256,9 +294,30 @@ public sealed class DiscoveredPluginFactory
             {
                 try
                 {
-                    var constructor = GetCapabilityConstructor(type, services.ContainsKey);
-                    return constructor?.Invoke(constructor.GetParameters()
-                        .Select(parameter => services[parameter.ParameterType]()).ToArray()) as IPluginCapability;
+                    var constructor = GetCapabilityConstructor(type, parameter =>
+                        parameter.ParameterType == typeof(ITranslationRegistry) ||
+                        services.ContainsKey(parameter.ParameterType) ||
+                        IsSatisfiableContract(parameter));
+                    if (constructor is null)
+                    {
+                        return null;
+                    }
+
+                    var registry = new ConstructorTranslationRegistry(
+                        () => (ITranslationProvider)translationProvider());
+                    var capability = constructor.Invoke(constructor.GetParameters().Select(parameter =>
+                        parameter.ParameterType == typeof(ITranslationRegistry)
+                            ? registry
+                            : services.TryGetValue(parameter.ParameterType, out var resolve)
+                                ? resolve()
+                                : parameter.DefaultValue).ToArray()) as IPluginCapability;
+                    if (capability is null || !IsInspectable(capability))
+                    {
+                        return null;
+                    }
+
+                    translationCatalogs.AddRange(registry.Catalogs);
+                    return capability;
                 }
                 catch
                 {
@@ -267,9 +326,37 @@ public sealed class DiscoveredPluginFactory
             })
             .Where(static capability => capability is not null)
             .Select(static capability => capability!)
-            .Where(static capability => IsInspectable(capability))
             .DistinctBy(static capability => capability.GetType())
             .ToList();
+    }
+
+    private sealed class ConstructorTranslationRegistry(Func<ITranslationProvider> resolveTranslations) : ITranslationRegistry
+    {
+        public List<EmbeddedTranslationCatalog> Catalogs { get; } = [];
+
+        public string Get(string key) => resolveTranslations().Get(key);
+
+        public string Format(string key, params object[] arguments) => resolveTranslations().Format(key, arguments);
+
+        public void RegisterCatalog(EmbeddedTranslationCatalog catalog)
+        {
+            ArgumentNullException.ThrowIfNull(catalog);
+            Catalogs.Add(catalog);
+        }
+    }
+
+    private sealed class HeadlessConfigurationService : IUserConfigurationService
+    {
+        public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class HeadlessTranslations : ITranslationProvider
+    {
+        public static ITranslationProvider Instance { get; } = new HeadlessTranslations();
     }
 
     private sealed class PlatformNetworkAvailability : INetworkAvailability

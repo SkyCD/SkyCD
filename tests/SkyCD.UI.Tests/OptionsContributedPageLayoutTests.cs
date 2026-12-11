@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -18,8 +19,10 @@ using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Views;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;
@@ -53,7 +56,8 @@ public sealed class OptionsContributedPageLayoutTests
         contacts.SaveContactCommand.Execute(null);
         var model = new LoanDialogViewModel(service, entry.Id, () => { });
         var localization = LocalizationService.Current;
-        localization.Register(localizationNamespace, new LoansPlugin(TestHostDialogService.Instance));
+        TranslationCatalogRegistration.Register(localization, localizationNamespace,
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry)));
         var view = new LoanEditor { DataContext = model };
         var window = new Window
         {
@@ -124,7 +128,8 @@ public sealed class OptionsContributedPageLayoutTests
         var catalog = new OpenCatalogState { Path = "test-catalog" };
         catalog.Attach(repository);
 
-        var plugin = new LoansPlugin(TestHostDialogService.Instance);
+        var registry = new TestTranslationRegistry(new ScopedTranslationProvider(LoansKeys.Text));
+        var plugin = new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry);
         plugin.InitializeCatalogRepository(catalog);
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);
         var configuration = Assert.Single(capability.Configurations);
@@ -146,7 +151,7 @@ public sealed class OptionsContributedPageLayoutTests
 
         const string localizationNamespace = "plugins.feature.loans";
         const string contactName = "Živilė Example — a deliberately long contact name for the catalog fixture";
-        LocalizationService.Current.Register(localizationNamespace, plugin);
+        TranslationCatalogRegistration.Register(LocalizationService.Current, localizationNamespace, registry.Catalogs);
         var window = new Window { Width = 430, Height = 440, Content = view };
         try
         {
@@ -215,23 +220,42 @@ public sealed class OptionsContributedPageLayoutTests
     [AvaloniaFact]
     public async Task LoansContactsMenu_OpensTheConfigurationPage()
     {
-        var plugin = new LoansPlugin(TestHostDialogService.Instance);
-        string? opened = null;
-        plugin.InitializeOptionsNavigation(pageId =>
+        using var cancellation = new CancellationTokenSource();
+        var service = new ConfigurationNavigation();
+        var factory = new DiscoveredPluginFactory(resolveUserConfigurationService: pluginId =>
         {
-            opened = pageId;
-            return Task.CompletedTask;
+            Assert.Equal("skycd.loans", pluginId);
+            return service;
         });
+        var plugin = factory.BuildFromAssembly(typeof(LoansPlugin).Assembly);
+        var menu = Assert.Single(plugin.Capabilities.OfType<IMenuPluginCapability>());
+        var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(menu);
+        var page = Assert.Single(capability.Configurations);
 
-        await plugin.ExecuteMenuCommandAsync("skycd.loans.contacts", new MenuCommandContext());
+        await menu.ExecuteMenuCommandAsync("skycd.loans.contacts", new MenuCommandContext(), cancellation.Token);
 
-        Assert.Equal("contacts", opened);
+        Assert.Equal("contacts", page.ConfigurationId);
+        Assert.Equal(page.ConfigurationId, service.PageId);
+        Assert.Equal(cancellation.Token, service.CancellationToken);
+    }
+
+    private sealed class ConfigurationNavigation : IUserConfigurationService
+    {
+        public string? PageId { get; private set; }
+        public CancellationToken CancellationToken { get; private set; }
+
+        public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
+        {
+            PageId = pageId;
+            CancellationToken = cancellationToken;
+            return Task.CompletedTask;
+        }
     }
 
     [AvaloniaFact]
     public async Task UnsupportedConfigurationId_ReportsAnInlineError()
     {
-        var plugin = new LoansPlugin(TestHostDialogService.Instance);
+        var plugin = new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance);
 
         using var page = await plugin.CreatePageAsync(new PluginConfigurationRequest
         {

@@ -120,7 +120,6 @@ public sealed class NativeJsonTypedPropertiesTests
         Assert.Equal(true, branch.Properties["Tag"]);
         Assert.Equal("wrapper", file.Properties["StatusName"]);
         Assert.Equal("alias", file.Properties["statusname"]);
-        Assert.Equal("wrapper icon", file.Properties["Icon"]);
         Assert.Equal("custom icon", file.Properties["icon"]);
         Assert.Equal(42L, Assert.IsType<long>(file.Properties["Count"]));
         Assert.Equal("wrapper", file.Status);
@@ -265,7 +264,7 @@ public sealed class NativeJsonTypedPropertiesTests
             Name = "Entry",
             Properties = new PropertiesCollection { ["Dimensions"] = value }
         };
-        var projected = CatalogApiAdapter.Project(entry, new Dictionary<string, CatalogDocument>());
+        var projected = CatalogEntryProjection.Project(entry, new Dictionary<string, CatalogDocument>());
         Assert.Equal(text, projected.Properties["Dimensions"]);
 
         using var dialog = new PropertiesDialogViewModel("entry", "Entry", "icon", string.Empty, entry.Properties);
@@ -286,7 +285,7 @@ public sealed class NativeJsonTypedPropertiesTests
             Properties = new PropertiesCollection { ["Numbers"] = value }
         };
 
-        var projected = CatalogApiAdapter.Project(entry, new Dictionary<string, CatalogDocument>());
+        var projected = CatalogEntryProjection.Project(entry, new Dictionary<string, CatalogDocument>());
 
         Assert.Equal(value.ToString(), projected.Properties["Numbers"]);
     }

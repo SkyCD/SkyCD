@@ -1,10 +1,11 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
+using System.Net.Mime;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Plugin.Filter.AiContent.Contracts;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Operations;
@@ -16,8 +17,8 @@ public partial class MainWindowViewModel
     private ContentFilterExtensionManager? contentFilterExtensionManager;
 
     /// <summary>
-    /// Rebinds the AI content filter capability after plugins are discovered or reloaded.
-    /// An empty prompt or a missing backend keeps the import funnel a no-op.
+    /// Rebinds the content filters after plugins are discovered or reloaded.
+    /// When no filter is enabled, imports proceed without a filtering pass.
     /// </summary>
     public void RefreshContentFilterServices(ContentFilterExtensionManager updatedManager)
     {
@@ -25,16 +26,16 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>
-    /// Extra exclusion pass over freshly added documents: every file is evaluated against the
-    /// configured AI filter prompt and dropped before metadata staging when the verdict excludes it.
+    /// Asks enabled filters about each newly added file and skips excluded files
+    /// before metadata staging.
     /// </summary>
-    private async Task<IReadOnlyList<CatalogDocument>> ApplyAiContentFilterAsync(
+    private async Task<IReadOnlyList<CatalogDocument>> ApplyContentFiltersAsync(
         IReadOnlyList<CatalogDocument> documents,
         IOperationProgress? progress,
         CancellationToken cancellationToken)
     {
         var manager = contentFilterExtensionManager;
-        if (manager is null || !manager.HasConfiguredFilters)
+        if (manager is null || manager.Capabilities.Count == 0)
         {
             return documents;
         }
@@ -49,13 +50,14 @@ public partial class MainWindowViewModel
                 continue;
             }
 
-            var fullPath = GetStringProperty(document, "FullName");
-            var mimeType = GetStringProperty(document, MediaMimeType.PropertyKey);
-            AiContentFilterResult verdict;
+            var fullPath = GetStringProperty(document, KnownPropertyKeys.FullName);
+            var mimeType = MediaMimeType.Normalize(GetStringProperty(document, KnownPropertyKeys.MimeType))
+                ?? MediaTypeNames.Application.Octet;
+            bool exclude;
             try
             {
-                verdict = await manager.ShouldExcludeAsync(
-                    new AiContentFilterQuery(document.Name, fullPath, document.Size, mimeType, string.Empty, string.Empty),
+                exclude = await manager.ShouldExcludeAsync(
+                    document.Name, fullPath, document.Size, mimeType,
                     cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -69,12 +71,12 @@ public partial class MainWindowViewModel
                 continue;
             }
 
-            if (verdict is not null && verdict.IsExcluded)
+            if (exclude)
             {
                 progress?.ReportSkipped(
                     fullPath ?? document.Name,
-                    verdict.Reason ?? "Excluded by the AI content filter.",
-                    "ai-content-filter");
+                    "Excluded by a content filter.",
+                    "content-filter");
                 continue;
             }
 

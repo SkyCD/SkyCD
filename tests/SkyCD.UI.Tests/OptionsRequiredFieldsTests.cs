@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Linq;
 using Avalonia;
 using Avalonia.Automation;
@@ -157,7 +158,7 @@ public sealed class OptionsRequiredFieldsTests
         using var model = new OptionsDialogViewModel(["English"]);
         model.SetRequiredFieldRules(
         [
-            new RequiredFieldRuleDocument { FileType = "video/*", Fields = ["Owner", "FullName"] }
+            new RequiredFieldRuleDocument { FileType = "video/*", Fields = ["Owner", KnownPropertyKeys.FullName] }
         ]);
         model.RestoreSettingCategory("required-fields", 0);
         var row = Assert.Single(model.RequiredFieldRows);
@@ -168,10 +169,10 @@ public sealed class OptionsRequiredFieldsTests
             window.UpdateLayout();
             var dropdown = FindFieldDropdown(window, row);
 
-            // "Owner" was a custom property that no longer exists and "FullName" is scan-owned: both stay
+            // "Owner" was a custom property that no longer exists and KnownPropertyKeys.FullName is scan-owned: both stay
             // visible and selected instead of being dropped when the rule is saved.
-            Assert.Equal(["FullName", "Owner"], row.SelectedFieldNames);
-            Assert.Equal("FullName, Owner", dropdown.FindControl<TextBox>("InlineSearchTextBox")!.Text);
+            Assert.Equal([KnownPropertyKeys.FullName, "Owner"], row.SelectedFieldNames);
+            Assert.Equal("full_name, Owner", dropdown.FindControl<TextBox>("InlineSearchTextBox")!.Text);
 
             model.ValidateRequiredFieldNames(row);
             var indicator = FindFieldNamesIndicator(dropdown);
@@ -183,7 +184,7 @@ public sealed class OptionsRequiredFieldsTests
             Assert.False(model.DialogAccepted);
 
             var list = OpenDropdown(dropdown);
-            list.SelectedItem = row.FieldOptions.Single(static option => option.Label == "FullName");
+            list.SelectedItem = row.FieldOptions.Single(static option => option.Label == KnownPropertyKeys.FullName);
             RaiseKey(list, Key.Enter);
             model.ConfirmCommand.Execute(null);
 
@@ -202,7 +203,7 @@ public sealed class OptionsRequiredFieldsTests
         using var model = new OptionsDialogViewModel(["English"]);
         model.SetRequiredFieldRules(
         [
-            new RequiredFieldRuleDocument { FileType = "video/*", Fields = ["Title", "FullName"] }
+            new RequiredFieldRuleDocument { FileType = "video/*", Fields = ["Title", KnownPropertyKeys.FullName] }
         ]);
         model.RestoreSettingCategory("required-fields", 0);
         var row = Assert.Single(model.RequiredFieldRows);

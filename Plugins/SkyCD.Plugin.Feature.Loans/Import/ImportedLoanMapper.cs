@@ -1,23 +1,31 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using SkyCD.Documents;
+using System.Text.Json;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Plugin.Feature.Loans.Models;
 
 namespace SkyCD.Plugin.Feature.Loans.Import;
 
 public sealed class ImportedLoanMapper(CatalogLoanService service)
 {
-    public IReadOnlyList<string> Import(IReadOnlyList<CatalogDocument> entries)
+    public IReadOnlyList<string> Import(IReadOnlyList<CatalogRecord> entries)
     {
         var warnings = new List<string>();
         foreach (var entry in entries)
         {
             var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            string? Read(string key) => entry.Properties.TryGetValue(key, out var raw) &&
-                !string.IsNullOrWhiteSpace(raw?.ToString()) ? raw.ToString()!.Trim() : null;
+            var properties = new Dictionary<string, object?>(StringComparer.CurrentCultureIgnoreCase);
+            foreach (var (name, value) in entry.Properties)
+            {
+                properties[name] = value;
+            }
+
+            string? Read(string key) => ReadText(properties.GetValueOrDefault(key));
             string? Date(string key)
             {
                 var raw = Read(key);
@@ -45,7 +53,7 @@ public sealed class ImportedLoanMapper(CatalogLoanService service)
 
             var dueDate = Date("DueDate");
             var sourceId = Read("LoanUid");
-            if (entry.Properties.ContainsKey("TellicoUnmappedLoans"))
+            if (properties.ContainsKey("TellicoUnmappedLoans"))
             {
                 keys.Add("TellicoUnmappedLoans");
             }
@@ -60,7 +68,7 @@ public sealed class ImportedLoanMapper(CatalogLoanService service)
             var existing = service.GetHistory(entry.Id).ToDictionary(loan => loan.Id, StringComparer.Ordinal);
             void Save(string name, string? loaned, string? due, string? returned, string? uid, string? rawHistoryId = null)
             {
-                var key = System.Text.Json.JsonSerializer.Serialize(new[] { OperatingSystem.IsWindows() ? service.CatalogPath.ToUpperInvariant() : service.CatalogPath, entry.Id, uid, rawHistoryId, name, loaned, due, returned });
+                var key = JsonSerializer.Serialize(new[] { OperatingSystem.IsWindows() ? service.CatalogPath.ToUpperInvariant() : service.CatalogPath, entry.Id, uid, rawHistoryId, name, loaned, due, returned });
                 var id = "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
                 if (existing.ContainsKey(id))
                 {
@@ -125,7 +133,7 @@ public sealed class ImportedLoanMapper(CatalogLoanService service)
                         continue;
                     }
 
-                    Save(name, lent, null, returned, null, i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    Save(name, lent, null, returned, null, i.ToString(CultureInfo.InvariantCulture));
                 }
 
                 if (count % 3 != 0)
@@ -141,5 +149,22 @@ public sealed class ImportedLoanMapper(CatalogLoanService service)
         }
 
         return warnings;
+    }
+
+    private static string? ReadText(object? value)
+    {
+        if (value is IDictionary or IList)
+        {
+            try
+            {
+                return JsonSerializer.Serialize(value);
+            }
+            catch (Exception exception) when (exception is JsonException or NotSupportedException or ArgumentException)
+            {
+                // Older import formats can supply collection types without a JSON representation.
+            }
+        }
+
+        return value?.ToString() is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
     }
 }

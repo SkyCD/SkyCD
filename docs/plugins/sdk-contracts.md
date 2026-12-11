@@ -14,9 +14,8 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogApi`, `IHostCommandApi`, `IHostDialogService`, `IPluginStorageApi` / `IPluginStorageConsumer`,
-  `IPluginSettingsStorage`, `IOAuthService`);
-  plugin translations use `ILocalizationPluginCapability`, while the host localizer lives in `SkyCD.UI.Localization`;
+  (`ICatalogService`, `IHostCommandApi`, `IHostDialogService`, `IPluginDatabaseService`, `IOAuthService`);
+  plugin translations use constructor-injected `ITranslationRegistry`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
 The package deliberately contains **no third-party helper types**. SkiaSharp, XmpCore, Avalonia and
@@ -25,25 +24,34 @@ host-internal packages must not appear in its dependency list, and no helper fro
 public API. Preview rendering, media-metadata/XMP parsing and temp-workspace handling are reached through
 host service contracts implemented by the host, not by copied helper source.
 
+## Capability logging
+
+Request `SkyCD.SDK.Capabilities.Logging.ILogger` in the capability's public constructor.
+The desktop and CLI hosts supply a logger under `SkyCD.Plugins.<plugin ID>`, using the
+host's logging filters. Constructor diagnostics can be emitted during discovery, including
+for plugins that are disabled. Keep construction limited to initialization.
+
+To migrate callback-based plugins, remove the callback interface and method, request
+the SDK logger in the constructor, and rebuild the plugin before installing it on
+the upgraded host. See the [SDK migration guide](https://github.com/SkyCD/SkyCD.SDK#plugin-diagnostics).
+
 ## Contract boundaries
 
 - `SkyCD.SDK`: core-to-plugin contracts — the services the host guarantees and the core pipelines
   plugins join.
-- A contracts package published by the providing plugin's repository: plugin-to-plugin seams. The
-  providing plugin owns the contract, versions it beside its own package, and publishes it to the
-  org feed; provider and consumer both reference it, and the host binds a single shared copy (see
-  below). The first seam of this kind is `SkyCD.Plugin.Feature.Translation.Contracts`, published from
-  [SkyCD/SkyCD.Plugin.Feature.Translation](https://github.com/SkyCD/SkyCD.Plugin.Feature.Translation)
-  alongside the Translation provider.
+- A public contract published by the providing plugin's repository covers plugin-to-plugin seams.
+  The provider owns and versions the contract. The host gives the provider and consumer a shared
+  assembly identity for provisioning.
 - `src/`: application internals only. Nothing under `src/` is a plugin reference.
 
-A second plugin-to-plugin seam must follow the Translation shape — a dependency-free contracts package
-in the providing plugin's repository — instead of inventing its own location: not the SDK, which would
-couple every plugin to an optional feature, and not `src/`, which ships host internals.
+GenDesc references `SkyCD.Plugin.Feature.Translation.Contracts` and uses the SDK's
+`IRequiredPluginConsumer` hook. Install
+[`SkyCD.Plugin.Feature.Translation`](https://github.com/SkyCD/SkyCD.Plugin.Feature.Translation)
+through the installer or marketplace. GenDesc activates when the installed provider is enabled.
 
 ## Plugin-to-plugin capability provisioning
 
-A plugin that builds on another plugin adds a NuGet reference to that plugin's contracts package and
+A plugin that builds on another plugin adds a NuGet reference to the package that exposes the provider's contract and
 implements `IRequiredPluginConsumer` (`SkyCD.SDK.Capabilities.Provisioning`) on the capability that needs
 it. The consumer names the provider plugin through `ProviderId`; the provider's package contributes that id
 and exposes the service contract the consumer asks for.
@@ -51,7 +59,7 @@ and exposes the service contract the consumer asks for.
 - The host hands each enabled consumer an `IPluginServiceContainer` backed by the provider plugin's own DI
   container; the consumer calls `GetService<TService>()` for the contract it depends on. The host never
   scans, ranks or falls back to another plugin, so the package graph alone decides the provider.
-  Translation is the first consumer through `ITranslationConsumer`.
+  GenDesc uses this hook through `ITranslationConsumer`.
 - The provider id counts as a plugin requirement, like `[assembly: RequiredPlugin("provider.id")]`: the
   consumer is not activated while that plugin is missing, disabled or itself gated, and a provider enabled
   later is picked up on the next discovery pass.
@@ -68,8 +76,22 @@ and exposes the service contract the consumer asks for.
   - `OnActivateAsync`
   - `DisposeAsync`
 
+## Protected catalog properties
+
+A capability that generates sensitive catalog values can implement
+`IHasSecretProperties` and return their stable, plugin-specific names in
+`SecretPropertiesNames`. The host protects these values before catalog storage
+and serialization. Keep credentials and session data in the declared property
+values so the host can protect them together.
+
+A format with a custom payload can request `IEncryptedPropertyService` in its
+constructor. During a write, call `Prepare` with the stored property name and
+value. During a read, use `Parse` with that same name. When
+`IsPropertyEncrypted` returns true for the result of `Parse`, keep the returned
+envelope so the catalog can be unlocked later.
+
 ## Capability Interfaces
-- `IFileFormatPluginCapability`
+- `IFileReader`, `IFileWriter`, and `IFileExporter`
   - Declares supported formats (`FileFormatDescriptor`)
   - Read/write operations with typed request/response payloads
 - `IMenuPluginCapability`
@@ -104,13 +126,17 @@ and exposes the service contract the consumer asks for.
   - Receives a plugin-scoped `IOAuthService` through `InitializeOAuth` before host service registration.
   - Provides browser login, secure local sessions, multiple account slots and automatic token refresh.
   - See [OAuth foundation](oauth.md) for provider configuration, storage support and lifecycle details.
-- `IOnlineMetadataSourceCapability` (`Capabilities.Media`)
-  - Declares a stable `SourceId`, display name and owned hosts; `FetchAsync` returns named
-    facts or a failure result for one lookup and never throws for ordinary site failures.
-  - Sources are aggregated host-side and handed to generators through
-    `IOnlineMetadataConsumer.InitializeOnlineMetadata` and `IOnlineMetadataService`, so a
-    generator owns templates and rendering, never site parsing or fetching.
-  - See [online metadata sources](online-metadata.md) for the shipped source plugins.
+- `IMetadataGatherer` (`Capabilities.Media`)
+  - `Scopes` declares participation in file scans, media-root scans, explicit lookup, or
+    more than one of those operations. File and root gatherers supply the matching descriptor.
+  - `GatherAsync` receives a read-only `MetadataTarget` and an editable properties dictionary.
+    The target contains one value classified as text, a filesystem path, or a URL. Additional
+    input, such as a known ID, language or content type, is carried in the properties.
+  - A gatherer can return named facts, typed file extraction, or a typed media-root capture.
+  - File, path, media-root and lookup gatherers submit work to the same host queue, including
+    installed plugins that use legacy callbacks. Pending work runs in descending plugin priority,
+    with arrival order breaking ties. Successful edits pass to later gatherers for that entry.
+  - See [online metadata sources](online-metadata.md) for the shipped lookup plugins.
 - `IMediaTargetMetadataCapability` (`Capabilities.Media`)
   - Collects metadata addressed by a catalog media root instead of by file bytes. `MediaTarget` carries
     the medium `Kind` (volume, optical disc, folder, file, network folder, network resource or
@@ -159,25 +185,15 @@ provider is lost. The saved enabled state of the replaced plugin is carried over
 that have no explicit choice, and the replaced plugin is hidden from Options while a replacement
 stays installed. Removing the replacement makes the old plugin visible and available again.
 
-## Plugin storage scopes (SDK 3.0, #2442)
+## Plugin document storage
 
-The host gives plugins durable, database-neutral document storage through two sibling contracts. Both share
-`IPluginCollection` and `PluginDocumentRecord` and namespace every collection by the plugin id, so a plugin
-reuses its own data across releases and never collides with another plugin.
+Inject `IPluginDatabaseService` for application-wide records such as trusted remote host keys or ACP agent settings.
+The desktop and CLI hosts namespace collections by plugin ID. The collections survive restarts and are available
+without an open catalog. Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates
+an independent collection that is deleted when its handle is disposed.
 
-- **Catalog scope** — `IPluginStorageApi` received through `IPluginStorageConsumer.InitializeStorage`.
-  Collections live in the currently open catalog database. The API throws when no catalog is open, and the data
-  travels with the catalog file, so it belongs with backup/export semantics and is removed when the catalog is.
-  Use it for records that describe entries of a specific catalog (loans, per-catalog notes).
-- **Application scope** — accept `IPluginSettingsStorage` in a public capability constructor.
-  The desktop and CLI hosts supply it during discovery, using the plugin ID from assembly metadata
-  and the host's persistent application database. The capability can open collections during construction.
-  They survive restarts and are available with or without an open catalog. Use them for installation-wide
-  data such as trusted remote host keys or ACP agent settings.
-
-When migrating from `IPluginAppStorageConsumer.InitializeAppStorage`, keep the plugin ID, collection names
-and document format. The same collections are opened in place. FTP and AI Description still import their
-older JSON settings when needed. A capability can also use the catalog consumer hook for catalog-specific data.
+Use `ICatalogService` and live-source folder registration for records that belong to a catalog. Live writes use
+the token issued by the host for the source folder.
 
 ## Embedded Options configuration (SDK 2.0 migration, #828)
 
@@ -230,19 +246,18 @@ A plugin that owns a plugin-to-plugin contracts package keeps it beside the plug
 `<PluginId>.Contracts`. Its test project references the sibling source project to check the contract
 before the first package is published.
 
-## Navigation into contributed pages (SDK 3.0, #1105, #1340)
+## Navigation into contributed pages (SDK 3.0, #2772)
 
-`IOptionsNavigationConsumer` lets a plugin ask the host to open one of its configuration pages, for
-example from a menu command. The host passes a callback that takes a
-`PluginConfigurationDescriptor.ConfigurationId`, opens Options with that page selected, and completes when
-Options closes.
+Request `IUserConfigurationService` from `SkyCD.SDK.Services` in the plugin capability constructor.
+Call `OpenPageAsync` with a `PluginConfigurationDescriptor.ConfigurationId` from that plugin's
+`IPluginConfigurationCapability.Configurations`. The desktop host selects that page in Options and
+the task completes when Options closes. If the page or desktop UI is unavailable, the task completes
+without opening a dialog.
 
-- The page must be listed in the plugin's `IPluginConfigurationCapability.Configurations`; an unknown
-  configuration ID is reported inline on the plugin page instead of opening a window.
 - Other feature code reads host state through SDK contracts (for example `ILocationApi.IsCatalogOpen`) and
   renders its own empty/unavailable states; the host stays feature-agnostic.
 
-See `Plugins/SkyCD.Plugin.Feature.Locations/LocationsPlugin.cs` and
+See [the Locations plugin](https://github.com/SkyCD/SkyCD.Plugin.Feature.Locations/blob/main/src/SkyCD.Plugin.Feature.Locations/LocationsPlugin.cs) and
 `Plugins/SkyCD.Plugin.Feature.Loans/LoansPlugin.cs` for reference implementations.
 
 ## Catalog data-loss preflight (SDK 3.0)
@@ -251,7 +266,7 @@ Before writing a catalog, the host asks the routed writer what the target format
 shows a confirmation dialog when anything would be lost. Declining never creates, truncates or replaces
 the file.
 
-- `IDataLossAwareFileFormatCapability` (optional, extends `IFileFormatPluginCapability`)
+- `IDataLossAwareFileFormatCapability` (optional, extends `IFileWriter`)
   - `PreservesCatalogScope` declares whether the format stores catalog-scope data (virtual collections,
     custom statuses, loans, borrowers, scan and AI exclusions). When `false`, the host appends its
     catalog-scope loss items to the plugin's list.
@@ -272,8 +287,8 @@ the file.
   `ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` and returning `CatalogAuxiliaryDataGroup` values.
 - The host dialog localizes categories and fields, groups items with counts and examples, and defaults to
   "No, Do Not Save" (Esc closes without writing).
-- `FileFormatWriteRequest.CatalogScopeItems` carries the same scope snapshot to writers. Formats that
-  preserve scope (currently the native JSON catalog) serialize it; see [json-catalog.md](json-catalog.md).
+- `CatalogFileWriteRequest.Sections` carries the catalog-wide data to writers. Formats that preserve
+  sections serialize this data alongside records; see [json-catalog.md](json-catalog.md).
 
 ## Plugin icon (SDK 3.0)
 
@@ -306,7 +321,7 @@ verifies the ICO and its sizes.
 ## Runtime Discovery
 - Runtime scans assemblies for concrete capability classes with exactly one public constructor.
   It can be parameterless or accept services by their SDK contract types. Supported services include
-  `IHostDialogService`, `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, `IOAuthService`, and `IPluginSettingsStorage`.
+  `IHostDialogService`, `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, `IOAuthService`, and `IPluginDatabaseService`.
   Keep helper constructors non-public. In headless hosts, the dialog service declines to open windows
   and returns Cancel for confirmation requests.
 - For custom modal content, use the close callback passed to the `createContent` argument of `ShowAsync`.
@@ -336,6 +351,6 @@ suite uses fixture capabilities to test the host surfaces exposed by the SDK. Th
 [shared release workflow](shared-release-workflow.md) runs the plugin's own tests and checks
 installation of the selected package in SkyCD.
 
-- [JSON catalog export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Json.Export) compiles against the `SkyCD.SDK` package and demonstrates `IFileFormatPluginCapability`.
+- [JSON catalog export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Json.Export) compiles against the `SkyCD.SDK` package and demonstrates `IFileExporter`.
 - [Sample Modal](https://github.com/SkyCD/SkyCD.Plugin.Sample.Modal) demonstrates modal registration and typed request/response payload contracts (`IModalPluginCapability`).
 - [Sample Configuration](https://github.com/SkyCD/SkyCD.Plugin.Sample.Config) demonstrates embedded Options drafts (see above).

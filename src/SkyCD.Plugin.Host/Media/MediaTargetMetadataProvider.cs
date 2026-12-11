@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.Plugin.Host.Indexing;
 
 namespace SkyCD.Plugin.Host.Media;
 
@@ -10,7 +11,15 @@ public sealed record MediaTargetProviderCapture(
     string PluginId,
     string PluginVersion,
     string Capability,
-    MediaTargetCapture Capture);
+    MediaRootOutput Capture)
+{
+    public IReadOnlyList<IndexedWorkItem> IndexedItems { get; init; } = [];
+
+    public IReadOnlyDictionary<string, object> Properties { get; init; } = new Dictionary<string, object>();
+}
+
+/// <summary>The gatherer's cache identity for a media root.</summary>
+public sealed record MediaRootOutput(string SchemaId, int SchemaVersion = 1);
 
 /// <summary>
 /// Host seam used by the scanning and media collection flows. Implemented over the enabled plugin

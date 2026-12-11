@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -109,9 +110,9 @@ public sealed class MediaScanningIntegrationTests : IDisposable
         var allDocs = catalogRepository.GetAll();
         var mediaDoc = Assert.Single(allDocs, doc => doc.Name == "GameDisc_v1" && doc.Type == CatalogDocumentType.Media);
         Assert.Null(mediaDoc.ParentId);
-        Assert.Equal("GameDisc_v1", mediaDoc.Properties["VolumeLabel"]?.ToString());
-        Assert.Equal("700000000", mediaDoc.Properties["TotalSize"]?.ToString());
-        Assert.Equal("CDFS", mediaDoc.Properties["DriveFormat"]?.ToString());
+        Assert.Equal("GameDisc_v1", mediaDoc.Properties[KnownPropertyKeys.VolumeLabel]?.ToString());
+        Assert.Equal("700000000", mediaDoc.Properties[KnownPropertyKeys.TotalSize]?.ToString());
+        Assert.Equal("CDFS", mediaDoc.Properties[KnownPropertyKeys.DriveFormat]?.ToString());
 
         Assert.Contains(allDocs, doc => doc.Name == "AUTORUN.INF" && doc.Type == CatalogDocumentType.File);
         Assert.Contains(allDocs, doc => doc.Name == "Manual" && doc.Type == CatalogDocumentType.Folder);

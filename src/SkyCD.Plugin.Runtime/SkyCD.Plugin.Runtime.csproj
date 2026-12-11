@@ -4,6 +4,7 @@
         <ProjectReference Include="..\SkyCD.Documents\SkyCD.Documents.csproj"/>
         <ProjectReference Include="..\SkyCD.Logging\SkyCD.Logging.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
+        <PackageReference Include="Zio" Version="0.25.0" />
         <ProjectReference Include="..\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj"/>
         <PackageReference Include="SkyCD.Plugin.Feature.Translation.Contracts" Version="[0.2.0]" />
     </ItemGroup>
@@ -16,6 +17,8 @@
         <PackageReference Include="System.Reflection.MetadataLoadContext" Version="10.0.15" />
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0"/>
         <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
+        <!-- Override the transitive version affected by CVE-2026-128145. -->
+        <PackageReference Include="System.Text.Json" Version="11.0.1" />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
         <PackageReference Include="Microsoft.Extensions.Logging.EventLog" Version="11.0.0" />
     </ItemGroup>

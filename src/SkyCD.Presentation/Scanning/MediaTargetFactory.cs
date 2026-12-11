@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -18,9 +19,6 @@ namespace SkyCD.Presentation.Scanning;
 /// </summary>
 public static class MediaTargetFactory
 {
-    private const string DriveTypeKey = "DriveType";
-    private const string RootDirectoryKey = "RootDirectory";
-    private const string FullNameKey = "FullName";
     private const string UrlKey = "URL";
 
     /// <summary>Describes the medium of an existing catalog root.</summary>
@@ -86,12 +84,12 @@ public static class MediaTargetFactory
             var seenKeys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var capture in captures)
             {
-                foreach (var value in capture.Capture.Values)
+                foreach (var (key, value) in capture.Properties)
                 {
                     var text = FormatValue(value);
-                    if (text is not null && seenKeys.Add(value.Key))
+                    if (text is not null && seenKeys.Add(key))
                     {
-                        properties[value.Key] = text;
+                        properties[key] = text;
                     }
                 }
             }
@@ -116,13 +114,13 @@ public static class MediaTargetFactory
 
     private static MediaTargetKind DriveOrFolderKind(CatalogDocument root)
     {
-        if (string.Equals(Text(root.Properties, DriveTypeKey), nameof(DriveType.CDRom),
+        if (string.Equals(Text(root.Properties, KnownPropertyKeys.DriveType), nameof(DriveType.CDRom),
                 StringComparison.OrdinalIgnoreCase))
         {
             return MediaTargetKind.OpticalDisc;
         }
 
-        if (root.Properties.ContainsKey(DriveTypeKey) || root.Properties.ContainsKey(RootDirectoryKey))
+        if (root.Properties.ContainsKey(KnownPropertyKeys.DriveType) || root.Properties.ContainsKey(KnownPropertyKeys.RootDirectory))
         {
             return MediaTargetKind.Volume;
         }
@@ -138,8 +136,8 @@ public static class MediaTargetFactory
     }
 
     private static string? LocationOf(CatalogDocument root) =>
-        Text(root.Properties, RootDirectoryKey)
-        ?? Text(root.Properties, FullNameKey)
+        Text(root.Properties, KnownPropertyKeys.RootDirectory)
+        ?? Text(root.Properties, KnownPropertyKeys.FullName)
         ?? Text(root.Properties, UrlKey);
 
     private static bool IsRemote(string location) =>
@@ -150,13 +148,13 @@ public static class MediaTargetFactory
     private static string? Text(PropertiesCollection properties, string key) =>
         properties.TryGetValue(key, out var value) && value is not null ? value.ToString() : null;
 
-    private static string? FormatValue(MediaMetadataValue value) => value.Type switch
+    private static string? FormatValue(object value) => value switch
     {
-        MediaMetadataType.Text => value.Text,
-        MediaMetadataType.Integer => value.Integer?.ToString(CultureInfo.InvariantCulture),
-        MediaMetadataType.Number => value.Number?.ToString(CultureInfo.InvariantCulture),
-        MediaMetadataType.Boolean => value.Boolean?.ToString(),
-        MediaMetadataType.Timestamp => value.Timestamp?.ToString("O", CultureInfo.InvariantCulture),
+        string text => text,
+        long integer => integer.ToString(CultureInfo.InvariantCulture),
+        double number => number.ToString(CultureInfo.InvariantCulture),
+        bool boolean => boolean.ToString(),
+        DateTimeOffset timestamp => timestamp.ToString("O", CultureInfo.InvariantCulture),
         _ => null
     };
 }

@@ -9,8 +9,6 @@ using SkyCD.Cli.Enum;
 using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
-using SkyCD.Plugin.InternetSource.Ftp;
-using SkyCD.Plugin.InternetSource.WebDav;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App;
@@ -23,12 +21,6 @@ sealed class Program
         if (args.Length == 3 && args[0] == ElevatedCatalogSave.Command)
         {
             Environment.ExitCode = ElevatedCatalogSave.Commit(args[1], args[2]);
-            return;
-        }
-
-        if (OperatingSystem.IsWindows() && args.Length == 2 && args[0] == ElevatedSplitPublication.Command)
-        {
-            Environment.ExitCode = ElevatedSplitPublication.Publish(args[1]);
             return;
         }
 
@@ -54,12 +46,7 @@ sealed class Program
             var cliResult = CliEntryPoint.TryRun(
                 args,
                 capturedWriter ?? stdout,
-                capturedWriter ?? stderr,
-                bundledAssemblies:
-                [
-                    typeof(FtpInternetSource).Assembly,
-                    typeof(WebDavInternetSource).Assembly
-                ]);
+                capturedWriter ?? stderr);
             if (cliResult.Handled)
             {
                 if (output is not null)

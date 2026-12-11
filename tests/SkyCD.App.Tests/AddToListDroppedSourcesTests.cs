@@ -91,31 +91,4 @@ public class AddToListDroppedSourcesTests
         Assert.Equal("AUDIO", vm.MediaName);
     }
 
-    [Theory]
-    [InlineData("https://example.com/media", "webdavs", "/media")]
-    [InlineData("http://example.com/media", "webdav", "/media")]
-    public void HttpUrlSource_PrefillsInternetModeThroughWebDav(string url, string expectedProtocol, string expectedPath)
-    {
-        using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]));
-
-        vm.ApplyDroppedSources([new DroppedSource(AddToListSourceMode.Internet, url, null)]);
-
-        Assert.Equal(AddToListSourceMode.Internet, vm.SourceMode);
-        Assert.Equal(expectedProtocol, vm.InternetProtocol);
-        Assert.Equal("example.com", vm.InternetHost);
-        Assert.Equal(expectedPath, vm.InternetPath);
-    }
-
-    [Fact]
-    public void RemoteCatalogUrlSource_PrefillsInternetModeDirectly()
-    {
-        using var vm = new AddToListDialogViewModel(new FakeDriveProvider([]));
-
-        vm.ApplyDroppedSources([new DroppedSource(AddToListSourceMode.Internet, "ftp://example.com/media", null)]);
-
-        Assert.Equal(AddToListSourceMode.Internet, vm.SourceMode);
-        Assert.Equal("ftp", vm.InternetProtocol);
-        Assert.Equal("example.com", vm.InternetHost);
-        Assert.Equal("/media", vm.InternetPath);
-    }
 }

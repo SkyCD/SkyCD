@@ -5,13 +5,12 @@ using System.IO;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Couchbase.Lite;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
 using SkyCD.Couchbase;
-using SkyCD.Plugin.Feature.Split.Models;
-using SkyCD.Plugin.Feature.Split.Parsing;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -32,6 +31,7 @@ using SkyCD.SDK.Capabilities.Menu;
 using Xunit;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.TestSupport;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -55,7 +55,7 @@ public sealed class CatalogImportTests
 
     [Theory]
     [InlineData("legacy-ascd", ".ascd")]
-    public async Task StructuredSplitReopensWhitespaceOnlyFolderAndFileIntoFreshCatalog(
+    public async Task StructuredWriterReopensWhitespaceOnlyFolderAndFileIntoFreshCatalog(
         string formatId, string extension)
     {
         using var workspace = new TestWorkspace();
@@ -68,26 +68,21 @@ public sealed class CatalogImportTests
         source.Save(folder.Id, folder);
         source.Save(file.Id, file);
 
-        var formats = new FileFormatManager([new JsonCatalogPlugin(), new LegacyAscdPlugin()]);
+        var formats = new FileFormatManager([new JsonCatalogPlugin(), LegacyAscdReaderFixture.CreateReader()]);
         var state = new OpenCatalogState();
         state.Attach(source);
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var entries = await new CatalogApiAdapter(state).GetEntriesAsync();
-        var result = await new SplitPlanner(host).SplitAsync(entries, new SplitRequest
-        {
-            SourceName = "source",
-            FormatId = formatId,
-            FileNamePattern = "part {n}" + extension,
-            OutputFolder = workspace.Root,
-            MaxEntriesPerPart = 2
-        }, _ => throw new InvalidOperationException("The selected format can preserve both entries in one part."));
+        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+        var path = workspace.GetPath("catalog-part" + extension);
+        var writer = host.FileFormats.GetWriter(formatId);
+        Assert.Empty(await writer.AssessDataLossAsync(Path.GetFileName(path), entries.ToAsyncEnumerable()));
+        await writer.WriteAsync(path, entries.ToAsyncEnumerable());
 
-        var part = Assert.Single(result.Parts);
-        Assert.Equal(2, part.EntryCount);
-        var opened = await new CatalogLoadService(formats).LoadAsync(part.Path,
+        var opened = await new CatalogLoadService(formats).LoadAsync(path,
             (payload, _) => Extract(payload!), new Progress<int>(_ => { }));
 
         Assert.Equal(2, opened.Count);
@@ -97,6 +92,42 @@ public sealed class CatalogImportTests
         Assert.Equal("\t", restoredFile.Name);
         Assert.Equal(restoredFolder.Id, restoredFile.ParentId);
         Persist(opened);
+    }
+
+    [Fact]
+    public void CancelledFileImportRollsBackAfterWritingAndKeepsTheOriginalSnapshot()
+    {
+        using var workspace = new SkyCD.TestSupport.TestWorkspace();
+        using var manager = new DatabaseManager();
+        using var database = manager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(manager);
+        var catalog = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        catalog.Save("original", new CatalogDocument { Id = "original", Name = "Original" });
+        Assert.Equal("original", Assert.Single(catalog.GetAll()).Id);
+        using var cancellation = new CancellationTokenSource();
+        using var input = JsonDocument.Parse("""
+            { "nodes": [{ "id": "replacement", "name": "Replacement", "type": "File" }] }
+            """);
+        var committed = false;
+
+        Assert.ThrowsAny<OperationCanceledException>(() => CatalogImport.ReplaceContents(
+            repositories, input.RootElement, "skycd-json", () => { },
+            new InlineProgress(value =>
+            {
+                if (value == 90)
+                {
+                    cancellation.Cancel();
+                }
+            }), cancellation.Token, afterCommit: () => committed = true));
+
+        Assert.False(committed);
+        Assert.Equal("original", Assert.Single(catalog.GetAll()).Id);
+        Assert.Null(catalog.Get("replacement"));
+    }
+
+    private sealed class InlineProgress(Action<int> report) : IProgress<int>
+    {
+        public void Report(int value) => report(value);
     }
 
     [Fact]
@@ -113,15 +144,25 @@ public sealed class CatalogImportTests
         Assert.Equal("named", Assert.Single(documents).Id);
     }
 
+    internal static Task WriteExportedJsonAsync(string path, IReadOnlyList<CatalogDocument> documents) =>
+        new CatalogSaveService(new FileFormatManager([new JsonCatalogPlugin()]))
+            .ExportAsync(path, "skycd-json", documents, []);
+
+    private static async Task<IReadOnlyList<CatalogDocument>> ReadLegacyAsync(string path)
+    {
+        const string formatId = "legacy-scd";
+        var manager = new FileFormatManager([new LegacyScdPlugin()]);
+        var payload = await CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
+        return CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId, () => { });
+    }
+
     [Theory]
     [InlineData("binary-sample.scd")]
     [InlineData("text-sample.scd")]
     public async Task Import_PersistsLegacyTrees(string file)
     {
-        await using var source = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures", file));
-        var result = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest { FormatId = "legacy-scd", Source = source });
-        Assert.True(result.Success, result.Error);
-        var documents = Extract(result.Payload!);
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", file);
+        var documents = await ReadLegacyAsync(path);
         Assert.Equal(5, documents.Count);
         Assert.Equal(CatalogDocumentType.Media, documents.Single(entry => entry.Name == "[Disk]").Type);
         Assert.Equal(CatalogDocumentType.Folder, documents.Single(entry => entry.Name == "Empty").Type);
@@ -142,15 +183,8 @@ public sealed class CatalogImportTests
                                https://example.com/archive/summary.pdf
                                https://EXAMPLE.COM/archive/summary.pdf
                                """;
-        await using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(catalog));
-        var result = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "legacy-scd",
-            Source = source
-        });
-        Assert.True(result.Success, result.Error);
-
-        var documents = Extract(result.Payload!);
+        using var workspace = new TestWorkspace();
+        var documents = await ReadLegacyAsync(workspace.CreateFile("legacy.scd", catalog));
         var host = Assert.Single(documents, entry => entry.Type == CatalogDocumentType.NetworkFolder);
         Assert.Equal("example.com", host.Name);
         var resources = documents.Where(entry => entry.Type == CatalogDocumentType.NetworkResource).ToArray();
@@ -164,27 +198,16 @@ public sealed class CatalogImportTests
     [Fact]
     public async Task Import_JsonConversionPreservesLegacyPathEntries()
     {
-        var json = new JsonCatalogPlugin();
-        await using var source = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures", "text-sample.scd"));
-        var legacy = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "legacy-scd",
-            Source = source
-        });
-        Assert.True(legacy.Success, legacy.Error);
-        await using var converted = new MemoryStream();
-        var write = await json.WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-json",
-            Target = converted,
-            Payload = legacy.Payload!
-        });
-        Assert.True(write.Success, write.Error);
-        converted.Position = 0;
+        using var workspace = new TestWorkspace();
+        var source = Path.Combine(AppContext.BaseDirectory, "Fixtures", "text-sample.scd");
+        var target = workspace.GetPath("converted.json");
+        var legacy = await ReadLegacyAsync(source);
+        await WriteExportedJsonAsync(target, legacy);
+        await using var converted = File.OpenRead(target);
         var payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(converted);
 
         Assert.Equal(
-            Extract(legacy.Payload!).Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)),
+            legacy.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)),
             Extract(payload).Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
     }
 

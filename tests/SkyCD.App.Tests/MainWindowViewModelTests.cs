@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -1287,7 +1288,7 @@ public class MainWindowViewModelTests
         using var vm = CreateViewModel();
         var state = new OpenCatalogState();
         vm.AttachOpenCatalogState(state);
-        var api = new CatalogApiAdapter(state);
+        var api = new CatalogServiceHost(state, () => vm, (_, _) => { }).ForPlugin("skycd.read-test");
 
         vm.CompleteSaveCatalogAs("catalog.scd");
 
@@ -1419,10 +1420,10 @@ public class MainWindowViewModelTests
             Properties = new SkyCD.Documents.Collections.PropertiesCollection
             {
                 ["nAmE"] = "Stored name",
-                ["RealDirectoryName"] = "Stored directory",
+                [KnownPropertyKeys.RealDirectoryName] = "Stored directory",
                 ["cOmMeNt"] = "Imported comment",
                 ["Comments"] = "Other comment",
-                ["FullName"] = "/item"
+                [KnownPropertyKeys.FullName] = "/item"
             }
         };
         var root = new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder };
@@ -1443,7 +1444,7 @@ public class MainWindowViewModelTests
         Assert.Equal("Imported comment", request.Dialog.Comments);
         Assert.Equal(["Comments", "Full name", "Size"], request.Dialog.InfoProperties.Keys);
         Assert.Equal("Stored name", request.Dialog.GetProperties()["Name"]);
-        Assert.Equal("Stored directory", request.Dialog.GetProperties()["RealDirectoryName"]);
+        Assert.Equal("Stored directory", request.Dialog.GetProperties()[KnownPropertyKeys.RealDirectoryName]);
         request.Complete(false, "Canceled comment");
         Assert.Equal("Imported comment", entry.Properties["Comment"]);
 
@@ -1453,7 +1454,7 @@ public class MainWindowViewModelTests
         Assert.Equal("Imported comment", request.Dialog.Comments);
         request.Complete(true, request.Dialog.Comments);
         Assert.Equal("Stored name", entry.Properties["Name"]);
-        Assert.Equal("Stored directory", entry.Properties["RealDirectoryName"]);
+        Assert.Equal("Stored directory", entry.Properties[KnownPropertyKeys.RealDirectoryName]);
         Assert.Equal("Imported comment", entry.Properties["Comment"]);
         Assert.Equal("Other comment", entry.Properties["Comments"]);
     }
@@ -1752,7 +1753,6 @@ public class MainWindowViewModelTests
             vm.SaveCatalogCommand,
             vm.SaveCatalogAsCommand,
             vm.ExportCatalogCommand,
-            vm.OpenPropertiesCommand,
             vm.ExitApplicationCommand
         ];
         var commands = vm.FileMenuItems
@@ -1768,7 +1768,6 @@ public class MainWindowViewModelTests
             localization.Get(TextKeys.Save),
             localization.Get(TextKeys.SaveAs),
             localization.Get(TextKeys.ExportFileMenu),
-            localization.Get(TextKeys.Properties),
             localization.Get(TextKeys.Exit)
         ];
         var headers = vm.FileMenuItems
@@ -1787,18 +1786,17 @@ public class MainWindowViewModelTests
     {
         var vm = CreateViewModel();
 
-        // New | Open, Save, Save As | Export | Properties | Exit
+        // New | Open, Save, Save As | Export | Exit
         var separators = vm.FileMenuItems
             .Select((item, index) => (item, index))
             .Where(entry => entry.item.Header == "-")
             .Select(entry => entry.index)
             .ToArray();
-        Assert.Equal([1, 5, 8], separators);
+        Assert.Equal([1, 5, 7], separators);
 
         var items = vm.FileMenuItems.ToList();
         Assert.Equal("file_export", items[6].Key);
-        Assert.Equal(LocalizationService.Current.Get(TextKeys.Properties), items[7].Header);
-        Assert.Equal(LocalizationService.Current.Get(TextKeys.Exit), items[9].Header);
+        Assert.Equal(LocalizationService.Current.Get(TextKeys.Exit), items[8].Header);
     }
 
     [Fact]
@@ -1884,7 +1882,7 @@ public class MainWindowViewModelTests
         var splitIndex = items.IndexOf(split);
         Assert.Equal("-", items[splitIndex - 1].Header);
         Assert.Equal("-", items[splitIndex + 1].Header);
-        Assert.Same(FileMenuItem(vm, vm.OpenPropertiesCommand), items[splitIndex + 2]);
+        Assert.Equal(LocalizationService.Current.Get(TextKeys.Exit), items[splitIndex + 2].Header);
 
         vm.RefreshPluginMenuServices(new MenuExtensionManager([]));
 
@@ -1902,10 +1900,10 @@ public class MainWindowViewModelTests
 
         Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
 
-        vm.SetFileFormatAvailability(hasReadable: true, hasWritable: true, hasRewritable: false);
+        vm.SetFileFormatAvailability(hasReadable: false, hasWritable: true, hasRewritable: false);
 
         Assert.True(vm.IsSaveAsEnabled);
-        Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+        Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
 
         vm.SetFileFormatAvailability(hasReadable: true, hasWritable: true, hasRewritable: true);
 
@@ -2035,9 +2033,23 @@ public class MainWindowViewModelTests
             .ToList();
 
         var properties = Assert.Single(propertiesItems);
-        Assert.Contains(properties, vm.FileMenuItems);
+        Assert.Contains(properties, vm.EditMenuItems);
         Assert.Equal("Alt+Enter", properties.HotKey);
         Assert.Equal("Alt+Enter", properties.InputGesture);
+    }
+
+    [Fact]
+    public void EditMenu_PropertiesIsTheLastGroupAfterAdvancedFind()
+    {
+        var vm = CreateViewModel();
+        var localization = LocalizationService.Current;
+
+        var items = vm.EditMenuItems.ToList();
+        var properties = Assert.Single(items, item => ReferenceEquals(item.Command, vm.OpenPropertiesCommand));
+        Assert.Equal(localization.Get(TextKeys.Properties), properties.Header);
+        Assert.Equal(items.Count - 1, items.IndexOf(properties));
+        Assert.Equal("-", items[^2].Header);
+        Assert.Equal(localization.Get(TextKeys.AdvancedFind), items[^3].Header);
     }
 
     [Fact]

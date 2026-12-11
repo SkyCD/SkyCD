@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
@@ -80,18 +81,18 @@ public class ScanIssueCommentsTests
             [new ScanIssue(ScanIssueSeverity.Error, "/root/other.txt", "Unrelated")]);
 
         Assert.Empty(changed);
-        Assert.DoesNotContain(ScanIssueComments.PropertyKey, document.Properties.Keys);
+        Assert.DoesNotContain(KnownPropertyKeys.Comment, document.Properties.Keys);
     }
 
     private static CatalogDocument CreateDocument(string name, string fullName, string? comment = null)
     {
         var properties = new PropertiesCollection
         {
-            ["FullName"] = fullName
+            [KnownPropertyKeys.FullName] = fullName
         };
         if (comment is not null)
         {
-            properties[ScanIssueComments.PropertyKey] = comment;
+            properties[KnownPropertyKeys.Comment] = comment;
         }
 
         return new CatalogDocument

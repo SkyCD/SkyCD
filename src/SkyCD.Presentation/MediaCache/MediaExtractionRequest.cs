@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -21,7 +22,7 @@ public sealed class MediaExtractionRequest
 
     public required string Fingerprint { get; init; }
 
-    public required MediaItem Item { get; init; }
+    public required MediaScanItem Item { get; init; }
 
     public required Func<CancellationToken, Task<Stream>> OpenSource { get; init; }
 
@@ -63,7 +64,7 @@ public sealed class MediaExtractionRequest
         ArgumentNullException.ThrowIfNull(openSource);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Id);
 
-        var sourcePath = ReadString(entry.Properties, MediaMetadataService.SourcePathPropertyKey);
+        var sourcePath = ReadString(entry.Properties, KnownPropertyKeys.FullName);
         // The resolved type includes the extension map, so a provider that publishes a detected type only runs
         // when the source has no specific type yet.
         var contentType = ConfigFileContentType.Detect(sourcePath ?? entry.Name)
@@ -73,8 +74,11 @@ public sealed class MediaExtractionRequest
         {
             EntryId = entry.Id,
             Fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, catalog),
-            Item = new MediaItem(MediaSourceFingerprint.GetExtension(entry), contentType, sourceSize ?? entry.Size,
-                GroupKey: GroupKeyFor(entry)),
+            Item = new MediaScanItem(MediaSourceFingerprint.GetExtension(entry), contentType, sourceSize ?? entry.Size,
+                GroupKey: GroupKeyFor(entry))
+            {
+                FileName = entry.Name
+            },
             OpenSource = openSource,
             SourcePath = temporarySourcePath ?? sourcePath,
             BatchId = batchId,

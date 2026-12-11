@@ -167,7 +167,7 @@ public class GenDescCliOperationsTests
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
         var text = stdout.ToString().Trim();
-        Assert.StartsWith("[b]Movie[/b]", text);
+        Assert.StartsWith("[b]Movie.mkv[/b]", text);
         Assert.DoesNotContain("File:", text);
     }
 
@@ -206,7 +206,7 @@ public class GenDescCliOperationsTests
         var root = document.RootElement;
         Assert.Equal("gendesc description", root.GetProperty("command").GetString());
         Assert.Equal("default-description-movie", root.GetProperty("template").GetString());
-        Assert.StartsWith("[b]Movie[/b]", root.GetProperty("text").GetString());
+        Assert.StartsWith("[b]Movie.mkv[/b]", root.GetProperty("text").GetString());
     }
 
     [Fact]
@@ -216,14 +216,14 @@ public class GenDescCliOperationsTests
         var directory = Templates(workspace);
         Directory.CreateDirectory(directory);
         await File.WriteAllTextAsync(Path.Combine(directory, "custom.tpl"),
-            "## id=custom\n## kind=description\n## category=movie\n## lang=en\n## ext=.mkv\n{{ Title }} secret");
+            "## id=custom\n## kind=description\n## category=movie\n## lang=en\n## ext=.mkv\n{{ Name }} secret");
         var stdout = new StringWriter();
 
         var exit = await Operations.GenerateDescriptionAsync(Source(workspace), "custom", "en", null, null,
             false, stdout, new StringWriter(), directory);
 
         Assert.Equal(GenDescCliExitCodes.Success, exit);
-        Assert.Equal("Movie secret", stdout.ToString().Trim());
+        Assert.Equal("Movie.mkv secret", stdout.ToString().Trim());
     }
 
     [Theory]

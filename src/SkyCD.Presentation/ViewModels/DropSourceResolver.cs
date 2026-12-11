@@ -30,7 +30,8 @@ public static class DropSourceResolver
     public static IReadOnlyList<DroppedSource> Resolve(
         IEnumerable<DroppedPath> droppedPaths,
         string? droppedText,
-        IReadOnlyList<MediaDriveInfo>? availableDrives)
+        IReadOnlyList<MediaDriveInfo>? availableDrives,
+        IReadOnlySet<string>? liveFolderTypes = null)
     {
         ArgumentNullException.ThrowIfNull(droppedPaths);
         var drives = availableDrives ?? [];
@@ -55,7 +56,7 @@ public static class DropSourceResolver
             }
         }
 
-        if (results.Count == 0 && TryResolveUrl(droppedText) is { } url)
+        if (results.Count == 0 && TryResolveUrl(droppedText, liveFolderTypes: liveFolderTypes) is { } url)
         {
             results.Add(url);
         }
@@ -64,7 +65,8 @@ public static class DropSourceResolver
     }
 
     /// <summary>Returns an Internet source for an absolute URL with a supported remote scheme.</summary>
-    public static DroppedSource? TryResolveUrl(string? text, RemoteCatalogProviderRegistry? providers = null)
+    public static DroppedSource? TryResolveUrl(string? text,
+        IReadOnlySet<string>? liveFolderTypes = null)
     {
         var value = text?.Trim();
         if (string.IsNullOrEmpty(value) || value.Any(char.IsControl))
@@ -77,14 +79,22 @@ public static class DropSourceResolver
             return null;
         }
 
-        if (uri.Scheme.Equals("smb", StringComparison.OrdinalIgnoreCase) &&
-            (providers ?? RemoteCatalogProviderRegistry.Default).Find(uri.Scheme) is null)
+        if (liveFolderTypes is not null)
         {
-            return null;
+            return liveFolderTypes.Contains(InternetFolderType(uri))
+                ? new DroppedSource(AddToListSourceMode.Internet, value, null)
+                : null;
         }
 
         return new DroppedSource(AddToListSourceMode.Internet, value, null);
     }
+
+    internal static string InternetFolderType(Uri address) => address.Scheme switch
+    {
+        "http" => "webdav",
+        "https" => "webdavs",
+        _ => address.Scheme
+    };
 
     private static DroppedSource? ClassifyPath(string? path, IReadOnlyList<MediaDriveInfo> drives)
     {

@@ -10,6 +10,10 @@ on:
 
 permissions:
   contents: read
+  packages: read
+
+env:
+  NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ github.token }};ValidAuthenticationTypes=Basic
 
 concurrency:
   group: release-standalone-plugins
@@ -26,11 +30,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
       - name: Discover active standalone plugin repositories
         id: discover
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/scripts/ci/release_standalone_plugins.py discover
+        run: dotnet run --project tools/SkyCD.Plugin.Release --configuration Release --property:RestoreLockedMode=true -- discover-standalone
 
   release:
     needs: discover
@@ -46,6 +53,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
       - name: Prepare minor bump, await checks and release
         env:
           # Cross-repository writes must trigger the plugins' own validation and release workflows.
@@ -59,4 +69,4 @@ jobs:
           fi
           args=()
           if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
-          python3 tools/scripts/ci/release_standalone_plugins.py release --repository "$PLUGIN_REPOSITORY" "${args[@]}"
+          dotnet run --project tools/SkyCD.Plugin.Release --configuration Release --property:RestoreLockedMode=true -- release-standalone "$PLUGIN_REPOSITORY" "${args[@]}"

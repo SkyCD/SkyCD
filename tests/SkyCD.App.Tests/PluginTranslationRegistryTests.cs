@@ -1,10 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.UI.Localization;
+using SkyCD.Presentation.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -24,11 +24,7 @@ public class PluginTranslationRegistryTests
             service.SetCulture(CultureInfo.GetCultureInfo("lt-LT"));
             var registry = CreateRegistry(service);
 
-            registry.Refresh([Plugin("sample.reader", new Dictionary<string, string>
-            {
-                ["en"] = "title: Reader",
-                ["lt"] = "title: Skaityklė"
-            })]);
+            registry.Refresh([Plugin("sample.reader", "Reader")]);
 
             Assert.Equal("Skaityklė", service.Get("plugins.sample.reader.title"));
         }
@@ -48,8 +44,8 @@ public class PluginTranslationRegistryTests
         var registry = CreateRegistry(service);
 
         registry.Refresh([
-            Plugin("broken", new Dictionary<string, string> { ["en"] = "title: First\ntitle: Duplicate" }),
-            Plugin("valid", new Dictionary<string, string> { ["en"] = "title: Valid" })
+            Plugin("broken", "Malformed"),
+            Plugin("valid", "Valid")
         ]);
 
         Assert.Equal("plugins.broken.title", service.Get("plugins.broken.title"));
@@ -61,9 +57,9 @@ public class PluginTranslationRegistryTests
     {
         var service = new LocalizationService();
         var registry = CreateRegistry(service);
-        registry.Refresh([Plugin("sample", new Dictionary<string, string> { ["en"] = "title: Original" })]);
+        registry.Refresh([Plugin("sample", "Original")]);
 
-        registry.Refresh([Plugin("sample", new Dictionary<string, string> { ["en"] = "title: First\ntitle: Duplicate" })]);
+        registry.Refresh([Plugin("sample", "Malformed")]);
 
         Assert.Equal("Original", service.Get("plugins.sample.title", CultureInfo.GetCultureInfo("en")));
     }
@@ -73,9 +69,9 @@ public class PluginTranslationRegistryTests
     {
         var service = new LocalizationService();
         var registry = CreateRegistry(service);
-        var retained = Plugin("retained", new Dictionary<string, string> { ["en"] = "title: Retained" });
+        var retained = Plugin("retained", "Retained");
         registry.Refresh([
-            Plugin("removed", new Dictionary<string, string> { ["en"] = "title: Removed" }),
+            Plugin("removed", "Removed"),
             retained
         ]);
 
@@ -88,21 +84,17 @@ public class PluginTranslationRegistryTests
     private static PluginTranslationRegistry CreateRegistry(LocalizationService service) =>
         new(service, NullLogger<PluginTranslationRegistry>.Instance);
 
-    private static DiscoveredPlugin Plugin(string id, IReadOnlyDictionary<string, string> translations) =>
-        Plugin(id, new TranslationCapability(translations));
-
-    private static DiscoveredPlugin Plugin(string id, ILocalizationPluginCapability capability) => new()
+    private static DiscoveredPlugin Plugin(string id, string catalog) => new()
     {
         Id = id,
         Name = id,
         Version = new Version(1, 0),
         MinHostVersion = new Version(1, 0),
         FileName = id + ".dll",
-        Capabilities = [capability]
+        Capabilities = [new SampleCapability()],
+        TranslationCatalogs = [new EmbeddedTranslationCatalog(typeof(SampleCapability).Assembly,
+            $"SkyCD.App.Tests.TranslationFixtures.{catalog}.")]
     };
 
-    private sealed class TranslationCapability(IReadOnlyDictionary<string, string> translations) : ILocalizationPluginCapability
-    {
-        public IReadOnlyDictionary<string, string> GetTranslations() => translations;
-    }
+    private sealed class SampleCapability : SkyCD.SDK.Capabilities.IPluginCapability;
 }

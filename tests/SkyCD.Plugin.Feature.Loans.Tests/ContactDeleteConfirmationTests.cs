@@ -20,7 +20,8 @@ public sealed class ContactDeleteConfirmationTests
     [Fact]
     public async Task DeleteContactAsksForConfirmationAndDeletesOnYes()
     {
-        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry)));
         try
         {
             using var workspace = new TestWorkspace();
@@ -48,7 +49,8 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry)));
         }
     }
 
@@ -57,7 +59,8 @@ public sealed class ContactDeleteConfirmationTests
     [InlineData(QuestionResult.Cancel)]
     public async Task DeleteContactKeepsDataWhenConfirmationDeclines(QuestionResult answer)
     {
-        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry)));
         try
         {
             using var workspace = new TestWorkspace();
@@ -80,14 +83,16 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry)));
         }
     }
 
     [Fact]
     public async Task DeleteContactProceedsWithoutPromptWhenNoDialogApiIsProvided()
     {
-        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry)));
         try
         {
             using var workspace = new TestWorkspace();
@@ -104,14 +109,16 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry)));
         }
     }
 
     [Fact]
     public async Task DeleteContactDiscardsUnsavedDraftWithoutPrompting()
     {
-        LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+        TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry)));
         try
         {
             using var workspace = new TestWorkspace();
@@ -130,7 +137,8 @@ public sealed class ContactDeleteConfirmationTests
         }
         finally
         {
-            LocalizationService.Current.Register(LoansKeys.Namespace, new LoansPlugin(TestHostDialogService.Instance));
+            TranslationCatalogRegistration.Register(LocalizationService.Current, LoansKeys.Namespace,
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry)));
         }
     }
 

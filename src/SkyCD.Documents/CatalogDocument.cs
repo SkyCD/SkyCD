@@ -1,4 +1,7 @@
+using SkyCD.SDK.Capabilities.Catalog;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
+using System.Text.Json;
 using IconifyBundle;
 using SkyCD.Couchbase.Attributes;
 using SkyCD.Documents.Collections;
@@ -36,7 +39,37 @@ public sealed class CatalogDocument
     /// <summary>A status name read from ASCD that has no matching local definition.</summary>
     public string? UnresolvedAscdStatus { get; set; }
 
-    public PropertiesCollection Properties { get; init; } = new();
+    private static readonly JsonSerializerOptions LocationJsonOptions = new() { PropertyNameCaseInsensitive = true };
+    private PropertiesCollection properties = new();
+
+    public PropertiesCollection Properties
+    {
+        get => properties;
+        init
+        {
+            properties = value;
+            if (properties.TryGetValue(KnownPropertyKeys.ItemLocation, out var raw) && raw is not ItemLocation)
+                properties[KnownPropertyKeys.ItemLocation] = ReadStoredItemLocation(raw);
+        }
+    }
+
+    private static ItemLocation? ReadStoredItemLocation(object? raw)
+    {
+        try
+        {
+            return raw switch
+            {
+                JsonElement { ValueKind: JsonValueKind.Object } json => json.Deserialize<ItemLocation>(LocationJsonOptions),
+                IReadOnlyDictionary<string, object?> fields =>
+                    JsonSerializer.SerializeToElement(fields).Deserialize<ItemLocation>(LocationJsonOptions),
+                _ => null
+            };
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// Returns a copy with a different name. The document is immutable, and the resolved location and
@@ -59,7 +92,7 @@ public sealed class CatalogDocument
         Status = Status,
         UnresolvedAscdStatus = UnresolvedAscdStatus,
         Properties = properties,
-        locationName = locationName,
+        ProjectedLocation = ProjectedLocation,
         displayName = displayName,
         badgeText = badgeText,
         badgeIcon = badgeIcon,
@@ -114,18 +147,19 @@ public sealed class CatalogDocument
         badgeAttention = attention;
     }
 
-    private string? locationName;
+    [CouchbaseTransient]
+    public ItemLocation? ProjectedLocation { get; private set; }
 
     /// <summary>
     /// Resolved physical storage location name, projected from the assigned location id. Persisted
-    /// assignments live in <c>Properties["LocationId"]</c> and are inherited from ancestors, so this
+    /// assignments live in <c>Properties["item_location"]</c> and are inherited from ancestors, so this
     /// value is computed at projection time and is never serialized.
     /// </summary>
-    public string Location => locationName ?? string.Empty;
+    public string Location => ProjectedLocation?.Name ?? string.Empty;
 
-    public bool HasLocation => !string.IsNullOrEmpty(locationName);
+    public bool HasLocation => !string.IsNullOrEmpty(ProjectedLocation?.Name);
 
-    public void SetLocationName(string? name) => locationName = name;
+    public void SetProjectedLocation(ItemLocation? location) => ProjectedLocation = location;
 
     public string DisplayType => Type.ToDisplayName();
 
@@ -172,7 +206,7 @@ public sealed class CatalogDocument
             Status = Status,
             UnresolvedAscdStatus = UnresolvedAscdStatus,
             Properties = properties,
-            locationName = locationName,
+            ProjectedLocation = ProjectedLocation,
             displayName = displayName,
             badgeText = badgeText,
             badgeIcon = badgeIcon,
@@ -185,7 +219,7 @@ public sealed class CatalogDocument
 
     private string ResolveIconGlyph()
     {
-        if (Properties.TryGetValue("Icon", out var iconValue) && iconValue is not null)
+        if (Properties.TryGetValue(KnownPropertyKeys.Icon, out var iconValue) && iconValue is not null)
         {
             if (iconValue is byte[] bytes)
             {

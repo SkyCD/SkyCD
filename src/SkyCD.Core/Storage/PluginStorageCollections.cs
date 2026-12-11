@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Couchbase.Lite;
 using Couchbase.Lite.Query;
 using SkyCD.Couchbase;
@@ -11,32 +13,56 @@ using CblDatabase = Couchbase.Lite.Database;
 namespace SkyCD.Core.Storage;
 
 /// <summary>
-/// Shared collection plumbing for plugin storage so the catalog-scoped and application-scoped APIs open
-/// identically structured, per-plugin namespaced collections over a host-managed Couchbase database.
+/// Collection plumbing for per-plugin storage over the host application database.
 /// </summary>
 public static class PluginStorageCollections
 {
     private const string IdField = "Id";
+    private const string TemporaryScope = "plugin-temporary";
 
     /// <summary>Gets or creates the namespaced collection for one plugin and hands back its neutral view.</summary>
     public static IPluginCollection Open(string pluginId, CblDatabase database, string name)
     {
         var collectionName = Namespaced(pluginId, name);
-        var collection = database.GetCollection(collectionName, CblCollection.DefaultScopeName)
-                         ?? database.CreateCollection(collectionName, CblCollection.DefaultScopeName);
+        var collection = DatabaseGate.Run(database, () =>
+            database.GetCollection(collectionName, CblCollection.DefaultScopeName)
+            ?? database.CreateCollection(collectionName, CblCollection.DefaultScopeName));
         return new PluginCollection(name, collection);
     }
 
-    private static string Namespaced(string pluginId, string name)
+    internal static IPluginTemporaryCollection CreateTemporary(CblDatabase database, string name)
     {
-        // Collection names accept letters, digits, '-' and '_'; fold everything else to keep the id stable.
-        var combined = new string((pluginId + "-" + name)
-            .Select(static character => char.IsLetterOrDigit(character) ? char.ToLowerInvariant(character) : '-')
-            .ToArray());
-        return "plugin-" + combined;
+        var collection = DatabaseGate.Run(database,
+            () => database.CreateCollection($"operation-{Guid.NewGuid():N}", TemporaryScope));
+        return new TemporaryPluginCollection(name, collection, database, collection.Name);
     }
 
-    private sealed class PluginCollection(string name, CblCollection collection) : IPluginCollection
+    private sealed class TemporaryPluginCollection(string name, CblCollection collection, CblDatabase database,
+        string collectionName)
+        : PluginCollection(name, collection), IPluginTemporaryCollection
+    {
+        private bool disposed;
+
+        public void Dispose()
+        {
+            DatabaseGate.Run(database, () =>
+            {
+                if (!disposed)
+                {
+                    database.DeleteCollection(collectionName, TemporaryScope);
+                    disposed = true;
+                }
+            });
+        }
+    }
+
+    private static string Namespaced(string pluginId, string name) =>
+        $"plugin-{StorageKey(pluginId)}-{StorageKey(name)}";
+
+    private static string StorageKey(string value) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value.ToUpperInvariant())));
+
+    private class PluginCollection(string name, CblCollection collection) : IPluginCollection
     {
         public string Name { get; } = name;
 

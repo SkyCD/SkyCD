@@ -31,6 +31,7 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
+using SkyCD.Plugin.Runtime.Security;
 
 namespace SkyCD.App.Views;
 
@@ -105,6 +106,16 @@ public partial class MainWindow
         {
             DataContext = e.Dialog
         };
+        string? pendingCatalogPassword = null;
+        dialog.ChangeCatalogPasswordButton.Click += async (_, _) =>
+        {
+            var password = await new CatalogPasswordWindow(UiKeys.CatalogPasswordTitle,
+                UiKeys.CatalogPasswordSetPrompt, UiKeys.Save).ShowDialog<string?>(dialog);
+            if (password is not null)
+            {
+                pendingCatalogPassword = password;
+            }
+        };
         e.Dialog.SetPluginDependencyPrompt(async (title, message) =>
             await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message)) == QuestionResult.Yes);
         e.Dialog.SetDeleteConfirmation(async (title, message) =>
@@ -166,6 +177,11 @@ public partial class MainWindow
             }
             if (accepted == true)
             {
+                if (pendingCatalogPassword is not null)
+                {
+                    options.ProtectedCatalogPassword = ProtectCatalogPassword(pendingCatalogPassword);
+                }
+
                 var pluginStates = e.Dialog.Plugins
                     .Select(static plugin => (plugin.Id, plugin.IsEnabled))
                     .ToArray();
@@ -195,6 +211,15 @@ public partial class MainWindow
 
                 SaveScanOptionsFromDialog(e.Dialog, options);
                 SaveAppOptions(options);
+                if (pendingCatalogPassword is not null)
+                {
+                    CatalogPropertyProtection.DefaultPassword = pendingCatalogPassword;
+                    if (DataContext is MainWindowViewModel { HasLockedCatalogProperties: false })
+                    {
+                        CatalogPropertyProtection.NextSavePassword = pendingCatalogPassword;
+                    }
+                }
+
                 mimeTypeRegistry.SetOverrides(options.MimeTypeMappings);
                 await ApplyPluginRepositorySourcesAsync(repositorySources);
                 statusVariantRepository.ReplaceAll(e.Dialog.GetStatusVariants());

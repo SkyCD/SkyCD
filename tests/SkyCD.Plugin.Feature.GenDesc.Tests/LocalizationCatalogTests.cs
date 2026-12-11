@@ -1,10 +1,13 @@
 using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
+using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.SDK.Localization;
+using SkyCD.UI.Localization;
 using Xunit;
 using YamlDotNet.Serialization;
 
@@ -41,17 +44,6 @@ public sealed class LocalizationCatalogTests
     }
 
     [Fact]
-    public void TranslationsMatchTheEmbeddedCatalogs()
-    {
-        var catalogs = RegisteredCatalog();
-        var translations = new GenDescPlugin(TestHostDialogService.Instance).GetTranslations();
-
-        Assert.Equivalent(new[] { "en", "lt" }, translations.Keys);
-        Assert.Equal(catalogs.GetCatalog("en"), translations["en"]);
-        Assert.Equal(catalogs.GetCatalog("lt"), translations["lt"]);
-    }
-
-    [Fact]
     public void CatalogsParseToIdenticalFlatKeySets()
     {
         var catalogs = RegisteredCatalog();
@@ -79,19 +71,36 @@ public sealed class LocalizationCatalogTests
         }
     }
 
-    private static EmbeddedTranslationCatalog RegisteredCatalog()
+    [Fact]
+    public void ExceptionLookupUsesGenDescCatalogAndPreservesDetails()
     {
-        var plugin = new GenDescPlugin(TestHostDialogService.Instance);
-        var registry = new RecordingRegistry();
-        plugin.InitializeTranslationRegistry(registry);
-        return Assert.IsType<EmbeddedTranslationCatalog>(registry.Registered);
+        var previousCulture = CultureInfo.CurrentUICulture;
+        LocalizationService localizer;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("lt");
+            localizer = new LocalizationService();
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
+
+        localizer.Register(GenDescKeys.Namespace, RegisteredCatalog().GetCatalog);
+        var externalFailure = new TemplateSyntaxException("bad token");
+        var templateFailure = new TemplateStorageException("the template directory is not configured",
+            "directory_not_configured");
+
+        Assert.Equal("Šablono sintaksės klaida: bad token", GenDescKeys.DescribeException(externalFailure, localizer));
+        Assert.Equal("Šablonų saugyklos klaida: nenustatytas šablonų katalogas.",
+            GenDescKeys.DescribeException(templateFailure, localizer));
+        Assert.Equal("Template storage error: the template directory is not configured.", templateFailure.Message);
     }
 
-    private sealed class RecordingRegistry : ITranslationRegistry
+    private static EmbeddedTranslationCatalog RegisteredCatalog()
     {
-        public EmbeddedTranslationCatalog? Registered { get; private set; }
-
-        public void RegisterCatalog(EmbeddedTranslationCatalog catalog) => Registered = catalog;
+        return Assert.Single(TestTranslationRegistry.Collect(registry =>
+            new GenDescPlugin(TestHostDialogService.Instance, registry: registry)));
     }
 
     private static Dictionary<string, string?> Parse(string yaml)

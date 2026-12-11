@@ -11,9 +11,11 @@ namespace SkyCD.Plugin.Host.Media;
 
 /// <summary>One online metadata source supplied by an enabled plugin.</summary>
 public sealed record OnlineMetadataProvider(string PluginId, string PluginVersion,
-    IOnlineMetadataSourceCapability Capability)
+    IMetadataGatherer Capability)
 {
-    public int Priority { get; init; } = MetadataPluginPriority.Read(Capability) ?? 0;
+    internal IProvidesMetadataSuggestions? Suggestions => Capability as IProvidesMetadataSuggestions;
+
+    public int Priority { get; init; } = MetadataPluginPriority.Read(Capability) ?? Capability.GatheringPriority;
 
     public string? RequiredSourceId { get; init; } =
         MetadataPluginPriority.ReadAssemblyMetadata(Capability, "SkyCD.OnlineMetadata.Requires");
@@ -27,13 +29,16 @@ public sealed record OnlineMetadataProvider(string PluginId, string PluginVersio
 public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 {
     private readonly OnlineMetadataProvider[] providers;
+    private readonly OnlineMetadataProvider[] suggestionProviders;
     private readonly ILogger<OnlineMetadataExtensionManager>? logger;
+    private readonly MetadataWorkQueue metadataQueue;
 
     public OnlineMetadataExtensionManager(IEnumerable<OnlineMetadataProvider> providers,
-        ILogger<OnlineMetadataExtensionManager>? logger = null)
+        ILogger<OnlineMetadataExtensionManager>? logger = null, MetadataWorkQueue? metadataQueue = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
         this.logger = logger;
+        this.metadataQueue = metadataQueue ?? new MetadataWorkQueue();
         var available = providers
             .Where(static provider => provider.Capability is not null)
             .Where(static provider => !string.IsNullOrWhiteSpace(provider.Capability.SourceId))
@@ -42,6 +47,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             .ThenBy(static provider => provider.Capability.GetType().FullName, StringComparer.Ordinal)
             .DistinctBy(static provider => provider.Capability.SourceId, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+        suggestionProviders = available.Where(static provider => provider.Suggestions is not null).ToArray();
         var admitted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var provider in available.Where(static provider => provider.RequiredSourceId is null))
             admitted.Add(provider.Capability.SourceId);
@@ -74,7 +80,35 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
-    public async Task<OnlineMetadataRun> FetchAsync(IReadOnlyList<string> sourceIds,
+    public IReadOnlyList<IProvidesMetadataSuggestions> SuggestionProviders =>
+        suggestionProviders.Select(static provider => provider.Suggestions!).ToArray();
+
+    public async Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(IProvidesMetadataSuggestions provider,
+        string fileName, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            return await provider.SuggestAsync(fileName, properties, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger?.LogWarning("Candidate suggestions from {SourceId} failed ({ExceptionType}).",
+                provider.SourceId, exception.GetType().Name);
+            return [];
+        }
+    }
+
+    public Task<OnlineMetadataRun> FetchConfirmedAsync(IReadOnlyList<string> sourceIds,
+        OnlineMetadataRequest request, CancellationToken cancellationToken) =>
+        FetchAsync(suggestionProviders, sourceIds, request, TimeSpan.FromSeconds(15), cancellationToken);
+
+    public Task<OnlineMetadataRun> FetchAsync(IReadOnlyList<string> sourceIds,
+        OnlineMetadataRequest request, TimeSpan timeout, CancellationToken cancellationToken) =>
+        FetchAsync(providers, sourceIds, request, timeout, cancellationToken);
+
+    private async Task<OnlineMetadataRun> FetchAsync(OnlineMetadataProvider[] available, IReadOnlyList<string> sourceIds,
         OnlineMetadataRequest request, TimeSpan timeout, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(sourceIds);
@@ -83,58 +117,62 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<OnlineMetadataResult>();
+        var properties = MetadataPipeline.CreateCollection(MetadataPropertyText.FromStrings(request.Properties));
+        var pipeline = new MetadataPipeline(metadataQueue, properties);
 
         var selected = sourceIds
-            .Select(sourceId => providers.FirstOrDefault(candidate =>
+            .Select(sourceId => available.FirstOrDefault(candidate =>
                 string.Equals(candidate.Capability.SourceId, sourceId, StringComparison.OrdinalIgnoreCase)))
-            .OfType<OnlineMetadataProvider>()
-            .OrderByDescending(static provider => provider.Priority);
-        foreach (var provider in selected)
+            .OfType<OnlineMetadataProvider>();
+        await pipeline.RunAsync(selected.Select(provider => new MetadataStage(provider.Priority,
+            (editable, token) => RunProviderAsync(provider, editable, token))), cancellationToken);
+
+        pipeline.Commit();
+        return new OnlineMetadataRun(merged, results) { CollectedProperties = MetadataPropertyText.ToStrings(properties) };
+
+        async Task RunProviderAsync(OnlineMetadataProvider provider,
+            PropertiesCollectionSnapshot snapshot, CancellationToken token)
         {
             var sourceId = provider.Capability.SourceId;
             logger?.LogInformation("Looking up online metadata using {SourceId} from {PluginId}.", sourceId, provider.PluginId);
-            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeoutSource.CancelAfter(timeout);
+            var deadlineToken = timeoutSource.Token;
+            var operation = Task.Run(() => OnlineMetadataLookup.FetchAsync(provider.Capability, request, snapshot,
+                deadlineToken), deadlineToken);
             try
             {
-                var result = await provider.Capability.FetchAsync(request, timeoutSource.Token)
-                    .WaitAsync(timeoutSource.Token).ConfigureAwait(false);
-                if (result is null)
-                {
-                    logger?.LogWarning("Online metadata source {SourceId} returned no result.", sourceId);
-                    results.Add(OnlineMetadataResult.Failure(sourceId, null, "the source returned no result"));
-                    continue;
-                }
-
+                var result = await operation.WaitAsync(timeoutSource.Token).ConfigureAwait(false);
+                timeoutSource.Token.ThrowIfCancellationRequested();
+                if (result is null) return;
                 results.Add(result);
-                if (result.Succeeded)
-                {
-                    Merge(merged, result.Facts);
-                    logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
-                        sourceId, result.Facts.Count);
-                }
-                else
-                {
-                    logger?.LogWarning("Online metadata source {SourceId} reported a lookup failure.", sourceId);
-                }
+                Merge(merged, OnlineMetadataLookup.ReadPublished(snapshot));
+                logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
+                    sourceId, result.Facts.Count);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
+                Observe(operation);
                 logger?.LogInformation("Online metadata lookup using {SourceId} was canceled.", sourceId);
                 throw;
             }
             catch (Exception exception)
             {
+                Observe(operation);
+                var timedOut = timeoutSource.IsCancellationRequested;
+                if (timedOut) snapshot.Discard();
                 logger?.LogWarning("Online metadata lookup using {SourceId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
-                    sourceId, timeoutSource.IsCancellationRequested, exception.GetType().Name);
+                    sourceId, timedOut, exception.GetType().Name);
                 PluginFailure.Publish(provider.Capability.GetType(), "online-metadata", exception);
+                if (!timedOut) Merge(merged, OnlineMetadataLookup.ReadPublished(snapshot));
                 results.Add(OnlineMetadataResult.Failure(provider.Capability.SourceId, null,
                     $"{exception.GetType().Name}: {exception.Message}"));
             }
         }
-
-        return new OnlineMetadataRun(merged, results);
     }
+
+    private static void Observe(Task task) => _ = task.ContinueWith(t => _ = t.Exception,
+        CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
     /// <summary>Copies facts under first-wins precedence so an earlier source is never overwritten.</summary>
     private static void Merge(Dictionary<string, string> merged, IReadOnlyDictionary<string, string> facts)

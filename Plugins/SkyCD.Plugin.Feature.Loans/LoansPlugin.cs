@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,7 +10,6 @@ using Avalonia.Media;
 using Couchbase.Lite;
 using SkyCD.Couchbase.Attributes;
 using SkyCD.Documents;
-using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities;
@@ -20,7 +18,7 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Options;
+using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Feature.Loans.Import;
@@ -38,14 +36,24 @@ namespace SkyCD.Plugin.Feature.Loans;
 /// First-party catalog feature plugin that tracks item loans and borrowers. The storage, service, view
 /// models, views and localization live in this assembly; the host only renders the contributions.
 /// </summary>
-public sealed class LoansPlugin(IHostDialogService dialogService) :
+public sealed class LoansPlugin :
     IPluginCapability, ICatalogRepositoryConsumer, ICatalogFeaturePluginCapability,
-    ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability, ICatalogLifecyclePluginCapability,
-    IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer, ILocalizationPluginCapability,
-    ITranslationRegistryConsumer
+    ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability,
+    IMenuPluginCapability, IPluginConfigurationCapability
 {
-    private readonly IHostDialogService dialogs =
-        dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+    private readonly ITranslationProvider text;
+    private readonly IHostDialogService dialogs;
+
+    private readonly IUserConfigurationService configuration;
+
+    public LoansPlugin(IHostDialogService dialogService, IUserConfigurationService configuration,
+        ITranslationRegistry? registry = null)
+    {
+        dialogs = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+        this.configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+        text = registry is null ? new ScopedTranslationProvider(LoansKeys.Text) : registry;
+        registry?.RegisterCatalog(Catalogs);
+    }
 
     private const string LendCommandId = "skycd.loans.lend";
     private const string ReturnCommandId = "skycd.loans.return";
@@ -58,7 +66,6 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
 
     private readonly Dictionary<string, (string Borrower, bool Overdue)> activeLoans = new(StringComparer.Ordinal);
     private ICatalogRepositoryProvider? provider;
-    private Func<string, Task>? openConfigurationAsync;
     private CatalogDocumentRepository? cachedRepository;
     private CatalogLoanService? cachedService;
 
@@ -72,17 +79,24 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
     public void InitializeCatalogRepository(ICatalogRepositoryProvider catalogProvider)
     {
         ArgumentNullException.ThrowIfNull(catalogProvider);
+        if (ReferenceEquals(provider, catalogProvider))
+        {
+            return;
+        }
+
+        if (provider is not null)
+        {
+            provider.Changed -= OnCatalogChanged;
+        }
+
         provider = catalogProvider;
         catalogProvider.Changed += OnCatalogChanged;
+        RefreshCatalog();
     }
 
     /// <inheritdoc />
-    public void InitializeOptionsNavigation(Func<string, Task> openConfiguration) =>
-        openConfigurationAsync = openConfiguration;
-
-    /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
-        [new(ContactsPageId, LoansKeys.Text.Get(LoansKeys.Contacts), Order: -30)];
+        [new(ContactsPageId, text.Get(LoansKeys.Contacts), Order: -30)];
 
     /// <inheritdoc />
     public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
@@ -110,7 +124,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
                 ? new ContactsView { DataContext = new ContactsDialogViewModel(service, Invalidate, dialogs) }
                 : new TextBlock
                 {
-                    Text = LoansKeys.Text.Get(LoansKeys.ContactsRequireCatalog),
+                    Text = text.Get(LoansKeys.ContactsRequireCatalog),
                     TextWrapping = TextWrapping.Wrap
                 },
             token =>
@@ -124,21 +138,10 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
             }));
     }
 
-    private Task OpenContactsAsync() => openConfigurationAsync?.Invoke(ContactsPageId) ?? Task.CompletedTask;
+    private Task OpenContactsAsync() => configuration.OpenPageAsync(ContactsPageId);
 
     /// <inheritdoc />
-    public void OnCatalogLifecycle(CatalogLifecycle lifecycle, string? catalogPath)
-    {
-        if (lifecycle is CatalogLifecycle.Opened or CatalogLifecycle.Changed)
-        {
-            SeedStatusVariant();
-        }
-
-        Invalidate();
-    }
-
-    /// <inheritdoc />
-    public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogEntry> entries)
+    public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries)
     {
         RefreshActiveLoans();
         return activeLoans.Count == 0
@@ -148,7 +151,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
                 var state = activeLoans[entry.Id];
                 return new EntryDecoration(
                     entry.Id,
-                    LoansKeys.Text.Get(state.Overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge),
+                    text.Get(state.Overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge),
                     "↗",
                     state.Borrower,
                     state.Overdue);
@@ -160,7 +163,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
     [
         new(
             "skycd.loans.lentTo",
-            LoansKeys.Text.Get(LoansKeys.LentTo),
+            text.Get(LoansKeys.LentTo),
             55,
             entry => activeLoans.TryGetValue(entry.Id, out var state) ? state.Borrower : null)
     ];
@@ -175,15 +178,15 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
         [
             new(
                 "skycd.loans.active",
-                LoansKeys.Text.Get(LoansKeys.ActiveLoans),
+                text.Get(LoansKeys.ActiveLoans),
                 entry => activeLoans.ContainsKey(entry.Id)),
             new(
                 "skycd.loans.overdue",
-                LoansKeys.Text.Get(LoansKeys.OverdueLoans),
+                text.Get(LoansKeys.OverdueLoans),
                 entry => activeLoans.TryGetValue(entry.Id, out var state) && state.Overdue),
             new(
                 "skycd.loans.borrower",
-                LoansKeys.Text.Get(LoansKeys.Borrower),
+                text.Get(LoansKeys.Borrower),
                 entry => Borrower(entry.Id) is not null,
                 entry => Borrower(entry.Id))
         ];
@@ -192,29 +195,29 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
     /// <inheritdoc />
     public IReadOnlyList<EntryCommandContribution> GetEntryCommands() =>
     [
-        new(LendCommandId, LoansKeys.Text.Get(LoansKeys.MarkLent), 50) { AppliesTo = IsLendable },
-        new(ReturnCommandId, LoansKeys.Text.Get(LoansKeys.MarkReturned), 51) { AppliesTo = HasActiveLoan },
-        new(EditCommandId, LoansKeys.Text.Get(LoansKeys.EditLending), 52) { AppliesTo = HasActiveLoan },
-        new(HistoryCommandId, LoansKeys.Text.Get(LoansKeys.LoanHistory), 53)
+        new(LendCommandId, text.Get(LoansKeys.MarkLent), 50) { AppliesTo = IsLendable },
+        new(ReturnCommandId, text.Get(LoansKeys.MarkReturned), 51) { AppliesTo = HasActiveLoan },
+        new(EditCommandId, text.Get(LoansKeys.EditLending), 52) { AppliesTo = HasActiveLoan },
+        new(HistoryCommandId, text.Get(LoansKeys.LoanHistory), 53)
     ];
 
     public IReadOnlyList<ToolbarContribution> GetToolbars() =>
     [
-        new("skycd.loans.lending", LoansKeys.Text.Get(LoansKeys.Lending), 50,
+        new("skycd.loans.lending", text.Get(LoansKeys.Lending), 50,
         [
-            new(LendCommandId, ToolbarIconKeys.AddItem) { Label = LoansKeys.Text.Get(LoansKeys.ToolbarLend) },
-            new(ReturnCommandId, ToolbarIconKeys.Undo) { Label = LoansKeys.Text.Get(LoansKeys.ToolbarReturn) },
-            new(EditCommandId, ToolbarIconKeys.Properties) { Label = LoansKeys.Text.Get(LoansKeys.ToolbarEdit) }
+            new(LendCommandId, ToolbarIconKeys.AddItem) { Label = text.Get(LoansKeys.ToolbarLend) },
+            new(ReturnCommandId, ToolbarIconKeys.Undo) { Label = text.Get(LoansKeys.ToolbarReturn) },
+            new(EditCommandId, ToolbarIconKeys.Properties) { Label = text.Get(LoansKeys.ToolbarEdit) }
         ])
     ];
 
-    private static bool IsLendable(CatalogEntry entry) => entry.Kind is CatalogEntryKind.Media or CatalogEntryKind.Volume;
+    private static bool IsLendable(CatalogRecord entry) => entry.Kind == CatalogRecordKind.Media;
 
-    private bool HasActiveLoan(CatalogEntry entry) =>
+    private bool HasActiveLoan(CatalogRecord entry) =>
         IsLendable(entry) && Service()?.GetHistory(entry.Id).Any(loan => loan.IsActive) == true;
 
     /// <inheritdoc />
-    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogEntry entry)
+    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogRecord entry)
     {
         if (Service() is not { } service)
         {
@@ -225,7 +228,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
         [
             new(
                 DetailsTabKey,
-                LoansKeys.Text.Get(LoansKeys.Loans),
+                text.Get(LoansKeys.Loans),
                 10,
                 () => new EntryDetailsTab(() =>
                 {
@@ -236,11 +239,11 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
     }
 
     /// <inheritdoc />
-    public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogEntry entry,
+    public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogRecord entry,
         CancellationToken cancellationToken = default) =>
         ExecuteEntryCommandAsync(commandId, [entry], cancellationToken);
 
-    public async Task<bool> ExecuteEntryCommandAsync(string commandId, IReadOnlyList<CatalogEntry> entries,
+    public async Task<bool> ExecuteEntryCommandAsync(string commandId, IReadOnlyList<CatalogRecord> entries,
         CancellationToken cancellationToken = default)
     {
         if (entries.Count == 0 || Service() is not { } service)
@@ -261,7 +264,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
             return false;
         }
 
-        var localization = LoansKeys.Text;
+        var localization = text;
         if (commandId == ReturnCommandId)
         {
             var title = localization.Get(LoansKeys.MarkReturned);
@@ -307,7 +310,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
         return false;
     }
 
-    internal async Task<bool> ReturnSelectedAsync(CatalogLoanService service, IReadOnlyList<CatalogEntry> entries,
+    internal async Task<bool> ReturnSelectedAsync(CatalogLoanService service, IReadOnlyList<CatalogRecord> entries,
         Func<Task<bool>> confirmAsync, Func<Task> showNoActiveLoansAsync, CancellationToken cancellationToken = default)
     {
         var active = entries.Select(entry => service.GetHistory(entry.Id).FirstOrDefault(loan => loan.IsActive))
@@ -332,11 +335,11 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
     [
-        new(LendCommandId, LoansKeys.Text.Get(LoansKeys.MarkLent), "Loans", 10),
-        new(ReturnCommandId, LoansKeys.Text.Get(LoansKeys.MarkReturned), "Loans", 20),
-        new(EditCommandId, LoansKeys.Text.Get(LoansKeys.EditLending), "Loans", 25),
-        new(HistoryCommandId, LoansKeys.Text.Get(LoansKeys.LoanHistory), "Loans", 30),
-        new(ContactsCommandId, LoansKeys.Text.Get(LoansKeys.ManageContacts), "Loans", 40)
+        new(LendCommandId, text.Get(LoansKeys.MarkLent), "Loans", 10),
+        new(ReturnCommandId, text.Get(LoansKeys.MarkReturned), "Loans", 20),
+        new(EditCommandId, text.Get(LoansKeys.EditLending), "Loans", 25),
+        new(HistoryCommandId, text.Get(LoansKeys.LoanHistory), "Loans", 30),
+        new(ContactsCommandId, text.Get(LoansKeys.ManageContacts), "Loans", 40)
     ];
 
     /// <inheritdoc />
@@ -345,7 +348,7 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
     {
         if (commandId == ContactsCommandId)
         {
-            await OpenContactsAsync().ConfigureAwait(false);
+            await configuration.OpenPageAsync(ContactsPageId, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -355,12 +358,11 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
         }
 
         await ExecuteEntryCommandAsync(commandId,
-            new CatalogEntry(entryId, string.Empty, string.Empty, null, CatalogEntryKind.Other, 0,
-                new Dictionary<string, string>()), cancellationToken).ConfigureAwait(false);
+            new CatalogRecord(entryId, string.Empty, CatalogRecordKind.File), cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task<ImportOutcome?> OnEntriesImportedAsync(IReadOnlyList<CatalogEntry> entries,
+    public async Task<ImportOutcome?> OnEntriesImportedAsync(IReadOnlyList<CatalogRecord> entries,
         CancellationToken cancellationToken = default)
     {
         if (Service() is not { } service || entries.Count == 0)
@@ -368,33 +370,15 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
             return null;
         }
 
-        var documents = entries.Select(entry =>
-        {
-            var properties = new PropertiesCollection();
-            foreach (var (key, value) in entry.Properties)
-            {
-                properties[key] = value;
-            }
-
-            return new CatalogDocument
-            {
-                Id = entry.Id,
-                Name = entry.Name,
-                ParentId = entry.ParentId,
-                Size = entry.Size,
-                Properties = properties
-            };
-        }).ToArray();
-
         return await Task.Run(() =>
         {
-            var warnings = new ImportedLoanMapper(service).Import(documents);
+            var warnings = new ImportedLoanMapper(service).Import(entries);
             if (warnings.Count > 0)
             {
                 Invalidate();
             }
 
-            return new ImportOutcome(warnings, documents.Length);
+            return new ImportOutcome(warnings, entries.Count);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -433,13 +417,6 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(LoansPlugin).Assembly, "SkyCD.Plugin.Feature.Loans.Translations.");
 
-    /// <inheritdoc />
-    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
-        registry.RegisterCatalog(Catalogs);
-
-    /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
-
     private static string? Sample(IEnumerable<string> names)
     {
         var sample = names
@@ -450,8 +427,18 @@ public sealed class LoansPlugin(IHostDialogService dialogService) :
         return sample.Count == 0 ? null : string.Join(", ", sample);
     }
 
-    private void OnCatalogChanged(object? sender, CatalogLifecycle lifecycle) =>
-        OnCatalogLifecycle(lifecycle, provider?.CatalogPath);
+    private void OnCatalogChanged(object? sender, OpenCatalogChange change) =>
+        RefreshCatalog(change != OpenCatalogChange.Closed);
+
+    private void RefreshCatalog(bool seedStatus = true)
+    {
+        if (seedStatus && provider?.Repository is not null)
+        {
+            SeedStatusVariant();
+        }
+
+        Invalidate();
+    }
 
     private void Invalidate()
     {

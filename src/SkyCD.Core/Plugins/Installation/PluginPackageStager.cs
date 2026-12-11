@@ -5,7 +5,6 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.PackagePaths;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
@@ -78,10 +77,7 @@ internal sealed class PluginPackageStager(HttpMessageHandler? httpHandler, Versi
             }
         }
 
-        var normalizedEntryPath = PackageEntryPath.TryNormalizeSafe(entryPath, out var normalized,
-            PackageEntryPath.PackageRules)
-            ? normalized
-            : entryPath;
+        var normalizedEntryPath = PluginPackageEntryNames.NormalizeOrNull(entryPath) ?? entryPath;
         return new PluginPackagePlan(entry.PluginId, content.Manifest, entry, claimed, normalizedEntryPath);
     }
 
@@ -102,14 +98,14 @@ internal sealed class PluginPackageStager(HttpMessageHandler? httpHandler, Versi
         var entryAssembly = content.Manifest.EntryAssembly;
         if (!string.IsNullOrWhiteSpace(entryAssembly))
         {
-            if (!PackageEntryPath.TryNormalizeSafe(entryAssembly, out var declared, PackageEntryPath.PackageRules) ||
+            if (PluginPackageEntryNames.NormalizeOrNull(entryAssembly) is not { } declared ||
                 !declared.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
             {
                 throw new PluginUnsafeArchivePathException(packageId, entryAssembly);
             }
 
             var match = content.ExtractedFiles.FirstOrDefault(path =>
-                PackageEntryPath.TryNormalizeSafe(path, out var normalizedPath, PackageEntryPath.PackageRules) &&
+                PluginPackageEntryNames.NormalizeOrNull(path) is { } normalizedPath &&
                 string.Equals(normalizedPath, declared, StringComparison.OrdinalIgnoreCase));
             if (match is not null)
             {

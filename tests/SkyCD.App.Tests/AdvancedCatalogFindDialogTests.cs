@@ -470,6 +470,25 @@ public sealed class AdvancedCatalogFindDialogTests
         Assert.Equal("a", vm.Results.Single().Document.Id);
     }
 
+    [Theory]
+    [InlineData(1234L, 5678L)]
+    [InlineData(1234.0, 5678.0)]
+    [InlineData("1234", "5678")]
+    public async Task MetadataContains_MatchesNumericValueSubstring(object first, object second)
+    {
+        AdvancedCatalogSearchService.MetadataLookup lookup = document =>
+            new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Serial"] = string.Equals(document.Id, "a", StringComparison.Ordinal) ? first : second
+            };
+        using var vm = Create([Doc("a"), Doc("b")], lookup: lookup, metadataKeys: ["Serial"]);
+        vm.Filters.Add(Row(AdvancedCatalogField.Metadata, AdvancedCatalogOperator.Contains, "23", "Serial"));
+
+        await vm.SearchAsync();
+
+        Assert.Equal("a", vm.Results.Single().Document.Id);
+    }
+
     [Fact]
     public async Task Navigation_InvokesCallbackWithDocument()
     {

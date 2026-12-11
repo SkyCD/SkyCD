@@ -3,14 +3,17 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -35,15 +38,7 @@ public sealed class FileFormatCompatibilityTests
             preview => throw new InvalidOperationException($"Unexpected save loss for {preview.FormatDisplayName}."));
 
         Assert.True(saved);
-        await using var source = File.OpenRead(path);
-        var result = await manager.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = string.Empty,
-            Source = source,
-            FileName = fileName
-        });
-        Assert.True(result.Success, result.Error);
-        var entries = CatalogImportTests.Extract(result.Payload!);
+        var entries = await ReadEntriesAsync(manager, path);
         Assert.Equal(documents.Length, entries.Count);
         foreach (var document in documents)
         {
@@ -63,25 +58,20 @@ public sealed class FileFormatCompatibilityTests
         var path = workspace.GetPath(fileName);
 
         Assert.True(await new CatalogSaveService(manager).SaveAsync(path, [folder], [], _ => Task.FromResult(true)));
-        await using var source = File.OpenRead(path);
-        var result = await manager.ReadAsync(new FileFormatReadRequest { FormatId = string.Empty, Source = source, FileName = fileName });
-        Assert.True(result.Success, result.Error);
-        var reopened = Assert.Single(CatalogImportTests.Extract(result.Payload!));
+        var reopened = Assert.Single(await ReadEntriesAsync(manager, path));
         Assert.True(bool.Parse(reopened.Properties["CapturePaused"]!.ToString()!));
         Assert.Equal("street-1", reopened.Properties["SkyCD.Capture.SourceId"]?.ToString());
     }
 
     [Fact]
-    public async Task ExistingJsonCatalog_IsExportOnlyEvenWhenTheReaderIsSelectedExplicitly()
+    public void ExistingJsonCatalog_IsExportOnlyEvenWhenTheReaderIsSelectedExplicitly()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", "catalog-v1.json");
         var manager = new FileFormatManager(CreateProviders());
         Assert.DoesNotContain(manager.GetCatalogSaveFormats(), format => format.Extensions.Contains(".json"));
         Assert.Throws<UnsupportedFileFormatException>(() => manager.GetReaderFor(path, null));
 
-        await using var source = File.OpenRead(path);
-        await Assert.ThrowsAsync<FileFormatNotReadableException>(() =>
-            manager.ReadAsync(new FileFormatReadRequest { FormatId = "skycd-json", Source = source }));
+        Assert.Throws<FileFormatNotReadableException>(() => manager.ReadCatalog(path, "skycd-json"));
     }
 
     [Theory]
@@ -97,31 +87,18 @@ public sealed class FileFormatCompatibilityTests
         var sourcePath = workspace.GetPath("source.ascd");
         Assert.True(await new CatalogSaveService(manager).SaveAsync(sourcePath, [folder], [], _ => Task.FromResult(true)));
 
-        async Task<object> ReadAsync(string path)
-        {
-            await using var source = File.OpenRead(path);
-            var result = await manager.ReadAsync(new FileFormatReadRequest
-            {
-                FormatId = string.Empty,
-                Source = source,
-                FileName = Path.GetFileName(path)
-            });
-            Assert.True(result.Success, result.Error);
-            return result.Payload!;
-        }
-
         var ascdPath = workspace.GetPath("copy.ascd");
-        await manager.WriteFileAsync("legacy-ascd", ascdPath, await ReadAsync(sourcePath));
-        var payload = await ReadAsync(ascdPath);
+        await WriteImportAsync(manager, "legacy-ascd", ascdPath, await ReadImportAsync(manager, sourcePath));
+        var import = await ReadImportAsync(manager, ascdPath);
+        var reopened = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(import, "legacy-ascd", () => { }));
         if (convertBackToJson)
         {
             var jsonPath = workspace.GetPath("reopened.json");
-            await manager.WriteFileAsync("skycd-json", jsonPath, payload);
+            await WriteImportAsync(manager, "skycd-json", jsonPath, import);
             await using var jsonStream = File.OpenRead(jsonPath);
-            payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(jsonStream);
+            reopened = Assert.Single(CatalogImportTests.Extract(await CatalogImportTests.ReadExportedJsonPayloadAsync(jsonStream)));
         }
 
-        var reopened = Assert.Single(CatalogImportTests.Extract(payload));
         Assert.True(Assert.IsType<bool>(reopened.Properties["CapturePaused"]));
         Assert.Equal("street & 1", reopened.Properties["SkyCD.Capture.SourceId"]);
     }
@@ -129,7 +106,6 @@ public sealed class FileFormatCompatibilityTests
     [Theory]
     [InlineData("legacy-scd", "catalog-sample.scd", "catalog.scd")]
     [InlineData("legacy-cscd", "catalog-sample.cscd", "catalog.cscd")]
-    [InlineData("legacy-ascd", "catalog-sample.ascd", "catalog.ascd")]
     [InlineData("skycd-m3u", "catalog-playlist.m3u8", "catalog.m3u8")]
     [InlineData("skycd-m3u", "catalog-playlist.m3u8", "catalog.m3u")]
     [InlineData("skycd-pls", "catalog-playlist.pls", "catalog.pls")]
@@ -140,12 +116,11 @@ public sealed class FileFormatCompatibilityTests
     public async Task SupportedFormat_ReadsImportsAndRoundTripsWhenWritable(string format, string fixture, string fileName)
     {
         var manager = new FileFormatManager(CreateProviders());
-        Assert.Equal(format, manager.GetInstanceFor(fileName).SupportedFormat.FormatId);
+        Assert.Equal(format, manager.GetReaderFor(fileName).SupportedFormat.FormatId);
         Assert.Equal(format, manager.ResolveFormatId(null, fileName, forWrite: false));
-        await using var source = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "FormatFixtures", fixture));
-        var result = await manager.ReadAsync(new FileFormatReadRequest { FormatId = string.Empty, Source = source, FileName = fileName });
-        Assert.True(result.Success, result.Error);
-        var entries = CatalogImportTests.Extract(result.Payload!);
+        var path = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", fixture);
+        var import = await ReadImportAsync(manager, path, format);
+        var entries = CatalogImport.ExtractCatalogEntriesForFormat(import, format, () => { });
         Assert.NotEmpty(entries);
         Assert.All(entries, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Name)));
         Assert.All(entries.Where(entry => entry.ParentId is not null), entry => Assert.Contains(entries, parent => parent.Id == entry.ParentId));
@@ -157,12 +132,15 @@ public sealed class FileFormatCompatibilityTests
             Assert.Contains(entries, entry => entry.Type == CatalogDocumentType.File && entry.Size > 0);
         }
 
-        if (!manager.GetInstanceFor(fileName).SupportedFormat.CanWrite) return;
-        await using var target = new MemoryStream();
-        await manager.WriteAsync(new FileFormatWriteRequest { FormatId = string.Empty, Target = target, FileName = fileName, Payload = result.Payload! });
-        target.Position = 0;
-        var reread = await manager.ReadAsync(new FileFormatReadRequest { FormatId = string.Empty, Source = target, FileName = fileName });
-        var roundTrip = CatalogImportTests.Extract(reread.Payload!);
+        if (!manager.GetWritableFormats().Any(writer => writer.FormatId == format))
+        {
+            return;
+        }
+
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath(fileName);
+        await WriteImportAsync(manager, format, target, import);
+        var roundTrip = await ReadEntriesAsync(manager, target, format);
         Assert.Equal(entries.Select(entry => entry.Name), roundTrip.Select(entry => entry.Name));
         Assert.Equal(entries.Select(entry => entry.Type), roundTrip.Select(entry => entry.Type));
         Assert.Equal(entries.Select(entry => entry.Size), roundTrip.Select(entry => entry.Size));
@@ -178,19 +156,19 @@ public sealed class FileFormatCompatibilityTests
     public async Task ExportOnlyFormats_StillExportAndRejectReading(string format, string name)
     {
         var manager = new FileFormatManager(CreateProviders());
-        var payload = new List<Dictionary<string, object?>>
-        {
-            new() { ["nodeId"] = "1", ["parentId"] = "", ["kind"] = "folder", ["name"] = "Root", ["sizeBytes"] = "0" },
-            new() { ["nodeId"] = "2", ["parentId"] = "1", ["kind"] = "file", ["name"] = "Track.mp3", ["sizeBytes"] = "42" }
-        };
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath(name);
+        CatalogRecord[] records =
+        [
+            new("1", "Root", CatalogRecordKind.Folder),
+            new("2", "Track.mp3", CatalogRecordKind.File) { ParentId = "1", Size = 42 }
+        ];
         Assert.Equal(format, manager.ResolveFormatId(null, name, forWrite: true));
-        await using var target = new MemoryStream();
-        var write = await manager.WriteAsync(new FileFormatWriteRequest { FormatId = format, Target = target, FileName = name, Payload = payload });
-        Assert.True(write.Success, write.Error);
-        var text = System.Text.Encoding.UTF8.GetString(target.ToArray());
+        await manager.WriteCatalogFileAsync(format, target, records.ToAsyncEnumerable());
+        var text = await File.ReadAllTextAsync(target);
         Assert.Contains("Root", text);
         Assert.Contains("Track.mp3", text);
-        await Assert.ThrowsAsync<UnsupportedFileFormatException>(() => manager.ReadAsync(new FileFormatReadRequest { FormatId = string.Empty, Source = target, FileName = name }));
+        Assert.Throws<UnsupportedFileFormatException>(() => manager.ReadCatalog(target));
     }
 
     [Theory]
@@ -203,8 +181,12 @@ public sealed class FileFormatCompatibilityTests
     {
         using var workspace = new TestWorkspace();
         var path = workspace.CreateFile(name, content);
-        var service = new CatalogLoadService(new FileFormatManager(CreateProviders().Where(format =>
-            format.SupportedFormat.FormatId.StartsWith("skycd-", StringComparison.Ordinal))));
+        var service = new CatalogLoadService(new FileFormatManager(CreateProviders().Where(capability => capability switch
+        {
+            IFileReader reader => reader.SupportedFormat.FormatId.StartsWith("skycd-", StringComparison.Ordinal),
+            IFileWriter writer => writer.SupportedFormat.FormatId.StartsWith("skycd-", StringComparison.Ordinal),
+            _ => false
+        })));
 
         await Assert.ThrowsAsync<UnsupportedFileFormatException>(() =>
             service.LoadAsync(path, (_, _) => true, new Progress<int>()));
@@ -245,21 +227,31 @@ public sealed class FileFormatCompatibilityTests
         var manager = new FileFormatManager(CreateProviders());
         var fixture = "wincatalog-standard-en.csv";
         var fixturePath = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", fixture);
-        await using var source = File.OpenRead(fixturePath);
-        Assert.Equal("wincatalog-csv", manager.GetInstanceFor(fixture, source).SupportedFormat.FormatId);
-        source.Position = 0;
-        var result = await manager.ReadAsync(new FileFormatReadRequest { FormatId = string.Empty, Source = source, FileName = fixture });
-        Assert.True(result.Success, result.Error);
-        var entries = CatalogImportTests.Extract(result.Payload!);
+        Assert.Equal("wincatalog-csv", manager.GetReaderFor(fixturePath).SupportedFormat.FormatId);
+        var entries = await ReadEntriesAsync(manager, fixturePath);
         Assert.NotEmpty(entries);
         CatalogImportTests.Persist(entries);
     }
 
-    private static IFileFormatPluginCapability[] CreateProviders() =>
+    private static Task<CatalogFileImport> ReadImportAsync(FileFormatManager manager, string path, string? formatId = null) =>
+        CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), CancellationToken.None);
+
+    private static async Task<IReadOnlyList<CatalogDocument>> ReadEntriesAsync(FileFormatManager manager, string path,
+        string? formatId = null)
+    {
+        formatId ??= manager.GetReaderFor(path).SupportedFormat.FormatId;
+        return CatalogImport.ExtractCatalogEntriesForFormat(await ReadImportAsync(manager, path, formatId), formatId, () => { });
+    }
+
+    private static Task WriteImportAsync(FileFormatManager manager, string formatId, string path, CatalogFileImport import) =>
+        manager.WriteCatalogFileAsync(formatId, path, import.Records.ToAsyncEnumerable(),
+            import.Sections.ToDictionary(section => section.Key, section => (object?)section.Value));
+
+    private static SkyCD.SDK.Capabilities.IPluginCapability[] CreateProviders() =>
     [
         new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdPlugin(),
-        new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyCscdPlugin(),
-        new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyAscdPlugin(),
+        new SkyCD.Plugin.FileFormat.CompressedTextSkyCD.LegacyCscdPlugin(),
+        LegacyAscdReaderFixture.CreateReader(),
         new NativeJsonExportFixture(),
         new SkyCD.Plugin.FileFormat.Csv.Export.CsvCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.WinCatalog.Csv.WinCatalogCsvPlugin(),

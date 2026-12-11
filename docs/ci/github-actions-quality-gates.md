@@ -5,9 +5,11 @@ Default CI validates only the v3 solution path (`SkyCD.slnx`) and does not build
 
 ## Workflows
 - `ci`:
-- `style` job runs `dotnet format --verify-no-changes`.
-- `build-test` job restores, builds, and tests `SkyCD.slnx` on `ubuntu-latest`, `windows-latest`, and
-  `macos-latest`, with at most two OS jobs running at a time (`max-parallel: 2`).
+- `style` job runs `dotnet format --verify-no-changes`, `tools/scripts/ci/check-naming.ps1`,
+  `tools/scripts/ci/check-plugin-icons.ps1` and `tools/scripts/ci/check-workflow-pins.ps1` (host
+  references by branch, not commit SHA; SkyCD/SkyCD#2743).
+- `build-test` job restores, builds, and tests `SkyCD.slnx` on `ubuntu-latest` and `windows-latest`, with
+  at most two OS jobs running at a time (`max-parallel: 2`). `macos-latest` is paused (SkyCD/SkyCD#2738).
 - `license-compliance` job scans dependency licenses with Trivy and fails on CRITICAL/HIGH licenses.
 - `sbom` job (weekly `schedule` and `workflow_dispatch` only) generates the CycloneDX SBOM release artifact.
 - `dependabot-automerge`:

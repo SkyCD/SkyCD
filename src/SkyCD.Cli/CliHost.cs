@@ -10,6 +10,7 @@ using CommandDotNet;
 using Couchbase.Lite;
 using DryIoc;
 using LiteCore.Interop;
+using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.DependencyInjection;
 using SkyCD.Cli.Console;
 using SkyCD.Cli.Console.FileFormats;
@@ -22,10 +23,12 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Cli;
-using SkyCD.SDK.Capabilities.Accounts;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
+using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Managers;
@@ -149,10 +152,15 @@ public sealed class CliHost(
                     pluginManager.RegisterBundledAssembly(assembly);
                 }
 
+                var localizer = LocalizationService.Current;
+                ServiceProvider.RegisterInstance<PluginTranslationResolver>(
+                    namespaceName => new ScopedTranslationProvider(localizer.ForNamespace(namespaceName)));
+                var translations = new PluginTranslationRegistry(localizer, NullLogger<PluginTranslationRegistry>.Instance);
                 pluginDiscoveryBusyMessage = TryDiscoverPlugins(
                     () => pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current));
                 if (pluginDiscoveryBusyMessage is null)
                 {
+                    translations.Refresh(pluginManager.AvailablePlugins);
                     ServiceProvider.ReregisterPluginsService();
                     ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
                 }
@@ -181,8 +189,6 @@ public sealed class CliHost(
         var pluginCapabilities = discoveredPlugins
             .SelectMany(static plugin => plugin.Capabilities)
             .OfType<ICliPluginCapability>().ToArray();
-        ApplyAccountProviders(pluginCapabilities, discoveredPlugins
-            .SelectMany(static plugin => plugin.Capabilities).OfType<IAccountSyncProvider>().ToArray());
         registry.Register(GetSystemCapabilities().Concat(pluginCapabilities));
 
         // Do not fail built-in CLI command execution when optional plugin CLI
@@ -349,7 +355,7 @@ public sealed class CliHost(
         }
         catch (Exception exception)
         {
-            await stderr.WriteLineAsync($"Command failed: {exception.Message}");
+            await stderr.WriteLineAsync($"Command failed: {LocalizationService.Current.DescribeException(exception)}");
             return CliExitCodes.CommandFailed;
         }
         finally
@@ -680,7 +686,15 @@ public sealed class CliHost(
 
         if (!executionResult.Success)
         {
-            await stderr.WriteLineAsync(executionResult.Error ?? "Plugin command failed.");
+            if (executionResult.Error is not null)
+            {
+                await stderr.WriteLineAsync(executionResult.Error);
+            }
+            else if (command.CommandInstance is not ConvertCommand)
+            {
+                await stderr.WriteLineAsync($"Plugin command returned {executionResult.ExitCode}.");
+            }
+
             return executionResult.ExitCode;
         }
 
@@ -742,8 +756,7 @@ public sealed class CliHost(
 
             return mappedExitCode == CliExitCodes.Success
                 ? new ContributionCommandExecutionResult(true, null, mappedExitCode)
-                : new ContributionCommandExecutionResult(false, $"Plugin command returned {mappedExitCode}.",
-                    mappedExitCode);
+                : new ContributionCommandExecutionResult(false, null, mappedExitCode);
         }
         catch (TargetInvocationException exception) when (exception.InnerException is OperationCanceledException &&
                                                           cancellationToken.IsCancellationRequested)
@@ -757,13 +770,16 @@ public sealed class CliHost(
         catch (TargetInvocationException exception)
         {
             return new ContributionCommandExecutionResult(false,
-                exception.InnerException?.Message ?? exception.Message, CliExitCodes.CommandFailed);
+                DescribePluginException(exception.InnerException ?? exception, command.OwnerId), CliExitCodes.CommandFailed);
         }
         catch (Exception exception)
         {
-            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.CommandFailed);
+            return new ContributionCommandExecutionResult(false, DescribePluginException(exception, command.OwnerId), CliExitCodes.CommandFailed);
         }
     }
+
+    private static string DescribePluginException(Exception exception, string pluginId) =>
+        LocalizationService.Current.FindExceptionTranslation(exception, pluginId) ?? exception.Message;
 
     private static async Task<ContributionCommandExecutionResult> ExecuteWithTimeoutAsync(
         Func<CancellationToken, Task<ContributionCommandExecutionResult>> executor,
@@ -778,7 +794,7 @@ public sealed class CliHost(
         }
         catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
         {
-            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.Cancelled);
+            return new ContributionCommandExecutionResult(false, LocalizationService.Current.DescribeException(exception), CliExitCodes.Cancelled);
         }
         catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
         {
@@ -787,7 +803,7 @@ public sealed class CliHost(
         }
         catch (Exception exception)
         {
-            return new ContributionCommandExecutionResult(false, exception.Message, CliExitCodes.CommandFailed);
+            return new ContributionCommandExecutionResult(false, LocalizationService.Current.DescribeException(exception), CliExitCodes.CommandFailed);
         }
     }
 
@@ -841,16 +857,6 @@ public sealed class CliHost(
         new AppRunner(commandInstance.GetType(), new AppSettings(), new Resources())
             .UseDependencyResolver(new CliContributionDependencyResolver(commandInstance));
 
-    internal static void ApplyAccountProviders(
-        IEnumerable<ICliPluginCapability> commands,
-        IReadOnlyList<IAccountSyncProvider> providers)
-    {
-        foreach (var consumer in commands.OfType<IAccountSyncProviderConsumer>())
-        {
-            consumer.Providers = providers;
-        }
-    }
-
     internal static void ApplyJsonOutput(object commandInstance, bool jsonOutput)
     {
         if (jsonOutput && commandInstance is ISupportsJsonOutput jsonCapable)
@@ -864,4 +870,3 @@ public sealed class CliHost(
         string? Error,
         CliExitCodes ExitCode);
 }
-

@@ -6,24 +6,20 @@ on:
     paths:
       - '.github/workflows/plugin-release*.yml'
       - '.github/workflows/release-standalone-plugins.yml'
-      - 'tools/scripts/ci/*release_standalone_plugins.py'
       - '.github/workflows/plugin-package-host.yml'
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
       - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
       - 'tools/SkyCD.Plugin.Release/**'
-      - 'Plugins/Shared/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
   push:
     branches: [main]
     paths:
       - '.github/workflows/plugin-release*.yml'
       - '.github/workflows/release-standalone-plugins.yml'
-      - 'tools/scripts/ci/*release_standalone_plugins.py'
       - '.github/workflows/plugin-package-host.yml'
       - 'tools/scripts/ci/test-plugin-package-install.ps1'
       - 'tests/SkyCD.Plugin.Runtime.Tests/Installation/StandalonePackageTests.cs'
       - 'tools/SkyCD.Plugin.Release/**'
-      - 'Plugins/Shared/Installation/PackageEntryPath.cs'
       - 'tests/SkyCD.Plugin.Release.Tests/**'
   workflow_dispatch:
 
@@ -32,19 +28,12 @@ permissions:
   packages: read
 
 jobs:
-  batch-release-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - run: python3 -m unittest discover -s tools/scripts/ci -p 'test_release_standalone_plugins.py' -v
-
   test:
     strategy:
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.draft && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        # macOS CI is paused (SkyCD/SkyCD#2738).
+        # os: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.draft && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.draft && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -55,6 +44,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test tests/SkyCD.Plugin.Release.Tests --configuration Release -p:RestoreLockedMode=true
+        env:
+          NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
 
   package-install:
     runs-on: ubuntu-latest

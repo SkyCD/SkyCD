@@ -1,23 +1,22 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Formatting;
 using SkyCD.Plugin.Feature.Translation.Contracts;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
-using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Rendering;
 
 /// <summary>One rendered output plus the template and category that produced it.</summary>
 public sealed record GenDescResult(string Text, TemplateInfo Template, string Category, string CategoryTitle);
 
-/// <summary>Fills a template with the host facts and the locally computed category.</summary>
+/// <summary>
+/// Fills a template with the entry's stored properties. Every template variable is a stored property key;
+/// nothing is synthesized from aliases or a separate metadata cache.
+/// </summary>
 public sealed class GenDescRenderer
 {
     private const int MaxTranslationBatches = 16;
@@ -30,10 +29,10 @@ public sealed class GenDescRenderer
         this.translator = translator;
     }
 
-    public GenDescResult Render(DescriptionEntryFacts context, string kind, string? language = null,
+    public GenDescResult Render(GenDescEntryContext context, string kind, string? language = null,
         string? templateId = null) => RenderCore(context, kind, language, templateId, null);
 
-    public async Task<GenDescResult> RenderAsync(DescriptionEntryFacts context, string kind, string? language,
+    public async Task<GenDescResult> RenderAsync(GenDescEntryContext context, string kind, string? language,
         string? templateId, CancellationToken cancellationToken = default)
     {
         var translated = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -64,12 +63,14 @@ public sealed class GenDescRenderer
 
             if (translator is null)
             {
-                throw new GenDescGenerationException("the template requires an enabled Translation plugin");
+                throw new GenDescGenerationException("the template requires an enabled Translation plugin",
+                    "translation_required");
             }
 
             if (batch == MaxTranslationBatches)
             {
-                throw new GenDescGenerationException($"the template exceeded {MaxTranslationBatches} translation batches");
+                throw new GenDescGenerationException($"the template exceeded {MaxTranslationBatches} translation batches",
+                    "translation_batch_limit", MaxTranslationBatches);
             }
 
             var inputs = new List<string>(pending);
@@ -86,7 +87,8 @@ public sealed class GenDescRenderer
 
             if (outputs.Count != inputs.Count)
             {
-                throw new GenDescGenerationException("the translation provider returned an unexpected number of results");
+                throw new GenDescGenerationException("the translation provider returned an unexpected number of results",
+                    "translation_result_count");
             }
 
             for (var index = 0; index < inputs.Count; index++)
@@ -98,35 +100,28 @@ public sealed class GenDescRenderer
         }
     }
 
-    private GenDescResult RenderCore(DescriptionEntryFacts context, string kind,
+    private GenDescResult RenderCore(GenDescEntryContext context, string kind,
         string? language, string? templateId, Func<string, string>? translate, bool allowEmpty = false)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var facts = new DescriptionFacts();
-        foreach (var pair in context.Facts)
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in context.Properties)
         {
-            facts.Force(pair.Key, pair.Value);
+            SetProperty(facts, pair.Key, pair.Value);
         }
 
-        var baseName = Path.GetFileNameWithoutExtension(context.FileName);
-        if (baseName.Length == 0) baseName = context.FileName;
-        facts.Force("Name", baseName);
-        facts.Force("Title", facts.Has("Title") ? facts.Get("Title") : baseName);
-        facts.Force("FileName", context.FileName);
-        facts.Force("Extension", context.Extension);
-        facts.Force("MimeType", context.MimeType);
-        facts.Force("SizeBytes", facts.Has("SizeBytes") ? facts.Get("SizeBytes") : string.Empty);
-
-        var category = GenDescCategory.Detect(context.Extension, context.MimeType, context.Facts);
-        facts.Force("Category", category.Key);
-        facts.Force("CategoryTitle", category.Title);
+        // The detected category is derived from the stored properties, not injected as an extra source.
+        var category = GenDescCategory.Detect(context.Extension, context.MimeType, context.Properties);
+        SetProperty(facts, "Category", category.Key);
+        SetProperty(facts, "CategoryTitle", category.Title);
 
         var languageKey = string.IsNullOrWhiteSpace(language)
             ? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName
             : language.Trim();
         var template = store.Select(kind, context.MimeType, context.Extension, category.Key, languageKey, templateId)
-            ?? throw new GenDescGenerationException($"no {TemplateInfo.NormalizeKind(kind)} template is available");
+            ?? throw new GenDescGenerationException($"no {TemplateInfo.NormalizeKind(kind)} template is available",
+                "template_missing", TemplateInfo.NormalizeKind(kind));
 
         var inheritsLayout = template.IsNfo && NfoTemplateInheritance.UsesLayout(template.Body);
         var source = inheritsLayout
@@ -141,41 +136,21 @@ public sealed class GenDescRenderer
         return new GenDescResult(text, template, category.Key, category.Title);
     }
 
-    private static void EnsureHasText(string text, TemplateInfo template, DescriptionEntryFacts context)
+    private static void SetProperty(Dictionary<string, string> properties, string key, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(value)) return;
+
+        var trimmed = value.Trim();
+        properties[key] = trimmed.Length > 4000 ? trimmed[..4000] : trimmed;
+    }
+
+    private static void EnsureHasText(string text, TemplateInfo template, GenDescEntryContext context)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
             throw new GenDescGenerationException(
-                $"the template '{template.Id}' rendered no text for '{context.FileName}'");
+                $"the template '{template.Id}' rendered no text for '{context.FileName}'",
+                    "template_empty", template.Id, context.FileName);
         }
-    }
-
-    /// <summary>Builds a context for a plain file path, used by the CLI where no catalog is open.</summary>
-    public static async Task<DescriptionEntryFacts> FromFileAsync(string filePath)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
-        var file = new FileInfo(filePath);
-        if (!file.Exists)
-        {
-            throw new FileNotFoundException($"The file '{filePath}' does not exist.", filePath);
-        }
-
-        var extension = file.Extension.ToLowerInvariant();
-        var baseName = Path.GetFileNameWithoutExtension(file.Name);
-        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Name"] = baseName,
-            ["Title"] = baseName,
-            ["FileName"] = file.Name,
-            ["File"] = file.Name,
-            ["Extension"] = extension,
-            ["MimeType"] = GenDescCategory.MimeFromExtension(extension),
-            ["SizeBytes"] = file.Length.ToString(CultureInfo.InvariantCulture),
-            ["Size"] = SizeFormatting.FormatBytesInvariant(file.Length),
-            ["Path"] = file.FullName,
-            ["Directory"] = file.DirectoryName ?? string.Empty,
-            ["LastWriteTime"] = file.LastWriteTimeUtc.ToString("O", CultureInfo.InvariantCulture)
-        };
-        return new DescriptionEntryFacts(file.Name, extension, facts["MimeType"], facts);
     }
 }

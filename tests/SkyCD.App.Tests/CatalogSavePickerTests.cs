@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using SkyCD.SDK.Capabilities.Catalog;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -14,6 +16,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.App.Tests;
 
@@ -145,17 +148,16 @@ public sealed class CatalogSavePickerTests
     }
 
     private sealed class FakeWritablePlugin(string formatId, string displayName, params string[] extensions)
-        : IFileFormatPluginCapability
+        : IFileWriter
     {
         public FileFormatDescriptor SupportedFormat => new(formatId, displayName, extensions, [], true, true);
 
-        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new FileFormatReadResult { Success = false });
-
-        public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new FileFormatWriteResult { Success = true });
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        {
+            await using var target = new FileStream(destinationPath, FileMode.CreateNew);
+            return target.Length;
+        }
     }
 
     [Fact]
@@ -163,7 +165,7 @@ public sealed class CatalogSavePickerTests
     {
         var manager = new FileFormatManager(
             [new CsvListExportPlugin(), new CsvCatalogPlugin(), new JsonCatalogPlugin(),
-                new LegacyAscdPlugin(), new LegacyScdPlugin()]);
+                LegacyAscdReaderFixture.CreateReader(), new LegacyScdPlugin()]);
         var options = CatalogSavePicker.Create(() => manager, "Save catalog", null, out var formats);
 
         Assert.Equal(["legacy-ascd", "legacy-scd"], formats.Select(format => format.FormatId));

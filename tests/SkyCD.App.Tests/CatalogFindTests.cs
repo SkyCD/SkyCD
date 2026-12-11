@@ -114,12 +114,12 @@ public sealed class CatalogFindTests
             Capability = "Metadata",
             SchemaId = "ebook",
             SchemaVersion = 1,
-            Metadata = [new MediaMetadataValueRecord { Key = "Title", Type = MediaMetadataType.Text, Text = title }],
+            Metadata = [new MediaMetadataValueRecord { Key = "Title", Type = CachedMetadataType.Text, Text = title }],
             SchemaFields =
             [
                 new MediaMetadataFieldRecord
                 {
-                    Key = "Title", Type = MediaMetadataType.Text, Role = MediaMetadataFieldRole.PreferredName
+                    Key = "Title", Type = CachedMetadataType.Text, Role = CachedMetadataFieldRole.PreferredName
                 }
             ]
         };

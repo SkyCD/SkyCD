@@ -74,6 +74,44 @@ public sealed class CliHostTests
         return (Exception)constructor.Invoke([errorValue]);
     }
 
+    [Fact]
+    public async Task Open_MalformedAscdUsesTheInjectedCatalog()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = workspace.GetPath("invalid.ascd");
+        await using (var target = File.Create(inputPath))
+        await using (var compressed = new DeflateStream(target, CompressionMode.Compress))
+        await using (var writer = new StreamWriter(compressed))
+        {
+            await writer.WriteLineAsync("# format: skycd-nf 1.0");
+            await writer.WriteLineAsync("{");
+        }
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var result = await new CliHost(output, error).TryRunAsync(["open", inputPath, "--format", "legacy-ascd"]);
+
+        Assert.Equal(CliExitCodes.CommandFailed, result.ExitCode);
+        Assert.Contains("Line 2: Invalid JSON record.", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Convert_MissingInputFile_WritesInputPathToStderrAndReturnsNonzeroExitCode()
+    {
+        using var workspace = new TestWorkspace();
+        var missingPath = workspace.GetPath("does-not-exist.ascd");
+        var outputPath = workspace.GetPath("catalog.csv");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var result = await new CliHost(output, error).TryRunAsync(
+            ["convert", "--in", missingPath, "--out", outputPath]);
+
+        Assert.True(result.Handled);
+        Assert.NotEqual(CliExitCodes.Success, result.ExitCode);
+        Assert.Contains(missingPath, error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Plugin command returned", error.ToString(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("open")]
     [InlineData("convert")]
@@ -759,6 +797,13 @@ public sealed class CliHostTests
         Assert.DoesNotContain("tagDefinitions", error.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("locationDefinitions", error.ToString(), StringComparison.Ordinal);
         Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["open", outputPath])).ExitCode);
+
+        await using (var file = File.OpenRead(outputPath))
+        await using (var compressed = new DeflateStream(file, CompressionMode.Decompress))
+        using (var reader = new StreamReader(compressed))
+        {
+            Assert.Equal("# format: skycd-nf 2.0", await reader.ReadLineAsync());
+        }
 
         var roundTripPath = workspace.GetPath("round-trip.json");
         var exported = await host.TryRunAsync(["convert", "--in", outputPath, "--out", roundTripPath]);

@@ -1,6 +1,7 @@
 using System;
 using SkyCD.Couchbase;
 using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Core.Storage;
 
@@ -11,7 +12,7 @@ namespace SkyCD.Core.Storage;
 public sealed class AppPluginStorageApiFactory(DatabaseManager databaseManager)
 {
     /// <summary>Creates the application-scoped storage API for one plugin identity.</summary>
-    public IPluginSettingsStorage ForPlugin(string pluginId)
+    public IPluginDatabaseService ForPlugin(string pluginId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         return new AppPluginStorageApi(databaseManager.GetDatabase(), pluginId);

@@ -6,7 +6,7 @@
 scan the host offers every file to `ArchivesIndexPlugin` (an `IIndexWorkItemProvider`); when the file
 name matches a supported archive, the plugin extracts its entries into a temporary directory and
 returns them as work items so enabled metadata plugins can inspect the extracted files. It never
-writes to or modifies an archive, and the plugin exposes no `IFileFormatPluginCapability`: opening an
+writes to or modifies an archive, and the plugin exposes no `IFileReader` or `IFileWriter`: opening an
 archive as a catalog view is handled by the separate `SkyCD.Plugin.FileFormat.Tar` (TAR) plugin.
 
 The assembly has one discovery entry with one `[assembly: PluginId]` value,
@@ -54,7 +54,7 @@ is being copied.
 
 ## Shared path and name handling
 
-- `PackageEntryPath` normalizes entry names to forward slashes and flags absolute, drive-qualified and
+- `SkyCD.IO.FileSystem.Path` normalizes entry names to forward slashes and flags absolute, drive-qualified and
   traversal paths as unsafe before extraction. Every resolved target is re-checked to stay under the
   temporary root, so archive contents never escape it. TAR additionally rejects control characters,
   and RAR drops `.` segments while still rejecting `..` traversal.

@@ -757,6 +757,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     private static OperationLogEntry BuildPluginFailureEntry(PluginFailureGroup group)
     {
         var failure = group.Failure;
+        var translatedFailure = LocalizationService.Current.FindPluginFailureTranslation(failure);
         var suffix = group.Count <= 1
             ? string.Empty
             : group.Files.Count == 0
@@ -769,14 +770,14 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
             return new OperationLogEntry(
                 OperationLogLevel.Warning,
                 LocalizationService.Current.Format(TextKeys.PluginPreviewUnavailable,
-                    failure.PluginId, failure.Reason ?? failure.ExceptionType) + suffix,
+                    failure.PluginId, translatedFailure ?? failure.Reason ?? failure.ExceptionType) + suffix,
                 details: $"fingerprint {failure.Fingerprint}");
         }
 
         return new OperationLogEntry(
             OperationLogLevel.Error,
             LocalizationService.Current.Format(TextKeys.PluginErrorDuringOperation,
-                failure.Operation, failure.PluginName, failure.PluginId, failure.ExceptionType) + suffix,
+                failure.Operation, failure.PluginName, failure.PluginId, translatedFailure ?? failure.ExceptionType) + suffix,
             details: failure.Reason is null
                 ? $"fingerprint {failure.Fingerprint}; {failure.ExceptionType}"
                 : $"fingerprint {failure.Fingerprint}; {failure.ExceptionType}: {failure.Reason}");

@@ -16,10 +16,6 @@
     <ItemGroup>
     </ItemGroup>
     <ItemGroup>
-        <ProjectReference Include="../../Plugins/SkyCD.Plugin.Metadata.AniDb/SkyCD.Plugin.Metadata.AniDb.csproj"/>
-        <ProjectReference Include="../../Plugins/SkyCD.Plugin.Metadata.AnimeNewsNetwork/SkyCD.Plugin.Metadata.AnimeNewsNetwork.csproj"/>
-        <ProjectReference Include="../../Plugins/SkyCD.Plugin.Metadata.Imdb/SkyCD.Plugin.Metadata.Imdb.csproj"/>
-        <ProjectReference Include="../../Plugins/SkyCD.Plugin.Metadata.Wikipedia/SkyCD.Plugin.Metadata.Wikipedia.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Core\SkyCD.Core.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
@@ -39,7 +35,7 @@
     </ItemGroup>
     <ItemGroup>
         <!-- Exercises the icon resource the host reads from every plugin assembly. -->
-        <EmbeddedResource Include="../../Plugins/SkyCD.Plugin.FileFormat.LegacySkyCD/Assets/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico"/>
+        <EmbeddedResource Include="Fixtures/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico"/>
     </ItemGroup>
     <ItemGroup>
         <!-- Slice plugin assemblies packaged by staged-install fixtures and copied next to the tests. -->
@@ -92,4 +88,6 @@
         <Copy SourceFiles="$(IntermediateOutputPath)IdentityTwin/SkyCD.Plugin.SlipSlice.dll"
               DestinationFiles="$(OutDir)IdentityTwin.dll"/>
     </Target>
+    <ItemGroup>
+    </ItemGroup>
 </Project>

@@ -1,7 +1,9 @@
 using System.Linq;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Managers;
 using Xunit;
+using SkyCD.TestFixtures;
 
 namespace SkyCD.LegacyFormats.Tests;
 
@@ -32,5 +34,5 @@ public sealed class LegacyCatalogFormatRegistrationTests
     }
 
     private static FileFormatManager CreateManager() =>
-        new([new LegacyScdPlugin(), new LegacyScdBinaryPlugin(), new LegacyCscdPlugin(), new LegacyAscdPlugin()]);
+        new([new LegacyScdPlugin(), new LegacyScdBinaryPlugin(), new LegacyCscdPlugin(), LegacyAscdReaderFixture.CreateReader()]);
 }

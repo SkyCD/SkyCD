@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,41 +23,83 @@ public sealed class MetadataProviderPriorityTests
             {
                 PriorityOverride = 100
             }]);
-        var item = new MediaItem(".test", null, 0);
+        var item = new MediaScanItem(".test", null, 0);
 
         var resolved = manager.ResolveProviders(item);
         var captured = await manager.ProcessAsync(item, _ => Task.FromResult<Stream>(new MemoryStream()),
-            sourcePath: "file.test");
+            sourcePath: Path.GetFullPath("file.test"));
 
         Assert.Equal(["z", "a"], invoked);
         Assert.Equal(["z", "a"], captured.Select(result => result.PluginId));
         Assert.Equal([100, 20], resolved.Select(provider => provider.Priority));
     }
 
-    private static MediaDescriptor Descriptor(int priority) =>
-        new([".test"], [], new MediaMetadataSchema("test.priority", 1, []), Priority: priority);
-
-    private sealed class StreamMetadata(Action onExtract) : IMediaMetadataCapability
+    [Fact]
+    public async Task FileGathererReceivesPropertiesFromHigherPriorityPathGatherer()
     {
-        public MediaDescriptor Descriptor => MetadataProviderPriorityTests.Descriptor(20);
+        var manager = new MediaExtensionManager([
+            new MediaProvider("stream", "1", new StreamMetadata(() => { }, properties =>
+            {
+                Assert.Equal("tt0133093", properties["ImdbId"]);
+                Assert.Equal("The Matrix", properties["Title"]);
+            })),
+            new MediaProvider("path", "1", new LocalMetadata(() => { }, "tt0133093",
+                properties => properties["Title"] = "The Matrix"))
+            {
+                PriorityOverride = 100
+            }]);
 
-        public Task<MediaExtractionResult> ExtractAsync(MediaItem item, IMediaSource source,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+        var results = await manager.ProcessAsync(new MediaScanItem(".test", null, 0),
+            _ => Task.FromResult<Stream>(new MemoryStream()), sourcePath: Path.GetFullPath("file.test"));
+
+        Assert.Equal(2, results.Count);
+        Assert.All(results, result => Assert.False(result.Failed));
+    }
+
+    private static TestFileGathererOptions Descriptor(int priority) =>
+        new TestFileGathererOptions("test.priority", 1) { Extensions = [".test"], Priority = priority };
+
+    private sealed class StreamMetadata(Action onExtract, Action<IDictionary<string, object>>? inspect = null)
+        : IMetadataGatherer
+    {
+        public string SourceId => "stream";
+        public string DisplayName => "Stream";
+        private TestFileGathererOptions FileOutput => Descriptor(20);
+        public bool IsSupported(MetadataGatheringInput input) => input.FileExtension == "test";
+        public IReadOnlyList<string> SupportedExtensions => FileOutput.Extensions;
+        public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
+        public int GatheringPriority => FileOutput.Priority;
+        public bool IsOptIn => FileOutput.IsOptIn;
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             onExtract();
-            return Task.FromResult(new MediaExtractionResult([]));
+            inspect?.Invoke(properties);
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
 
-    private sealed class LocalMetadata(Action onExtract) : ILocalMediaMetadataCapability
+    private sealed class LocalMetadata(Action onExtract, string? id = null,
+        Action<IDictionary<string, object>>? edit = null) : IMetadataGatherer
     {
-        public MediaDescriptor Descriptor => MetadataProviderPriorityTests.Descriptor(-10);
+        public string SourceId => "path";
+        public string DisplayName => "Path";
+        private TestFileGathererOptions FileOutput => Descriptor(-10);
+        public bool IsSupported(MetadataGatheringInput input) => input.FileExtension == "test";
+        public IReadOnlyList<string> SupportedExtensions => FileOutput.Extensions;
+        public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
+        public int GatheringPriority => FileOutput.Priority;
+        public bool IsOptIn => FileOutput.IsOptIn;
 
-        public Task<MediaExtractionResult> ExtractAsync(LocalMediaContext context,
-            IProgress<MediaProgress>? progress, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
+            Assert.Equal(MetadataTargetKind.FilePath, target.Kind);
             onExtract();
-            return Task.FromResult(new MediaExtractionResult([]));
+            edit?.Invoke(properties);
+            if (id is not null) properties["ImdbId"] = id;
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
 }

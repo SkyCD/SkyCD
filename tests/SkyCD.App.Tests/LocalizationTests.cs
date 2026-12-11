@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Avalonia.Data;
-using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -53,7 +52,7 @@ public class LocalizationTests : IDisposable
             ["en"] = "greeting: Hello\nenglishOnly: English fallback",
             ["fr"] = "greeting: Bonjour",
             ["fr-CA"] = "regional: Allô"
-        }));
+        }).GetCatalog);
 
         Assert.Equal("Allô", service.Get("sample.regional", CultureInfo.GetCultureInfo("fr-CA")));
         Assert.Equal("Bonjour", service.Get("sample.greeting", CultureInfo.GetCultureInfo("fr-CA")));
@@ -70,7 +69,7 @@ public class LocalizationTests : IDisposable
         {
             ["en"] = "greeting: Hello",
             ["fr"] = "greeting: Bonjour"
-        }));
+        }).GetCatalog);
         var properties = new List<string?>();
         service.PropertyChanged += (_, args) => properties.Add(args.PropertyName);
 
@@ -93,7 +92,7 @@ public class LocalizationTests : IDisposable
         {
             ["en"] = "title: Title",
             ["fr"] = "title: Titre"
-        }));
+        }).GetCatalog);
 
         Assert.Equal("Titre", service.Get("sample.title"));
     }
@@ -102,9 +101,9 @@ public class LocalizationTests : IDisposable
     public void ReplaceAndUnregister_OnlyAffectTheRegisteredNamespace()
     {
         var service = new LocalizationService();
-        service.Register("first", new TranslationProvider(new Dictionary<string, string> { ["en"] = "title: First\nold: Old" }));
-        service.Register("second", new TranslationProvider(new Dictionary<string, string> { ["en"] = "title: Second" }));
-        service.Register("first", new TranslationProvider(new Dictionary<string, string> { ["en"] = "title: Replacement" }));
+        service.Register("first", new TranslationProvider(new Dictionary<string, string> { ["en"] = "title: First\nold: Old" }).GetCatalog);
+        service.Register("second", new TranslationProvider(new Dictionary<string, string> { ["en"] = "title: Second" }).GetCatalog);
+        service.Register("first", new TranslationProvider(new Dictionary<string, string> { ["en"] = "title: Replacement" }).GetCatalog);
 
         Assert.Equal("Replacement", service.Get("first.title", CultureInfo.GetCultureInfo("en")));
         Assert.Equal("first.old", service.Get("first.old"));
@@ -130,7 +129,7 @@ public class LocalizationTests : IDisposable
                   location:
                     latitude: Latitude
                 """
-        }));
+        }).GetCatalog);
 
         Assert.Equal("Save", service.Get("sample.common.save"));
         Assert.Equal("Latitude", service.Get("sample.dialog.location.latitude"));
@@ -144,7 +143,7 @@ public class LocalizationTests : IDisposable
         service.Register("sample", new TranslationProvider(new Dictionary<string, string>
         {
             ["en"] = "count: '{0} {0:plural:item|items}'"
-        }));
+        }).GetCatalog);
 
         Assert.Equal("1 item", service.Format("sample.count", 1));
         Assert.Equal("2 items", service.Format("sample.count", 2));
@@ -159,7 +158,7 @@ public class LocalizationTests : IDisposable
         service.Register("sample", new TranslationProvider(new Dictionary<string, string>
         {
             ["en"] = "amount: '{0:N2}'"
-        }));
+        }).GetCatalog);
         const decimal amount = 1234.5m;
 
         var formatted = service.Format("sample.amount", amount);
@@ -176,7 +175,7 @@ public class LocalizationTests : IDisposable
         {
             ["en"] = "title: Original",
             ["lt"] = "title: Originalus"
-        }));
+        }).GetCatalog);
 
         Assert.Equal("Originalus", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
 
@@ -186,7 +185,7 @@ public class LocalizationTests : IDisposable
         {
             ["en"] = "title: Replacement",
             ["lt"] = "title: First\ntitle: Duplicate"
-        }));
+        }).GetCatalog);
 
         Assert.Equal("Replacement", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
         Assert.Equal("Originalus", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
@@ -202,20 +201,17 @@ public class LocalizationTests : IDisposable
             ["en"] = "title: Title",
             ["lt"] = "title: Pavadinimas"
         });
-        service.Register("sample", provider);
+        service.Register("sample", provider.GetCatalog);
 
-        Assert.Equal(0, provider.SnapshotReads);
         Assert.Empty(provider.CatalogReads);
 
         Assert.Equal("Title", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
-        Assert.Equal(0, provider.SnapshotReads);
         Assert.Equal(["en"], provider.CatalogReads.Keys);
 
         Assert.Equal("Title", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
         Assert.Equal(["en"], provider.CatalogReads.Keys);
 
         Assert.Equal("Pavadinimas", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
-        Assert.Equal(0, provider.SnapshotReads);
         Assert.Equal(2, provider.CatalogReads.Count);
     }
 
@@ -223,7 +219,7 @@ public class LocalizationTests : IDisposable
     public void Get_ThrowingProviderFallsBackWithoutThrowing()
     {
         var service = new LocalizationService();
-        service.Register("sample", new ThrowingProvider());
+        service.Register("sample", _ => throw new InvalidOperationException("Broken provider."));
 
         Assert.Equal("sample.title", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
         Assert.Equal("sample.title", service.Get("sample.title", CultureInfo.GetCultureInfo("en")));
@@ -237,7 +233,7 @@ public class LocalizationTests : IDisposable
         {
             ["en"] = "title: English title",
             ["lt"] = "title: null"
-        }));
+        }).GetCatalog);
 
         Assert.Equal("English title", service.Get("sample.title", CultureInfo.GetCultureInfo("lt")));
     }
@@ -250,7 +246,7 @@ public class LocalizationTests : IDisposable
         {
             ["en"] = "title: Title\ncount: '{0} {0:plural:item|items}'",
             ["lt"] = "title: Pavadinimas"
-        }));
+        }).GetCatalog);
         var text = service.ForNamespace("sample");
 
         Assert.Equal("Title", text.Get("title", CultureInfo.GetCultureInfo("en")));
@@ -268,7 +264,7 @@ public class LocalizationTests : IDisposable
         {
             ["en"] = "title: Title",
             ["fr"] = "title: Titre"
-        }));
+        }).GetCatalog);
         var text = service.ForNamespace("sample");
         service.SetCulture(CultureInfo.GetCultureInfo("fr-CA"));
 
@@ -283,7 +279,7 @@ public class LocalizationTests : IDisposable
         service.Register("plugins.feature.demo", new TranslationProvider(new Dictionary<string, string>
         {
             ["en"] = "title: Demo"
-        }));
+        }).GetCatalog);
         service.RegisterPluginNamespace("demo", "plugins.feature.demo");
 
         Assert.Equal("Demo", service.ForPlugin("demo").Get("title", CultureInfo.GetCultureInfo("en")));
@@ -291,7 +287,7 @@ public class LocalizationTests : IDisposable
         service.Register("plugins.unknown", new TranslationProvider(new Dictionary<string, string>
         {
             ["en"] = "title: Legacy"
-        }));
+        }).GetCatalog);
 
         Assert.Equal("Legacy", service.ForPlugin("unknown").Get("title", CultureInfo.GetCultureInfo("en")));
 
@@ -320,34 +316,19 @@ public class LocalizationTests : IDisposable
         Assert.Equal("[core.ui.Cancel]", binding.Path);
     }
 
-    private sealed class TranslationProvider(IReadOnlyDictionary<string, string> translations) : ITranslationProvider
+    private sealed class TranslationProvider(IReadOnlyDictionary<string, string> translations)
     {
-        public IReadOnlyDictionary<string, string> GetTranslations() => translations;
+        public string? GetCatalog(string culture) => translations.GetValueOrDefault(culture);
     }
 
-    private sealed class CountingProvider(IReadOnlyDictionary<string, string> catalogs) : ITranslationProvider
+    private sealed class CountingProvider(IReadOnlyDictionary<string, string> catalogs)
     {
-        public int SnapshotReads { get; private set; }
         public Dictionary<string, int> CatalogReads { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-        public IReadOnlyDictionary<string, string> GetTranslations()
-        {
-            SnapshotReads++;
-            throw new InvalidOperationException("Catalogs must load on demand, not as an eager snapshot.");
-        }
 
         public string? GetCatalog(string cultureName)
         {
             CatalogReads[cultureName] = CatalogReads.GetValueOrDefault(cultureName) + 1;
             return catalogs.GetValueOrDefault(cultureName);
         }
-
-        public IReadOnlySet<string> GetSupportedCultures() =>
-            catalogs.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
-    }
-
-    private sealed class ThrowingProvider : ITranslationProvider
-    {
-        public IReadOnlyDictionary<string, string> GetTranslations() => throw new InvalidOperationException("Broken provider.");
     }
 }

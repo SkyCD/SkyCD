@@ -1,5 +1,7 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.Presentation.Localization;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.UI.Localization;
-using SkyCD.UI.Capture;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -30,8 +32,8 @@ using SkyCD.UI.Controls.Preview;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
+using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Operations;
@@ -169,6 +171,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private DescriptionExtensionManager descriptionExtensionManager = new([]);
     private IOnlineMetadataService? onlineMetadataService;
     private AiDescriptionService? aiDescriptionService;
+    private CatalogMetadataWorkflow? catalogMetadataWorkflow;
     private CancellationTokenSource? pluginCommandCancellation;
     private MediaMetadataService? mediaMetadataService;
     private IMediaTargetMetadataProvider? mediaTargetProvider;
@@ -212,7 +215,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private static bool HasLocalSource(CatalogDocument entry, IReadOnlyDictionary<string, CatalogDocument> catalog)
     {
         if (entry.Type != CatalogDocumentType.File ||
-            !entry.Properties.TryGetValue(MediaMetadataService.SourcePathPropertyKey, out var path) ||
+            !entry.Properties.TryGetValue(KnownPropertyKeys.FullName, out var path) ||
             string.IsNullOrWhiteSpace(path?.ToString()))
         {
             return false;
@@ -263,7 +266,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         aiDescriptionService = catalogRepository is null
             ? null
             : new AiDescriptionService(catalogRepository, mediaCacheStore, descriptionExtensionManager.Capability,
-                aiScanPolicyFactory, onlineMetadataService);
+                aiScanPolicyFactory);
+        catalogMetadataWorkflow = catalogRepository is not null && onlineMetadataService is not null
+            ? new CatalogMetadataWorkflow(catalogRepository, mediaCacheStore, onlineMetadataService)
+            : null;
     }
 
     private void RebuildMenuItems()
@@ -414,27 +420,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         openCatalogState = state;
         state.Attach(catalogRepository);
         state.Path = CurrentCatalogPath;
-    }
-
-    /// <summary>
-    /// Queues captured entries durably and drains the queue in the background, so a capture keeps importing
-    /// while metadata extraction runs off the UI thread and resumes after a restart.
-    /// </summary>
-    private void EnqueueCapturedEntries(IReadOnlyList<string> entryIds)
-    {
-        var queue = captureMetadataQueue;
-        if (queue is null || entryIds.Count == 0 || isDisposed)
-        {
-            return;
-        }
-
-        var enqueuedAt = DateTimeOffset.UtcNow;
-        foreach (var entryId in entryIds)
-        {
-            queue.Enqueue(entryId, enqueuedAt);
-        }
-
-        RequestCaptureMetadataExtraction();
     }
 
     private void RequestCaptureMetadataExtraction()
@@ -594,31 +579,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets whether captured files can be written into an open, writable catalog right now.</summary>
     public bool IsCaptureCatalogOpen => !isDisposed && !IsCatalogLoading && catalogRepository is not null;
+    private const string CaptureConfigurationPrefix = "Source factory: ";
+    private const string CaptureLocalizationValuePrefix = "i18n:";
+    private const string LegacyCaptureSourceIdProperty = "SkyCD.Capture.SourceId";
     private const string CapturePausedProperty = "CapturePaused";
     private static bool IsCaptureFolder(CatalogDocument document) =>
         document.Type == CatalogDocumentType.Folder &&
         (document.IconGlyph == CatalogDocument.CaptureFolderIconGlyph ||
-         document.Properties.ContainsKey(ICaptureCatalogPlacement.SourceIdProperty));
+         document.Properties.ContainsKey(LegacyCaptureSourceIdProperty));
 
-    private static bool IsPausedCaptureFolder(CatalogDocument document) =>
+    internal static bool IsPausedCaptureFolder(CatalogDocument document) =>
         document.Properties.TryGetValue(CapturePausedProperty, out var value) &&
         bool.TryParse(value?.ToString(), out var paused) && paused;
-
-    public bool IsCapturePaused(string sourceId, string folder, string? parentId)
-    {
-        var repository = catalogRepository;
-        if (repository is null || !IsCaptureCatalogOpen)
-        {
-            return false;
-        }
-
-        var parent = parentId is not null && repository.Get(parentId) is { } selected && DropDestination.IsContainer(selected.Type)
-            ? parentId
-            : repository.GetRoots().FirstOrDefault(entry => DropDestination.IsContainer(entry.Type))?.Id;
-        return parent is not null &&
-            FindCaptureFolder(repository, parent, folder, sourceId) is { } captureFolder &&
-            IsPausedCaptureFolder(captureFolder);
-    }
 
     [RelayCommand]
     private void ToggleCapturePaused(string? folderId)
@@ -628,6 +600,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var liveSourceChanged = false;
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
             if (repository.Get(folderId) is not { } folder || !IsCaptureFolder(folder))
@@ -637,8 +610,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
             folder.Properties[CapturePausedProperty] = !IsPausedCaptureFolder(folder);
             repository.Save(folder.Id, folder);
+            liveSourceChanged = folder.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty);
             MarkCatalogEdited(isUndoRecorded: false);
         });
+        if (liveSourceChanged)
+        {
+            openCatalogState?.NotifyLiveSourceFoldersChanged();
+        }
+
         RefreshFeatureContextMenus();
     }
 
@@ -655,340 +634,15 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 Command = ToggleCapturePausedCommand,
                 CommandParameter = folder.Id
             };
-        }
-    }
-
-    public async Task EnsureCaptureFolderAsync(string name, string? parentId, string? sourceId = null,
-        IReadOnlyDictionary<string, string>? configuration = null)
-    {
-        var repository = catalogRepository;
-        if (repository is null || !IsCaptureCatalogOpen)
-        {
-            throw new MotionCaptureCatalogUnavailableException();
-        }
-
-        var changedFolders = new List<string>();
-        var configurationChanged = false;
-        await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
-        {
-            if (!ReferenceEquals(catalogRepository, repository) || !IsCaptureCatalogOpen)
+            if (HasLiveSourceDestination(folder))
             {
-                throw new MotionCaptureCatalogUnavailableException();
-            }
-
-            var parent = ResolveCaptureParent(repository, parentId);
-            var folderId = EnsureCaptureFolder(repository, parent, name, isCaptureSource: true,
-                changedFolders: changedFolders, sourceId: sourceId);
-            if (configuration is not null && repository.Get(folderId) is { } folder)
-            {
-                const string prefix = ISourceFactoryFolderHost.ConfigurationPrefix;
-                foreach (var key in folder.Properties.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal) &&
-                             !configuration.ContainsKey(key[prefix.Length..])).ToArray())
+                yield return new MainMenuItemViewModel
                 {
-                    folder.Properties.Remove(key);
-                    configurationChanged = true;
-                }
-                foreach (var (label, value) in configuration)
-                {
-                    var key = prefix + label;
-                    if (!folder.Properties.TryGetValue(key, out var existing) || !Equals(existing, value))
-                    {
-                        folder.Properties[key] = value;
-                        configurationChanged = true;
-                    }
-                }
-                if (configurationChanged)
-                {
-                    repository.Save(folderId, folder);
-                }
+                    Header = LocalizationService.Current.Get(UiKeys.LiveSourceDestination),
+                    Command = ChangeLiveSourceDestinationCommand,
+                    CommandParameter = folder.Id
+                };
             }
-        }));
-
-        void Refresh()
-        {
-            if (!isDisposed && ReferenceEquals(catalogRepository, repository) &&
-                (changedFolders.Count > 0 || configurationChanged))
-            {
-                RefreshTreeNodes();
-                RefreshBrowserItemsForSelection();
-                MarkCatalogEdited(isUndoRecorded: false);
-            }
-        }
-
-        if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
-        {
-            Refresh();
-        }
-        else
-        {
-            await Dispatcher.UIThread.InvokeAsync(Refresh);
-        }
-    }
-
-    private static string ResolveCaptureParent(CatalogDocumentRepository repository, string? parentId)
-    {
-        if (parentId is not null && repository.Get(parentId) is { } parent && DropDestination.IsContainer(parent.Type))
-        {
-            return parentId;
-        }
-
-        var root = repository.GetRoots().FirstOrDefault(entry => DropDestination.IsContainer(entry.Type));
-        if (root is not null)
-        {
-            return root.Id;
-        }
-
-        var libraryId = DropDestination.LibraryRootId;
-        repository.Save(libraryId, new CatalogDocument
-        {
-            Id = libraryId,
-            Name = "Library",
-            Type = CatalogDocumentType.Folder
-        });
-        return libraryId;
-    }
-
-    private static string EnsureCaptureFolder(CatalogDocumentRepository repository, string parent, string name,
-        bool isCaptureSource = false, List<string>? changedFolders = null, string? sourceId = null)
-    {
-        var existing = FindCaptureFolder(repository, parent, name, sourceId);
-        if (existing is not null)
-        {
-            var changed = false;
-            if (isCaptureSource && !existing.Properties.ContainsKey("Icon"))
-            {
-                existing.Properties["Icon"] = CatalogDocument.CaptureFolderIconGlyph;
-                changed = true;
-            }
-
-            if (sourceId is not null && !existing.Properties.ContainsKey(ICaptureCatalogPlacement.SourceIdProperty))
-            {
-                existing.Properties[ICaptureCatalogPlacement.SourceIdProperty] = sourceId;
-                changed = true;
-            }
-
-            if (changed)
-            {
-                repository.Save(existing.Id, existing);
-                changedFolders?.Add(existing.Id);
-            }
-
-            return existing.Id;
-        }
-
-        var id = Guid.NewGuid().ToString("N");
-        var folder = new CatalogDocument
-        {
-            Id = id,
-            ParentId = parent,
-            Name = name,
-            Type = CatalogDocumentType.Folder
-        };
-        if (isCaptureSource)
-        {
-            folder.Properties["Icon"] = CatalogDocument.CaptureFolderIconGlyph;
-        }
-
-        if (sourceId is not null)
-        {
-            folder.Properties[ICaptureCatalogPlacement.SourceIdProperty] = sourceId;
-        }
-
-        repository.Save(id, folder);
-        changedFolders?.Add(id);
-        return id;
-    }
-
-    private static CatalogDocument? FindCaptureFolder(CatalogDocumentRepository repository, string parent,
-        string name, string? sourceId)
-    {
-        var children = repository.GetChildrenOf(parent);
-        if (sourceId is not null)
-        {
-            var bySource = children.FirstOrDefault(entry => entry.Type == CatalogDocumentType.Folder &&
-                entry.Properties.TryGetValue(ICaptureCatalogPlacement.SourceIdProperty, out var id) &&
-                string.Equals(id?.ToString(), sourceId, StringComparison.Ordinal));
-            if (bySource is not null)
-            {
-                return bySource;
-            }
-        }
-
-        return children.FirstOrDefault(entry => entry.Type == CatalogDocumentType.Folder && entry.Name == name &&
-            (sourceId is null || !entry.Properties.ContainsKey(ICaptureCatalogPlacement.SourceIdProperty)));
-    }
-
-    /// <summary>
-    /// Writes captured files into the open catalog under the capture folder the plugin reports, then queues
-    /// their metadata extraction. Safe to call from a plugin worker thread.
-    /// </summary>
-    public async Task ImportSourceFilesAsync(IReadOnlyList<SourceFile> files,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(files);
-        if (files.Count <= 0)
-        {
-            return;
-        }
-
-        // The plugin keeps running across catalog switches, so the repository and root are resolved on
-        // every call instead of when the capture source was configured.
-        var repository = catalogRepository;
-        if (repository is null || !IsCaptureCatalogOpen)
-        {
-            throw new MotionCaptureCatalogUnavailableException();
-        }
-
-        var importedParents = new List<string?>();
-        var createdEntryIds = new List<string>();
-        var changedFolders = new List<string>();
-        await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
-        {
-            if (!IsCaptureCatalogOpen)
-            {
-                throw new MotionCaptureCatalogUnavailableException();
-            }
-
-            foreach (var file in files)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                file.Properties.TryGetValue(ICaptureCatalogPlacement.ParentIdProperty, out var selectedParent);
-                file.Properties.TryGetValue(ICaptureCatalogPlacement.SourceIdProperty, out var captureSourceId);
-                var destination = ResolveCaptureParent(repository, selectedParent);
-                var folder = EnsureCaptureFolder(repository, destination, file.Folder, isCaptureSource: true,
-                    changedFolders: changedFolders, sourceId: captureSourceId);
-                var parent = EnsureCaptureFolder(repository, folder, file.Date, changedFolders: changedFolders);
-                file.Properties.TryGetValue(ICaptureCatalogPlacement.TemporaryPathProperty, out var temporaryPath);
-                var temporary = temporaryPath is not null && string.Equals(Path.GetFileName(temporaryPath), file.Name,
-                    StringComparison.Ordinal);
-                var id = temporaryPath is null ? Guid.NewGuid().ToString("N") :
-                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                        System.Text.Encoding.UTF8.GetBytes($"{parent}/{temporaryPath}"))[..16]).ToLowerInvariant();
-                var properties = new PropertiesCollection();
-                foreach (var property in file.Properties)
-                {
-                    if (!property.Key.Equals(ICaptureCatalogPlacement.ParentIdProperty, StringComparison.OrdinalIgnoreCase) &&
-                        !property.Key.Equals(ICaptureCatalogPlacement.SourceIdProperty, StringComparison.OrdinalIgnoreCase) &&
-                        !property.Key.Equals(ICaptureCatalogPlacement.TemporaryPathProperty, StringComparison.OrdinalIgnoreCase))
-                    {
-                        properties[property.Key] = property.Value;
-                    }
-                }
-                repository.Save(id, new CatalogDocument
-                {
-                    Id = id,
-                    ParentId = parent,
-                    Name = file.Name,
-                    Size = file.Size,
-                    Type = CatalogDocumentType.File,
-                    Properties = properties
-                });
-                importedParents.Add(parent);
-                if (!temporary)
-                {
-                    createdEntryIds.Add(id);
-                }
-            }
-        }), cancellationToken).ConfigureAwait(false);
-
-        EnqueueCapturedEntries(createdEntryIds);
-
-        // Captured files land in folders that were just created empty, so their totals have to be
-        // summed from the files in the same pass (#1001).
-        await Task.Run(
-            () => CatalogSizeMaintenance.RecalculateAncestors(repository, importedParents),
-            cancellationToken).ConfigureAwait(false);
-
-        void RefreshAfterImport()
-        {
-            if (isDisposed)
-            {
-                return;
-            }
-
-            if (changedFolders.Count > 0)
-            {
-                RefreshTreeNodes();
-            }
-
-            RefreshBrowserItemsForSelection(preserveViewport: true);
-            MarkCatalogEdited(isUndoRecorded: false);
-        }
-
-        if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
-        {
-            RefreshAfterImport();
-        }
-        else
-        {
-            await Dispatcher.UIThread.InvokeAsync(RefreshAfterImport);
-        }
-    }
-
-    internal async Task RemoveExpiredCaptureAsync(string sourceId, string folder, string? parentId, string path,
-        CancellationToken cancellationToken)
-    {
-        if (catalogRepository is not { } repository || !IsCaptureCatalogOpen)
-        {
-            return;
-        }
-
-        string? changedParent = null;
-        await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
-        {
-            if (!ReferenceEquals(catalogRepository, repository) || !IsCaptureCatalogOpen)
-            {
-                return;
-            }
-
-            var root = parentId is not null && repository.Get(parentId) is { } parent && DropDestination.IsContainer(parent.Type)
-                ? parentId
-                : repository.GetRoots().FirstOrDefault(entry => DropDestination.IsContainer(entry.Type))?.Id;
-            if (root is null || FindCaptureFolder(repository, root, folder, sourceId) is not { } sourceFolder ||
-                FindCaptureFolder(repository, sourceFolder.Id, Path.GetFileName(Path.GetDirectoryName(path))!, null) is not { } day)
-            {
-                return;
-            }
-
-            foreach (var file in repository.GetChildrenOf(day.Id).Where(entry => entry.Type == CatalogDocumentType.File &&
-                         entry.Name == Path.GetFileName(path) && entry.Properties.TryGetValue("FullName", out var stored) &&
-                         string.Equals(path, stored?.ToString(), StringComparison.Ordinal)).ToArray())
-            {
-                using var storedDocument = repository.Collection.GetDocument(file.Id);
-                if (storedDocument is not null)
-                {
-                    repository.Collection.Delete(storedDocument);
-                    changedParent = day.Id;
-                }
-            }
-        }), cancellationToken).ConfigureAwait(false);
-
-        if (changedParent is null)
-        {
-            return;
-        }
-
-        // The direct collection delete bypasses the repository's snapshot invalidation.
-        repository.InvalidateSnapshot();
-        await Task.Run(() => CatalogSizeMaintenance.RecalculateAncestors(repository, [changedParent]),
-            cancellationToken).ConfigureAwait(false);
-
-        void Refresh()
-        {
-            if (!isDisposed && ReferenceEquals(catalogRepository, repository))
-            {
-                RefreshBrowserItemsForSelection(preserveViewport: true);
-                MarkCatalogEdited(isUndoRecorded: false);
-            }
-        }
-
-        if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
-        {
-            Refresh();
-        }
-        else
-        {
-            await Dispatcher.UIThread.InvokeAsync(Refresh);
         }
     }
 
@@ -1046,7 +700,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 ValuePath = "Plugin:" + contribution.Key,
                 Width = new Avalonia.Controls.GridLength(140, Avalonia.Controls.GridUnitType.Pixel),
                 ValueSelector = item => item is CatalogDocument document
-                    ? contribution.SelectValue(ToCatalogEntry(document))
+                    ? contribution.SelectValue(ToCatalogRecord(document))
                     : null
             }));
         OnPropertyChanged(nameof(BrowserDetailsColumns));
@@ -1055,24 +709,24 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshBrowserItemsForSelection();
     }
 
-    private static CatalogEntry ToCatalogEntry(CatalogDocument document) =>
-        new(
-            document.Id,
-            document.Name,
-            "/" + document.Name,
-            document.ParentId,
-            document.Type switch
-            {
-                CatalogDocumentType.Folder or CatalogDocumentType.NetworkFolder => CatalogEntryKind.Folder,
-                CatalogDocumentType.File => CatalogEntryKind.File,
-                CatalogDocumentType.Media => CatalogEntryKind.Media,
-                _ => CatalogEntryKind.Other
-            },
-            document.Size,
-            document.Properties.ToDictionary(
-                static property => property.Key,
-                static property => property.Value?.ToString() ?? string.Empty,
-                StringComparer.Ordinal));
+    private static CatalogRecord ToCatalogRecord(CatalogDocument document)
+    {
+        var record = CatalogRecordProjection.Read(document) with { Path = "/" + document.Name };
+        var location = document.ProjectedLocation;
+        if (location is null && !record.Properties.ContainsKey(CatalogLocationService.LegacyLocationPropertyKey))
+        {
+            return record;
+        }
+
+        var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);
+        properties.Remove(CatalogLocationService.LegacyLocationPropertyKey);
+        if (location is not null)
+        {
+            properties[KnownPropertyKeys.ItemLocation] = location;
+        }
+
+        return record with { Properties = properties };
+    }
 
     private void OnCatalogFeatureDataChanged(object? sender, EventArgs e)
     {
@@ -1128,7 +782,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var byId = entries
             .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-        var projected = entries.Select(entry => CatalogApiAdapter.Project(entry, byId)).ToArray();
+        locationService?.ProjectLocations(entries);
+        var projected = entries.Select(entry => ToCatalogRecord(entry) with
+        {
+            Path = CatalogEntryProjection.BuildPath(entry, byId)
+        }).ToArray();
         foreach (var decoration in catalogFeatures.GetDecorations(projected))
         {
             if (byId.TryGetValue(decoration.EntryId, out var document))
@@ -1873,10 +1531,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             .Select(field => new ContributedSearchFieldDefinition(
                 field.Key,
                 field.Title,
-                document => field.Matches(ToCatalogEntry(document)),
+                document => field.Matches(ToCatalogRecord(document)),
                 field.SelectValue is null
                     ? null
-                    : document => field.SelectValue(ToCatalogEntry(document))))
+                    : document => field.SelectValue(ToCatalogRecord(document))))
             .ToArray() ?? [];
 
     private (AdvancedCatalogSearchService.MetadataLookup? Lookup, IReadOnlyList<string> Keys) BuildAdvancedFindMetadata()
@@ -1992,103 +1650,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<CatalogDocument> GetAllCatalogEntries() =>
         catalogRepository?.GetAll() ?? (IReadOnlyList<CatalogDocument>)(inMemoryCatalogEntries?.ToArray() ?? []);
-
-    /// <summary>
-    /// Re-publishes the account folders of this catalog from live connector snapshots. Connected
-    /// accounts refresh folder properties and entries; disconnected folders keep their entries and
-    /// are marked sign-in required. Folders never move and are never deleted here.
-    /// </summary>
-    public async Task SyncAccountFoldersToCatalogAsync(
-        IEnumerable<SDK.Capabilities.Accounts.IAccountSession> sessions,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(sessions);
-        var entries = GetAllCatalogEntries();
-        var folders = SkyCD.Presentation.Accounts.CatalogAccountReader.ReadAccountFolders(entries);
-        if (folders.Count == 0)
-        {
-            return;
-        }
-
-        var byDocumentId = entries.ToDictionary(static document => document.Id, StringComparer.Ordinal);
-        var changed = false;
-        foreach (var session in sessions)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            SDK.Capabilities.Accounts.AccountSessionStatus status;
-            try
-            {
-                status = await session.GetStatusAsync(cancellationToken);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                continue;
-            }
-
-            var folder = folders.FirstOrDefault(candidate =>
-                string.Equals(candidate.ProviderId, status.ProviderId, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(candidate.AccountKey, status.AccountId, StringComparison.OrdinalIgnoreCase));
-            if (folder is null || !byDocumentId.TryGetValue(folder.FolderId, out var document))
-            {
-                continue;
-            }
-
-            if (!status.IsConnected)
-            {
-                document.Properties.TryGetValue(SkyCD.Presentation.Accounts.CatalogAccountReader.ConnectedKey, out var connectedValue);
-                if (!Equals(connectedValue, false))
-                {
-                    document.Properties[SkyCD.Presentation.Accounts.CatalogAccountReader.ConnectedKey] = false;
-                    PersistCatalogDocument(document);
-                    changed = true;
-                }
-
-                continue;
-            }
-
-            var plan = SkyCD.Presentation.Accounts.AccountCatalogBuilder.BuildPlan(status);
-            var rebuilt = SkyCD.Presentation.Accounts.AccountCatalogBuilder.BuildDocuments(plan, document.ParentId);
-            foreach (var rebuiltDocument in rebuilt)
-            {
-                PersistCatalogDocument(rebuiltDocument);
-            }
-
-            changed = true;
-        }
-
-        if (changed)
-        {
-            RefreshTreeNodes();
-            RefreshBrowserItemsForSelection();
-            MarkCatalogEdited(isUndoRecorded: false);
-        }
-    }
-
-    /// <summary>Marks one account folder disconnected without deleting it or its entries.</summary>
-    public void MarkAccountFolderDisconnected(string providerId, string accountKey)
-    {
-        var folders = SkyCD.Presentation.Accounts.CatalogAccountReader.ReadAccountFolders(GetAllCatalogEntries());
-        var folder = folders.FirstOrDefault(candidate =>
-            string.Equals(candidate.ProviderId, providerId, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(candidate.AccountKey, accountKey, StringComparison.OrdinalIgnoreCase));
-        if (folder is null)
-        {
-            return;
-        }
-
-        var entries = GetAllCatalogEntries();
-        var document = entries.FirstOrDefault(candidate => string.Equals(candidate.Id, folder.FolderId, StringComparison.Ordinal));
-        if (document is null)
-        {
-            return;
-        }
-
-        document.Properties[SkyCD.Presentation.Accounts.CatalogAccountReader.ConnectedKey] = false;
-        PersistCatalogDocument(document);
-        RefreshTreeNodes();
-        RefreshBrowserItemsForSelection();
-        MarkCatalogEdited(isUndoRecorded: false);
-    }
 
     private void PersistCatalogDocument(CatalogDocument document)
     {
@@ -2382,7 +1943,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             }
                             if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
                             {
-                                edits["Comment"] = comments;
+                                edits[KnownPropertyKeys.Comment] = comments;
                             }
 
                             var properties = new PropertiesCollection(edits);
@@ -2513,7 +2074,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             // The history has already put the action back on the undo stack, so state is consistent; what
             // must not happen is an exception escaping a command into the dispatcher.
             UpdateUndoRedoState();
-            StatusText = LocalizationService.Current.Format(TextKeys.UndoFailed, exception.Message);
+            StatusText = LocalizationService.Current.Format(TextKeys.UndoFailed, PresentationExceptionText.Describe(exception));
             return;
         }
 
@@ -2529,6 +2090,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
         IsDirtyDocument = undoManager.IsDirty;
+        openCatalogState?.NotifyLiveSourceFoldersChanged();
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.UndoCompleted, actionName ?? string.Empty));
     }
 
@@ -2549,7 +2111,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             UpdateUndoRedoState();
-            StatusText = LocalizationService.Current.Format(TextKeys.RedoFailed, exception.Message);
+            StatusText = LocalizationService.Current.Format(TextKeys.RedoFailed, PresentationExceptionText.Describe(exception));
             return;
         }
 
@@ -2563,6 +2125,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
         IsDirtyDocument = undoManager.IsDirty;
+        openCatalogState?.NotifyLiveSourceFoldersChanged();
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.RedoCompleted, actionName ?? string.Empty));
     }
 
@@ -2641,7 +2204,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var document = TitleOnlyMedia.Create(mediaName, parentId);
         if (!string.IsNullOrWhiteSpace(locationId))
         {
-            document.Properties[CatalogLocationService.LocationPropertyKey] = locationId;
+            document.Properties[KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = locationId };
         }
 
         PublishImportedDocuments([document], CancellationToken.None);
@@ -2711,7 +2274,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        documents = await ApplyAiContentFilterAsync(documents, progress, cancellationToken).ConfigureAwait(false);
+        documents = await ApplyContentFiltersAsync(documents, progress, cancellationToken).ConfigureAwait(false);
         if (documents.Count == 0)
         {
             return;
@@ -2819,19 +2382,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             }
                             catch (Exception exception)
                             {
-                                progress?.ReportWarning(exception.Message);
+                                progress?.ReportWarning(PresentationExceptionText.Describe(exception));
                             }
                         }
                         catch (Exception exception)
                         {
-                            progress?.ReportWarning(exception.Message);
+                            progress?.ReportWarning(PresentationExceptionText.Describe(exception));
                             try
                             {
                                 mediaCacheStore.DiscardBatch(batchId);
                             }
                             catch (Exception discardException)
                             {
-                                progress?.ReportWarning(discardException.Message);
+                                progress?.ReportWarning(PresentationExceptionText.Describe(discardException));
                             }
                         }
                     }
@@ -2888,7 +2451,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (Exception exception)
         {
-            progress?.ReportWarning(LocalizationService.Current.Format(TextKeys.AiDescriptionBatchFailed, exception.Message));
+            progress?.ReportWarning(LocalizationService.Current.Format(TextKeys.AiDescriptionBatchFailed, PresentationExceptionText.Describe(exception)));
         }
     }
 
@@ -2935,7 +2498,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (Exception exception)
         {
-            progress?.ReportWarning(exception.Message);
+            progress?.ReportWarning(PresentationExceptionText.Describe(exception));
             return null;
         }
 
@@ -2954,7 +2517,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 }
                 catch (Exception exception)
                 {
-                    progress?.ReportWarning(exception.Message);
+                    progress?.ReportWarning(PresentationExceptionText.Describe(exception));
                 }
             }
 
@@ -2990,7 +2553,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    progress?.ReportWarning(exception.Message, itemPath: file.Name);
+                    progress?.ReportWarning(PresentationExceptionText.Describe(exception), itemPath: file.Name);
                 }
             }
 
@@ -3136,7 +2699,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             EndDeleteProgress();
             StatusText = LocalizationService.Current.Format(TextKeys.DeleteFailed,
-                exception.GetBaseException().Message);
+                PresentationExceptionText.Describe(exception.GetBaseException()));
         }
     }
 
@@ -4711,7 +4274,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void AttachDetailsTabs(PropertiesDialogViewModel dialog, string? initialDetailsTabKey)
     {
         dialog.InitialDetailsTabKey = initialDetailsTabKey;
-        if (catalogFeatures is null || GetSelectedCatalogEntry() is not { } entry)
+        if (catalogFeatures is null || GetSelectedCatalogRecord() is not { } entry)
         {
             return;
         }
@@ -4723,7 +4286,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (FindCatalogDocument(documentId) is { } document)
         {
-            return document.Properties.TryGetValue("Comment", out var comment) ? comment?.ToString() ?? string.Empty : string.Empty;
+            return document.Properties.TryGetValue(KnownPropertyKeys.Comment, out var comment) ? comment?.ToString() ?? string.Empty : string.Empty;
         }
         return commentsByObjectKey.TryGetValue(objectKey, out var comments)
             ? comments
@@ -5340,8 +4903,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         IsEnabled = IsExportEnabled
                     },
                     ..GetFilePluginMenuItems(),
-                    new MainMenuItemViewModel
-                        { Header = LocalizationService.Current.Get(TextKeys.Properties), HotKey = "Alt+Enter", InputGesture = "Alt+Enter", Command = OpenPropertiesCommand },
                     Separator(),
                     new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Exit), Command = ExitApplicationCommand }
                 ]
@@ -5376,7 +4937,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         Command = FindCatalogCommand
                     },
                     new MainMenuItemViewModel
-                        { Header = LocalizationService.Current.Get(TextKeys.AdvancedFind), Command = AdvancedFindCatalogCommand }
+                        { Header = LocalizationService.Current.Get(TextKeys.AdvancedFind), Command = AdvancedFindCatalogCommand },
+                    Separator(),
+                    new MainMenuItemViewModel
+                        { Header = LocalizationService.Current.Get(TextKeys.Properties), HotKey = "Alt+Enter", InputGesture = "Alt+Enter", Command = OpenPropertiesCommand }
                 ]
             },
             new MainMenuItemViewModel
@@ -5436,7 +5000,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// File-menu contributions sit in their own group between Export and Properties. When no plugin
+    /// File-menu contributions sit in their own group after Export and before Exit. When no plugin
     /// contributes, the group is absent entirely, so the File menu keeps no separator for an empty section.
     /// </summary>
     private IReadOnlyList<MainMenuItemViewModel> GetFilePluginMenuItems()
@@ -5461,7 +5025,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             });
         }
 
-        items.Add(Separator());
         return items;
     }
 
@@ -5477,7 +5040,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool CanSplitCatalog()
     {
-        if (isDisposed || IsCatalogLoading || !hasRewritableFormat)
+        if (isDisposed || IsCatalogLoading || !IsSaveAsEnabled)
         {
             return false;
         }
@@ -5538,6 +5101,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         "motion-detector.capture",
         "skycd.loans.contacts",
+        "magix.source.refresh",
+        "magix.source.sign_out",
         SplitPluginCommandId
     };
 
@@ -5562,14 +5127,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var owner = menuExtensionManager.GetCommandOwner(commandId) as ICatalogFeaturePluginCapability;
+        var menuOwner = menuExtensionManager.GetCommandOwner(commandId);
+        var owner = menuOwner as ICatalogFeaturePluginCapability;
         var features = catalogFeatures;
         if (owner is not null && features?.GetOwnedEntryCommand(owner, commandId) is { AppliesTo: not null } entryCommand)
         {
             await features.ExecuteOwnedEntryCommandAsync(owner, entryCommand.CommandId, GetFeatureSelection());
             return;
         }
-
 
         if (pluginCommandCancellation is not null) { pluginCommandCancellation.Cancel(); return; }
         using var cancellation = new CancellationTokenSource();
@@ -5589,8 +5154,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 HostApi = hostApi
             };
 
-            var result = await menuExtensionManager.ExecuteAsync(commandId, context,
-                PluginMenuTimeout(commandId), cancellation.Token);
+            var result = await CatalogPropertyProtection.RunForPluginPropertiesAsync(menuOwner as IHasSecretProperties,
+                () => menuExtensionManager.ExecuteAsync(commandId, context, PluginMenuTimeout(commandId), cancellation.Token));
 
             if (result.TimedOut)
             {
@@ -5611,7 +5176,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusText = LocalizationService.Current.Format(TextKeys.PluginCommandError, ex.Message);
+            StatusText = LocalizationService.Current.Format(TextKeys.PluginCommandError, PresentationExceptionText.Describe(ex));
         }
         finally { pluginCommandCancellation = null; }
     }
@@ -5944,7 +5509,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? catalogRepository?.Get(key) ?? inMemoryCatalogEntries?.FirstOrDefault(entry => entry.Id == key)
             : null;
 
-    private CatalogEntry? GetSelectedCatalogEntry()
+    private CatalogRecord? GetSelectedCatalogRecord()
     {
         var document = SelectedBrowserItem;
         if (document is null && ActivePane == ActivePane.Tree && SelectedTreeNode?.Key is { Length: > 0 } key)
@@ -5953,13 +5518,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 .FirstOrDefault(entry => entry.Id == key);
         }
 
-        return document is null ? null : ToCatalogEntry(document);
+        return document is null ? null : ToCatalogRecord(document);
     }
 
-    private IReadOnlyList<CatalogEntry> GetFeatureSelection() =>
+    private IReadOnlyList<CatalogRecord> GetFeatureSelection() =>
         ActivePane == ActivePane.Tree
-            ? GetSelectedCatalogEntry() is { } entry ? [entry] : []
-            : GetSelectedBrowserItems().Select(ToCatalogEntry).ToArray();
+            ? GetSelectedCatalogRecord() is { } entry ? [entry] : []
+            : GetSelectedBrowserItems().Select(ToCatalogRecord).ToArray();
 
     private bool CanExecuteFeatureCommand(EntryCommandContribution command) =>
         CatalogFeatureExtensionManager.CanExecute(command, GetFeatureSelection());
@@ -5974,7 +5539,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var commands = (catalogFeatures?.GetEntryCommands() ?? [])
             .Where(command => !groupedIds.Contains(command.CommandId))
             .ToArray();
-        if (commands.Length == 0 || GetSelectedCatalogEntry() is null)
+        if (commands.Length == 0 || GetSelectedCatalogRecord() is null)
         {
             return [];
         }
@@ -6004,7 +5569,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             : ExecuteFeatureEntryCommandAsync(selection => features.ExecuteEntryCommandAsync(commandId, selection));
     }
 
-    private async Task ExecuteFeatureEntryCommandAsync(Func<IReadOnlyList<CatalogEntry>, Task<bool>> executeAsync)
+    private async Task ExecuteFeatureEntryCommandAsync(Func<IReadOnlyList<CatalogRecord>, Task<bool>> executeAsync)
     {
         var selection = GetFeatureSelection();
         if (selection.Count == 0)
@@ -6018,7 +5583,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (Exception exception)
         {
-            StatusText = LocalizationService.Current.Format(TextKeys.PluginCommandError, exception.Message);
+            StatusText = LocalizationService.Current.Format(TextKeys.PluginCommandError, PresentationExceptionText.Describe(exception));
         }
     }
 
@@ -6300,6 +5865,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             }
         }
 
+        if (removedDocuments.Any(document => document.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty)))
+        {
+            openCatalogState?.NotifyLiveSourceFoldersChanged();
+        }
+
         // The ancestors of what was removed now total less. The recount happens off the UI thread so a
         // large catalog does not delay the deletion the user just made.
         ScheduleSizeMaintenance(
@@ -6371,9 +5941,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (isSourceFolder)
         {
             copy.Remove(CapturePausedProperty);
-            copy.Remove(ICaptureCatalogPlacement.SourceIdProperty);
-            const string prefix = ISourceFactoryFolderHost.ConfigurationPrefix;
-            const string valuePrefix = ISourceFactoryFolderHost.LocalizationValuePrefix;
+            copy.Remove(LegacyCaptureSourceIdProperty);
+            const string prefix = CaptureConfigurationPrefix;
+            const string valuePrefix = CaptureLocalizationValuePrefix;
             var localizer = LocalizationService.Current;
             foreach (var key in copy.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal)).ToArray())
             {
@@ -6763,7 +6333,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception exception) when (exception is CollectionNameRequiredException
             || exception is CollectionDuplicateNameException)
         {
-            StatusText = exception.Message;
+            StatusText = PresentationExceptionText.Describe(exception);
         }
     }
 

@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -17,6 +18,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.UI.Controls.Properties;
 using SkyCD.UI.Localization;
+using SkyCD.Plugin.Runtime.Security;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -43,19 +45,18 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     [ObservableProperty] private decimal internetSourceSyncMinutes;
     [ObservableProperty] private string? internetSourceSyncError;
 
-    private const string DescriptionPropertyKey = "Description";
-    private const string SizePropertyKey = "Size";
 
     private static readonly HashSet<string> HiddenInfoPropertyKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Name",
-        "RealDirectoryName",
-        "Comment",
+        KnownPropertyKeys.Name,
+        KnownPropertyKeys.RealDirectoryName,
+        KnownPropertyKeys.Comment,
         "LocationId",
+        KnownPropertyKeys.ItemLocation,
         // The known/unknown marker only drives whether a size row appears; it is not a catalog property.
         CatalogDocument.SizeKnownPropertyKey,
         // The rating is edited with the star control at the top of the General tab.
-        StarRating.PropertyKey
+        KnownPropertyKeys.Rating
     };
 
     private static readonly Regex TimestampPattern = new(
@@ -164,9 +165,9 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     public bool HasDescription => Description is not null;
 
     /// <summary>Localized label of the single Description row in the Properties list.</summary>
-    public string DescriptionHeader => MediaMetadataValueFormatter.ResolveLabel(DescriptionPropertyKey);
+    public string DescriptionHeader => MediaMetadataValueFormatter.ResolveLabel(KnownPropertyKeys.Description);
 
-    public string IconHeader => MediaMetadataValueFormatter.ResolveLabel("Icon");
+    public string IconHeader => MediaMetadataValueFormatter.ResolveLabel(KnownPropertyKeys.Icon);
 
     /// <summary>Raised with text the view should place on the clipboard.</summary>
     public event Action<string>? CopyTextRequested;
@@ -349,13 +350,13 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         {
             var isDescription = HasDescription && label.Equals(DescriptionHeader, StringComparison.Ordinal);
             storedKeys.TryGetValue(label, out var key);
-            if (string.Equals(key, "Icon", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(key, KnownPropertyKeys.Icon, StringComparison.OrdinalIgnoreCase))
             {
                 rows.Add(new PropertiesRow(label, string.Empty, IsIconRow: true));
             }
             else if (key is not null && captured.Remove(key, out var field))
             {
-                var displayValue = isDescription || (sizeKnown && size is not null && key == SizePropertyKey)
+                var displayValue = isDescription || (sizeKnown && size is not null && key == KnownPropertyKeys.Size)
                     ? value?.ToString() ?? string.Empty
                     : field.Value;
                 rows.Add(new PropertiesRow(label, displayValue, isDescription, field.Hint, field.IsCopyable));
@@ -398,13 +399,13 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     private PropertiesCollection BuildInfoProperties(out Dictionary<string, string> storedKeys)
     {
         var header = DescriptionHeader;
-        var sizeLabel = MediaMetadataValueFormatter.ResolveLabel(SizePropertyKey);
+        var sizeLabel = MediaMetadataValueFormatter.ResolveLabel(KnownPropertyKeys.Size);
         var excludedKeys = new HashSet<string>(StringComparer.Ordinal);
         var reservedLabels = new HashSet<string>(StringComparer.Ordinal);
 
         // These synthetic rows represent stored fields, not every custom property with a similar
         // display label. Resolve their original keys before localizing the remaining rows.
-        if (FindStoredInfoProperty(DescriptionPropertyKey) is { } descriptionKey)
+        if (FindStoredInfoProperty(KnownPropertyKeys.Description) is { } descriptionKey)
         {
             excludedKeys.Add(descriptionKey);
         }
@@ -414,37 +415,37 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             excludedKeys.Add(ratingKey);
         }
 
-        if (size is not null && FindStoredInfoProperty(SizePropertyKey) is { } sizeKey)
+        if (size is not null && FindStoredInfoProperty(KnownPropertyKeys.Size) is { } sizeKey)
         {
             excludedKeys.Add(sizeKey);
         }
 
         if (Description is { HasDescription: true })
         {
-            reservedLabels.Add(DescriptionPropertyKey);
+            reservedLabels.Add(KnownPropertyKeys.Description);
             reservedLabels.Add(header);
         }
 
         if (size is not null && sizeKnown)
         {
-            reservedLabels.Add(SizePropertyKey);
+            reservedLabels.Add(KnownPropertyKeys.Size);
             reservedLabels.Add(sizeLabel);
         }
 
         var rows = NormalizeInfoProperties(sourceProperties, valueLocalizer, excludedKeys, reservedLabels, out storedKeys);
         if (Description is { HasDescription: true } description)
         {
-            var label = rows.ContainsKey(header) ? DescriptionPropertyKey : header;
+            var label = rows.ContainsKey(header) ? KnownPropertyKeys.Description : header;
             rows.Add(label, description.DescriptionText);
-            storedKeys.Add(label, DescriptionPropertyKey);
+            storedKeys.Add(label, KnownPropertyKeys.Description);
         }
 
         if (size is { } bytes && sizeKnown)
         {
             var text = FormatSize(bytes);
-            var label = rows.ContainsKey(sizeLabel) ? SizePropertyKey : sizeLabel;
+            var label = rows.ContainsKey(sizeLabel) ? KnownPropertyKeys.Size : sizeLabel;
             rows.Add(label, text);
-            storedKeys.Add(label, SizePropertyKey);
+            storedKeys.Add(label, KnownPropertyKeys.Size);
         }
 
         return new PropertiesCollection(rows);
@@ -480,13 +481,13 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             : LocalizationService.Current.Format(UiKeys.RatingValue, Rating, StarRating.MaximumValue);
 
     private bool IsRatingProperty(string name) =>
-        name.Equals(StarRating.PropertyKey, StringComparison.Ordinal) ||
+        name.Equals(KnownPropertyKeys.Rating, StringComparison.Ordinal) ||
         name.Equals(FindStoredRatingKey(), StringComparison.Ordinal) ||
         (IsRatingAlias(name) && !sourceProperties.Keys.Contains(name, StringComparer.Ordinal));
 
     private static bool IsRatingAlias(string name) =>
-        !name.Equals(StarRating.PropertyKey, StringComparison.Ordinal) &&
-        name.Equals(StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase);
+        !name.Equals(KnownPropertyKeys.Rating, StringComparison.Ordinal) &&
+        name.Equals(KnownPropertyKeys.Rating, StringComparison.OrdinalIgnoreCase);
 
     private string? FindStoredRatingKey()
     {
@@ -494,7 +495,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         var ambiguous = false;
         foreach (var key in sourceProperties.Keys)
         {
-            if (key.Equals(StarRating.PropertyKey, StringComparison.Ordinal))
+            if (key.Equals(KnownPropertyKeys.Rating, StringComparison.Ordinal))
             {
                 return key;
             }
@@ -514,7 +515,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
     private static string? ReadCatalogDescription(PropertiesCollection properties)
     {
-        if (!properties.TryGetValue(DescriptionPropertyKey, out var value) || value is null)
+        if (!properties.TryGetValue(KnownPropertyKeys.Description, out var value) || value is null)
         {
             return null;
         }
@@ -532,16 +533,16 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
         if (StarRating.ToStoredValue(Rating) is { } stars)
         {
-            result[StarRating.PropertyKey] = stars;
+            result[KnownPropertyKeys.Rating] = stars;
         }
         else if (result.Keys.Any(IsRatingAlias))
         {
             // An empty exact Rating shadows a historical alias without removing its stored value.
-            result[StarRating.PropertyKey] = string.Empty;
+            result[KnownPropertyKeys.Rating] = string.Empty;
         }
         else
         {
-            result.Remove(StarRating.PropertyKey);
+            result.Remove(KnownPropertyKeys.Rating);
         }
     }
 
@@ -565,6 +566,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         var cultureComparer = StringComparer.CurrentCultureIgnoreCase;
         var rawGroups = infoProperties.Keys.ToLookup(key => key, cultureComparer);
         var visible = infoProperties.Where(property => !excludedKeys.Contains(property.Key) &&
+                !CatalogPropertyProtection.IsEncrypted(property.Value) &&
                 !IsHiddenInfoProperty(property.Key, rawGroups[property.Key].Skip(1).Any()))
             .Select(property => (property.Key, property.Value, Label: MediaMetadataValueFormatter.ResolveLabel(property.Key)))
             .ToArray();
@@ -588,9 +590,9 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     }
 
     private static bool IsHiddenInfoProperty(string key, bool hasExactAliases) =>
-        SkyCD.Presentation.Scanning.InternetSourceRefreshSettings.IsEncryptedConnectionKey(key) ||
-        (key.Equals(StarRating.PropertyKey, StringComparison.OrdinalIgnoreCase)
-            ? key.Equals(StarRating.PropertyKey, StringComparison.Ordinal)
+        SkyCD.Presentation.Scanning.InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
+        (key.Equals(KnownPropertyKeys.Rating, StringComparison.OrdinalIgnoreCase)
+            ? key.Equals(KnownPropertyKeys.Rating, StringComparison.Ordinal)
             : hasExactAliases
                 ? HiddenInfoPropertyKeys.Contains(key, StringComparer.Ordinal)
                 : HiddenInfoPropertyKeys.Contains(key));
@@ -610,7 +612,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             return unknownText;
         }
 
-        if ((key.EndsWith("Size", StringComparison.OrdinalIgnoreCase) ||
+        if ((key.EndsWith(KnownPropertyKeys.Size, StringComparison.OrdinalIgnoreCase) ||
              string.Equals(key, "sizeBytes", StringComparison.OrdinalIgnoreCase)) &&
             value is string or byte or sbyte or short or ushort or int or uint or long or ulong &&
             Convert.ToString(value, CultureInfo.InvariantCulture) is { } rawValue &&
@@ -620,7 +622,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             return $"{SizeFormatting.FormatBytes(bytes, "0.##")} ({FormatExactByteCount(bytes, culture)})";
         }
 
-        if (string.Equals(key, "Attributes", StringComparison.OrdinalIgnoreCase) &&
+        if (string.Equals(key, KnownPropertyKeys.Attributes, StringComparison.OrdinalIgnoreCase) &&
             FileAttributesFormatting.TryGetMask(value, out var attributeMask))
         {
             return FileAttributesFormatting.FormatFileAttributes(

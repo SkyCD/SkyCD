@@ -1,7 +1,5 @@
 namespace SkyCD.Plugin.Host.Media;
 
-using System.Collections.Generic;
-using SkyCD.SDK.Capabilities.Media;
 
 /// <summary>
 /// Identity of a provider that matches a source: plugin, capability type and output schema version.
@@ -16,5 +14,5 @@ public sealed record MediaProviderIdentity(
     string SchemaId,
     int SchemaVersion,
     int Priority,
-    IReadOnlyList<MediaMetadataField> SchemaFields,
+    FileMetadataOutput Descriptor,
     string SettingsRevision = "");

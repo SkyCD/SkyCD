@@ -27,23 +27,27 @@ public sealed class AboutStoryLayoutTests
     }
 
     [Fact]
-    public void Thanks_CreditsFivePeopleAndSites_AndLinksToTheirSkyCdPages()
+    public void Thanks_RendersCreditsFromTheViewModelCatalog_NotHardcodedMarkup()
     {
         var thanks = Tabs()[1];
         var markup = thanks.ToString();
         Assert.Contains("UiKeys.AboutStoryThanks", (string?)thanks.Attribute("Header"), StringComparison.Ordinal);
-        foreach (var key in new[] { "AboutStoryThanksFreewareBase", "AboutStoryThanksSourceForge", "AboutStoryThanksSoftpedia", "AboutStoryThanksGbit", "AboutStoryThanksSlivickas" })
-        {
-            Assert.Contains("UiKeys." + key, markup, StringComparison.Ordinal);
-        }
 
+        // The heading/intro stay localized; the credit cards are generated from data (issue #2758).
+        Assert.Contains("UiKeys.AboutThanksHeading", markup, StringComparison.Ordinal);
+        Assert.Contains("UiKeys.AboutThanksIntro", markup, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{Binding ThanksCredits}\"", markup, StringComparison.Ordinal);
+
+        // No credit is hardcoded in markup any more.
+        Assert.DoesNotContain("Freeware-base.de", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("SourceForge.net", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Softpedia", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("GBiT", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Slivickas", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AboutStoryThanksFreewareBase", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("AboutStoryThanksAndYou", markup, StringComparison.Ordinal);
+
         var links = thanks.Descendants(Avalonia + "HyperlinkButton").ToArray();
-        Assert.Equal(3, links.Length);
-        Assert.Contains(links, link => (string?)link.Attribute("Tag") == "https://www.freeware-base.de/heim-und-hobby/verwaltung/skycd");
-        Assert.Contains(links, link => (string?)link.Attribute("Tag") == "https://sourceforge.net/projects/skycd/");
-        var softpedia = Assert.Single(links, link => (string?)link.Attribute("Content") == "Softpedia");
-        Assert.Equal("https://www.softpedia.com/get/Others/File-CD-DVD-Catalog/SkyCD.shtml", (string?)softpedia.Attribute("Tag"));
         Assert.All(links, link => Assert.Equal("OnOpenRepositoryUrl", (string?)link.Attribute("Click")));
     }
 

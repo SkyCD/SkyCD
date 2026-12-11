@@ -1,13 +1,12 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.FileFormats;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -32,10 +31,11 @@ public static class CatalogSaveSnapshot
                 for (var index = 0; index < documents.Count; index++)
                 {
                     var document = documents[index];
-                    if (document.ParentId is { } parent && !includedIds.Contains(parent))
+                    if (document.ParentId is { } parent && !includedIds.Contains(parent) &&
+                        ResolveDetachedHttpsPath(document, sourceById) is { } sourcePath)
                     {
-                        // Null means the complete ancestry was checked and no URL applies.
-                        rows[index]["legacyHttpsPath"] = ResolveDetachedHttpsPath(document, sourceById);
+                        var properties = (Dictionary<string, object?>)rows[index]["properties"]!;
+                        properties.TryAdd(KnownPropertyKeys.FullName, sourcePath);
                     }
                 }
             }
@@ -59,6 +59,7 @@ public static class CatalogSaveSnapshot
             if (document.ParentId is { } parentId && !ids.Contains(parentId))
             {
                 rows[index]["parentId"] = null;
+                rows[index].Remove("path");
             }
 
             // Archive files are expandable only when the standalone part has indexed children.
@@ -152,52 +153,5 @@ public static class CatalogSaveSnapshot
         }
 
         return rows;
-    }
-
-    public static List<FileFormatDataLossEntry> BuildEntries(IReadOnlyList<CatalogDocument> documents)
-    {
-        var entries = new List<FileFormatDataLossEntry>(documents.Count);
-        foreach (var document in documents)
-        {
-            var properties = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (key, value) in document.Properties)
-            {
-                if (value is not null)
-                {
-                    properties.TryAdd(key, GetLossPropertyText(value));
-                }
-            }
-
-            entries.Add(new FileFormatDataLossEntry(
-                document.Id,
-                document.ParentId,
-                document.Name,
-                document.Type.ToString(),
-                document.Size,
-                document.Status,
-                properties)
-            {
-                ContentsState = document.ContentsState.ToString()
-            });
-        }
-
-        return entries;
-    }
-    private static string? GetLossPropertyText(object value)
-    {
-        if (value is JsonElement { ValueKind: JsonValueKind.String } element)
-        {
-            try
-            {
-                return element.GetString();
-            }
-            catch (InvalidOperationException)
-            {
-                // Capture an unpaired surrogate's raw escape for assessment instead of failing before warning.
-                return element.GetRawText();
-            }
-        }
-
-        return value.ToString();
     }
 }

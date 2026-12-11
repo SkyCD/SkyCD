@@ -1,8 +1,10 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using SkyCD.UI.Localization;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
@@ -21,9 +23,6 @@ public sealed class OriginalLocationService
     /// paths travel with the volume entry and survive repository recreation.
     /// </summary>
     public const string AlternateSourcePathsPropertyKey = "skycd.alternate_source_paths";
-
-    private const string RootDirectoryPropertyKey = "RootDirectory";
-    private const string FullNamePropertyKey = "FullName";
 
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -167,13 +166,13 @@ public sealed class OriginalLocationService
             catch (UnauthorizedAccessException exception)
             {
                 return new OriginalLocationAttempt(OriginalLocationStatus.AccessDenied, target, candidate.FullPath,
-                    exception.Message);
+                    LocalizationService.Current.DescribeException(exception));
             }
             catch (Exception exception)
             {
                 // A missing shell association or an unreadable handler must not crash the browser.
                 return new OriginalLocationAttempt(OriginalLocationStatus.Failed, target, candidate.FullPath,
-                    exception.Message);
+                    LocalizationService.Current.DescribeException(exception));
             }
 
             return new OriginalLocationAttempt(OriginalLocationStatus.Opened, target, candidate.FullPath, null);
@@ -205,7 +204,7 @@ public sealed class OriginalLocationService
 
     private static string? ReadRecordedSourcePath(CatalogDocument root)
     {
-        foreach (var key in new[] { RootDirectoryPropertyKey, FullNamePropertyKey })
+        foreach (var key in new[] { KnownPropertyKeys.RootDirectory, KnownPropertyKeys.FullName })
         {
             if (root.Properties.TryGetValue(key, out var value) && value is not null &&
                 !string.IsNullOrWhiteSpace(value.ToString()))
@@ -280,7 +279,7 @@ public sealed class OriginalLocationService
 
     private static string? TryGetRecordedFullName(CatalogDocument entry)
     {
-        if (!entry.Properties.TryGetValue(FullNamePropertyKey, out var value) || value is null)
+        if (!entry.Properties.TryGetValue(KnownPropertyKeys.FullName, out var value) || value is null)
         {
             return null;
         }

@@ -3,6 +3,18 @@ namespace SkyCD.UI.Localization;
 /// <summary>Stable translation keys for static interface labels.</summary>
 public static class UiKeys
 {
+    public const string CatalogExportElevationTitle = "core.dialog.catalog_export.elevation.title";
+    public const string CatalogExportElevationPrompt = "core.dialog.catalog_export.elevation.prompt";
+
+    public const string CatalogPasswordLabel = "core.dialog.catalog_password.password";
+    public const string CatalogPasswordTitle = "core.dialog.catalog_password.title";
+    public const string CatalogPasswordUnlock = "core.dialog.catalog_password.unlock";
+    public const string CatalogPasswordChange = "core.window.options.catalog_password.button";
+    public const string CatalogPasswordPrompt = "core.message.catalog_password.unlock_prompt";
+    public const string CatalogPasswordRetry = "core.message.catalog_password.retry_prompt";
+    public const string CatalogPasswordSetPrompt = "core.message.catalog_password.set_prompt";
+    public const string CatalogPasswordLocked = "core.message.add_to_list.catalog_locked";
+
     public const string Close = "core.common.close";
     public const string Adding = "core.window.general.adding";
     public const string ServerLogin = "core.dialog.server_login.title";
@@ -69,6 +81,7 @@ public static class UiKeys
     public const string TitleOnly = "core.window.general.title_only";
     public const string TitleOnlyMediaHint = "core.window.general.title_only_media_hint";
     public const string CaptureSource = "core.dialog.capture.source";
+    public const string LiveSourceDestination = "core.menu.catalog.source_destination";
     public const string CapturePause = "core.dialog.capture.pause";
     public const string CapturePlugin = "core.dialog.capture.plugin";
     public const string CaptureSourceType = "core.dialog.capture.source_type";
@@ -646,6 +659,9 @@ public static class UiKeys
     public const string ResetToolbar = "core.window.general.reset_toolbar";
 
     public const string FillMissingData = "core.window.general.fill_missing_data";
+    public const string MissingDataProviderCandidate = "core.window.missing_data.provider_match.hint";
+    public const string MissingDataProviderInstructions = "core.window.missing_data.provider_match.instructions";
+    public const string MissingDataProviderId = "core.window.missing_data.provider_match.id_label";
     public const string MissingDataWelcome = "core.window.general.missing_data_welcome";
     public const string MissingDataIntro = "core.window.general.missing_data_intro";
     public const string MissingDataAutomatic = "core.window.general.missing_data_automatic";

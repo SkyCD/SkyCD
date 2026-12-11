@@ -80,7 +80,7 @@ public class GenDescTemplatesViewModelTests
         using var workspace = new TestWorkspace();
         var callingThread = 0;
         var preparationThread = 0;
-        var capability = new GenDescConfigurationPlugin { TemplateDirectory = workspace.Root };
+        var capability = new GenDescConfigurationPlugin() { TemplateDirectory = workspace.Root };
         capability.InitializeMimeTypeRegistry(new TestMimeRegistry(() =>
             preparationThread = Environment.CurrentManagedThreadId));
 
@@ -347,7 +347,7 @@ public class GenDescTemplatesViewModelTests
         viewModel.SelectedTemplate = viewModel.Templates.Single(template => template.Id == "default-description-movie");
         viewModel.EditorBody = "{{ Name }}";
 
-        Assert.Equal("Example.Movie.2024.1080p.BluRay.x264-GROUP", viewModel.PreviewText);
+        Assert.Equal("Example.Movie.2024.1080p.BluRay.x264-GROUP.mkv", viewModel.PreviewText);
         Assert.Equal(string.Empty, viewModel.PreviewError);
     }
 

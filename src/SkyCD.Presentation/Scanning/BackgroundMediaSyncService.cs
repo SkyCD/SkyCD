@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -5,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json;
+using SkyCD.Presentation.Localization;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
@@ -85,8 +87,9 @@ public sealed class BackgroundMediaSyncService : IDisposable
                 }
                 catch (Exception exception)
                 {
-                    LastError = exception.Message;
-                    Failed?.Invoke(exception.Message);
+                    var message = PresentationExceptionText.Describe(exception);
+                    LastError = message;
+                    Failed?.Invoke(message);
                 }
                 await Task.Delay(interval, cancellationToken);
             }
@@ -110,13 +113,13 @@ public sealed class BackgroundMediaSyncService : IDisposable
             var all = repository.GetAll();
             var siblingNames = all.ToLookup(entry => (entry.ParentId, entry.Name));
             var roots = all.Where(entry => entry.Type == CatalogDocumentType.Media
-                && entry.Properties.ContainsKey("RootDirectory")
+                && entry.Properties.ContainsKey(KnownPropertyKeys.RootDirectory)
                 && siblingNames[(entry.ParentId, entry.Name)].Count() == 1).ToArray();
             foreach (var root in roots)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!canSync()) return;
-                var path = Text(root, "RootDirectory");
+                var path = Text(root, KnownPropertyKeys.RootDirectory);
                 CatalogScanResult? result;
                 try
                 {
@@ -138,8 +141,9 @@ public sealed class BackgroundMediaSyncService : IDisposable
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
-                    LastError = exception.Message;
-                    Failed?.Invoke(exception.Message);
+                    var message = PresentationExceptionText.Describe(exception);
+                    LastError = message;
+                    Failed?.Invoke(message);
                     continue;
                 }
 
@@ -148,7 +152,7 @@ public sealed class BackgroundMediaSyncService : IDisposable
                 var current = repository.Get(root.Id);
                 // A catalog switch, deletion or rename during traversal invalidates the snapshot.
                 if (result is null || result.Statistics.Failed > 0 || current is null || current.Name != root.Name
-                    || current.ParentId != root.ParentId || Text(current, "RootDirectory") != path)
+                    || current.ParentId != root.ParentId || Text(current, KnownPropertyKeys.RootDirectory) != path)
                 {
                     continue;
                 }
@@ -163,7 +167,7 @@ public sealed class BackgroundMediaSyncService : IDisposable
                         var latest = repository.Get(root.Id);
                         var drive = drives.GetDrive(path);
                         return latest is not null && latest.Name == root.Name && latest.ParentId == root.ParentId
-                            && Text(latest, "RootDirectory") == path && drive is not null && Matches(root, drive);
+                            && Text(latest, KnownPropertyKeys.RootDirectory) == path && drive is not null && Matches(root, drive);
                     });
                 }
             }
@@ -176,9 +180,9 @@ public sealed class BackgroundMediaSyncService : IDisposable
 
     private static bool Matches(CatalogDocument root, MediaDriveInfo drive) =>
         drive.IsReady
-        && string.Equals(Text(root, "VolumeLabel"), drive.VolumeLabel ?? string.Empty, StringComparison.Ordinal)
-        && string.Equals(Text(root, "DriveFormat"), drive.DriveFormat ?? string.Empty, StringComparison.OrdinalIgnoreCase)
-        && Text(root, "TotalSize") == drive.TotalSize.ToString(CultureInfo.InvariantCulture);
+        && string.Equals(Text(root, KnownPropertyKeys.VolumeLabel), drive.VolumeLabel ?? string.Empty, StringComparison.Ordinal)
+        && string.Equals(Text(root, KnownPropertyKeys.DriveFormat), drive.DriveFormat ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+        && Text(root, KnownPropertyKeys.TotalSize) == drive.TotalSize.ToString(CultureInfo.InvariantCulture);
 
     private static bool Equivalent(CatalogDocument previous, CatalogDocument current) =>
         previous.Name == current.Name && previous.ParentId == current.ParentId && previous.Type == current.Type

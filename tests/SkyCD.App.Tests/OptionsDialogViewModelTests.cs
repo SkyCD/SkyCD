@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -424,7 +425,7 @@ public class OptionsDialogViewModelTests
     [Fact]
     public void EditableFieldChoicesMergeCustomPropertiesAndDropScanOwnedNames()
     {
-        var choices = RequiredFieldRules.EditableFieldChoices([" Owner ", "genre", "FullName", "Status", " "]);
+        var choices = RequiredFieldRules.EditableFieldChoices([" Owner ", "genre", KnownPropertyKeys.FullName, "Status", " "]);
 
         Assert.Equal(
             ["Album", "Artist", "Author", "Comments", "Description", "Genre", "Owner", "Rating", "Tags", "Title"],
@@ -496,7 +497,7 @@ public class OptionsDialogViewModelTests
 
         Assert.False(vm.DialogAccepted);
         Assert.True(vm.ShowCustomPropertyAlert);
-        Assert.Contains("Rating", vm.CustomPropertyAlertMessage, StringComparison.Ordinal);
+        Assert.Contains(KnownPropertyKeys.Rating, vm.CustomPropertyAlertMessage, StringComparison.Ordinal);
     }
 
     [Fact]

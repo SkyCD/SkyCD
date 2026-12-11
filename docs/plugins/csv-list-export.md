@@ -4,15 +4,13 @@ Export-only capability in [SkyCD.Plugin.FileFormat.Csv.Export](https://github.co
 result set as delimiter-separated text. It never reads: `CanHandleContent` is not
 implemented and `ReadAsync` reports write-only. Routing uses the explicit format id
 `skycd-csv-list` (for example `convert --format skycd-csv-list`); the `.csv` extension
-is shared with the `skycd-csv` round-trip format, which keeps its own fixed schema.
+is shared with the structured `skycd-csv` export, which keeps its own fixed schema.
 
 ## Request
 
-`CsvListExportRequest` carries rows plus configuration:
+The exporter reads `CatalogFileWriteRequest.Records` in the supplied order. Use the plugin's
+`CsvListExportOptions` overload to configure the list:
 
-- `Rows`: the visible list/result order, streamed row by row and never fully buffered.
-  Any `IEnumerable<Dictionary<string, object?>>` works, including lazily generated
-  sequences, or a JSON array of objects (numbers kept as raw text until formatted).
 - `Columns`: selected columns in exact export order. Unknown names export as empty
   fields. Default: `Name, Path, Kind, SizeBytes, Modified, Description, Disk`.
 - `Separator`: one character (`,` default; `;` and tab supported; quotes and line
@@ -22,7 +20,7 @@ is shared with the `skycd-csv` round-trip format, which keeps its own fixed sche
 - `IncludeHeader`: header row on by default, using the column names as given.
 - `AllowFormulas`: raw-mode opt-out of injection protection (default off).
 
-A bare row list or JSON array payload exports with all defaults.
+The standard SDK writer uses the default options.
 
 ## Columns and value rendering
 
@@ -46,7 +44,7 @@ Fields quote per RFC 4180 (separator, `"`, CR or LF trigger quoting, `"` doubles
 plus leading/trailing whitespace triggers quoting so padding survives. Line endings
 are always CRLF. Values whose first non-whitespace character is `=`, `+`, `-` or `@`
 are prefixed with `'` unless `AllowFormulas` is set; headers are quoted without the
-prefix. Unknown encodings, separators, or non-object payloads fail the export with a
+prefix. Unknown encodings or separators fail the export with a
 message instead of writing a partial file.
 
 ## Tests
@@ -55,5 +53,5 @@ message instead of writing a partial file.
 export-only, defaults (header, BOM, invariant sizes, ISO timestamps), column
 selection and order, quoting, formula neutralization and raw mode, null/empty
 distinction, all encodings, delimiters, >4 GiB sizes, Unicode and multiline fields,
-unknown columns, JSON payloads, header opt-out, 5000-row streaming with progress and
+unknown columns, header opt-out, 5000-record streaming with progress and
 cancellation.

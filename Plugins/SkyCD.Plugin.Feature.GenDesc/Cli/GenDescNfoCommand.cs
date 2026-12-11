@@ -8,10 +8,10 @@ namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 
 /// <summary>Generates an .nfo file for a local file using the matching template.</summary>
 [Command("nfo", Description = "Write an .nfo file generated from a local file's facts.")]
-public sealed class GenDescNfoCommand : ICliPluginCapability, ISupportsJsonOutput, ITranslationConsumer
+public sealed class GenDescNfoCommand : ICliPluginCapability, ISupportsJsonOutput
 {
     private ITranslator? translator;
-    void ITranslationConsumer.InitializeTranslation(ITranslator value) => translator = value;
+    internal void InitializeTranslation(ITranslator? value) => translator = value;
     public bool JsonOutput { get; set; }
 
     [DefaultCommand]

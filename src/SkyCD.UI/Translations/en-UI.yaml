@@ -1,4 +1,8 @@
 dialog:
+  catalog_password:
+    title: "Catalog password"
+    password: "Password"
+    unlock: "Unlock"
   wizard:
     back: "< _Back"
     next: "_Next >"
@@ -135,6 +139,11 @@ window:
     project_link_label: "Project page"
     author_link_label: "Author page"
     catalog_page: "Installed & Marketplace"
+  missing_data:
+    provider_match:
+      instructions: "Choose a match or enter a provider ID. Leave the ID blank to skip that provider."
+      hint: "Choose a match from {0}"
+      id_label: "{0} ID"
   general:
     native_json_properties_imported_as_text: "JSON property values imported as text to preserve their original contents: {0}."
     duplicate_native_json_property: "The JSON catalog contains more than one property named '{0}' in the same entry."
@@ -559,8 +568,8 @@ window:
     reset_toolbar: "Reset"
     fill_missing_data: "Fill missing data…"
     missing_data_welcome: "Welcome to the missing data wizard"
-    missing_data_intro: "The wizard will try to fill missing data for {0} selected files using description plugins. You can then enter any remaining details. Closing the wizard saves the details you have entered."
-    missing_data_automatic: "Fill data using description plugins"
+    missing_data_intro: "The wizard will try to fill missing data for {0} selected files using available plugins. You can then enter any remaining details. Closing the wizard saves the details you have entered."
+    missing_data_automatic: "Fill data automatically"
     missing_data_running: "Updating selected files…"
     missing_data_automatic_result: "Plugin pass complete. {0} files could not be updated. Click Next to review the remaining fields."
     missing_data_automatic_done: "Plugin pass complete. Click Next to review the remaining fields."
@@ -611,6 +620,8 @@ window:
     operator: "Operator"
     key: "Key"
   options:
+    catalog_password:
+      button: "Change catalog password"
     title: "Options"
   catalog:
     root: "Catalog root"
@@ -644,6 +655,10 @@ common:
   browse: "Browse..."
   save: "Save"
 message:
+  catalog_password:
+    unlock_prompt: "Enter the password to unlock this catalog’s protected properties."
+    retry_prompt: "The catalog’s protected properties could not be unlocked. Try another password."
+    set_prompt: "Enter a password for protected properties. For the open, unlocked catalog, it takes effect the next time you save."
   catalog_data_loss:
     field:
       windows_1252_names: "Entry names changed by Windows-1252 encoding"
@@ -698,6 +713,8 @@ message:
     missing: "{0} was not found on any source path."
     no_source_status: "No source location is recorded for {0}."
     access_denied: "Access was denied while opening {0}."
+  add_to_list:
+    catalog_locked: "Unlock this catalog before adding items."
 toolbar:
   main:
     toolbars: "Toolbars"
@@ -706,4 +723,5 @@ toolbar:
     buttons: "Toolbar buttons"
 menu:
   catalog:
+    source_destination: "Change source destination…"
     generate: "Generate"

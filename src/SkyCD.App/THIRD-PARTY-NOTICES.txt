@@ -253,17 +253,22 @@ https://opensource.org/licenses/MIT
 TextMateSharp 2.0.3 evaluates grammars through the Onigwrap 1.0.10 native regex wrapper:
 https://www.nuget.org/packages/Onigwrap/1.0.10
 
+SkyCD.Text.Encodings
+Copyright (c) 2004, MekDrop
+Source: https://github.com/SkyCD/SkyCD.Text.Encodings
+The license for this first-party package is included in the application distribution as LICENSE.
+
 UTF.Unknown
 Copyright (c) Julian Verdurmen, Rustam Sayfutdinov, Rudi Pettazzi, Shy Shalom
 Source: https://github.com/CharsetDetector/UTF-unknown
 License: Mozilla Public License 1.1
 https://www.mozilla.org/en-US/MPL/1.1/
 
-The WinCatalog, DiskCatalogMaker and abeMeda catalog importers detect the character encoding of a report
-with UTF.Unknown 2.8.0:
+SkyCD.Text.Encodings detects the character encoding of legacy catalog reports
+using UTF.Unknown 2.8.0:
 https://www.nuget.org/packages/UTF.Unknown/2.8.0
 
-The package is shipped unmodified as a separate assembly next to the plugins that use it. Its own license
+UTF.Unknown is shipped unmodified as a separate assembly. Its own license
 terms apply to it.
 
 Svg.Skia and related SVG packages
@@ -650,3 +655,31 @@ Colibrì, Jan, and vLLM Apache License 2.0
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+Zio
+https://github.com/xoofx/zio
+License: BSD-2-Clause
+
+Copyright (c) 2017-2025, Alexandre Mutel
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification
+, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

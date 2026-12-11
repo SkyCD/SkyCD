@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -12,8 +13,6 @@ namespace SkyCD.Presentation.Scanning;
 /// </summary>
 public static class ScanIssueComments
 {
-    public const string PropertyKey = "Comment";
-
     public static IReadOnlyList<CatalogDocument> Apply(IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<ScanIssue> issues)
     {
@@ -53,7 +52,7 @@ public static class ScanIssueComments
                 continue;
             }
 
-            var comment = document.Properties.TryGetValue(PropertyKey, out var existing)
+            var comment = document.Properties.TryGetValue(KnownPropertyKeys.Comment, out var existing)
                 ? existing?.ToString() ?? string.Empty
                 : string.Empty;
             if (comment.Contains(issue.Message, StringComparison.Ordinal))
@@ -61,7 +60,7 @@ public static class ScanIssueComments
                 continue;
             }
 
-            document.Properties[PropertyKey] = comment.Length == 0
+            document.Properties[KnownPropertyKeys.Comment] = comment.Length == 0
                 ? issue.Message
                 : comment + Environment.NewLine + issue.Message;
             if (!applied.Contains(document))
@@ -92,5 +91,5 @@ public static class ScanIssueComments
     }
 
     private static string? TryGetFullName(CatalogDocument document) =>
-        document.Properties.TryGetValue("FullName", out var value) ? value?.ToString() : null;
+        document.Properties.TryGetValue(KnownPropertyKeys.FullName, out var value) ? value?.ToString() : null;
 }

@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,7 +20,6 @@ namespace SkyCD.Presentation.MediaCache;
 
 public sealed class MediaMetadataService
 {
-    public const string SourcePathPropertyKey = "FullName";
 
     private const int FileBufferBytes = 128 * 1024;
     private readonly MediaExtensionManager manager;
@@ -47,7 +47,7 @@ public sealed class MediaMetadataService
     /// <summary>
     /// True when a scan can collect metadata, previews, or contributed entries.
     /// </summary>
-    public bool CanCollect => manager.HasMetadataProviders || manager.HasStandardPreviewProviders ||
+    public bool CanCollect => manager.HasMetadataProviders ||
                               workItems is { HasWorkItemProviders: true };
 
     public async Task<MediaMetadataOutcome> CollectAsync(
@@ -62,7 +62,7 @@ public sealed class MediaMetadataService
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(catalog);
 
-        var path = ReadString(entry.Properties, SourcePathPropertyKey);
+        var path = ReadString(entry.Properties, KnownPropertyKeys.FullName);
         var inspectDownload = string.IsNullOrWhiteSpace(path) && MagixRemoteMetadataSource.CanRead(entry);
         if (inspectDownload)
         {
@@ -108,7 +108,7 @@ public sealed class MediaMetadataService
 
         if (download is not null)
         {
-            entry.Properties["ContentType"] = download.ContentType;
+            entry.Properties[KnownPropertyKeys.MimeType] = download.ContentType;
         }
         else if (file.Length != entry.Size || !MatchesRecordedTimestamp(entry, file))
         {
@@ -124,7 +124,7 @@ public sealed class MediaMetadataService
             var request = MediaExtractionRequest.ForCatalogEntry(
                 entry, token => OpenReadAsync(path, token), catalog, batchId: batchId, providerSelection: selection,
                 temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length);
-            if (manager.ResolveProviders(request.Item, selection).Count == 0)
+            if (manager.ResolveProviders(request.Item, selection, request.SourcePath).Count == 0)
             {
                 continue;
             }
@@ -240,36 +240,45 @@ public sealed class MediaMetadataService
                             ? result.TimedOut ? "metadata provider timed out" : "metadata provider failed"
                             : $"metadata provider failed: {result.FailureReason}";
                         failures.Add($"Archive '{entry.Name}', member '{item.Name}': {reason}.");
-                        continue;
+                        if (result.Properties is not { Count: > 0 }) continue;
                     }
 
-                    if (result.Metadata is null)
+                    if (result.Properties is null)
                     {
                         continue;
                     }
 
-                    var schema = result.Schema;
+                    var descriptor = result.Descriptor;
                     var record = new MediaCacheRecord
                     {
                         Id = MediaCacheRecord.CreateId(fingerprint, result.PluginId, result.PluginVersion,
-                            result.Capability, schema?.Id, schema?.Version ?? 0),
+                            result.Capability, descriptor?.SchemaId, descriptor?.SchemaVersion ?? 0),
                         EntryId = entry.Id,
                         Fingerprint = fingerprint,
                         PluginId = result.PluginId,
                         PluginVersion = result.PluginVersion,
                         Capability = result.Capability,
-                        SchemaId = schema?.Id,
-                        SchemaVersion = schema?.Version ?? 0,
+                        SchemaId = descriptor?.SchemaId,
+                        SchemaVersion = descriptor?.SchemaVersion ?? 0,
                         Priority = priority,
                         State = MediaCacheRecordState.Captured,
+                        TimedOut = result.TimedOut,
+                        FailureReason = result.Failed ? result.FailureReason : null,
                         CapturedAtUtc = now,
                         LastUsedAtUtc = now,
                         SourceLength = item.SizeBytes,
-                        Metadata = result.Metadata.Values.Select(MediaMetadataValueRecord.From).ToList(),
-                        SchemaFields = (schema?.Fields ?? []).Select(MediaMetadataFieldRecord.From).ToList()
+                        Metadata = MediaMetadataValueRecord.FromProperties(result.Properties),
+                        SchemaFields = MediaMetadataFieldRecord.FromKeys(result.Properties.Keys)
                     };
+                    var artifacts = MediaExtractionScheduler.ReadArtifacts(result, record, store.Policy.MaxArtifactBytesPerRecord);
+                    if (artifacts is null)
+                    {
+                        failures.Add($"Archive '{entry.Name}', member '{item.Name}': preview exceeded the artifact limit.");
+                        continue;
+                    }
+
                     record.MetadataBytes = record.CalculateMetadataBytes();
-                    store.Stage(effectiveBatch, new MediaCachePayload(record));
+                    store.Stage(effectiveBatch, new MediaCachePayload(record, artifacts));
                     stored = true;
                 }
             }
@@ -322,7 +331,7 @@ public sealed class MediaMetadataService
 
     internal static bool MatchesRecordedTimestamp(CatalogDocument entry, FileInfo file)
     {
-        if (!entry.Properties.TryGetValue("LastWriteTime", out var raw) || raw is null)
+        if (!entry.Properties.TryGetValue(KnownPropertyKeys.LastWriteTime, out var raw) || raw is null)
         {
             return true;
         }
@@ -362,26 +371,20 @@ public sealed class MediaMetadataService
             return;
         }
 
-        if (MediaMimeType.IsGeneric(ReadString(entry.Properties, "ContentType")))
-        {
-            entry.Properties["ContentType"] = mimeType;
-        }
-
-        entry.Properties[MediaMimeType.PropertyKey] = mimeType;
+        entry.Properties[KnownPropertyKeys.MimeType] = mimeType;
     }
 
     private static string? ReadDetectedMimeType(MediaCacheRecord record)
     {
         if (!record.SchemaFields.Any(field =>
-                field.Type == MediaMetadataType.Text &&
-                string.Equals(field.Key, MediaMimeType.SchemaFieldKey, StringComparison.OrdinalIgnoreCase)))
+                string.Equals(field.Key, KnownPropertyKeys.MimeType, StringComparison.OrdinalIgnoreCase)))
         {
             return null;
         }
 
         return record.Metadata
-            .Where(value => value.Type == MediaMetadataType.Text &&
-                            string.Equals(value.Key, MediaMimeType.SchemaFieldKey, StringComparison.OrdinalIgnoreCase))
+            .Where(value => value.Type == CachedMetadataType.Text &&
+                            string.Equals(value.Key, KnownPropertyKeys.MimeType, StringComparison.OrdinalIgnoreCase))
             .Select(value => value.Text)
             .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
     }

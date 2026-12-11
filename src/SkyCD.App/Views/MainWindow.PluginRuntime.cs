@@ -51,7 +51,7 @@ public partial class MainWindow
             SyncPluginRuntimeState();
             if (fileFormatManager.GetReadableFormats().Count == 0)
             {
-                var availableDescriptors = pluginManager.GetAvailablePluginIds<IFileFormatPluginCapability>()
+                var availableDescriptors = pluginManager.GetAvailablePluginIds<IFileReader>()
                     .Select(static id => (id, IsEnabled: true))
                     .ToArray();
                 if (availableDescriptors.Length > 0)

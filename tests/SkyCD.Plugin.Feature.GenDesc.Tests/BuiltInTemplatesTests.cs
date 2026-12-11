@@ -1,7 +1,8 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
-using SkyCD.Plugin.OnlineMetadata.Models;
 using Xunit;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
@@ -101,9 +102,9 @@ public class BuiltInTemplatesTests
     public void MissingFactsLeaveNoEmptyLinesBehind()
     {
         var template = BuiltInTemplates.All().Single(candidate => candidate.Id == "default-nfo-movie");
-        var facts = new DescriptionFacts();
-        facts.Force("Title", "Bare Movie");
-        facts.Force("FileName", "Bare.Movie.mkv");
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        facts["Title"] = "Bare Movie";
+        facts["Name"] = "Bare.Movie.mkv";
 
         var rendered = RenderNfo(template, facts);
 
@@ -113,7 +114,7 @@ public class BuiltInTemplatesTests
         Assert.DoesNotContain("\n\n\n", rendered);
     }
 
-    private static string RenderNfo(TemplateInfo template, DescriptionFacts facts)
+    private static string RenderNfo(TemplateInfo template, IReadOnlyDictionary<string, string> facts)
     {
         var layout = BuiltInTemplates.All().Single(candidate => candidate.Id == BuiltInTemplates.DefaultLayoutId);
         return TemplateEngine.Render(NfoTemplateInheritance.Compose(template.Body, layout.Body, template.Site), facts);
@@ -132,19 +133,18 @@ public class BuiltInTemplatesTests
         Assert.DoesNotContain("File:", rendered);
     }
 
-    private static DescriptionFacts SampleMovieFacts()
+    private static Dictionary<string, string> SampleMovieFacts()
     {
-        var facts = new DescriptionFacts();
-        facts.Force("Name", "Example.Movie.2024.1080p");
-        facts.Force("Title", "Example Movie");
-        facts.Force("Year", "2024");
-        facts.Force("Genre", "Action|Drama");
-        facts.Force("Cast", "Actor One|Actor Two");
-        facts.Force("Plot", "A short plot.");
-        facts.Force("FileName", "Example.Movie.2024.1080p.mkv");
-        facts.Force("Size", "8.5 GB");
-        facts.Force("MimeType", "video/x-matroska");
-        facts.Force("CategoryTitle", "Movie");
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        facts["Name"] = "Example.Movie.2024.1080p.mkv";
+        facts["Title"] = "Example Movie";
+        facts["Year"] = "2024";
+        facts["Genre"] = "Action|Drama";
+        facts["Cast"] = "Actor One|Actor Two";
+        facts["Plot"] = "A short plot.";
+        facts["Size"] = "9126805504";
+        facts["mimetype"] = "video/x-matroska";
+        facts["CategoryTitle"] = "Movie";
         return facts;
     }
 }

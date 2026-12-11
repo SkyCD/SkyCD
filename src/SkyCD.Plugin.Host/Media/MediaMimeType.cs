@@ -1,24 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Plugin.Host.Media;
 
-/// <summary>
-/// Host-owned MIME type facts shared with plugins: the catalog property that stores a resolved type and the
-/// schema field a metadata provider publishes to refine a generic one. A provider that declares a text field
-/// named <see cref="SchemaFieldKey"/> is treated as a content-type detector, so the host runs it before the
-/// other collectors and hands them the refined type.
-/// </summary>
+/// <summary>Normalizes MIME types and validates types before storing them in the catalog.</summary>
 public static class MediaMimeType
 {
-    /// <summary>Catalog property that keeps the resolved type after the source is gone.</summary>
-    public const string PropertyKey = "mimetype";
-
-    /// <summary>Metadata schema field a provider publishes the detected type under.</summary>
-    public const string SchemaFieldKey = "MimeType";
-
     // Values that carry no information about the content. They describe "some bytes" rather than a format,
     // so a signature match against them is always an improvement and they are never published as a result.
     private static readonly HashSet<string> GenericTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -84,30 +72,5 @@ public static class MediaMimeType
             .ToArray();
 
         return candidates.Length == 1 ? candidates[0] : null;
-    }
-
-    /// <summary>True when the schema declares the text field the host reads a refined type from.</summary>
-    public static bool DeclaresDetectionField(MediaMetadataSchema schema)
-    {
-        ArgumentNullException.ThrowIfNull(schema);
-
-        return schema.Fields.Any(field =>
-            field.Type == MediaMetadataType.Text &&
-            string.Equals(field.Key, SchemaFieldKey, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>The detection value published by a captured result, or null.</summary>
-    public static string? ReadDetected(MediaMetadataSchema? schema, MediaExtractionResult? extraction)
-    {
-        if (schema is null || extraction is null || !DeclaresDetectionField(schema))
-        {
-            return null;
-        }
-
-        return extraction.Values
-            .Where(value => value.Type == MediaMetadataType.Text &&
-                            string.Equals(value.Key, SchemaFieldKey, StringComparison.OrdinalIgnoreCase))
-            .Select(value => value.Text)
-            .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 
@@ -15,6 +16,9 @@ public static class LoansKeys
 
     // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
     private const string PluginId = "skycd.loans";
+
+    internal static string DescribeException(Exception exception) =>
+        LocalizationService.Current.DescribeExceptionInNamespace(exception, Namespace);
 
     public const string Loans = "dialog.loan.title";
     public const string Borrower = "dialog.loan.label";

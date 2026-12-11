@@ -3,13 +3,21 @@ using System.Collections.Generic;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Accounts;
+using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.ViewModels;
 
 namespace SkyCD.Presentation.Scanning;
 
 public sealed record InternetSourceFile(
-    string Name, long Size, CatalogDocument Source, string? Owner, string Address, string? Path)
+    string Name, long Size, CatalogDocument Source, string? Address)
 {
-    public bool CanDrop => InternetSourceRefreshSettings.IsEnabled(Source);
+    internal string? LiveDocumentId { get; init; }
+
+    internal string? LiveFolderType { get; init; }
+
+    internal int? CatalogGeneration { get; init; }
+
+    public bool CanDrop => LiveDocumentId is not null || InternetSourceRefreshSettings.IsEnabled(Source);
 
     internal static InternetSourceFile? Resolve(CatalogDocument file, Func<string, CatalogDocument?> find)
     {
@@ -18,42 +26,33 @@ public sealed record InternetSourceFile(
             return null;
         }
 
-        if (file.Properties.GetValueOrDefault(InternetSourceRefreshSettings.OwnerKey) is not string owner)
+        return ResolveLiveFile(file, find) ?? ResolveMagixAsset(file, find);
+    }
+
+    private static InternetSourceFile? ResolveLiveFile(CatalogDocument file, Func<string, CatalogDocument?> find)
+    {
+        if (file.Properties.GetValueOrDefault(MainWindowViewModel.LiveSourceOwner) is not string owner)
         {
-            return ResolveMagixAsset(file, find);
+            return null;
         }
 
-        // Catalogs saved before the file-path property was added may have extended properties
-        // or only the imported entry names. Verify ancestry before using either representation.
-        var parts = new Stack<string>();
         var visited = new HashSet<string>(StringComparer.Ordinal) { file.Id };
         var current = file;
-        while (current.ParentId is { } parentId && visited.Add(parentId) && find(parentId) is { } parent)
+        while (current.ParentId is { } parentId && visited.Add(parentId) &&
+               find(parentId) is { Type: CatalogDocumentType.Folder } parent)
         {
-            if (!Equals(current.Properties.GetValueOrDefault(InternetSourceRefreshSettings.OwnerKey), owner))
+            if (parent.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty) is string folderType)
             {
-                return null;
-            }
-
-            var name = current.Properties.GetValueOrDefault(InternetSourceRefreshSettings.EntryNameKey) as string
-                ?? current.Name;
-            if (string.IsNullOrEmpty(name) || name is "." or ".." || name.Contains('/'))
-            {
-                return null;
-            }
-
-            parts.Push(name);
-            if (InternetSourceRefreshSettings.ReadAddress(parent) is { } address)
-            {
-                if (!Equals(parent.Properties.GetValueOrDefault(InternetSourceRefreshSettings.OwnerKey), owner))
+                return new InternetSourceFile(file.Name, file.Size, parent, Address: null)
                 {
-                    return null;
-                }
+                    LiveDocumentId = file.Id,
+                    LiveFolderType = folderType
+                };
+            }
 
-                var path = file.Properties.GetValueOrDefault(InternetSourceRefreshSettings.FilePathKey) as string
-                    ?? file.Properties.GetValueOrDefault("FullName") as string
-                    ?? string.Join('/', parts);
-                return new InternetSourceFile(file.Name, file.Size, parent, owner, address, path);
+            if (!Equals(parent.Properties.GetValueOrDefault(MainWindowViewModel.LiveSourceOwner), owner))
+            {
+                return null;
             }
 
             current = parent;
@@ -66,19 +65,19 @@ public sealed record InternetSourceFile(
     {
         if (file.ParentId is not { } parentId || find(parentId) is not { } source ||
             !InternetSourceRefreshSettings.IsAccount(source) ||
-            !Equals(source.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix") ||
-            !Equals(file.Properties.GetValueOrDefault(CatalogAccountReader.ProviderKey), "magix") ||
-            !Equals(file.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey),
-                source.Properties.GetValueOrDefault(CatalogAccountReader.KeyKey)) ||
+            !Equals(source.Properties.GetValueOrDefault(LegacyAccountProperties.ProviderKey), "magix") ||
+            !Equals(file.Properties.GetValueOrDefault(LegacyAccountProperties.ProviderKey), "magix") ||
+            !Equals(file.Properties.GetValueOrDefault(LegacyAccountProperties.KeyKey),
+                source.Properties.GetValueOrDefault(LegacyAccountProperties.KeyKey)) ||
             file.Properties.GetValueOrDefault("URL") is not string address || GetMagixDownloadUri(address) is null)
         {
             return null;
         }
 
-        return new InternetSourceFile(file.Name, file.Size, source, null, address, null);
+        return new InternetSourceFile(file.Name, file.Size, source, address);
     }
 
-    public static Uri? GetMagixDownloadUri(string address) =>
+    public static Uri? GetMagixDownloadUri(string? address) =>
         Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
         uri.IsDefaultPort && uri.Host.EndsWith(".magix.com", StringComparison.OrdinalIgnoreCase) &&
         uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0 &&

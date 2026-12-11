@@ -1,6 +1,5 @@
 using System;
 using SkyCD.Documents.Repository;
-using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -17,7 +16,7 @@ public interface ICatalogRepositoryProvider
     string? CatalogPath { get; }
 
     /// <summary>Raised when the catalog opens, closes or its path changes.</summary>
-    event EventHandler<CatalogLifecycle>? Changed;
+    event EventHandler<OpenCatalogChange>? Changed;
 }
 
 /// <summary>Optional first-party hook the host calls to hand a feature plugin the open catalog repository.</summary>

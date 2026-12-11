@@ -2,21 +2,24 @@
 
 Description generators such as GenDesc templates render user-editable text from facts
 collected on public web sites. The site lookup itself is not part of the generator: each
-site is a separate `Metadata` plugin that implements `IOnlineMetadataSourceCapability`, so
+site is a separate `Metadata` plugin that implements `IMetadataGatherer`, so
 every source can be installed, disabled, replaced and versioned on its own.
 
 ## Host aggregate
 
-`IOnlineMetadataSourceCapability` (namespace `SkyCD.SDK.Capabilities.Media`) exposes:
+`IMetadataGatherer` (namespace `SkyCD.SDK.Capabilities.Media`) exposes:
 
 - a stable `SourceId` (`wikipedia`, `imdb`, `anidb`, `ann`), shared with saved
   generator settings and template variables;
 - a `DisplayName` for diagnostics;
 - the `KnownHosts` it owns, so a pasted URL can be attributed to the right source;
-- `FetchAsync(OnlineMetadataRequest, CancellationToken)`, which resolves the request to a
-  document, fetches it and returns either `OnlineMetadataResult.Success` with named facts
-  and the fetched URL or `OnlineMetadataResult.Failure` with a sanitized reason. Ordinary
-  failures are data, never exceptions; caller cancellation propagates.
+- `GatherAsync(MetadataTarget, IDictionary<string, object>, CancellationToken)`, which receives a
+  text value, a filesystem path, or a URL, plus editable properties. Write named facts into those properties and return provenance through
+  `MetadataGatheringResult.Success`, or report a lookup failure through
+  `MetadataGatheringResult.Failure`. Caller cancellation propagates.
+
+Online providers use the `Lookup` scope. Providers that offer candidates in the Fill missing
+data wizard also implement `IProvidesMetadataSuggestions`.
 
 `OnlineMetadataExtensionManager` (host) aggregates enabled sources and resolves their
 prerequisites. Plugins can declare `SkyCD.Metadata.Priority` (integer, default zero)
@@ -54,11 +57,22 @@ by entry fingerprint. Two independently identified neighboring episodes with the
 filename series stem can supply a series ID when the current episode has no direct match.
 The series ID does not establish the current episode ID.
 
-The four built-in web description sources require the OpenSubtitles plugin to be enabled.
-They apply only to video files. AniDB and Anime
-News Network require a catalog property containing the respective provider ID
-(`AniDbId` or `AnimeNewsNetworkId`). IMDb requires a resolved ID. An unresolved episode
-skips Wikipedia title lookup.
+The catalog metadata workflow requires OpenSubtitles for AniDB, Anime News Network and
+Wikipedia. IMDb can use a cataloged ID with OpenSubtitles disabled. An unresolved
+episode skips Wikipedia title lookup. Automatic Wikipedia lookup requires a single
+exact-title article with compatible work type and genre evidence in the lead.
+Confirmed Wikipedia article URLs can be fetched directly.
+
+For video files, the Fill missing data wizard uses enabled IMDb, AniDB and Anime News
+Network suggestion providers even when description generation and OpenSubtitles are
+disabled. Providers receive the filename and metadata properties and can suggest a
+scanned provider ID without running a title search. IMDb suggestions require
+confirmation. AniDB and Anime News Network search by title only when existing
+metadata identifies the video as anime. The wizard can automatically save a sole
+exact title match from either provider. The video page allows a candidate
+selection or manual ID entry. Blank inputs skip the provider. The wizard stores
+`ImdbId`, `AniDbId` and `AnimeNewsNetworkId` independently and uses them for
+direct lookups.
 
 Two independent plugins use current cataloged file metadata and replace the earlier
 combined Music and Book Lookup plugin. Each has an Options page that explains the media it
@@ -78,41 +92,55 @@ it depends on.
 Only the necessary public lookup terms are sent. Both plugins are rate-limited to one
 request per second. The source file can be disconnected once its metadata is cached.
 
-MusicBrainz, Open Library and OpenSubtitles are distributed from their own repositories,
-installed from **Options → Plugins → Browse** and versioned through their marketplace feeds:
-[SkyCD.Plugin.Metadata.MusicBrainz](https://github.com/SkyCD/SkyCD.Plugin.Metadata.MusicBrainz),
-[SkyCD.Plugin.Metadata.OpenLibrary](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenLibrary)
-and
-[SkyCD.Plugin.Metadata.OpenSubtitles](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenSubtitles).
-This repository keeps only the host integration tests that render their Options pages and
-verify the discovery and priority wiring.
+Install the online metadata plugins from **Options → Plugins → Browse**.
+Each plugin is distributed from its own repository and versioned through its marketplace feed.
 
 ## Source plugins
 
 | Plugin | Source id | Hosts | Facts |
 | --- | --- | --- | --- |
-| `SkyCD.Plugin.Metadata.MusicBrainz` | `musicbrainz` | `musicbrainz.org` | Track title, artist, recording ID |
-| `SkyCD.Plugin.Metadata.OpenLibrary` | `openlibrary` | `openlibrary.org` | Book or comic title, authors, matched ISBN |
-| `SkyCD.Plugin.Metadata.OpenSubtitles` | `opensubtitles` | `opensubtitles.com` | Release-hash identity with IMDb title and optional series ID |
-| `SkyCD.Plugin.Metadata.Wikipedia` | `wikipedia` | `wikipedia.org` | JSON REST summary or action-API extract: title, plot, image, description-as-genre |
-| `SkyCD.Plugin.Metadata.Imdb` | `imdb` | `imdb.com` | JSON-LD/Open Graph: title, genre, year, runtime, director, cast, rating, original title |
-| `SkyCD.Plugin.Metadata.AniDb` | `anidb` | `anidb.net`, `anidb.info` | meta/JSON-LD plus infobox: type, episodes, runtime, studio, staff, synopsis |
-| `SkyCD.Plugin.Metadata.AnimeNewsNetwork` | `ann` | `animenewsnetwork.com` | meta/JSON-LD plus profile table: type, episodes, runtime, studio, staff, synopsis |
+| [SkyCD.Plugin.Metadata.MusicBrainz](https://github.com/SkyCD/SkyCD.Plugin.Metadata.MusicBrainz) | `musicbrainz` | `musicbrainz.org` | Track title, artist, recording ID |
+| [SkyCD.Plugin.Metadata.OpenLibrary](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenLibrary) | `openlibrary` | `openlibrary.org` | Book or comic title, authors, matched ISBN |
+| [SkyCD.Plugin.Metadata.OpenSubtitles](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenSubtitles) | `opensubtitles` | `opensubtitles.com` | Release-hash identity with IMDb title and optional series ID |
+| [SkyCD.Plugin.Metadata.Wikipedia](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Wikipedia) | `wikipedia` | `wikipedia.org` | JSON REST summary or action-API extract: title, plot, image, description-as-genre |
+| [SkyCD.Plugin.Metadata.Imdb](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Imdb) | `imdb` | `imdb.com` | JSON-LD/Open Graph: title, genre, year, runtime, director, cast, rating, original title |
+| [SkyCD.Plugin.Metadata.AniDb](https://github.com/SkyCD/SkyCD.Plugin.Metadata.AniDb) | `anidb` | `anidb.net`, `anidb.info` | meta/JSON-LD plus infobox: type, episodes, runtime, studio, staff, synopsis |
+| [SkyCD.Plugin.Metadata.AnimeNewsNetwork](https://github.com/SkyCD/SkyCD.Plugin.Metadata.AnimeNewsNetwork) | `ann` | `animenewsnetwork.com` | meta/JSON-LD plus profile table: type, episodes, runtime, studio, staff, synopsis |
 
-A pasted URL on an owned host is fetched directly; otherwise the source's search endpoint is
-queried with the entry title. HTML parsing uses AngleSharp (MIT), the same parser the
-DiskExplorer plugin uses; Wikipedia consumes only JSON. HTML/JSON-LD extraction, the fact
-bag and URL matching live in `Plugins/Shared/OnlineMetadata` and are compile-linked into the
-plugins, so they are not a runtime dependency and not duplicated as a packaged assembly.
+AniDB and Anime News Network use an explicit provider record URL or the corresponding provider
+ID, including IDs captured during scans. IMDb and Wikipedia also support title queries.
+AniDB, Anime News Network and IMDb parse HTML with AngleSharp (MIT). Wikipedia uses JSON.
 
 ## Consumer settings
 
-GenDesc no longer configures online sources itself. The facts are captured with the entry by
-the AI description flow and stored with the catalog entry and the media cache, and the host
-implements `IDescriptionEntryFactsApi` to turn one local file into `DescriptionEntryFacts`: its file
-name, extension, MIME type and every captured fact. GenDesc templates then choose a template
-by kind, MIME type, extension, category and language, so the plugin reads no generation
-settings of its own beyond the user template directory.
+GenDesc no longer configures online sources itself. The AI description flow captures the
+facts with the entry and stores them in the catalog entry and the media cache. GenDesc then
+reads the selected entry's **stored media properties** directly through the injected
+`ICatalogService`: every template variable is a stored property key, and its value is the
+stored value. No host aliases are synthesized and no separate metadata cache is merged, so
+a variable renders only when the entry actually stores that property. GenDesc picks a
+template by kind, MIME type, extension, category and language, and derives the category
+from those same stored properties; it reads no generation settings of its own beyond the
+user template directory.
+
+### Template variables are stored property keys
+
+The bundled `.nfo` and description templates and the template-editor variable list use the
+stored property keys:
+
+| Variable | Source |
+| --- | --- |
+| `Name`, `Size`, `FullName`, `LastWriteTime`, `CreationTime`, `Attributes`, `IsReadOnly` | File properties written by the scan |
+| `Title`, `Year`, `Genre`, `Plot`, `Director`, `Cast`, ... | Media properties stored on the entry |
+| `mimetype`, `ContentType` | The resolved file type stored on the entry |
+| `Category`, `CategoryTitle` | Derived by the plugin from the stored properties |
+
+Custom templates that depended on the earlier host-generated aliases (`FileName`,
+`Extension`, `MimeType`, `SizeBytes`, `Path`, `Directory`) or on cache-only `Metadata.*`
+values must be updated to read stored property keys instead: use `Name` for the file name,
+`Size` with the `filesize()` helper for the human-readable size, and `mimetype` (or
+`ContentType`) for the file type. A template that referenced a value that was never stored
+on the entry renders that variable as empty, exactly as before for any missing fact.
 
 The stored record keeps the merged facts next to two provenance fields,
 `OnlineMetadataSources` and `OnlineMetadataSourceUrls`. The fetched document URL is recorded
@@ -135,7 +163,7 @@ Use named blocks for anything a category or language may override.
 {{ endblock }}
 
 {{ block details }}
-{{ FileName }}
+{{ Name }}
 {{ endblock }}
 ```
 

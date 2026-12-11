@@ -1,9 +1,5 @@
-using Avalonia.Media;
+using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Presentation.ViewModels;
 
-public sealed record AddToListInternetSource(
-    string DisplayName,
-    string? Protocol = null,
-    AccountConnectorItemViewModel? Connector = null,
-    IImage? SourceIcon = null);
+public sealed record AddToListInternetSource(string DisplayName, ILiveSource LiveSource, string FolderType);

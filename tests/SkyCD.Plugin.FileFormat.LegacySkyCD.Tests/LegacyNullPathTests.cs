@@ -1,8 +1,9 @@
-using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
 
@@ -15,24 +16,21 @@ public sealed class LegacyNullPathTests
     [InlineData("legacy-scd-binary")]
     public async Task ScdRejectsANulInALaterEntryBeforeWritingAnyBytes(string formatId)
     {
-        IFileFormatPluginCapability plugin = formatId == "legacy-scd" ? new LegacyScdPlugin() : new LegacyScdBinaryPlugin();
-        using var output = new MemoryStream();
-        Dictionary<string, object?>[] rows =
+        IFileWriter plugin = formatId == "legacy-scd" ? new LegacyScdPlugin() : new LegacyScdBinaryPlugin();
+        using var files = new LegacyScdTestFiles();
+        CatalogRecord[] records =
         [
-            new() { ["id"] = "valid", ["name"] = "valid.txt", ["kind"] = "file", ["size"] = 4L },
-            new() { ["id"] = "invalid", ["name"] = "bad\0name.txt", ["kind"] = "file", ["size"] = 4L }
+            new("valid", "valid.txt", CatalogRecordKind.File) { Size = 4 },
+            new("invalid", "bad\0name.txt", CatalogRecordKind.File) { Size = 4 }
         ];
 
-        var result = await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = formatId,
-            Target = output,
-            Payload = rows
-        });
+        var exception = await Assert.ThrowsAnyAsync<IOException>(() => plugin.WriteAsync(files.Output, records.ToAsyncEnumerable()));
 
-        Assert.False(result.Success);
-        Assert.Contains("NUL character", result.Error);
-        Assert.Equal(0, output.Length);
+        Assert.Contains("NUL character", exception.Message);
+        if (File.Exists(files.Output))
+        {
+            Assert.Equal(0, new FileInfo(files.Output).Length);
+        }
     }
 
     [Fact]
@@ -40,26 +38,13 @@ public sealed class LegacyNullPathTests
     {
         const string name = "bad\0name.txt";
         var plugin = new LegacyCscdPlugin();
-        using var output = new MemoryStream();
-        var result = await plugin.WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "legacy-cscd",
-            Target = output,
-            Payload = new Dictionary<string, object?>[]
-            {
-                new() { ["id"] = "entry", ["name"] = name, ["kind"] = "file", ["size"] = 4L }
-            }
-        });
+        using var files = new LegacyScdTestFiles();
+        CatalogRecord[] records = [new("entry", name, CatalogRecordKind.File) { Size = 4 }];
 
-        Assert.True(result.Success, result.Error);
-        output.Position = 0;
-        var read = await plugin.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "legacy-cscd",
-            Source = output
-        });
+        var bytes = await plugin.WriteAsync(files.Output, records.ToAsyncEnumerable());
 
-        Assert.True(read.Success, read.Error);
-        Assert.Equal(name, Assert.Single(Assert.IsType<LegacyCscdCatalog>(read.Payload).Entries).Path);
+        Assert.Equal(new FileInfo(files.Output).Length, bytes);
+        var items = await plugin.ReadAsync(files.Output).Records.ToArrayAsync();
+        Assert.Equal(name, Assert.Single(items).Path);
     }
 }

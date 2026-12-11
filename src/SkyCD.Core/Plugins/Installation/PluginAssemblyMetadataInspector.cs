@@ -1,8 +1,8 @@
+using FsPath = SkyCD.IO.FileSystem.Path;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using SkyCD.PackagePaths;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
 
@@ -31,10 +31,7 @@ internal static class PluginAssemblyMetadataInspector
             AssemblyVersion = normalizedVersion,
             MinHostVersion = attributes.MinHostVersion,
             MaxHostVersion = attributes.MaxHostVersion,
-            EntryAssemblyPath = PackageEntryPath.TryNormalizeSafe(packagePath, out var normalizedPath,
-                PackageEntryPath.PackageRules)
-                ? normalizedPath
-                : packagePath
+            EntryAssemblyPath = PluginPackageEntryNames.NormalizeOrNull(packagePath) ?? packagePath
         };
     }
 
@@ -70,8 +67,8 @@ internal static class PluginAssemblyMetadataInspector
     public static PluginAssemblyIdentitySnapshot ReadEntryIdentity(string packageId, string contentDirectory,
         string entryAssemblyPath)
     {
-        if (!PackageEntryPath.TryResolveUnderRoot(contentDirectory, entryAssemblyPath, out var fullPath) ||
-            !File.Exists(fullPath))
+        var fullPath = FsPath.ResolveUnderRootOrNull(contentDirectory, entryAssemblyPath);
+        if (fullPath is null || !File.Exists(fullPath))
         {
             throw new PluginPackageAssemblyException(packageId,
                 $"the entry assembly '{entryAssemblyPath}' is missing");
@@ -97,7 +94,7 @@ internal static class PluginAssemblyMetadataInspector
 
     /// <summary>Validates a candidate entry assembly path below the package content root.</summary>
     public static bool IsSafeRelativeAssemblyPath(string? path) =>
-        PackageEntryPath.TryNormalizeSafe(path, out var normalized, PackageEntryPath.PackageRules) &&
+        PluginPackageEntryNames.NormalizeOrNull(path) is { } normalized &&
         normalized.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
 
     private static string NormalizeAssemblyVersion(Version version)

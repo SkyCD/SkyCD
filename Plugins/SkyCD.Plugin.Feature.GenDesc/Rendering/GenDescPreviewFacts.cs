@@ -1,35 +1,43 @@
+using SkyCD.SDK.Properties;
+using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using SkyCD.Formatting;
 using SkyCD.Plugin.Feature.GenDesc.Models;
-using SkyCD.Plugin.OnlineMetadata.Models;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Rendering;
 
-/// <summary>Representative local facts for the template editor's preview.</summary>
+/// <summary>
+/// Representative stored media properties for the template editor's preview. The keys mirror what a scan
+/// and the user store on a catalog entry, so the preview shows exactly what a generation pass can read.
+/// </summary>
 internal static class GenDescPreviewFacts
 {
-    internal static DescriptionFacts Create(string? category)
+    internal static Dictionary<string, string> Create(string? category)
     {
         var categoryKey = string.IsNullOrWhiteSpace(category)
             ? TemplateInfo.GeneralCategory
             : category.Trim().ToLowerInvariant();
         var sample = ForCategory(categoryKey);
         var extension = Path.GetExtension(sample.FileName);
-        var facts = new DescriptionFacts();
-        facts.Force("Name", Path.GetFileNameWithoutExtension(sample.FileName));
-        facts.Force("Title", sample.Title);
-        facts.Force("FileName", sample.FileName);
-        facts.Force("Extension", extension);
-        facts.Force("MimeType", GenDescCategory.MimeFromExtension(extension));
-        facts.Force("SizeBytes", sample.SizeBytes.ToString(CultureInfo.InvariantCulture));
-        facts.Force("Size", SizeFormatting.FormatBytesInvariant(sample.SizeBytes));
-        facts.Force("Category", categoryKey);
-        facts.Force("CategoryTitle", GenDescCategory.TitleFor(categoryKey));
+        var mimeType = GenDescCategory.MimeFromExtension(extension);
+        var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Name"] = sample.FileName,
+            ["Title"] = sample.Title,
+            ["Size"] = sample.SizeBytes.ToString(CultureInfo.InvariantCulture),
+            [KnownPropertyKeys.FullName] = Path.Combine("C:", "Media", sample.FileName),
+            [KnownPropertyKeys.LastWriteTime] = new DateTime(2024, 6, 1, 12, 0, 0, DateTimeKind.Utc)
+                .ToString("O", CultureInfo.InvariantCulture),
+
+            ["mimetype"] = mimeType,
+            ["Category"] = categoryKey,
+            ["CategoryTitle"] = GenDescCategory.TitleFor(categoryKey)
+        };
 
         foreach (var (key, value) in sample.Fields)
         {
-            facts.Force(key, value);
+            facts[key] = value;
         }
 
         return facts;

@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 
@@ -13,27 +14,26 @@ public static class MediaAnnotationPolicy
     /// <summary>Property keys written by catalog scanning, media capture and scan publication.</summary>
     private static readonly HashSet<string> ScanFactKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Name",
-        "Size",
-        "LastWriteTime",
-        "LastAccessTime",
-        "CreationTime",
+        KnownPropertyKeys.Name,
+        KnownPropertyKeys.Size,
+        KnownPropertyKeys.LastWriteTime,
+        KnownPropertyKeys.LastAccessTime,
+        KnownPropertyKeys.CreationTime,
         "IsReadOnly",
-        "Attributes",
-        "FullName",
-        "RealDirectoryFullName",
-        "RealDirectoryName",
-        "Title",
-        "VolumeLabel",
+        KnownPropertyKeys.Attributes,
+        KnownPropertyKeys.FullName,
+        KnownPropertyKeys.RealDirectoryFullName,
+        KnownPropertyKeys.RealDirectoryName,
+        KnownPropertyKeys.VolumeLabel,
         "VolumeSerialNumber",
-        "RootDirectory",
-        "AvailableFreeSpace",
-        "TotalFreeSpace",
-        "TotalSize",
-        "DriveType",
-        "DriveFormat",
-        "ContentType",
-        "Icon",
+        KnownPropertyKeys.RootDirectory,
+        KnownPropertyKeys.AvailableFreeSpace,
+        KnownPropertyKeys.TotalFreeSpace,
+        KnownPropertyKeys.TotalSize,
+        KnownPropertyKeys.DriveType,
+        KnownPropertyKeys.DriveFormat,
+        KnownPropertyKeys.MimeType,
+        KnownPropertyKeys.Icon,
         "ContentsState",
         "ScanErrorSummary"
     };
@@ -45,7 +45,8 @@ public static class MediaAnnotationPolicy
         "Tags",
         "Rating",
         "Status",
-        "LocationId"
+        "LocationId",
+        KnownPropertyKeys.ItemLocation
     };
 
     public static bool IsScanFact(string key)

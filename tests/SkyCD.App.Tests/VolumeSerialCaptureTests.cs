@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -37,11 +38,11 @@ public sealed class VolumeSerialCaptureTests : IDisposable
             d => d.Name == drivePathOrName || d.RootDirectory == drivePathOrName);
     }
 
-    private static readonly MediaMetadataSchema FakeSchema = new("fake", 1, []);
+    private static readonly MediaRootOutput FakeSchema = new("fake", 1);
 
     private sealed class FakeVolumeProvider : IMediaTargetMetadataProvider
     {
-        public IReadOnlyList<MediaMetadataValue> Values { get; set; } = [];
+        public IReadOnlyList<KeyValuePair<string, object>> Values { get; set; } = [];
         public Exception? Failure { get; set; }
         public Action? OnCapture { get; set; }
         public MediaTarget? LastTarget { get; private set; }
@@ -64,12 +65,14 @@ public sealed class VolumeSerialCaptureTests : IDisposable
             return Task.FromResult<IReadOnlyList<MediaTargetProviderCapture>>(Values.Count == 0
                 ? []
                 : [new MediaTargetProviderCapture("fake", "1", "fake",
-                    new MediaTargetCapture(FakeSchema, Values))]);
+                    FakeSchema)
+                {
+                    Properties = new Dictionary<string, object>(Values)
+                }]);
         }
     }
 
-    private static MediaMetadataValue Serial(string text) =>
-        new("VolumeSerialNumber", MediaMetadataType.Text, Text: text);
+    private static KeyValuePair<string, object> Serial(string text) => new("VolumeSerialNumber", text);
 
     private (CatalogScanResult Result, FakeVolumeProvider Volume) Scan(
         FakeVolumeProvider volume, bool includeMediaInfo = true, string? targetParentId = null)
@@ -98,8 +101,8 @@ public sealed class VolumeSerialCaptureTests : IDisposable
         Assert.Equal(testDirectory, volume.LastTarget?.Location);
         Assert.Equal(MediaTargetKind.OpticalDisc, volume.LastTarget?.Kind);
         Assert.Equal("MusicDisc", volume.LastTarget?.Name);
-        Assert.Equal("MusicDisc", volume.LastTarget?.Facts?["VolumeLabel"]);
-        Assert.Equal("CDFS", volume.LastTarget?.Facts?["DriveFormat"]);
+        Assert.Equal("MusicDisc", volume.LastTarget?.Facts?[KnownPropertyKeys.VolumeLabel]);
+        Assert.Equal("CDFS", volume.LastTarget?.Facts?[KnownPropertyKeys.DriveFormat]);
     }
 
     [Fact]
@@ -123,7 +126,7 @@ public sealed class VolumeSerialCaptureTests : IDisposable
 
         var root = Assert.Single(result.Documents, doc => doc.ParentId is null);
         Assert.False(root.Properties.ContainsKey("VolumeSerialNumber"));
-        Assert.False(root.Properties.ContainsKey("VolumeLabel"));
+        Assert.False(root.Properties.ContainsKey(KnownPropertyKeys.VolumeLabel));
         Assert.Equal(0, volume.CaptureCount);
     }
 
@@ -185,7 +188,7 @@ public sealed class VolumeSerialCaptureTests : IDisposable
             Values =
             [
                 Serial("1234-ABCD"),
-                new("VolumeFilesystem", MediaMetadataType.Text, Text: "CDFS")
+                new("VolumeFilesystem", "CDFS")
             ]
         };
 

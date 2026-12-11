@@ -64,18 +64,11 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
             {
                 switch (capability)
                 {
-                    case IFileFormatPluginCapability file:
-                        var format = file.SupportedFormat;
-                        AddDescriptor(types, format.MimeTypes, format.Extensions);
+                    case IFileReader reader:
+                        AddDescriptor(types, reader.SupportedFormat.MimeTypes, reader.SupportedFormat.Extensions);
                         break;
-                    case IMediaMetadataCapability metadata:
-                        AddMediaDescriptor(types, metadata.Descriptor);
-                        break;
-                    case IMediaPreviewCapability preview:
-                        AddMediaDescriptor(types, preview.Descriptor);
-                        break;
-                    case ILocalMediaPreviewCapability localPreview:
-                        AddMediaDescriptor(types, localPreview.Descriptor);
+                    case IFileWriter writer:
+                        AddDescriptor(types, writer.SupportedFormat.MimeTypes, writer.SupportedFormat.Extensions);
                         break;
                 }
             }
@@ -104,9 +97,6 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
             .Order(StringComparer.Ordinal)
             .FirstOrDefault();
     }
-
-    private static void AddMediaDescriptor(Dictionary<string, HashSet<string>> types, MediaDescriptor descriptor) =>
-        AddDescriptor(types, descriptor.ContentTypes, descriptor.Extensions);
 
     private static void AddDescriptor(Dictionary<string, HashSet<string>> types,
         IEnumerable<string> mimeTypes, IEnumerable<string> extensions)

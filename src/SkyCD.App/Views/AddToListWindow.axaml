@@ -3,14 +3,9 @@
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
-        xmlns:accounts="clr-namespace:SkyCD.Presentation.Accounts;assembly=SkyCD.Presentation"
-        xmlns:sources="clr-namespace:SkyCD.SDK.Capabilities.Sources;assembly=SkyCD.SDK"
-        xmlns:capture="clr-namespace:SkyCD.UI.Capture;assembly=SkyCD.UI"
         xmlns:avaloniaConverters="using:Avalonia.Data.Converters"
-        xmlns:converters="using:SkyCD.App.Converters"
         xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
         xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
-        xmlns:remoteViews="clr-namespace:SkyCD.Presentation.Views;assembly=SkyCD.Presentation"
         xmlns:icons="using:SkyCD.App.Icons"
         x:Class="SkyCD.App.Views.AddToListWindow"
         x:DataType="vm:AddToListDialogViewModel"
@@ -29,8 +24,6 @@
     </Design.DataContext>
 
     <Window.Resources>
-        <converters:CaptureSourceIconConverter x:Key="CaptureSourceIcon" />
-        <converters:InternetSourceGroupsConverter x:Key="InternetSourceGroups" />
         <!-- Issue #1030: the dropdown rows share the closed field's inset. -->
         <ControlTheme x:Key="SourceComboBoxItemTheme"
                       TargetType="ComboBoxItem"
@@ -74,9 +67,6 @@
         <Style Selector="ComboBox">
             <Setter Property="Padding" Value="{DynamicResource SkyComboBoxContentPadding}" />
             <Setter Property="ItemContainerTheme" Value="{StaticResource SourceComboBoxItemTheme}" />
-        </Style>
-        <Style Selector="AutoCompleteBox.capture-url /template/ TextBox">
-            <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <!--
             Issue #2528: only reserve the scrollbar gutter while the vertical scrollbar is actually
@@ -127,7 +117,7 @@
                     </StackPanel>
                 </Button>
                 <Button Classes="source"
-                        Classes.selected="{Binding IsInternetSourceSection}"
+                        Classes.selected="{Binding IsSourceInternet}"
                         IsEnabled="{Binding HasInternetSources}"
                         Command="{Binding SelectSourceCommand}"
                         CommandParameter="Internet">
@@ -171,7 +161,7 @@
         <Grid x:Name="ContentColumn"
               Grid.Row="0"
               Grid.Column="1"
-              RowDefinitions="*,Auto">
+              RowDefinitions="*,Auto,Auto">
             <ScrollViewer x:Name="SourceFieldsScrollViewer"
                           Margin="{DynamicResource SkyGapBottomSm}"
                           VerticalScrollBarVisibility="Auto"
@@ -285,313 +275,61 @@
                             </input:LabeledInput>
                         </StackPanel>
 
-                        <StackPanel Grid.Row="1" IsVisible="{Binding IsInternetSourceSection}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
+                        <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceInternet}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetProtocol}}" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <ComboBox x:Name="InternetProtocolComboBox"
                                               Classes="source-field"
-                                              ItemsSource="{Binding InternetSourceGroups, Converter={StaticResource InternetSourceGroups}}"
+                                              ItemsSource="{Binding InternetSources}"
                                               SelectedItem="{Binding SelectedInternetSource}"
                                               AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetProtocol}}"
                                               HorizontalAlignment="Stretch">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:AddToListInternetSource">
-                                                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                                                    <iconPacks:PackIconControl Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
-                                                                               IsVisible="{Binding #InternetSourceIcon.Source, Converter={x:Static avaloniaConverters:ObjectConverters.IsNull}}"
-                                                                               Kind="{x:Static lucide:PackIconLucideKind.Server}"
-                                                                               VerticalAlignment="Center" />
-                                                    <Image x:Name="InternetSourceIcon"
-                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
-                                                           IsVisible="{Binding #InternetSourceIcon.Source, Converter={x:Static avaloniaConverters:ObjectConverters.IsNotNull}}"
-                                                           Source="{Binding SourceIcon}"
-                                                           VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
-                                                </StackPanel>
+                                                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <Button Grid.Column="1"
-                                            x:Name="PasteInternetUrlButton"
-                                            IsVisible="{Binding !IsMagixSource}"
-                                            Classes="text-action source-field"
-                                            IsEnabled="False"
-                                            Content="{i18n:Translate {x:Static i18n:UiKeys.PasteInternetUrl}}"
-                                            Click="OnPasteInternetUrlClicked" />
                                 </Grid>
                             </StackPanel>
-                            <ProgressBar IsVisible="{Binding IsLoadingAccounts}"
-                                         IsIndeterminate="True"
-                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
-                            <remoteViews:RemoteConnectionForm
-                                            IsVisible="{Binding IsSourceInternet}" />
-
-                            <StackPanel IsVisible="{Binding IsSourceFromAccount}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
-                                <StackPanel IsVisible="{Binding ShowAccountEmptyState}" Spacing="{DynamicResource SkySpaceXxs}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AccountNoConnected}}" TextWrapping="Wrap" />
-                                </StackPanel>
-                                <ItemsControl ItemsSource="{Binding VisibleAccountConnectors}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:AccountConnectorItemViewModel">
-                                            <Border Padding="{DynamicResource SkyRowPadding}">
-                                                <Grid ColumnDefinitions="*,Auto"
-                                                      RowDefinitions="Auto,Auto,Auto,Auto,Auto"
-                                                      ColumnSpacing="{DynamicResource SkySpaceSm}"
-                                                      RowSpacing="{DynamicResource SkySpaceXxs}">
-                                                    <TextBlock Text="{Binding ProviderName}"
-                                                               IsVisible="{Binding !IsMagixConnector}"
-                                                               FontWeight="SemiBold"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding ConnectionStateText}"
-                                                               IsVisible="{Binding IsMagixConnector}"
-                                                               VerticalAlignment="Center"
-                                                               TextWrapping="Wrap" />
-                                                    <StackPanel Grid.Column="1"
-                                                                Orientation="Horizontal"
-                                                                Spacing="{DynamicResource SkySpaceXs}"
-                                                                VerticalAlignment="Center">
-                                                        <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.AccountConnect}}"
-                                                                IsVisible="{Binding ShowConnect}"
-                                                                Command="{Binding ConnectCommand}"
-                                                                ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AccountConnect}}" />
-                                                        <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
-                                                                IsVisible="{Binding IsConnecting}"
-                                                                Command="{Binding ConnectCancelCommand}" />
-                                                        <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AccountSync}}"
-                                                                IsVisible="{Binding ShowSync}"
-                                                                Command="{Binding SyncCommand}"
-                                                                ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AccountSync}}" />
-                                                        <Button Content="{i18n:Translate {x:Static i18n:UiKeys.AccountSignOut}}"
-                                                                IsVisible="{Binding ShowSignOut}"
-                                                                Command="{Binding SignOutCommand}"
-                                                                ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AccountSignOut}}" />
-                                                    </StackPanel>
-                                                    <TextBlock Grid.Row="1"
-                                                               Grid.ColumnSpan="2"
-                                                               IsVisible="{Binding !IsMagixConnector}"
-                                                               Text="{Binding ConnectionStateText}"
-                                                               TextWrapping="Wrap" />
-                                                    <StackPanel Grid.Row="2"
-                                                                Grid.ColumnSpan="2"
-                                                                IsVisible="{Binding ShowStatusDetails}"
-                                                                Orientation="Horizontal"
-                                                                Spacing="{DynamicResource SkySpaceSm}">
-                                                        <TextBlock Classes="caption"
-                                                                   Opacity="0.7"
-                                                                   Text="{Binding LastSyncedText}" />
-                                                        <TextBlock Classes="caption"
-                                                                   Opacity="0.7"
-                                                                   IsVisible="{Binding HasProductCount}"
-                                                                   Text="{Binding ProductCountText}" />
-                                                        <TextBlock Classes="caption"
-                                                                   Opacity="0.7"
-                                                                   IsVisible="{Binding IsManaging}"
-                                                                   Text="{i18n:Translate {x:Static i18n:UiKeys.AccountWorking}}" />
-                                                    </StackPanel>
-                                                    <TextBlock Grid.Row="3"
-                                                               Grid.ColumnSpan="2"
-                                                               IsVisible="{Binding ShowOfflineSignInHint}"
-                                                               Text="{i18n:Translate {x:Static i18n:UiKeys.AccountOfflineSignInHint}}"
-                                                               TextWrapping="Wrap" />
-                                                    <TextBlock Grid.Row="4"
-                                                               Grid.ColumnSpan="2"
-                                                               IsVisible="{Binding HasError}"
-                                                               Foreground="{DynamicResource SkyErrorForeground}"
-                                                               Text="{Binding ErrorMessage}"
-                                                               TextWrapping="Wrap" />
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <StackPanel IsVisible="{Binding ShowAccountPicker}" Spacing="{DynamicResource SkySpaceSm}">
-                                    <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Accounts}}" />
-                                        <Grid>
-                                            <ComboBox Classes="source-field"
-                                                      ItemsSource="{Binding AccountChoices}"
-                                                      SelectedItem="{Binding SelectedAccount}"
-                                                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Accounts}}"
-                                                      Tag="Account" LostFocus="OnValidationFieldLostFocus"
-                                                      Classes.invalid="{Binding AccountValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                                      AutomationProperties.HelpText="{Binding AccountValidationMessage}"
-                                                      HorizontalAlignment="Stretch">
-                                                <ComboBox.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:AddToListAccountChoice">
-                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                                    </DataTemplate>
-                                                </ComboBox.ItemTemplate>
-                                            </ComboBox>
-                                            <Border Classes="validation-callout overlay"
-                                                    IsVisible="{Binding AccountValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                                <TextBlock Classes="validation-message"
-                                                           Text="{Binding AccountValidationMessage}" />
-                                            </Border>
-                                        </Grid>
-                                        <TextBlock Classes="caption"
-                                                   Text="{i18n:Translate {x:Static i18n:UiKeys.AccountAddHint}}"
-                                                   TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AccountProductsHeader}}" />
-                                        <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1">
-                                            <ItemsControl ItemsSource="{Binding SelectedAccount.Products}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="accounts:AccountEntryPlan">
-                                                        <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                                                                BorderThickness="0,0,0,1"
-                                                                Padding="{DynamicResource SkyRowPadding}">
-                                                            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                                                <TextBlock Classes="caption"
-                                                                           Opacity="0.7"
-                                                                           Text="{Binding Detail}"
-                                                                           TextTrimming="CharacterEllipsis" />
-                                                            </StackPanel>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Border>
-                                        <TextBlock IsVisible="{Binding ShowAccountNoProducts}"
-                                                   Classes="caption"
-                                                   Opacity="0.75"
-                                                   Text="{i18n:Translate {x:Static i18n:UiKeys.AccountNoProducts}}"
-                                                   TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </StackPanel>
+                            <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                                <ContentControl Content="{Binding LiveInternetSetupContent}"
+                                                IsVisible="{Binding LiveInternetSetupContent, Converter={x:Static avaloniaConverters:ObjectConverters.IsNotNull}}" />
+                                <TextBlock Classes="validation-message"
+                                           Text="{Binding LiveInternetSetupMessage}" TextWrapping="Wrap"
+                                           IsVisible="{Binding LiveInternetSetupMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
                             </StackPanel>
+
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceCapture}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
-                            <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureLabel}}" Tooltip="{Binding CaptureNameValidationMessage}"
-                                                  State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
-                                <TextBox Classes="source-field"
-                                         Text="{Binding CaptureLabel}"
-                                         Tag="CaptureName" LostFocus="OnValidationFieldLostFocus" />
+                            <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureLabel}}">
+                                <TextBox Classes="source-field" Text="{Binding CaptureLabel}" />
                             </input:LabeledInput>
 
                             <StackPanel IsVisible="{Binding IsCaptureProviderPickerVisible}" Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}" />
                                 <ComboBox Classes="source-field"
-                                          ItemsSource="{Binding CaptureProviders}"
-                                          SelectedItem="{Binding SelectedCaptureProvider}"
+                                          ItemsSource="{Binding CaptureSourceOptions}"
+                                          SelectedItem="{Binding SelectedCaptureOption}"
                                           AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}"
                                           HorizontalAlignment="Stretch">
                                     <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="sources:ISourceFactoryPluginCapability">
+                                        <DataTemplate x:DataType="vm:AddToListCaptureSource">
                                             <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
                             </StackPanel>
 
-                            <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CaptureSourceType}}" />
-                                <Grid>
-                                    <ComboBox Classes="source-field"
-                                              ItemsSource="{Binding CaptureKinds}"
-                                              SelectedItem="{Binding SelectedCaptureKind}"
-                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CaptureSourceType}}"
-                                              Tag="CaptureType" LostFocus="OnValidationFieldLostFocus"
-                                              Classes.invalid="{Binding CaptureTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                              AutomationProperties.HelpText="{Binding CaptureTypeValidationMessage}"
-                                              HorizontalAlignment="Stretch">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="sources:SourceKind">
-                                                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                                                    <iconPacks:PackIconControl Kind="{Binding Converter={StaticResource CaptureSourceIcon}}"
-                                                                               Width="{DynamicResource SkyIconSize}"
-                                                                               Height="{DynamicResource SkyIconSize}"
-                                                                               VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
-                                                               VerticalAlignment="Center" />
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                    <Border Classes="validation-callout overlay"
-                                            IsVisible="{Binding CaptureTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                        <TextBlock Classes="validation-message"
-                                                   Text="{Binding CaptureTypeValidationMessage}" />
-                                    </Border>
-                                </Grid>
-                            </StackPanel>
-
-                            <StackPanel IsVisible="{Binding ShowCaptureDevicePicker}" Spacing="{DynamicResource SkySpaceXxs}">
-                                <TextBlock Text="{Binding CaptureLocationLabel}" />
-                                <Grid>
-                                    <ComboBox Classes="source-field"
-                                              ItemsSource="{Binding CaptureDevices}"
-                                              SelectedItem="{Binding SelectedCaptureDevice}"
-                                              AutomationProperties.Name="{Binding CaptureLocationLabel}"
-                                              Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus"
-                                              Classes.invalid="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                              AutomationProperties.HelpText="{Binding CaptureLocationValidationMessage}"
-                                              HorizontalAlignment="Stretch">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="sources:SourceDevice">
-                                                <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                    <Border Classes="validation-callout overlay"
-                                            IsVisible="{Binding CaptureLocationValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
-                                        <TextBlock Classes="validation-message"
-                                                   Text="{Binding CaptureLocationValidationMessage}" />
-                                    </Border>
-                                </Grid>
-                            </StackPanel>
-
-                            <input:LabeledInput Label="{Binding CaptureLocationLabel}" Tooltip="{Binding CaptureLocationValidationMessage}"
-                                                  State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}" IsVisible="{Binding ShowCaptureFilePicker}">
-                                <TextBox Classes="source-field"
-                                         Text="{Binding CaptureLocation}"
-                                         Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus" />
-                                <input:LabeledInput.Action>
-                                    <Button Classes="icon-action source-field"
-                                             Content="..."
-                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Browse}}"
-                                             Click="OnBrowseCaptureSourceClicked" />
-                                </input:LabeledInput.Action>
-                            </input:LabeledInput>
-
-                            <StackPanel IsVisible="{Binding ShowCaptureLocationField}" Spacing="{DynamicResource SkySpaceXxs}">
-                                <input:LabeledInput Label="{Binding CaptureLocationLabel}" Tooltip="{Binding CaptureLocationValidationMessage}"
-                                                      State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
-                                    <AutoCompleteBox x:Name="CaptureUrlInput" Classes="source-field capture-url"
-                                                     Text="{Binding CaptureLocation, Mode=TwoWay}"
-                                                     ItemsSource="{Binding CaptureUrlExamples}"
-                                                     ValueMemberBinding="{ReflectionBinding Url}"
-                                                     MaxDropDownHeight="{DynamicResource SkyCaptureUrlDropDownHeight}"
-                                                     MinimumPrefixLength="0"
-                                                     DropDownOpening="OnCaptureUrlsOpening"
-                                                     DropDownClosed="OnCaptureUrlsClosed"
-                                                     Tag="CaptureLocation" LostFocus="OnValidationFieldLostFocus">
-                                        <AutoCompleteBox.ItemTemplate>
-                                            <DataTemplate x:DataType="capture:CaptureUrlOption">
-                                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"
-                                                           ToolTip.Tip="{Binding Url}" />
-                                            </DataTemplate>
-                                        </AutoCompleteBox.ItemTemplate>
-                                    </AutoCompleteBox>
-                                    <input:LabeledInput.Action>
-                                        <Button Classes="icon-action source-field"
-                                                IsVisible="{Binding HasCaptureUrlExamples}"
-                                                Click="OnShowCaptureUrlsClicked"
-                                                AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CaptureUrlExamples}}">
-                                            <PathIcon Data="M 0,0 L 4,4 L 8,0 Z"
-                                                      Width="{DynamicResource SkySpaceSm}" Height="{DynamicResource SkySpaceXs}" />
-                                        </Button>
-                                    </input:LabeledInput.Action>
-                                </input:LabeledInput>
-                                <TextBlock Classes="caption"
-                                           Text="{Binding CaptureUrlDirectoryAttribution}"
-                                           IsVisible="{Binding CaptureUrlDirectoryAttribution, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
-                            </StackPanel>
-
-
+                            <TextBlock Text="{Binding TargetParentDescription}"
+                                       IsVisible="{Binding HasCaptureSetup}"
+                                       Classes="caption" TextWrapping="Wrap" />
+                            <ContentControl Content="{Binding CaptureSetupContent}"
+                                            IsVisible="{Binding HasCaptureSetup}"
+                                            HorizontalContentAlignment="Stretch"
+                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}" />
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureDestination}}" Tooltip="{Binding CaptureDestinationValidationMessage}"
                                                       State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
@@ -611,13 +349,6 @@
                             </StackPanel>
 
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                <Border x:Name="CapturePreviewPanel" HorizontalAlignment="Right"
-                                        Width="{DynamicResource SkyCapturePreviewWidth}"
-                                        Height="{DynamicResource SkyCapturePreviewHeight}"
-                                        Background="{DynamicResource SkyCapturePreviewBackground}"
-                                        BorderThickness="1" BorderBrush="{DynamicResource ThemeBorderLowBrush}">
-                                    <Image x:Name="CapturePreviewImage" Stretch="Uniform" />
-                                </Border>
                                 <TextBlock Text="{Binding CaptureMessage}"
                                            Foreground="{DynamicResource SkyErrorForeground}"
                                            TextWrapping="Wrap"
@@ -642,9 +373,9 @@
                                      Command="{Binding SelectTargetCommand}"
                                      CommandParameter="NewMedia">
                             <Panel>
-                                <TextBlock IsVisible="{Binding !IsMagixSource}"
+                                <TextBlock IsVisible="{Binding !IsSourceInternet}"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.AsNewMedia}}" />
-                                <TextBlock IsVisible="{Binding IsMagixSource}"
+                                <TextBlock IsVisible="{Binding IsSourceInternet}"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.AsNewSourceFolder}}" />
                             </Panel>
                         </RadioButton>
@@ -671,8 +402,12 @@
                 </Grid>
             </ScrollViewer>
 
+            <TextBlock Grid.Row="1" TextWrapping="Wrap" Margin="{DynamicResource SkyGapBottomXs}"
+                       IsVisible="{Binding IsCatalogLocked}"
+                       Foreground="{DynamicResource SkyErrorForeground}"
+                       Text="{i18n:Translate {x:Static i18n:UiKeys.CatalogPasswordLocked}}" />
             <StackPanel x:Name="DialogActions"
-                        Grid.Row="1"
+                        Grid.Row="2"
                         Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Margin="{DynamicResource SkyGapBottomXxs}"

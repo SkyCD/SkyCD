@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using Xunit;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
+using SkyCD.SDK.Capabilities.Catalog;
+using static SkyCD.LegacyFormats.Tests.LegacyScdTestFiles;
 
 namespace SkyCD.LegacyFormats.Tests;
 
@@ -16,123 +18,83 @@ public sealed class LegacyScdBinaryTests
     [InlineData(1024L)]
     public async Task BinaryRoundTrip_PreservesRootFile(long sizeBytes)
     {
-        var catalog = new LegacyScdCatalog();
-        catalog.Entries.Add(new LegacyScdEntry { Path = "Readme.txt", SizeBytes = sizeBytes });
-        await using var stream = new MemoryStream();
+        var catalog = new List<CatalogRecord>();
+        catalog.Add(PathRecord("Readme.txt", sizeBytes));
+        using var files = new LegacyScdTestFiles();
+        var stream = files.Output;
 
-        var write = await new LegacyScdBinaryPlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "legacy-scd-binary",
-            Target = stream,
-            Payload = catalog
-        });
-        Assert.True(write.Success, write.Error);
-        stream.Position = 0;
+        await new LegacyScdBinaryPlugin().WriteAsync(stream, catalog.ToAsyncEnumerable());
 
-        var read = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "legacy-scd",
-            Source = stream
-        });
-        Assert.True(read.Success, read.Error);
-        var entry = Assert.Single(Assert.IsType<LegacyScdCatalog>(read.Payload).Entries);
+        var read = await ReadRecordsAsync(stream);
+        var entry = Assert.Single(read);
         Assert.Equal("Readme.txt", entry.Path);
-        Assert.Equal(sizeBytes, entry.SizeBytes);
-        Assert.False(entry.IsDirectory);
+        Assert.Equal(sizeBytes, entry.Size);
+        Assert.Equal(CatalogRecordKind.File, entry.Kind);
     }
 
     [Fact]
     public async Task BinaryRoundTrip_PreservesSiblingFileNamesThatDifferByLeadingSpace()
     {
-        List<Dictionary<string, object?>> rows =
+        CatalogRecord[] rows =
         [
-            new() { ["nodeId"] = 1, ["kind"] = "folder", ["name"] = "Archive" },
-            new() { ["nodeId"] = 2, ["parentId"] = 1, ["kind"] = "file", ["name"] = " Cue Sheet.txt", ["sizeBytes"] = 128 },
-            new() { ["nodeId"] = 3, ["parentId"] = 1, ["kind"] = "file", ["name"] = "Cue Sheet.txt", ["sizeBytes"] = 1024 }
+            new("1", "Archive", CatalogRecordKind.Folder),
+            new("2", " Cue Sheet.txt", CatalogRecordKind.File) { ParentId = "1", Size = 128 },
+            new("3", "Cue Sheet.txt", CatalogRecordKind.File) { ParentId = "1", Size = 1024 }
         ];
-        await using var stream = new MemoryStream();
+        using var files = new LegacyScdTestFiles();
+        var stream = files.Output;
 
-        var write = await new LegacyScdBinaryPlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "legacy-scd-binary",
-            Target = stream,
-            Payload = rows
-        });
-        Assert.True(write.Success, write.Error);
-        stream.Position = 0;
+        await new LegacyScdBinaryPlugin().WriteAsync(stream, rows.ToAsyncEnumerable());
 
-        var read = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "legacy-scd",
-            Source = stream
-        });
-        Assert.True(read.Success, read.Error);
-        var entries = Assert.IsType<LegacyScdCatalog>(read.Payload).Entries;
+        var entries = await ReadRecordsAsync(stream);
         Assert.Equal(3, entries.Count);
-        Assert.Contains(entries, entry => entry.Path == @"Archive\ Cue Sheet.txt" && entry.SizeBytes == 128 && !entry.IsDirectory);
-        Assert.Contains(entries, entry => entry.Path == @"Archive\Cue Sheet.txt" && entry.SizeBytes == 1024 && !entry.IsDirectory);
+        Assert.Contains(entries, entry => entry.Path == @"Archive\ Cue Sheet.txt" && entry.Size == 128 && entry.Kind == CatalogRecordKind.File);
+        Assert.Contains(entries, entry => entry.Path == @"Archive\Cue Sheet.txt" && entry.Size == 1024 && entry.Kind == CatalogRecordKind.File);
     }
 
     [Fact]
     public async Task BinaryRoundTrip_PreservesSizeLikePrefixOnParentFolders()
     {
-        var catalog = new LegacyScdCatalog();
-        catalog.Entries.Add(new LegacyScdEntry { Path = @"[12 Bytes] Root\[42 Bytes] Archive\notes.txt", SizeBytes = 101 });
-        catalog.Entries.Add(new LegacyScdEntry { Path = @"[12 Bytes] Root\Empty", IsDirectory = true });
-        await using var stream = new MemoryStream();
+        var catalog = new List<CatalogRecord>();
+        catalog.Add(PathRecord(@"[12 Bytes] Root\[42 Bytes] Archive\notes.txt", 101));
+        catalog.Add(PathRecord(@"[12 Bytes] Root\Empty"));
+        using var files = new LegacyScdTestFiles();
+        var stream = files.Output;
 
-        var write = await new LegacyScdBinaryPlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "legacy-scd-binary",
-            Target = stream,
-            Payload = catalog
-        });
-        Assert.True(write.Success, write.Error);
-        stream.Position = 0;
+        await new LegacyScdBinaryPlugin().WriteAsync(stream, catalog.ToAsyncEnumerable());
 
-        var read = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "legacy-scd",
-            Source = stream
-        });
-        Assert.True(read.Success, read.Error);
-        var entries = Assert.IsType<LegacyScdCatalog>(read.Payload).Entries;
+        var entries = await ReadRecordsAsync(stream);
         Assert.Collection(entries,
             root => AssertFolder(root, "[12 Bytes] Root"),
             archive => AssertFolder(archive, @"[12 Bytes] Root\[42 Bytes] Archive"),
             file =>
             {
                 Assert.Equal(@"[12 Bytes] Root\[42 Bytes] Archive\notes.txt", file.Path);
-                Assert.Equal(101L, file.SizeBytes);
-                Assert.False(file.IsDirectory);
+                Assert.Equal(101L, file.Size);
+                Assert.Equal(CatalogRecordKind.File, file.Kind);
             },
             empty => AssertFolder(empty, @"[12 Bytes] Root\Empty"));
 
-        static void AssertFolder(LegacyScdEntry entry, string path)
+        static void AssertFolder(CatalogRecord entry, string path)
         {
             Assert.Equal(path, entry.Path);
-            Assert.Null(entry.SizeBytes);
-            Assert.True(entry.IsDirectory);
+            Assert.Equal(CatalogRecordKind.Folder, entry.Kind);
         }
     }
 
     [Fact]
     public async Task BinaryWriteAsync_UsesHistoricalLayoutAndIndependentDecoder()
     {
-        var catalog = new LegacyScdCatalog();
-        catalog.Entries.Add(new LegacyScdEntry { Path = @"[Disk]\Folder\Readme.txt", SizeBytes = 1536 });
-        catalog.Entries.Add(new LegacyScdEntry { Path = @"[Disk]\Empty", IsDirectory = true });
-        await using var stream = new MemoryStream();
+        var catalog = new List<CatalogRecord>();
+        catalog.Add(PathRecord(@"[Disk]\Folder\Readme.txt", 1536));
+        catalog.Add(PathRecord(@"[Disk]\Empty"));
+        using var files = new LegacyScdTestFiles();
+        var stream = files.Output;
 
-        var result = await new LegacyScdBinaryPlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "legacy-scd-binary",
-            Target = stream,
-            Payload = catalog
-        });
+        var result = await new LegacyScdBinaryPlugin().WriteAsync(stream, catalog.ToAsyncEnumerable());
 
-        Assert.True(result.Success, result.Error);
-        var bytes = stream.ToArray();
+        var bytes = await File.ReadAllBytesAsync(stream);
+        Assert.Equal(bytes.LongLength, result);
         Assert.True(bytes.Length > 5519);
         Assert.Equal("# SkyCD File\r\n", System.Text.Encoding.ASCII.GetString(bytes, 0, 14));
         Assert.Equal(4d, BitConverter.ToDouble(bytes, 391));
@@ -163,21 +125,18 @@ public sealed class LegacyScdBinaryTests
     [InlineData("text-sample.scd")]
     public async Task ReadAsync_PreservesTreeAndSizes(string name)
     {
-        await using var source = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Scd", name));
-        var result = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest { FormatId = "legacy-scd", Source = source });
-        Assert.True(result.Success, result.Error);
-        var entries = Assert.IsType<LegacyScdCatalog>(result.Payload).Entries;
+        var source = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Scd", name);
+        var entries = await ReadRecordsAsync(source);
         Assert.Equal(4, entries.Count);
         Assert.Equal("[Disk]", entries[0].Path);
-        Assert.True(entries[0].IsDirectory);
+        Assert.Equal(CatalogRecordKind.Folder, entries[0].Kind);
         Assert.Equal(@"[Disk]\Folder [2023]", entries[1].Path);
-        Assert.True(entries[1].IsDirectory);
+        Assert.Equal(CatalogRecordKind.Folder, entries[1].Kind);
         Assert.Equal(@"[Disk]\Folder [2023]\Readme.txt", entries[2].Path);
-        Assert.Equal(1536L, entries[2].SizeBytes);
-        Assert.False(entries[2].IsDirectory);
+        Assert.Equal(1536L, entries[2].Size);
+        Assert.Equal(CatalogRecordKind.File, entries[2].Kind);
         Assert.Equal(@"[Disk]\Empty", entries[3].Path);
-        Assert.True(entries[3].IsDirectory);
-        Assert.True(source.CanRead);
+        Assert.Equal(CatalogRecordKind.Folder, entries[3].Kind);
     }
 
     [Theory]
@@ -188,11 +147,10 @@ public sealed class LegacyScdBinaryTests
     public async Task ReadAsync_RejectsTruncatedBinary(int length)
     {
         var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Scd", "binary-sample.scd"));
-        await using var source = new MemoryStream(bytes[..length]);
-        var result = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest { FormatId = "legacy-scd", Source = source });
-        Assert.False(result.Success);
-        Assert.StartsWith("Invalid legacy binary SCD catalog:", result.Error);
-        Assert.Null(result.Payload);
+        using var files = new LegacyScdTestFiles();
+        var source = files.WriteSource(bytes[..length]);
+        var result = await Assert.ThrowsAnyAsync<IOException>(() => ReadRecordsAsync(source));
+        Assert.StartsWith("Invalid legacy binary SCD catalog:", result.Message);
     }
 
     [Theory]
@@ -205,10 +163,10 @@ public sealed class LegacyScdBinaryTests
     {
         var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Scd", "binary-sample.scd"));
         BitConverter.GetBytes(count).CopyTo(bytes, 391);
-        await using var source = new MemoryStream(bytes);
-        var result = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest { FormatId = "legacy-scd", Source = source });
-        Assert.False(result.Success);
-        Assert.Contains("invalid node count", result.Error);
+        using var files = new LegacyScdTestFiles();
+        var source = files.WriteSource(bytes);
+        var result = await Assert.ThrowsAnyAsync<IOException>(() => ReadRecordsAsync(source));
+        Assert.Contains("invalid node count", result.Message);
     }
 
     [Fact]
@@ -217,9 +175,9 @@ public sealed class LegacyScdBinaryTests
         var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Scd", "binary-sample.scd"));
         // The first node has an empty parent; the second refers to "root".
         bytes[5537] = (byte)'x';
-        await using var source = new MemoryStream(bytes);
-        var result = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest { FormatId = "legacy-scd", Source = source });
-        Assert.False(result.Success);
+        using var files = new LegacyScdTestFiles();
+        var source = files.WriteSource(bytes);
+        await Assert.ThrowsAnyAsync<IOException>(() => ReadRecordsAsync(source));
     }
 
     [Theory]
@@ -252,9 +210,9 @@ public sealed class LegacyScdBinaryTests
                 }
             }
         }
-        stream.Position = 0;
-        var result = await new LegacyScdPlugin().ReadAsync(new FileFormatReadRequest { FormatId = "legacy-scd", Source = stream });
-        Assert.False(result.Success);
-        Assert.StartsWith("Invalid legacy binary SCD catalog:", result.Error);
+        using var files = new LegacyScdTestFiles();
+        var source = files.WriteSource(stream.ToArray());
+        var result = await Assert.ThrowsAnyAsync<IOException>(() => ReadRecordsAsync(source));
+        Assert.StartsWith("Invalid legacy binary SCD catalog:", result.Message);
     }
 }

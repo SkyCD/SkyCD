@@ -43,6 +43,8 @@ public sealed class AppOptionsDocument
 
     public int PluginInstallRetryCount { get; set; } = DefaultPluginInstallRetryCount;
 
+    public string? ProtectedCatalogPassword { get; set; }
+
     public string PluginPath { get; set; } = string.Empty;
 
     /// <summary>Repository manifests the user added beside the built-in catalog; <c>null</c> means none.</summary>
@@ -66,6 +68,9 @@ public sealed class AppOptionsDocument
     public int AppStartCount { get; set; }
 
     public string LastOpenedCatalogPath { get; set; } = string.Empty;
+
+    /// <summary>Format id used by the last successful catalog export; <c>null</c> means none yet.</summary>
+    public string? LastExportFormatId { get; set; }
 
     public bool IsMcpServerEnabled { get; set; } = true;
 

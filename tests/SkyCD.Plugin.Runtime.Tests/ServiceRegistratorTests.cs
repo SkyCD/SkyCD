@@ -57,9 +57,9 @@ public sealed class ServiceRegistratorTests
 
         var discovered = provider.Resolve<IReadOnlyList<DiscoveredPlugin>>();
         var byId = provider.Resolve<IReadOnlyDictionary<string, DiscoveredPlugin>>();
-        var formatCapabilities = provider.ResolveMany<IFileFormatPluginCapability>().ToList();
+        var formatCapabilities = provider.ResolveMany<IFileReader>().ToList();
         var keyedFormatCapability =
-            provider.Resolve<IFileFormatPluginCapability>(serviceKey: typeof(IFileFormatPluginCapability));
+            provider.Resolve<IFileReader>(serviceKey: typeof(IFileReader));
 
         Assert.Single(discovered);
         Assert.Same(plugin, discovered[0]);

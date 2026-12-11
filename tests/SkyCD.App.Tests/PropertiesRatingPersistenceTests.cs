@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Linq;
 using System.Threading.Tasks;
 using DryIoc;
@@ -52,22 +53,22 @@ public sealed class PropertiesRatingPersistenceTests
         }
 
         EditRating(0, 4);
-        Assert.Equal("4", repository.Get("file")!.Properties[StarRating.PropertyKey]);
+        Assert.Equal("4", repository.Get("file")!.Properties[KnownPropertyKeys.Rating]);
         Assert.True(catalog.IsDirtyDocument);
 
         EditRating(4, 2, accepted: false);
-        Assert.Equal("4", repository.Get("file")!.Properties[StarRating.PropertyKey]);
+        Assert.Equal("4", repository.Get("file")!.Properties[KnownPropertyKeys.Rating]);
 
         EditRating(4, 2);
-        Assert.Equal("2", repository.Get("file")!.Properties[StarRating.PropertyKey]);
+        Assert.Equal("2", repository.Get("file")!.Properties[KnownPropertyKeys.Rating]);
         await catalog.UndoCommand.ExecuteAsync(null);
-        Assert.Equal("4", repository.Get("file")!.Properties[StarRating.PropertyKey]);
+        Assert.Equal("4", repository.Get("file")!.Properties[KnownPropertyKeys.Rating]);
 
         EditRating(4, 0);
         var cleared = repository.Get("file")!;
-        Assert.False(cleared.Properties.ContainsKey(StarRating.PropertyKey));
+        Assert.False(cleared.Properties.ContainsKey(KnownPropertyKeys.Rating));
         Assert.Equal("Alex", cleared.Properties["Owner"]);
         await catalog.UndoCommand.ExecuteAsync(null);
-        Assert.Equal("4", repository.Get("file")!.Properties[StarRating.PropertyKey]);
+        Assert.Equal("4", repository.Get("file")!.Properties[KnownPropertyKeys.Rating]);
     }
 }

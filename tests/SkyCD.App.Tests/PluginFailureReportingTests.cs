@@ -1,3 +1,5 @@
+using SkyCD.TestSupport;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -87,11 +89,47 @@ public sealed class PluginFailureReportingTests
         Assert.Contains("SkyCD.Plugin.Metadata.Video", text, StringComparison.Ordinal);
         Assert.Contains("Video Metadata and Poster Frames", text, StringComparison.Ordinal);
         Assert.Contains("FileNotFoundException", text, StringComparison.Ordinal);
+        var coreText = LocalizationService.Current.DescribeException(new FileNotFoundException());
+        Assert.Contains(coreText, entry.DisplayText, StringComparison.Ordinal);
         Assert.Contains("×2", entry.DisplayText, StringComparison.Ordinal);
         Assert.Contains("a.mp4", entry.DisplayText, StringComparison.Ordinal);
         Assert.Contains("b.mp4", entry.DisplayText, StringComparison.Ordinal);
         Assert.Contains(first.Fingerprint, text, StringComparison.Ordinal);
         Assert.Equal(1, vm.ErrorCount);
+    }
+
+    [Fact]
+    public void ReportPluginFailure_UsesOwningCatalogBeforeCore()
+    {
+        const string pluginId = "sample.failure-reporting";
+        const string catalog = "plugins.sample.failure-reporting.translations";
+        const string translatedMessage = "The reader could not find the catalog.";
+        var localizer = LocalizationService.Current;
+        localizer.RegisterPluginNamespace(pluginId, catalog);
+        localizer.Register(catalog, culture => culture == "en" ? """
+            exceptions:
+              system:
+                io:
+                  file_not_found_exception: "The reader could not find the catalog."
+            """ : null);
+        try
+        {
+            var vm = new AddingProgressDialogViewModel();
+            var failure = PluginFailure.Create(GetType(), "read", new FileNotFoundException("private catalog path")) with
+            {
+                PluginId = pluginId
+            };
+
+            vm.ReportPluginFailure(failure);
+
+            var entry = Assert.Single(vm.LogEntries);
+            Assert.Contains(translatedMessage, entry.DisplayText, StringComparison.Ordinal);
+            Assert.DoesNotContain("private catalog path", vm.GetFullLogText(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            localizer.Unregister(catalog);
+        }
     }
 
     [Fact]
@@ -132,7 +170,7 @@ public sealed class PluginFailureReportingTests
                 [new MediaProvider("test.preview", "1.0", new ThrowingPreviewCapability())]);
 
             var results = await manager.ProcessAsync(
-                new MediaItem(".mp4", "video/mp4", 10),
+                new MediaScanItem(".mp4", "video/mp4", 10),
                 _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])));
 
             var failed = Assert.Single(results, static result => result.Failed);
@@ -154,7 +192,7 @@ public sealed class PluginFailureReportingTests
             [new MediaProvider("test.metadata", "1.0", new ThrowingMetadataCapability())]);
 
         var results = await manager.ProcessAsync(
-            new MediaItem(".mp3", "audio/mpeg", 10),
+            new MediaScanItem(".mp3", "audio/mpeg", 10),
             _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])));
 
         var failed = Assert.Single(results, static result => result.Failed);
@@ -173,7 +211,7 @@ public sealed class PluginFailureReportingTests
                 [new MediaProvider("test.poster", "1.0", new UnavailablePreviewCapability())]);
 
             var results = await manager.ProcessAsync(
-                new MediaItem(".mp4", "video/mp4", 10),
+                new MediaScanItem(".mp4", "video/mp4", 10),
                 _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])),
                 sourcePath: Path.Combine("Videos", "clip.mp4"));
 
@@ -190,42 +228,30 @@ public sealed class PluginFailureReportingTests
         }
     }
 
-    private sealed class ThrowingPreviewCapability : IMediaPreviewCapability
+    private sealed class ThrowingPreviewCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor => new([".mp4"], [], new MediaMetadataSchema("fake.preview", 1, []));
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.preview", 1) { Extensions = [".mp4"] };
 
-        public Task<MediaPreviewResult> GeneratePreviewAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) => throw new InvalidOperationException("preview failure");
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("preview failure");
     }
 
-    private sealed class ThrowingMetadataCapability : IMediaMetadataCapability
+    private sealed class ThrowingMetadataCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor => new(
-            [".mp3"],
-            ["audio/mpeg"],
-            new MediaMetadataSchema("fake.metadata", 1, []));
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.metadata", 1) { Extensions = [".mp3"], ContentTypes = ["audio/mpeg"] };
 
-        public Task<MediaExtractionResult> ExtractAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) => throw new InvalidOperationException("metadata failure");
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("metadata failure");
     }
 
-    private sealed class UnavailablePreviewCapability : IMediaPreviewCapability, IMediaPreviewAvailability
+    private sealed class UnavailablePreviewCapability : FixtureFileGatherer, IMediaPreviewAvailability
     {
-        public MediaDescriptor Descriptor => new([".mp4"], [], new MediaMetadataSchema("fake.poster", 1, []));
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.poster", 1) { Extensions = [".mp4"] };
 
         public string? PreviewUnavailableReason => "poster decoder unavailable";
 
-        public Task<MediaPreviewResult> GeneratePreviewAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) =>
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("must be skipped before running");
     }
 }

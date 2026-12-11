@@ -47,6 +47,11 @@
           "Microsoft.TestPlatform.ObjectModel": "18.11.0"
         }
       },
+      "SkyCD.IO.FileSystem": {
+        "type": "Transitive",
+        "resolved": "1.1.0",
+        "contentHash": "sfRde9QYiv+UaEXDsSsZmPPrC5GQWrPCqVrrvAp0JuFY9Mmdw0VhP2YEP7NwCzFlKaa8dAb1XJoQ17L/asLEqg=="
+      },
       "xunit.abstractions": {
         "type": "Transitive",
         "resolved": "2.0.3",
@@ -88,7 +93,10 @@
         }
       },
       "skycd.plugin.release": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.IO.FileSystem": "[1.1.0, 1.1.0]"
+        }
       }
     }
   }

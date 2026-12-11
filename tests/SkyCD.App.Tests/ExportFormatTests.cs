@@ -2,14 +2,22 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using DryIoc;
+using SkyCD.App.Views;
+using SkyCD.Couchbase;
+using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Services;
 using Xunit;
 using SkyCD.TestSupport;
 
@@ -17,6 +25,50 @@ namespace SkyCD.App.Tests;
 
 public sealed class ExportFormatTests
 {
+    [Fact]
+    public void DefaultsPreferMatchingFormatsAndFallBackToHighestPriority()
+    {
+        var manager = new FileFormatManager([
+            new FixtureFormat("a-export", ".csv", priority: 1),
+            new FixtureFormat("b-export", ".html", priority: 3),
+            new FixtureCatalog("catalog", ".scd", priority: 5)
+        ]);
+
+        Assert.Equal("catalog", manager.GetDefaultWritingFormatId("unknown.file"));
+        Assert.Equal("b-export", manager.GetDefaultExportFormatId("catalog.scd"));
+        Assert.Equal("catalog", manager.GetDefaultWritingFormatId("catalog.csv"));
+        Assert.Equal("a-export", manager.GetDefaultExportFormatId("catalog.csv"));
+        Assert.Equal("catalog", manager.GetWritableFormats()[0].FormatId);
+        Assert.Equal("b-export", manager.GetExportFormats()[0].FormatId);
+    }
+
+    [Fact]
+    public async Task ReaderLoadsTheSelectedFile()
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath("catalog.scd");
+        await File.WriteAllTextAsync(path, "catalog contents");
+        IFileFormatService service = new FileFormatManager([new FixtureCatalog("catalog", ".scd")]);
+
+        IFileReader reader = service.GetReader(path);
+        var result = await reader.ReadAsync(path).Records.SingleAsync();
+
+        Assert.Equal("catalog", reader.SupportedFormat.FormatId);
+        Assert.Equal("catalog contents", result.Name);
+        using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
+    public void MarkedWriterAppearsInExportAndStaysOutOfSaveAs()
+    {
+        var manager = new FileFormatManager([new MarkedExporter()]);
+
+        Assert.Empty(manager.GetCatalogSaveFormats());
+        Assert.Null(manager.GetDefaultWritingFormatId("report.data"));
+        Assert.Equal("marked", Assert.Single(manager.GetExportFormats()).FormatId);
+        Assert.Equal("marked", manager.GetDefaultExportFormatId("report.data"));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("fixture-csv")]
@@ -35,19 +87,14 @@ public sealed class ExportFormatTests
 
         await service.ExportAsync(path, "fixture-csv", BuildDocuments(), []);
         Assert.Equal("fixture-csv", await File.ReadAllTextAsync(path));
-        await using var source = File.OpenRead(path);
-        await Assert.ThrowsAsync<FileFormatNotReadableException>(() => manager.ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "fixture-csv",
-            Source = source
-        }));
+        Assert.Throws<FileFormatNotReadableException>(() => manager.ReadCatalog(path, "fixture-csv"));
     }
 
     [Fact]
     public void GetExportFilters_ExcludesCatalogSaveFormats()
     {
         var manager = new FileFormatManager(
-            [new FixtureFormat("fixture-json", ".json"), new FixtureFormat("fixture-catalog", ".scd", canRead: true),
+            [new FixtureFormat("fixture-json", ".json"), new FixtureCatalog("fixture-catalog", ".scd"),
                 new FixtureFormat("fixture-html", ".html"), new FixtureFormat("fixture-md", ".md")]);
 
         var filters = manager.GetExportFilters(out var exports);
@@ -55,6 +102,68 @@ public sealed class ExportFormatTests
         Assert.Equal(["fixture-html", "fixture-json", "fixture-md"], exports.Select(format => format.FormatId));
         Assert.Equal(["*.html", "*.json", "*.md"], filters.Select(filter => filter.Patterns![0]));
         Assert.Contains(manager.GetSaveFormats(), format => format.FormatId == "fixture-catalog");
+    }
+
+    [Theory]
+    [InlineData(null, "fixture-html", "html")]
+    [InlineData("", "fixture-html", "html")]
+    [InlineData("fixture-MD", "fixture-md", "md")]
+    [InlineData("uninstalled-plugin", "fixture-html", "html")]
+    public void ExportPickerOptions_PreselectTheRememberedFormatAndFallBackToTheDefault(
+        string? lastExportFormatId, string expectedFormatId, string expectedExtension)
+    {
+        var manager = new FileFormatManager(
+            [new FixtureFormat("fixture-html", ".html"), new FixtureFormat("fixture-json", ".json"),
+                new FixtureFormat("fixture-md", ".md")]);
+        var filters = manager.GetExportFilters(out var formats);
+
+        var options = MainWindow.BuildExportPickerOptions(filters, formats, "Export catalog", lastExportFormatId);
+
+        var expectedIndex = formats.ToList().FindIndex(format => format.FormatId == expectedFormatId);
+        Assert.Same(filters[expectedIndex], options.SuggestedFileType);
+        Assert.Equal(expectedExtension, options.DefaultExtension);
+        Assert.Same(filters, options.FileTypeChoices);
+    }
+
+    [Fact]
+    public async Task SuccessfulExport_ReturnsTheFormatActuallyWritten()
+    {
+        var service = new CatalogSaveService(new FileFormatManager(
+            [new FixtureFormat("fixture-html", ".html"), new FixtureFormat("fixture-md", ".md")]));
+        using var workspace = new TestWorkspace();
+
+        var exported = await service.ExportWithElevatedRetryAsync(
+            workspace.GetPath("report.md"), null, BuildDocuments(), [], null);
+
+        Assert.Equal("fixture-md", exported);
+    }
+
+    [Fact]
+    public async Task FailedExport_ThrowsInsteadOfReturningAFormatId()
+    {
+        var service = new CatalogSaveService(new FileFormatManager(
+            [new FixtureFormat("fixture-html", ".html"), new FixtureFormat("fixture-md", ".md")]));
+        using var workspace = new TestWorkspace();
+
+        await Assert.ThrowsAsync<UnsupportedFileFormatException>(() =>
+            service.ExportWithElevatedRetryAsync(workspace.GetPath("report.unknown"), null, BuildDocuments(), [], null));
+    }
+
+    [Fact]
+    public void AppOptionsDocument_PersistsLastExportFormatIdAcrossRepositoryInstances()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var provider = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        var repositories = provider.Resolve<RepositoryManager>();
+        var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
+
+        Assert.Null(optionsRepository.GetOrCreateAppOptions().LastExportFormatId);
+        var options = optionsRepository.GetOrCreateAppOptions();
+        options.LastExportFormatId = "skycd-html";
+        optionsRepository.Save(AppOptionsDocument.DocumentId, options);
+
+        Assert.Equal("skycd-html", optionsRepository.GetOrCreateAppOptions().LastExportFormatId);
     }
 
     [Theory]
@@ -134,7 +243,7 @@ public sealed class ExportFormatTests
     public async Task InvalidOrAmbiguousExportTargetIsLeftUntouched(string fileName, string? selectedFormatId)
     {
         var service = new CatalogSaveService(new FileFormatManager(
-            [new FixtureFormat("fixture-catalog", ".scd", canRead: true), new FixtureFormat("fixture-html", ".html"),
+            [new FixtureCatalog("fixture-catalog", ".scd"), new FixtureFormat("fixture-html", ".html"),
                 new FixtureFormat("fixture-xml-catalog", ".xml"), new FixtureFormat("fixture-xml-list", ".xml")]));
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(fileName);
@@ -178,24 +287,41 @@ public sealed class ExportFormatTests
 
         await service.ExportAsync(workspace.GetPath("catalog.fixture"), "fixture-format", documents, []);
 
-        var rows = Assert.IsType<List<Dictionary<string, object?>>>(writer.Payload);
-        Assert.Equal(timestamp, rows[1]["modified"]);
+        Assert.Equal(timestamp, writer.Records[1].Properties["LastWriteTime"]);
     }
 
-    private sealed class FixtureFormat(string id, string extension, bool canRead = false) : IFileFormatPluginCapability
+    private sealed class MarkedExporter() : FixtureCatalog("marked", ".data"), IFileExporter;
+
+    private sealed class FixtureFormat(string id, string extension, int priority = 0)
+        : FixtureWriter(id, extension, canRead: false, priority), IFileExporter;
+
+    private class FixtureCatalog(string id, string extension, int priority = 0)
+        : FixtureWriter(id, extension, canRead: true, priority), IFileReader
     {
-        public FileFormatDescriptor SupportedFormat => new(id, id, [extension], [], canRead, true);
-        public object? Payload { get; private set; }
+        public FileReadResult
+            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
+            new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
 
-        public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-            CancellationToken cancellationToken = default)
+        private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            Payload = request.Payload;
-            await request.Target.WriteAsync(System.Text.Encoding.UTF8.GetBytes(id), cancellationToken);
-            return new FileFormatWriteResult { Success = true };
+            var name = await File.ReadAllTextAsync(sourcePath, cancellationToken);
+            yield return new CatalogRecord("fixture", name, CatalogRecordKind.File);
+        }
+    }
+
+    private abstract class FixtureWriter(string id, string extension, bool canRead, int priority) : IFileWriter
+    {
+        public FileFormatDescriptor SupportedFormat => new(id, id, [extension], [], canRead, true) { Priority = priority };
+        public IReadOnlyList<CatalogRecord> Records { get; private set; } = [];
+
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        {
+            Records = await records.ToArrayAsync(cancellationToken);
+            await using var target = new FileStream(destinationPath, FileMode.CreateNew);
+            await target.WriteAsync(System.Text.Encoding.UTF8.GetBytes(id), cancellationToken);
+            return target.Length;
         }
     }
 

@@ -1,10 +1,16 @@
 using System;
+using System.Collections.Generic;
+using SkyCD.SDK.Capabilities.Sources;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Services;
@@ -15,6 +21,100 @@ namespace SkyCD.Plugin.Runtime.Tests;
 
 public sealed class DiscoveredPluginFactoryTests
 {
+    [Fact]
+    public void BuildFromAssembly_InjectsTemporaryFileServiceAndCleansUpSidecars()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var first = capability.TemporaryFiles.Create("catalog.db");
+        using var second = capability.TemporaryFiles.Create("catalog.db");
+        var directory = Path.GetDirectoryName(first.Path)!;
+        Assert.NotEqual(first.Path, second.Path);
+        File.WriteAllText(first.Path, "snapshot");
+        File.WriteAllText(first.Path + "-wal", "sidecar");
+
+        first.Dispose();
+
+        Assert.False(Directory.Exists(directory));
+        Assert.True(Directory.Exists(Path.GetDirectoryName(second.Path)));
+        Assert.Throws<ArgumentException>(() => capability.TemporaryFiles.Create("../catalog.db"));
+    }
+
+    [Fact]
+    public async Task TemporaryFileService_CopiesRemainingContentsAndLeavesSourceOpen()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var source = new MemoryStream([1, 2, 3]) { Position = 1 };
+
+        using var lease = await capability.TemporaryFiles.CopyFromAsync(source, "catalog.db");
+
+        Assert.Equal(new byte[] { 2, 3 }, File.ReadAllBytes(lease.Path));
+        Assert.True(source.CanRead);
+    }
+
+    [Fact]
+    public async Task TemporaryFileService_DeletesPartialCopyWhenCanceled()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var source = new InterruptedCopyStream();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            capability.TemporaryFiles.CopyFromAsync(source, "catalog.db"));
+
+        Assert.NotNull(source.DestinationPath);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(source.DestinationPath)));
+    }
+
+    private sealed class InterruptedCopyStream : MemoryStream
+    {
+        public string? DestinationPath { get; private set; }
+
+        public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        {
+            DestinationPath = Assert.IsType<FileStream>(destination).Name;
+            destination.WriteByte(1);
+            return Task.FromException(new OperationCanceledException());
+        }
+    }
+
+    [Fact]
+    public void TemporaryFileService_LeasesADirectoryWithItsOwnFilesAndSubdirectories()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var capability = Assert.Single(plugin.Capabilities.OfType<TemporaryFileCapability>());
+        using var parent = capability.TemporaryFiles.CreateDirectory();
+        using var workspace = capability.TemporaryFiles.CreateDirectory(parent.Path);
+        Assert.Equal(parent.Path, Directory.GetParent(workspace.Path)!.FullName);
+
+        var destination = workspace.GetFilePath("catalog.mdb");
+        Assert.False(File.Exists(destination));
+
+        var nestedPath = workspace.CreateSubdirectory("extracted");
+        using (var file = workspace.CreateFile("extracted/entry.txt"))
+        {
+            file.WriteByte(42);
+        }
+
+        Assert.Equal(new byte[] { 42 }, File.ReadAllBytes(Path.Combine(nestedPath, "entry.txt")));
+        var extractedFile = new FileInfo(Path.Combine(nestedPath, "entry.txt")) { IsReadOnly = true };
+        Assert.Throws<ArgumentException>(() => workspace.GetFilePath(Path.Combine(parent.Path, "outside.txt")));
+        Assert.Throws<ArgumentException>(() => workspace.CreateFile("../outside.txt"));
+        Assert.False(File.Exists(Path.Combine(parent.Path, "outside.txt")));
+
+        workspace.Dispose();
+        Assert.False(Directory.Exists(workspace.Path));
+        extractedFile.Refresh();
+        Assert.False(extractedFile.Exists);
+        Assert.True(Directory.Exists(parent.Path));
+    }
+
+    private sealed class TemporaryFileCapability(IPluginTemporaryFileService temporaryFiles) : IPluginCapability
+    {
+        public IPluginTemporaryFileService TemporaryFiles { get; } = temporaryFiles;
+    }
+
     [Fact]
     public void BuildFromAssembly_ReturnsDiscoveredPlugin_WhenAssemblyIsCompatible()
     {
@@ -123,11 +223,16 @@ public sealed class DiscoveredPluginFactoryTests
     }
 
     [Theory]
+    [InlineData(typeof(ConstructorLoggingCapability), true)]
     [InlineData(typeof(HttpClientCapability), true)]
     [InlineData(typeof(NetworkOnlyCapability), true)]
     [InlineData(typeof(NetworkCapability), true)]
     [InlineData(typeof(DialogCapability), true)]
     [InlineData(typeof(IconCapability), true)]
+    [InlineData(typeof(TranslationCapability), true)]
+    [InlineData(typeof(RegistersTranslationCatalog), true)]
+    [InlineData(typeof(CatalogServiceCapability), true)]
+    [InlineData(typeof(OptionalCatalogServiceCapability), true)]
     [InlineData(typeof(UnsupportedCapability), false)]
     [InlineData(typeof(MultipleSupportedConstructors), false)]
     [InlineData(typeof(MultiplePublicConstructors), false)]
@@ -147,13 +252,174 @@ public sealed class DiscoveredPluginFactoryTests
         var candidates = PluginEntryScanner.FindEntryAssemblyPaths(AppContext.BaseDirectory, resolver);
         Assert.Contains(assembly.Location, candidates);
 
-        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(assembly);
+        var plugin = new DiscoveredPluginFactory(
+            resolveCatalogService: _ => new StubCatalogService()).BuildFromAssembly(assembly);
         Assert.Equal(supported, plugin.Capabilities.Any(capability => capability.GetType() == capabilityType));
+    }
+
+    [Fact]
+    public void BuildFromAssembly_InjectsExactCatalogService()
+    {
+        var service = new StubCatalogService();
+        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => service);
+
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        Assert.Same(service, Assert.Single(plugin.Capabilities.OfType<CatalogServiceCapability>()).Catalog);
+    }
+
+    [Fact]
+    public void BuildFromAssembly_DoesNotProvideFallbackCatalogService()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        Assert.Empty(plugin.Capabilities.OfType<CatalogServiceCapability>());
+    }
+
+    [Fact]
+    public void BuildFromAssembly_InjectsOptionalCatalogServiceWhenAvailable()
+    {
+        var service = new StubCatalogService();
+        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => service);
+
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        Assert.Same(service, Assert.Single(plugin.Capabilities.OfType<OptionalCatalogServiceCapability>()).Catalog);
+    }
+
+    [Fact]
+    public void BuildFromAssembly_ActivatesOptionalCatalogServiceAsNullWhenHostHasNoResolver()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        var capability = Assert.Single(plugin.Capabilities.OfType<OptionalCatalogServiceCapability>());
+        Assert.Null(capability.Catalog);
+    }
+
+    [Fact]
+    public void BuildFromAssembly_InjectsCatalogAndFileFormatServicesSeparately()
+    {
+        var catalog = new StubCatalogService();
+        var formats = new StubFileFormatService();
+        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => catalog,
+            resolveFileFormatService: () => formats);
+        var assembly = Assembly.GetExecutingAssembly();
+
+        var plugin = factory.BuildFromAssembly(assembly);
+        var capability = Assert.Single(plugin.Capabilities.OfType<FileFormatServiceCapability>());
+        Assert.Same(catalog, capability.Catalog);
+        Assert.Same(formats, capability.FileFormats);
+
+        var withoutFormats = new DiscoveredPluginFactory(resolveCatalogService: _ => catalog).BuildFromAssembly(assembly);
+        Assert.Empty(withoutFormats.Capabilities.OfType<FileFormatServiceCapability>());
+    }
+
+    private sealed class StubFileFormatService : IFileFormatService
+    {
+        public IReadOnlyList<FileFormatDescriptor> ReadableFormats => [];
+        public IReadOnlyList<FileFormatDescriptor> WritableFormats => [];
+        public IReadOnlyList<FileFormatDescriptor> ExportOnlyFormats => [];
+        public string? DefaultWritingFormatId => null;
+        public string? DefaultExportFormatId => null;
+        public IFileReader GetReader(string fileName) => throw new NotSupportedException();
+        public IFileWriter GetWriter(string formatId) => throw new NotSupportedException();
+    }
+
+    private sealed class FileFormatServiceCapability(ICatalogService catalog, IFileFormatService fileFormats)
+        : IPluginCapability
+    {
+        public ICatalogService Catalog { get; } = catalog;
+        public IFileFormatService FileFormats { get; } = fileFormats;
+    }
+
+    private sealed class StubCatalogService : ICatalogService
+    {
+        public string? OpenedCatalogPath => null;
+
+        public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private sealed class CatalogServiceCapability(ICatalogService catalog) : IPluginCapability
+    {
+        public ICatalogService Catalog { get; } = catalog;
+    }
+
+    private sealed class OptionalCatalogServiceCapability(ICatalogService? catalog = null) : IPluginCapability
+    {
+        public ICatalogService? Catalog { get; } = catalog;
     }
 
     private sealed class NetworkOnlyCapability(INetworkAvailability network) : IPluginCapability
     {
         public INetworkAvailability Network { get; } = network;
+    }
+
+    [Fact]
+    public void BuildFromAssembly_CollectsCatalogsOnlyFromActivatedCapabilities()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        Assert.Contains(plugin.Capabilities, capability => capability is RegistersTranslationCatalog);
+        Assert.DoesNotContain(plugin.Capabilities, capability => capability is FailedTranslationRegistration);
+        Assert.Same(RegistersTranslationCatalog.Catalog, Assert.Single(plugin.TranslationCatalogs));
+    }
+
+    [Fact]
+    public void BuildFromAssembly_RegistryRoutesLookupToThePluginScope()
+    {
+        var plugin = new DiscoveredPluginFactory(
+            resolveTranslations: namespaceName => new NamespaceTranslations(namespaceName))
+            .BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var registry = Assert.Single(plugin.Capabilities.OfType<RegistersTranslationCatalog>()).Registry;
+        var scope = TranslationNamespace.FromAssemblyName(Assembly.GetExecutingAssembly().GetName().Name, plugin.Id);
+
+        Assert.Equal(scope + ".title", registry.Get("title"));
+        Assert.Equal(scope + ".count=2", registry.Format("count", 2));
+    }
+
+    private sealed class NamespaceTranslations(string scope) : ITranslationProvider
+    {
+        public string Get(string key) => scope + "." + key;
+
+        public string Format(string key, params object[] arguments) => Get(key) + "=" + arguments[0];
+    }
+
+    private sealed class RegistersTranslationCatalog : IPluginCapability
+    {
+        public static EmbeddedTranslationCatalog Catalog { get; } =
+            new(typeof(RegistersTranslationCatalog).Assembly, "Test.Valid.");
+
+        public ITranslationRegistry Registry { get; }
+
+        public RegistersTranslationCatalog(ITranslationRegistry registry)
+        {
+            Registry = registry;
+            registry.RegisterCatalog(Catalog);
+        }
+    }
+
+    private sealed class FailedTranslationRegistration : IPluginCapability
+    {
+        public FailedTranslationRegistration(ITranslationRegistry registry)
+        {
+            registry.RegisterCatalog(new EmbeddedTranslationCatalog(GetType().Assembly, "Test.Failed."));
+            throw new InvalidOperationException("Capability activation failed.");
+        }
+    }
+
+    private sealed class TranslationCapability(ITranslationProvider translations) : IPluginCapability
+    {
+        public ITranslationProvider Translations { get; } = translations;
     }
 
     private sealed class IconCapability(IPluginIconResolver icons) : IPluginCapability

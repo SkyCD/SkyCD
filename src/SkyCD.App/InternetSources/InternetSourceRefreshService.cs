@@ -1,31 +1,16 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Net.Http;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using SkyCD.App.Connectivity;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.BackgroundServices;
-using SkyCD.Core.DependencyInjection;
-using SkyCD.Core.OAuth;
-using SkyCD.Couchbase;
-using SkyCD.Documents;
-using SkyCD.Documents.Repository;
-using SkyCD.Plugin.Host.Media;
-using SkyCD.Plugin.InternetSource.Magix;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.Presentation.Accounts;
-using SkyCD.Presentation.Operations;
+using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Accounts;
-using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.InternetSources;
@@ -33,8 +18,8 @@ namespace SkyCD.App.InternetSources;
 public sealed class InternetSourceRefreshService(
     Func<MainWindowViewModel?> activeCatalog,
     PluginManager pluginManager,
-    RepositoryManager repositories,
-    ILogger<InternetSourceRefreshService> logger) : IAppBackgroundService
+    ILogger<InternetSourceRefreshService> logger,
+    CatalogServiceHost? catalogService = null) : IAppBackgroundService
 {
     private static readonly HttpClient AssetClient = new(new HttpClientHandler
     {
@@ -43,7 +28,6 @@ public sealed class InternetSourceRefreshService(
     });
 
     private readonly CancellationTokenSource lifetime = new();
-    private readonly SemaphoreSlim refreshGate = new(1);
     private Task? schedule;
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -61,8 +45,6 @@ public sealed class InternetSourceRefreshService(
             await running.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await refreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        refreshGate.Release();
         lifetime.Dispose();
     }
 
@@ -95,326 +77,36 @@ public sealed class InternetSourceRefreshService(
         }
     }
 
-    public async Task RefreshAsync(string? requestedId = null)
+    private async Task RefreshAsync()
     {
         Dispatcher.UIThread.VerifyAccess();
         var connectionLost = NetworkAvailability.Current.ConnectionLost;
-        if (connectionLost.IsCancellationRequested)
-        {
-            if (requestedId is not null && activeCatalog() is { } catalog)
-            {
-                catalog.StatusText = LocalizationService.Current.Get(TextKeys.NetworkOffline);
-            }
-            return;
-        }
-
-        if (schedule is null || lifetime.IsCancellationRequested ||
-            activeCatalog() is not { IsCatalogLoading: false } vm || !refreshGate.Wait(0))
+        if (connectionLost.IsCancellationRequested || lifetime.IsCancellationRequested ||
+            activeCatalog() is not { IsCatalogLoading: false, HasLockedCatalogProperties: false } ||
+            catalogService is null)
         {
             return;
         }
 
-        using var refreshCancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, connectionLost);
-        var cancellationToken = refreshCancellation.Token;
-        var catalogPath = vm.CurrentCatalogPath;
-        bool IsSameCatalog() => !cancellationToken.IsCancellationRequested && ReferenceEquals(activeCatalog(), vm) &&
-            !vm.IsCatalogLoading && vm.CurrentCatalogPath == catalogPath;
-
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, connectionLost);
         try
         {
-            var candidates = requestedId is null
-                ? vm.GetAllCatalogEntries().Where(folder => InternetSourceRefreshSettings.IsDue(folder, DateTimeOffset.UtcNow))
-                    .Select(folder => folder.Id).ToArray()
-                : [requestedId];
-            foreach (var id in candidates)
-            {
-                if (!IsSameCatalog())
-                {
-                    break;
-                }
-
-                if (vm.GetInternetSource(id) is not { } folder ||
-                    (requestedId is null && !InternetSourceRefreshSettings.IsDue(folder, DateTimeOffset.UtcNow)))
-                {
-                    continue;
-                }
-
-                logger.LogInformation("Refreshing internet source {SourceId}.", id);
-                var attempt = DateTimeOffset.UtcNow;
-                IReadOnlyList<CatalogDocument>? result = null;
-                string? error;
-                try
-                {
-                    result = InternetSourceRefreshSettings.IsAccount(folder)
-                        ? await ReadRefreshedAccountAsync(folder, cancellationToken)
-                        : await ReadRefreshedRemoteAsync(folder, cancellationToken);
-                    error = result is null ? LocalizationService.Current.Get(UiKeys.InternetSourceSignInRequired) : null;
-                    if (result is null)
-                    {
-                        logger.LogWarning("Internet source {SourceId} requires sign-in before it can refresh.", id);
-                    }
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    logger.LogInformation("Refresh of internet source {SourceId} was canceled.", id);
-                    break;
-                }
-                catch (Exception exception)
-                {
-                    logger.LogWarning("Refresh of internet source {SourceId} failed: {Error}.",
-                        id, SecretSanitizer.Sanitize(exception.ToString()));
-                    error = LocalizationService.Current.Get(UiKeys.InternetSourceRefreshFailed);
-                }
-
-                if (IsSameCatalog())
-                {
-                    vm.CompleteInternetSourceRefresh(folder, attempt, result, error);
-                    if (error is null)
-                    {
-                        logger.LogInformation("Refreshed internet source {SourceId} with {DocumentCount} documents.",
-                            id, result?.Count ?? 0);
-                    }
-
-                    if (requestedId is not null && error is not null)
-                    {
-                        vm.StatusText = error;
-                    }
-                }
-                else
-                {
-                    logger.LogInformation("Refresh results for internet source {SourceId} were discarded because the active catalog changed or the refresh was canceled.", id);
-                }
-            }
+            await catalogService.RefreshDueSourcesAsync(App.GetLiveSources(pluginManager),
+                DateTimeOffset.UtcNow, cancellation.Token);
         }
-        finally
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            refreshGate.Release();
         }
-    }
-
-    private async Task<IReadOnlyList<CatalogDocument>?> ReadRefreshedAccountAsync(
-        CatalogDocument folder, CancellationToken cancellationToken)
-    {
-        var account = CatalogAccountReader.ReadAccountFolders([folder]).Single();
-        if (account.ProviderId == "magix" &&
-            InternetSourceRefreshSettings.TryReadEncryptedConnection(folder.Properties, out var savedConnection))
-        {
-            var magixSession = pluginManager.GetCapabilities<IAccountSession>().OfType<MagixAccountSession>().FirstOrDefault();
-            if (savedConnection is not string { Length: > 0 } ciphertext || magixSession is null)
-            {
-                return null;
-            }
-
-            var refreshed = await magixSession.RefreshFolderAsync(account.AccountKey, ciphertext, cancellationToken);
-            return refreshed is null ? null : MagixCatalogEntries.BuildWithConnection(
-                AccountCatalogBuilder.BuildPlan(refreshed.Status), folder.ParentId, pluginManager, NetworkTraversal(),
-                refreshed.Products, refreshed.EncryptedConnection);
-        }
-
-        foreach (var session in pluginManager.GetCapabilities<IAccountSession>())
-        {
-            AccountSessionStatus status;
-            try
-            {
-                status = await session.GetStatusAsync(cancellationToken);
-            }
-            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
-            {
-                logger.LogDebug("Could not read the status of account provider {Provider}: {Error}.",
-                    session.GetType().FullName, SecretSanitizer.Sanitize(exception.ToString()));
-                continue;
-            }
-            if (!MatchesAccount(status))
-            {
-                continue;
-            }
-
-            await session.SyncAsync(cancellationToken);
-            status = await session.GetStatusAsync(cancellationToken);
-            if (!MatchesAccount(status))
-            {
-                return null;
-            }
-
-            var plan = AccountCatalogBuilder.BuildPlan(status);
-            if (session is not MagixAccountSession magix)
-            {
-                return AccountCatalogBuilder.BuildDocuments(plan, folder.ParentId);
-            }
-
-            return await MagixCatalogEntries.BuildAsync(plan, folder.ParentId, magix, pluginManager, NetworkTraversal(),
-                cancellationToken);
-        }
-
-        return null;
-
-        bool MatchesAccount(AccountSessionStatus status) => status.IsConnected &&
-            string.Equals(status.ProviderId, account.ProviderId, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(status.AccountId, account.AccountKey, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static async Task CopyInternetSourceFileAsync(
         InternetSourceFile file, Stream destination, CancellationToken cancellationToken)
     {
-        if (file.Owner is not { } owner || file.Path is not { } sourcePath)
-        {
-            var uri = InternetSourceFile.GetMagixDownloadUri(file.Address)
-                ?? throw new RemoteSchemeNotSupportedException("https");
-            using var response = await AssetClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            await response.Content.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        var providers = RemoteCatalogProviderRegistry.Default;
-        var location = RemoteLocationParser.Parse(file.Address, providers);
-        var credentials = await ReadInternetSourceCredentialsAsync(file.Source, owner, file.Address,
-            InternetSourceRefreshSettings.IsAnonymous(file.Source), cancellationToken).ConfigureAwait(false)
-            ?? throw new RemoteAuthenticationException(location.Scheme);
-        var path = sourcePath.StartsWith('/')
-            ? sourcePath
-            : location.Path.TrimEnd('/') + "/" + sourcePath;
-        var connector = providers.Get(location.Scheme);
-        await Task.Run(async () =>
-        {
-            using var session = connector.Connect(location, credentials, cancellationToken);
-            if (session is not IRemoteCatalogFileSession fileSession)
-            {
-                throw new RemotePlatformNotSupportedException(location.Scheme);
-            }
-
-            await fileSession.CopyFileToAsync(path, destination, cancellationToken).ConfigureAwait(false);
-        }, cancellationToken).ConfigureAwait(false);
+        var uri = InternetSourceFile.GetMagixDownloadUri(file.Address)
+            ?? throw new RemoteSchemeNotSupportedException("https");
+        using var response = await AssetClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        await response.Content.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
     }
-
-    private async Task<IReadOnlyList<CatalogDocument>?> ReadRefreshedRemoteAsync(
-        CatalogDocument folder, CancellationToken cancellationToken)
-    {
-        if (!folder.Properties.TryGetValue(InternetSourceRefreshSettings.OwnerKey, out var ownerValue) ||
-            ownerValue is not string owner || InternetSourceRefreshSettings.ReadAddress(folder) is not { } address)
-        {
-            return null;
-        }
-
-        var anonymous = InternetSourceRefreshSettings.IsAnonymous(folder);
-        var credentials = await ReadInternetSourceCredentialsAsync(folder, owner, address, anonymous, cancellationToken);
-        if (credentials is null)
-        {
-            return null;
-        }
-
-        var traversal = NetworkTraversal();
-        var options = new RemoteScanOptions(address, credentials.Username, credentials.Password, anonymous,
-            folder.Name, folder.ParentId, folder.Properties.ContainsKey("URL"), traversal,
-            credentials.AuthMethod, credentials.KeyFilePath, credentials.KeyFilePassphrase, credentials.Domain)
-        {
-            PreserveFileTransferPaths = true,
-        };
-        var scanner = new RemoteCatalogScanner(ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
-        var result = await Task.Run(() => scanner.ScanDetailed(options, cancellationToken: cancellationToken), cancellationToken);
-        if (result.Statistics.Failed > 0)
-        {
-            throw new InvalidOperationException(LocalizationService.Current.Get(UiKeys.InternetSourceRefreshFailed));
-        }
-
-        foreach (var document in result.Documents)
-        {
-            document.Properties[InternetSourceRefreshSettings.OwnerKey] = owner;
-            document.Properties[InternetSourceRefreshSettings.EntryNameKey] = document.Name;
-        }
-
-        return result.Documents;
-    }
-
-    private ScanTraversalOptions NetworkTraversal()
-    {
-        var settings = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
-        var exclusions = (ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>();
-        return ScanSettingsApplicator.BuildTraversalOptions(settings.GetOrCreateAppOptions(), exclusions.GetOrdered(),
-            ScanSourceProfile.Network);
-    }
-
-    internal static async Task SaveConnectionAsync(IReadOnlyList<CatalogDocument> documents,
-        RemoteScanOptions options, CancellationToken cancellationToken)
-    {
-        var root = documents[0];
-        var location = RemoteLocationParser.Parse(options.Address);
-        var tls = location.TlsMode.ToString().ToLowerInvariant();
-        var address = location.Scheme is "ftp" or "ftps" ? $"{location.PublicUrl}?tls={tls}" : location.PublicUrl;
-        root.Properties[InternetSourceRefreshSettings.AddressKey] = address;
-        root.Properties[InternetSourceRefreshSettings.AnonymousKey] = options.Anonymous;
-        foreach (var document in documents)
-        {
-            document.Properties[InternetSourceRefreshSettings.OwnerKey] = root.Id;
-            document.Properties[InternetSourceRefreshSettings.EntryNameKey] = document.Name;
-        }
-
-        var purpose = InternetSourceCredentialsPurpose(root.Id, address);
-        var credentials = new RemoteCredentials(options.Username, options.Password, false, options.AuthMethod,
-            options.KeyFilePath, options.KeyFilePassphrase, options.Domain);
-        var plaintext = JsonSerializer.SerializeToUtf8Bytes(credentials);
-        try
-        {
-            var encrypted = options.Anonymous
-                ? SHA256.HashData(purpose)
-                : await Task.Run(() => OAuthDataProtectorFactory.Create().Protect(plaintext, purpose), cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            root.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey] = Convert.ToBase64String(encrypted);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(plaintext);
-        }
-    }
-
-    private static async Task<RemoteCredentials?> ReadInternetSourceCredentialsAsync(
-        CatalogDocument folder, string owner, string address, bool anonymous, CancellationToken cancellationToken)
-    {
-        byte[] encrypted;
-        if (InternetSourceRefreshSettings.TryReadEncryptedConnection(folder.Properties, out var saved))
-        {
-            if (saved is not string { Length: > 0 } ciphertext)
-            {
-                return null;
-            }
-
-            encrypted = Convert.FromBase64String(ciphertext);
-        }
-        else
-        {
-            var path = InternetSourceCredentialsPath(owner);
-            if (!File.Exists(path))
-            {
-                return null;
-            }
-
-            encrypted = await File.ReadAllBytesAsync(path, cancellationToken);
-        }
-
-        var purpose = InternetSourceCredentialsPurpose(owner, address);
-        if (anonymous)
-        {
-            return encrypted.AsSpan().SequenceEqual(SHA256.HashData(purpose))
-                ? new RemoteCredentials(null, null, true)
-                : null;
-        }
-
-        var plaintext = await Task.Run(() => OAuthDataProtectorFactory.Create().Unprotect(encrypted, purpose), cancellationToken);
-        try
-        {
-            return JsonSerializer.Deserialize<RemoteCredentials>(plaintext);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(plaintext);
-        }
-    }
-
-    private static byte[] InternetSourceCredentialsPurpose(string owner, string address) =>
-        Encoding.UTF8.GetBytes($"SkyCD.InternetSource:{owner}:{address}");
-
-    private static string InternetSourceCredentialsPath(string owner) =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "InternetSources",
-            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(owner))) + ".credential");
 }

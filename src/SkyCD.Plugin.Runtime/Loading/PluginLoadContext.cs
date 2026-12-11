@@ -33,7 +33,6 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "SkyCD.Couchbase",
         "Couchbase.Lite",
         "SkyCD.Plugin.Feature.Translation.Contracts",
-        "SkyCD.Plugin.Filter.AiContent.Contracts",
         "CommandDotNet",
         "Avalonia",
         "Avalonia.Base",
@@ -68,11 +67,18 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "HarfBuzzSharp",
     };
 
+    internal const string TranslationAssemblyName = "SkyCD.Plugin.Feature.Translation";
+
+    private readonly Func<Assembly?>? resolveInstalledTranslation;
     private AssemblyDependencyResolver? resolver;
 
     public string PluginDirectory { get; }
 
-    public PluginLoadContext(string pluginDirectory)
+    public PluginLoadContext(string pluginDirectory) : this(pluginDirectory, null)
+    {
+    }
+
+    internal PluginLoadContext(string pluginDirectory, Func<Assembly?>? resolveInstalledTranslation)
         : base($"SkyCD plugin: {pluginDirectory}", isCollectible: true)
     {
         if (string.IsNullOrWhiteSpace(pluginDirectory))
@@ -81,6 +87,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         }
 
         PluginDirectory = Path.GetFullPath(pluginDirectory);
+        this.resolveInstalledTranslation = resolveInstalledTranslation;
     }
 
     public static bool IsSharedHostAssembly(string? assemblyName) =>
@@ -103,6 +110,14 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         if (assemblyName.Name is { } name && SharedHostAssemblies.Contains(name))
         {
             return null;
+        }
+
+        if (string.Equals(assemblyName.Name, TranslationAssemblyName, StringComparison.OrdinalIgnoreCase))
+        {
+            // GenDesc and the installed provider need the same CLR type for service provisioning.
+            // Keep older consumers that reference the implementation compatible with installed providers.
+            var provider = resolveInstalledTranslation?.Invoke();
+            return provider?.GetName().Version >= assemblyName.Version ? provider : null;
         }
 
         var path = resolver?.ResolveAssemblyToPath(assemblyName);

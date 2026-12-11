@@ -9,5 +9,5 @@ public static class CatalogWriteErrorText
     public static string Describe(Exception error) =>
         error.Data[LegacyWriteErrorData.HttpsDotSegment] is string segment && segment is "." or ".."
             ? LocalizationService.Current.Format(TextKeys.LegacyHttpsDotSegment, segment)
-            : error.Message;
+            : LocalizationService.Current.DescribeException(error);
 }

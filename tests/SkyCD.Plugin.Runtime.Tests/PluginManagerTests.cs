@@ -1,3 +1,5 @@
+using SkyCD.SDK.Capabilities.Catalog;
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,6 +12,7 @@ using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Logging;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -35,7 +38,7 @@ public class PluginManagerTests : IDisposable
 
         var target = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
         Assert.Contains(target.Capabilities, capability => capability is IMenuPluginCapability);
-        Assert.Contains(target.Capabilities, capability => capability is IFileFormatPluginCapability);
+        Assert.Contains(target.Capabilities, capability => capability is IFileReader);
         Assert.Contains(target.Capabilities, capability => capability is StandaloneFileFormatCapability);
 
         Assert.Equal("Runtime Test Plugin", target.Name);
@@ -115,30 +118,28 @@ public class PluginManagerTests : IDisposable
     }
 
     [Fact]
-    public void Discover_InitializesPluginLoggerBeforePublishingCapabilities()
+    public void BuildDiscovery_InjectsFilteredLoggerBeforeCapabilityConstructionCompletes()
     {
         using var provider = new RecordingProvider();
-        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Warning).AddProvider(provider));
+        using var factory = LoggerFactory.Create(builder => builder
+            .SetMinimumLevel(LogLevel.Error)
+            .AddFilter("SkyCD.Plugins.tests.runtime.assembly-plugin", LogLevel.Warning)
+            .AddProvider(provider));
+        var root = workspace.CreateDirectory("constructor-logger");
+        var assemblyPath = Assembly.GetExecutingAssembly().Location;
+        File.Copy(assemblyPath, Path.Combine(root, Path.GetFileName(assemblyPath)));
         var manager = new PluginManager(
             NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
-            new DiscoveredPluginFactory(),
-            CreatePluginRepository(),
-            factory);
-        manager.RegisterBundledAssembly(Assembly.GetExecutingAssembly());
+            new DiscoveredPluginFactory(loggerFactory: factory),
+            CreatePluginRepository());
 
-        PluginLogLevel? publishedLevel = null;
-        manager.PluginsChanged += (_, _) =>
-        {
-            var capability = Assert.IsType<PluginDiscoveryCapabilityPlugin>(
-                Assert.Single(manager.GetCapabilities<IPluginLoggerConsumer>()));
-            publishedLevel = capability.Logger?.MinimumLevel;
-        };
-        manager.Discover(null, new Version(3, 0, 0));
+        var discovery = manager.BuildDiscovery(root, new Version(3, 0, 0));
 
-        Assert.Equal(PluginLogLevel.Warning, publishedLevel);
-        Assert.Equal("SkyCD.Plugins.tests.runtime.assembly-plugin.PluginDiscoveryCapabilityPlugin", provider.Category);
-        Assert.Equal(new TestLogger<PluginManager>.LogEntry(LogLevel.Warning, "plugin warning"),
+        Assert.Contains(Assert.Single(discovery.Discovered).Capabilities,
+            capability => capability.GetType().FullName == typeof(ConstructorLoggingCapability).FullName);
+        Assert.Equal("SkyCD.Plugins.tests.runtime.assembly-plugin", provider.Category);
+        Assert.Equal(new TestLogger<PluginManager>.LogEntry(LogLevel.Warning, "constructor warning at the configured minimum"),
             Assert.Single(provider.Logger.Entries));
     }
 
@@ -148,7 +149,7 @@ public class PluginManagerTests : IDisposable
 
         public TestLogger<PluginManager> Logger { get; } = new();
 
-        public ILogger CreateLogger(string categoryName)
+        public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName)
         {
             Category = categoryName;
             return Logger;
@@ -169,17 +170,8 @@ public class PluginManagerTests : IDisposable
     }
 }
 
-public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFileFormatPluginCapability, IPluginLoggerConsumer
+public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFileReader
 {
-    internal IPluginLogger? Logger { get; private set; }
-
-    public void InitializeLogger(IPluginLogger logger)
-    {
-        Logger = logger;
-        logger.Log(PluginLogLevel.Debug, "plugin debug");
-        logger.Log(PluginLogLevel.Warning, "plugin warning");
-    }
-
     public FileFormatDescriptor SupportedFormat =>
         new("test", "Test", [".test"], ["application/x-test"], true, false);
 
@@ -192,25 +184,32 @@ public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFi
         CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 
-    public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(new FileFormatReadResult { Success = true, Payload = new object() });
-
-    public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(new FileFormatWriteResult { Success = false, Error = "Read-only test format." });
+    public FileReadResult
+        ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
+        new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
 }
 
-public sealed class StandaloneFileFormatCapability : IFileFormatPluginCapability
+public sealed class StandaloneFileFormatCapability : IFileReader
 {
     public FileFormatDescriptor SupportedFormat =>
         new("standalone", "Standalone", [".stand"], ["application/x-standalone"], CanRead: true, CanWrite: false);
 
-    public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(new FileFormatReadResult { Success = true, Payload = "standalone" });
+    public FileReadResult
+        ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
+        new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
+}
 
-    public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(new FileFormatWriteResult { Success = false, Error = "Read-only." });
+public sealed class ConstructorLoggingCapability : IPluginCapability
+{
+    public ConstructorLoggingCapability(SkyCD.SDK.Capabilities.Logging.ILogger logger,
+        SkyCD.SDK.Capabilities.Ui.IHostDialogService dialogs)
+    {
+        ArgumentNullException.ThrowIfNull(dialogs);
+        if (logger.MinimumLevel == PluginLogLevel.Warning)
+        {
+            logger.Log(PluginLogLevel.Warning, "constructor warning at the configured minimum");
+        }
+
+        logger.Log(PluginLogLevel.Debug, "constructor debug");
+    }
 }

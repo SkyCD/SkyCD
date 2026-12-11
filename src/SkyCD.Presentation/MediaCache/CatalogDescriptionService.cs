@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -31,7 +32,7 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
     {
         var entry = repository.Get(entryId) ?? throw new DescriptionContextChangedException();
         if (entry.Type != CatalogDocumentType.File ||
-            !entry.Properties.TryGetValue(MediaMetadataService.SourcePathPropertyKey, out var source) ||
+            !entry.Properties.TryGetValue(KnownPropertyKeys.FullName, out var source) ||
             source?.ToString() is not { } path || !Path.IsPathFullyQualified(path))
             throw new Exceptions.AiDescriptionUnavailableException("the original file is not available locally");
 
@@ -112,83 +113,13 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
         return new(entryId, fingerprint, contextHash, options, parts);
     }
 
-    /// <summary>
-    /// Stores the merged facts of one online metadata pass for the entry snapshot. Which sources answered and the
-    /// URLs they fetched are kept in dedicated provenance fields, so the fetched URL never becomes a template fact.
-    /// An empty pass replaces earlier facts instead of leaving a description to render stale values.
-    /// </summary>
-    public void SaveOnlineMetadata(string entryId, string sourceFingerprint, OnlineMetadataRun run,
-        DateTimeOffset capturedAtUtc, bool preserveMissingFacts = false)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(entryId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(sourceFingerprint);
-        ArgumentNullException.ThrowIfNull(run);
-
-        var values = run.Facts
-            .Where(pair => !string.IsNullOrWhiteSpace(pair.Key) && !string.IsNullOrWhiteSpace(pair.Value)
-                && !IsOnlineMetadataProvenanceKey(pair.Key))
-            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .Select(pair => TextValue(pair.Key, pair.Value))
-            .ToList();
-        var succeeded = run.Results.Where(result => result.Succeeded).ToArray();
-        var sources = succeeded.Select(result => result.SourceId)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(sourceId => sourceId, StringComparer.Ordinal)
-            .ToArray();
-        if (sources.Length > 0)
-        {
-            values.Add(TextValue(OnlineMetadataSourcesKey, string.Join(", ", sources)));
-        }
-        var urls = succeeded.Select(result => result.SourceUrl).OfType<string>()
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(url => url, StringComparer.Ordinal)
-            .ToArray();
-        if (urls.Length > 0)
-        {
-            values.Add(TextValue(OnlineMetadataSourceUrlsKey, string.Join(" ", urls)));
-        }
-
-        if (preserveMissingFacts)
-        {
-            var keys = values.Select(value => value.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var oldRecord in store.GetRecordsForEntry(entryId)
-                         .Where(record => IsOnlineMetadataRecord(record) && record.Fingerprint == sourceFingerprint &&
-                             record.State == MediaCacheRecordState.Captured)
-                         .OrderByDescending(record => record.CapturedAtUtc))
-            {
-                values.AddRange(oldRecord.Metadata.Where(value =>
-                    !string.IsNullOrWhiteSpace(value.Text) && keys.Add(value.Key)));
-            }
-        }
-
-        var record = new MediaCacheRecord
-        {
-            Id = MediaCacheRecord.CreateId(sourceFingerprint, MediaCacheRecord.HostPluginId, "1",
-                OnlineMetadataCapability, OnlineMetadataSchemaId, 1),
-            EntryId = entryId,
-            Fingerprint = sourceFingerprint,
-            PluginId = MediaCacheRecord.HostPluginId,
-            PluginVersion = "1",
-            Capability = OnlineMetadataCapability,
-            SchemaId = OnlineMetadataSchemaId,
-            SchemaVersion = 1,
-            State = MediaCacheRecordState.Captured,
-            CapturedAtUtc = capturedAtUtc,
-            LastUsedAtUtc = capturedAtUtc,
-            Metadata = values,
-            SchemaFields = values.Select(value => new MediaMetadataFieldRecord { Key = value.Key, Type = value.Type })
-                .ToList()
-        };
-        store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
-    }
-
     /// <summary>True for the host-owned record that stores one entry's online metadata facts.</summary>
     public static bool IsOnlineMetadataRecord(MediaCacheRecord record) =>
         record is not null &&
         string.Equals(record.PluginId, MediaCacheRecord.HostPluginId, StringComparison.Ordinal) &&
         string.Equals(record.Capability, OnlineMetadataCapability, StringComparison.Ordinal);
 
-    private static bool IsOnlineMetadataProvenanceKey(string key) =>
+    internal static bool IsOnlineMetadataProvenanceKey(string key) =>
         string.Equals(key, OnlineMetadataSourcesKey, StringComparison.Ordinal) ||
         string.Equals(key, OnlineMetadataSourceUrlsKey, StringComparison.Ordinal);
 
@@ -212,7 +143,7 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
     }
 
     internal static MediaMetadataValueRecord TextValue(string key, string value) =>
-        new() { Key = key, Type = MediaMetadataType.Text, Text = value };
+        new() { Key = key, Type = CachedMetadataType.Text, Text = value };
 
     public void Save(DescriptionContext context, GeneratedDescription description)
     {
@@ -246,8 +177,8 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
             State = MediaCacheRecordState.Captured,
             CapturedAtUtc = description.GeneratedAtUtc,
             LastUsedAtUtc = description.GeneratedAtUtc,
-            Metadata = values.Select(pair => new MediaMetadataValueRecord { Key = pair.Key, Type = MediaMetadataType.Text, Text = pair.Value }).ToList(),
-            SchemaFields = values.Keys.Select(key => new MediaMetadataFieldRecord { Key = key, Type = MediaMetadataType.Text }).ToList()
+            Metadata = values.Select(pair => new MediaMetadataValueRecord { Key = pair.Key, Type = CachedMetadataType.Text, Text = pair.Value }).ToList(),
+            SchemaFields = values.Keys.Select(key => new MediaMetadataFieldRecord { Key = key, Type = CachedMetadataType.Text }).ToList()
         };
         store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
     }

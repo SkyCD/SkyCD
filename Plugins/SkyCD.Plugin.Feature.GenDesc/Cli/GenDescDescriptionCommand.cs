@@ -8,10 +8,10 @@ namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 
 /// <summary>Prints the torrent-site description generated for a local file.</summary>
 [Command("description", Description = "Print a site description generated from a local file's facts.")]
-public sealed class GenDescDescriptionCommand : ICliPluginCapability, ISupportsJsonOutput, ITranslationConsumer
+public sealed class GenDescDescriptionCommand : ICliPluginCapability, ISupportsJsonOutput
 {
     private ITranslator? translator;
-    void ITranslationConsumer.InitializeTranslation(ITranslator value) => translator = value;
+    internal void InitializeTranslation(ITranslator? value) => translator = value;
     public bool JsonOutput { get; set; }
 
     [DefaultCommand]

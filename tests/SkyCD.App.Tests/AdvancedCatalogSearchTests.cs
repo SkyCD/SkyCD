@@ -7,6 +7,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Search;
 using SkyCD.Presentation.Search.Exceptions;
+using SkyCD.Presentation.ViewModels;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -264,6 +265,126 @@ public sealed class AdvancedCatalogSearchTests
 
         var single = Assert.Single(results);
         Assert.Equal("a", single.Document.Id);
+    }
+
+    public static TheoryData<object, object> NumericMetadataPairs => new()
+    {
+        { 1234, 5678 },
+        { 1234L, 5678L },
+        { 1234.0, 5678.0 },
+        { 1234m, 5678m },
+        { "1234", "5678" },
+    };
+
+    [Theory]
+    [MemberData(nameof(NumericMetadataPairs))]
+    public void Search_MetadataContains_MatchesNumericValueSubstring(object first, object second)
+    {
+        var documents = new List<CatalogDocument>
+        {
+            new() { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new() { Id = "a", ParentId = "root", Name = "a.bin", Type = CatalogDocumentType.File, Size = 10 },
+            new() { Id = "b", ParentId = "root", Name = "b.bin", Type = CatalogDocumentType.File, Size = 10 },
+        };
+        var index = CreateIndex(documents);
+        IReadOnlyDictionary<string, object?> Lookup(CatalogDocument document) => document.Id switch
+        {
+            "a" => new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase) { ["serial"] = first },
+            "b" => new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase) { ["serial"] = second },
+            _ => new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        };
+        var query = new AdvancedCatalogQuery
+        {
+            Root = new CatalogQueryGroup
+            {
+                Predicates =
+                [
+                    new AdvancedCatalogPredicate
+                    {
+                        Field = AdvancedCatalogField.Metadata,
+                        Operator = AdvancedCatalogOperator.Contains,
+                        Key = "serial",
+                        Value = "23"
+                    }
+                ]
+            }
+        };
+
+        var results = AdvancedCatalogSearchService.Search(index, query, Lookup);
+
+        var single = Assert.Single(results);
+        Assert.Equal("a", single.Document.Id);
+    }
+
+    [Theory]
+    [InlineData(AdvancedCatalogOperator.Contains, ".", "a")]
+    [InlineData(AdvancedCatalogOperator.Contains, "2.", "a")]
+    [InlineData(AdvancedCatalogOperator.StartsWith, "12", "a")]
+    [InlineData(AdvancedCatalogOperator.EndsWith, ".5", "a")]
+    [InlineData(AdvancedCatalogOperator.EndsWith, "8", "b")]
+    public void Search_MetadataSubstringOperators_MatchNonNumericFragmentsOfNumbers(
+        AdvancedCatalogOperator op, string needle, string expectedId)
+    {
+        var results = SearchSerialMetadata(12.5, 78, op, needle);
+
+        Assert.Equal(expectedId, Assert.Single(results).Document.Id);
+    }
+
+    [Theory]
+    [InlineData(AdvancedCatalogOperator.Equals, "1234", "a")]
+    [InlineData(AdvancedCatalogOperator.GreaterThan, "2000", "b")]
+    [InlineData(AdvancedCatalogOperator.GreaterThanOrEqual, "5678", "b")]
+    [InlineData(AdvancedCatalogOperator.LessThan, "2000", "a")]
+    [InlineData(AdvancedCatalogOperator.LessThanOrEqual, "1234", "a")]
+    public void Search_MetadataNumericComparisons_StillCompareByValue(
+        AdvancedCatalogOperator op, string value, string expectedId)
+    {
+        var results = SearchSerialMetadata(1234L, 5678L, op, value);
+
+        Assert.Equal(expectedId, Assert.Single(results).Document.Id);
+    }
+
+    [Fact]
+    public void Search_MetadataNotEqualsAndOneOf_StillCompareNumericValues()
+    {
+        var notEquals = SearchSerialMetadata(1234L, 5678L, AdvancedCatalogOperator.NotEquals, "1234");
+        var oneOf = SearchSerialMetadata(1234L, 5678L, AdvancedCatalogOperator.OneOf, null, "5678", "9");
+
+        Assert.Equal("b", Assert.Single(notEquals).Document.Id);
+        Assert.Equal("b", Assert.Single(oneOf).Document.Id);
+    }
+
+    private static IReadOnlyList<CatalogFindResult> SearchSerialMetadata(
+        object first, object second, AdvancedCatalogOperator op, string? value, params string[] values)
+    {
+        var index = CreateIndex(
+        [
+            new() { Id = "a", Name = "a.bin", Type = CatalogDocumentType.File, Size = 10 },
+            new() { Id = "b", Name = "b.bin", Type = CatalogDocumentType.File, Size = 10 },
+        ]);
+        var query = new AdvancedCatalogQuery
+        {
+            Root = new CatalogQueryGroup
+            {
+                Predicates =
+                [
+                    new AdvancedCatalogPredicate
+                    {
+                        Field = AdvancedCatalogField.Metadata,
+                        Operator = op,
+                        Key = "serial",
+                        Value = value,
+                        Values = values.Length == 0 ? null : values
+                    }
+                ]
+            }
+        };
+
+        return AdvancedCatalogSearchService.Search(index, query, document =>
+            new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["serial"] = document.Id == "a" ? first : second
+            });
     }
 
     [Fact]
@@ -921,5 +1042,40 @@ public sealed class AdvancedCatalogSearchTests
 
         Assert.Throws<OperationCanceledException>(() =>
             AdvancedCatalogSearchService.Search(index, query, null, cts.Token));
+    }
+
+    [Fact]
+    public void Search_FilenameContains_IsCaseInsensitive_MatchingMixedCaseEntries()
+    {
+        var documents = new List<CatalogDocument>
+        {
+            new() { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new() { Id = "vacation-jpg", ParentId = "root", Name = "Vacation.JPG", Type = CatalogDocumentType.File, Size = 1_024 },
+            new() { Id = "vacation-notes", ParentId = "root", Name = "vacation-notes.txt", Type = CatalogDocumentType.File, Size = 256 },
+            new() { Id = "beach-jpg", ParentId = "root", Name = "beach.jpg", Type = CatalogDocumentType.File, Size = 2_048 },
+        };
+        var index = CreateIndex(documents);
+        var query = new AdvancedCatalogQuery
+        {
+            Root = new CatalogQueryGroup
+            {
+                Predicates =
+                [
+                    new AdvancedCatalogPredicate
+                    {
+                        Field = AdvancedCatalogField.Name,
+                        Operator = AdvancedCatalogOperator.Contains,
+                        Value = "VACATION"
+                    }
+                ]
+            },
+            Take = 1000
+        };
+
+        var results = AdvancedCatalogSearchService.Search(index, query);
+
+        Assert.Equal(2, results.Count);
+        var ids = results.Select(result => result.Document.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        Assert.Equal(["vacation-jpg", "vacation-notes"], ids);
     }
 }

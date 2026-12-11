@@ -5,6 +5,7 @@ using System.IO;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -329,8 +330,9 @@ public sealed class LegacyPathCaseCollisionTests
             return Task.FromResult(true);
         }, selectedFormatId: formatId));
 
-        var entries = await new CatalogLoadService(formats).LoadAsync(target,
-            (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
+        var entries = await new CatalogLoadService(formats).LoadWithFormatAsync(target,
+            (payload, detectedFormat, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, detectedFormat, () => { }),
+            new Progress<int>(_ => { }));
         Assert.Contains(entries, entry => entry.Type == CatalogDocumentType.NetworkResource && entry.Name == mixed);
         Assert.Contains(entries, entry => entry.Type == CatalogDocumentType.NetworkResource && entry.Name == upper);
     }

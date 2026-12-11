@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
@@ -20,7 +21,7 @@ public interface ILocalizationService : INotifyPropertyChanged
     /// <summary>Changes the culture and invalidates existing UI bindings.</summary>
     void SetCulture(CultureInfo culture);
     /// <summary>Atomically adds or replaces a namespace's YAML catalogs.</summary>
-    void Register(string namespaceName, SkyCD.SDK.Localization.ITranslationProvider provider);
+    void Register(string namespaceName, Func<string, string?> loadCatalog);
     /// <summary>Removes a namespace and invalidates its bindings.</summary>
     bool Unregister(string namespaceName);
     /// <summary>Scoped short-key lookups within one translation namespace.</summary>

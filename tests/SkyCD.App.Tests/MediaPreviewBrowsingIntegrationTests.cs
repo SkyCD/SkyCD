@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -34,7 +35,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
     private const string TrackEntryId = "file-track-1";
     private const string NotesEntryId = "file-notes-1";
 
-    private static readonly byte[] PreviewBytes = [9, 8, 7, 6];
+    private static readonly byte[] PreviewBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     private readonly AppDataSandbox sandbox = new();
 
@@ -73,11 +74,26 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
 
             var comments = snapshot.Fields.Single(field => field.Key == "Comments");
             Assert.Equal("captured comment", comments.Value);
-            var bitrate = snapshot.Fields.Single(field => field.Key == "Bitrate");
-            Assert.Equal(320L, bitrate.Value);
-            Assert.Equal("kbps", bitrate.Unit);
+            var bitrate = snapshot.Fields.Single(field => field.Key == KnownPropertyKeys.Bitrate);
+            Assert.Equal(320_000L, bitrate.Value);
+            Assert.Null(bitrate.Unit);
             Assert.DoesNotContain(snapshot.Fields, field => field.IsFromStaleRecord);
         }
+    }
+
+    [Fact]
+    public void NumericMetadataUsesTheAppsUnitsForKnownKeys()
+    {
+        var culture = LocalizationService.Current.CurrentCulture;
+        Assert.Equal(192.5.ToString("0.###", culture) + " kbps",
+            MediaMetadataValueFormatter.FormatProperty(KnownPropertyKeys.Bitrate, 192_500L, CachedMetadataType.Integer));
+        Assert.Equal(48_000L.ToString("N0", culture) + " Hz",
+            MediaMetadataValueFormatter.FormatProperty(KnownPropertyKeys.SampleRate, 48_000L, CachedMetadataType.Integer));
+        Assert.Equal("f/" + 2.8.ToString("0.###", culture),
+            MediaMetadataValueFormatter.FormatProperty(KnownPropertyKeys.Aperture, 2.8, CachedMetadataType.Number));
+        Assert.Equal(2.5.ToString("0.###", culture) + " ms",
+            MediaMetadataValueFormatter.FormatProperty(KnownPropertyKeys.ExposureTime, 0.0025, CachedMetadataType.Number));
+        Assert.Equal("42", MediaMetadataValueFormatter.FormatProperty("plugin_count", 42L, CachedMetadataType.Integer));
     }
 
     [Fact]
@@ -324,8 +340,8 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         var png = SmallPngBytes();
         SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "plugin.text", "1.0.0",
         [
-            new MediaPreviewArtifact("text/plain", body),
-            new MediaPreviewArtifact("image/png", png)
+            ("text/plain", body),
+            ("image/png", png)
         ]);
 
         var resolver = new MediaPreviewResolver(store);
@@ -358,11 +374,11 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         // priority, the Markdown plugin publishes a page at a higher priority.
         SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "SkyCD.Plugin.Text", "1.0.0",
         [
-            new MediaPreviewArtifact("text/plain", excerpt),
-            new MediaPreviewArtifact("image/png", page)
+            ("text/plain", excerpt),
+            ("image/png", page)
         ], priority: 0);
         SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "SkyCD.Plugin.Markdown.Metadata",
-            "1.0.0", [new MediaPreviewArtifact("image/png", page)], priority: 10);
+            "1.0.0", [("image/png", page)], priority: 10);
 
         var resolver = new MediaPreviewResolver(store);
 
@@ -417,8 +433,8 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
             State = MediaCacheRecordState.Captured,
             CapturedAtUtc = DateTimeOffset.UtcNow,
             LastUsedAtUtc = DateTimeOffset.UtcNow,
-            Metadata = [new MediaMetadataValueRecord { Key = "Comments", Type = MediaMetadataType.Text, Text = "note" }],
-            SchemaFields = [new MediaMetadataFieldRecord { Key = "Comments", Type = MediaMetadataType.Text }]
+            Metadata = [new MediaMetadataValueRecord { Key = "Comments", Type = CachedMetadataType.Text, Text = "note" }],
+            SchemaFields = [new MediaMetadataFieldRecord { Key = "Comments", Type = CachedMetadataType.Text }]
         }.WithRecalculatedSizes()));
 
         var resolver = new MediaPreviewResolver(store);
@@ -539,7 +555,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
                 Capability = "Metadata",
                 Priority = priority,
                 State = state,
-                Metadata = [new MediaMetadataValueRecord { Key = "Title", Type = MediaMetadataType.Text, Text = title }]
+                Metadata = [new MediaMetadataValueRecord { Key = "Title", Type = CachedMetadataType.Text, Text = title }]
             }.WithRecalculatedSizes()));
     }
 
@@ -600,8 +616,8 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         await CaptureAsync(store, entry, catalog);
 
         // The catalog points at a path that does not exist; browsing must not care.
-        var disconnected = WithProperty(entry, "FullName", Path.Combine(sandbox.DatabaseDirectory, "gone", "track.mp3"));
-        Assert.False(File.Exists(disconnected.Properties["FullName"]!.ToString()));
+        var disconnected = WithProperty(entry, KnownPropertyKeys.FullName, Path.Combine(sandbox.DatabaseDirectory, "gone", "track.mp3"));
+        Assert.False(File.Exists(disconnected.Properties[KnownPropertyKeys.FullName]!.ToString()));
 
         var snapshot = new MediaPreviewResolver(store).Resolve(disconnected);
 
@@ -682,8 +698,8 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         Size = 64,
         Properties = new PropertiesCollection
         {
-            ["FullName"] = @"D:\Music\Mixtape\track.mp3",
-            ["LastWriteTime"] = new DateTimeOffset(2024, 3, 1, 12, 0, 0, TimeSpan.Zero).ToString("O")
+            [KnownPropertyKeys.FullName] = @"D:\Music\Mixtape\track.mp3",
+            [KnownPropertyKeys.LastWriteTime] = new DateTimeOffset(2024, 3, 1, 12, 0, 0, TimeSpan.Zero).ToString("O")
         }
     };
 
@@ -731,7 +747,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
     {
         var payloadBytes = bytes ?? PreviewBytes;
         SaveArtifactRecord(
-            store, entryId, state, pluginId, pluginVersion, [new MediaPreviewArtifact(contentType, payloadBytes)]);
+            store, entryId, state, pluginId, pluginVersion, [(contentType, payloadBytes)]);
     }
 
     private static void SaveArtifactRecord(
@@ -740,7 +756,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         MediaCacheRecordState state,
         string pluginId,
         string pluginVersion,
-        IReadOnlyList<MediaPreviewArtifact> artifacts,
+        IReadOnlyList<(string ContentType, byte[] Data)> artifacts,
         int priority = 0)
     {
         var payloads = new Dictionary<string, byte[]>();
@@ -781,37 +797,25 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         store.Save(new MediaCachePayload(record, payloads));
     }
 
-    private sealed class FakeAudioMetadataCapability : IMediaMetadataCapability
+    private sealed class FakeAudioMetadataCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor => new(
-            [".mp3"],
-            ["audio/mpeg"],
-            new MediaMetadataSchema(
-                "fake.audio",
-                1,
-                [new("Comments", MediaMetadataType.Text), new("Bitrate", MediaMetadataType.Integer, "kbps")]));
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.audio", 1)
+        {
+            Extensions = [".mp3"],
+            ContentTypes = ["audio/mpeg"]
+        };
 
-        public Task<MediaExtractionResult> ExtractAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new MediaExtractionResult(
-            [
-                new("Comments", MediaMetadataType.Text, Text: "captured comment"),
-                new("Bitrate", MediaMetadataType.Integer, Integer: 320)
-            ]));
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
+            Task.FromResult(Publish(properties, ("Comments", "captured comment"), (KnownPropertyKeys.Bitrate, 320_000L)));
     }
 
-    private sealed class FakePreviewCapability : IMediaPreviewCapability
+    private sealed class FakePreviewCapability : FixtureFileGatherer
     {
-        public MediaDescriptor Descriptor => new([".mp3"], [], new MediaMetadataSchema("fake.preview", 1, []));
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.preview", 1) { Extensions = [".mp3"] };
 
-        public Task<MediaPreviewResult> GeneratePreviewAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new MediaPreviewResult([new MediaPreviewArtifact("image/png", PreviewBytes)]));
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
+            Task.FromResult(Publish(properties, (KnownPropertyKeys.Thumbnail, PreviewBytes)));
     }
 }

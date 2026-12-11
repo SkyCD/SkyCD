@@ -1,6 +1,6 @@
 using System;
+using System.Threading;
 using SkyCD.Documents.Repository;
-using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -11,6 +11,9 @@ namespace SkyCD.Presentation.Catalog;
 public sealed class OpenCatalogState : ICatalogRepositoryProvider
 {
     private string? path;
+    private int generation;
+
+    internal int Generation => Volatile.Read(ref generation);
 
     /// <summary>Gets the repository of the open catalog, or null when no catalog is open.</summary>
     public CatalogDocumentRepository? Repository { get; private set; }
@@ -27,14 +30,40 @@ public sealed class OpenCatalogState : ICatalogRepositoryProvider
             }
 
             path = value;
-            Changed?.Invoke(this, value is null ? CatalogLifecycle.Closed : CatalogLifecycle.Changed);
+            Changed?.Invoke(this, value is null ? OpenCatalogChange.Closed : OpenCatalogChange.Changed);
         }
     }
 
     /// <summary>Raised when the catalog opens, closes or its path changes.</summary>
-    public event EventHandler<CatalogLifecycle>? Changed;
+    public event EventHandler<OpenCatalogChange>? Changed;
+
+    internal event EventHandler? LiveSourceFoldersChanged;
+
+    internal void NotifyLiveSourceFoldersChanged() => LiveSourceFoldersChanged?.Invoke(this, EventArgs.Empty);
 
     string? ICatalogRepositoryProvider.CatalogPath => path;
+
+    internal void NotifyDocumentsReplaced(Action<Type, Exception> reportFailure)
+    {
+        if (Changed is not { } subscribers)
+        {
+            return;
+        }
+
+        foreach (EventHandler<OpenCatalogChange> subscriber in subscribers.GetInvocationList())
+        {
+            try
+            {
+                subscriber(this, OpenCatalogChange.Changed);
+            }
+            catch (Exception exception)
+            {
+                reportFailure(subscriber.Method.DeclaringType ?? typeof(OpenCatalogState), exception);
+            }
+        }
+    }
+
+    internal void AdvanceGeneration() => Interlocked.Increment(ref generation);
 
     /// <summary>Attaches the repository of a newly opened catalog.</summary>
     public void Attach(CatalogDocumentRepository? repository)
@@ -45,6 +74,7 @@ public sealed class OpenCatalogState : ICatalogRepositoryProvider
         }
 
         Repository = repository;
-        Changed?.Invoke(this, repository is null ? CatalogLifecycle.Closed : CatalogLifecycle.Opened);
+        AdvanceGeneration();
+        Changed?.Invoke(this, repository is null ? OpenCatalogChange.Closed : OpenCatalogChange.Opened);
     }
 }

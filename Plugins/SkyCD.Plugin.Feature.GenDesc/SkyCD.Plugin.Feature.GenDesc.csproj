@@ -22,15 +22,10 @@
         <PackageReference Include="AvaloniaEdit.TextMate" Version="12.0.0" />
     </ItemGroup>
     <ItemGroup>
-        <Compile Include="..\Shared\OnlineMetadata\Models\DescriptionFacts.cs" Link="Shared\OnlineMetadata\Models\DescriptionFacts.cs" />
-    </ItemGroup>
-    <ItemGroup>
         <EmbeddedResource Include="Assets\GenDesc.tmGrammar.json" />
         <EmbeddedResource Include="Translations\*.yaml" />
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="SkyCD.Plugin.Feature.GenDesc.Tests" />
     </ItemGroup>
-    <!-- Substitutes an unpublished plugin-owned contracts package with its in-repo project during
-         standalone plugin host integration runs; inert otherwise. -->
 </Project>

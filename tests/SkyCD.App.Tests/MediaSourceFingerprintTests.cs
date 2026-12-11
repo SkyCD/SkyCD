@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -79,10 +80,10 @@ public sealed class MediaSourceFingerprintTests
             Type = CatalogDocumentType.Media
         };
 
-        var properties = new PropertiesCollection { ["FullName"] = fullName };
+        var properties = new PropertiesCollection { [KnownPropertyKeys.FullName] = fullName };
         if (lastWriteTime is not null)
         {
-            properties["LastWriteTime"] = lastWriteTime;
+            properties[KnownPropertyKeys.LastWriteTime] = lastWriteTime;
         }
 
         var entry = new CatalogDocument

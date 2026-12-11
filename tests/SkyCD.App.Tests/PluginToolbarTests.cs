@@ -112,7 +112,7 @@ public sealed class PluginToolbarTests
         Assert.False(command.CanExecute(null));
         Assert.False(Assert.Single(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId).IsEnabled);
         Assert.False(await new CatalogFeatureExtensionManager([plugin]).ExecuteEntryCommandAsync(TestFeature.CommandId,
-            [new CatalogEntry("file", "File", "/File", null, CatalogEntryKind.File, 0, new Dictionary<string, string>())]));
+            [new CatalogRecord("file", "File", CatalogRecordKind.File) { Path = "/File", Size = 0 }]));
         Assert.Equal(0, plugin.Executions);
 
         vm.SelectedBrowserItems = new List<CatalogDocument> { disc };
@@ -153,7 +153,7 @@ public sealed class PluginToolbarTests
             [
                 new(TestFeature.CommandId, "Test action", 0)
                 {
-                    AppliesTo = entry => entry.Kind == CatalogEntryKind.File ? throw exception : true
+                    AppliesTo = entry => entry.Kind == CatalogRecordKind.File ? throw exception : true
                 },
                 new("test.healthy", "Healthy action", 1) { AppliesTo = _ => true }
             ]
@@ -203,7 +203,7 @@ public sealed class PluginToolbarTests
             remove { }
         }
 
-        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogEntry> entries) => [];
+        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries) => [];
 
         public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => [];
 
@@ -213,7 +213,7 @@ public sealed class PluginToolbarTests
         [
             new(CommandId, "Test action", 0)
             {
-                AppliesTo = entry => entry.Kind == CatalogEntryKind.Media,
+                AppliesTo = entry => entry.Kind == CatalogRecordKind.Media,
                 Description = "Run the media action on the selected item"
             }
         ];
@@ -229,7 +229,7 @@ public sealed class PluginToolbarTests
             ])
         ];
 
-        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogEntry entry, CancellationToken cancellationToken)
+        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogRecord entry, CancellationToken cancellationToken)
         {
             Executions++;
             return Task.FromResult(true);

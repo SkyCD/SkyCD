@@ -14,24 +14,23 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
     </ItemGroup>
     <ItemGroup>
-    </ItemGroup>
-    <ItemGroup>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.FileFormat.LegacySkyCD\SkyCD.Plugin.FileFormat.LegacySkyCD.csproj" />
-        <PackageReference Include="SkyCD.Plugin.Feature.Split" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Access.Export" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Csv.Export" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Json.Export" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Toml.Export" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Yaml.Export" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Playlist" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Tar" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Html.Export" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Markdown.Export" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.PlainText.Export" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Xml.Export" Version="[0.1.0]" />
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Filter.AiContent.Contracts\SkyCD.Plugin.Filter.AiContent.Contracts.csproj" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.WinCatalog" Version="[0.1.0]" />
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Katalog" Version="[0.1.0]" />
+        <Compile Include="..\SkyCD.Plugin.FileFormat.LegacySkyCD.Tests\LegacyAscdReaderFixture.cs" Link="LegacyAscdReaderFixture.cs" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.2]"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.2]"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.5]"/>
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Access.Export" Version="[0.1.1]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Csv.Export" Version="[0.1.1]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Json.Export" Version="[0.1.2]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Toml.Export" Version="[0.1.1]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Yaml.Export" Version="[0.1.1]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Playlist" Version="[0.1.2]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Tar" Version="[0.1.3]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Html.Export" Version="[0.1.1]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Markdown.Export" Version="[0.1.1]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.PlainText.Export" Version="[0.1.1]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Xml.Export" Version="[0.1.1]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.WinCatalog" Version="[0.1.5]" />
+        <PackageReference Include="SkyCD.Plugin.FileFormat.Katalog" Version="[0.1.4]" />
         <ProjectReference Include="..\..\src\SkyCD.App\SkyCD.App.csproj" />
         <ProjectReference Include="..\..\src\SkyCD.Presentation\SkyCD.Presentation.csproj" />
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj" />
@@ -42,6 +41,9 @@
         <None Include="..\SkyCD.Plugin.*.Tests\Fixtures\**\*" Link="FormatFixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <None Include="FormatFixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\SkyCD.Plugin.FileFormat.LegacySkyCD.Tests\Fixtures\Scd\*-sample.scd" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="TranslationFixtures/**/*.yaml" WithCulture="false" />
     </ItemGroup>
     <!-- The views read their Twemoji artwork from the app's output (IconifyBundle Disk mode), which is not
          copied for a referencing project; mirror it so a window the tests instantiate paints its icons. -->

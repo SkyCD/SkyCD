@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,7 +17,6 @@ namespace SkyCD.Presentation.MediaCache;
 /// </summary>
 public static class FileMimeTypeResolver
 {
-    internal const string PropertyKey = MediaMimeType.PropertyKey;
 
     private static readonly Dictionary<string, string> MimeTypesByExtension = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -141,23 +141,15 @@ public static class FileMimeTypeResolver
     internal static IReadOnlyDictionary<string, string> RegisteredExtensions => MimeTypesByExtension;
 
     /// <summary>
-    /// Resolves the MIME type of a catalog entry: a specific stored content type wins, then a type refined from
-    /// the file bytes, then the extension map. A generic content type yields to the more specific fallbacks.
+    /// Resolves the MIME type from the stored property or the entry extension.
     /// </summary>
     public static string? Resolve(CatalogDocument entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var contentType = ReadContentType(entry)?.ToString()?.Trim();
+        var contentType = MediaMimeType.Normalize(ReadContentType(entry)?.ToString());
         if (!MediaMimeType.IsGeneric(contentType))
         {
             return contentType;
-        }
-
-        if (entry.Properties.TryGetValue(PropertyKey, out var saved) &&
-            MediaMimeType.Normalize(saved?.ToString()) is { } stored &&
-            !MediaMimeType.IsGeneric(stored))
-        {
-            return stored;
         }
 
         return FromExtension(Path.GetExtension(entry.Name)) ??
@@ -180,16 +172,16 @@ public static class FileMimeTypeResolver
                 return;
             }
 
-            current.Properties[PropertyKey] = mimeType;
+            current.Properties[KnownPropertyKeys.MimeType] = mimeType;
             repository.Save(current.Id, current);
         });
     }
 
     private static object? ReadContentType(CatalogDocument entry) =>
-        entry.Properties.TryGetValue("ContentType", out var value) ? value : null;
+        entry.Properties.TryGetValue(KnownPropertyKeys.MimeType, out var value) ? value : null;
 
     private static bool HasResolvedType(CatalogDocument entry, string mimeType) =>
-        entry.Properties.TryGetValue(PropertyKey, out var saved) && Equals(saved, mimeType);
+        entry.Properties.TryGetValue(KnownPropertyKeys.MimeType, out var saved) && Equals(saved, mimeType);
 
     /// <summary>Resolves the MIME type registered for a file extension (with or without a leading dot).</summary>
     public static string? FromExtension(string? extension)

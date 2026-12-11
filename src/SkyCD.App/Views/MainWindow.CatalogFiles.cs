@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using DryIoc;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
@@ -19,10 +20,13 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Exceptions;
+using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
@@ -49,8 +53,38 @@ public partial class MainWindow
     {
         var localization = LocalizationService.Current;
         return new QuestionRequest(localization.Get(TextKeys.SaveCatalog),
-            localization.Format(TextKeys.FailedToSaveCatalog, CatalogWriteErrorText.Describe(failure)),
+            localization.Format(TextKeys.FailedToSaveCatalog, DescribeCatalogFileFailure(failure) ?? CatalogWriteErrorText.Describe(failure)),
             QuestionButtons.Ok);
+    }
+
+    internal static FilePickerSaveOptions BuildExportPickerOptions(
+        FileFormatFilterCollection filters,
+        IReadOnlyList<FileFormatDescriptor> formats,
+        string title,
+        string? lastExportFormatId)
+    {
+        var suggestedIndex = 0;
+        if (!string.IsNullOrWhiteSpace(lastExportFormatId))
+        {
+            for (var index = 0; index < formats.Count; index++)
+            {
+                if (formats[index].FormatId.Equals(lastExportFormatId, StringComparison.OrdinalIgnoreCase))
+                {
+                    suggestedIndex = index;
+                    break;
+                }
+            }
+        }
+
+        return new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = "catalog",
+            DefaultExtension = formats[suggestedIndex].Extensions.FirstOrDefault()?.Trim().TrimStart('.'),
+            SuggestedFileType = suggestedIndex < filters.Count ? filters[suggestedIndex] : null,
+            FileTypeChoices = filters,
+            ShowOverwritePrompt = true
+        };
     }
 
     internal static QuestionRequest BuildCatalogOpenErrorRequest(string path, Exception failure)
@@ -58,6 +92,19 @@ public partial class MainWindow
         var localization = LocalizationService.Current;
         return new QuestionRequest(localization.Get(TextKeys.OpenCatalog),
             localization.Get(TextKeys.FailedToReadSelectedCatalog), QuestionButtons.Ok, [path, DescribeCatalogOpenError(failure)]);
+    }
+
+    private static string? DescribeCatalogFileFailure(Exception failure)
+    {
+        var pluginId = FileFormatManager.GetFailurePluginId(failure);
+        if (pluginId is null)
+        {
+            return null;
+        }
+
+        // Catalog readers wrap invalid data to distinguish it from setup failures.
+        var cause = failure is FileFormatReadFailedException { InnerException: { } inner } ? inner : failure;
+        return LocalizationService.Current.FindExceptionTranslation(cause, pluginId);
     }
 
     private static string DescribeCatalogOpenError(Exception failure)
@@ -84,7 +131,7 @@ public partial class MainWindow
                     InvalidHistoricalAscdParentException.Cycle => TextKeys.CatalogOpenHistoricalParentCycle,
                     _ => TextKeys.CatalogOpenHistoricalParentInvalid
                 })),
-            _ => failure.Message
+            _ => DescribeCatalogFileFailure(failure) ?? localization.DescribeException(failure.InnerException ?? failure)
         };
     }
 
@@ -176,12 +223,16 @@ public partial class MainWindow
                 newCatalog?.Dispose();
                 vm.IsBackgroundMediaSyncEnabled = resumeBackgroundSync;
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToCreateNewCatalog,
-                    ex.GetBaseException().Message);
+                    LocalizationService.Current.DescribeException(ex.GetBaseException()));
                 return;
             }
 
+            CatalogPropertyProtection.CatalogPassword = null;
+            CatalogPropertyProtection.NextSavePassword = null;
             newCatalog.AttachOpenCatalogState(window.openCatalogState);
             window.DataContext = newCatalog;
+            window.openCatalogState.AdvanceGeneration();
+            await App.SynchronizeLiveSourcesAsync(window.pluginManager);
         }
 
         private bool isOpening;
@@ -275,11 +326,11 @@ public partial class MainWindow
             }
             catch (FileFormatNotReadableException ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginCannotReadThisFormat, ex.Message);
+                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginCannotReadThisFormat, LocalizationService.Current.DescribeException(ex));
             }
             catch (FileFormatReadFailedException ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginReadError, ex.Message);
+                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginReadError, DescribeCatalogOpenError(ex));
                 await QuestionDialog.AskAsync(window, BuildCatalogOpenErrorRequest(localPath, ex));
             }
             catch (Exception ex) when (ex is DuplicateCatalogEntryIdException or InvalidCatalogPayloadException
@@ -293,11 +344,11 @@ public partial class MainWindow
                 or UnrepresentableNativeJsonPathException)
             {
                 await QuestionDialog.AskAsync(window, new QuestionRequest(
-                    LocalizationService.Current.Get(TextKeys.OpenCatalog), ex.Message, QuestionButtons.Ok));
+                    LocalizationService.Current.Get(TextKeys.OpenCatalog), LocalizationService.Current.DescribeException(ex), QuestionButtons.Ok));
             }
             catch (Exception ex)
             {
-                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, ex.Message);
+                vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, DescribeCatalogFileFailure(ex) ?? LocalizationService.Current.DescribeException(ex));
             }
         }
 
@@ -420,14 +471,11 @@ public partial class MainWindow
                 return;
             }
 
-            var options = new FilePickerSaveOptions
-            {
-                Title = LocalizationService.Current.Get(TextKeys.ExportCatalog),
-                SuggestedFileName = "catalog",
-                DefaultExtension = formats[0].Extensions.FirstOrDefault()?.Trim().TrimStart('.'),
-                FileTypeChoices = filters,
-                ShowOverwritePrompt = true
-            };
+            var options = BuildExportPickerOptions(
+                filters,
+                formats,
+                LocalizationService.Current.Get(TextKeys.ExportCatalog),
+                window.LoadAppOptions().LastExportFormatId);
             var result = await window.StorageProvider.SaveFilePickerWithResultAsync(options);
             var targetPath = result.File?.TryGetLocalPath();
             if (string.IsNullOrWhiteSpace(targetPath))
@@ -448,7 +496,7 @@ public partial class MainWindow
                     window.aiScanExclusionRepository.GetOrdered(),
                     locations,
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
-                await new CatalogSaveService(manager).ExportWithElevatedRetryAsync(
+                var exportedFormatId = await new CatalogSaveService(manager).ExportWithElevatedRetryAsync(
                     targetPath,
                     selectedIndex >= 0 ? formats[selectedIndex].FormatId : null,
                     vm.GetAllCatalogEntries(),
@@ -456,6 +504,10 @@ public partial class MainWindow
                     ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null,
                     tagDefinitions: tags,
                     locationDefinitions: locations);
+
+                var appOptions = window.LoadAppOptions();
+                appOptions.LastExportFormatId = exportedFormatId;
+                window.SaveAppOptions(appOptions);
 
                 window.logger.LogInformation("Exported catalog ({Extension}).", Path.GetExtension(targetPath));
                 vm.ShowTransientStatus(LocalizationService.Current.Format(TextKeys.ExportedCatalogTo,
@@ -468,7 +520,7 @@ public partial class MainWindow
                     targetPath);
                 var message = FormatExportWriteError(targetPath, destinationError);
                 var retry = LocalizationService.Current.Format(TextKeys.FailedToExportCatalogStagingDetails,
-                    ex.DirectoryPath, ex.GetBaseException().Message);
+                    ex.DirectoryPath, LocalizationService.Current.DescribeException(ex.GetBaseException()));
                 await ShowExportErrorAsync($"{message}{Environment.NewLine}{Environment.NewLine}{retry}",
                     destinationError, ex);
             }
@@ -481,7 +533,7 @@ public partial class MainWindow
             {
                 window.logger.LogError(ex, "Catalog export failed for {Destination}.", targetPath);
                 await ShowExportErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToExportCatalog,
-                    CatalogWriteErrorText.Describe(ex)), ex);
+                    DescribeCatalogFileFailure(ex) ?? CatalogWriteErrorText.Describe(ex)), ex);
             }
         }
 
@@ -489,7 +541,7 @@ public partial class MainWindow
         {
             var cause = error.GetBaseException();
             var localization = LocalizationService.Current;
-            var message = localization.Format(TextKeys.FailedToExportCatalogWriteDetails, targetPath, cause.Message);
+            var message = localization.Format(TextKeys.FailedToExportCatalogWriteDetails, targetPath, localization.DescribeException(cause));
             if (cause is UnauthorizedAccessException && OperatingSystem.IsWindows() &&
                 WindowsProcessIntegrity.IsBelowMedium())
             {
@@ -557,6 +609,8 @@ public partial class MainWindow
             // be visible before the load callback runs. Update them on the UI thread to keep plugin event
             // handlers, which refresh decorations, off the worker thread.
             var previousCatalogPath = window.openCatalogState.Path;
+            var previousCatalogPassword = CatalogPropertyProtection.CatalogPassword;
+            var hasLockedProperties = false;
             window.openCatalogState.Path = localPath;
             window.openCatalogState.Attach(window.catalogRepository);
             var loaded = false;
@@ -566,14 +620,29 @@ public partial class MainWindow
                     () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
                         var entries = CatalogImport.ReplaceContents(window.repositoryManager, payload, formatId,
-                            () => nativeJsonPropertyFallbackCount++, importProgress);
+                            () => nativeJsonPropertyFallbackCount++, importProgress, beforeReplace: documents =>
+                            {
+                                var protectedProperties = GetProtectedProperties(documents);
+                                var password = CatalogPropertyProtection.DefaultPassword;
+                                if (!CatalogPropertyProtection.CanUnlock(protectedProperties, password))
+                                {
+                                    password = Dispatcher.UIThread.InvokeAsync(() =>
+                                        window.RequestCatalogPasswordAsync(protectedProperties, null)).GetAwaiter().GetResult();
+                                }
+
+                                CatalogPropertyProtection.CatalogPassword = password;
+                                hasLockedProperties = protectedProperties.Length > 0 && password is null;
+                            }, afterCommit: window.openCatalogState.AdvanceGeneration);
 
                         // The plugin sees the entries after they are written, so its own storage and warnings stay
                         // a plugin concern; the host only folds the warnings into the status line.
                         var byId = entries
                             .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
                             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-                        var imported = entries.Select(entry => CatalogApiAdapter.Project(entry, byId)).ToArray();
+                        var imported = entries.Select(entry => CatalogRecordProjection.Read(entry) with
+                        {
+                            Path = CatalogEntryProjection.BuildPath(entry, byId)
+                        }).ToArray();
                         importWarnings = ServiceProvider.Resolve<CatalogImportExtensionManager>()
                             .RunAsync(imported, TimeSpan.FromSeconds(30))
                             .GetAwaiter()
@@ -595,6 +664,8 @@ public partial class MainWindow
                     options.Browser.SortDescending);
                 reloadedViewModel.ApplyDetailsColumnSettings(options.Browser.DetailsColumns);
                 reloadedViewModel.CurrentCatalogPath = localPath;
+                reloadedViewModel.HasLockedCatalogProperties = hasLockedProperties;
+                CatalogPropertyProtection.NextSavePassword = null;
                 options.LastOpenedCatalogPath = localPath;
                 window.SaveAppOptions(options);
                 reloadedViewModel.CompleteOpenCatalog();
@@ -606,6 +677,9 @@ public partial class MainWindow
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
+                await App.SynchronizeLiveSourcesAsync(window.pluginManager);
+                window.openCatalogState.NotifyDocumentsReplaced((source, exception) =>
+                    window.logger.LogError(exception, "Catalog change notification failed for {Subscriber}.", source.FullName));
                 window.logger.LogInformation("Opened catalog ({Extension}) with {ImportWarningCount} plugin import warnings and {FallbackCount} property fallbacks.",
                     extension, importWarnings.Count, nativeJsonPropertyFallbackCount);
                 if (nativeJsonPropertyFallbackCount > 0)
@@ -633,6 +707,7 @@ public partial class MainWindow
             {
                 if (!loaded)
                 {
+                    CatalogPropertyProtection.CatalogPassword = previousCatalogPassword;
                     window.openCatalogState.Path = previousCatalogPath;
                 }
 

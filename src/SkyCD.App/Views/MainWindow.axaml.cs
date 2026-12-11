@@ -11,9 +11,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
-using SkyCD.App.InternetSources;
 using SkyCD.App.Marketplace;
 using SkyCD.App.Connectivity;
 using SkyCD.App.Plugins;
@@ -29,6 +29,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
+using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Presentation.Plugins;
 using SkyCD.SDK.Plugins;
@@ -46,7 +47,6 @@ public partial class MainWindow : Window
     private static readonly TimeSpan PluginConfigurationTimeout = TimeSpan.FromMinutes(5);
     private readonly RepositoryManager repositoryManager;
     private readonly AppOptionsDocumentRepository appOptionsRepository;
-    private readonly InternetSourceRefreshService internetSourceRefreshService;
     private readonly CatalogDocumentRepository catalogRepository;
     private readonly StatusVariantDocumentRepository statusVariantRepository;
     private readonly ScanExclusionRuleDocumentRepository scanExclusionRuleRepository;
@@ -93,7 +93,6 @@ public partial class MainWindow : Window
         IExternalPluginRemovalService externalPluginRemoval,
         OpenCatalogState openCatalogState,
         MimeTypeRegistry mimeTypeRegistry,
-        InternetSourceRefreshService internetSourceRefreshService,
         IMediaDriveProvider? mediaDriveProvider = null)
     {
         this.repositoryManager = repositoryManager;
@@ -103,7 +102,6 @@ public partial class MainWindow : Window
         this.externalPluginRemoval = externalPluginRemoval;
         this.openCatalogState = openCatalogState;
         this.mimeTypeRegistry = mimeTypeRegistry;
-        this.internetSourceRefreshService = internetSourceRefreshService;
         this.mediaDriveProvider = mediaDriveProvider ?? new SystemMediaDriveProvider();
         appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
         catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
@@ -120,6 +118,7 @@ public partial class MainWindow : Window
         // File-format capabilities live in the plugin runtime container, never in the host container this
         // window is resolved from; a constructor-injected facade would stay empty for the whole session.
         fileFormatManager = ServiceProvider.Resolve<FileFormatManager>();
+        catalogRepository.PrepareForStorage = document => fileFormatManager.ProtectForStorage(document);
         scanCompletionService = new ScanCompletionService(
             mediaEjector,
             new DesktopMainWindowLocator(),
@@ -130,6 +129,7 @@ public partial class MainWindow : Window
         InitializeInternetFileDrag();
         NetworkAvailability.Current.ChangedState += OnNetworkAvailabilityChanged;
         RefreshNetworkStatusIndicator();
+        LoadCatalogPassword(LoadAppOptions());
         ApplyWindowBounds(LoadAppOptions());
         AttachPaneFocusHandlers();
         AddHandler(InputElement.KeyDownEvent, OnMainWindowKeyDown, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
@@ -146,8 +146,26 @@ public partial class MainWindow : Window
         };
     }
 
-    private void OnInternetSourceRefreshRequested(string id) =>
-        _ = RunUiActionAsync(() => internetSourceRefreshService.RefreshAsync(id));
+    private void OnLiveSourceDestinationRequested(string id) =>
+        _ = RunUiActionAsync(async () =>
+        {
+            if (DataContext is not MainWindowViewModel vm || !await UnlockCatalogAsync(vm) ||
+                !ReferenceEquals(DataContext, vm))
+            {
+                return;
+            }
+
+            var generation = openCatalogState.Generation;
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = LocalizationService.Current.Get(UiKeys.LiveSourceDestination),
+                AllowMultiple = false
+            });
+            if (ReferenceEquals(DataContext, vm) && folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
+            {
+                await vm.ChangeLiveSourceDestinationAsync(id, path, generation, CancellationToken.None);
+            }
+        });
 
     private void OnPluginFailure(PluginFailure failure)
     {
@@ -187,7 +205,7 @@ public partial class MainWindow : Window
         if (subscribedViewModel is not null)
         {
             subscribedViewModel.AddToListRequested -= OnAddToListRequested;
-            subscribedViewModel.InternetSourceRefreshRequested -= OnInternetSourceRefreshRequested;
+            subscribedViewModel.LiveSourceDestinationRequested -= OnLiveSourceDestinationRequested;
             subscribedViewModel.NewCatalogRequested -= OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested -= OnOpenCatalogRequested;
             subscribedViewModel.SaveCatalogAsRequested -= OnSaveCatalogAsRequested;
@@ -218,8 +236,9 @@ public partial class MainWindow : Window
         if (subscribedViewModel is not null)
         {
             subscribedViewModel.AddToListRequested += OnAddToListRequested;
-            subscribedViewModel.InternetSourceRefreshRequested += OnInternetSourceRefreshRequested;
-            subscribedViewModel.SetInternetSourceNetworkOnline(NetworkAvailability.Current.IsOnline);
+            subscribedViewModel.LiveSourceDestinationRequested += OnLiveSourceDestinationRequested;
+            var catalog = subscribedViewModel;
+            catalog.UnlockCatalogPropertiesAsync = () => UnlockCatalogAsync(catalog);
             subscribedViewModel.NewCatalogRequested += OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested += OnOpenCatalogRequested;
             subscribedViewModel.SaveCatalogAsRequested += OnSaveCatalogAsRequested;
@@ -445,7 +464,6 @@ public partial class MainWindow : Window
     private void RefreshNetworkStatusIndicator()
     {
         MainStatusBar.IsNetworkOnline = NetworkAvailability.Current.IsOnline;
-        subscribedViewModel?.SetInternetSourceNetworkOnline(MainStatusBar.IsNetworkOnline);
         MainStatusBar.NetworkStatusDescription = LocalizationService.Current.Get(
             MainStatusBar.IsNetworkOnline ? TextKeys.NetworkOnline : TextKeys.NetworkOffline);
     }
@@ -484,7 +502,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             logger.LogError(exception, "Main window action {Handler} failed.", handler);
-            var message = exception.GetBaseException().Message;
+            var message = PresentationExceptionText.Describe(exception.GetBaseException());
             if (DataContext is MainWindowViewModel vm)
             {
                 vm.StatusText = $"{LocalizationService.Current.Get(UiKeys.Failed)}: {message}";

@@ -12,7 +12,7 @@ public sealed class MediaMetadataFieldView
     /// <summary>The effective value: the user annotation when present, otherwise the captured value.</summary>
     public object? Value { get; init; }
 
-    public MediaMetadataType? Type { get; init; }
+    public CachedMetadataType? Type { get; init; }
 
     public string? Unit { get; init; }
 

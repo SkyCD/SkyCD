@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Couchbase.Lite;
 using SkyCD.Documents;
@@ -18,30 +19,48 @@ namespace SkyCD.Plugin.Feature.Loans.Tests;
 
 public sealed class LoansPluginGatingTests
 {
-    private static readonly CatalogEntry Entry = new(
-        "book",
-        "Book",
-        @"C:\catalog\book",
-        null,
-        CatalogEntryKind.File,
-        42,
-        new Dictionary<string, string>
+    private static readonly CatalogRecord Entry = new("book", "Book", CatalogRecordKind.File)
+    {
+        Path = @"C:\catalog\book",
+        Size = 42,
+        Properties = new Dictionary<string, object?>
         {
             ["Borrower"] = "Alice",
             ["LoanDate"] = "2024-03-01"
-        });
+        }
+    };
 
-    [Fact]
-    public async Task AuxiliaryData_ReportsImportedLoansAndBorrowers()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AuxiliaryData_ReportsImportedLoansAndBorrowers(bool useJsonProperties)
     {
         using var workspace = new TestWorkspace();
         using var database = OpenDatabase(workspace.Root);
         var repository = OpenCatalog(database);
         repository.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
-        var plugin = new LoansPlugin(TestHostDialogService.Instance);
-        plugin.InitializeCatalogRepository(new TestProvider(repository));
+        var plugin = new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance);
+        plugin.InitializeCatalogRepository(CreateProvider(repository));
 
-        await plugin.OnEntriesImportedAsync([Entry]);
+        var entry = useJsonProperties
+            ? Entry with
+            {
+                Properties = new Dictionary<string, object?>
+                {
+                    ["borrower"] = JsonSerializer.SerializeToElement(" Alice "),
+                    ["LOANDATE"] = JsonSerializer.SerializeToElement("2024-03-01"),
+                    ["LoanUid"] = JsonSerializer.SerializeToElement(42)
+                }
+            }
+            : Entry;
+        var outcome = await plugin.OnEntriesImportedAsync([entry]);
+        Assert.NotNull(outcome);
+        Assert.Empty(outcome.Warnings);
+        var service = CatalogLoanService.Open(repository);
+        service.CatalogPath = "test-catalog";
+        var loan = Assert.Single(service.GetHistory("book"));
+        Assert.Equal("2024-03-01", loan.LoanDate);
+        Assert.Equal(useJsonProperties ? "42" : null, loan.SourceId);
 
         var data = plugin.GetAuxiliaryData();
         Assert.Contains(data, group => group.Category == "loans" && group.AffectedCount == 1 &&
@@ -99,15 +118,14 @@ public sealed class LoansPluginGatingTests
         using var database = OpenDatabase(workspace.Root);
         var repository = OpenCatalog(database);
         repository.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
-        var provider = new TestProvider(repository);
+        var provider = CreateProvider(repository);
 
-        var plugin = new LoansPlugin(TestHostDialogService.Instance);
+        var plugin = new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance);
         plugin.InitializeCatalogRepository(provider);
-        plugin.OnCatalogLifecycle(CatalogLifecycle.Opened, provider.CatalogPath);
         var features = new CatalogFeatureExtensionManager([plugin]);
         var toolbar = Assert.Single(features.GetToolbars());
         var commands = features.GetToolbarCommands(toolbar.Id);
-        var media = Entry with { Kind = CatalogEntryKind.Media };
+        var media = Entry with { Kind = CatalogRecordKind.Media };
         var unloanedMedia = media with { Id = "unloaned" };
         var lend = Assert.Single(commands, binding => binding.Button.CommandId == "skycd.loans.lend").Command;
         var loanActions = commands.Where(binding => binding.Button.CommandId != lend.CommandId).ToArray();
@@ -148,9 +166,8 @@ public sealed class LoansPluginGatingTests
         var borrowerField = Assert.Single(searchFields, field => field.Key == "skycd.loans.borrower");
         Assert.Equal("Alice", borrowerField.SelectValue?.Invoke(Entry));
 
-        var reEnabled = new LoansPlugin(TestHostDialogService.Instance);
+        var reEnabled = new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance);
         reEnabled.InitializeCatalogRepository(provider);
-        reEnabled.OnCatalogLifecycle(CatalogLifecycle.Opened, provider.CatalogPath);
         var restored = new CatalogFeatureExtensionManager([reEnabled]);
         Assert.Single(restored.GetDecorations([Entry]));
         Assert.Single(restored.GetDetailsColumns());
@@ -166,7 +183,7 @@ public sealed class LoansPluginGatingTests
         Assert.Equal("skycd.loans.details", tabRequest.TabKey);
 
         var service = CatalogLoanService.Open(repository);
-        service.CatalogPath = provider.CatalogPath!;
+        service.CatalogPath = provider.Path!;
         var active = Assert.Single(service.GetHistory("book"));
         var noActiveLoansShown = 0;
         Task ShowNoActiveLoans()
@@ -200,19 +217,19 @@ public sealed class LoansPluginGatingTests
     }
 
     [Theory]
-    [InlineData(CatalogEntryKind.File, false)]
-    [InlineData(CatalogEntryKind.Folder, false)]
-    [InlineData(CatalogEntryKind.Other, false)]
-    [InlineData(CatalogEntryKind.Media, true)]
-    [InlineData(CatalogEntryKind.Volume, true)]
-    public void LendToolbarCommandRequiresEverySelectedEntryToBeLendable(CatalogEntryKind kind, bool expected)
+    [InlineData(CatalogRecordKind.File, false)]
+    [InlineData(CatalogRecordKind.Folder, false)]
+    [InlineData(CatalogRecordKind.NetworkFolder, false)]
+    [InlineData(CatalogRecordKind.NetworkResource, false)]
+    [InlineData(CatalogRecordKind.Media, true)]
+    public void LendToolbarCommandRequiresEverySelectedEntryToBeLendable(CatalogRecordKind kind, bool expected)
     {
-        var manager = new CatalogFeatureExtensionManager([new LoansPlugin(TestHostDialogService.Instance)]);
+        var manager = new CatalogFeatureExtensionManager([new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance)]);
         var toolbar = Assert.Single(manager.GetToolbars());
         Assert.Equal(3, toolbar.Buttons.Count);
         var lend = Assert.Single(manager.GetToolbarCommands(toolbar.Id),
             binding => binding.Button.CommandId == "skycd.loans.lend").Command;
-        var selection = new[] { Entry with { Kind = CatalogEntryKind.Media }, Entry with { Kind = kind } };
+        var selection = new[] { Entry with { Kind = CatalogRecordKind.Media }, Entry with { Kind = kind } };
         Assert.Equal(expected, CatalogFeatureExtensionManager.CanExecute(lend, selection));
         Assert.False(CatalogFeatureExtensionManager.CanExecute(lend, []));
     }
@@ -228,16 +245,10 @@ public sealed class LoansPluginGatingTests
         return repository;
     }
 
-    private sealed class TestProvider(CatalogDocumentRepository repository) : ICatalogRepositoryProvider
+    private static OpenCatalogState CreateProvider(CatalogDocumentRepository repository)
     {
-        public CatalogDocumentRepository? Repository => repository;
-
-        public string? CatalogPath => "test-catalog";
-
-        public event EventHandler<CatalogLifecycle>? Changed
-        {
-            add { }
-            remove { }
-        }
+        var state = new OpenCatalogState { Path = "test-catalog" };
+        state.Attach(repository);
+        return state;
     }
 }

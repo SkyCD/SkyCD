@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -90,8 +91,8 @@ public sealed class MediaCatalogScannerTests : IDisposable
         Assert.Equal("CustomDiscTitle", rootDoc.Name);
         Assert.Equal(CatalogDocumentType.Media, rootDoc.Type);
         Assert.Equal(2, rootDoc.ChildrenCount); // track1.cda + DataTrack
-        Assert.False(rootDoc.Properties.ContainsKey("VolumeLabel"));
-        Assert.False(rootDoc.Properties.ContainsKey("TotalSize"));
+        Assert.False(rootDoc.Properties.ContainsKey(KnownPropertyKeys.VolumeLabel));
+        Assert.False(rootDoc.Properties.ContainsKey(KnownPropertyKeys.TotalSize));
 
         var trackDoc = Assert.Single(documents, doc => doc.Name == "track1.cda");
         Assert.Equal(CatalogDocumentType.File, trackDoc.Type);
@@ -123,14 +124,14 @@ public sealed class MediaCatalogScannerTests : IDisposable
 
         var rootDoc = Assert.Single(documents, doc => doc.ParentId == null);
         Assert.Equal("USB_MEDIA", rootDoc.Name);
-        Assert.Equal("E:\\", rootDoc.Properties["Title"]?.ToString());
-        Assert.Equal("USB_MEDIA", rootDoc.Properties["VolumeLabel"]?.ToString());
-        Assert.Equal(testDirectory, rootDoc.Properties["RootDirectory"]?.ToString());
-        Assert.Equal("500000000", rootDoc.Properties["AvailableFreeSpace"]?.ToString());
-        Assert.Equal("500000000", rootDoc.Properties["TotalFreeSpace"]?.ToString());
-        Assert.Equal("16000000000", rootDoc.Properties["TotalSize"]?.ToString());
-        Assert.Equal("Removable", rootDoc.Properties["DriveType"]?.ToString());
-        Assert.Equal("FAT32", rootDoc.Properties["DriveFormat"]?.ToString());
+        Assert.Equal("E:\\", rootDoc.Properties[KnownPropertyKeys.Name]?.ToString());
+        Assert.Equal("USB_MEDIA", rootDoc.Properties[KnownPropertyKeys.VolumeLabel]?.ToString());
+        Assert.Equal(testDirectory, rootDoc.Properties[KnownPropertyKeys.RootDirectory]?.ToString());
+        Assert.Equal("500000000", rootDoc.Properties[KnownPropertyKeys.AvailableFreeSpace]?.ToString());
+        Assert.Equal("500000000", rootDoc.Properties[KnownPropertyKeys.TotalFreeSpace]?.ToString());
+        Assert.Equal("16000000000", rootDoc.Properties[KnownPropertyKeys.TotalSize]?.ToString());
+        Assert.Equal("Removable", rootDoc.Properties[KnownPropertyKeys.DriveType]?.ToString());
+        Assert.Equal("FAT32", rootDoc.Properties[KnownPropertyKeys.DriveFormat]?.ToString());
     }
 
     [Fact]
@@ -149,7 +150,7 @@ public sealed class MediaCatalogScannerTests : IDisposable
         var documents = scanner.Scan(options);
 
         var fileDoc = documents.First(doc => doc.Type == CatalogDocumentType.File);
-        Assert.True(fileDoc.Properties.ContainsKey("FullName"));
+        Assert.True(fileDoc.Properties.ContainsKey(KnownPropertyKeys.FullName));
         Assert.True(fileDoc.Properties.ContainsKey("Size"));
         Assert.True(fileDoc.Properties.ContainsKey("Attributes"));
         Assert.True(fileDoc.Properties.ContainsKey("IsReadOnly"));
@@ -207,8 +208,8 @@ public sealed class MediaCatalogScannerTests : IDisposable
         Assert.Equal(CatalogDocumentType.Media, rootDoc.Type);
         Assert.Equal(0L, rootDoc.Size);
         Assert.Equal(0L, rootDoc.ChildrenCount);
-        Assert.Equal("/dev/sr0", rootDoc.Properties["RootDirectory"]?.ToString());
-        Assert.Equal("CDRom", rootDoc.Properties["DriveType"]?.ToString());
+        Assert.Equal("/dev/sr0", rootDoc.Properties[KnownPropertyKeys.RootDirectory]?.ToString());
+        Assert.Equal("CDRom", rootDoc.Properties[KnownPropertyKeys.DriveType]?.ToString());
     }
 
     [Fact]

@@ -53,7 +53,6 @@ public partial class MainWindowViewModel
             var candidate when ReferenceEquals(candidate, OpenDetailsColumnsOptionsCommand) => localization.Get("core.menu.commands.column_options"),
             var candidate when ReferenceEquals(candidate, ToggleCapturePausedCommand) => localization.Get("core.menu.commands.capture_pause"),
             var candidate when ReferenceEquals(candidate, ToggleInternetSourceRefreshCommand) => localization.Get("core.menu.commands.internet_source_refresh"),
-            var candidate when ReferenceEquals(candidate, RefreshInternetSourceCommand) => localization.Get("core.menu.commands.internet_source_sync"),
             var candidate when ReferenceEquals(candidate, CreateCollectionCommand) => localization.Get("core.menu.commands.new_collection"),
             var candidate when ReferenceEquals(candidate, ToggleDetailsColumnCommand) &&
                                DetailsColumnsCatalog.Find(parameter as string)?.IsRequired == true =>

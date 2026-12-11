@@ -3,17 +3,20 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.TestSupport;
 
-public sealed class InMemoryPluginSettingsStorage : IPluginSettingsStorage
+public sealed class InMemoryPluginSettingsStorage : IPluginDatabaseService
 {
     private readonly ConcurrentDictionary<string, IPluginCollection> collections = new(StringComparer.Ordinal);
+
+    public IPluginTemporaryCollection CreateTemporaryCollection(string name) => new InMemoryCollection(name);
 
     public IPluginCollection OpenCollection(string name) =>
         collections.GetOrAdd(name, static collectionName => new InMemoryCollection(collectionName));
 
-    private sealed class InMemoryCollection(string name) : IPluginCollection
+    private sealed class InMemoryCollection(string name) : IPluginTemporaryCollection
     {
         private readonly ConcurrentDictionary<string, PluginDocumentRecord> records = new(StringComparer.Ordinal);
 
@@ -27,5 +30,7 @@ public sealed class InMemoryPluginSettingsStorage : IPluginSettingsStorage
             records[id] = new PluginDocumentRecord(id, new Dictionary<string, object?>(fields));
 
         public void Delete(string id) => records.TryRemove(id, out _);
+
+        public void Dispose() => records.Clear();
     }
 }

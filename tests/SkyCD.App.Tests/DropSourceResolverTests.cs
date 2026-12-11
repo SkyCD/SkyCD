@@ -111,9 +111,8 @@ public class DropSourceResolverTests
     [Fact]
     public void SmbUrl_RequiresAnEnabledProvider()
     {
-        var registry = SkyCD.Presentation.Scanning.RemoteCatalogProviderRegistry.ForEnabledProviders([]);
 
-        Assert.Null(DropSourceResolver.TryResolveUrl("smb://nas/photos", registry));
+        Assert.Null(DropSourceResolver.TryResolveUrl("smb://nas/photos", new System.Collections.Generic.HashSet<string>()));
     }
 
     [Theory]

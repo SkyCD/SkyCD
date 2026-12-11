@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Couchbase;
 using SkyCD.Core.Storage;
-using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.App.Tests;
 
@@ -31,6 +31,29 @@ public sealed class AppPluginStorageApiTests
         Assert.NotNull(record);
         Assert.Equal("SHA256:abc", record!.Fields["fingerprint"]);
         Assert.Single(hosts.GetAll());
+    }
+
+    [Fact]
+    public void TemporaryCollectionsAreIndependentAndRemovedWhenDisposed()
+    {
+        using var workspace = new TestWorkspace();
+        using var databaseManager = new DatabaseManager();
+        var database = databaseManager.Connect("default", workspace.Root);
+        var storage = new AppPluginStorageApiFactory(databaseManager).ForPlugin("skycd.test");
+        var persistent = storage.OpenCollection("scratch");
+        using var first = storage.CreateTemporaryCollection("scratch");
+        using var second = storage.CreateTemporaryCollection("scratch");
+        first.Upsert("record", new Dictionary<string, object?> { ["value"] = "temporary" });
+
+        Assert.Single(first.GetAll());
+        Assert.Empty(second.GetAll());
+        Assert.Empty(persistent.GetAll());
+
+        first.Dispose();
+        first.Dispose();
+        second.Dispose();
+
+        Assert.Empty(database.GetCollections("plugin-temporary"));
     }
 
     [Fact]
@@ -65,6 +88,22 @@ public sealed class AppPluginStorageApiTests
     }
 
     [Fact]
+    public void PluginCollectionNamesCannotCollideAcrossPluginIdentities()
+    {
+        using var workspace = new TestWorkspace();
+        using var databaseManager = new DatabaseManager();
+        databaseManager.Connect("default", workspace.Root);
+        var factory = new AppPluginStorageApiFactory(databaseManager);
+
+        var first = factory.ForPlugin("skycd.alpha-beta").OpenCollection("notes");
+        first.Upsert("marker", new Dictionary<string, object?> { ["value"] = "private" });
+
+        Assert.Null(factory.ForPlugin("skycd.alpha").OpenCollection("beta-notes").Get("marker"));
+        Assert.Null(factory.ForPlugin("skycd-alpha-beta").OpenCollection("notes").Get("marker"));
+        Assert.NotNull(factory.ForPlugin("SKYCD.ALPHA-BETA").OpenCollection("NOTES").Get("marker"));
+    }
+
+    [Fact]
     public void DiscoveredCapabilityOpensExistingSettingsForItsPluginId()
     {
         using var workspace = new TestWorkspace();
@@ -74,13 +113,8 @@ public sealed class AppPluginStorageApiTests
         using (var original = new DatabaseManager())
         {
             original.Connect("default", workspace.Root);
-            var database = original.GetDatabase();
-            var legacyName = $"plugin-{pluginId.ToLowerInvariant().Replace('.', '-')}-trusted-hosts";
-            var legacy = database.CreateCollection(legacyName);
-            using var record = new global::Couchbase.Lite.MutableDocument("example.com:22");
-            record.SetString("Id", record.Id);
-            record.SetString("fingerprint", "SHA256:abc");
-            legacy.Save(record);
+            new AppPluginStorageApiFactory(original).ForPlugin(pluginId).OpenCollection("trusted-hosts")
+                .Upsert("example.com:22", new Dictionary<string, object?> { ["fingerprint"] = "SHA256:abc" });
         }
 
         using var reopened = new DatabaseManager();
@@ -89,7 +123,7 @@ public sealed class AppPluginStorageApiTests
         storage.ForPlugin("another-plugin").OpenCollection("trusted-hosts")
             .Upsert("example.com:22", new Dictionary<string, object?> { ["fingerprint"] = "SHA256:other" });
 
-        var factory = new DiscoveredPluginFactory(resolveSettingsStorage: storage.ForPlugin);
+        var factory = new DiscoveredPluginFactory(resolveDataStorage: storage.ForPlugin);
         var plugin = factory.BuildFromAssembly(assembly);
         var capability = Assert.Single(plugin.Capabilities.OfType<SettingsCapability>());
 
@@ -97,26 +131,8 @@ public sealed class AppPluginStorageApiTests
         Assert.Equal("SHA256:abc", capability.Hosts.Get("example.com:22")?.Fields["fingerprint"]);
     }
 
-    private sealed class SettingsCapability(IPluginSettingsStorage storage) : IPluginCapability
+    private sealed class SettingsCapability(IPluginDatabaseService storage) : IPluginCapability
     {
         public IPluginCollection Hosts { get; } = storage.OpenCollection("trusted-hosts");
-    }
-
-    [Fact]
-    public void AppStorageDoesNotRequireCatalogWhileCatalogStorageDoes()
-    {
-        using var workspace = new TestWorkspace();
-        using var databaseManager = new DatabaseManager();
-        databaseManager.Connect("default", workspace.Root);
-
-        var app = new AppPluginStorageApiFactory(databaseManager)
-            .ForPlugin("skycd.sftp")
-            .OpenCollection("trusted-hosts");
-        app.Upsert("host", new Dictionary<string, object?> { ["ok"] = "1" });
-        Assert.NotNull(app.Get("host"));
-
-        var catalogState = new OpenCatalogState();
-        Assert.Throws<PluginStorageUnavailableException>(() =>
-            new PluginStorageApiFactory(catalogState).ForPlugin("skycd.sftp").OpenCollection("trusted-hosts"));
     }
 }

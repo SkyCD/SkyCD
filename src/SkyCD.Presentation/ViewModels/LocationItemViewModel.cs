@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using SkyCD.Documents;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -12,6 +13,8 @@ public sealed partial class LocationItemViewModel : ObservableObject
     }
 
     public string LocationId { get; }
+
+    internal LocationDocument? Preset { get; init; }
 
     [ObservableProperty]
     private string name;

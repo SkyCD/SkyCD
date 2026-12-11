@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -64,7 +65,7 @@ public sealed class FolderCatalogScanner(IScanFileSystem? fileSystem = null,
             documents);
 
         // The root address identifies the media target even when extended info is off.
-        rootProperties["FullName"] = rootEntry.FullPath;
+        rootProperties[KnownPropertyKeys.FullName] = rootEntry.FullPath;
 
         var rootDoc = new CatalogDocument
         {
