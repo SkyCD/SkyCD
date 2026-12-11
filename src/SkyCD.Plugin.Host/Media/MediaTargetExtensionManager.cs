@@ -53,8 +53,8 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
             cancellationToken).ConfigureAwait(false);
         return captures;
 
-        async Task<Action<MetadataProperties>?> CaptureProviderAsync(MediaTargetProvider provider,
-            Dictionary<string, object> editable, CancellationToken token)
+        async Task CaptureProviderAsync(MediaTargetProvider provider,
+            IDictionary<string, object> editable, CancellationToken token)
         {
             var facts = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
             if (target.Facts is not null)
@@ -62,7 +62,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                 foreach (var (key, value) in target.Facts)
                     if (value is null) facts[key] = null;
             }
-            foreach (var (key, value) in MetadataProperties.ToStrings(editable)) facts[key] = value;
+            foreach (var (key, value) in MetadataPropertyText.ToStrings(editable)) facts[key] = value;
 
             var providerTarget = target with
             {
@@ -74,7 +74,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                 var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var result = await MetadataTargetAdapter.GatherAsync(provider.Capability, providerTarget, editable, published, token)
                     .ConfigureAwait(false);
-                if (result is not { Succeeded: true }) return null;
+                if (result is not { Succeeded: true }) return;
 
                 var capture = result.TargetCapture;
                 if (capture is not null)
@@ -87,7 +87,6 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                     });
                 }
 
-                return static _ => { };
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -96,7 +95,6 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
             catch (Exception exception)
             {
                 PluginFailure.Publish(provider.ImplementationType, "media-target", exception);
-                return null;
             }
         }
     }

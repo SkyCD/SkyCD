@@ -240,7 +240,7 @@ public sealed class MediaMetadataService
                             ? result.TimedOut ? "metadata provider timed out" : "metadata provider failed"
                             : $"metadata provider failed: {result.FailureReason}";
                         failures.Add($"Archive '{entry.Name}', member '{item.Name}': {reason}.");
-                        continue;
+                        if (result.Properties is not { Count: > 0 }) continue;
                     }
 
                     if (result.Properties is null)
@@ -262,6 +262,8 @@ public sealed class MediaMetadataService
                         SchemaVersion = schema?.Version ?? 0,
                         Priority = priority,
                         State = MediaCacheRecordState.Captured,
+                        TimedOut = result.TimedOut,
+                        FailureReason = result.Failed ? result.FailureReason : null,
                         CapturedAtUtc = now,
                         LastUsedAtUtc = now,
                         SourceLength = item.SizeBytes,

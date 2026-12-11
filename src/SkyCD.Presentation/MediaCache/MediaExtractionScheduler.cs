@@ -107,7 +107,7 @@ public sealed class MediaExtractionScheduler
                     selectedIdentityKeys.Contains(record.CreateIdentityKey()))
                 .ToArray();
 
-            var producedNothing = results.Count == 0 || results.All(result => result.Failed);
+            var producedNothing = results.Count == 0 || results.All(result => result.Failed && result.Properties is not { Count: > 0 });
             if (producedNothing && captured.Length > 0)
             {
                 if (ownsBatch)
@@ -280,6 +280,7 @@ public sealed class MediaExtractionScheduler
             var key = IdentityKey(identity);
             var record = existing.FirstOrDefault(candidate =>
                 candidate.State == MediaCacheRecordState.Captured &&
+                candidate.FailureReason is null &&
                 string.Equals(candidate.Fingerprint, request.Fingerprint, StringComparison.Ordinal) &&
                 string.Equals(candidate.CreateIdentityKey(), key, StringComparison.Ordinal));
 
@@ -332,12 +333,11 @@ public sealed class MediaExtractionScheduler
         DateTimeOffset now)
     {
         var priorityByIdentity = identities.ToDictionary(IdentityKey, identity => identity.Priority);
-        var capturedIdentities = existing
+        var capturedByIdentity = existing
             .Where(record =>
                 record.State == MediaCacheRecordState.Captured &&
                 string.Equals(record.Fingerprint, request.Fingerprint, StringComparison.Ordinal))
-            .Select(record => record.CreateIdentityKey())
-            .ToHashSet(StringComparer.Ordinal);
+            .ToDictionary(record => record.CreateIdentityKey(), StringComparer.Ordinal);
 
         var artifactLimit = store.Policy.MaxArtifactBytesPerRecord;
         var payloads = new List<MediaCachePayload>();
@@ -377,10 +377,11 @@ public sealed class MediaExtractionScheduler
                 SourceLength = request.Item.Length
             };
 
-            if (result.Failed)
+            capturedByIdentity.TryGetValue(identityKey, out var previous);
+            if (result.Failed && result.Properties is not { Count: > 0 })
             {
                 // A failed refresh must never destroy data that is still usable offline.
-                if (capturedIdentities.Contains(identityKey))
+                if (previous is not null)
                 {
                     preserved++;
                     continue;
@@ -409,6 +410,25 @@ public sealed class MediaExtractionScheduler
                 record.FailureReason = ReasonArtifactLimit;
                 payloads.Add(new MediaCachePayload(record));
                 continue;
+            }
+
+            if (result.Failed)
+            {
+                record.TimedOut = result.TimedOut;
+                record.FailureReason = result.TimedOut ? ReasonTimeout : ReasonFailed;
+                if (previous is not null)
+                {
+                    record.Metadata.AddRange(previous.Metadata.Where(value =>
+                        !record.Metadata.Any(current => string.Equals(current.Key, value.Key,
+                            StringComparison.OrdinalIgnoreCase))));
+                    var remainingBytes = artifactLimit - record.Artifacts.Sum(artifact => artifact.Length);
+                    foreach (var artifact in previous.Artifacts)
+                    {
+                        if (artifact.Length > remainingBytes || result.Properties!.ContainsKey(artifact.Key)) continue;
+                        record.Artifacts.Add(artifact);
+                        remainingBytes -= artifact.Length;
+                    }
+                }
             }
 
             payloads.Add(new MediaCachePayload(record, artifacts));

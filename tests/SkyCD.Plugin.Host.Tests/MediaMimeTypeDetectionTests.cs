@@ -79,6 +79,21 @@ public sealed class MediaMimeTypeDetectionTests
     }
 
     [Fact]
+    public async Task DetectorMimeTypeSurvivesALaterException()
+    {
+        var seen = new List<string?>();
+        var manager = new MediaExtensionManager([
+            new MediaProvider("broken", "1", new ThrowingDetector("image/png")),
+            new MediaProvider("png-only", "1", new Collector(seen, ["image/png"], extensions: []))]);
+
+        var results = await ProcessAsync(manager, GenericItem);
+
+        Assert.Equal(["image/png"], seen);
+        var failure = Assert.Single(results, result => result.Failed);
+        Assert.Equal("image/png", failure.Properties![KnownPropertyKeys.MimeType]);
+    }
+
+    [Fact]
     public async Task RefinedTypeAddsProvidersThatOnlyMatchTheDetectedType()
     {
         var seen = new List<string?>();
@@ -149,14 +164,15 @@ public sealed class MediaMimeTypeDetectionTests
         }
     }
 
-    private sealed class ThrowingDetector : Gatherer
+    private sealed class ThrowingDetector(string? mimeType = null)
+        : Gatherer("broken", new(["*"], ["*"], DetectorSchema(), Priority: 1000))
     {
-        public ThrowingDetector() : base("broken", new(["*"], ["*"], DetectorSchema(), Priority: 1000))
-        {
-        }
-
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            CancellationToken cancellationToken) => throw new InvalidDataException("malformed header");
+            CancellationToken cancellationToken)
+        {
+            if (mimeType is not null) properties[KnownPropertyKeys.MimeType] = mimeType;
+            throw new InvalidDataException("malformed header");
+        }
     }
 
     private sealed class Collector(List<string?> seen, string[]? contentTypes = null, string[]? extensions = null)

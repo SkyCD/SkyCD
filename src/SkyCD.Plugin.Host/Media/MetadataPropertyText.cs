@@ -5,23 +5,8 @@ using System.Linq;
 
 namespace SkyCD.Plugin.Host.Media;
 
-internal sealed class MetadataProperties(IEnumerable<KeyValuePair<string, object>>? initial)
+internal static class MetadataPropertyText
 {
-    private Dictionary<string, object> values = new(initial ?? [], StringComparer.OrdinalIgnoreCase);
-
-    internal Dictionary<string, object> Snapshot() => new(values, values.Comparer);
-
-    internal void AcceptEdits(Dictionary<string, object> edited) =>
-        values = new Dictionary<string, object>(edited, values.Comparer);
-
-    internal void Set(string key, object value) => values[key] = value;
-
-    internal void Merge(IEnumerable<KeyValuePair<string, string>> facts)
-    {
-        foreach (var (key, value) in facts)
-            if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(value)) values.TryAdd(key, value);
-    }
-
     internal static Dictionary<string, object> FromStrings(IEnumerable<KeyValuePair<string, string>> values) =>
         values.ToDictionary(pair => pair.Key, pair => (object)pair.Value, StringComparer.OrdinalIgnoreCase);
 
