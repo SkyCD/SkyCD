@@ -21,6 +21,7 @@ using SkyCD.Couchbase.Mapping;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Documents.Repository;
@@ -163,8 +164,9 @@ public sealed class CatalogImportTests
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", file);
         var documents = await ReadLegacyAsync(path);
-        Assert.Equal(5, documents.Count);
+        Assert.Equal(4, documents.Count);
         Assert.Equal(CatalogDocumentType.Media, documents.Single(entry => entry.Name == "[Disk]").Type);
+        Assert.Null(documents.Single(entry => entry.Name == "[Disk]").ParentId);
         Assert.Equal(CatalogDocumentType.Folder, documents.Single(entry => entry.Name == "Empty").Type);
         var folder = documents.Single(entry => entry.Name == "Folder [2023]");
         var leaf = documents.Single(entry => entry.Name == "Readme.txt");
@@ -172,6 +174,27 @@ public sealed class CatalogImportTests
         Assert.Equal(1536L, leaf.Size);
         Assert.Equal(CatalogDocumentType.File, leaf.Type);
         Persist(documents);
+    }
+
+    [Fact]
+    public void PathImportPreservesMultipleRootsWithoutCreatingLibraryParent()
+    {
+        CatalogRecord[] records =
+        [
+            new("", "", CatalogRecordKind.Folder) { Path = @"Library\" },
+            new("", "", CatalogRecordKind.File) { Path = @"Library\Readme.txt", Size = 12 },
+            new("", "", CatalogRecordKind.Folder) { Path = @"Other\" }
+        ];
+        var payload = new CatalogFileImport(records, new Dictionary<string, JsonElement>());
+
+        var documents = CatalogImport.ExtractCatalogEntriesForFormat(payload, "legacy-cscd", () => { });
+
+        Assert.Equal(3, documents.Count);
+        var library = Assert.Single(documents, entry => entry.Name == "Library");
+        var other = Assert.Single(documents, entry => entry.Name == "Other");
+        Assert.Null(library.ParentId);
+        Assert.Null(other.ParentId);
+        Assert.Equal(library.Id, Assert.Single(documents, entry => entry.Name == "Readme.txt").ParentId);
     }
 
     [Fact]
