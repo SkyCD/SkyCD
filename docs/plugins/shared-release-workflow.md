@@ -183,7 +183,7 @@ outside `.github/` and `tests/` trigger a bump. Versions must be literal stable
 `major.minor.patch` properties in project files or `Directory.Build.props`; unsupported or
 ambiguous layouts fail rather than guessing. Companion project versions are bumped in the
 same PR. The next version is one minor above the highest declared, tagged or published
-version, with patch reset to zero.
+version, with patch reset to zero. Projects whose primary version is a prerelease are skipped.
 
 The dispatcher waits for checks and normal review/merge requirements before tagging the
 merged bump. It does not force merge, replace tags or repin the host's package references.

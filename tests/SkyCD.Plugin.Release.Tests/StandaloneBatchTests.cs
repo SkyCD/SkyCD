@@ -8,9 +8,10 @@ namespace SkyCD.Plugin.Release.Tests;
 public sealed class StandaloneBatchTests
 {
     [Theory]
-    [InlineData("tests/sample.txt", "Skipped SkyCD/SkyCD.Plugin.Test.Sample: no package changes since v1.0.0")]
-    [InlineData("src/sample.txt", "Would release SkyCD/SkyCD.Plugin.Test.Sample v1.1.0")]
-    public async Task DryRunUsesPublishedBaselineWithoutMakingGitHubWrites(string changedPath, string expected)
+    [InlineData("tests/sample.txt", "1.0.0", "Skipped SkyCD/SkyCD.Plugin.Test.Sample: no package changes since v1.0.0")]
+    [InlineData("src/sample.txt", "1.0.0", "Would release SkyCD/SkyCD.Plugin.Test.Sample v1.1.0")]
+    [InlineData("src/sample.txt", "1.1.0-alpha.1", "Skipped SkyCD/SkyCD.Plugin.Test.Sample: 1.1.0-alpha.1 is a prerelease version")]
+    public async Task DryRunUsesPublishedBaselineWithoutMakingGitHubWrites(string changedPath, string version, string expected)
     {
         const string package = "SkyCD.Plugin.Test.Sample";
         using var repository = new StandaloneBatchWorkspace();
@@ -20,7 +21,7 @@ public sealed class StandaloneBatchTests
         Git("config", "user.name", "Release tests");
         Git("config", "user.email", "release-tests@example.invalid");
         File.WriteAllText(Path.Combine(repository.Root, $"{package}.csproj"),
-            "<Project><PropertyGroup><Version>1.0.0</Version></PropertyGroup></Project>");
+            $"<Project><PropertyGroup><Version>{version}</Version></PropertyGroup></Project>");
         Git("add", ".");
         Git("-c", "commit.gpgsign=false", "commit", "-qm", "Initial");
         Git("tag", "v1.0.0");

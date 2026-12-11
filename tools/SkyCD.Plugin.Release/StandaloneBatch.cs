@@ -9,6 +9,7 @@ internal sealed class StandaloneBatch(ICommandRunner commands, HttpClient http)
 {
     private static readonly Regex RepositoryName = new(@"^SkyCD/SkyCD\.Plugin\.[A-Za-z0-9_.-]+\z", RegexOptions.CultureInvariant);
     private static readonly Regex StableVersion = new(@"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z", RegexOptions.CultureInvariant);
+    private static readonly Regex PrereleaseVersion = new(@"^\d+\.\d+\.\d+-[A-Za-z0-9.-]+\z", RegexOptions.CultureInvariant);
     private static readonly Regex VersionProperty = new(@"<(Version|PackageVersion)>([^<]+)</\1>", RegexOptions.CultureInvariant);
     private static readonly HashSet<string> Passing = ["success", "neutral", "skipped"];
 
@@ -66,6 +67,9 @@ internal sealed class StandaloneBatch(ICommandRunner commands, HttpClient http)
         var current = properties.FirstOrDefault(match => match.Groups[1].Value == "PackageVersion")?.Groups[2].Value
             ?? properties.FirstOrDefault(match => match.Groups[1].Value == "Version")?.Groups[2].Value
             ?? ResolveInheritedVersion(declared);
+        if (PrereleaseVersion.IsMatch(current))
+            return $"Skipped {repository}: {current} is a prerelease version";
+        ParseVersion(current);
         if (tags.Contains(current) && !published.Contains(current))
         {
             Git("merge-base", "--is-ancestor", $"v{current}", head);
@@ -254,8 +258,6 @@ internal sealed class StandaloneBatch(ICommandRunner commands, HttpClient http)
             var matches = VersionProperty.Matches(text);
             if (matches.Count == 0)
                 continue;
-            foreach (Match match in matches)
-                ParseVersion(match.Groups[2].Value);
             files.Add(path, text);
         }
 
