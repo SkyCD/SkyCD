@@ -95,7 +95,7 @@ internal static class CatalogImport
         }
 
         var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
-        var entries = ExtractCatalogEntriesCore(payload, isAscd ? reportPropertyFallback : null);
+        var entries = ExtractCatalogEntriesCore(payload, isAscd ? reportPropertyFallback : null, wrapStructuredRoots: !isAscd);
         if (isAscd)
         {
             var variants = (statusVariants ?? [])
@@ -128,18 +128,43 @@ internal static class CatalogImport
         return entries;
     }
 
+    private static IReadOnlyList<CatalogDocument> WrapImportedRoots(IReadOnlyList<CatalogDocument> entries)
+    {
+        if (!entries.Any(entry => entry.ParentId is null))
+        {
+            return entries;
+        }
+
+        var ids = entries.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+        var rootId = "library";
+        while (ids.Contains(rootId))
+        {
+            rootId = $"library-{Guid.NewGuid():N}";
+        }
+
+        var root = new CatalogDocument
+        {
+            Id = rootId,
+            Name = "Library",
+            Type = CatalogDocumentType.Folder
+        };
+        return new[] { root }.Concat(entries.Select(entry => entry.ParentId is null
+            ? CopyImportedDocument(entry, entry.Id, rootId, entry.ChildrenCount)
+            : entry)).ToArray();
+    }
+
     private static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesCore(
-        object? payload, Action? reportPropertyFallback, bool nativeJson = false)
+        object? payload, Action? reportPropertyFallback, bool nativeJson = false, bool wrapStructuredRoots = false)
     {
         if (payload is CatalogFileImport import)
         {
             var decoded = import.Records.Select(BuildFileImportRow).ToArray();
-            return BuildEntriesFromRows(decoded, reportPropertyFallback, nativeJson);
+            return BuildEntriesFromRows(decoded, reportPropertyFallback, nativeJson, wrapStructuredRoots);
         }
 
         if (TryExtractRows(payload, out var rows))
         {
-            return BuildEntriesFromRows(rows, reportPropertyFallback, nativeJson);
+            return BuildEntriesFromRows(rows, reportPropertyFallback, nativeJson, wrapStructuredRoots);
         }
 
         if (TryExtractPathEntries(payload, out var pathEntries))
@@ -327,7 +352,7 @@ internal static class CatalogImport
     }
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromRows(
-        IReadOnlyList<Dictionary<string, object?>> rows, Action? reportPropertyFallback, bool nativeJson)
+        IReadOnlyList<Dictionary<string, object?>> rows, Action? reportPropertyFallback, bool nativeJson, bool wrapStructuredRoots)
     {
         if (nativeJson &&
             rows.Any(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath"))))
@@ -365,7 +390,8 @@ internal static class CatalogImport
                 ReadString(row, "icon", "Icon"))).ToArray());
         }
 
-        return BuildStructuredEntries(rows, reportPropertyFallback, nativeJson);
+        var structured = BuildStructuredEntries(rows, reportPropertyFallback, nativeJson);
+        return wrapStructuredRoots ? WrapImportedRoots(structured) : structured;
     }
 
     private static bool IsHistoricalAscdRow(Dictionary<string, object?> row) =>

@@ -37,6 +37,35 @@ namespace SkyCD.App.Tests;
 
 public sealed class CatalogImportTests
 {
+    [Fact]
+    public void ExternalPathImportCreatesOnlyOneSyntheticRoot()
+    {
+        using var json = JsonDocument.Parse("""
+            [{"fullPath":"Disk\\File.txt","kind":"file","sizeBytes":12}]
+            """);
+        var entries = CatalogImport.ExtractCatalogEntriesForFormat(json.RootElement, "external-format", () => { });
+        var root = Assert.Single(entries, entry => entry.ParentId is null);
+        var disk = Assert.Single(entries, entry => entry.Name == "Disk");
+        var file = Assert.Single(entries, entry => entry.Name == "File.txt");
+        Assert.Equal(root.Id, disk.ParentId);
+        Assert.Equal(disk.Id, file.ParentId);
+    }
+    [Fact]
+    public void ExternalImportWrapsTopLevelEntriesInSyntheticRoot()
+    {
+        using var json = JsonDocument.Parse("""
+            [{"id":"library","name":"Real folder","kind":"folder"},
+             {"id":"file","parentId":"library","name":"File.txt","kind":"file","sizeBytes":12}]
+            """);
+        var entries = CatalogImport.ExtractCatalogEntriesForFormat(json.RootElement, "external-format", () => { });
+        var root = Assert.Single(entries, entry => entry.ParentId is null);
+        var folder = Assert.Single(entries, entry => entry.Name == "Real folder");
+        var file = Assert.Single(entries, entry => entry.Name == "File.txt");
+        Assert.NotEqual("library", root.Id);
+        Assert.Equal(root.Id, folder.ParentId);
+        Assert.Equal(folder.Id, file.ParentId);
+        Assert.Equal(12, file.Size);
+    }
     [Theory]
     [InlineData("Properties")]
     [InlineData("properties")]
