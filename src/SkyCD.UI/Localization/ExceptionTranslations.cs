@@ -1,7 +1,7 @@
 using System;
 using System.IO;
-using System.Linq;
-using System.Text.Json;
+using SkyCD.SDK.Localization;
+using SkyCD.SDK.Plugins;
 
 namespace SkyCD.UI.Localization;
 
@@ -21,22 +21,30 @@ public static class ExceptionTranslations
     public static string? FindExceptionTranslation(this ILocalizationService localizer, Exception exception, string? pluginId = null) =>
         FindTranslation(localizer, exception, pluginId is null ? null : localizer.ForPlugin(pluginId), []);
 
+    /// <summary>Tries the owning plugin and core catalogs using only local failure metadata.</summary>
+    public static string? FindPluginFailureTranslation(this ILocalizationService localizer, PluginFailure failure) =>
+        string.IsNullOrWhiteSpace(failure.TranslationKey)
+            ? null
+            : FindTranslation(localizer, failure.TranslationKey,
+                string.IsNullOrWhiteSpace(failure.PluginId) ? null : localizer.ForPlugin(failure.PluginId), []);
+
     private static string? FindTranslation(ILocalizationService localizer, Exception exception,
         ILocalizationScope? scope, object[] arguments)
     {
-        var type = exception.GetType();
-        if (type.IsGenericType)
-        {
-            type = type.GetGenericTypeDefinition();
-        }
-
-        var segments = (type.FullName ?? type.Name).Split(['.', '+']);
-        var key = "exceptions." + string.Join('.', segments.Select(JsonNamingPolicy.SnakeCaseLower.ConvertName));
-        if (arguments.Length == 0 && exception is FileNotFoundException { FileName: { Length: > 0 } fileName })
+        var key = ExceptionTranslationKey.FromType(exception.GetType());
+        var fileName = (exception as FileNotFoundException)?.FileName;
+        if (arguments.Length == 0 && fileName is { Length: > 0 })
         {
             arguments = [fileName];
         }
 
+        return FindTranslation(localizer, key, scope, arguments,
+            fileName is { Length: > 0 } ? key + "_with_file_name" : null);
+    }
+
+    private static string? FindTranslation(ILocalizationService localizer, string key,
+        ILocalizationScope? scope, object[] arguments, string? detailedCoreKey = null)
+    {
         if (scope is not null)
         {
             var pluginText = scope.Format(key, arguments);
@@ -47,13 +55,12 @@ public static class ExceptionTranslations
         }
 
         var core = localizer.ForNamespace("core");
-        if (exception is FileNotFoundException { FileName: { Length: > 0 } })
+        if (detailedCoreKey is not null)
         {
-            var namedKey = key + "_with_file_name";
-            var namedText = core.Format(namedKey, arguments);
-            if (namedText != namedKey)
+            var detailedText = core.Format(detailedCoreKey, arguments);
+            if (detailedText != detailedCoreKey)
             {
-                return namedText;
+                return detailedText;
             }
         }
 

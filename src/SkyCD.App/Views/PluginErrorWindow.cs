@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using SkyCD.SDK.Plugins;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
 
@@ -31,7 +32,13 @@ public sealed class PluginErrorWindow : Window
             Spacing = 12,
             Children =
             {
-                new TextBlock { Text = "The plugin could not complete the operation.", FontSize = 20 },
+                new TextBlock
+                {
+                    Text = LocalizationService.Current.FindPluginFailureTranslation(failure)
+                        ?? "The plugin could not complete the operation.",
+                    Classes = { "h1" },
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                },
                 new TextBlock { Text = "Review the complete report below. Nothing is sent automatically. GitHub reports are public; submit only after reviewing. Subscribe to the resulting issue on GitHub for fix notifications.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                 preview, follow,
                 new WrapPanel { Orientation = Orientation.Horizontal, Children = { send, save, fixes, close } },

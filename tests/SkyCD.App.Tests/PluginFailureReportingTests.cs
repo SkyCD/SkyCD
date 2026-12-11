@@ -89,11 +89,47 @@ public sealed class PluginFailureReportingTests
         Assert.Contains("SkyCD.Plugin.Metadata.Video", text, StringComparison.Ordinal);
         Assert.Contains("Video Metadata and Poster Frames", text, StringComparison.Ordinal);
         Assert.Contains("FileNotFoundException", text, StringComparison.Ordinal);
+        var coreText = LocalizationService.Current.DescribeException(new FileNotFoundException());
+        Assert.Contains(coreText, entry.DisplayText, StringComparison.Ordinal);
         Assert.Contains("×2", entry.DisplayText, StringComparison.Ordinal);
         Assert.Contains("a.mp4", entry.DisplayText, StringComparison.Ordinal);
         Assert.Contains("b.mp4", entry.DisplayText, StringComparison.Ordinal);
         Assert.Contains(first.Fingerprint, text, StringComparison.Ordinal);
         Assert.Equal(1, vm.ErrorCount);
+    }
+
+    [Fact]
+    public void ReportPluginFailure_UsesOwningCatalogBeforeCore()
+    {
+        const string pluginId = "sample.failure-reporting";
+        const string catalog = "plugins.sample.failure-reporting.translations";
+        const string translatedMessage = "The reader could not find the catalog.";
+        var localizer = LocalizationService.Current;
+        localizer.RegisterPluginNamespace(pluginId, catalog);
+        localizer.Register(catalog, culture => culture == "en" ? """
+            exceptions:
+              system:
+                io:
+                  file_not_found_exception: "The reader could not find the catalog."
+            """ : null);
+        try
+        {
+            var vm = new AddingProgressDialogViewModel();
+            var failure = PluginFailure.Create(GetType(), "read", new FileNotFoundException("private catalog path")) with
+            {
+                PluginId = pluginId
+            };
+
+            vm.ReportPluginFailure(failure);
+
+            var entry = Assert.Single(vm.LogEntries);
+            Assert.Contains(translatedMessage, entry.DisplayText, StringComparison.Ordinal);
+            Assert.DoesNotContain("private catalog path", vm.GetFullLogText(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            localizer.Unregister(catalog);
+        }
     }
 
     [Fact]
