@@ -192,8 +192,8 @@ public sealed class MediaExtensionManager
             Observe(operation);
             var timedOut = timeout.IsCancellationRequested;
             if (timedOut) snapshot.Discard();
-            var partial = timedOut ? null : ValidateProperties(descriptor.Schema, snapshot.GathererProperties,
-                snapshot.Published, effective, allowPartial: true);
+            var partial = timedOut ? null : ValidateProperties(descriptor.Schema, snapshot.ReadWrites(),
+                effective, allowPartial: true);
             if (partial is not null) snapshot.RestoreUncaptured(descriptor.Schema.PropertyKeys, partial);
             if (bestEffort)
             {
@@ -391,7 +391,7 @@ public sealed class MediaExtensionManager
 
                 if (result is null) return null;
 
-                var properties = ValidateProperties(descriptor.Schema, snapshot.GathererProperties, snapshot.Published, limits);
+                var properties = ValidateProperties(descriptor.Schema, snapshot.ReadWrites(), limits);
                 return (EffectivePriority(provider, descriptor),
                     new MediaProviderResult(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!,
                         descriptor.Schema with
@@ -448,42 +448,39 @@ public sealed class MediaExtensionManager
     }
 
     private static IReadOnlyDictionary<string, object> ValidateProperties(MediaMetadataSchema schema,
-        IDictionary<string, object> gathered, ISet<string> published, MediaExecutionLimits limits, bool allowPartial = false)
+        IReadOnlyDictionary<string, object> writes, MediaExecutionLimits limits, bool allowPartial = false)
     {
         var properties = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         long bytes = 0;
-        lock (gathered)
+        foreach (var key in schema.PropertyKeys)
         {
-            foreach (var key in schema.PropertyKeys)
+            if (!writes.TryGetValue(key, out var value)) continue;
+
+            var valueBytes = value switch
             {
-                if (!published.Contains(key) || !gathered.TryGetValue(key, out var value)) continue;
-
-                var valueBytes = value switch
-                {
-                    string text => (long)Encoding.UTF8.GetByteCount(text),
-                    long or bool or DateTimeOffset => 32,
-                    double number when double.IsFinite(number) => 32,
-                    MediaPreviewArtifact image when !string.IsNullOrWhiteSpace(image.ContentType) => image.Data.Length,
-                    _ => -1
-                };
-                if (valueBytes < 0)
-                {
-                    if (allowPartial) continue;
-                    throw new MediaLimitExceededException("metadata schema");
-                }
-
-                var fieldBytes = Encoding.UTF8.GetByteCount(key) + valueBytes;
-                if (fieldBytes > limits.ArtifactBytes - bytes)
-                {
-                    if (allowPartial) continue;
-                    throw new MediaLimitExceededException("artifact bytes");
-                }
-
-                bytes += fieldBytes;
-                if (value is MediaPreviewArtifact imageValue)
-                    value = new MediaPreviewArtifact(imageValue.ContentType, imageValue.Data.ToArray());
-                properties.Add(key, value);
+                string text => (long)Encoding.UTF8.GetByteCount(text),
+                long or bool or DateTimeOffset => 32,
+                double number when double.IsFinite(number) => 32,
+                MediaPreviewArtifact image when !string.IsNullOrWhiteSpace(image.ContentType) => image.Data.Length,
+                _ => -1
+            };
+            if (valueBytes < 0)
+            {
+                if (allowPartial) continue;
+                throw new MediaLimitExceededException("metadata schema");
             }
+
+            var fieldBytes = Encoding.UTF8.GetByteCount(key) + valueBytes;
+            if (fieldBytes > limits.ArtifactBytes - bytes)
+            {
+                if (allowPartial) continue;
+                throw new MediaLimitExceededException("artifact bytes");
+            }
+
+            bytes += fieldBytes;
+            if (value is MediaPreviewArtifact imageValue)
+                value = new MediaPreviewArtifact(imageValue.ContentType, imageValue.Data.ToArray());
+            properties.Add(key, value);
         }
         return properties;
     }

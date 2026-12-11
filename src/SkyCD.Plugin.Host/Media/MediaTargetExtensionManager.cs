@@ -82,8 +82,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                     captures.Add(new MediaTargetProviderCapture(provider.PluginId, provider.PluginVersion,
                         provider.ImplementationType.FullName ?? provider.PluginId, capture)
                     {
-                        Properties = snapshot.GathererProperties.Where(pair => snapshot.Published.Contains(pair.Key))
-                            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase)
+                        Properties = snapshot.ReadWrites()
                     });
                 }
 

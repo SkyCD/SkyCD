@@ -116,6 +116,32 @@ public class OnlineMetadataExtensionManagerTests
     }
 
     [Fact]
+    public async Task ProviderOutputContainsOnlyItsOwnSurvivingWrites()
+    {
+        var request = Request();
+        request.Properties["Inherited"] = "untouched";
+        request.Properties["Confirmed"] = "same value";
+        var provider = new StubSource("provider", (properties, _, _) =>
+        {
+            Assert.Equal("untouched", properties["Inherited"]);
+            Assert.Equal("en", properties["Language"]);
+            properties["Confirmed"] = properties["Confirmed"];
+            properties["Removed"] = "temporary";
+            properties.Remove("Removed");
+            return Task.FromResult(MetadataGatheringResult.Success("provider"));
+        });
+        var manager = new OnlineMetadataExtensionManager([Provider("provider", provider)]);
+
+        var run = await manager.FetchAsync(["provider"], request, LookupTimeout, CancellationToken.None);
+
+        Assert.Collection(Assert.Single(run.Results).Facts, fact =>
+        {
+            Assert.Equal("Confirmed", fact.Key);
+            Assert.Equal("same value", fact.Value);
+        });
+    }
+
+    [Fact]
     public async Task GatheringRulesApplyAcrossProviderSnapshots()
     {
         var first = new StubSource("first", (properties, _, _) =>

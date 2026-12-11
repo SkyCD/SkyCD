@@ -1,7 +1,6 @@
 using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
@@ -34,5 +33,5 @@ internal static class OnlineMetadataLookup
     }
 
     internal static Dictionary<string, string> ReadPublished(PropertiesCollectionSnapshot snapshot) =>
-        MetadataPropertyText.ToStrings(snapshot.Where(pair => snapshot.Published.Contains(pair.Key)));
+        MetadataPropertyText.ToStrings(snapshot.ReadWrites());
 }

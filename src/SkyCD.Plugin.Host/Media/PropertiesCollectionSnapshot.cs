@@ -14,8 +14,9 @@ internal sealed class PropertiesCollectionSnapshot : IPropertiesCollection, IDis
     private const int MaxTagLength = 128;
     private const int MaxTagCount = 64;
     private readonly IDictionary<string, object?> destination;
-    private readonly Dictionary<string, object?> values;
+    private readonly PropertiesCollection values = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, object?> defaults = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> writtenKeys = new(StringComparer.OrdinalIgnoreCase);
     private CancellationToken cancellationToken;
     private bool closed;
     private bool discarded;
@@ -23,12 +24,9 @@ internal sealed class PropertiesCollectionSnapshot : IPropertiesCollection, IDis
     public PropertiesCollectionSnapshot(IDictionary<string, object?> destination)
     {
         this.destination = destination;
-        values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in destination)
             values[key] = value;
     }
-
-    public ISet<string> Published { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     // Existing gatherer signatures predate nullable property values. Gathering writes ignore nulls.
 #pragma warning disable CS8619
@@ -56,13 +54,25 @@ internal sealed class PropertiesCollectionSnapshot : IPropertiesCollection, IDis
         }
     }
 
+    public IReadOnlyDictionary<string, object> ReadWrites()
+    {
+        lock (values)
+        {
+            var writes = new Dictionary<string, object>(writtenKeys.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var key in writtenKeys)
+                if (values[key] is { } value) writes.Add(key, value);
+
+            return writes;
+        }
+    }
+
     public void RestoreUncaptured(IEnumerable<string> declaredKeys, IReadOnlyDictionary<string, object> captured)
     {
         lock (values)
         {
             foreach (var key in declaredKeys)
             {
-                if (captured.ContainsKey(key) || !Published.Remove(key)) continue;
+                if (captured.ContainsKey(key) || !writtenKeys.Remove(key)) continue;
                 if (destination.TryGetValue(key, out var previous)) values[key] = previous;
                 else values.Remove(key);
             }
@@ -112,7 +122,7 @@ internal sealed class PropertiesCollectionSnapshot : IPropertiesCollection, IDis
                 if (collected is not null)
                 {
                     values[key] = collected;
-                    Published.Add(key);
+                    writtenKeys.Add(key);
                 }
             }
         }
@@ -140,7 +150,7 @@ internal sealed class PropertiesCollectionSnapshot : IPropertiesCollection, IDis
         lock (values)
         {
             EnsureWritable();
-            Published.Remove(key);
+            writtenKeys.Remove(key);
             return defaults.Remove(key) | values.Remove(key);
         }
     }
@@ -161,7 +171,7 @@ internal sealed class PropertiesCollectionSnapshot : IPropertiesCollection, IDis
             EnsureWritable();
             defaults.Clear();
             values.Clear();
-            Published.Clear();
+            writtenKeys.Clear();
         }
     }
 
