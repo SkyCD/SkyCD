@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,14 +9,14 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Properties;
 using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
 
 public sealed class UnifiedMetadataGathererTests
 {
-    private static readonly MediaMetadataSchema Schema = new("test.unified-metadata", 1,
-        [new("Title")]);
+    private static readonly TestFileGathererOptions Schema = new("test.unified-metadata", 1);
 
     [Fact]
     public async Task TheSameGathererReceivesFileLookupAndRootRequests()
@@ -37,9 +38,14 @@ public sealed class UnifiedMetadataGathererTests
 
         Assert.Equal("file: From an earlier file provider", Assert.Single(file, result => result.PluginId == "gatherer").Properties!["Title"]);
         Assert.Equal("lookup: Entry", lookup.Facts["Title"]);
-        var rootProperties = Assert.Single(root).Properties;
-        Assert.Equal("root: Root", rootProperties["Title"]);
-        Assert.DoesNotContain("VolumeLabel", rootProperties.Keys);
+        var rootResult = Assert.Single(root);
+        Assert.Equal("root: Root", rootResult.Properties["Title"]);
+        Assert.DoesNotContain("VolumeLabel", rootResult.Properties.Keys);
+        Assert.Equal(gatherer.SourceId, rootResult.Capture.SchemaId);
+        var track = Assert.Single(rootResult.IndexedItems);
+        Assert.Equal("Track01.test", track.Name);
+        Assert.Equal(42L, track.Properties!["Duration"]);
+        Assert.Equal("collected track", Assert.Single(track.Results).Properties!["Comment"]);
         Assert.Equal(["file", "lookup", "root"], gatherer.Operations);
     }
 
@@ -109,13 +115,14 @@ public sealed class UnifiedMetadataGathererTests
         var manager = new MediaExtensionManager([new("gatherer", "1", gatherer)]);
         var item = new MediaScanItem(".test", null, 0)
         {
-            Properties = new Dictionary<string, object> { ["Title"] = "Known title" }
+            Properties = new PropertiesCollection { ["Title"] = "Known title" }
         };
 
         var results = await manager.ProcessAsync(item, _ => throw new InvalidOperationException(),
             sourcePath: Path.GetFullPath("fixture.test"));
 
         Assert.Equal("file: Known title", Assert.Single(results).Properties!["Title"]);
+        Assert.Equal("file: Known title", item.Properties["Title"]);
         var pathless = await manager.ProcessAsync(item, _ => throw new InvalidOperationException());
         Assert.Empty(pathless);
         Assert.Equal(["file"], gatherer.Operations);
@@ -144,11 +151,14 @@ public sealed class UnifiedMetadataGathererTests
     {
         public string SourceId => "index-file";
         public string DisplayName => "Index and file";
-        public MetadataGatheringScope Scopes => MetadataGatheringScope.Index | MetadataGatheringScope.File;
-        public MediaDescriptor FileDescriptor => new([".test"], [], Schema);
+        private TestFileGathererOptions FileOutput => Schema with { Extensions = [".test"] };
+        public IReadOnlyList<string> SupportedExtensions => FileOutput.Extensions;
+        public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
+        public int GatheringPriority => FileOutput.Priority;
+        public bool IsOptIn => FileOutput.IsOptIn;
         public bool Disposed { get; private set; }
 
-        public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
+        public bool IsSupported(MetadataGatheringInput input) =>
             input.IndexSource is not null || input.FileExtension == "test";
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
@@ -205,7 +215,7 @@ public sealed class UnifiedMetadataGathererTests
     {
         public string SourceId => "root";
         public string DisplayName => "Root";
-        public MediaTargetDescriptor TargetDescriptor => new();
+        public bool IsSupported(MetadataGatheringInput input) => input.MediaRoot is not null;
 
         public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, CancellationToken cancellationToken)
@@ -233,11 +243,17 @@ public sealed class UnifiedMetadataGathererTests
     {
         public string SourceId => "gatherer";
         public string DisplayName => "Test gatherer";
-        public MetadataGatheringScope Scopes =>
-            MetadataGatheringScope.File | MetadataGatheringScope.Lookup | MetadataGatheringScope.Target;
-        public MediaDescriptor FileDescriptor => new([".test"], [], Schema, Priority: 10);
-        public MediaTargetDescriptor TargetDescriptor => new();
+        private TestFileGathererOptions FileOutput => Schema with { Extensions = [".test"], Priority = 10 };
+        public IReadOnlyList<string> SupportedExtensions => FileOutput.Extensions;
+        public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
+        public int GatheringPriority => FileOutput.Priority;
+        public bool IsOptIn => FileOutput.IsOptIn;
         public List<string> Operations { get; } = [];
+
+        public bool IsSupported(MetadataGatheringInput input) =>
+            input.MediaRoot is not null || input.FileName is null ||
+            (input.FileExtension == "test" && input.Path is { } path && Path.IsPathFullyQualified(path)) ||
+            input.FileName == "Track01.test";
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => throw new InvalidOperationException();
@@ -260,10 +276,20 @@ public sealed class UnifiedMetadataGathererTests
                 Assert.Equal("Volume", mediaKind);
                 Assert.Equal("Known label", properties["VolumeLabel"]);
                 properties["Title"] = "root: " + target.Value;
-                return Task.FromResult(MetadataGatheringResult.Success(SourceId) with
-                {
-                    TargetCapture = new MediaTargetCapture(Schema)
-                });
+                input.IndexQueue!.Enqueue(new IndexWorkItemSet([
+                    new IndexWorkItem("Track01.test", 0, static _ => Task.FromResult(Stream.Null))
+                    {
+                        Properties = new Dictionary<string, object> { ["Duration"] = 42L }
+                    }
+                ]));
+                return Task.FromResult(MetadataGatheringResult.Success(SourceId));
+            }
+
+            if (input.FileName == "Track01.test")
+            {
+                Assert.Equal(42L, properties["Duration"]);
+                properties["Comment"] = "collected track";
+                return Task.FromResult(MetadataGatheringResult.Success(SourceId));
             }
 
             Operations.Add("lookup");
@@ -276,10 +302,13 @@ public sealed class UnifiedMetadataGathererTests
     {
         public string SourceId => "earlier";
         public string DisplayName => "Earlier file provider";
-        public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
-        public MediaDescriptor FileDescriptor => new([".test"], [], Schema with { Id = "test.earlier" }, Priority: 90);
+        private TestFileGathererOptions FileOutput => Schema with { SchemaId = "test.earlier", Extensions = [".test"], Priority = 90 };
+        public IReadOnlyList<string> SupportedExtensions => FileOutput.Extensions;
+        public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
+        public int GatheringPriority => FileOutput.Priority;
+        public bool IsOptIn => FileOutput.IsOptIn;
 
-        public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
+        public bool IsSupported(MetadataGatheringInput input) =>
             input.FileExtension == "test";
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,

@@ -9,7 +9,7 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -21,7 +21,7 @@ public sealed class OptionsMimeTypesTests
     {
         var registry = new MimeTypeRegistry();
         Assert.All(registry.GetMimeTypes(), row => Assert.NotEmpty(row.Extensions));
-        registry.Refresh([new MetadataPlugin(), new MetadataPlugin(withExtension: false)]);
+        registry.Refresh([new TestFileReader(), new TestFileReader(withExtension: false)]);
         var types = registry.GetMimeTypes();
         Assert.Contains(types, row => row.MimeType == "image/jpeg" && row.Extensions.Contains(".jpeg"));
         Assert.Contains(types, row => row.MimeType == "application/a2l" && row.Extensions.Contains(".a2l"));
@@ -73,15 +73,13 @@ public sealed class OptionsMimeTypesTests
         Assert.Contains(model.FilteredMimeTypes, row => row.MimeType == "image/jpeg");
     }
 
-    private sealed class MetadataPlugin(bool withExtension = true) : IMetadataGatherer
+    private sealed class TestFileReader(bool withExtension = true) : IFileReader
     {
-        public string SourceId => "test";
-        public string DisplayName => "Test";
-        public MediaDescriptor FileDescriptor { get; } = withExtension
-            ? new(["SCDMETA", ".scdmeta", "*"], ["APPLICATION/VND.SKYCD.TEST", "video/*"], new("test", 1, []))
-            : new([], ["application/vnd.skycd.extensionless"], new("test", 1, []));
+        public FileFormatDescriptor SupportedFormat => new("test", "Test",
+            withExtension ? ["SCDMETA", ".scdmeta", "*"] : [],
+            withExtension ? ["APPLICATION/VND.SKYCD.TEST", "video/*"] : ["application/vnd.skycd.extensionless"], true, false);
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public FileReadResult ReadAsync(string sourcePath,
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

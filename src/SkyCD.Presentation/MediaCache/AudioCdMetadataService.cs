@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -149,15 +149,15 @@ public sealed class AudioCdMetadataService
         }
 
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(root.RootDocument, catalog);
-        store.Stage(batchId, BuildPayload(root.RootDocument.Id, fingerprint, captured, captured.Capture.Schema,
-            captured.Properties));
+        store.Stage(batchId, BuildPayload(root.RootDocument.Id, fingerprint, captured, captured.Capture.SchemaId,
+            captured.Capture.SchemaVersion, captured.Properties));
         return 1;
     }
 
     private int StageTracks(AudioCdDiscRoot root, MediaTargetProviderCapture captured,
         IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogDocument> catalog, string batchId)
     {
-        if (captured.Capture.Parts is not { Count: > 0 } parts || captured.Capture.PartSchema is not { } partSchema)
+        if (captured.IndexedItems.Count == 0)
         {
             return 0;
         }
@@ -184,16 +184,17 @@ public sealed class AudioCdMetadataService
         }
 
         var staged = 0;
-        foreach (var part in parts)
+        foreach (var item in captured.IndexedItems)
         {
-            if (!byNumber.TryGetValue(part.Number, out var document))
+            if (!string.Equals(Path.GetExtension(item.Name), TrackExtension, StringComparison.OrdinalIgnoreCase) ||
+                !TryReadTrackNumber(item.Name, out var number) || !byNumber.TryGetValue(number, out var document))
             {
                 continue;
             }
 
             var fingerprint = MediaSourceFingerprint.ForCatalogEntry(document, catalog);
-            store.Stage(batchId, BuildPayload(document.Id, fingerprint, captured, partSchema,
-                part.Properties));
+            store.Stage(batchId, BuildPayload(document.Id, fingerprint, captured, captured.Capture.SchemaId + ":part",
+                captured.Capture.SchemaVersion, item.Properties ?? new Dictionary<string, object>()));
             staged++;
         }
 
@@ -201,38 +202,38 @@ public sealed class AudioCdMetadataService
     }
 
     private MediaCachePayload BuildPayload(string entryId, string fingerprint, MediaTargetProviderCapture captured,
-        MediaMetadataSchema schema, IReadOnlyDictionary<string, object> properties)
+        string schemaId, int schemaVersion, IReadOnlyDictionary<string, object> properties)
     {
         var now = timeProvider.GetUtcNow();
         var record = new MediaCacheRecord
         {
             Id = MediaCacheRecord.CreateId(fingerprint, captured.PluginId, captured.PluginVersion,
-                captured.Capability, schema.Id, schema.Version),
+                captured.Capability, schemaId, schemaVersion),
             EntryId = entryId,
             Fingerprint = fingerprint,
             PluginId = captured.PluginId,
             PluginVersion = captured.PluginVersion,
             Capability = captured.Capability,
-            SchemaId = schema.Id,
-            SchemaVersion = schema.Version,
+            SchemaId = schemaId,
+            SchemaVersion = schemaVersion,
             Priority = 0,
             State = MediaCacheRecordState.Captured,
             CapturedAtUtc = now,
             LastUsedAtUtc = now,
             SourceLength = 0,
             Metadata = MediaMetadataValueRecord.FromProperties(properties),
-            SchemaFields = schema.Fields.Select(MediaMetadataFieldRecord.From).ToList()
+            SchemaFields = MediaMetadataFieldRecord.FromKeys(properties.Keys)
         };
 
         Dictionary<string, byte[]>? artifacts = null;
         if (properties.TryGetValue(KnownPropertyKeys.CoverImage, out var image) &&
-            image is MediaPreviewArtifact cover && !cover.Data.IsEmpty)
+            image is byte[] { Length: > 0 } cover)
         {
-            var bytes = cover.Data.ToArray();
+            var bytes = (byte[])cover.Clone();
             record.Artifacts.Add(new MediaArtifactReference
             {
                 Key = KnownPropertyKeys.CoverImage,
-                ContentType = cover.ContentType,
+                ContentType = MediaPreviewFormat.Detect(bytes) ?? "application/octet-stream",
                 Length = bytes.Length,
                 Sha256 = MediaCacheHashing.Sha256Hex(bytes)
             });

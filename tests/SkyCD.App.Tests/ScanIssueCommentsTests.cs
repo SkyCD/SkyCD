@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;

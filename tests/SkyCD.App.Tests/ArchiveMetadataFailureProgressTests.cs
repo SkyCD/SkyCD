@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -142,9 +142,9 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
 
     private abstract class FixtureIndexer : IMetadataGatherer
     {
+        public bool IsSupported(MetadataGatheringInput input) => input.IndexSource is not null;
         public string SourceId => GetType().Name;
         public string DisplayName => SourceId;
-        public MetadataGatheringScope Scopes => MetadataGatheringScope.Index;
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
@@ -201,8 +201,7 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
 
     private sealed class TextCapability : FixtureFileGatherer
     {
-        public override MediaDescriptor FileDescriptor { get; } = new([".txt"], [],
-            new MediaMetadataSchema("fixture.text", 1, [new MediaMetadataField("text")]));
+        public override TestFileGathererOptions FileOutput { get; } = new TestFileGathererOptions("fixture.text", 1) { Extensions = [".txt"] };
 
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)

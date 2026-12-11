@@ -1,4 +1,5 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using System.Text;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -63,8 +64,8 @@ public sealed class MediaExtractionScheduler
 
         var now = timeProvider.GetUtcNow();
         var existing = store.GetRecordsForEntry(request.EntryId);
-        var allIdentities = manager.ResolveProviders(request.Item);
-        var identities = manager.ResolveProviders(request.Item, request.ProviderSelection);
+        var allIdentities = manager.ResolveProviders(request.Item, sourcePath: request.SourcePath);
+        var identities = manager.ResolveProviders(request.Item, request.ProviderSelection, request.SourcePath);
         var identityKeys = allIdentities.Select(IdentityKey).ToHashSet(StringComparer.Ordinal);
         var selectedIdentityKeys = identities.Select(IdentityKey).ToHashSet(StringComparer.Ordinal);
 
@@ -348,8 +349,8 @@ public sealed class MediaExtractionScheduler
             // A failed result carries no schema, so its identity is completed from the registered provider
             // to keep one stable record per provider across failure and success.
             var provider = ResolveIdentity(result, identities);
-            var schemaId = result.Schema?.Id ?? provider?.SchemaId;
-            var schemaVersion = result.Schema?.Version ?? provider?.SchemaVersion ?? 0;
+            var schemaId = result.Descriptor?.SchemaId ?? provider?.SchemaId;
+            var schemaVersion = result.Descriptor?.SchemaVersion ?? provider?.SchemaVersion ?? 0;
             var identityKey = IdentityKey(
                 result.PluginId, result.PluginVersion, result.Capability, schemaId, schemaVersion,
                 provider?.SettingsRevision);
@@ -390,18 +391,13 @@ public sealed class MediaExtractionScheduler
                 record.State = MediaCacheRecordState.Failed;
                 record.TimedOut = result.TimedOut;
                 record.FailureReason = result.TimedOut ? ReasonTimeout : ReasonFailed;
-                record.SchemaFields = (provider?.SchemaFields ?? [])
-                    .Select(MediaMetadataFieldRecord.From)
-                    .ToList();
                 payloads.Add(new MediaCachePayload(record));
                 continue;
             }
 
             record.State = MediaCacheRecordState.Captured;
             record.Metadata = MediaMetadataValueRecord.FromProperties(result.Properties);
-            record.SchemaFields = (result.Schema?.Fields ?? [])
-                .Select(MediaMetadataFieldRecord.From)
-                .ToList();
+            record.SchemaFields = MediaMetadataFieldRecord.FromKeys(result.Properties?.Keys);
 
             var artifacts = ReadArtifacts(result, record, artifactLimit);
             if (artifacts is null)
@@ -444,28 +440,26 @@ public sealed class MediaExtractionScheduler
         long artifactLimit)
     {
         var artifacts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        var previews = result.Properties?.Where(static pair => pair.Value is MediaPreviewArtifact).ToArray() ?? [];
-        var bytes = previews.Sum(static pair => (long)((MediaPreviewArtifact)pair.Value).Data.Length);
-        if (bytes > artifactLimit)
-        {
-            return null;
-        }
+        var previews = result.Properties?.Where(static pair => pair.Value is byte[] ||
+            pair is { Key: KnownPropertyKeys.Thumbnail, Value: string }).ToArray() ?? [];
+        var totalBytes = previews.Sum(static pair => pair.Value is byte[] binary
+            ? (long)binary.Length : Encoding.UTF8.GetByteCount((string)pair.Value));
+        if (totalBytes > artifactLimit) return null;
 
         foreach (var (key, value) in previews)
         {
-            var artifact = (MediaPreviewArtifact)value;
-            var data = artifact.Data.ToArray();
+            var data = value is byte[] bytes ? (byte[])bytes.Clone() : Encoding.UTF8.GetBytes((string)value);
             artifacts[key] = data;
             record.Artifacts.Add(new MediaArtifactReference
             {
                 Key = key,
-                ContentType = artifact.ContentType,
+                ContentType = value is string ? "text/plain" : MediaPreviewFormat.Detect(data) ?? "application/octet-stream",
                 Length = data.Length,
                 Sha256 = MediaCacheHashing.Sha256Hex(data)
             });
         }
 
-        record.ArtifactBytes = bytes;
+        record.ArtifactBytes = totalBytes;
         return artifacts;
     }
 

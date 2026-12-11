@@ -106,9 +106,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Calls => Volatile.Read(ref calls);
         public void Release() => gate.TrySetResult();
-        public override MediaDescriptor FileDescriptor { get; } = new(["*"], ["*"],
-            new MediaMetadataSchema("test.hash", 1, [new MediaMetadataField("hash")]),
-            Priority: 0, IsOptIn: true);
+        public override TestFileGathererOptions FileOutput { get; } = new TestFileGathererOptions("test.hash", 1) { Extensions = ["*"], ContentTypes = ["*"], Priority = 0, IsOptIn = true };
 
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)

@@ -1,17 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using SkyCD.SDK.Capabilities.Media;
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
 
 namespace SkyCD.Plugin.Host.Media;
 
-/// <summary>
-/// Host-owned MIME type facts shared with plugins: the catalog property that stores a resolved type and the
-/// schema field a metadata provider publishes to refine a generic one. A provider that declares a text field
-/// named <see cref="KnownPropertyKeys.MimeType"/> is treated as a content-type detector, so the host runs it before the
-/// other collectors and hands them the refined type.
-/// </summary>
+/// <summary>Normalizes MIME types and validates types before storing them in the catalog.</summary>
 public static class MediaMimeType
 {
     // Values that carry no information about the content. They describe "some bytes" rather than a format,
@@ -80,20 +73,4 @@ public static class MediaMimeType
 
         return candidates.Length == 1 ? candidates[0] : null;
     }
-
-    /// <summary>True when the schema declares the text field the host reads a refined type from.</summary>
-    public static bool DeclaresDetectionField(MediaMetadataSchema schema)
-    {
-        ArgumentNullException.ThrowIfNull(schema);
-
-        return schema.Fields.Any(field =>
-            string.Equals(field.Key, KnownPropertyKeys.MimeType, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>The detection value published by a captured result, or null.</summary>
-    public static string? ReadDetected(MediaMetadataSchema? schema, IReadOnlyDictionary<string, object>? properties) =>
-        schema is not null && DeclaresDetectionField(schema) && properties is not null &&
-        properties.TryGetValue(KnownPropertyKeys.MimeType, out var value) && value is string text && !string.IsNullOrWhiteSpace(text)
-            ? text
-            : null;
 }

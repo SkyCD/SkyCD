@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -47,7 +47,7 @@ public sealed class MediaMetadataService
     /// <summary>
     /// True when a scan can collect metadata, previews, or contributed entries.
     /// </summary>
-    public bool CanCollect => manager.HasMetadataProviders || manager.HasStandardPreviewProviders ||
+    public bool CanCollect => manager.HasMetadataProviders ||
                               workItems is { HasWorkItemProviders: true };
 
     public async Task<MediaMetadataOutcome> CollectAsync(
@@ -124,7 +124,7 @@ public sealed class MediaMetadataService
             var request = MediaExtractionRequest.ForCatalogEntry(
                 entry, token => OpenReadAsync(path, token), catalog, batchId: batchId, providerSelection: selection,
                 temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length);
-            if (manager.ResolveProviders(request.Item, selection).Count == 0)
+            if (manager.ResolveProviders(request.Item, selection, request.SourcePath).Count == 0)
             {
                 continue;
             }
@@ -248,18 +248,18 @@ public sealed class MediaMetadataService
                         continue;
                     }
 
-                    var schema = result.Schema;
+                    var descriptor = result.Descriptor;
                     var record = new MediaCacheRecord
                     {
                         Id = MediaCacheRecord.CreateId(fingerprint, result.PluginId, result.PluginVersion,
-                            result.Capability, schema?.Id, schema?.Version ?? 0),
+                            result.Capability, descriptor?.SchemaId, descriptor?.SchemaVersion ?? 0),
                         EntryId = entry.Id,
                         Fingerprint = fingerprint,
                         PluginId = result.PluginId,
                         PluginVersion = result.PluginVersion,
                         Capability = result.Capability,
-                        SchemaId = schema?.Id,
-                        SchemaVersion = schema?.Version ?? 0,
+                        SchemaId = descriptor?.SchemaId,
+                        SchemaVersion = descriptor?.SchemaVersion ?? 0,
                         Priority = priority,
                         State = MediaCacheRecordState.Captured,
                         TimedOut = result.TimedOut,
@@ -268,7 +268,7 @@ public sealed class MediaMetadataService
                         LastUsedAtUtc = now,
                         SourceLength = item.SizeBytes,
                         Metadata = MediaMetadataValueRecord.FromProperties(result.Properties),
-                        SchemaFields = (schema?.Fields ?? []).Select(MediaMetadataFieldRecord.From).ToList()
+                        SchemaFields = MediaMetadataFieldRecord.FromKeys(result.Properties.Keys)
                     };
                     var artifacts = MediaExtractionScheduler.ReadArtifacts(result, record, store.Policy.MaxArtifactBytesPerRecord);
                     if (artifacts is null)

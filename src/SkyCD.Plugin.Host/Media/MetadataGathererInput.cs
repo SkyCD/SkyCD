@@ -1,32 +1,28 @@
-using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.Host.Media;
 
 internal static class MetadataGathererInput
 {
-    internal static Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer, MetadataTarget target,
-        IDictionary<string, object> properties, CancellationToken cancellationToken,
-        MetadataGatheringInput input, params (string Key, object? Value)[] context) =>
-        GatherAsync(gatherer, target, properties, cancellationToken, input,
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase), context);
+    internal static string? Prepare(PropertiesCollectionSnapshot snapshot,
+        CancellationToken token, params (string Key, object? Value)[] context)
+    {
+        snapshot.SetContext(token, context);
+        return snapshot.TryGetValue(KnownPropertyKeys.MimeType, out var contentType) ? contentType as string : null;
+    }
 
     internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer, MetadataTarget target,
-        IDictionary<string, object> properties, CancellationToken cancellationToken,
-        MetadataGatheringInput input, ISet<string> published,
-        params (string Key, object? Value)[] context)
+        PropertiesCollectionSnapshot snapshot, CancellationToken cancellationToken,
+        MetadataGatheringInput input)
     {
-        var defaults = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (key, value) in context)
-            if (value is not null) defaults.TryAdd(key, value);
+        using var editable = snapshot;
+        var properties = editable.GathererProperties;
+        if (!gatherer.IsSupported(input)) return null;
 
-        using var editable = new GatheringProperties(properties, published, defaults, cancellationToken);
-        if (!gatherer.IsSupported(target, input, editable)) return null;
-
-        var result = await gatherer.GatherAsync(target, editable, input, cancellationToken).ConfigureAwait(false);
+        var result = await gatherer.GatherAsync(target, properties, input, cancellationToken).ConfigureAwait(false);
         return result.Skipped ? null : result;
     }
 }

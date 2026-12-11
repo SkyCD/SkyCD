@@ -256,7 +256,7 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
 
             rows.Add(new MediaPreviewFieldRow(
                 MediaMetadataValueFormatter.ResolveLabel(view.Key, view.PluginId),
-                MediaMetadataValueFormatter.Format(view.Value, view.Type, view.Unit, valueLocalizer),
+                MediaMetadataValueFormatter.FormatProperty(view.Key, view.Value, view.Type, view.Unit, valueLocalizer),
                 ResolveHint(view),
                 view.IsFromStaleRecord,
                 view.IsUserEdited,
@@ -275,7 +275,7 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
                 ? LocalizationService.Current.Get(PreviewKeys.OriginUserEdited)
                 : LocalizationService.Current.Format(
                     PreviewKeys.CapturedValueHint,
-                    MediaMetadataValueFormatter.Format(view.CapturedValue, view.Type, view.Unit, valueLocalizer));
+                    MediaMetadataValueFormatter.FormatProperty(view.Key, view.CapturedValue, view.Type, view.Unit, valueLocalizer));
         }
 
         return view.IsFromStaleRecord ? LocalizationService.Current.Get(PreviewKeys.StaleValueHint) : null;

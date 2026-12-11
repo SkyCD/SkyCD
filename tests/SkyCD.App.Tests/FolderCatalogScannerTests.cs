@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -295,7 +295,7 @@ public sealed class FolderCatalogScannerTests : IDisposable
 
             return Task.FromResult<IReadOnlyList<MediaTargetProviderCapture>>(
             [
-                new("fake", "1", "fake", new MediaTargetCapture(new MediaMetadataSchema("fake", 1, [])))
+                new("fake", "1", "fake", new MediaRootOutput("fake", 1))
                 {
                     Properties = new Dictionary<string, object> { ["FolderFact"] = "captured" }
                 }

@@ -1,20 +1,28 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Indexing;
 
 namespace SkyCD.Plugin.Host.Media;
 
 internal static class MetadataTargetAdapter
 {
     internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer, MediaTarget target,
-        IDictionary<string, object> properties, ISet<string> published, CancellationToken cancellationToken)
+        PropertiesCollectionSnapshot snapshot, IIndexWorkItemQueue queue, CancellationToken cancellationToken)
     {
-        using var input = new MetadataGatheringInput { MediaRoot = target };
-        return await MetadataGathererInput.GatherAsync(gatherer, ToTarget(target), properties, cancellationToken,
-            input, published, ("MediaKind", target.Kind.ToString()), ("Name", target.Name)).ConfigureAwait(false);
+        var metadataTarget = ToTarget(target);
+        using var input = new MetadataGatheringInput
+        {
+            MediaRoot = target,
+            IndexQueue = queue,
+            Path = metadataTarget.Kind is MetadataTargetKind.FilePath or MetadataTargetKind.Url ? metadataTarget.Value : null,
+            MimeType = MetadataGathererInput.Prepare(snapshot, cancellationToken,
+                ("MediaKind", target.Kind.ToString()), ("Name", target.Name))
+        };
+        return await MetadataGathererInput.GatherAsync(gatherer, metadataTarget, snapshot, cancellationToken, input)
+            .ConfigureAwait(false);
     }
 
     private static MetadataTarget ToTarget(MediaTarget target)

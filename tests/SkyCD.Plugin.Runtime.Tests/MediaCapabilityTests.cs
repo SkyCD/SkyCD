@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -34,7 +34,7 @@ public sealed class MediaCapabilityTests
         var manager = new MediaExtensionManager(enabled.SelectMany(p => p.Capabilities.Select(c =>
             new MediaProvider(p.Id, p.Version.ToString(), c))));
         var results = await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open);
-        var result = Assert.Single(results, r => r.Schema?.Id == "test");
+        var result = Assert.Single(results, r => r.Descriptor?.SchemaId == "test");
         Assert.Equal(plugin.Id, result.PluginId);
         Assert.Equal(plugin.Version.ToString(), result.PluginVersion);
         Assert.Equal(3L, result.Properties!["length"]);
@@ -72,8 +72,8 @@ public sealed class MediaCapabilityTests
         var manager = Create(plugin);
         var result = Assert.Single(await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open));
         plugin.Bytes[0] = 99;
-        Assert.Equal(1, Assert.IsType<MediaPreviewArtifact>(result.Properties![KnownPropertyKeys.Thumbnail]).Data.Span[0]);
-        Assert.Equal(4, Assert.IsType<MediaPreviewArtifact>(result.Properties![KnownPropertyKeys.CoverImage]).Data.Span[0]);
+        Assert.Equal(1, Assert.IsType<byte[]>(result.Properties![KnownPropertyKeys.Thumbnail])[0]);
+        Assert.Equal(4, Assert.IsType<byte[]>(result.Properties![KnownPropertyKeys.CoverImage])[0]);
         manager = Create(plugin, new MediaExecutionLimits(ArtifactBytes: 3));
         Assert.True(Assert.Single(await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open)).Failed);
     }
@@ -176,7 +176,7 @@ public sealed class MediaCapabilityTests
     }
 
     [Fact]
-    public async Task LocalMetadataProvider_IsIsolatedWhenItBreaksTheSchema()
+    public async Task LocalMetadataProvider_IsIsolatedWhenItWritesAnUnsupportedValue()
     {
         var manager = new MediaExtensionManager(
             [new MediaProvider("test", "1", new FakeLocalMetadataCapability { InvalidValue = true })],
@@ -194,7 +194,7 @@ public sealed class MediaCapabilityTests
         var manager = new MediaExtensionManager([new MediaProvider("test", "1", new FakeLocalMetadataCapability())]);
         var item = new MediaScanItem(".fake", null, 3);
 
-        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.StandardMetadata));
+        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.StandardMetadata, Path.GetFullPath("fixture.fake")));
         Assert.Empty(manager.ResolveProviders(item, MediaProviderSelection.OptInMetadata));
     }
 
@@ -204,7 +204,7 @@ public sealed class MediaCapabilityTests
         var provider = new FakeLocalPreviewCapability();
         var manager = new MediaExtensionManager([new MediaProvider("test", "1", provider)]);
 
-        Assert.True(manager.HasStandardPreviewProviders);
+        Assert.True(manager.HasMetadataProviders);
         var results = await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open,
             selection: MediaProviderSelection.StandardMetadata);
 
@@ -226,7 +226,7 @@ public sealed class MediaCapabilityTests
         var result = Assert.Single(results);
         Assert.False(result.Failed);
         provider.Bytes[0] = 99;
-        Assert.Equal(1, Assert.IsType<MediaPreviewArtifact>(result.Properties![KnownPropertyKeys.Thumbnail]).Data.Span[0]);
+        Assert.Equal(1, Assert.IsType<byte[]>(result.Properties![KnownPropertyKeys.Thumbnail])[0]);
         Assert.Equal(path, provider.Context.Path);
         Assert.Equal(Path.GetExtension(path).TrimStart('.'), provider.Context.Extension);
         Assert.Equal("application/fake", provider.Context.ContentType);
@@ -239,8 +239,8 @@ public sealed class MediaCapabilityTests
         var manager = new MediaExtensionManager([new MediaProvider("test", "1", new FakeLocalPreviewCapability())]);
         var item = new MediaScanItem(".fake", null, 3);
 
-        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.Standard));
-        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.StandardMetadata));
+        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.Standard, Path.GetFullPath("fixture.fake")));
+        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.StandardMetadata, Path.GetFullPath("fixture.fake")));
         Assert.Empty(manager.ResolveProviders(item, MediaProviderSelection.OptInMetadata));
         Assert.True(manager.HasMetadataProviders);
     }
@@ -273,7 +273,7 @@ public sealed class MediaCapabilityTests
         Assert.Equal("accept", result.Properties!["format"]);
     }
 
-    private sealed class HeaderAndTailGatherer() : TestFileGatherer("script", new([".script"], [], new("script", 1, [new("value")])))
+    private sealed class HeaderAndTailGatherer() : TestFileGatherer("script", new TestFileGathererOptions("script", 1) { Extensions = [".script"] })
     {
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken token)
@@ -310,7 +310,7 @@ public sealed class MediaCapabilityTests
     }
 
     private sealed class BlockedMediaCapability(TaskCompletionSource entered, TaskCompletionSource release)
-        : TestFileGatherer("blocked", new([".fake"], [], new("blocked", 1, [])))
+        : TestFileGatherer("blocked", new TestFileGathererOptions("blocked", 1) { Extensions = [".fake"] })
     {
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken token)
@@ -337,14 +337,16 @@ public sealed class MediaCapabilityTests
     private static Task<Stream> Open(CancellationToken token) => Task.FromResult<Stream>(new MemoryStream([1, 2, 3]));
 }
 
-public abstract class TestFileGatherer(string id, MediaDescriptor descriptor) : IMetadataGatherer
+public abstract class TestFileGatherer(string id, TestFileGathererOptions descriptor) : IMetadataGatherer
 {
     public string SourceId => id;
     public string DisplayName => id;
-    public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
-    public MediaDescriptor FileDescriptor => descriptor;
-    public virtual bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
-        input.FileName is not null;
+    public IReadOnlyList<string> SupportedExtensions => descriptor.Extensions;
+    public IReadOnlyList<string> SupportedContentTypes => descriptor.ContentTypes;
+    public int GatheringPriority => descriptor.Priority;
+    public bool IsOptIn => descriptor.IsOptIn;
+    public virtual bool IsSupported(MetadataGatheringInput input) =>
+        input.MatchesFile(SupportedExtensions, SupportedContentTypes);
     public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         CancellationToken token) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
     public abstract Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
@@ -352,7 +354,7 @@ public abstract class TestFileGatherer(string id, MediaDescriptor descriptor) : 
 }
 
 public sealed class FakeMediaCapability()
-    : TestFileGatherer("test", new([".fake"], ["application/fake"], new("test", 1, [new("length", "byte")])))
+    : TestFileGatherer("test", new TestFileGathererOptions("test", 1) { Extensions = [".fake"], ContentTypes = ["application/fake"] })
 {
     public bool Delay { get; init; }
     public bool Fail { get; init; }
@@ -371,14 +373,14 @@ public sealed class FakeMediaCapability()
 }
 
 public sealed class FakeLocalMetadataCapability()
-    : TestFileGatherer("local-test", new(["*"], [], new("local-test", 1, [new("evidence")])))
+    : TestFileGatherer("local-test", new TestFileGathererOptions("local-test", 1) { Extensions = ["*"] })
 {
     public bool InvalidValue { get; init; }
     public int Calls { get; private set; }
     public (string Path, string? Extension, object? ContentType, object? Length) Context { get; private set; }
 
-    public override bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
-        target.Kind == MetadataTargetKind.FilePath;
+    public override bool IsSupported(MetadataGatheringInput input) =>
+        input.FileName is not null && input.Path is { } path && Path.IsPathFullyQualified(path);
 
     public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)
@@ -393,28 +395,28 @@ public sealed class FakeLocalMetadataCapability()
 }
 
 public sealed class FakePreviewCapability()
-    : TestFileGatherer("preview", new([".fake"], [], new("preview", 1, [new(KnownPropertyKeys.CoverImage), new(KnownPropertyKeys.Thumbnail)])))
+    : TestFileGatherer("preview", new TestFileGathererOptions("preview", 1) { Extensions = [".fake"] })
 {
     public byte[] Bytes { get; } = [1, 2, 3];
 
     public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)
     {
-        properties[KnownPropertyKeys.CoverImage] = new MediaPreviewArtifact("image/jpeg", new byte[] { 4, 5, 6 });
-        properties[KnownPropertyKeys.Thumbnail] = new MediaPreviewArtifact("image/png", Bytes);
+        properties[KnownPropertyKeys.CoverImage] = new byte[] { 4, 5, 6 };
+        properties[KnownPropertyKeys.Thumbnail] = Bytes;
         return Task.FromResult(MetadataGatheringResult.Success(SourceId));
     }
 }
 
 public sealed class FakeLocalPreviewCapability()
-    : TestFileGatherer("local-preview", new([".fake"], [], new("local-preview", 1, [new(KnownPropertyKeys.Thumbnail)])))
+    : TestFileGatherer("local-preview", new TestFileGathererOptions("local-preview", 1) { Extensions = [".fake"] })
 {
     public int Calls { get; private set; }
     public (string Path, string? Extension, object? ContentType, object? Length) Context { get; private set; }
     public byte[] Bytes { get; } = [1, 2, 3];
 
-    public override bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
-        target.Kind == MetadataTargetKind.FilePath;
+    public override bool IsSupported(MetadataGatheringInput input) =>
+        input.FileName is not null && input.Path is { } path && Path.IsPathFullyQualified(path);
 
     public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)
@@ -423,13 +425,13 @@ public sealed class FakeLocalPreviewCapability()
         properties.TryGetValue(KnownPropertyKeys.MimeType, out var contentType);
         properties.TryGetValue("Length", out var length);
         Context = (target.Value, input.FileExtension, contentType, length);
-        properties[KnownPropertyKeys.Thumbnail] = new MediaPreviewArtifact("image/png", Bytes);
+        properties[KnownPropertyKeys.Thumbnail] = Bytes;
         return Task.FromResult(MetadataGatheringResult.Success(SourceId));
     }
 }
 
 public sealed class ProbeAcceptingMetadataCapability()
-    : TestFileGatherer("probe-accept", new([".probe"], [], new("probe-accept", 1, [new("format")])))
+    : TestFileGatherer("probe-accept", new TestFileGathererOptions("probe-accept", 1) { Extensions = [".probe"] })
 {
     public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)
@@ -443,7 +445,7 @@ public sealed class ProbeAcceptingMetadataCapability()
 }
 
 public sealed class ProbeRejectingMetadataCapability()
-    : TestFileGatherer("probe-reject", new([".probe"], [], new("probe-reject", 1, [new("format")])))
+    : TestFileGatherer("probe-reject", new TestFileGathererOptions("probe-reject", 1) { Extensions = [".probe"] })
 {
     public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         MetadataGatheringInput input, CancellationToken token)

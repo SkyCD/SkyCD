@@ -1,5 +1,5 @@
-using System;
 using System.Collections.Generic;
+using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.Host.Media;
 
@@ -8,6 +8,5 @@ public sealed record MediaScanItem(string Extension, string? ContentType, long L
 {
     public string? FileName { get; init; }
 
-    public IDictionary<string, object> Properties { get; init; } =
-        new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+    public IDictionary<string, object?> Properties { get; init; } = new PropertiesCollection();
 }

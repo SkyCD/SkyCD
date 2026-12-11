@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -266,7 +266,7 @@ public sealed class CatalogLocationService(
 
     internal void BindImportedLocation(CatalogDocument entry, IReadOnlySet<string>? sourceLocationIds)
     {
-        var itemLocation = entry.Properties.GetItemLocation();
+        var itemLocation = entry.Properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation;
         if (itemLocation is null && TryReadDirectLocationId(entry, out var legacyId))
         {
             itemLocation = new ItemLocation { SourceId = legacyId };
@@ -391,7 +391,7 @@ public sealed class CatalogLocationService(
 
     internal static bool TryReadDirectLocationId(CatalogDocument entry, out string locationId)
     {
-        var location = entry.Properties.GetItemLocation();
+        var location = entry.Properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation;
         var id = location is not null
             ? location.SourceId
             : Convert.ToString(entry.Properties.GetValueOrDefault(LegacyLocationPropertyKey),

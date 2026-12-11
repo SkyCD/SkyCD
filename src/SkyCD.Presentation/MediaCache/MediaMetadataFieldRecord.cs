@@ -1,12 +1,9 @@
-using System;
-using SkyCD.SDK.Capabilities.Media;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace SkyCD.Presentation.MediaCache;
 
-/// <summary>
-/// Persisted form of <see cref="MediaMetadataField"/>. The schema travels with the record so captured
-/// metadata stays describable offline, after the producing plugin is disabled or uninstalled.
-/// </summary>
+/// <summary>Stored field information from a metadata capture.</summary>
 public sealed class MediaMetadataFieldRecord
 {
     public string Key { get; set; } = string.Empty;
@@ -20,16 +17,6 @@ public sealed class MediaMetadataFieldRecord
     /// </summary>
     public CachedMetadataFieldRole Role { get; set; }
 
-    public static MediaMetadataFieldRecord From(MediaMetadataField field)
-    {
-        ArgumentNullException.ThrowIfNull(field);
-
-        return new MediaMetadataFieldRecord
-        {
-            Key = field.Key,
-            Unit = field.Unit
-        };
-    }
-
-    public MediaMetadataField ToField() => new(Key, Unit);
+    public static List<MediaMetadataFieldRecord> FromKeys(IEnumerable<string>? keys) =>
+        keys?.Select(key => new MediaMetadataFieldRecord { Key = key }).ToList() ?? [];
 }

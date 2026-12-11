@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -64,9 +64,9 @@ public class OnlineMetadataExtensionManagerTests
         var manager = new OnlineMetadataExtensionManager(
         [
             Provider("b", Succeeds("b", null, "Title", "B")),
-            Provider("a", new StubSource("a", (_, _, _) => Task.FromResult(MetadataGatheringResult.Failure("a", null, "x")),
+            Provider("a", new StubSource("a", (_, _, _) => Task.FromResult(MetadataGatheringResult.Skip("a")),
                 "imdb.com", "wikipedia.org")),
-            Provider("c", new StubSource("c", (_, _, _) => Task.FromResult(MetadataGatheringResult.Failure("c", null, "x")),
+            Provider("c", new StubSource("c", (_, _, _) => Task.FromResult(MetadataGatheringResult.Skip("c")),
                 "imdb.com"))
         ]);
 
@@ -113,6 +113,65 @@ public class OnlineMetadataExtensionManagerTests
 
         Assert.All(run.Results, result => Assert.True(result.Succeeded));
         Assert.Equal("The Matrix", run.Facts["Title"]);
+    }
+
+    [Fact]
+    public async Task ProviderOutputContainsOnlyItsOwnSurvivingWrites()
+    {
+        var request = Request();
+        request.Properties["Inherited"] = "untouched";
+        request.Properties["Confirmed"] = "same value";
+        var provider = new StubSource("provider", (properties, _, _) =>
+        {
+            Assert.Equal("untouched", properties["Inherited"]);
+            Assert.Equal("en", properties["Language"]);
+            properties["Confirmed"] = properties["Confirmed"];
+            properties["Removed"] = "temporary";
+            properties.Remove("Removed");
+            return Task.FromResult(MetadataGatheringResult.Success("provider"));
+        });
+        var manager = new OnlineMetadataExtensionManager([Provider("provider", provider)]);
+
+        var run = await manager.FetchAsync(["provider"], request, LookupTimeout, CancellationToken.None);
+
+        Assert.Collection(Assert.Single(run.Results).Facts, fact =>
+        {
+            Assert.Equal("Confirmed", fact.Key);
+            Assert.Equal("same value", fact.Value);
+        });
+    }
+
+    [Fact]
+    public async Task GatheringRulesApplyAcrossProviderSnapshots()
+    {
+        var first = new StubSource("first", (properties, _, _) =>
+        {
+            properties[KnownPropertyKeys.Comment] = "short";
+            properties[KnownPropertyKeys.Tags] = "Archive; photos";
+            properties[KnownPropertyKeys.Rating] = 0;
+            properties[KnownPropertyKeys.Rating] = 2;
+            properties["Count"] = 0L;
+            return Task.FromResult(MetadataGatheringResult.Success("first"));
+        });
+        var next = new StubSource("next", (properties, _, _) =>
+        {
+            properties[KnownPropertyKeys.Comment] = " longer\0 text ";
+            properties[KnownPropertyKeys.Comment] = " ";
+            properties[KnownPropertyKeys.Tags] = "PHOTOS, video";
+            properties[KnownPropertyKeys.Rating] = 5L;
+            properties["Count"] = 10L;
+            return Task.FromResult(MetadataGatheringResult.Success("next"));
+        });
+        var manager = new OnlineMetadataExtensionManager([Provider("first", first), Provider("next", next)]);
+
+        var run = await manager.FetchAsync(["first", "next"], Request(), LookupTimeout, CancellationToken.None);
+
+        Assert.All(run.Results, result => Assert.True(result.Succeeded));
+        Assert.NotNull(run.CollectedProperties);
+        Assert.Equal("longer text", run.CollectedProperties[KnownPropertyKeys.Comment]);
+        Assert.Equal("Archive; photos; video", run.CollectedProperties[KnownPropertyKeys.Tags]);
+        Assert.Equal("2", run.CollectedProperties[KnownPropertyKeys.Rating]);
+        Assert.Equal("0", run.CollectedProperties["Count"]);
     }
 
     [Fact]
@@ -220,13 +279,13 @@ public class OnlineMetadataExtensionManagerTests
     }
 
     [Fact]
-    public async Task TimedOutProviderCannotPublishAfterTheNextProviderStarts()
+    public async Task TimedOutProviderDiscardsEarlierWritesAndRejectsLateWrites()
     {
         var nextProvider = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var rejected = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var slow = new StubSource("slow", async (properties, _, _) =>
         {
-            properties["Partial"] = "kept";
+            properties["Partial"] = "discarded";
             await nextProvider.Task;
             var failure = Record.Exception(() => properties["Late"] = "discarded");
             rejected.SetResult(failure is OperationCanceledException or ObjectDisposedException);
@@ -236,7 +295,7 @@ public class OnlineMetadataExtensionManagerTests
         {
             nextProvider.SetResult();
             Assert.True(await rejected.Task.WaitAsync(LookupTimeout));
-            Assert.Equal("kept", properties["Partial"]);
+            Assert.False(properties.ContainsKey("Partial"));
             Assert.False(properties.ContainsKey("Late"));
             return MetadataGatheringResult.Success("next");
         });
@@ -247,7 +306,8 @@ public class OnlineMetadataExtensionManagerTests
 
         Assert.False(run.Results[0].Succeeded);
         Assert.True(run.Results[1].Succeeded);
-        Assert.Equal("kept", run.Facts["Partial"]);
+        Assert.False(run.Facts.ContainsKey("Partial"));
+        Assert.False(run.CollectedProperties!.ContainsKey("Partial"));
     }
 
     [Fact]
@@ -256,8 +316,8 @@ public class OnlineMetadataExtensionManagerTests
         var seen = new List<string>();
         var manager = new OnlineMetadataExtensionManager(
         [
-            Provider("a", new StubSource("a", (_, _, _) => { seen.Add("a"); return Task.FromResult(MetadataGatheringResult.Failure("a", null, "x")); })),
-            Provider("b", new StubSource("b", (_, _, _) => { seen.Add("b"); return Task.FromResult(MetadataGatheringResult.Failure("b", null, "x")); }))
+            Provider("a", new StubSource("a", (_, _, _) => { seen.Add("a"); return Task.FromResult(MetadataGatheringResult.Skip("a")); })),
+            Provider("b", new StubSource("b", (_, _, _) => { seen.Add("b"); return Task.FromResult(MetadataGatheringResult.Skip("b")); }))
         ]);
 
         await manager.FetchAsync(["b", "a"], Request(), LookupTimeout, CancellationToken.None);
@@ -274,7 +334,7 @@ public class OnlineMetadataExtensionManagerTests
             Provider("a", new StubSource("a", (_, _, _) =>
             {
                 fetched = true;
-                return Task.FromResult(MetadataGatheringResult.Failure("a", null, "x"));
+                return Task.FromResult(MetadataGatheringResult.Skip("a"));
             }))
         ]);
 
@@ -294,7 +354,7 @@ public class OnlineMetadataExtensionManagerTests
             Provider("a", new StubSource("a", async (_, _, token) =>
             {
                 await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, token);
-                return MetadataGatheringResult.Failure("a", null, "x");
+                return MetadataGatheringResult.Skip("a");
             }))
         ]);
 

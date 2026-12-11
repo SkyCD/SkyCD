@@ -1,6 +1,7 @@
 using SkyCD.SDK.Capabilities.Catalog;
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
+using System.Text.Json;
 using IconifyBundle;
 using SkyCD.Couchbase.Attributes;
 using SkyCD.Documents.Collections;
@@ -38,7 +39,37 @@ public sealed class CatalogDocument
     /// <summary>A status name read from ASCD that has no matching local definition.</summary>
     public string? UnresolvedAscdStatus { get; set; }
 
-    public PropertiesCollection Properties { get; init; } = new();
+    private static readonly JsonSerializerOptions LocationJsonOptions = new() { PropertyNameCaseInsensitive = true };
+    private PropertiesCollection properties = new();
+
+    public PropertiesCollection Properties
+    {
+        get => properties;
+        init
+        {
+            properties = value;
+            if (properties.TryGetValue(KnownPropertyKeys.ItemLocation, out var raw) && raw is not ItemLocation)
+                properties[KnownPropertyKeys.ItemLocation] = ReadStoredItemLocation(raw);
+        }
+    }
+
+    private static ItemLocation? ReadStoredItemLocation(object? raw)
+    {
+        try
+        {
+            return raw switch
+            {
+                JsonElement { ValueKind: JsonValueKind.Object } json => json.Deserialize<ItemLocation>(LocationJsonOptions),
+                IReadOnlyDictionary<string, object?> fields =>
+                    JsonSerializer.SerializeToElement(fields).Deserialize<ItemLocation>(LocationJsonOptions),
+                _ => null
+            };
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// Returns a copy with a different name. The document is immutable, and the resolved location and

@@ -37,7 +37,6 @@ public sealed class VolumeCapabilityTests
         enabled.Import([plugin], [descriptor]);
         var manager = new MediaTargetExtensionManager(enabled.SelectMany(p => p.Capabilities
             .OfType<IMetadataGatherer>()
-            .Where(capability => capability.Scopes.HasFlag(MetadataGatheringScope.Target))
             .Select(capability => new MediaTargetProvider(p.Id, p.Version.ToString(), capability))));
         var capture = Assert.Single(Capture(manager));
         Assert.Equal("fake-serial", capture.Properties["fakeSerial"]);
@@ -170,8 +169,6 @@ public sealed class VolumeCapabilityTests
 
 public sealed class FakeVolumeCapability : IMetadataGatherer
 {
-    private static readonly MediaMetadataSchema Schema = new("fake", 1,
-        [new MediaMetadataField("fakeSerial")]);
 
     public bool Fail { get; init; }
     public int Priority { get; init; }
@@ -181,7 +178,7 @@ public sealed class FakeVolumeCapability : IMetadataGatherer
     public Action? OnDescriptorRead { get; init; }
     public bool WasCaptured { get; private set; }
 
-    public MediaTargetDescriptor TargetDescriptor
+    public int GatheringPriority
     {
         get
         {
@@ -191,15 +188,14 @@ public sealed class FakeVolumeCapability : IMetadataGatherer
                 throw DescriptorException;
             }
 
-            return new MediaTargetDescriptor(Priority);
+            return Priority;
         }
     }
 
     public string SourceId => "test-volume";
     public string DisplayName => "Test volume";
-    public MetadataGatheringScope Scopes => MetadataGatheringScope.Target;
 
-    public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
+    public bool IsSupported(MetadataGatheringInput input) =>
         input.MediaRoot?.Kind == MediaTargetKind.Volume;
 
     public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
@@ -212,6 +208,6 @@ public sealed class FakeVolumeCapability : IMetadataGatherer
         }
 
         properties["fakeSerial"] = Text;
-        return Task.FromResult(MetadataGatheringResult.Success(SourceId) with { TargetCapture = new MediaTargetCapture(Schema) });
+        return Task.FromResult(MetadataGatheringResult.Success(SourceId));
     }
 }

@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -256,7 +256,6 @@ public sealed class AiScanExclusionTests : IDisposable
 
         public string ImplementationName => "Counting";
 
-        public MediaMetadataSchema Schema => new("test.ai-scan.schema", 1, []);
 
         public Task<GeneratedDescription> GenerateAsync(DescriptionContext context, CancellationToken cancellationToken)
         {

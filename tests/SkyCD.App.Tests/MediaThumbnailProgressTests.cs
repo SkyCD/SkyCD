@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Capabilities.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -28,7 +28,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     private const string EntryId = "file-thumb-1";
     private const string MediaRootId = "media-thumb-root";
 
-    private static readonly byte[] ThumbnailBytes = [0x89, 0x50, 0x4E, 0x47];
+    private static readonly byte[] ThumbnailBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     private readonly TestWorkspace workspace = new();
 
@@ -92,6 +92,23 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         var record = Assert.Single(store.GetRecordsForEntry(EntryId));
         Assert.True(store.TryReadArtifact(record.Id, KnownPropertyKeys.Thumbnail, out var stored));
         Assert.Equal(ThumbnailBytes, stored);
+    }
+
+    [Fact]
+    public void TextFallbackFromTheThumbnailPropertyIsStoredAsPlainText()
+    {
+        var properties = new Dictionary<string, object> { [KnownPropertyKeys.Thumbnail] = "Plain text preview" };
+        var result = new MediaProviderResult("text", "1.0", "preview", null, properties,
+            Failed: false, TimedOut: false);
+        var record = new MediaCacheRecord();
+
+        var payloads = MediaExtractionScheduler.ReadArtifacts(result, record, 100);
+
+        var artifact = Assert.Single(record.Artifacts);
+        Assert.Equal(KnownPropertyKeys.Thumbnail, artifact.Key);
+        Assert.Equal("text/plain", artifact.ContentType);
+        Assert.Equal("Plain text preview"u8.ToArray(), payloads![KnownPropertyKeys.Thumbnail]);
+        Assert.Empty(MediaMetadataValueRecord.FromProperties(properties));
     }
 
     [Fact]
@@ -213,21 +230,19 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         public string Extension { get; init; } = ".mp4";
         public bool HasCover { get; init; }
 
-        public override MediaDescriptor FileDescriptor => new(
-            [Extension],
-            [],
-            new MediaMetadataSchema(SchemaId, 1, HasCover
-                ? [new(KnownPropertyKeys.Thumbnail), new(KnownPropertyKeys.CoverImage)]
-                : [new(KnownPropertyKeys.Thumbnail)]));
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions(SchemaId, 1)
+        {
+            Extensions = [Extension]
+        };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
             Task.FromResult(HasCover
                 ? Publish(properties,
-                    (KnownPropertyKeys.Thumbnail, new MediaPreviewArtifact("image/png", ThumbnailBytes)),
-                    (KnownPropertyKeys.CoverImage, new MediaPreviewArtifact("image/jpeg", new byte[] { 255, 216, 255 })))
+                    (KnownPropertyKeys.Thumbnail, ThumbnailBytes),
+                    (KnownPropertyKeys.CoverImage, new byte[] { 255, 216, 255 }))
                 : Publish(properties,
-                    (KnownPropertyKeys.Thumbnail, new MediaPreviewArtifact("image/png", ThumbnailBytes))));
+                    (KnownPropertyKeys.Thumbnail, ThumbnailBytes)));
     }
 
     private sealed class ManualDownloadHandler : HttpMessageHandler
@@ -242,10 +257,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
 
     private sealed class MetadataOnlyCapability : FixtureFileGatherer
     {
-        public override MediaDescriptor FileDescriptor => new(
-            [".mp4"],
-            [],
-            new MediaMetadataSchema("fake.audio", 1, [new("Title")]));
+        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.audio", 1) { Extensions = [".mp4"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
