@@ -76,11 +76,9 @@ public sealed class PluginServiceRegistrator
                 resolveTranslations: namespaceName => resolver
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
                 loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
-                resolveCatalogService: resolver.Resolve<PluginCatalogServiceResolver>(IfUnresolved.ReturnDefault),
-                resolveFileFormatService: resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault) is { } fileFormats
-                    ? () => fileFormats
-                    : null,
-                resolveUserConfigurationService: resolver.Resolve<UserConfigurationServiceResolver>(IfUnresolved.ReturnDefault)),
+                resolveUserConfigurationService: resolver.Resolve<UserConfigurationServiceResolver>(IfUnresolved.ReturnDefault),
+                resolveCatalogServiceProvider: () => resolver.Resolve<PluginCatalogServiceResolver>(IfUnresolved.ReturnDefault),
+                resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

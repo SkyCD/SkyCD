@@ -50,10 +50,12 @@ public sealed class DiscoveredPluginFactory
                 TranslationNamespace.FromAssemblyName(plugin.AssemblyName, plugin.Id))),
         new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
         new(typeof(ICatalogService), (factory, plugin) =>
-            BindPluginService(factory.resolveCatalogService, plugin.Id)),
+            BindPluginService(factory.GetCatalogServiceResolver(), plugin.Id)),
         new(typeof(IUserConfigurationService), (factory, plugin) =>
             BindPluginService(factory.resolveUserConfigurationService.Invoke, plugin.Id)),
-        new(typeof(IFileFormatService), (factory, _) => factory.resolveFileFormatService)
+        new(typeof(IFileFormatService), (factory, _) => factory.resolveFileFormatServiceProvider?.Invoke() is { } formats
+            ? () => formats
+            : factory.resolveFileFormatService)
     ];
 
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
@@ -119,6 +121,8 @@ public sealed class DiscoveredPluginFactory
 
     private readonly ILoggerFactory loggerFactory;
     private readonly Func<IFileFormatService>? resolveFileFormatService;
+    private readonly Func<PluginCatalogServiceResolver?>? resolveCatalogServiceProvider;
+    private readonly Func<IFileFormatService?>? resolveFileFormatServiceProvider;
     private readonly UserConfigurationServiceResolver resolveUserConfigurationService;
 
     private PluginLogger CreatePluginLogger(string pluginId) =>
@@ -136,7 +140,9 @@ public sealed class DiscoveredPluginFactory
         ILoggerFactory? loggerFactory = null,
         PluginCatalogServiceResolver? resolveCatalogService = null,
         Func<IFileFormatService>? resolveFileFormatService = null,
-        UserConfigurationServiceResolver? resolveUserConfigurationService = null)
+        UserConfigurationServiceResolver? resolveUserConfigurationService = null,
+        Func<PluginCatalogServiceResolver?>? resolveCatalogServiceProvider = null,
+        Func<IFileFormatService?>? resolveFileFormatServiceProvider = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
@@ -146,6 +152,8 @@ public sealed class DiscoveredPluginFactory
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
         this.resolveFileFormatService = resolveFileFormatService;
+        this.resolveCatalogServiceProvider = resolveCatalogServiceProvider;
+        this.resolveFileFormatServiceProvider = resolveFileFormatServiceProvider;
         this.resolveUserConfigurationService = resolveUserConfigurationService ?? (_ => HeadlessUserConfigurationService);
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
@@ -156,6 +164,9 @@ public sealed class DiscoveredPluginFactory
 
     private ITranslationProvider ResolveTranslations(string namespaceName) =>
         resolveTranslations?.Invoke(namespaceName) ?? HeadlessTranslations.Instance;
+
+    private Func<string, ICatalogService>? GetCatalogServiceResolver() =>
+        resolveCatalogServiceProvider?.Invoke() is { } resolver ? resolver.Invoke : resolveCatalogService;
 
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)
     {
