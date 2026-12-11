@@ -84,7 +84,7 @@ internal static class CatalogImport
     {
         if (formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase))
         {
-            return ExtractCatalogEntriesCore(payload, reportPropertyFallback, nativeJson: true);
+            return EnsureNativeRoot(ExtractCatalogEntriesCore(payload, reportPropertyFallback, nativeJson: true));
         }
 
         if (payload is CatalogFileImport pathImport && LegacyPathCaseCollisions.SupportsFormat(formatId))
@@ -125,7 +125,21 @@ internal static class CatalogImport
             }
         }
 
-        return entries;
+        return isAscd ? EnsureNativeRoot(entries) : entries;
+    }
+
+    private static IReadOnlyList<CatalogDocument> EnsureNativeRoot(IReadOnlyList<CatalogDocument> entries)
+    {
+        var root = entries.FirstOrDefault(entry => entry.Id == "library" && entry.ParentId is null &&
+            entry.Type == CatalogDocumentType.Folder);
+        if (root is null)
+        {
+            return WrapImportedRoots(entries);
+        }
+
+        return entries.Select(entry => entry != root && entry.ParentId is null
+            ? CopyImportedDocument(entry, entry.Id, root.Id, entry.ChildrenCount)
+            : entry).ToArray();
     }
 
     private static IReadOnlyList<CatalogDocument> WrapImportedRoots(IReadOnlyList<CatalogDocument> entries)

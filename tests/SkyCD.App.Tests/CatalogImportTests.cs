@@ -50,6 +50,23 @@ public sealed class CatalogImportTests
         Assert.Equal(root.Id, disk.ParentId);
         Assert.Equal(disk.Id, file.ParentId);
     }
+    [Theory]
+    [InlineData("legacy-ascd")]
+    [InlineData("skycd-json")]
+    public void OlderNativeImportWrapsRealTopLevelFolder(string formatId)
+    {
+        using var json = JsonDocument.Parse("""
+            [{"id":"0","name":"My Documents","kind":"folder"},
+             {"id":"file","parentId":"0","name":"File.txt","kind":"file","sizeBytes":12}]
+            """);
+        var entries = CatalogImport.ExtractCatalogEntriesForFormat(json.RootElement, formatId, () => { });
+        var root = Assert.Single(entries, entry => entry.ParentId is null);
+        var folder = Assert.Single(entries, entry => entry.Id == "0");
+        var file = Assert.Single(entries, entry => entry.Id == "file");
+        Assert.Equal("library", root.Id);
+        Assert.Equal(root.Id, folder.ParentId);
+        Assert.Equal(folder.Id, file.ParentId);
+    }
     [Fact]
     public void ExternalImportWrapsTopLevelEntriesInSyntheticRoot()
     {

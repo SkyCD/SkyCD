@@ -85,10 +85,12 @@ public sealed class NativeAscdCatalogStreamTests
             }, selectedFormatId: "legacy-ascd", tagDefinitions: [tag], locationDefinitions: [location]));
 
         var loaded = await LoadAsync(formats, file, repositories);
-        Assert.Equal(2, loaded.Count);
+        Assert.Equal(3, loaded.Count);
+        Assert.Contains(loaded, entry => entry.Id == "library" && entry.ParentId is null);
         var source = catalog.Get("source");
         Assert.NotNull(source);
         Assert.Equal(CatalogDocumentType.Folder, source.Type);
+        Assert.Equal("library", source.ParentId);
         Assert.Equal(CatalogContentsState.Incomplete, source.ContentsState);
         Assert.Equal(1L, source.ChildrenCount);
         Assert.Equal("test.capture", source.Properties["skycd.live_source_type"]);
