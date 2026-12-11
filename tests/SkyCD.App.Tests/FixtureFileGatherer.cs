@@ -16,10 +16,6 @@ internal abstract class FixtureFileGatherer : IMetadataGatherer
     public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
     public int GatheringPriority => FileOutput.Priority;
     public bool IsOptIn => FileOutput.IsOptIn;
-    public string OutputSchemaId => FileOutput.SchemaId;
-    public int OutputSchemaVersion => FileOutput.SchemaVersion;
-    public IReadOnlyList<string> OutputPropertyKeys => FileOutput.PropertyKeys;
-    public IReadOnlyDictionary<string, string>? OutputUnits => FileOutput.Units;
 
     public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
         input.FileName is not null;

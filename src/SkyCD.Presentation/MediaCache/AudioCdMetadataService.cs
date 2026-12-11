@@ -150,14 +150,14 @@ public sealed class AudioCdMetadataService
 
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(root.RootDocument, catalog);
         store.Stage(batchId, BuildPayload(root.RootDocument.Id, fingerprint, captured, captured.Capture.SchemaId,
-            captured.Capture.SchemaVersion, captured.Capture.PropertyKeys, captured.Capture.Units, captured.Properties));
+            captured.Capture.SchemaVersion, captured.Properties));
         return 1;
     }
 
     private int StageTracks(AudioCdDiscRoot root, MediaTargetProviderCapture captured,
         IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogDocument> catalog, string batchId)
     {
-        if (captured.Capture.Parts is not { Count: > 0 } parts || captured.Capture.PartSchemaId is not { } partSchemaId)
+        if (captured.Capture.Parts is not { Count: > 0 } parts)
         {
             return 0;
         }
@@ -192,8 +192,8 @@ public sealed class AudioCdMetadataService
             }
 
             var fingerprint = MediaSourceFingerprint.ForCatalogEntry(document, catalog);
-            store.Stage(batchId, BuildPayload(document.Id, fingerprint, captured, partSchemaId,
-                captured.Capture.PartSchemaVersion, captured.Capture.PartPropertyKeys, captured.Capture.PartUnits, part.Properties));
+            store.Stage(batchId, BuildPayload(document.Id, fingerprint, captured, captured.Capture.SchemaId + ":part",
+                captured.Capture.SchemaVersion, part.Properties));
             staged++;
         }
 
@@ -201,8 +201,7 @@ public sealed class AudioCdMetadataService
     }
 
     private MediaCachePayload BuildPayload(string entryId, string fingerprint, MediaTargetProviderCapture captured,
-        string schemaId, int schemaVersion, IReadOnlyList<string> propertyKeys, IReadOnlyDictionary<string, string>? units,
-        IReadOnlyDictionary<string, object> properties)
+        string schemaId, int schemaVersion, IReadOnlyDictionary<string, object> properties)
     {
         var now = timeProvider.GetUtcNow();
         var record = new MediaCacheRecord
@@ -222,7 +221,7 @@ public sealed class AudioCdMetadataService
             LastUsedAtUtc = now,
             SourceLength = 0,
             Metadata = MediaMetadataValueRecord.FromProperties(properties),
-            SchemaFields = MediaMetadataFieldRecord.FromKeys(propertyKeys, units)
+            SchemaFields = MediaMetadataFieldRecord.FromKeys(properties.Keys)
         };
 
         Dictionary<string, byte[]>? artifacts = null;

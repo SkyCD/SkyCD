@@ -77,15 +77,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                 if (result is null) return;
 
                 var gatherer = provider.Capability;
-                var capture = new MediaRootOutput(gatherer.OutputSchemaId, gatherer.OutputSchemaVersion,
-                    gatherer.OutputPropertyKeys, gatherer.OutputUnits)
-                {
-                    PartSchemaId = gatherer.PartSchemaId,
-                    PartSchemaVersion = gatherer.PartSchemaVersion,
-                    PartPropertyKeys = gatherer.PartPropertyKeys,
-                    PartUnits = gatherer.PartUnits,
-                    Parts = result.TargetParts
-                };
+                var capture = new MediaRootOutput(gatherer.SourceId) { Parts = result.TargetParts };
                 captures.Add(new MediaTargetProviderCapture(provider.PluginId, provider.PluginVersion,
                     provider.ImplementationType.FullName ?? provider.PluginId, capture)
                 {

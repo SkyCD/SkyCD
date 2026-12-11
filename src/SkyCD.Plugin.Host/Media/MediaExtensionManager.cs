@@ -49,10 +49,6 @@ public sealed class MediaExtensionManager
 
     public bool HasMetadataProviders => providers.Any(IsMetadataProvider);
 
-    public bool HasStandardPreviewProviders => providers.Any(provider =>
-        ReadFileOutput(provider.Capability) is { IsOptIn: false } descriptor &&
-        descriptor.PropertyKeys.Any(key => key is KnownPropertyKeys.CoverImage or KnownPropertyKeys.Thumbnail));
-
     /// <summary>Allows a provider to read a complete file while preserving the other execution limits.</summary>
     public MediaExecutionLimits GetWholeFileReadLimits(long length) =>
         limits with { SourceBytes = Math.Max(limits.SourceBytes, length) };
@@ -82,9 +78,9 @@ public sealed class MediaExtensionManager
         ApplySettings();
 
         var resolved = ResolveProviders(item, selection, cancellationToken).ToArray();
-        var detectors = resolved.Where(candidate => IsContentTypeProvider(candidate.Provider, candidate.Descriptor))
+        var detectors = resolved.Where(candidate => IsContentTypeProvider(candidate.Provider))
             .ToArray();
-        var collectors = resolved.Where(candidate => !IsContentTypeProvider(candidate.Provider, candidate.Descriptor))
+        var collectors = resolved.Where(candidate => !IsContentTypeProvider(candidate.Provider))
             .ToList();
         var results = new List<(int Priority, MediaProviderResult Result)>();
         var pipeline = new MetadataPipeline(MetadataQueue, item.Properties);
@@ -104,7 +100,7 @@ public sealed class MediaExtensionManager
                 var selected = resolved.Select(candidate => ProviderKey(candidate.Provider))
                     .ToHashSet(StringComparer.Ordinal);
                 var extra = ResolveProviders(refinedItem, selection, cancellationToken)
-                    .Where(candidate => !IsContentTypeProvider(candidate.Provider, candidate.Descriptor) &&
+                    .Where(candidate => !IsContentTypeProvider(candidate.Provider) &&
                                         selected.Add(ProviderKey(candidate.Provider)));
                 collectors = collectors.Concat(extra)
                     .OrderByDescending(candidate => IsMetadataProvider(candidate.Provider)
@@ -132,7 +128,7 @@ public sealed class MediaExtensionManager
 
                 if (detections is not null)
                 {
-                    detections.Add(MediaMimeType.ReadDetected(result.Result.Descriptor, result.Result.Properties));
+                    detections.Add(MediaMimeType.ReadDetected(result.Result.Properties));
                     if (!result.Result.Failed && result.Result.Properties is not { Count: > 0 }) return;
                 }
 
@@ -192,9 +188,9 @@ public sealed class MediaExtensionManager
             Observe(operation);
             var timedOut = timeout.IsCancellationRequested;
             if (timedOut) snapshot.Discard();
-            var partial = timedOut ? null : ValidateProperties(descriptor, snapshot.ReadWrites(),
+            var partial = timedOut ? null : ValidateProperties(snapshot.ReadWrites(),
                 effective, allowPartial: true);
-            if (partial is not null) snapshot.RestoreUncaptured(descriptor.PropertyKeys, partial);
+            if (partial is not null) snapshot.RestoreUncaptured(partial);
             if (bestEffort)
             {
                 // Detection failures only affect routing when the detector already supplied usable metadata.
@@ -357,8 +353,7 @@ public sealed class MediaExtensionManager
         if (capability is not IMetadataGatherer gatherer || !gatherer.Scopes.HasFlag(MetadataGatheringScope.File))
             return null;
 
-        return new FileMetadataOutput(gatherer.OutputSchemaId, gatherer.OutputSchemaVersion,
-            gatherer.OutputPropertyKeys, gatherer.OutputUnits)
+        return new FileMetadataOutput(gatherer.SourceId)
         {
             Extensions = gatherer.SupportedExtensions,
             ContentTypes = gatherer.SupportedContentTypes,
@@ -371,8 +366,8 @@ public sealed class MediaExtensionManager
         provider.Capability is IMetadataGatherer gatherer && gatherer.Scopes.HasFlag(MetadataGatheringScope.File);
 
     /// <summary>A metadata provider that can replace a generic source type before other collectors run.</summary>
-    private static bool IsContentTypeProvider(MediaProvider provider, FileMetadataOutput descriptor) =>
-        IsMetadataProvider(provider) && MediaMimeType.DeclaresDetectionField(descriptor);
+    private static bool IsContentTypeProvider(MediaProvider provider) =>
+        provider.Capability is IMetadataGatherer gatherer && gatherer.Scopes.HasFlag(MetadataGatheringScope.MimeDetection);
 
     private static string ProviderKey(MediaProvider provider) =>
         provider.PluginId + '\n' + provider.Capability.GetType().FullName;
@@ -387,7 +382,6 @@ public sealed class MediaExtensionManager
             return await Task.Run<(int Priority, MediaProviderResult Result)?>(async () =>
             {
                 token.ThrowIfCancellationRequested();
-                ValidateSchema(descriptor);
                 var localPath = sourcePath is not null && Path.IsPathFullyQualified(sourcePath) ? sourcePath : null;
                 var fileName = item.FileName ?? (localPath is null ? "source" + item.Extension : Path.GetFileName(localPath));
                 var target = localPath is null ? MetadataTarget.Text(fileName) : MetadataTarget.FilePath(localPath);
@@ -403,15 +397,11 @@ public sealed class MediaExtensionManager
 
                 if (result is null) return null;
 
-                var properties = ValidateProperties(descriptor, snapshot.ReadWrites(), limits);
+                var properties = ValidateProperties(snapshot.ReadWrites(), limits);
+                snapshot.RestoreUncaptured(properties);
                 return (EffectivePriority(provider, descriptor),
                     new MediaProviderResult(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!,
-                        descriptor with
-                        {
-                            PropertyKeys = descriptor.PropertyKeys.ToArray(),
-                            Units = descriptor.Units?.ToDictionary(unit => unit.Key, unit => unit.Value,
-                                StringComparer.Ordinal)
-                        }, properties, false, false));
+                        descriptor, properties, false, false));
             });
         }
         finally
@@ -436,7 +426,7 @@ public sealed class MediaExtensionManager
 
         // A known, specific type is never second-guessed by signature detection; that also keeps the
         // detector's identity out of the cache for files that cannot be refined.
-        if (IsContentTypeProvider(provider, descriptor) && !MediaMimeType.IsGeneric(item.ContentType))
+        if (IsContentTypeProvider(provider) && !MediaMimeType.IsGeneric(item.ContentType))
         {
             return false;
         }
@@ -449,25 +439,13 @@ public sealed class MediaExtensionManager
         };
     }
 
-    private static void ValidateSchema(FileMetadataOutput descriptor)
-    {
-        if (string.IsNullOrWhiteSpace(descriptor.SchemaId) || descriptor.SchemaVersion < 1 ||
-            descriptor.PropertyKeys.Any(string.IsNullOrWhiteSpace) ||
-            descriptor.PropertyKeys.Distinct(StringComparer.Ordinal).Count() != descriptor.PropertyKeys.Count ||
-            descriptor.Units is not null && descriptor.Units.Any(unit =>
-                !descriptor.PropertyKeys.Contains(unit.Key, StringComparer.Ordinal) || string.IsNullOrWhiteSpace(unit.Value)))
-            throw new MediaLimitExceededException("metadata schema");
-    }
-
-    private static IReadOnlyDictionary<string, object> ValidateProperties(FileMetadataOutput descriptor,
+    private static IReadOnlyDictionary<string, object> ValidateProperties(
         IReadOnlyDictionary<string, object> writes, MediaExecutionLimits limits, bool allowPartial = false)
     {
         var properties = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         long bytes = 0;
-        foreach (var key in descriptor.PropertyKeys)
+        foreach (var (key, value) in writes)
         {
-            if (!writes.TryGetValue(key, out var value)) continue;
-
             var valueBytes = value switch
             {
                 string text => (long)Encoding.UTF8.GetByteCount(text),
@@ -476,10 +454,10 @@ public sealed class MediaExtensionManager
                 MediaPreviewArtifact image when !string.IsNullOrWhiteSpace(image.ContentType) => image.Data.Length,
                 _ => -1
             };
-            if (valueBytes < 0)
+            if (string.IsNullOrWhiteSpace(key) || valueBytes < 0)
             {
                 if (allowPartial) continue;
-                throw new MediaLimitExceededException("metadata schema");
+                throw new UnsupportedGatheredPropertyException(key);
             }
 
             var fieldBytes = Encoding.UTF8.GetByteCount(key) + valueBytes;
@@ -490,9 +468,9 @@ public sealed class MediaExtensionManager
             }
 
             bytes += fieldBytes;
-            if (value is MediaPreviewArtifact imageValue)
-                value = new MediaPreviewArtifact(imageValue.ContentType, imageValue.Data.ToArray());
-            properties.Add(key, value);
+            properties.Add(key, value is MediaPreviewArtifact imageValue
+                ? new MediaPreviewArtifact(imageValue.ContentType, imageValue.Data.ToArray())
+                : value);
         }
         return properties;
     }

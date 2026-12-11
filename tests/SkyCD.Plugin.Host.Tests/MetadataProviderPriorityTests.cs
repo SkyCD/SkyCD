@@ -56,7 +56,7 @@ public sealed class MetadataProviderPriorityTests
     }
 
     private static FileMetadataOutput Descriptor(int priority) =>
-        new FileMetadataOutput("test.priority", 1, ["ImdbId"]) { Extensions = [".test"], Priority = priority };
+        new FileMetadataOutput("test.priority", 1) { Extensions = [".test"], Priority = priority };
 
     private sealed class StreamMetadata(Action onExtract, Action<IDictionary<string, object>>? inspect = null)
         : IMetadataGatherer
@@ -69,10 +69,6 @@ public sealed class MetadataProviderPriorityTests
         public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
         public int GatheringPriority => FileOutput.Priority;
         public bool IsOptIn => FileOutput.IsOptIn;
-        public string OutputSchemaId => FileOutput.SchemaId;
-        public int OutputSchemaVersion => FileOutput.SchemaVersion;
-        public IReadOnlyList<string> OutputPropertyKeys => FileOutput.PropertyKeys;
-        public IReadOnlyDictionary<string, string>? OutputUnits => FileOutput.Units;
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
@@ -94,10 +90,6 @@ public sealed class MetadataProviderPriorityTests
         public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
         public int GatheringPriority => FileOutput.Priority;
         public bool IsOptIn => FileOutput.IsOptIn;
-        public string OutputSchemaId => FileOutput.SchemaId;
-        public int OutputSchemaVersion => FileOutput.SchemaVersion;
-        public IReadOnlyList<string> OutputPropertyKeys => FileOutput.PropertyKeys;
-        public IReadOnlyDictionary<string, string>? OutputUnits => FileOutput.Units;
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)

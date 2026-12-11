@@ -74,11 +74,22 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
 
             var comments = snapshot.Fields.Single(field => field.Key == "Comments");
             Assert.Equal("captured comment", comments.Value);
-            var bitrate = snapshot.Fields.Single(field => field.Key == "Bitrate");
-            Assert.Equal(320L, bitrate.Value);
-            Assert.Equal("kbps", bitrate.Unit);
+            var bitrate = snapshot.Fields.Single(field => field.Key == KnownPropertyKeys.Bitrate);
+            Assert.Equal(320_000L, bitrate.Value);
+            Assert.Null(bitrate.Unit);
             Assert.DoesNotContain(snapshot.Fields, field => field.IsFromStaleRecord);
         }
+    }
+
+    [Fact]
+    public void NumericMetadataUsesTheAppsUnitsForKnownKeys()
+    {
+        var culture = LocalizationService.Current.CurrentCulture;
+        Assert.Equal(192.5.ToString("0.###", culture) + " kbps",
+            MediaMetadataValueFormatter.FormatProperty(KnownPropertyKeys.Bitrate, 192_500L, CachedMetadataType.Integer));
+        Assert.Equal(48_000L.ToString("N0", culture) + " Hz",
+            MediaMetadataValueFormatter.FormatProperty(KnownPropertyKeys.SampleRate, 48_000L, CachedMetadataType.Integer));
+        Assert.Equal("42", MediaMetadataValueFormatter.FormatProperty("plugin_count", 42L, CachedMetadataType.Integer));
     }
 
     [Fact]
@@ -784,10 +795,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
 
     private sealed class FakeAudioMetadataCapability : FixtureFileGatherer
     {
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput(
-                "fake.audio",
-                1,
-                ["Comments", "Bitrate"], new Dictionary<string, string> { ["Bitrate"] = "kbps" })
+        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.audio", 1)
         {
             Extensions = [".mp3"],
             ContentTypes = ["audio/mpeg"]
@@ -795,12 +803,12 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
-            Task.FromResult(Publish(properties, ("Comments", "captured comment"), ("Bitrate", 320L)));
+            Task.FromResult(Publish(properties, ("Comments", "captured comment"), (KnownPropertyKeys.Bitrate, 320_000L)));
     }
 
     private sealed class FakePreviewCapability : FixtureFileGatherer
     {
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.preview", 1, [KnownPropertyKeys.Thumbnail]) { Extensions = [".mp3"] };
+        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.preview", 1) { Extensions = [".mp3"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>

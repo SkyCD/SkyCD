@@ -390,14 +390,13 @@ public sealed class MediaExtractionScheduler
                 record.State = MediaCacheRecordState.Failed;
                 record.TimedOut = result.TimedOut;
                 record.FailureReason = result.TimedOut ? ReasonTimeout : ReasonFailed;
-                record.SchemaFields = MediaMetadataFieldRecord.FromKeys(provider?.Descriptor?.PropertyKeys, provider?.Descriptor?.Units);
                 payloads.Add(new MediaCachePayload(record));
                 continue;
             }
 
             record.State = MediaCacheRecordState.Captured;
             record.Metadata = MediaMetadataValueRecord.FromProperties(result.Properties);
-            record.SchemaFields = MediaMetadataFieldRecord.FromKeys(result.Descriptor?.PropertyKeys, result.Descriptor?.Units);
+            record.SchemaFields = MediaMetadataFieldRecord.FromKeys(result.Properties?.Keys);
 
             var artifacts = ReadArtifacts(result, record, artifactLimit);
             if (artifacts is null)

@@ -213,9 +213,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         public string Extension { get; init; } = ".mp4";
         public bool HasCover { get; init; }
 
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput(SchemaId, 1, HasCover
-                ? [KnownPropertyKeys.Thumbnail, KnownPropertyKeys.CoverImage]
-                : [KnownPropertyKeys.Thumbnail])
+        public override FileMetadataOutput FileOutput => new FileMetadataOutput(SchemaId, 1)
         {
             Extensions = [Extension]
         };
@@ -242,7 +240,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
 
     private sealed class MetadataOnlyCapability : FixtureFileGatherer
     {
-        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.audio", 1, ["Title"]) { Extensions = [".mp4"] };
+        public override FileMetadataOutput FileOutput => new FileMetadataOutput("fake.audio", 1) { Extensions = [".mp4"] };
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>

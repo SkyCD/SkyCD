@@ -47,7 +47,7 @@ public sealed class MediaMetadataService
     /// <summary>
     /// True when a scan can collect metadata, previews, or contributed entries.
     /// </summary>
-    public bool CanCollect => manager.HasMetadataProviders || manager.HasStandardPreviewProviders ||
+    public bool CanCollect => manager.HasMetadataProviders ||
                               workItems is { HasWorkItemProviders: true };
 
     public async Task<MediaMetadataOutcome> CollectAsync(
@@ -268,7 +268,7 @@ public sealed class MediaMetadataService
                         LastUsedAtUtc = now,
                         SourceLength = item.SizeBytes,
                         Metadata = MediaMetadataValueRecord.FromProperties(result.Properties),
-                        SchemaFields = MediaMetadataFieldRecord.FromKeys(descriptor?.PropertyKeys, descriptor?.Units)
+                        SchemaFields = MediaMetadataFieldRecord.FromKeys(result.Properties.Keys)
                     };
                     var artifacts = MediaExtractionScheduler.ReadArtifacts(result, record, store.Policy.MaxArtifactBytesPerRecord);
                     if (artifacts is null)

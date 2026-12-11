@@ -295,7 +295,7 @@ public sealed class FolderCatalogScannerTests : IDisposable
 
             return Task.FromResult<IReadOnlyList<MediaTargetProviderCapture>>(
             [
-                new("fake", "1", "fake", new MediaRootOutput("fake", 1, []))
+                new("fake", "1", "fake", new MediaRootOutput("fake", 1))
                 {
                     Properties = new Dictionary<string, object> { ["FolderFact"] = "captured" }
                 }

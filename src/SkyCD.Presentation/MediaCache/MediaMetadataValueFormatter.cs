@@ -4,16 +4,13 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using Microsoft.Extensions.Localization;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Properties;
+using SkyCD.Formatting;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MediaCache;
 
-/// <summary>
-/// Renders a stored typed value and its schema field name for display. Formatting is driven only by the
-/// declared <see cref="CachedMetadataType"/> and unit, so the browser shows whatever a plugin captured
-/// without knowing anything about the media format that produced it.
-/// </summary>
+/// <summary>Formats stored metadata for display.</summary>
 public static class MediaMetadataValueFormatter
 {
     /// <summary>
@@ -144,6 +141,37 @@ public static class MediaMetadataValueFormatter
         }
 
         return hasLetter && word.Length > 1;
+    }
+
+    /// <summary>Formats a property using the app's display unit for its key.</summary>
+    public static string FormatProperty(string key, object? value, CachedMetadataType? type,
+        string? storedUnit = null, IStringLocalizer? localizer = null)
+    {
+        if (type is not (CachedMetadataType.Integer or CachedMetadataType.Number) || storedUnit is not null)
+            return Format(value, type, storedUnit, localizer);
+
+        if (key == KnownPropertyKeys.Bitrate && value is long or int or double or float)
+        {
+            var kilobitsPerSecond = Convert.ToDouble(value, CultureInfo.InvariantCulture) / 1000;
+            return Format(kilobitsPerSecond, CachedMetadataType.Number, "kbps", localizer);
+        }
+
+        if (key is KnownPropertyKeys.Size or KnownPropertyKeys.TotalSize or KnownPropertyKeys.TotalFreeSpace or
+            KnownPropertyKeys.AvailableFreeSpace && value is long bytes)
+            return SizeFormatting.FormatBytes(bytes, formatProvider: LocalizationService.Current.CurrentCulture);
+
+        var unit = key switch
+        {
+            KnownPropertyKeys.SampleRate => "Hz",
+            KnownPropertyKeys.Duration => "s",
+            KnownPropertyKeys.Width or KnownPropertyKeys.Height => "px",
+            KnownPropertyKeys.RotationDegrees => "deg",
+            KnownPropertyKeys.FocalLength => "mm",
+            KnownPropertyKeys.FrameRate => "fps",
+            KnownPropertyKeys.BitDepth => "bit",
+            _ => null
+        };
+        return Format(value, type, unit, localizer);
     }
 
     /// <summary>Formats one value with its unit, using the supplied localizer for boolean and empty states.</summary>

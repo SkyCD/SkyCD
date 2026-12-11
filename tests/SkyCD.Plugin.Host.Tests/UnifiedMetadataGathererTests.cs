@@ -15,8 +15,7 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public sealed class UnifiedMetadataGathererTests
 {
-    private static readonly FileMetadataOutput Schema = new("test.unified-metadata", 1,
-        ["Title"]);
+    private static readonly FileMetadataOutput Schema = new("test.unified-metadata", 1);
 
     [Fact]
     public async Task TheSameGathererReceivesFileLookupAndRootRequests()
@@ -41,10 +40,7 @@ public sealed class UnifiedMetadataGathererTests
         var rootResult = Assert.Single(root);
         Assert.Equal("root: Root", rootResult.Properties["Title"]);
         Assert.DoesNotContain("VolumeLabel", rootResult.Properties.Keys);
-        Assert.Equal(gatherer.OutputSchemaId, rootResult.Capture.SchemaId);
-        Assert.Equal(gatherer.PartSchemaId, rootResult.Capture.PartSchemaId);
-        Assert.Equal(gatherer.PartSchemaVersion, rootResult.Capture.PartSchemaVersion);
-        Assert.Equal("s", rootResult.Capture.PartUnits!["Duration"]);
+        Assert.Equal(gatherer.SourceId, rootResult.Capture.SchemaId);
         var part = Assert.Single(rootResult.Capture.Parts!);
         Assert.Equal(1, part.Number);
         Assert.Equal(42L, part.Properties["Duration"]);
@@ -159,10 +155,6 @@ public sealed class UnifiedMetadataGathererTests
         public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
         public int GatheringPriority => FileOutput.Priority;
         public bool IsOptIn => FileOutput.IsOptIn;
-        public string OutputSchemaId => FileOutput.SchemaId;
-        public int OutputSchemaVersion => FileOutput.SchemaVersion;
-        public IReadOnlyList<string> OutputPropertyKeys => FileOutput.PropertyKeys;
-        public IReadOnlyDictionary<string, string>? OutputUnits => FileOutput.Units;
         public bool Disposed { get; private set; }
 
         public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
@@ -257,14 +249,6 @@ public sealed class UnifiedMetadataGathererTests
         public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
         public int GatheringPriority => FileOutput.Priority;
         public bool IsOptIn => FileOutput.IsOptIn;
-        public string OutputSchemaId => FileOutput.SchemaId;
-        public int OutputSchemaVersion => FileOutput.SchemaVersion;
-        public IReadOnlyList<string> OutputPropertyKeys => FileOutput.PropertyKeys;
-        public IReadOnlyDictionary<string, string>? OutputUnits => FileOutput.Units;
-        public string PartSchemaId => "test.track";
-        public int PartSchemaVersion => 2;
-        public IReadOnlyList<string> PartPropertyKeys => ["Duration"];
-        public IReadOnlyDictionary<string, string> PartUnits => new Dictionary<string, string> { ["Duration"] = "s" };
         public List<string> Operations { get; } = [];
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
@@ -310,10 +294,6 @@ public sealed class UnifiedMetadataGathererTests
         public IReadOnlyList<string> SupportedContentTypes => FileOutput.ContentTypes;
         public int GatheringPriority => FileOutput.Priority;
         public bool IsOptIn => FileOutput.IsOptIn;
-        public string OutputSchemaId => FileOutput.SchemaId;
-        public int OutputSchemaVersion => FileOutput.SchemaVersion;
-        public IReadOnlyList<string> OutputPropertyKeys => FileOutput.PropertyKeys;
-        public IReadOnlyDictionary<string, string>? OutputUnits => FileOutput.Units;
 
         public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
             input.FileExtension == "test";

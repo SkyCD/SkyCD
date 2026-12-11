@@ -42,7 +42,7 @@ public sealed class MediaCacheSearchFieldProvider : ICatalogSearchFieldProvider
             return MediaEntryMetadataProjection.ProjectForSearch(document, records)
                 .Select(field => new CatalogSearchField(
                     MediaMetadataValueFormatter.ResolveLabel(field.Key, field.PluginId),
-                    MediaMetadataValueFormatter.Format(field.Value, field.Type, field.Unit)))
+                    MediaMetadataValueFormatter.FormatProperty(field.Key, field.Value, field.Type, field.Unit)))
                 .Where(field => !string.IsNullOrWhiteSpace(field.Value));
         };
     }

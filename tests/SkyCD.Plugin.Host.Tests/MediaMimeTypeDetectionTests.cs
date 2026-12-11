@@ -160,21 +160,18 @@ public sealed class MediaMimeTypeDetectionTests
         manager.ProcessAsync(item, _ => Task.FromResult<Stream>(new MemoryStream()));
 
     private static FileMetadataOutput DetectorSchema() =>
-        new("test.mime", 1, [KnownPropertyKeys.MimeType]);
+        new("test.mime", 1);
 
     private abstract class Gatherer(string id, FileMetadataOutput descriptor) : IMetadataGatherer
     {
         public string SourceId => id;
         public string DisplayName => id;
-        public MetadataGatheringScope Scopes => MetadataGatheringScope.File;
+        public MetadataGatheringScope Scopes => MetadataGatheringScope.File |
+            (descriptor.SchemaId == "test.mime" ? MetadataGatheringScope.MimeDetection : 0);
         public IReadOnlyList<string> SupportedExtensions => descriptor.Extensions;
         public IReadOnlyList<string> SupportedContentTypes => descriptor.ContentTypes;
         public int GatheringPriority => descriptor.Priority;
         public bool IsOptIn => descriptor.IsOptIn;
-        public string OutputSchemaId => descriptor.SchemaId;
-        public int OutputSchemaVersion => descriptor.SchemaVersion;
-        public IReadOnlyList<string> OutputPropertyKeys => descriptor.PropertyKeys;
-        public IReadOnlyDictionary<string, string>? OutputUnits => descriptor.Units;
 
         public bool IsSupported(MetadataTarget target, MetadataGatheringInput input, IDictionary<string, object> properties) =>
             input.FileName is not null;
@@ -221,7 +218,7 @@ public sealed class MediaMimeTypeDetectionTests
 
     private sealed class Collector(List<string?> seen, string[]? contentTypes = null, string[]? extensions = null,
         Action? onGathering = null)
-        : Gatherer("collector", new FileMetadataOutput("test.collector", 1, ["value"])
+        : Gatherer("collector", new FileMetadataOutput("test.collector", 1)
         { Extensions = extensions ?? ["*"], ContentTypes = contentTypes ?? ["*"], Priority = 10 })
     {
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,

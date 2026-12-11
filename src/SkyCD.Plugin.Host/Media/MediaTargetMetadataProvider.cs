@@ -15,14 +15,9 @@ public sealed record MediaTargetProviderCapture(
     public IReadOnlyDictionary<string, object> Properties { get; init; } = new Dictionary<string, object>();
 }
 
-/// <summary>A host snapshot of the declared media-root properties and the parts returned by the gatherer.</summary>
-public sealed record MediaRootOutput(string SchemaId, int SchemaVersion, IReadOnlyList<string> PropertyKeys,
-    IReadOnlyDictionary<string, string>? Units = null)
+/// <summary>The gatherer's cache identity and the numbered parts returned for a media root.</summary>
+public sealed record MediaRootOutput(string SchemaId, int SchemaVersion = 1)
 {
-    public string? PartSchemaId { get; init; }
-    public int PartSchemaVersion { get; init; } = 1;
-    public IReadOnlyList<string> PartPropertyKeys { get; init; } = [];
-    public IReadOnlyDictionary<string, string>? PartUnits { get; init; }
     public IReadOnlyList<MediaTargetPart>? Parts { get; init; }
 }
 

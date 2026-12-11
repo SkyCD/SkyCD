@@ -106,7 +106,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Calls => Volatile.Read(ref calls);
         public void Release() => gate.TrySetResult();
-        public override FileMetadataOutput FileOutput { get; } = new FileMetadataOutput("test.hash", 1, ["hash"]) { Extensions = ["*"], ContentTypes = ["*"], Priority = 0, IsOptIn = true };
+        public override FileMetadataOutput FileOutput { get; } = new FileMetadataOutput("test.hash", 1) { Extensions = ["*"], ContentTypes = ["*"], Priority = 0, IsOptIn = true };
 
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)

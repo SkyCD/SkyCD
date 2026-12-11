@@ -81,17 +81,9 @@ public static class MediaMimeType
         return candidates.Length == 1 ? candidates[0] : null;
     }
 
-    /// <summary>True when the schema declares the text field the host reads a refined type from.</summary>
-    public static bool DeclaresDetectionField(FileMetadataOutput descriptor)
-    {
-        ArgumentNullException.ThrowIfNull(descriptor);
-
-        return descriptor.PropertyKeys.Contains(KnownPropertyKeys.MimeType, StringComparer.OrdinalIgnoreCase);
-    }
-
-    /// <summary>The detection value published by a captured result, or null.</summary>
-    public static string? ReadDetected(FileMetadataOutput? descriptor, IReadOnlyDictionary<string, object>? properties) =>
-        descriptor is not null && DeclaresDetectionField(descriptor) && properties is not null &&
+    /// <summary>The MIME type explicitly written by a detector, if available.</summary>
+    public static string? ReadDetected(IReadOnlyDictionary<string, object>? properties) =>
+        properties is not null &&
         properties.TryGetValue(KnownPropertyKeys.MimeType, out var value) && value is string text && !string.IsNullOrWhiteSpace(text)
             ? text
             : null;

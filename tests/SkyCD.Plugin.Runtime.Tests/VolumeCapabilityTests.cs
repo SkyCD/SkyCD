@@ -170,8 +170,6 @@ public sealed class VolumeCapabilityTests
 
 public sealed class FakeVolumeCapability : IMetadataGatherer
 {
-    public string OutputSchemaId => "fake";
-    public IReadOnlyList<string> OutputPropertyKeys => ["fakeSerial"];
 
     public bool Fail { get; init; }
     public int Priority { get; init; }

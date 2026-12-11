@@ -66,11 +66,11 @@ internal sealed class PropertiesCollectionSnapshot : IPropertiesCollection, IDis
         }
     }
 
-    public void RestoreUncaptured(IEnumerable<string> declaredKeys, IReadOnlyDictionary<string, object> captured)
+    public void RestoreUncaptured(IReadOnlyDictionary<string, object> captured)
     {
         lock (values)
         {
-            foreach (var key in declaredKeys)
+            foreach (var key in writtenKeys.ToArray())
             {
                 if (captured.ContainsKey(key) || !writtenKeys.Remove(key)) continue;
                 if (destination.TryGetValue(key, out var previous)) values[key] = previous;
