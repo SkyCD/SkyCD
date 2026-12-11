@@ -18,7 +18,7 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Options;
+using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Feature.Loans.Import;
@@ -39,14 +39,18 @@ namespace SkyCD.Plugin.Feature.Loans;
 public sealed class LoansPlugin :
     IPluginCapability, ICatalogRepositoryConsumer, ICatalogFeaturePluginCapability,
     ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability,
-    IMenuPluginCapability, IPluginConfigurationCapability, IOptionsNavigationConsumer
+    IMenuPluginCapability, IPluginConfigurationCapability
 {
     private readonly ITranslationProvider text;
     private readonly IHostDialogService dialogs;
 
-    public LoansPlugin(IHostDialogService dialogService, ITranslationRegistry? registry = null)
+    private readonly IUserConfigurationService configuration;
+
+    public LoansPlugin(IHostDialogService dialogService, IUserConfigurationService configuration,
+        ITranslationRegistry? registry = null)
     {
         dialogs = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+        this.configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         text = registry is null ? new ScopedTranslationProvider(LoansKeys.Text) : registry;
         registry?.RegisterCatalog(Catalogs);
     }
@@ -62,7 +66,6 @@ public sealed class LoansPlugin :
 
     private readonly Dictionary<string, (string Borrower, bool Overdue)> activeLoans = new(StringComparer.Ordinal);
     private ICatalogRepositoryProvider? provider;
-    private Func<string, Task>? openConfigurationAsync;
     private CatalogDocumentRepository? cachedRepository;
     private CatalogLoanService? cachedService;
 
@@ -90,10 +93,6 @@ public sealed class LoansPlugin :
         catalogProvider.Changed += OnCatalogChanged;
         RefreshCatalog();
     }
-
-    /// <inheritdoc />
-    public void InitializeOptionsNavigation(Func<string, Task> openConfiguration) =>
-        openConfigurationAsync = openConfiguration;
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
@@ -139,7 +138,7 @@ public sealed class LoansPlugin :
             }));
     }
 
-    private Task OpenContactsAsync() => openConfigurationAsync?.Invoke(ContactsPageId) ?? Task.CompletedTask;
+    private Task OpenContactsAsync() => configuration.OpenPageAsync(ContactsPageId);
 
     /// <inheritdoc />
     public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries)
@@ -349,7 +348,7 @@ public sealed class LoansPlugin :
     {
         if (commandId == ContactsCommandId)
         {
-            await OpenContactsAsync().ConfigureAwait(false);
+            await configuration.OpenPageAsync(ContactsPageId, cancellationToken).ConfigureAwait(false);
             return;
         }
 

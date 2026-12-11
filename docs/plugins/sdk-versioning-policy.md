@@ -73,8 +73,15 @@ agent management moved out of the host into the plugins that own them.
 | Host-owned ACP agent settings page (`IAcpAgentSettingsCapability`) | Configuration page contributed by `SkyCD.Plugin.Ai.Description`; settings stay plugin-owned |
 | `AcpAgentChoice` / `AcpAgentSettings` in `SkyCD.SDK.Capabilities.Media` | Plugin-internal records in `SkyCD.Plugin.Ai.Description` |
 
-`IOptionsNavigationConsumer` remains: it still asks the host to open one of the plugin's configuration
-pages by `ConfigurationId`. Persisted plugin settings, configuration IDs and plugin IDs keep their values.
+Persisted plugin settings, configuration IDs and plugin IDs keep their values.
+
+### Configuration navigation (#2772)
+
+SDK 3.0.0-alpha.68 replaces `IOptionsNavigationConsumer` and its host callback with
+`SkyCD.SDK.Services.IUserConfigurationService` during the 3.0 preview. Update capability constructors
+to request the service, replace callback calls with `OpenPageAsync(configurationId, cancellationToken)`,
+and rebuild against alpha.68 or later. Continue to declare and build contributed pages through
+`IPluginConfigurationCapability`.
 
 ## SDK 3.0 removal of the clipboard and file-dialog host services (#1339)
 

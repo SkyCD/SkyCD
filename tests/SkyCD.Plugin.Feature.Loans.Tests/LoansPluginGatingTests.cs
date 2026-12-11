@@ -39,7 +39,7 @@ public sealed class LoansPluginGatingTests
         using var database = OpenDatabase(workspace.Root);
         var repository = OpenCatalog(database);
         repository.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
-        var plugin = new LoansPlugin(TestHostDialogService.Instance);
+        var plugin = new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance);
         plugin.InitializeCatalogRepository(CreateProvider(repository));
 
         var entry = useJsonProperties
@@ -120,7 +120,7 @@ public sealed class LoansPluginGatingTests
         repository.Save("book", new CatalogDocument { Id = "book", Name = "Book" });
         var provider = CreateProvider(repository);
 
-        var plugin = new LoansPlugin(TestHostDialogService.Instance);
+        var plugin = new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance);
         plugin.InitializeCatalogRepository(provider);
         var features = new CatalogFeatureExtensionManager([plugin]);
         var toolbar = Assert.Single(features.GetToolbars());
@@ -166,7 +166,7 @@ public sealed class LoansPluginGatingTests
         var borrowerField = Assert.Single(searchFields, field => field.Key == "skycd.loans.borrower");
         Assert.Equal("Alice", borrowerField.SelectValue?.Invoke(Entry));
 
-        var reEnabled = new LoansPlugin(TestHostDialogService.Instance);
+        var reEnabled = new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance);
         reEnabled.InitializeCatalogRepository(provider);
         var restored = new CatalogFeatureExtensionManager([reEnabled]);
         Assert.Single(restored.GetDecorations([Entry]));
@@ -224,7 +224,7 @@ public sealed class LoansPluginGatingTests
     [InlineData(CatalogRecordKind.Media, true)]
     public void LendToolbarCommandRequiresEverySelectedEntryToBeLendable(CatalogRecordKind kind, bool expected)
     {
-        var manager = new CatalogFeatureExtensionManager([new LoansPlugin(TestHostDialogService.Instance)]);
+        var manager = new CatalogFeatureExtensionManager([new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance)]);
         var toolbar = Assert.Single(manager.GetToolbars());
         Assert.Equal(3, toolbar.Buttons.Count);
         var lend = Assert.Single(manager.GetToolbarCommands(toolbar.Id),

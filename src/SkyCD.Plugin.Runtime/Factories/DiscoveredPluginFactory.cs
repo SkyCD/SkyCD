@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -31,6 +33,8 @@ public sealed class DiscoveredPluginFactory
     public static IPluginIconResolver HeadlessIconResolver { get; } = new HeadlessResolver();
     public static IHostDialogService HeadlessDialogService { get; } = new HeadlessHostDialogService();
 
+    public static IUserConfigurationService HeadlessUserConfigurationService { get; } = new HeadlessConfigurationService();
+
     private static readonly ConstructorService[] ConstructorServices =
     [
         new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
@@ -47,6 +51,8 @@ public sealed class DiscoveredPluginFactory
         new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
         new(typeof(ICatalogService), (factory, plugin) =>
             BindPluginService(factory.resolveCatalogService, plugin.Id)),
+        new(typeof(IUserConfigurationService), (factory, plugin) =>
+            BindPluginService(factory.resolveUserConfigurationService.Invoke, plugin.Id)),
         new(typeof(IFileFormatService), (factory, _) => factory.resolveFileFormatService)
     ];
 
@@ -113,6 +119,7 @@ public sealed class DiscoveredPluginFactory
 
     private readonly ILoggerFactory loggerFactory;
     private readonly Func<IFileFormatService>? resolveFileFormatService;
+    private readonly UserConfigurationServiceResolver resolveUserConfigurationService;
 
     private PluginLogger CreatePluginLogger(string pluginId) =>
         new HostPluginLogger(loggerFactory.CreateLogger($"SkyCD.Plugins.{pluginId}"));
@@ -128,7 +135,8 @@ public sealed class DiscoveredPluginFactory
         PluginTranslationResolver? resolveTranslations = null,
         ILoggerFactory? loggerFactory = null,
         PluginCatalogServiceResolver? resolveCatalogService = null,
-        Func<IFileFormatService>? resolveFileFormatService = null)
+        Func<IFileFormatService>? resolveFileFormatService = null,
+        UserConfigurationServiceResolver? resolveUserConfigurationService = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
@@ -138,6 +146,7 @@ public sealed class DiscoveredPluginFactory
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
         this.resolveFileFormatService = resolveFileFormatService;
+        this.resolveUserConfigurationService = resolveUserConfigurationService ?? (_ => HeadlessUserConfigurationService);
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
@@ -333,6 +342,15 @@ public sealed class DiscoveredPluginFactory
         {
             ArgumentNullException.ThrowIfNull(catalog);
             Catalogs.Add(catalog);
+        }
+    }
+
+    private sealed class HeadlessConfigurationService : IUserConfigurationService
+    {
+        public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.CompletedTask;
         }
     }
 

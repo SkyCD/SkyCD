@@ -246,15 +246,14 @@ A plugin that owns a plugin-to-plugin contracts package keeps it beside the plug
 `<PluginId>.Contracts`. Its test project references the sibling source project to check the contract
 before the first package is published.
 
-## Navigation into contributed pages (SDK 3.0, #1105, #1340)
+## Navigation into contributed pages (SDK 3.0, #2772)
 
-`IOptionsNavigationConsumer` lets a plugin ask the host to open one of its configuration pages, for
-example from a menu command. The host passes a callback that takes a
-`PluginConfigurationDescriptor.ConfigurationId`, opens Options with that page selected, and completes when
-Options closes.
+Request `IUserConfigurationService` from `SkyCD.SDK.Services` in the plugin capability constructor.
+Call `OpenPageAsync` with a `PluginConfigurationDescriptor.ConfigurationId` from that plugin's
+`IPluginConfigurationCapability.Configurations`. The desktop host selects that page in Options and
+the task completes when Options closes. If the page or desktop UI is unavailable, the task completes
+without opening a dialog.
 
-- The page must be listed in the plugin's `IPluginConfigurationCapability.Configurations`; an unknown
-  configuration ID is reported inline on the plugin page instead of opening a window.
 - Other feature code reads host state through SDK contracts (for example `ILocationApi.IsCatalogOpen`) and
   renders its own empty/unavailable states; the host stays feature-agnostic.
 

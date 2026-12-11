@@ -74,7 +74,7 @@ public sealed class OptionsListPersistenceTests
         var repositories = new RepositoryManager(database);
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         var state = new OpenCatalogState();
-        var plugin = new LoansPlugin(TestHostDialogService.Instance);
+        var plugin = new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance);
         plugin.InitializeCatalogRepository(state);
         state.Attach(catalog);
     }

@@ -79,7 +79,8 @@ public sealed class PluginServiceRegistrator
                 resolveCatalogService: resolver.Resolve<PluginCatalogServiceResolver>(IfUnresolved.ReturnDefault),
                 resolveFileFormatService: resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault) is { } fileFormats
                     ? () => fileFormats
-                    : null),
+                    : null,
+                resolveUserConfigurationService: resolver.Resolve<UserConfigurationServiceResolver>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

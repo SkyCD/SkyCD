@@ -29,7 +29,7 @@ using SkyCD.Plugin.Runtime.Marketplace.Services;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Options;
+using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Plugins.Installation;
@@ -238,6 +238,7 @@ public partial class App : Avalonia.Application
         appServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance<PluginCatalogServiceResolver>(catalogHost.ForPlugin);
+        ServiceProvider.RegisterInstance<UserConfigurationServiceResolver>(pluginId => new UserConfigurationService(this, pluginId));
         ServiceProvider.RegisterInstance<IFileFormatService>(exportHost.FileFormats);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
         ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
@@ -315,28 +316,36 @@ public partial class App : Avalonia.Application
                 try { consumer.InitializeCatalogRepository(catalogProvider); }
                 catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
             }
-
-            foreach (var consumer in plugin.Capabilities.OfType<IOptionsNavigationConsumer>())
-            {
-                try { consumer.InitializeOptionsNavigation(pageId => OpenPluginOptionsAsync(plugin.Id, pageId)); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "options", exception); }
-            }
         }
     }
 
-    private async Task OpenPluginOptionsAsync(string pluginId, string pageId)
+    private sealed class UserConfigurationService(App app, string pluginId) : IUserConfigurationService
     {
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default) =>
+            Dispatcher.UIThread.InvokeAsync(() => OpenPageOnUiThreadAsync(pageId), DispatcherPriority.Normal, cancellationToken)
+                .GetTask().Unwrap();
+
+        private Task OpenPageOnUiThreadAsync(string pageId)
         {
-            if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop ||
+            if (app.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop ||
                 desktop.MainWindow is not MainWindow mainWindow)
             {
                 return Task.CompletedTask;
             }
 
+            var registration = ServiceProvider.Resolve<PluginConfigurationManager>().GetRegistrations()
+                .FirstOrDefault(candidate =>
+                    string.Equals(candidate.PluginId, pluginId, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(candidate.Descriptor.ConfigurationId, pageId, StringComparison.OrdinalIgnoreCase));
+            if (registration is null)
+            {
+                return Task.CompletedTask;
+            }
+
             var owner = desktop.Windows.FirstOrDefault(window => window.IsActive) ?? mainWindow;
-            return mainWindow.ShowContributedOptionsAsync(OptionsPluginPage.GetCategoryId(pluginId, pageId), owner);
-        }).ConfigureAwait(false);
+            var category = OptionsPluginPage.GetCategoryId(registration.PluginId, registration.Descriptor.ConfigurationId);
+            return mainWindow.ShowContributedOptionsAsync(category, owner);
+        }
     }
 
     private static void InitializeDefaultStatuses(RepositoryManager repositoryManager)
