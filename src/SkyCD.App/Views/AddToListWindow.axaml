@@ -261,18 +261,11 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceFolder}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
-                            <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.SelectFolder}}" Tooltip="{Binding FolderPathValidationMessage}"
-                                                  State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
-                                <TextBox Name="FolderPathTextBox" Classes="source-field" Text="{Binding SourceValue}"
-                                         Tag="FolderPath" LostFocus="OnValidationFieldLostFocus" />
-                                <input:LabeledInput.Action>
-                                    <Button Name="BrowseFolderButton"
-                                             Classes="icon-action source-field"
-                                             Content="..."
-                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.BrowseFolder}}"
-                                             Click="OnBrowseFolderClicked" />
-                                </input:LabeledInput.Action>
-                            </input:LabeledInput>
+                            <input:FolderPicker Name="SourceFolderPicker"
+                                                Label="{i18n:Translate {x:Static i18n:UiKeys.SelectFolder}}"
+                                                FolderPath="{Binding SourceValue}" ValidationMessage="{Binding FolderPathValidationMessage}"
+                                                Tag="FolderPath" LostFocus="OnValidationFieldLostFocus"
+                                                FolderSelected="OnSourceFolderSelected" />
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceInternet}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
@@ -331,18 +324,11 @@
                                             HorizontalContentAlignment="Stretch"
                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}" />
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureDestination}}" Tooltip="{Binding CaptureDestinationValidationMessage}"
-                                                      State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
-                                    <TextBox Classes="source-field"
-                                             Text="{Binding CaptureDestination}"
-                                             Tag="CaptureDestination" LostFocus="OnValidationFieldLostFocus" />
-                                    <input:LabeledInput.Action>
-                                        <Button Classes="icon-action source-field"
-                                                 Content="..."
-                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.BrowseFolder}}"
-                                                 Click="OnBrowseCaptureDestinationClicked" />
-                                    </input:LabeledInput.Action>
-                                </input:LabeledInput>
+                                <input:FolderPicker Name="CaptureFolderPicker"
+                                                    Label="{i18n:Translate {x:Static i18n:UiKeys.CaptureDestination}}"
+                                                    FolderPath="{Binding CaptureDestination}" ValidationMessage="{Binding CaptureDestinationValidationMessage}"
+                                                    Tag="CaptureDestination" LostFocus="OnValidationFieldLostFocus"
+                                                    FolderSelected="OnCaptureFolderSelected" />
                                 <TextBlock Classes="caption"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.CaptureDestinationHint}}"
                                            TextWrapping="Wrap" />

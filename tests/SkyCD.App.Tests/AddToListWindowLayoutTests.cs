@@ -146,18 +146,13 @@ public class AddToListWindowLayoutTests
             textBlock => (string?)textBlock.Attribute(Xaml2006 + "Name") == "ValidationMessageText");
 
         XNamespace inputs = "using:SkyCD.UI.Controls.Inputs";
-        var labeledFields = new (XElement Host, string Binding)[]
-        {
-            (nameBlock, "MediaNameValidationMessage"),
-            (sourceRegion, "FolderPathValidationMessage"),
-            (sourceRegion, "CaptureDestinationValidationMessage"),
-        };
-
-        foreach (var (host, binding) in labeledFields)
-        {
-            Assert.Contains(host.Descendants(inputs + "LabeledInput"),
-                field => (string?)field.Attribute("Tooltip") == $"{{Binding {binding}}}");
-        }
+        Assert.Contains(nameBlock.Descendants(inputs + "LabeledInput"),
+            field => (string?)field.Attribute("Tooltip") == "{Binding MediaNameValidationMessage}");
+        var folderPickers = sourceRegion.Descendants(inputs + "FolderPicker").ToArray();
+        Assert.Contains(folderPickers,
+            field => (string?)field.Attribute("ValidationMessage") == "{Binding FolderPathValidationMessage}");
+        Assert.Contains(folderPickers,
+            field => (string?)field.Attribute("ValidationMessage") == "{Binding CaptureDestinationValidationMessage}");
 
         var otherFields = new (XElement Host, string Binding)[]
         {
