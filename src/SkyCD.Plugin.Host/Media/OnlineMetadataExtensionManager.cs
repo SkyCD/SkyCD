@@ -117,7 +117,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<OnlineMetadataResult>();
-        var pipeline = new MetadataPipeline(metadataQueue, MetadataProperties.FromStrings(request.Properties));
+        var pipeline = new MetadataPipeline(metadataQueue, MetadataPropertyText.FromStrings(request.Properties));
 
         var selected = sourceIds
             .Select(sourceId => available.FirstOrDefault(candidate =>
@@ -126,36 +126,32 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
         await pipeline.RunAsync(selected.Select(provider => new MetadataStage(provider.Priority,
             (editable, token) => RunProviderAsync(provider, editable, token))), cancellationToken);
 
-        return new OnlineMetadataRun(merged, results) { CollectedProperties = MetadataProperties.ToStrings(pipeline.CollectedProperties) };
+        return new OnlineMetadataRun(merged, results) { CollectedProperties = MetadataPropertyText.ToStrings(pipeline.CollectedProperties) };
 
-        async Task<Action<MetadataProperties>?> RunProviderAsync(OnlineMetadataProvider provider,
-            Dictionary<string, object> editable, CancellationToken token)
+        async Task RunProviderAsync(OnlineMetadataProvider provider,
+            IDictionary<string, object> editable, CancellationToken token)
         {
             var sourceId = provider.Capability.SourceId;
             logger?.LogInformation("Looking up online metadata using {SourceId} from {PluginId}.", sourceId, provider.PluginId);
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeoutSource.CancelAfter(timeout);
+            var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                var requestProperties = MetadataProperties.ToStrings(editable);
-                var result = await OnlineMetadataLookup.FetchAsync(provider.Capability,
-                        request with { Properties = requestProperties }, timeoutSource.Token)
+                var result = await OnlineMetadataLookup.FetchAsync(provider.Capability, request, editable, published,
+                        timeoutSource.Token)
                     .WaitAsync(timeoutSource.Token).ConfigureAwait(false);
                 results.Add(result);
+                Merge(merged, OnlineMetadataLookup.ReadPublished(editable, published));
                 if (result.Succeeded)
                 {
                     logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
                         sourceId, result.Facts.Count);
-                    editable.Clear();
-                    foreach (var (key, value) in requestProperties) editable[key] = value;
-                    return properties =>
-                    {
-                        Merge(merged, result.Facts);
-                        properties.Merge(result.Facts);
-                    };
                 }
-
-                logger?.LogWarning("Online metadata source {SourceId} reported a lookup failure.", sourceId);
+                else
+                {
+                    logger?.LogWarning("Online metadata source {SourceId} reported a lookup failure.", sourceId);
+                }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -167,10 +163,10 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
                 logger?.LogWarning("Online metadata lookup using {SourceId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
                     sourceId, timeoutSource.IsCancellationRequested, exception.GetType().Name);
                 PluginFailure.Publish(provider.Capability.GetType(), "online-metadata", exception);
+                Merge(merged, OnlineMetadataLookup.ReadPublished(editable, published));
                 results.Add(OnlineMetadataResult.Failure(provider.Capability.SourceId, null,
                     $"{exception.GetType().Name}: {exception.Message}"));
             }
-            return null;
         }
     }
 

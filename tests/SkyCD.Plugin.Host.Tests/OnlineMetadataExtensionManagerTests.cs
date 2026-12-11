@@ -116,7 +116,7 @@ public class OnlineMetadataExtensionManagerTests
     }
 
     [Fact]
-    public async Task OnlySuccessfulPropertyEditsCarryForward()
+    public async Task PublishedPropertiesCarryForwardWhenProviderThrows()
     {
         var request = Request();
         request.Properties["Obsolete"] = "old";
@@ -132,8 +132,8 @@ public class OnlineMetadataExtensionManagerTests
         };
         var failed = Provider("failed", new StubSource("failed", (properties, _, _) =>
         {
-            properties["ImdbId"] = "tt9999999";
-            return Task.FromResult(MetadataGatheringResult.Failure("failed", null, "failed"));
+            properties["Director"] = "The Wachowskis";
+            throw new HttpRequestException("Lookup failed after publishing the director.");
         })) with
         {
             Priority = 10
@@ -142,6 +142,7 @@ public class OnlineMetadataExtensionManagerTests
         {
             Assert.False(properties.ContainsKey("Obsolete"));
             Assert.Equal("tt0133093", properties["ImdbId"]);
+            Assert.Equal("The Wachowskis", properties["Director"]);
             properties["Year"] = "1999";
             return Task.FromResult(MetadataGatheringResult.Success("last"));
         }));
@@ -149,8 +150,11 @@ public class OnlineMetadataExtensionManagerTests
 
         var run = await manager.FetchAsync(["last", "failed", "first"], request, LookupTimeout, CancellationToken.None);
 
+        Assert.False(run.Results[1].Succeeded);
         Assert.True(run.Results[2].Succeeded);
-        Assert.Equal("tt0133093", run.CollectedProperties!["ImdbId"]);
+        Assert.Equal("The Wachowskis", run.Facts["Director"]);
+        Assert.Equal("The Wachowskis", run.CollectedProperties!["Director"]);
+        Assert.Equal("tt0133093", run.CollectedProperties["ImdbId"]);
         Assert.False(run.CollectedProperties.ContainsKey("Obsolete"));
         Assert.Equal("old", request.Properties["Obsolete"]);
     }
@@ -213,6 +217,37 @@ public class OnlineMetadataExtensionManagerTests
         Assert.Equal("Good", run.Facts["Title"]);
         Assert.False(run.Results[0].Succeeded);
         Assert.True(run.Results[1].Succeeded);
+    }
+
+    [Fact]
+    public async Task TimedOutProviderCannotPublishAfterTheNextProviderStarts()
+    {
+        var nextProvider = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var rejected = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var slow = new StubSource("slow", async (properties, _, _) =>
+        {
+            properties["Partial"] = "kept";
+            await nextProvider.Task;
+            var failure = Record.Exception(() => properties["Late"] = "discarded");
+            rejected.SetResult(failure is OperationCanceledException or ObjectDisposedException);
+            return MetadataGatheringResult.Success("slow");
+        });
+        var next = new StubSource("next", async (properties, _, _) =>
+        {
+            nextProvider.SetResult();
+            Assert.True(await rejected.Task.WaitAsync(LookupTimeout));
+            Assert.Equal("kept", properties["Partial"]);
+            Assert.False(properties.ContainsKey("Late"));
+            return MetadataGatheringResult.Success("next");
+        });
+        var manager = new OnlineMetadataExtensionManager([Provider("a", slow), Provider("b", next)]);
+
+        var run = await manager.FetchAsync(["slow", "next"], Request(), TimeSpan.FromSeconds(1),
+            CancellationToken.None);
+
+        Assert.False(run.Results[0].Succeeded);
+        Assert.True(run.Results[1].Succeeded);
+        Assert.Equal("kept", run.Facts["Partial"]);
     }
 
     [Fact]
