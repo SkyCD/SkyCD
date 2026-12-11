@@ -381,6 +381,32 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task FailedExtraction_PublishesPartialPropertiesAndRetriesOnTheNextPass()
+    {
+        using var database = OpenDatabase();
+        var catalog = CreateCatalogRepository(database);
+        var (_, entry) = SeedCatalog(catalog);
+        using var store = MediaCacheStore.Create(database);
+        var capability = new FakeAudioMetadataCapability { FailAfterComment = true };
+        var scheduler = CreateScheduler(store, Provider("plugin.audio", "1.0.0", capability));
+
+        await ExtractAsync(scheduler, entry, catalog.GetAll());
+
+        var partial = Assert.Single(store.GetRecordsForEntry(EntryId));
+        Assert.Equal(MediaCacheRecordState.Captured, partial.State);
+        Assert.Equal("failed", partial.FailureReason);
+        Assert.Equal("captured comment", Assert.Single(partial.Metadata).Text);
+
+        capability.FailAfterComment = false;
+        await ExtractAsync(scheduler, entry, catalog.GetAll());
+
+        var complete = Assert.Single(store.GetRecordsForEntry(EntryId));
+        Assert.Null(complete.FailureReason);
+        Assert.Contains(complete.Metadata, value => value.Key == "Bitrate" && value.Integer == 320L);
+        Assert.Equal(2, capability.ExtractCount);
+    }
+
+    [Fact]
     public async Task UnsupportedSource_IsRecordedOnce_AndNotRewrittenOnLaterPasses()
     {
         using var database = OpenDatabase();
@@ -1002,6 +1028,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         public string Comment { get; init; } = "captured comment";
         public bool ReadsSource { get; init; }
         public bool Fail { get; set; }
+        public bool FailAfterComment { get; set; }
         public int ExtractCount { get; private set; }
 
         public override MediaDescriptor FileDescriptor => new(
@@ -1025,7 +1052,9 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
                 await input.Stream.ReadExactlyAsync(new byte[1], cancellationToken);
 
             input.Progress?.Report(new MediaProgress(1));
-            return Publish(properties, ("Comments", Comment), ("Bitrate", 320L));
+            properties["Comments"] = Comment;
+            if (FailAfterComment) throw new IOException("The bitrate could not be read.");
+            return Publish(properties, ("Bitrate", 320L));
         }
     }
 

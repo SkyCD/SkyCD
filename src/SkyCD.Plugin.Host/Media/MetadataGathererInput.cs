@@ -21,20 +21,12 @@ internal static class MetadataGathererInput
     {
         var defaults = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in context)
-            if (value is not null && properties.TryAdd(key, value)) defaults.Add(key, value);
+            if (value is not null) defaults.TryAdd(key, value);
 
-        try
-        {
-            if (!gatherer.IsSupported(target, input, properties)) return null;
+        using var editable = new GatheringProperties(properties, published, defaults, cancellationToken);
+        if (!gatherer.IsSupported(target, input, editable)) return null;
 
-            var result = await gatherer.GatherAsync(target, new GatheringProperties(properties, published), input, cancellationToken).ConfigureAwait(false);
-            return result.Skipped ? null : result;
-        }
-        finally
-        {
-            foreach (var (key, value) in defaults)
-                if (!published.Contains(key) && properties.TryGetValue(key, out var current) && Equals(current, value))
-                    properties.Remove(key);
-        }
+        var result = await gatherer.GatherAsync(target, editable, input, cancellationToken).ConfigureAwait(false);
+        return result.Skipped ? null : result;
     }
 }

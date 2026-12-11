@@ -686,7 +686,15 @@ public sealed class CliHost(
 
         if (!executionResult.Success)
         {
-            await stderr.WriteLineAsync(executionResult.Error ?? "Plugin command failed.");
+            if (executionResult.Error is not null)
+            {
+                await stderr.WriteLineAsync(executionResult.Error);
+            }
+            else if (command.CommandInstance is not ConvertCommand)
+            {
+                await stderr.WriteLineAsync($"Plugin command returned {executionResult.ExitCode}.");
+            }
+
             return executionResult.ExitCode;
         }
 
@@ -748,8 +756,7 @@ public sealed class CliHost(
 
             return mappedExitCode == CliExitCodes.Success
                 ? new ContributionCommandExecutionResult(true, null, mappedExitCode)
-                : new ContributionCommandExecutionResult(false, $"Plugin command returned {mappedExitCode}.",
-                    mappedExitCode);
+                : new ContributionCommandExecutionResult(false, null, mappedExitCode);
         }
         catch (TargetInvocationException exception) when (exception.InnerException is OperationCanceledException &&
                                                           cancellationToken.IsCancellationRequested)
@@ -863,4 +870,3 @@ public sealed class CliHost(
         string? Error,
         CliExitCodes ExitCode);
 }
-

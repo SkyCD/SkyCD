@@ -96,9 +96,11 @@ public sealed class MediaExtensionManager
             await pipeline.RunAsync(detectors.Select(candidate =>
                 CreateStage(candidate.Provider, candidate.Descriptor, bestEffort: true, detections)), cancellationToken);
 
-            if (MediaMimeType.SelectRefined(item.ContentType, detections) is { } refined)
+            var refined = MediaMimeType.SelectRefined(item.ContentType, detections);
+            if (detections.Count > 0) pipeline.SetProperty(KnownPropertyKeys.MimeType, refined ?? item.ContentType);
+
+            if (refined is not null)
             {
-                pipeline.SetProperty(KnownPropertyKeys.MimeType, refined);
                 var refinedItem = item with { ContentType = refined };
                 var selected = resolved.Select(candidate => ProviderKey(candidate.Provider))
                     .ToHashSet(StringComparer.Ordinal);
@@ -126,18 +128,15 @@ public sealed class MediaExtensionManager
             {
                 var executed = await ExecuteAsync(provider, descriptor, item with { Properties = editable },
                     openSource, progress, token, effective, selection, sourcePath, bestEffort);
-                if (executed is not { } result) return null;
-
-                results.Add(result);
-                if (result.Result.Failed || !IsMetadataProvider(provider)) return null;
+                if (executed is not { } result) return;
 
                 if (detections is not null)
                 {
                     detections.Add(MediaMimeType.ReadDetected(result.Result.Schema, result.Result.Properties));
-                    return null;
+                    if (!result.Result.Failed && result.Result.Properties is not { Count: > 0 }) return;
                 }
 
-                return static _ => { };
+                results.Add(result);
             });
     }
 
@@ -167,7 +166,9 @@ public sealed class MediaExtensionManager
                 provider.PluginId, schemaId, selection);
         }
 
-        var operation = RunAsync(provider, descriptor, item, openSource, progress, timeout.Token, effective, sourcePath);
+        var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var operation = RunAsync(provider, descriptor, item, openSource, progress, timeout.Token, effective, sourcePath,
+            published);
 
         try
         {
@@ -196,7 +197,11 @@ public sealed class MediaExtensionManager
                 logger?.LogDebug(
                     "Media MIME detector {PluginId} schema {SchemaId} gave no result (timeout: {TimedOut}, exception: {ExceptionType}).",
                     provider.PluginId, schemaId, timeout.IsCancellationRequested, exception.GetType().Name);
-                return null;
+                var detected = ValidateProperties(descriptor.Schema, item.Properties, published, effective, allowPartial: true);
+                return detected.Count == 0 ? null
+                    : (EffectivePriority(provider, descriptor), new MediaProviderResult(provider.PluginId,
+                        provider.PluginVersion, provider.Capability.GetType().FullName!, descriptor.Schema,
+                        detected, true, timeout.IsCancellationRequested, FirstLine(exception.Message)));
             }
 
             logger?.LogWarning("Media provider {PluginId} schema {SchemaId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
@@ -208,8 +213,10 @@ public sealed class MediaExtensionManager
             // refresh as "keep the previous capture", and callers tell a timed-out poster from a
             // stored one by this result. The dialog still collapses the published failure by
             // fingerprint, so a missing poster does not spam one error line per file.
-            return (int.MinValue, Failure(provider, timeout.IsCancellationRequested,
-                FirstLine(exception.Message)));
+            var partial = ValidateProperties(descriptor.Schema, item.Properties, published, effective, allowPartial: true);
+            return (EffectivePriority(provider, descriptor), new MediaProviderResult(provider.PluginId,
+                provider.PluginVersion, provider.Capability.GetType().FullName!, descriptor.Schema,
+                partial, true, timeout.IsCancellationRequested, FirstLine(exception.Message)));
         }
     }
 
@@ -358,7 +365,7 @@ public sealed class MediaExtensionManager
 
     private async Task<(int Priority, MediaProviderResult Result)?> RunAsync(MediaProvider provider, MediaDescriptor descriptor,
         MediaScanItem item, Func<CancellationToken, Task<Stream>> openSource, IProgress<MediaProgress>? progress,
-        CancellationToken token, MediaExecutionLimits limits, string? sourcePath)
+        CancellationToken token, MediaExecutionLimits limits, string? sourcePath, ISet<string> published)
     {
         await slots.WaitAsync(token);
         try
@@ -377,7 +384,6 @@ public sealed class MediaExtensionManager
                     Progress = progress
                 };
                 var gatherer = (IMetadataGatherer)provider.Capability;
-                var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var result = await MetadataGathererInput.GatherAsync(gatherer, target, item.Properties, token, input, published,
                     (KnownPropertyKeys.MimeType, item.ContentType), ("Length", item.Length)).ConfigureAwait(false);
 
@@ -433,37 +439,45 @@ public sealed class MediaExtensionManager
     }
 
     private static IReadOnlyDictionary<string, object> ValidateProperties(MediaMetadataSchema schema,
-        IDictionary<string, object> gathered, ISet<string> published, MediaExecutionLimits limits)
+        IDictionary<string, object> gathered, ISet<string> published, MediaExecutionLimits limits, bool allowPartial = false)
     {
         var properties = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         long bytes = 0;
-        foreach (var field in schema.Fields)
+        lock (gathered)
         {
-            if (!published.Contains(field.Key) || !gathered.TryGetValue(field.Key, out var value)) continue;
-
-            bytes += Encoding.UTF8.GetByteCount(field.Key) + (value switch
+            foreach (var field in schema.Fields)
             {
-                string text => (long)Encoding.UTF8.GetByteCount(text),
-                long or bool or DateTimeOffset => 32,
-                double number when double.IsFinite(number) => 32,
-                MediaPreviewArtifact image when !string.IsNullOrWhiteSpace(image.ContentType) => image.Data.Length,
-                _ => throw new MediaLimitExceededException("metadata schema")
-            });
-            if (bytes > limits.ArtifactBytes)
-                throw new MediaLimitExceededException("artifact bytes");
+                if (!published.Contains(field.Key) || !gathered.TryGetValue(field.Key, out var value)) continue;
 
-            if (value is MediaPreviewArtifact imageValue)
-            {
-                value = new MediaPreviewArtifact(imageValue.ContentType, imageValue.Data.ToArray());
+                var valueBytes = value switch
+                {
+                    string text => (long)Encoding.UTF8.GetByteCount(text),
+                    long or bool or DateTimeOffset => 32,
+                    double number when double.IsFinite(number) => 32,
+                    MediaPreviewArtifact image when !string.IsNullOrWhiteSpace(image.ContentType) => image.Data.Length,
+                    _ => -1
+                };
+                if (valueBytes < 0)
+                {
+                    if (allowPartial) continue;
+                    throw new MediaLimitExceededException("metadata schema");
+                }
+
+                var fieldBytes = Encoding.UTF8.GetByteCount(field.Key) + valueBytes;
+                if (fieldBytes > limits.ArtifactBytes - bytes)
+                {
+                    if (allowPartial) continue;
+                    throw new MediaLimitExceededException("artifact bytes");
+                }
+
+                bytes += fieldBytes;
+                if (value is MediaPreviewArtifact imageValue)
+                    value = new MediaPreviewArtifact(imageValue.ContentType, imageValue.Data.ToArray());
+                properties.Add(field.Key, value);
             }
-            properties.Add(field.Key, value);
         }
         return properties;
     }
-
-    private static MediaProviderResult Failure(MediaProvider provider, bool timedOut, string? reason) =>
-        new(provider.PluginId, provider.PluginVersion, provider.Capability.GetType().FullName!, null, null,
-            true, timedOut, reason);
 
     private static string FirstLine(string? value)
     {
