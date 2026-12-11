@@ -12,6 +12,7 @@ internal sealed class StandaloneBatch(ICommandRunner commands, HttpClient http)
     private static readonly Regex PrereleaseVersion = new(@"^\d+\.\d+\.\d+-[A-Za-z0-9.-]+\z", RegexOptions.CultureInvariant);
     private static readonly Regex VersionProperty = new(@"<(Version|PackageVersion)>([^<]+)</\1>", RegexOptions.CultureInvariant);
     private static readonly HashSet<string> Passing = ["success", "neutral", "skipped"];
+    private static readonly TimeSpan PollTimeout = TimeSpan.FromMinutes(25);
 
     public async Task DiscoverAsync()
     {
@@ -154,7 +155,7 @@ internal sealed class StandaloneBatch(ICommandRunner commands, HttpClient http)
     private async Task<string> WaitForMergeAsync(string endpoint, int number, string expectedSha)
     {
         var watch = Stopwatch.StartNew();
-        while (watch.Elapsed < TimeSpan.FromMinutes(40))
+        while (watch.Elapsed < PollTimeout)
         {
             var pull = await ApiAsync($"{endpoint}/pulls/{number}");
             if (Value(pull.GetProperty("head"), "sha") != expectedSha)
@@ -194,7 +195,7 @@ internal sealed class StandaloneBatch(ICommandRunner commands, HttpClient http)
     private async Task<string> WaitForReleaseAsync(string endpoint, string package, string target)
     {
         var watch = Stopwatch.StartNew();
-        while (watch.Elapsed < TimeSpan.FromMinutes(40))
+        while (watch.Elapsed < PollTimeout)
         {
             if ((await PublishedAsync(endpoint, package)).Contains(target))
                 return $"Published {package} v{target}";

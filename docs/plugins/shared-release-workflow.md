@@ -170,12 +170,15 @@ SkyCD's Actions page on `main`. This is a separate dispatcher, not a replacement
 plugin release pipelines. Its default `dry-run: true` previews without creating branches,
 PRs or tags. Disable dry run to release, with at most two repositories processed at once.
 
-Configure the SkyCD repository secret `PLUGIN_RELEASE_TOKEN` with access to the standalone
-plugin repositories: contents and pull requests write, and Actions, checks and commit
-statuses read. Use a dedicated automation identity without branch-protection bypass rights.
-The token must be able to create `v*` tags under the existing rulesets. The dispatcher never
-changes those rules. Its normal `GITHUB_TOKEN` is sufficient only for read-only previews;
-plugin publication continues to use each plugin pipeline's own token.
+SkyCD Bot authenticates live jobs with a short-lived installation token scoped to one plugin
+repository. Configure `SKYCD_BOT_CLIENT_ID` as a repository variable and `SKYCD_BOT_PRIVATE_KEY`
+as a repository secret. The app requires contents and pull requests write access, plus Actions,
+checks and commit statuses read access. Existing merge and tag rules apply. Plugin publication
+uses each plugin pipeline's own token.
+
+Enter a repository name such as `SkyCD.Plugin.FileFormat.NativeSkyCD` to run a single plugin.
+With dry run enabled, a single-plugin run verifies SkyCD Bot authentication with a read-only
+installation token. A full dry run uses the workflow's normal `GITHUB_TOKEN`.
 
 Discovery includes public, active, non-fork `SkyCD.Plugin.*` repositories. A stable GitHub
 release containing the repository's named `.nupkg` is the published baseline. Only changes
