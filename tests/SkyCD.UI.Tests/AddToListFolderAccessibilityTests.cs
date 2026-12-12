@@ -102,6 +102,7 @@ public sealed class AddToListFolderAccessibilityTests
             Assert.Contains("invalid", row.Classes);
             Assert.Same(row, browseButton.GetVisualParent());
             Assert.Same(row, folderPathField.GetVisualParent());
+            Assert.True(browseButton.Bounds.Left > folderPathField.Bounds.Right);
             var validationPeer = ControlAutomationPeer.CreatePeerForElement(
                 FeedbackFor(folderPathField));
             Assert.Equal(AutomationLiveSetting.Polite, validationPeer.GetLiveSetting());

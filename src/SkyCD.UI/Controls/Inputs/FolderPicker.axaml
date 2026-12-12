@@ -5,13 +5,13 @@
              x:Class="SkyCD.UI.Controls.Inputs.FolderPicker"
              x:Name="Picker">
     <UserControl.Styles>
-        <Style Selector="Grid.invalid > Border.validation-outline">
+        <Style Selector="Grid.invalid > TextBox, Grid.invalid > TextBox:focus">
             <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
         </Style>
     </UserControl.Styles>
     <input:LabeledInput Label="{Binding #Picker.Label}" Tooltip="{Binding #Picker.ValidationMessage}"
                         State="{Binding #Picker.ValidationMessage, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
-        <Grid ColumnDefinitions="*,Auto">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
             <TextBox x:Name="PathEditor" Text="{Binding #Picker.FolderPath, Mode=TwoWay}"
                      Height="{DynamicResource SkySourceFieldHeight}"
                      AutomationProperties.Name="{Binding #Picker.Label}"
@@ -21,8 +21,6 @@
                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.BrowseFolder}}"
                     AutomationProperties.HelpText="{Binding #Picker.ValidationMessage}"
                     Click="OnBrowseClicked" />
-            <Border Grid.ColumnSpan="2" Classes="validation-outline" BorderThickness="1"
-                    CornerRadius="{DynamicResource SkyCornerRadius}" IsHitTestVisible="False" />
         </Grid>
     </input:LabeledInput>
 </UserControl>
