@@ -273,7 +273,7 @@ public sealed class LegacyPathCaseCollisionTests
 
     [Theory]
     [InlineData("legacy-scd-binary", ".scd")]
-    public async Task LegacySaveAsExplainsCaseCollisionBeforeReplacingTheTarget(string formatId, string extension)
+    public async Task LegacySaveAsDoesNotReportCaseCollisionBeforeReplacingTheTarget(string formatId, string extension)
     {
         using var workspace = new TestWorkspace();
         var target = workspace.CreateFile("catalog" + extension, "unchanged");
@@ -285,7 +285,7 @@ public sealed class LegacyPathCaseCollisionTests
             new() { Id = "upper", Name = "README.txt", Size = 24 }
         ];
         CatalogSavePreview? preview = null;
-        Assert.False(await saver.SaveAsync(target, documents, [], loss =>
+        Assert.False(await saver.SaveAsync(target, documents, [new(FileFormatDataLossCategories.Collections, "virtualCollections", 1)], loss =>
         {
             preview = loss;
             return Task.FromResult(false);
@@ -293,10 +293,7 @@ public sealed class LegacyPathCaseCollisionTests
 
         Assert.Equal("unchanged", File.ReadAllText(target));
         Assert.NotNull(preview);
-        var item = Assert.Single(preview.Items, candidate => candidate.Name == CaseLoss);
-        Assert.Equal(FileFormatDataLossCategories.Entries, item.Category);
-        Assert.Equal(2, item.AffectedCount);
-        Assert.Equal("Readme.txt / README.txt", item.Sample);
+        Assert.DoesNotContain(preview.Items, candidate => candidate.Name == CaseLoss);
 
         Assert.True(await saver.SaveAsync(target, documents, [], _ => Task.FromResult(true),
             selectedFormatId: formatId));
@@ -382,14 +379,7 @@ public sealed class LegacyPathCaseCollisionTests
             ];
         Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
         {
-            if (sizeShapedLeaf)
-            {
-                Assert.Equal(2, Assert.Single(preview.Items, item => item.Name == CaseLoss).AffectedCount);
-            }
-            else
-            {
-                Assert.DoesNotContain(preview.Items, item => item.Name == CaseLoss);
-            }
+            Assert.DoesNotContain(preview.Items, item => item.Name == CaseLoss);
 
             return Task.FromResult(true);
         }, selectedFormatId: "legacy-scd-binary"));
@@ -407,6 +397,57 @@ public sealed class LegacyPathCaseCollisionTests
             Assert.Contains(entries, entry => entry.Name == "A.txt" && entry.ParentId == archive.Id);
             Assert.Contains(entries, entry => entry.Name == "B.txt" && entry.ParentId == folder.Id);
         }
+    }
+
+    [Fact]
+    public async Task BinarySaveDoesNotWarnForCaseDistinctPaths()
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.scd");
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyScdBinaryPlugin()]);
+        CatalogDocument[] documents =
+        [
+            new() { Id = "mixed", Name = "Readme.txt", Size = 24 },
+            new() { Id = "upper", Name = "README.txt", Size = 24 }
+        ];
+
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.DoesNotContain(preview.Items, item => item.Name == CaseLoss);
+            return Task.FromResult(true);
+        }, selectedFormatId: "legacy-scd-binary"));
+        var entries = await new CatalogLoadService(formats).LoadWithFormatAsync(target,
+            (payload, detectedFormat, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, detectedFormat, () => { }),
+            new Progress<int>(_ => { }));
+        Assert.Contains(entries, entry => entry.Name == "Readme.txt" && entry.ParentId is null);
+        Assert.Contains(entries, entry => entry.Name == "README.txt" && entry.ParentId is null);
+    }
+
+    [Fact]
+    public async Task BinarySaveAndReopenPreservesCaseDistinctRootFolders()
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.scd");
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyScdBinaryPlugin()]);
+        CatalogDocument[] documents =
+        [
+            new() { Id = "mixed", Name = "Library", Type = CatalogDocumentType.Folder },
+            new() { Id = "upper", Name = "LIbrary", Type = CatalogDocumentType.Folder },
+            new() { Id = "first", ParentId = "mixed", Name = "x.txt", Size = 24 },
+            new() { Id = "second", ParentId = "upper", Name = "x.txt", Size = 24 }
+        ];
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.DoesNotContain(preview.Items, item => item.Name == CaseLoss);
+            return Task.FromResult(true);
+        }, selectedFormatId: "legacy-scd-binary"));
+        var entries = await new CatalogLoadService(formats).LoadWithFormatAsync(target,
+            (payload, detectedFormat, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, detectedFormat, () => { }),
+            new Progress<int>(_ => { }));
+        var mixed = Assert.Single(entries, entry => entry.Name == "Library" && entry.ParentId is null);
+        var upper = Assert.Single(entries, entry => entry.Name == "LIbrary" && entry.ParentId is null);
+        Assert.Contains(entries, entry => entry.Name == "x.txt" && entry.ParentId == mixed.Id);
+        Assert.Contains(entries, entry => entry.Name == "x.txt" && entry.ParentId == upper.Id);
     }
 
     [Theory]
