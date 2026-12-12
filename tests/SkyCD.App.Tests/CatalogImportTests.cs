@@ -23,6 +23,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.Json.Export;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
@@ -38,6 +39,33 @@ namespace SkyCD.App.Tests;
 
 public sealed class CatalogImportTests
 {
+    [Theory]
+    [InlineData("legacy-scd")]
+    [InlineData("legacy-cscd")]
+    public async Task LegacyTextImportPreservesCaseDistinctPaths(string formatId)
+    {
+        CatalogRecord[] records =
+        [
+            new("upper", "Folder", CatalogRecordKind.Folder),
+            new("upper-file", "z.txt", CatalogRecordKind.File) { ParentId = "upper", Size = 1 },
+            new("lower", "folder", CatalogRecordKind.Folder),
+            new("lower-file", "a.txt", CatalogRecordKind.File) { ParentId = "lower", Size = 1 }
+        ];
+        using var workspace = new TestWorkspace();
+        var path = workspace.GetPath(formatId == "legacy-cscd" ? "catalog.cscd" : "catalog.scd");
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        await formats.GetWriterForFormat(formatId).WriteAsync(path, records.ToAsyncEnumerable());
+        var catalog = await CatalogFileImport.ReadAsync(formats.ReadCatalog(path, formatId), CancellationToken.None);
+
+        var documents = CatalogImport.ExtractCatalogEntriesForFormat(catalog, formatId, () => { });
+
+        var upper = Assert.Single(documents, entry => entry.Name == "Folder");
+        var lower = Assert.Single(documents, entry => entry.Name == "folder");
+        Assert.NotEqual(upper.Id, lower.Id);
+        Assert.Equal(upper.Id, Assert.Single(documents, entry => entry.Name == "z.txt").ParentId);
+        Assert.Equal(lower.Id, Assert.Single(documents, entry => entry.Name == "a.txt").ParentId);
+    }
+
     [Theory]
     [InlineData("Properties")]
     [InlineData("properties")]
