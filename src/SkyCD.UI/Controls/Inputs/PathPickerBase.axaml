@@ -3,7 +3,7 @@
              xmlns:converters="using:Avalonia.Data.Converters"
              xmlns:input="using:SkyCD.UI.Controls.Inputs"
              xmlns:i18n="using:SkyCD.UI.Localization"
-             x:Class="SkyCD.UI.Controls.Inputs.FolderPicker"
+             x:Class="SkyCD.UI.Controls.Inputs.PathPickerBase"
              x:Name="Picker">
     <UserControl.Styles>
         <Style Selector="Grid.invalid > TextBox, Grid.invalid > TextBox:focus">
@@ -27,23 +27,19 @@
     </UserControl.Styles>
     <StackPanel>
         <input:LabeledInput x:Name="LabeledField" Label="{Binding #Picker.Label}"
-                            State="{Binding #Picker.ValidationMessage, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
+                            State="{Binding #Picker.ValidationFeedback, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
             <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
                   Classes.browse-below="{Binding #Picker.BrowseBelow}" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                <TextBox x:Name="PathEditor" Text="{Binding #Picker.FolderPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                <TextBox x:Name="PathEditor"
                          CornerRadius="{DynamicResource SkyCornerRadiusNone}"
                          Height="{DynamicResource SkySourceFieldHeight}"
                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                         AutomationProperties.HelpText="{Binding #Picker.ValidationMessage}">
-                    <TextBox.KeyBindings>
-                        <KeyBinding Gesture="Enter" Command="{Binding #Picker.SubmitPathCommand}" />
-                    </TextBox.KeyBindings>
-                </TextBox>
+                         AutomationProperties.HelpText="{Binding #Picker.ValidationFeedback}"
+                         KeyDown="OnPathKeyDown" />
                 <Button x:Name="BrowseButton" Classes="icon-action" Content="..."
                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Browse}}"
                         Height="{DynamicResource SkySourceFieldHeight}"
-                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.BrowseFolder}}"
-                        AutomationProperties.HelpText="{Binding #Picker.ValidationMessage}"
+                        AutomationProperties.HelpText="{Binding #Picker.ValidationFeedback}"
                         Click="OnBrowseClicked" />
             </Grid>
         </input:LabeledInput>
@@ -51,10 +47,10 @@
             <Border.IsVisible>
                 <MultiBinding Converter="{x:Static converters:BoolConverters.And}">
                     <Binding Path="#Picker.ValidationBelow" />
-                    <Binding Path="#Picker.ValidationMessage" Converter="{x:Static converters:StringConverters.IsNotNullOrEmpty}" />
+                    <Binding Path="#Picker.ValidationFeedback" Converter="{x:Static converters:StringConverters.IsNotNullOrEmpty}" />
                 </MultiBinding>
             </Border.IsVisible>
-            <TextBlock Classes="validation-message" Text="{Binding #Picker.ValidationMessage}" />
+            <TextBlock Classes="validation-message" Text="{Binding #Picker.ValidationFeedback}" />
         </Border>
     </StackPanel>
 </UserControl>

@@ -235,6 +235,9 @@ window:
     tools: "Tools"
     project_settings: "Project Settings"
     browse_folder: "Browse for folder"
+    browse_file: "Browse for file"
+    file_picker:
+      required: "Select an existing file."
     browse_catalog: "Browse"
     add_plugin_repository_tooltip: "Add repository"
     remove_plugin_repository_tooltip: "Delete repository"
