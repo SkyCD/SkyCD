@@ -85,8 +85,7 @@ internal static class CatalogImport
         var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
         var isJson = formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase);
         IReadOnlyList<CatalogDocument> entries;
-        if (payload is CatalogFileImport structuredImport &&
-            structuredImport.Records.All(record => !string.IsNullOrWhiteSpace(record.Id) && record.Name.Length > 0))
+        if (payload is CatalogFileImport structuredImport && HasStructuredRecords(structuredImport))
         {
             entries = BuildStructuredEntries(structuredImport.Records.Select(BuildFileImportRow).ToArray(),
                 isAscd || isJson ? reportPropertyFallback : null, nativeJson: isJson, legacyRootSentinel: false);
@@ -151,6 +150,11 @@ internal static class CatalogImport
         if (payload is CatalogFileImport import)
         {
             var decoded = import.Records.Select(BuildFileImportRow).ToArray();
+            if (HasStructuredRecords(import))
+            {
+                return BuildStructuredEntries(decoded, reportPropertyFallback, nativeJson, legacyRootSentinel: false);
+            }
+
             return BuildEntriesFromRows(decoded, reportPropertyFallback, nativeJson);
         }
 
@@ -166,6 +170,9 @@ internal static class CatalogImport
 
         throw new InvalidCatalogPayloadException();
     }
+
+    private static bool HasStructuredRecords(CatalogFileImport import) =>
+        import.Records.All(record => !string.IsNullOrWhiteSpace(record.Id) && record.Name.Length > 0);
 
     private static Dictionary<string, object?> BuildFileImportRow(CatalogRecord record)
     {

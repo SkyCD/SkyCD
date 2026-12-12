@@ -282,6 +282,26 @@ public sealed class CatalogImportTests
     }
 
     [Fact]
+    public void FormatAgnosticImportKeepsStructuredRootKindsAndParents()
+    {
+        CatalogRecord[] records =
+        [
+            new("media", "[1MB]", CatalogRecordKind.Media) { Path = "[1MB]" },
+            new("folder", "[2MB]", CatalogRecordKind.Folder) { ParentId = "media", Path = @"[1MB]\[2MB]" },
+            new("file", "note.txt", CatalogRecordKind.File) { ParentId = "folder", Path = @"[1MB]\[2MB]\note.txt", Size = 24 }
+        ];
+        var payload = new CatalogFileImport(records, new Dictionary<string, JsonElement>());
+
+        var documents = Extract(payload);
+
+        var media = Assert.Single(documents, entry => entry.Id == "media");
+        Assert.Null(media.ParentId);
+        Assert.Equal(CatalogDocumentType.Media, media.Type);
+        Assert.Equal("media", Assert.Single(documents, entry => entry.Id == "folder").ParentId);
+        Assert.Equal("folder", Assert.Single(documents, entry => entry.Id == "file").ParentId);
+    }
+
+    [Fact]
     public async Task LegacyImportPreservesCaseSensitiveHttpsPathsUnderOneHost()
     {
         const string catalog = """
