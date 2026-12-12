@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Interactivity;
@@ -166,21 +165,24 @@ public sealed partial class MissingDataWindow : Window
         var input = new LabeledTextBox { Label = Format(UiKeys.MissingDataProviderId, match.Provider.DisplayName) };
         if (match.Candidates.Count > 0)
         {
-            var picker = new ComboBox
+            var picker = new LabeledSelect
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
+                Classes = { "wrap-options" },
                 PlaceholderText = Format(UiKeys.MissingDataProviderCandidate, match.Provider.DisplayName),
-                ItemTemplate = new FuncDataTemplate<string>((label, _) =>
-                    new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap }),
-                ItemsSource = match.Candidates.Select(candidate => string.IsNullOrEmpty(candidate.Details)
-                    ? $"{candidate.Title} ({candidate.ProviderId})"
-                    : $"{candidate.Title} ({candidate.Details}, {candidate.ProviderId})").ToArray()
+                Options = match.Candidates.Select(candidate => new SelectOption(
+                    string.IsNullOrEmpty(candidate.Details)
+                        ? $"{candidate.Title} ({candidate.ProviderId})"
+                        : $"{candidate.Title} ({candidate.Details}, {candidate.ProviderId})",
+                    candidate.ProviderId)).ToArray()
             };
             Avalonia.Automation.AutomationProperties.SetName(picker, picker.PlaceholderText);
-            picker.SelectionChanged += (_, _) =>
+            picker.PropertyChanged += (_, change) =>
             {
-                if (picker.SelectedIndex >= 0)
-                    input.Text = match.Candidates[picker.SelectedIndex].ProviderId;
+                if (change.Property == LabeledSelect.SelectedValueProperty && picker.SelectedValue is string id)
+                {
+                    input.Text = id;
+                }
             };
             Form.Children.Add(picker);
         }

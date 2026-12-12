@@ -19,6 +19,7 @@ using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;
+using SkyCD.UI.Controls.Inputs;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -81,20 +82,27 @@ public sealed class MissingDataProviderTests
 
             next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            var pickers = window.GetVisualDescendants().OfType<ComboBox>().ToArray();
+            var pickers = window.GetVisualDescendants().OfType<LabeledSelect>().ToArray();
             Assert.Equal(anime == true ? 2 : 1, pickers.Length);
             Assert.All(pickers, picker =>
             {
-                Assert.Equal(-1, picker.SelectedIndex);
+                Assert.Null(picker.SelectedValue);
                 Assert.True(picker.Bounds.Width > 0);
                 Assert.True(picker.TranslatePoint(new(picker.Bounds.Width, 0), window)!.Value.X <= window.Width);
             });
             if (anime == true)
-                pickers.Single(picker => picker.ItemCount == 2).SelectedIndex = 1;
+            {
+                var picker = pickers.Single(picker => picker.Options!.Count() == 2);
+                picker.SelectedValue = picker.Options!.ElementAt(1).Value;
+            }
             else if (anime is null)
-                window.GetVisualDescendants().OfType<SkyCD.UI.Controls.Inputs.LabeledTextBox>()
+            {
+                window.GetVisualDescendants().OfType<LabeledTextBox>()
                     .Single(input => input.Label?.Contains("Anime News Network ID") == true).Text = "14";
-            pickers.Single(picker => picker.ItemCount == 1).SelectedIndex = 0;
+            }
+
+            var imdbPicker = pickers.Single(picker => picker.Options!.Count() == 1);
+            imdbPicker.SelectedValue = imdbPicker.Options!.Single().Value;
             next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await WaitForNextAsync(next);
 

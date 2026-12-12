@@ -1,6 +1,5 @@
 using System.Linq;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
@@ -9,7 +8,7 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Controls.Selectors.MultiSelectDropdown;
+using SkyCD.UI.Controls.Inputs;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -33,16 +32,16 @@ public sealed class OptionsStatusTypeLayoutTests
         {
             Dispatcher.UIThread.RunJobs();
 
-            var dropdown = Assert.Single(window.GetVisualDescendants().OfType<MultiSelectDropdown>(),
-                control => !control.IsIconPicker && ReferenceEquals(control.ItemsSource, status.TypeOptions));
-            var textBox = Assert.IsType<TextBox>(dropdown.FindControl<TextBox>("InlineSearchTextBox"));
-            Assert.Equal(status.SelectedItemTypesDisplayText, textBox.Text);
-            var presenter = Assert.Single(textBox.GetVisualDescendants().OfType<TextPresenter>());
-            var text = new TextLayout(textBox.Text, new Typeface(textBox.FontFamily, textBox.FontStyle,
+            var dropdown = Assert.Single(window.GetVisualDescendants().OfType<LabeledSelect>(),
+                control => ReferenceEquals(control.ItemsSource, status.TypeOptions));
+            var textBox = dropdown.FindControl<TextBox>("SearchBox")!;
+            Assert.Equal(status.SelectedItemTypesDisplayText, textBox.PlaceholderText);
+            var text = new TextLayout(textBox.PlaceholderText, new Typeface(textBox.FontFamily, textBox.FontStyle,
                 textBox.FontWeight, textBox.FontStretch), textBox.FontSize, textBox.Foreground);
+            var availableWidth = textBox.Bounds.Width - textBox.Padding.Left - textBox.Padding.Right;
 
-            Assert.True(presenter.Bounds.Width >= text.Width,
-                $"Status summary requires {text.Width}px but the field has {presenter.Bounds.Width}px.");
+            Assert.True(availableWidth >= text.Width,
+                $"Status summary requires {text.Width}px but the field has {availableWidth}px.");
         }
         finally
         {

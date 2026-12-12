@@ -4,12 +4,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Grids;
+using SkyCD.UI.Controls.Inputs;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -87,6 +89,35 @@ public sealed class OptionsScanExclusionsLayoutTests : IDisposable
             Assert.InRange(lastCheck.TranslatePoint(default, scroll)!.Value.Y, 0, scroll.Viewport.Height);
             Assert.True(TranslateBottom(lastCheck, scroll) <= scroll.Viewport.Height + 0.5,
                 $"The last option ({TranslateBottom(lastCheck, scroll)}) must land inside the viewport ({scroll.Viewport.Height}).");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void HiddenSystemPolicySelectsAndClearsTheBoundIndex()
+    {
+        var window = ShowScanWindow(out var viewModel);
+        try
+        {
+            Select(viewModel, OptionsDialogViewModel.ScanExclusionsCategoryId);
+            viewModel.SelectedHiddenSystemPolicyIndex = -1;
+            var picker = Assert.Single(FindExclusionsScroll(window).GetVisualDescendants().OfType<LabeledSelect>());
+            var clear = picker.FindControl<Button>("ClearButton")!;
+            Assert.False(clear.IsVisible);
+
+            picker.FindControl<ToggleButton>("DropdownButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var first = picker.FindControl<StackPanel>("OptionRows")!.Children.OfType<Button>().First();
+            first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(0, viewModel.SelectedHiddenSystemPolicyIndex);
+            Assert.True(clear.IsVisible);
+
+            clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(-1, viewModel.SelectedHiddenSystemPolicyIndex);
+            Assert.False(clear.IsVisible);
         }
         finally
         {

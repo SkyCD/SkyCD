@@ -9,15 +9,10 @@
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceXs}" Margin="{DynamicResource SkyInsetSm}">
         <StackPanel Spacing="{DynamicResource SkySpaceXs}">
             <TextBlock Text="{i18n:Translate {x:Static loans:LoansKeys.Borrower}, Namespace={x:Static loans:LoansKeys.Namespace}}" />
-            <ComboBox HorizontalAlignment="Stretch"
-                      ItemsSource="{Binding Borrowers}" SelectedItem="{Binding SelectedBorrower}"
-                      AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.Borrower}, Namespace={x:Static loans:LoansKeys.Namespace}}">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{ReflectionBinding Name}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
+            <input:LabeledSelect HorizontalAlignment="Stretch"
+                                 UseInput="True" ItemsSource="{Binding Borrowers}" SelectedValue="{Binding SelectedBorrower}"
+                                 AutomationProperties.Name="{i18n:Translate {x:Static loans:LoansKeys.Borrower}, Namespace={x:Static loans:LoansKeys.Namespace}}"
+                                 DisplayMemberBinding="{ReflectionBinding Name}" />
             <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static loans:LoansKeys.ManageBorrowers}, Namespace={x:Static loans:LoansKeys.Namespace}}"
                     Command="{Binding ManageBorrowersCommand}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">

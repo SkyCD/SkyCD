@@ -126,8 +126,8 @@ public class AddToListWindowLayoutTests
                 element => (string?)element.Attribute("IsVisible") == source);
         }
 
-        Assert.Contains(viewer.Descendants(Avalonia + "ComboBox"),
-            comboBox => comboBox.Attribute("SelectedItem")?.Value == "{Binding SelectedLocation}");
+        Assert.Contains(viewer.Descendants(XName.Get("LabeledSelect", "using:SkyCD.UI.Controls.Inputs")),
+            comboBox => comboBox.Attribute("SelectedValue")?.Value == "{Binding SelectedLocation}");
     }
 
     [Fact]

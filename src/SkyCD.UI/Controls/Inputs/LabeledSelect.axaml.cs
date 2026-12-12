@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
@@ -26,6 +27,10 @@ public sealed partial class LabeledSelect : UserControl
 
     public static readonly StyledProperty<IEnumerable<SelectOption>?> OptionsProperty =
         AvaloniaProperty.Register<LabeledSelect, IEnumerable<SelectOption>?>(nameof(Options));
+    public static readonly StyledProperty<IEnumerable?> ItemsSourceProperty =
+        AvaloniaProperty.Register<LabeledSelect, IEnumerable?>(nameof(ItemsSource));
+    public static readonly StyledProperty<int> SelectedIndexProperty =
+        AvaloniaProperty.Register<LabeledSelect, int>(nameof(SelectedIndex), -1, defaultBindingMode: BindingMode.TwoWay);
     public static readonly StyledProperty<object?> SelectedValueProperty =
         AvaloniaProperty.Register<LabeledSelect, object?>(nameof(SelectedValue), defaultBindingMode: BindingMode.TwoWay);
     public static readonly StyledProperty<IReadOnlyList<object>?> SelectedValuesProperty =
@@ -40,14 +45,25 @@ public sealed partial class LabeledSelect : UserControl
         AvaloniaProperty.Register<LabeledSelect, string?>(nameof(PlaceholderText));
 
     private readonly List<(SelectOption Option, Button Row)> visibleOptions = [];
+    private readonly TextBlock labelEvaluator = new();
+    private BindingBase? displayMemberBinding;
+    private IDisposable? displayMemberSubscription;
     private bool ready;
+
+    private bool UsesIndex => Options is null && IsSet(SelectedIndexProperty);
+
+    private object? SingleSelection => UsesIndex
+        ? SelectedIndex >= 0 ? SelectedIndex : null
+        : SelectedValue;
 
     public LabeledSelect()
     {
         InitializeComponent();
         SearchBox.AddHandler(PointerPressedEvent, OnSearchPointerPressed, RoutingStrategies.Tunnel);
         SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
+        LostFocus += OnEditorLostFocus;
         ready = true;
+        RefreshAutomation();
         RefreshSelection();
     }
 
@@ -75,6 +91,37 @@ public sealed partial class LabeledSelect : UserControl
     {
         get => GetValue(OptionsProperty);
         set => SetValue(OptionsProperty, value);
+    }
+
+    /// <summary>Items to display when explicit <see cref="Options"/> are absent.</summary>
+    public IEnumerable? ItemsSource
+    {
+        get => GetValue(ItemsSourceProperty);
+        set => SetValue(ItemsSourceProperty, value);
+    }
+
+    /// <summary>Evaluates the display label for an item from <see cref="ItemsSource"/>.</summary>
+    [AssignBinding]
+    public BindingBase? DisplayMemberBinding
+    {
+        get => displayMemberBinding;
+        set
+        {
+            displayMemberSubscription?.Dispose();
+            displayMemberBinding = value;
+            displayMemberSubscription = value is null ? null : labelEvaluator.Bind(TextBlock.TextProperty, value);
+            if (ready)
+            {
+                RefreshOptions();
+            }
+        }
+    }
+
+    /// <summary>Zero-based selection for index-backed single selectors, or -1 when empty.</summary>
+    public int SelectedIndex
+    {
+        get => GetValue(SelectedIndexProperty);
+        set => SetValue(SelectedIndexProperty, value);
     }
 
     public object? SelectedValue
@@ -118,6 +165,7 @@ public sealed partial class LabeledSelect : UserControl
     {
         base.OnAttachedToVisualTree(e);
         WatchCollection(Options, true);
+        WatchCollection(ItemsSource, true);
         WatchCollection(SelectedValues, true);
         RefreshSelection();
     }
@@ -126,6 +174,7 @@ public sealed partial class LabeledSelect : UserControl
     {
         OptionsPopup.IsOpen = false;
         WatchCollection(Options, false);
+        WatchCollection(ItemsSource, false);
         WatchCollection(SelectedValues, false);
         base.OnDetachedFromVisualTree(e);
     }
@@ -138,7 +187,14 @@ public sealed partial class LabeledSelect : UserControl
             return;
         }
 
-        if (change.Property == OptionsProperty || change.Property == SelectedValuesProperty)
+        if (change.Property == LabelProperty || change.Property == TooltipProperty ||
+            change.Property == AutomationProperties.NameProperty || change.Property == AutomationProperties.HelpTextProperty ||
+            change.Property == AutomationProperties.LabeledByProperty)
+        {
+            RefreshAutomation();
+        }
+
+        if (change.Property == OptionsProperty || change.Property == ItemsSourceProperty || change.Property == SelectedValuesProperty)
         {
             if (this.IsAttachedToVisualTree())
             {
@@ -147,11 +203,11 @@ public sealed partial class LabeledSelect : UserControl
             }
         }
 
-        if (change.Property == OptionsProperty || change.Property == MultipleProperty || change.Property == UseInputProperty)
+        if (change.Property == OptionsProperty || change.Property == ItemsSourceProperty || change.Property == MultipleProperty || change.Property == UseInputProperty)
         {
             RefreshOptions();
         }
-        else if (change.Property == SelectedValueProperty || change.Property == SelectedValuesProperty ||
+        else if (change.Property == SelectedValueProperty || change.Property == SelectedIndexProperty || change.Property == SelectedValuesProperty ||
                  change.Property == ClearableProperty || change.Property == PlaceholderTextProperty)
         {
             RefreshSelection();
@@ -159,6 +215,30 @@ public sealed partial class LabeledSelect : UserControl
         else if (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled)
         {
             OptionsPopup.IsOpen = false;
+        }
+    }
+
+    private void RefreshAutomation()
+    {
+        foreach (var editor in new Control[] { DropdownButton, SearchBox })
+        {
+            AutomationProperties.SetName(editor, AutomationProperties.GetName(this) ?? Label);
+            AutomationProperties.SetHelpText(editor, AutomationProperties.GetHelpText(this) ?? Tooltip);
+            AutomationProperties.SetLabeledBy(editor, AutomationProperties.GetLabeledBy(this));
+        }
+    }
+
+    private void OnEditorLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (OptionsPopup.IsOpen)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!IsKeyboardFocusWithin && OptionsPopup.Child?.IsKeyboardFocusWithin != true)
+                {
+                    OptionsPopup.IsOpen = false;
+                }
+            }, DispatcherPriority.Input);
         }
     }
 
@@ -181,7 +261,7 @@ public sealed partial class LabeledSelect : UserControl
 
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (ReferenceEquals(sender, Options))
+        if (ReferenceEquals(sender, Options) || ReferenceEquals(sender, ItemsSource))
         {
             RefreshOptions();
         }
@@ -191,6 +271,35 @@ public sealed partial class LabeledSelect : UserControl
         }
     }
 
+    private IEnumerable<SelectOption> GetOptions()
+    {
+        if (Options is { } options)
+        {
+            return options;
+        }
+
+        return ItemsSource?.Cast<object?>().Select((item, index) =>
+            new SelectOption(GetItemLabel(item), UsesIndex ? index : item)) ?? [];
+    }
+
+    private string GetItemLabel(object? item)
+    {
+        if (item is null)
+        {
+            return PlaceholderText ?? string.Empty;
+        }
+
+        if (DisplayMemberBinding is null)
+        {
+            return item.ToString() ?? string.Empty;
+        }
+
+        labelEvaluator.DataContext = item;
+        var label = labelEvaluator.Text;
+        labelEvaluator.DataContext = null;
+        return label ?? string.Empty;
+    }
+
     private void RefreshOptions()
     {
         visibleOptions.Clear();
@@ -198,7 +307,7 @@ public sealed partial class LabeledSelect : UserControl
         if (OptionsPopup.IsOpen)
         {
             var query = UseInput ? SearchBox.Text?.Trim() ?? string.Empty : string.Empty;
-            var matching = (Options ?? []).Where(option =>
+            var matching = GetOptions().Where(option =>
                 option.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase));
 
             foreach (var group in matching.GroupBy(option => string.IsNullOrEmpty(option.Group) ? null : option.Group))
@@ -238,7 +347,7 @@ public sealed partial class LabeledSelect : UserControl
     {
         Button row = Multiple ? new CheckBox() : new Button { Classes = { "text-action" } };
         row.Classes.Add("select-option");
-        row.Content = new TextBlock { Text = option.Label, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
+        row.Content = new TextBlock { Text = option.Label, Classes = { "select-option-label" } };
         AutomationProperties.SetName(row, option.Label);
         row.Click += (_, _) => Select(option.Value);
         return row;
@@ -246,8 +355,8 @@ public sealed partial class LabeledSelect : UserControl
 
     private void RefreshSelection()
     {
-        IReadOnlyList<object> values = Multiple ? SelectedValues ?? [] : SelectedValue is { } value ? [value] : [];
-        var labels = (Options ?? []).Where(option => values.Contains(option.Value)).Select(option => option.Label).ToArray();
+        IReadOnlyList<object> values = Multiple ? SelectedValues ?? [] : SingleSelection is { } value ? [value] : [];
+        var labels = GetOptions().Where(option => values.Contains(option.Value)).Select(option => option.Label).ToArray();
         SelectionText.Text = labels.Length == 0 ? PlaceholderText : string.Join(", ", labels);
         DropdownButton.IsTabStop = !UseInput;
         SearchBox.PlaceholderText = OptionsPopup.IsOpen
@@ -273,10 +382,15 @@ public sealed partial class LabeledSelect : UserControl
         }
     }
 
-    private void Select(object value)
+    private void Select(object? value)
     {
         if (Multiple)
         {
+            if (value is null)
+            {
+                return;
+            }
+
             var values = SelectedValues ?? [];
             SetCurrentValue(SelectedValuesProperty, values.Contains(value)
                 ? values.Where(selected => !Equals(selected, value)).ToArray()
@@ -284,7 +398,7 @@ public sealed partial class LabeledSelect : UserControl
             return;
         }
 
-        SetCurrentValue(SelectedValueProperty, value);
+        SetSingleSelection(value);
         CloseAndFocusField();
     }
 
@@ -296,10 +410,22 @@ public sealed partial class LabeledSelect : UserControl
         }
         else
         {
-            SetCurrentValue(SelectedValueProperty, null);
+            SetSingleSelection(null);
         }
 
         CloseAndFocusField();
+    }
+
+    private void SetSingleSelection(object? value)
+    {
+        if (UsesIndex)
+        {
+            SetCurrentValue(SelectedIndexProperty, value is int index ? index : -1);
+        }
+        else
+        {
+            SetCurrentValue(SelectedValueProperty, value);
+        }
     }
 
     private void OnDropdownClick(object? sender, RoutedEventArgs e)
@@ -329,7 +455,7 @@ public sealed partial class LabeledSelect : UserControl
                 }
                 else
                 {
-                    var currentRow = visibleOptions.FirstOrDefault(entry => Equals(entry.Option.Value, SelectedValue)).Row;
+                    var currentRow = visibleOptions.FirstOrDefault(entry => Equals(entry.Option.Value, SingleSelection)).Row;
                     (currentRow ?? visibleOptions.FirstOrDefault().Row)?.Focus();
                 }
             }

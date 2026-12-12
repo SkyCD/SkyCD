@@ -67,15 +67,6 @@
         <Style Selector=":is(Control).optionsSearchContext">
             <Setter Property="Opacity" Value="0.65" />
         </Style>
-        <!-- The inline clear sits on the combo surface, so only the glyph reacts to hover. -->
-        <Style Selector="Button.inline-clear">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Cursor" Value="Hand" />
-        </Style>
-        <Style Selector="Button.inline-clear:pointerover iconPacks|PackIconControl">
-            <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}" />
-        </Style>
     </Window.Styles>
 
     <Window.Resources>
@@ -1226,9 +1217,12 @@
                                             </Grid>
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell editor">
-                                            <multiSelect:MultiSelectDropdown Classes="grid-editor"
-                                                                             ItemsSource="{Binding TypeOptions}"
-                                                                             PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SelectItemTypes}}" />
+                                            <input:LabeledSelect Classes="grid-editor" Multiple="True" UseInput="True"
+                                                                 ItemsSource="{Binding TypeOptions}"
+                                                                 SelectedValues="{Binding SelectedTypeValues}"
+                                                                 DisplayMemberBinding="{ReflectionBinding Label}"
+                                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectItemTypes}}"
+                                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SelectItemTypes}}" />
                                         </Border>
                                         <Border Grid.Column="3" Classes="grid-cell editor">
                                             <colorSelect:ColorPaletteDropdownControl Classes="grid-editor"
@@ -1409,13 +1403,15 @@
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
-                                                <multiSelect:MultiSelectDropdown Classes="grid-editor"
-                                                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RequiredFields}}"
-                                                                                 ItemsSource="{Binding FieldOptions}"
-                                                                                 Classes.invalid="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                                                                 AutomationProperties.HelpText="{Binding FieldNamesValidationMessage}"
-                                                                                 LostFocus="OnRequiredFieldNamesLostFocus"
-                                                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SelectRequiredFields}}" />
+                                                <input:LabeledSelect Classes="grid-editor" Multiple="True" UseInput="True"
+                                                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RequiredFields}}"
+                                                                     ItemsSource="{Binding FieldOptions}"
+                                                                     SelectedValues="{Binding SelectedFieldValues}"
+                                                                     DisplayMemberBinding="{ReflectionBinding Label}"
+                                                                     Classes.invalid="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                                     AutomationProperties.HelpText="{Binding FieldNamesValidationMessage}"
+                                                                     LostFocus="OnRequiredFieldNamesLostFocus"
+                                                                     PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SelectRequiredFields}}" />
                                                 <Border Grid.Column="1" Classes="grid-validation-indicator"
                                                         IsVisible="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                         AutomationProperties.Name="{Binding FieldNamesValidationMessage}"
@@ -1905,36 +1901,14 @@
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemEntries}}"
                                                VerticalAlignment="Center" />
-                                    <Grid Grid.Column="1"
-                                          MinWidth="280"
-                                          HorizontalAlignment="Left">
-                                        <ComboBox Padding="{DynamicResource SkyComboBoxInlineClearPadding}"
-                                                  ItemsSource="{Binding HiddenSystemPolicyOptions}"
-                                                  SelectedIndex="{Binding SelectedHiddenSystemPolicyIndex}"
-                                                  PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyPlaceholder}}" />
-                                        <Button Classes="icon-action inline-clear"
-                                                HorizontalAlignment="Right"
-                                                VerticalAlignment="Center"
-                                                HorizontalContentAlignment="Right"
-                                                Padding="0"
-                                                Margin="{DynamicResource SkyComboBoxInlineClearMargin}"
-                                                IsVisible="{Binding HasHiddenSystemPolicySelection}"
-                                                AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyClear}}"
-                                                ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyClear}}"
-                                                Command="{Binding ClearHiddenSystemPolicyCommand}">
-                                            <Border Width="{DynamicResource SkyComboBoxInlineClearBadgeSize}"
-                                                    Height="{DynamicResource SkyComboBoxInlineClearBadgeSize}"
-                                                    CornerRadius="{DynamicResource SkyCornerRadiusLarge}"
-                                                    Background="{DynamicResource ThemeControlMidBrush}">
-                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.X}"
-                                                                          Width="{DynamicResource SkyComboBoxInlineClearIconSize}"
-                                                                          Height="{DynamicResource SkyComboBoxInlineClearIconSize}"
-                                                                          Foreground="{DynamicResource ThemeBackgroundBrush}"
-                                                                          HorizontalAlignment="Center"
-                                                                          VerticalAlignment="Center" />
-                                            </Border>
-                                        </Button>
-                                    </Grid>
+                                    <input:LabeledSelect Grid.Column="1"
+                                                         MinWidth="280"
+                                                         HorizontalAlignment="Left"
+                                                         ItemsSource="{Binding HiddenSystemPolicyOptions}"
+                                                         SelectedIndex="{Binding SelectedHiddenSystemPolicyIndex}"
+                                                         Clearable="True"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemEntries}}"
+                                                         PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyPlaceholder}}" />
                                 </Grid>
                                 <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SkipRecycleBins}}"
                                           IsChecked="{Binding SkipRecycleBins}" />
@@ -2024,9 +1998,9 @@
                                             </Grid>
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell editor">
-                                            <ComboBox Classes="grid-editor"
-                                                      ItemsSource="{Binding EntryTypeOptions}"
-                                                      SelectedIndex="{Binding EntryTypeIndex, Mode=TwoWay}" />
+                                            <input:LabeledSelect Classes="grid-editor"
+                                                                 ItemsSource="{Binding EntryTypeOptions}"
+                                                                 SelectedIndex="{Binding EntryTypeIndex, Mode=TwoWay}" />
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell">
                                             <CheckBox Classes="grid-editor"
@@ -2095,11 +2069,12 @@
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanConcurrencyMode}}"
                                                VerticalAlignment="Center" />
-                                    <ComboBox Grid.Column="1"
-                                              MinWidth="220"
-                                              HorizontalAlignment="Left"
-                                              ItemsSource="{Binding ScanConcurrencyModeOptions}"
-                                              SelectedIndex="{Binding SelectedScanConcurrencyModeIndex}" />
+                                    <input:LabeledSelect Grid.Column="1"
+                                                         MinWidth="220"
+                                                         HorizontalAlignment="Left"
+                                                         ItemsSource="{Binding ScanConcurrencyModeOptions}"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ScanConcurrencyMode}}"
+                                                         SelectedIndex="{Binding SelectedScanConcurrencyModeIndex}" />
                                 </Grid>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}"
                                       IsVisible="{Binding IsManualScanConcurrency}">
@@ -2261,15 +2236,10 @@
                                         IsVisible="{Binding ShowToolbarSelector}">
                                 <TextBlock x:Name="ToolbarSelectorLabel" VerticalAlignment="Center"
                                            Text="{i18n:Translate {x:Static i18n:UiKeys.Toolbar}}" />
-                                <ComboBox x:Name="ToolbarSelector" ItemsSource="{Binding ToolbarTargets}"
-                                          SelectedItem="{Binding SelectedToolbarTarget, Mode=TwoWay}"
-                                          AutomationProperties.LabeledBy="{Binding #ToolbarSelectorLabel}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:ToolbarCustomizationTarget">
-                                            <TextBlock Text="{Binding Title}" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
+                                <input:LabeledSelect x:Name="ToolbarSelector" ItemsSource="{Binding ToolbarTargets}"
+                                                     SelectedValue="{Binding SelectedToolbarTarget, Mode=TwoWay}"
+                                                     AutomationProperties.LabeledBy="{Binding #ToolbarSelectorLabel}"
+                                                     DisplayMemberBinding="{ReflectionBinding Title}" />
                             </StackPanel>
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CustomizeToolbarHint}}"
                                        TextWrapping="Wrap" />
@@ -2440,15 +2410,11 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AiImplementation}}"
                                                VerticalAlignment="Center" />
-                                    <ComboBox Grid.Column="1"
-                                              ItemsSource="{Binding AiDescriptionImplementations}"
-                                              SelectedItem="{Binding SelectedAiDescriptionImplementation}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="hostmedia:AiDescriptionImplementationChoice">
-                                                <TextBlock Text="{Binding Name}" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
+                                    <input:LabeledSelect Grid.Column="1"
+                                                         ItemsSource="{Binding AiDescriptionImplementations}"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AiImplementation}}"
+                                                         SelectedValue="{Binding SelectedAiDescriptionImplementation}"
+                                                         DisplayMemberBinding="{ReflectionBinding Name}" />
                                 </Grid>
 
                                 <StackPanel Spacing="{DynamicResource SkySpaceSm}">

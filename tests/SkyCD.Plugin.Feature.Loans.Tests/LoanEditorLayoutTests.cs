@@ -63,7 +63,7 @@ public sealed class LoanEditorLayoutTests
     public void BorrowerRow_OffersSelectionAndOptionsNavigation()
     {
         var form = GetFormStack();
-        Assert.Single(form.Elements(Avalonia + "ComboBox"));
+        Assert.Single(form.Elements(XName.Get("LabeledSelect", "using:SkyCD.UI.Controls.Inputs")));
         Assert.Contains(form.Elements(Avalonia + "Button"),
             button => (string?)button.Attribute("Command") == "{Binding ManageBorrowersCommand}");
         Assert.DoesNotContain(form.Descendants(),

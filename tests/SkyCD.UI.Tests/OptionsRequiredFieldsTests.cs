@@ -13,7 +13,7 @@ using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Controls.Selectors.MultiSelectDropdown;
+using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -41,17 +41,15 @@ public sealed class OptionsRequiredFieldsTests
             Assert.Equal("Required fields", AutomationProperties.GetName(dropdown));
             Assert.Equal(BuiltInChoices, fallback.FieldOptions.Select(static option => option.Label));
 
-            var field = dropdown.FindControl<TextBox>("InlineSearchTextBox")!;
-            Assert.Equal("Description", field.Text);
+            Assert.Equal("Description", dropdown.FindControl<TextBlock>("SelectionText")!.Text);
 
             var list = OpenDropdown(dropdown);
             var title = fallback.FieldOptions.Single(static option => option.Label == "Title");
-            list.SelectedItem = title;
-            RaiseKey(list, Key.Enter);
+            ToggleFromKeyboard(list, "Title");
             Dispatcher.UIThread.RunJobs();
 
             Assert.True(title.IsSelected);
-            Assert.Equal("Description, Title", field.Text);
+            Assert.Equal("Description, Title", dropdown.FindControl<TextBlock>("SelectionText")!.Text);
             Assert.Equal(new[] { "Description", "Title" },
                 model.GetRequiredFieldRules().Single(rule => rule.FileType == "*/*").Fields);
         }
@@ -74,39 +72,38 @@ public sealed class OptionsRequiredFieldsTests
         {
             window.UpdateLayout();
             var dropdown = FindFieldDropdown(window, fallback);
-            var field = dropdown.FindControl<TextBox>("InlineSearchTextBox")!;
+            var field = dropdown.FindControl<TextBox>("SearchBox")!;
             var list = OpenDropdown(dropdown);
             var album = fallback.FieldOptions.Single(static option => option.Label == "Album");
 
             RaiseKey(field, Key.Down);
             Dispatcher.UIThread.RunJobs();
-            list.UpdateLayout();
-            Assert.Same(album, list.SelectedItem);
-            Assert.Equal("Album", AutomationProperties.GetName(list.ContainerFromIndex(0)!));
+            var choice = FindChoice(list, "Album");
+            Assert.True(choice.IsFocused);
 
-            RaiseKey(list, Key.Enter);
+            PressChoice(choice);
             Dispatcher.UIThread.RunJobs();
             Assert.True(album.IsSelected);
-            Assert.Equal("Album, Description", field.Text);
+            Assert.Equal("Album, Description", dropdown.FindControl<TextBlock>("SelectionText")!.Text);
 
             // Leaving the field commits the summary and a second focus pass starts from a clean filter, so the
             // already-selected first choice can be stepped onto and toggled off again.
             FocusMimeCell(window, "*/*");
-            Assert.Equal("Album, Description", field.Text);
+            Assert.Equal("Album, Description", dropdown.FindControl<TextBlock>("SelectionText")!.Text);
 
             list = OpenDropdown(dropdown);
             RaiseKey(field, Key.Down);
             Dispatcher.UIThread.RunJobs();
-            Assert.Same(album, list.SelectedItem);
-            RaiseKey(list, Key.Enter);
+            choice = FindChoice(list, "Album");
+            Assert.True(choice.IsFocused);
+            PressChoice(choice);
             Dispatcher.UIThread.RunJobs();
             Assert.False(album.IsSelected);
 
-            list.SelectedItem = fallback.FieldOptions.Single(static option => option.Label == "Description");
-            RaiseKey(list, Key.Enter);
+            ToggleFromKeyboard(list, "Description");
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal("Select required fields", field.Text);
+            Assert.Equal("Select required fields", dropdown.FindControl<TextBlock>("SelectionText")!.Text);
             Assert.Empty(model.GetRequiredFieldRules().Single(rule => rule.FileType == "*/*").Fields);
         }
         finally
@@ -130,8 +127,8 @@ public sealed class OptionsRequiredFieldsTests
             var dropdown = FindFieldDropdown(window, fallback);
             var list = OpenDropdown(dropdown);
 
-            ClickCheckBox(list, fallback, "Artist");
-            ClickCheckBox(list, fallback, "Tags");
+            ClickCheckBox(list, "Artist");
+            ClickCheckBox(list, "Tags");
 
             Assert.Equal(["Artist", "Description", "Tags"], fallback.SelectedFieldNames);
             Assert.Equal(["Artist", "Description", "Tags"],
@@ -140,7 +137,7 @@ public sealed class OptionsRequiredFieldsTests
             // Leaving the field closes the popup so the next focus pass starts from an unfiltered list.
             FocusMimeCell(window, "*/*");
             list = OpenDropdown(dropdown);
-            ClickCheckBox(list, fallback, "Description");
+            ClickCheckBox(list, "Description");
 
             Assert.Equal(["Artist", "Tags"], fallback.SelectedFieldNames);
             Assert.Equal(["Artist", "Tags"],
@@ -172,7 +169,7 @@ public sealed class OptionsRequiredFieldsTests
             // "Owner" was a custom property that no longer exists and KnownPropertyKeys.FullName is scan-owned: both stay
             // visible and selected instead of being dropped when the rule is saved.
             Assert.Equal([KnownPropertyKeys.FullName, "Owner"], row.SelectedFieldNames);
-            Assert.Equal("full_name, Owner", dropdown.FindControl<TextBox>("InlineSearchTextBox")!.Text);
+            Assert.Equal("full_name, Owner", dropdown.FindControl<TextBlock>("SelectionText")!.Text);
 
             model.ValidateRequiredFieldNames(row);
             var indicator = FindFieldNamesIndicator(dropdown);
@@ -184,8 +181,7 @@ public sealed class OptionsRequiredFieldsTests
             Assert.False(model.DialogAccepted);
 
             var list = OpenDropdown(dropdown);
-            list.SelectedItem = row.FieldOptions.Single(static option => option.Label == KnownPropertyKeys.FullName);
-            RaiseKey(list, Key.Enter);
+            ToggleFromKeyboard(list, KnownPropertyKeys.FullName);
             model.ConfirmCommand.Execute(null);
 
             Assert.True(model.DialogAccepted);
@@ -216,7 +212,7 @@ public sealed class OptionsRequiredFieldsTests
             var indicator = FindFieldNamesIndicator(dropdown);
             Assert.False(indicator.IsVisible);
 
-            var field = dropdown.FindControl<TextBox>("InlineSearchTextBox")!;
+            var field = dropdown.FindControl<TextBox>("SearchBox")!;
             Assert.True(field.Focus());
             FocusMimeCell(window, "video/*");
             Dispatcher.UIThread.RunJobs();
@@ -301,21 +297,45 @@ public sealed class OptionsRequiredFieldsTests
         }
     }
 
-    private static MultiSelectDropdown FindFieldDropdown(Window window, RequiredFieldRuleRow row) =>
-        Assert.Single(window.GetVisualDescendants().OfType<MultiSelectDropdown>(),
-            control => !control.IsIconPicker && ReferenceEquals(control.ItemsSource, row.FieldOptions));
+    private static LabeledSelect FindFieldDropdown(Window window, RequiredFieldRuleRow row) =>
+        Assert.Single(window.GetVisualDescendants().OfType<LabeledSelect>(),
+            control => ReferenceEquals(control.ItemsSource, row.FieldOptions));
 
-    private static Border FindFieldNamesIndicator(MultiSelectDropdown dropdown) =>
+    private static Border FindFieldNamesIndicator(LabeledSelect dropdown) =>
         Assert.Single(Assert.IsType<Grid>(dropdown.Parent).Children.OfType<Border>(),
             border => border.Classes.Contains("grid-validation-indicator"));
 
-    private static ListBox OpenDropdown(MultiSelectDropdown dropdown)
+    private static StackPanel OpenDropdown(LabeledSelect dropdown)
     {
-        var popup = dropdown.FindControl<Popup>("DropdownPopup")!;
-        Assert.True(dropdown.FindControl<TextBox>("InlineSearchTextBox")!.Focus());
-        Dispatcher.UIThread.RunJobs();
+        var popup = dropdown.FindControl<Popup>("OptionsPopup")!;
+        var search = dropdown.FindControl<TextBox>("SearchBox")!;
+        Assert.True(search.Focus());
+        if (!popup.IsOpen)
+        {
+            RaiseKey(search, Key.Down);
+            Dispatcher.UIThread.RunJobs();
+        }
+
         Assert.True(popup.IsOpen);
-        return dropdown.FindControl<ListBox>("ItemsListBox")!;
+        return dropdown.FindControl<StackPanel>("OptionRows")!;
+    }
+
+    private static CheckBox FindChoice(StackPanel list, string label) =>
+        Assert.Single(list.Children.OfType<CheckBox>(), choice => AutomationProperties.GetName(choice) == label);
+
+    private static void ToggleFromKeyboard(StackPanel list, string label)
+    {
+        var choice = FindChoice(list, label);
+        Assert.True(choice.Focus());
+        PressChoice(choice);
+    }
+
+    private static void PressChoice(CheckBox choice)
+    {
+        var root = TopLevel.GetTopLevel(choice)!;
+        root.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        root.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static void RaiseKey(Control target, Key key) => target.RaiseEvent(new KeyEventArgs
@@ -338,17 +358,17 @@ public sealed class OptionsRequiredFieldsTests
     /// Clicks a rendered choice through the headless input stack, so popup hit-testing and pointer routing are
     /// exercised the way a user click is.
     /// </summary>
-    private static void ClickCheckBox(ListBox list, RequiredFieldRuleRow row, string label)
+    private static void ClickCheckBox(StackPanel list, string label)
     {
-        var option = row.FieldOptions.Single(candidate => candidate.Label == label);
-        var container = list.GetVisualDescendants().OfType<ListBoxItem>()
-            .First(item => ReferenceEquals(item.DataContext, option));
-        var target = container.GetVisualDescendants().OfType<CheckBox>().First();
+        var target = FindChoice(list, label);
         Assert.True(target.IsEffectivelyVisible);
 
+        target.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
         var root = TopLevel.GetTopLevel(target)!;
-        var point = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), root)
-            ?? default;
+        root.UpdateLayout();
+        var point = target.TranslatePoint(new Point(target.Padding.Left + 4, target.Bounds.Height / 2), root)
+            ?? throw new System.InvalidOperationException("The choice must belong to the popup visual tree.");
         root.MouseMove(point);
         root.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
         root.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
