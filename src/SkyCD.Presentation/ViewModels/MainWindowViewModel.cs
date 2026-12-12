@@ -266,7 +266,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         aiDescriptionService = catalogRepository is null
             ? null
             : new AiDescriptionService(catalogRepository, mediaCacheStore, descriptionExtensionManager.Capability,
-                aiScanPolicyFactory);
+                aiScanPolicyFactory, descriptionExtensionManager.ActivePluginId);
         catalogMetadataWorkflow = catalogRepository is not null && onlineMetadataService is not null
             ? new CatalogMetadataWorkflow(catalogRepository, mediaCacheStore, onlineMetadataService)
             : null;

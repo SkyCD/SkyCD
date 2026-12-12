@@ -16,11 +16,14 @@ public sealed record AiDescriptionImplementationChoice(string Id, string Name);
 public sealed class DescriptionExtensionManager
 {
     private readonly IReadOnlyList<IDescriptionGeneratorCapability> capabilities;
+    private readonly Func<IDescriptionGeneratorCapability, string?>? resolvePluginId;
     private string? selectedImplementationId;
 
-    public DescriptionExtensionManager(IEnumerable<IDescriptionGeneratorCapability> capabilities)
+    public DescriptionExtensionManager(IEnumerable<IDescriptionGeneratorCapability> capabilities,
+        Func<IDescriptionGeneratorCapability, string?>? resolvePluginId = null)
     {
         ArgumentNullException.ThrowIfNull(capabilities);
+        this.resolvePluginId = resolvePluginId;
         this.capabilities = capabilities.OrderByDescending(capability => MetadataPluginPriority.Read(capability) ?? 0)
             .ToArray();
         Capability = this.capabilities.FirstOrDefault();
@@ -38,6 +41,9 @@ public sealed class DescriptionExtensionManager
 
     /// <summary>The effective implementation id, including the first-available fallback.</summary>
     public string? ActiveImplementationId => Capability?.ImplementationId;
+
+    /// <summary>The discovered plugin that owns the effective capability.</summary>
+    public string? ActivePluginId => Capability is { } capability ? resolvePluginId?.Invoke(capability) : null;
 
     /// <summary>The capability used for generation; never null while an implementation is installed.</summary>
     public IDescriptionGeneratorCapability? Capability { get; private set; }

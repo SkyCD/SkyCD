@@ -220,7 +220,9 @@ public sealed class PluginServiceRegistrator
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterInstance(new DescriptionExtensionManager(plugins.SelectMany(plugin =>
-            plugin.Capabilities.OfType<IDescriptionGeneratorCapability>())),
+                plugin.Capabilities.OfType<IDescriptionGeneratorCapability>()),
+            capability => plugins.FirstOrDefault(plugin =>
+                plugin.Capabilities.Any(candidate => ReferenceEquals(candidate, capability)))?.Id),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Aggregate enabled filter plugins.
