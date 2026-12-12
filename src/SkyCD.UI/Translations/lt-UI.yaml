@@ -28,6 +28,7 @@ dialog:
   add_item:
     list: "Pridėti į sąrašą"
     to_add_to_library: "Numeskite, kad pridėtumėte į bibliotekos šaknį"
+    destination: "Paskirties vieta"
     target_format: "Paskirties vieta: „{0}“"
     dropped_roots: "Numesti elementai:"
     from_media: "Iš laikmenos"

@@ -38,6 +38,7 @@ public static class UiKeys
     public const string Cancel = "core.common.cancel";
     public const string Yes = "core.common.yes";
     public const string No = "core.common.no";
+    public const string AddToListDestination = "core.dialog.add_item.destination";
     public const string AddToList = "core.dialog.add_item.list";
     public const string DropToAddToLibrary = "core.dialog.add_item.to_add_to_library";
     public const string DropTargetFormat = "core.dialog.add_item.target_format";

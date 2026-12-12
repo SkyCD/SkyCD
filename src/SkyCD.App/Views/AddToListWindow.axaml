@@ -318,35 +318,37 @@
                         <TextBlock IsVisible="{Binding IsSourceTitleOnly}"
                                    Text="{i18n:Translate {x:Static i18n:UiKeys.TitleOnlyMediaHint}}"
                                    TextWrapping="Wrap" />
-                        <RadioButton IsChecked="{Binding IsTargetNewMedia, Mode=OneWay}"
-                                     Command="{Binding SelectTargetCommand}"
-                                     CommandParameter="NewMedia">
-                            <Panel>
-                                <TextBlock IsVisible="{Binding !IsSourceInternet}"
-                                           Text="{i18n:Translate {x:Static i18n:UiKeys.AsNewMedia}}" />
-                                <TextBlock IsVisible="{Binding IsSourceInternet}"
-                                           Text="{i18n:Translate {x:Static i18n:UiKeys.AsNewSourceFolder}}" />
-                            </Panel>
-                        </RadioButton>
-                        <!--
-                            The destination reads as the option's own second line so the value stays
-                            attached to the choice that owns it (#1314), and vanishes with the choice.
-                        -->
-                        <RadioButton IsChecked="{Binding IsTargetSelectedFolder, Mode=OneWay}"
-                                     IsEnabled="{Binding CanTargetSelectedFolder}"
-                                     Command="{Binding SelectTargetCommand}"
-                                     CommandParameter="SelectedFolder">
-                            <StackPanel>
-                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ToSelectedMediaFolder}}"
-                                           TextWrapping="Wrap" />
-                                <TextBlock x:Name="TargetParentDescriptionText"
-                                           Classes="caption"
-                                           Margin="{DynamicResource SkyGapTopXxs}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding HasTargetParentDescription}"
-                                           Text="{Binding TargetParentDescription}" />
-                            </StackPanel>
-                        </RadioButton>
+                        <input:RadioChoiceGroup Label="{i18n:Translate {x:Static i18n:UiKeys.AddToListDestination}}">
+                            <RadioButton IsChecked="{Binding IsTargetNewMedia, Mode=OneWay}"
+                                         Command="{Binding SelectTargetCommand}"
+                                         CommandParameter="NewMedia">
+                                <Panel>
+                                    <TextBlock IsVisible="{Binding !IsSourceInternet}"
+                                               Text="{i18n:Translate {x:Static i18n:UiKeys.AsNewMedia}}" />
+                                    <TextBlock IsVisible="{Binding IsSourceInternet}"
+                                               Text="{i18n:Translate {x:Static i18n:UiKeys.AsNewSourceFolder}}" />
+                                </Panel>
+                            </RadioButton>
+                            <!--
+                                The destination reads as the option's own second line so the value stays
+                                attached to the choice that owns it (#1314), and vanishes with the choice.
+                            -->
+                            <RadioButton IsChecked="{Binding IsTargetSelectedFolder, Mode=OneWay}"
+                                         IsEnabled="{Binding CanTargetSelectedFolder}"
+                                         Command="{Binding SelectTargetCommand}"
+                                         CommandParameter="SelectedFolder">
+                                <StackPanel>
+                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ToSelectedMediaFolder}}"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock x:Name="TargetParentDescriptionText"
+                                               Classes="caption"
+                                               Margin="{DynamicResource SkyGapTopXxs}"
+                                               TextWrapping="Wrap"
+                                               IsVisible="{Binding HasTargetParentDescription}"
+                                               Text="{Binding TargetParentDescription}" />
+                                </StackPanel>
+                            </RadioButton>
+                        </input:RadioChoiceGroup>
                     </StackPanel>
                 </Grid>
             </ScrollViewer>
