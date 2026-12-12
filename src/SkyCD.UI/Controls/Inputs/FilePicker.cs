@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.UI.Controls.Inputs;
@@ -95,7 +96,12 @@ public sealed class FilePicker : PathPickerBase
             ? Path.GetDirectoryName(path)
             : null;
         using var startFolder = await TryGetStartFolderAsync(storage, directory);
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        if (owner is null || !ReferenceEquals(owner, TopLevel.GetTopLevel(this)) || !IsEffectivelyVisible)
+        {
+            return;
+        }
+
+        var files = await ModalStoragePicker.OpenFileAsync(owner, new FilePickerOpenOptions
         {
             Title = PickerTitle ?? Label ?? PathName ?? LocalizationService.Current.Get(UiKeys.BrowseFile),
             AllowMultiple = false,

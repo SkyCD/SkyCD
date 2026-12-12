@@ -98,7 +98,6 @@ public partial class MainWindow
             appOptionsRepository.GetOrCreateAppOptions().PluginPath,
             (path, token) => ScanPluginsAsync(e.Dialog, path, token, refreshRuntimeConsumers: true),
             cancellationToken);
-        e.Dialog.SetPluginPathBrowser(() => RunUiActionAsync(() => e.Dialog.BrowsePluginPathAsync(PickPluginFolderAsync)));
         e.Dialog.SetPluginFolderOpener(OpenPluginFolder);
         // Discovery is the dialog's only slow dependency: it runs off the UI thread on commit only.
         e.Dialog.SetPluginPathScanner((pluginPath, cancellationToken) =>
@@ -107,6 +106,8 @@ public partial class MainWindow
         {
             DataContext = e.Dialog
         };
+        e.Dialog.SetPluginPathBrowser(() => RunUiActionAsync(() =>
+            e.Dialog.BrowsePluginPathAsync(path => PickPluginFolderAsync(dialog, path))));
         string? pendingCatalogPassword = null;
         dialog.ChangeCatalogPasswordButton.Click += async (_, _) =>
         {
@@ -367,14 +368,14 @@ public partial class MainWindow
     }
 
 
-    private async Task<string?> PickPluginFolderAsync(string? startFolder)
+    private static async Task<string?> PickPluginFolderAsync(OptionsWindow owner, string? startFolder)
     {
         IStorageFolder? suggestedStartLocation = null;
         if (!string.IsNullOrEmpty(startFolder))
         {
             try
             {
-                suggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(startFolder);
+                suggestedStartLocation = await owner.StorageProvider.TryGetFolderFromPathAsync(startFolder);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -382,7 +383,7 @@ public partial class MainWindow
             }
         }
 
-        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        var picked = await ModalStoragePicker.OpenFolderAsync(owner, new FolderPickerOpenOptions
         {
             Title = LocalizationService.Current.Get(TextKeys.SelectPlugInDirectory),
             AllowMultiple = false,
