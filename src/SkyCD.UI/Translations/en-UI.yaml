@@ -103,14 +103,6 @@ window:
     title: "Plug-ins"
     installed_section_header: "Installed ({0})"
     marketplace_section_header: "Marketplace ({0})"
-    installed_expand:
-      tooltip: "Expand installed plugins"
-    installed_collapse:
-      tooltip: "Collapse installed plugins"
-    marketplace_expand:
-      tooltip: "Expand Marketplace"
-    marketplace_collapse:
-      tooltip: "Collapse Marketplace"
     filter_all: "All"
     filter_installed: "Installed"
     filter_marketplace: "Marketplace"

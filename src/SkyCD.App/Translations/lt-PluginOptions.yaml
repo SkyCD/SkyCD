@@ -1,0 +1,10 @@
+window:
+  plugins:
+    installed_expand:
+      tooltip: "Išskleisti įdiegtus papildinius"
+    installed_collapse:
+      tooltip: "Suskleisti įdiegtus papildinius"
+    marketplace_expand:
+      tooltip: "Išskleisti rinką"
+    marketplace_collapse:
+      tooltip: "Suskleisti rinką"

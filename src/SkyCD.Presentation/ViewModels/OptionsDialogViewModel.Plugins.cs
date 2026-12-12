@@ -70,10 +70,14 @@ public partial class OptionsDialogViewModel
         !IsPluginPathScanning && !PluginScanFailed && FilteredPlugins.Count == 0;
 
     public string MarketplaceSectionToggleLabel =>
-        LocalizationService.Current.Get(IsMarketplaceSectionExpanded ? UiKeys.PluginMarketplaceCollapseTooltip : UiKeys.PluginMarketplaceExpandTooltip);
+        LocalizationService.Current.Get(IsMarketplaceSectionExpanded
+            ? "core.window.plugins.marketplace_collapse.tooltip"
+            : "core.window.plugins.marketplace_expand.tooltip");
 
     public string InstalledSectionToggleLabel =>
-        LocalizationService.Current.Get(IsInstalledSectionExpanded ? UiKeys.PluginInstalledCollapseTooltip : UiKeys.PluginInstalledExpandTooltip);
+        LocalizationService.Current.Get(IsInstalledSectionExpanded
+            ? "core.window.plugins.installed_collapse.tooltip"
+            : "core.window.plugins.installed_expand.tooltip");
 
     public bool ShowMarketplacePaneEmptyState =>
         IsMarketplaceSectionExpanded && !IsMarketplaceOffline && !IsMarketplaceLoading &&

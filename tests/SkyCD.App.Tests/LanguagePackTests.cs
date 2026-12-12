@@ -39,6 +39,21 @@ public sealed class LanguagePackTests : IDisposable
         Assert.Equal("OK", service.Get(UiKeys.Ok));
     }
 
+    [Theory]
+    [InlineData("en", "Expand installed plugins", "Collapse installed plugins", "Expand Marketplace", "Collapse Marketplace")]
+    [InlineData("lt", "Išskleisti įdiegtus papildinius", "Suskleisti įdiegtus papildinius", "Išskleisti rinką", "Suskleisti rinką")]
+    public void AppPack_ProvidesPluginDisclosureTooltips(
+        string cultureName, string installedExpand, string installedCollapse, string marketplaceExpand, string marketplaceCollapse)
+    {
+        var service = new LocalizationService();
+        var culture = CultureInfo.GetCultureInfo(cultureName);
+
+        Assert.Equal(installedExpand, service.Get("core.window.plugins.installed_expand.tooltip", culture));
+        Assert.Equal(installedCollapse, service.Get("core.window.plugins.installed_collapse.tooltip", culture));
+        Assert.Equal(marketplaceExpand, service.Get("core.window.plugins.marketplace_expand.tooltip", culture));
+        Assert.Equal(marketplaceCollapse, service.Get("core.window.plugins.marketplace_collapse.tooltip", culture));
+    }
+
     [Fact]
     public void Discovery_SkipsMalformedAndEmptyPacksAndKeepsEnglishFallback()
     {

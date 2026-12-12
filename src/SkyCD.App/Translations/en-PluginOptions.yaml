@@ -1,0 +1,10 @@
+window:
+  plugins:
+    installed_expand:
+      tooltip: "Expand installed plugins"
+    installed_collapse:
+      tooltip: "Collapse installed plugins"
+    marketplace_expand:
+      tooltip: "Expand Marketplace"
+    marketplace_collapse:
+      tooltip: "Collapse Marketplace"
