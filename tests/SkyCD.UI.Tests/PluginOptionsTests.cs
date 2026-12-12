@@ -156,6 +156,27 @@ public sealed class PluginOptionsTests : IDisposable
         vm.SettingCategories.Single(category => category.PluginPage?.Registration.PluginId == TestPluginId);
 
     [AvaloniaFact]
+    public void RuntimeCategoriesAreSelectableBeforeTheInstalledListLoads()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        vm.SetPluginConfigurations(manager, TimeSpan.FromSeconds(1), [TestPluginId]);
+
+        var category = TestCategory(vm);
+        Assert.Empty(vm.Plugins);
+        Assert.All(vm.SettingCategories.Where(item => item.PluginPage is not null),
+            item => Assert.Equal(TestPluginId, item.PluginPage!.Registration.PluginId));
+        vm.RestoreSettingCategory(category.Id, 0);
+        Assert.Same(category.PluginPage, vm.SelectedPluginPage);
+        Assert.False(category.PluginPage!.IsVisited);
+
+        vm.SetPlugins([new OptionsPluginItem("test", "test", "test", id: TestPluginId, isEnabled: true)]);
+        Assert.Same(category.PluginPage, vm.SelectedPluginPage);
+
+        vm.Plugins.Single().IsEnabled = false;
+        Assert.DoesNotContain(vm.SettingCategories, item => item.Id == category.Id);
+    }
+
+    [AvaloniaFact]
     public async Task ReturningFromPluginSettingsShowsThePreviouslyOpenedPluginPage()
     {
         using var vm = CreateViewModel();

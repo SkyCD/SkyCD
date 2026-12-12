@@ -75,17 +75,9 @@ public partial class MainWindow
             options.AiDescriptionImplementation);
         e.Dialog.SetAiScanExclusions(aiScanExclusionRepository.GetOrdered());
         e.Dialog.AiScanMaxFileSizeMegabytes = ToAiScanMaxFileSizeMegabytes(options.AiScanMaxFileSizeBytes);
-        // Discovery must never block opening Options; an unreachable bridge keeps the stored selection intact.
         e.Dialog.InitializeMcpTools(options.ExposedMcpTools);
-        try
-        {
-            var mcpTools = Application.Current is App app ? await app.GetMcpToolsAsync() : [];
-            e.Dialog.SetMcpTools(mcpTools.Select(tool => (tool.Name, tool.CommandPath, tool.Description)), options.ExposedMcpTools);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // Leave the page empty; saving preserves the existing selection.
-        }
+        e.Dialog.SetPluginConfigurations(ServiceProvider.Resolve<PluginConfigurationManager>(),
+            PluginConfigurationTimeout, pluginManager.Plugins.Select(static plugin => plugin.Id));
         if (DataContext is MainWindowViewModel toolbarViewModel)
         {
             e.Dialog.SetToolbarCustomization(toolbarViewModel.CreateToolbarCustomizationTargets(), toolbarViewModel.ActiveToolbarId);
@@ -158,24 +150,53 @@ public partial class MainWindow
             var initialCategory = e.Dialog.SelectedSettingCategory?.Id;
 
             bool? accepted = false;
+            using var mcpDiscoveryCancellation = new CancellationTokenSource();
             try
             {
                 var dialogOwner = owner ?? this;
                 dialog.FitToOwnerScreen(dialogOwner);
                 var closed = dialog.ShowDialog<bool?>(dialogOwner);
+                _ = LoadMcpToolsAsync();
                 var loaded = e.Dialog.ReloadPluginsAsync();
-                if (await Task.WhenAny(closed, loaded) == loaded &&
-                    !closed.IsCompleted &&
+                if (requestedCategory is not null && requestedCategory != initialCategory &&
+                    await Task.WhenAny(closed, loaded) == loaded && !closed.IsCompleted &&
                     e.Dialog.SelectedSettingCategory?.Id == initialCategory &&
-                    string.IsNullOrEmpty(e.Dialog.SettingsSearchText))
+                    string.IsNullOrEmpty(e.Dialog.SettingsSearchText) &&
+                    e.Dialog.SettingCategories.Any(category => category.Id == requestedCategory))
                 {
-                    // Contributed categories become available when the first scan finishes.
+                    // A plugin newly discovered on disk had no category in the opening runtime.
                     e.Dialog.RestoreSettingCategory(requestedCategory, options.OptionsTabIndex);
                 }
                 accepted = await closed;
+
+                async Task LoadMcpToolsAsync()
+                {
+                    if (Application.Current is not App app)
+                    {
+                        return;
+                    }
+
+                    try
+                    {
+                        var tools = await app.GetMcpToolsAsync(mcpDiscoveryCancellation.Token);
+                        if (!closed.IsCompleted)
+                        {
+                            e.Dialog.SetMcpTools(tools.Select(tool => (tool.Name, tool.CommandPath, tool.Description)),
+                                options.ExposedMcpTools);
+                        }
+                    }
+                    catch (OperationCanceledException) when (mcpDiscoveryCancellation.IsCancellationRequested)
+                    {
+                    }
+                    catch (Exception exception)
+                    {
+                        logger.LogDebug(exception, "Could not load MCP tools for Options.");
+                    }
+                }
             }
             finally
             {
+                mcpDiscoveryCancellation.Cancel();
                 e.Dialog.CompleteLanguageSelection(accepted == true);
             }
             if (accepted == true)
