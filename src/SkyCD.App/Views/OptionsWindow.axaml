@@ -546,21 +546,23 @@
                                 </Grid>
                             </StackPanel>
                             <StackPanel Grid.Row="1" Spacing="{DynamicResource SkySpaceSm}">
-                                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <actions:SplitActionButton x:Name="InstalledPluginActionButton"
                                                                PrimaryContent="{Binding PluginPrimaryActionLabel}"
-                                                               PrimaryCommand="{Binding ToggleSelectedPluginEnabledCommand}"
+                                                               PrimaryCommand="{Binding RunSelectedPluginPrimaryActionCommand}"
                                                                PrimaryToolTip="{Binding PluginPrimaryActionToolTip}"
-                                                               IsPrimaryEnabled="{Binding CanToggleSelectedPlugin}"
+                                                               IsPrimaryEnabled="{Binding CanRunSelectedPluginPrimaryAction}"
                                                                IsSecondaryVisible="{Binding CanUninstallSelectedPlugin}"
                                                                IsSecondaryEnabled="{Binding !IsPluginActionBusy}"
                                                                SecondaryContent="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallAction}}"
                                                                SecondaryCommand="{Binding RequestPluginUninstallCommand}"
                                                                SecondaryToolTip="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallActionToolTip}}" />
-                                    <TextBlock Text="{Binding SelectedPluginDetailsVersion}"
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding SelectedPluginDetailsVersion}"
+                                               TextWrapping="Wrap"
                                                Classes="caption"
                                                VerticalAlignment="Center" />
-                                </StackPanel>
+                                </Grid>
                                 <StackPanel Spacing="{DynamicResource SkySpaceXs}"
                                             IsVisible="{Binding SelectedInstalledMarketplacePackage, Converter={x:Static ObjectConverters.IsNotNull}}">
                                     <Button x:Name="InstalledPluginUpdateButton" Classes="text-action" HorizontalAlignment="Right"
@@ -580,7 +582,7 @@
                                     <TextBlock Text="{Binding PluginUninstallUnavailableMessage}"
                                                Classes="caption"
                                                TextWrapping="Wrap"
-                                               IsVisible="{Binding HasPluginUninstallUnavailableMessage}" />
+                                               IsVisible="{Binding ShowPluginUninstallUnavailableMessage}" />
                                     <Button Classes="text-action"
                                             HorizontalAlignment="Left"
                                             Content="{i18n:Translate {x:Static i18n:UiKeys.OpenFolder}}"
