@@ -13,6 +13,8 @@ public sealed class OpenCatalogState : ICatalogRepositoryProvider
     private string? path;
     private int generation;
 
+    internal CatalogFormatMetadata? FormatMetadata { get; set; }
+
     internal int Generation => Volatile.Read(ref generation);
 
     /// <summary>Gets the repository of the open catalog, or null when no catalog is open.</summary>

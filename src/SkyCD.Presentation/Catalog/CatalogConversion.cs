@@ -25,10 +25,14 @@ internal sealed class CatalogConversion(FileFormatManager formats)
             using var databases = new DatabaseManager();
             databases.Connect("default", directory.FullName);
             var repositories = new RepositoryManager(databases);
+            CatalogFormatMetadata? sourceMetadata = null;
             var (sourceFormat, unrestoredScope) = await new CatalogLoadService(formats).LoadWithFormatAsync(inputPath,
                 (payload, formatId, progress) =>
                 {
+                    sourceMetadata = CatalogFormatMetadata.Capture(payload, formatId);
                     var scope = CatalogPayloadMetadata.GetUnrestoredScope(payload);
+                    if (sourceMetadata.AppliesTo(destinationFormat))
+                        scope.RemoveAll(item => item.Category == "catalogMetadata" && sourceMetadata.Contains(item.Name));
                     var propertyFallbacks = 0;
                     CatalogImport.ReplaceContents(repositories, payload, formatId,
                         () => propertyFallbacks++, progress, cancellationToken);
@@ -53,7 +57,7 @@ internal sealed class CatalogConversion(FileFormatManager formats)
             var output = CatalogWritePreparation.BuildOutput(destinationFormat, documents, rows,
                 tags, locations.Count > 0 ? locations : null);
             await formats.WriteCatalogFileAsync(destinationFormat, destination, output.Records.ToAsyncEnumerable(),
-                output.Metadata, overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
+                sourceMetadata?.Merge(destinationFormat, output.Metadata) ?? output.Metadata, overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
 
             return (sourceFormat, destinationFormat, [.. unrestoredScope, .. loss]);
         }
