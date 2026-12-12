@@ -1,4 +1,5 @@
 exceptions:
+  plugin_io_failure: "Nepavyko atlikti operacijos su failu arba duomenų srautu."
   sky_cd:
     documents:
       collection_duplicate_name_exception: "Rinkinys „{0}“ jau yra."

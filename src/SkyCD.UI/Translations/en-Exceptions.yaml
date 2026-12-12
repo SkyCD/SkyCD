@@ -1,4 +1,5 @@
 exceptions:
+  plugin_io_failure: "A file or stream operation failed."
   sky_cd:
     documents:
       collection_duplicate_name_exception: "A collection named '{0}' already exists."
