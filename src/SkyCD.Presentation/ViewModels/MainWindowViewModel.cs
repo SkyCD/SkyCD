@@ -1637,15 +1637,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return null;
         }
 
-        var parentId = targetParentId ?? DropDestination.LibraryRootId;
-        if (parentId != DropDestination.LibraryRootId)
-        {
-            return parentId;
-        }
-
-        var library = catalogRepository?.Get(parentId)
-            ?? inMemoryCatalogEntries?.Find(entry => entry.Id == parentId);
-        return library is not null && IsTreeVisibleType(library) ? parentId : null;
+        return targetParentId;
     }
 
     public IReadOnlyList<CatalogDocument> GetAllCatalogEntries() =>
@@ -5046,8 +5038,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         IReadOnlyList<CatalogDocument>? entries = catalogRepository?.GetAll() ?? inMemoryCatalogEntries;
-        return entries is { Count: > 1 }
-            || (entries is { Count: 1 } && entries[0].Id != DropDestination.LibraryRootId);
+        return entries is { Count: > 0 };
     }
 
     private IReadOnlyList<MainMenuItemViewModel> GetToolsMenuItems()

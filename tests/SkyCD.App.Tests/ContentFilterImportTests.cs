@@ -47,7 +47,7 @@ public sealed class ContentFilterImportTests : IDisposable
             [new NameMatchingFilter("secret", expectedMimeType)]));
 
         var parentId = viewModel.ResolveAddToListParentId(
-            AddToListTargetPlacement.SelectedFolder, DropDestination.LibraryRootId);
+            AddToListTargetPlacement.SelectedFolder, null);
         var scan = new FolderCatalogScanner().Scan(new FolderScanOptions(workspace.Root, TargetParentId: parentId));
         if (!keepMimeType)
         {
@@ -73,7 +73,7 @@ public sealed class ContentFilterImportTests : IDisposable
             []));
 
         var parentId = viewModel.ResolveAddToListParentId(
-            AddToListTargetPlacement.SelectedFolder, DropDestination.LibraryRootId);
+            AddToListTargetPlacement.SelectedFolder, null);
         var scan = new FolderCatalogScanner().Scan(new FolderScanOptions(workspace.Root, TargetParentId: parentId));
         await viewModel.AddImportedDocumentsAsync(scan);
 

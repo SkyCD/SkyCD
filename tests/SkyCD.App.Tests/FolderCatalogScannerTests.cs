@@ -146,7 +146,7 @@ public sealed class FolderCatalogScannerTests : IDisposable
             IncludeSubfolders: true,
             IncludeFiles: false));
 
-        var rootDoc = Assert.Single(documents, doc => doc.ParentId == "library");
+        var rootDoc = Assert.Single(documents, doc => doc.ParentId == null);
         var subDirDoc = Assert.Single(documents, doc => doc.Type == CatalogDocumentType.Folder && doc.Id != rootDoc.Id);
         Assert.Equal(rootDoc.Id, subDirDoc.ParentId);
         Assert.Equal(1, rootDoc.ChildrenCount);
@@ -169,7 +169,7 @@ public sealed class FolderCatalogScannerTests : IDisposable
             IncludeSubfolders: false,
             IncludeFiles: true));
 
-        var rootDoc = Assert.Single(documents, doc => doc.ParentId == "library");
+        var rootDoc = Assert.Single(documents, doc => doc.ParentId == null);
         Assert.Equal(1, rootDoc.ChildrenCount);
         Assert.Equal(3L, rootDoc.Size);
         var fileDoc = Assert.Single(documents, doc => doc.Type == CatalogDocumentType.File);
@@ -256,7 +256,7 @@ public sealed class FolderCatalogScannerTests : IDisposable
 
         var documents = scanner.Scan(new FolderScanOptions(testDirectory, RootType: CatalogDocumentType.Media));
 
-        var root = Assert.Single(documents, doc => doc.ParentId == "library");
+        var root = Assert.Single(documents, doc => doc.ParentId == null);
         Assert.Equal("captured", root.Properties["FolderFact"]?.ToString());
         Assert.Equal(MediaTargetKind.Folder, mediaTargets.LastTarget?.Kind);
         Assert.Equal(testDirectory, mediaTargets.LastTarget?.Location);
@@ -272,7 +272,7 @@ public sealed class FolderCatalogScannerTests : IDisposable
 
         var documents = scanner.Scan(new FolderScanOptions(testDirectory));
 
-        var root = Assert.Single(documents, doc => doc.ParentId == "library");
+        var root = Assert.Single(documents, doc => doc.ParentId == null);
         Assert.False(root.Properties.ContainsKey("FolderFact"));
         Assert.Contains(documents, doc => doc.Type == CatalogDocumentType.File);
     }
