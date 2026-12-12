@@ -32,9 +32,9 @@
         <Project Path="tests/SkyCD.TestSupport.Tests/SkyCD.TestSupport.Tests.csproj"/>
         <Project Path="tests/SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
         <Project Path="tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj"/>
-        <Project Path="tests/SkyCD.UI.Standalone.Tests/SkyCD.UI.Standalone.Tests.csproj"/>
     </Folder>
     <Folder Name="/tests/slices/">
+        <Project Path="tests/SkyCD.UI.Tests/Slice/SkyCD.UI.Standalone.Tests/SkyCD.UI.Standalone.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Runtime.Tests/Slice/Foreign/SkyCD.Plugin.ForeignSlice.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Runtime.Tests/Slice/SkyCD.Plugin.SlipSlice.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Runtime.Tests/Provisioning/SkyCD.Plugin.ProvisioningProvider/SkyCD.Plugin.ProvisioningProvider.csproj"/>
