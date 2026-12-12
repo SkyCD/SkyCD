@@ -45,13 +45,14 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         bool retryElevatedOnAccessDenied = false,
         string? selectedFormatId = null,
         IReadOnlyList<TagDocument>? tagDefinitions = null,
-        IReadOnlyList<LocationDocument>? locationDefinitions = null)
+        IReadOnlyList<LocationDocument>? locationDefinitions = null,
+        CatalogFormatMetadata? sourceMetadata = null)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
         // Assess the original property keys before building the collapsed write rows.
         var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(formats, formatId, path);
         var collisionLoss = CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties);
-        if (confirmLoss is null && collisionLoss.Count > 0)
+        if (confirmLoss is null && (collisionLoss.Count > 0 || sourceMetadata?.GetLoss(formatId).Count > 0))
         {
             return null;
         }
@@ -64,6 +65,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 tagDefinitions, locationDefinitions);
             var loss = await CatalogWritePreparation.AssessAsync(formats, formatId, path, documents, rows, lossScopeItems,
                 collisionLoss, cancellationToken);
+            loss = loss.Concat(sourceMetadata?.GetLoss(formatId) ?? []).ToArray();
 
             if (loss.Count > 0)
             {
@@ -78,6 +80,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         }
 
         var payload = CatalogWritePreparation.BuildOutput(formatId, documents, rows, tagDefinitions, locationDefinitions);
+        if (sourceMetadata is not null)
+            payload = payload with { Metadata = sourceMetadata.Merge(formatId, payload.Metadata) };
         await WriteWithElevatedRetryAsync(formatId, path, payload, cancellationToken,
             retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
         return formatId;
@@ -142,12 +146,15 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         Func<string, string, Task<bool>>? commitElevated,
         CancellationToken cancellationToken = default,
         IReadOnlyList<TagDocument>? tagDefinitions = null,
-        IReadOnlyList<LocationDocument>? locationDefinitions = null)
+        IReadOnlyList<LocationDocument>? locationDefinitions = null,
+        CatalogFormatMetadata? sourceMetadata = null)
     {
         var formatId = formats.ResolveExportFormatId(path, selectedFormatId);
         var rows = CatalogWritePreparation.BuildRows(formatId, documents,
             CatalogWritePreparation.SupportsExactProperties(formats, formatId, path), forExport: true);
         var payload = CatalogWritePreparation.BuildOutput(formatId, documents, rows, tagDefinitions, locationDefinitions);
+        if (sourceMetadata is not null)
+            payload = payload with { Metadata = sourceMetadata.Merge(formatId, payload.Metadata) };
         await WriteWithElevatedRetryAsync(formatId, path, payload, cancellationToken,
             commitElevated, allowInPlaceFallback: false);
         return formatId;

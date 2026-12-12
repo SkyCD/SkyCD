@@ -229,6 +229,7 @@ public partial class MainWindow
 
             CatalogPropertyProtection.CatalogPassword = null;
             CatalogPropertyProtection.NextSavePassword = null;
+            window.openCatalogState.FormatMetadata = null;
             newCatalog.AttachOpenCatalogState(window.openCatalogState);
             window.DataContext = newCatalog;
             window.openCatalogState.AdvanceGeneration();
@@ -407,13 +408,16 @@ public partial class MainWindow
                     retryElevatedOnAccessDenied: true,
                     selectedFormatId: selectedFormatId,
                     tagDefinitions: tags,
-                    locationDefinitions: locationDefinitions);
+                    locationDefinitions: locationDefinitions,
+                    sourceMetadata: window.openCatalogState.FormatMetadata);
                 if (savedFormatId is null)
                 {
                     window.logger.LogInformation("Catalog save was declined.");
                     return false;
                 }
 
+                if (window.openCatalogState.FormatMetadata?.AppliesTo(savedFormatId) == false)
+                    window.openCatalogState.FormatMetadata = null;
                 if (saveAs) vm.CompleteSaveCatalogAs(targetPath, savedFormatId);
                 else vm.CompleteSaveCatalog(targetPath, savedFormatId);
                 window.logger.LogInformation("Saved catalog with format {FormatId}.", savedFormatId);
@@ -503,7 +507,8 @@ public partial class MainWindow
                     scopeItems,
                     ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null,
                     tagDefinitions: tags,
-                    locationDefinitions: locations);
+                    locationDefinitions: locations,
+                    sourceMetadata: window.openCatalogState.FormatMetadata);
 
                 var appOptions = window.LoadAppOptions();
                 appOptions.LastExportFormatId = exportedFormatId;
@@ -611,6 +616,7 @@ public partial class MainWindow
             var previousCatalogPath = window.openCatalogState.Path;
             var previousCatalogPassword = CatalogPropertyProtection.CatalogPassword;
             var hasLockedProperties = false;
+            CatalogFormatMetadata? loadedMetadata = null;
             window.openCatalogState.Path = localPath;
             window.openCatalogState.Attach(window.catalogRepository);
             var loaded = false;
@@ -619,6 +625,7 @@ public partial class MainWindow
                 reloadedViewModel = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
                     () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
+                        loadedMetadata = CatalogFormatMetadata.Capture(payload, formatId);
                         var entries = CatalogImport.ReplaceContents(window.repositoryManager, payload, formatId,
                             () => nativeJsonPropertyFallbackCount++, importProgress, beforeReplace: documents =>
                             {
@@ -674,6 +681,7 @@ public partial class MainWindow
                     reloadedViewModel.StatusText = LocalizationService.Current.Format(UiKeys.PluginImportWarnings, string.Join("; ", importWarnings));
                 }
                 reloadedViewModel.AttachOpenCatalogState(window.openCatalogState);
+                window.openCatalogState.FormatMetadata = loadedMetadata;
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
