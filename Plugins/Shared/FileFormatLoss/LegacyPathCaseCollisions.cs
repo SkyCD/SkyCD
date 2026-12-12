@@ -54,8 +54,7 @@ internal sealed class LegacyPathCaseCollisions
         {
             cancellationToken.ThrowIfCancellationRequested();
             PathNode? parent = null;
-            var components = GetIdentityParts(row.Path.Trim(),
-                preserveFileSystemCase: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase)).ToArray();
+            var components = GetIdentityParts(row.Path.Trim()).ToArray();
             foreach (var (spelling, identity) in components)
             {
                 if (parent is not null)
@@ -165,7 +164,7 @@ internal sealed class LegacyPathCaseCollisions
         return items;
     }
 
-    private static IEnumerable<(string Spelling, string Identity)> GetIdentityParts(string path, bool preserveFileSystemCase)
+    private static IEnumerable<(string Spelling, string Identity)> GetIdentityParts(string path)
     {
         if (LegacyImportPathIdentity.TryGetHttpsUri(path, out var uri))
         {
@@ -177,7 +176,7 @@ internal sealed class LegacyPathCaseCollisions
 
         foreach (var segment in LegacyImportPathIdentity.SplitFileSystemPath(path))
         {
-            yield return (segment, preserveFileSystemCase ? segment : LegacyImportPathIdentity.Fold(segment));
+            yield return (segment, segment);
         }
     }
 
