@@ -3,7 +3,7 @@ using CommandDotNet;
 
 namespace SkyCD.Cli.Console.Plugins;
 
-[Command("search", Description = "Search Marketplace packages, optionally filtering by ID or title.")]
+[Command("search", Description = "core.message.cli_help.plugins_search.description")]
 internal sealed class PluginsSearchSubcommand
 {
     [DefaultCommand]

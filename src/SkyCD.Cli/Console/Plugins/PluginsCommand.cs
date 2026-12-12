@@ -3,7 +3,7 @@ using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Cli.Console.Plugins;
 
-[Command("plugins", Description = "Browse the Marketplace and manage SkyCD plugins.")]
+[Command("plugins", Description = "core.message.cli_help.plugins.description")]
 internal sealed class PluginsCommand : ICliPluginCapability
 {
     [Subcommand] public PluginsListSubcommand List { get; } = new();

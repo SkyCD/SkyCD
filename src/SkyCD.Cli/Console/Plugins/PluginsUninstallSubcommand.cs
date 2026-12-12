@@ -3,7 +3,7 @@ using CommandDotNet;
 
 namespace SkyCD.Cli.Console.Plugins;
 
-[Command("uninstall", Description = "Remove a Marketplace installation by plugin or package ID.")]
+[Command("uninstall", Description = "core.message.cli_help.plugins_uninstall.description")]
 internal sealed class PluginsUninstallSubcommand
 {
     [DefaultCommand]

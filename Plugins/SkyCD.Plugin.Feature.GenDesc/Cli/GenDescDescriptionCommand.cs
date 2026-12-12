@@ -1,13 +1,14 @@
 using System;
 using System.Threading.Tasks;
 using CommandDotNet;
+using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 
 /// <summary>Prints the torrent-site description generated for a local file.</summary>
-[Command("description", Description = "Print a site description generated from a local file's facts.")]
+[Command("description", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_description.description")]
 public sealed class GenDescDescriptionCommand : ICliPluginCapability, ISupportsJsonOutput
 {
     private ITranslator? translator;
@@ -17,13 +18,13 @@ public sealed class GenDescDescriptionCommand : ICliPluginCapability, ISupportsJ
     [DefaultCommand]
     public Task<int> Execute(
         string file,
-        [Option("template", Description = "Pin a template by its id.")]
+        [Option("template", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_description.template")]
         string? template = null,
-        [Option("language", Description = "Template language code; defaults to the current UI language.")]
+        [Option("language", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_description.language")]
         string? language = null,
-        [Option("mime", Description = "Override the MIME type used for template matching.")]
+        [Option("mime", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_description.mime")]
         string? mime = null,
-        [Option("fact", Description = "Add or override a fact as key=value; repeatable.")]
+        [Option("fact", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_description.fact")]
         string[]? facts = null) =>
         new GenDescCliOperations(translator).GenerateDescriptionAsync(file, template, language, mime, facts,
             JsonOutput, Console.Out, Console.Error);

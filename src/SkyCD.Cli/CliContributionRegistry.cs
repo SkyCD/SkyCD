@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using CommandDotNet;
@@ -21,7 +22,8 @@ internal sealed class CliContributionRegistry : IDisposable
 
     public IReadOnlyDictionary<string, string?> CommandDescriptions => commandHandlers.ToDictionary(
         static pair => pair.Key,
-        static pair => pair.Value.CommandInstance.GetType().GetCustomAttribute<CommandAttribute>()?.Description,
+        static pair => CliText.ResolveHelp(pair.Value.CommandInstance.GetType().GetCustomAttribute<CommandAttribute>()?.Description,
+            CultureInfo.GetCultureInfo("en")),
         CommandComparer);
 
     public void Register(IEnumerable<ICliPluginCapability> capabilities)
@@ -83,7 +85,7 @@ internal sealed class CliContributionRegistry : IDisposable
         if (string.IsNullOrWhiteSpace(commandPath))
         {
             errors.Add(
-                $"Plugin '{ownerId}' CLI capability '{capability.GetType().FullName}' is missing [Command(\"name\")] attribute.");
+                CliText.Format("message.cli.missing_command_attribute", ownerId, capability.GetType().FullName ?? capability.GetType().Name));
             return;
         }
 
@@ -91,7 +93,7 @@ internal sealed class CliContributionRegistry : IDisposable
         if (!commandPaths.Add(normalizedPath))
         {
             var existingOwner = commandOwners.TryGetValue(normalizedPath, out var owner) ? owner : "unknown";
-            var message = $"CLI command collision on '{normalizedPath}' between '{existingOwner}' and '{ownerId}'.";
+            var message = CliText.Format("message.cli.command_collision", normalizedPath, existingOwner, ownerId);
             errors.Add(message);
             if (!collisionErrors.TryGetValue(normalizedPath, out var messages))
             {

@@ -3,7 +3,7 @@ using CommandDotNet;
 
 namespace SkyCD.Cli.Console.Plugins;
 
-[Command("update", Description = "Refresh the local Marketplace package index.")]
+[Command("update", Description = "core.message.cli_help.plugins_update.description")]
 internal sealed class PluginsUpdateSubcommand
 {
     [DefaultCommand]

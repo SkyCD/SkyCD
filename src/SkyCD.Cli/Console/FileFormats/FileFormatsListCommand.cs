@@ -14,7 +14,7 @@ using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Cli.Console.FileFormats;
 
-[Command("list", Description = "List catalog file formats and whether SkyCD can open or save them.",
+[Command("list", Description = "core.message.cli_help.file_formats_list.description",
     Usage = "%AppName% %CmdPath% [--json]")]
 internal sealed class FileFormatsListCommand : ICliPluginCapability
 {
@@ -53,8 +53,8 @@ internal sealed class FileFormatsListCommand : ICliPluginCapability
 
         if (formats.Count == 0)
         {
-            await stdout.WriteLineAsync("No file format plugins were found.");
-            await stdout.WriteLineAsync($"Plugin directory checked: {pluginDirectory ?? "(not configured)"}");
+            await stdout.WriteLineAsync(CliText.Get("message.cli_file_formats.empty"));
+            await stdout.WriteLineAsync(CliText.Format("message.cli_file_formats.directory", pluginDirectory ?? CliText.Get("message.cli.directory_not_configured")));
             return CliExitCodes.Success;
         }
 

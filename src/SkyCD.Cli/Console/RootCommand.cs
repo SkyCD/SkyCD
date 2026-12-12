@@ -5,7 +5,7 @@ using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Cli.Console;
 
-[Command("skycd", ExtendedHelpText = "Use --json with open, convert, plugins list, or fileformats list for JSON output.")]
+[Command("skycd", ExtendedHelpText = "core.message.cli_help.root.extended_help")]
 internal sealed class RootCommand : ICliPluginCapability
 {
     [Subcommand] public OpenCommand Open { get; } = new();
