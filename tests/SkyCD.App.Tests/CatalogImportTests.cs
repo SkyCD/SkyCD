@@ -64,6 +64,10 @@ public sealed class CatalogImportTests
         Assert.NotEqual(upper.Id, lower.Id);
         Assert.Equal(upper.Id, Assert.Single(documents, entry => entry.Name == "z.txt").ParentId);
         Assert.Equal(lower.Id, Assert.Single(documents, entry => entry.Name == "a.txt").ParentId);
+
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(documents);
+        Assert.Contains(viewModel.TreeNodes, node => node.Key == upper.Id);
+        Assert.Contains(viewModel.TreeNodes, node => node.Key == lower.Id);
     }
 
     [Theory]
