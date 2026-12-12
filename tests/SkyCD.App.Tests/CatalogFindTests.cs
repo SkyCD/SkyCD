@@ -198,8 +198,9 @@ public sealed class CatalogFindTests
             Type = CatalogDocumentType.File
         });
         using var catalog = new MainWindowViewModel(repositories);
-        var root = Assert.Single(catalog.TreeNodes);
-        catalog.SelectedTreeNode = Assert.Single(root.Children);
+        var folder = Assert.Single(catalog.TreeNodes);
+        Assert.Equal("folder", folder.Key);
+        catalog.SelectedTreeNode = folder;
         Assert.Equal("nested", Assert.Single(catalog.BrowserItems).Id);
 
         using var find = catalog.CreateCatalogFindDialogViewModel();
@@ -207,7 +208,7 @@ public sealed class CatalogFindTests
         await find.SearchCommand.ExecuteAsync(null);
         find.NavigateToResultCommand.Execute(Assert.Single(find.Results));
 
-        Assert.Same(root, catalog.SelectedTreeNode);
+        Assert.Null(catalog.SelectedTreeNode);
         Assert.Equal("loose", catalog.SelectedBrowserItem?.Id);
         Assert.Contains(catalog.BrowserItems, entry => entry.Id == "folder");
         Assert.Null(repository.Get("loose")!.ParentId);
@@ -230,10 +231,37 @@ public sealed class CatalogFindTests
         catalog.SelectedQuickFindResult = Assert.Single(catalog.QuickFindResults);
         catalog.OpenQuickFindResultCommand.Execute(null);
 
-        Assert.Same(Assert.Single(catalog.TreeNodes), catalog.SelectedTreeNode);
+        Assert.Empty(catalog.TreeNodes);
+        Assert.Null(catalog.SelectedTreeNode);
         Assert.Equal("second", catalog.SelectedBrowserItem?.Id);
         Assert.Equal(2, catalog.BrowserItems.Count);
         Assert.False(catalog.IsDirtyDocument);
+    }
+
+    [Fact]
+    public void ParentNavigation_ShowsRootFilesWithoutAVisibleRootNode()
+    {
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "folder", Name = "Folder", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "nested", Name = "nested.txt", ParentId = "folder", Type = CatalogDocumentType.File },
+            new CatalogDocument { Id = "loose", Name = "root.txt", Type = CatalogDocumentType.File }
+        ]);
+
+        Assert.Null(catalog.SelectedTreeNode);
+        Assert.Equal("folder", Assert.Single(catalog.TreeNodes).Key);
+        Assert.Contains(catalog.BrowserItems, entry => entry.Id == "loose");
+        using var advanced = catalog.CreateAdvancedCatalogFindDialogViewModel();
+        Assert.Equal(string.Empty, advanced.ScopeRootId);
+        catalog.SelectedTreeNode = Assert.Single(catalog.TreeNodes);
+        Assert.Equal("nested", Assert.Single(catalog.BrowserItems).Id);
+        Assert.True(catalog.NavigateToParentFolderCommand.CanExecute(null));
+
+        catalog.NavigateToParentFolderCommand.Execute(null);
+
+        Assert.Null(catalog.SelectedTreeNode);
+        Assert.Contains(catalog.BrowserItems, entry => entry.Id == "loose");
+        Assert.False(catalog.NavigateToParentFolderCommand.CanExecute(null));
     }
 
     private static async Task WaitForAsync(Func<bool> predicate)

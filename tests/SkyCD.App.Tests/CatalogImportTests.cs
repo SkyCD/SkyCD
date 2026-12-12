@@ -405,8 +405,7 @@ public sealed class CatalogImportTests
 
         Persist(entries);
         using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(entries);
-        var rootNode = Assert.Single(viewModel.TreeNodes);
-        var archiveNode = Assert.Single(rootNode.Children);
+        var archiveNode = Assert.Single(viewModel.TreeNodes);
         Assert.Equal(archive.Id, archiveNode.Key);
         viewModel.SelectedTreeNode = archiveNode;
         Assert.Contains(viewModel.BrowserItems, entry => entry.Id == "folder");

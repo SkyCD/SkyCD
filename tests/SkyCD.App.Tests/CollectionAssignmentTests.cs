@@ -830,8 +830,7 @@ public sealed class CollectionAssignmentTests : IDisposable
         }
 
         using var viewModel = new MainWindowViewModel(stack.Container.Resolve<RepositoryManager>());
-        var catalogRoot = Assert.Single(viewModel.TreeNodes, node => node.Key.Length == 0);
-        var library = Assert.Single(catalogRoot.Children, node => node.Key == "library");
+        var library = Assert.Single(viewModel.TreeNodes, node => node.Key == "library");
         viewModel.SelectedTreeNode = Assert.Single(library.Children, node => node.Key == "trips");
         OptionsDialogRequestedEventArgs? request = null;
         viewModel.OptionsRequested += (_, args) => request = args;
@@ -839,7 +838,7 @@ public sealed class CollectionAssignmentTests : IDisposable
         await AssertSavedMatchesAsync("sunset", wholeCatalog: false, ["local"]);
         await AssertSavedMatchesAsync("Trips /", wholeCatalog: true, ["archive", "local", "nested", "root-nested"]);
         await AssertSavedMatchesAsync("lake panorama", wholeCatalog: true, ["sibling"]);
-        viewModel.SelectedTreeNode = catalogRoot;
+        viewModel.SelectedTreeNode = null;
         await AssertSavedMatchesAsync("shared", wholeCatalog: false, ["root-empty", "root-null"]);
 
         async Task AssertSavedMatchesAsync(string text, bool wholeCatalog, string[] expectedIds)
