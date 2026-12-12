@@ -29,7 +29,13 @@ public partial class OptionsDialogViewModel
 
     [ObservableProperty] private PluginSectionFilter pluginSectionFilter;
 
-    [ObservableProperty] private bool isMarketplaceSectionExpanded;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InstalledSectionToggleLabel))]
+    private bool isInstalledSectionExpanded = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MarketplaceSectionToggleLabel))]
+    private bool isMarketplaceSectionExpanded;
 
     private bool marketplaceHasBrowseItems;
 
@@ -66,7 +72,8 @@ public partial class OptionsDialogViewModel
     public string MarketplaceSectionToggleLabel =>
         LocalizationService.Current.Get(IsMarketplaceSectionExpanded ? UiKeys.PluginMarketplaceCollapseTooltip : UiKeys.PluginMarketplaceExpandTooltip);
 
-    public bool ShowMarketplaceSectionContent => IsMarketplaceSectionExpanded;
+    public string InstalledSectionToggleLabel =>
+        LocalizationService.Current.Get(IsInstalledSectionExpanded ? UiKeys.PluginInstalledCollapseTooltip : UiKeys.PluginInstalledExpandTooltip);
 
     public bool ShowMarketplacePaneEmptyState =>
         IsMarketplaceSectionExpanded && !IsMarketplaceOffline && !IsMarketplaceLoading &&
@@ -134,16 +141,6 @@ public partial class OptionsDialogViewModel
     [RelayCommand]
     private void ShowMarketplacePluginsOnly() => PluginSectionFilter = PluginSectionFilter.Marketplace;
 
-    [RelayCommand]
-    private async Task ToggleMarketplaceSectionAsync()
-    {
-        IsMarketplaceSectionExpanded = !IsMarketplaceSectionExpanded;
-        if (IsMarketplaceSectionExpanded && !marketplaceLoaded && !IsMarketplaceLoading)
-        {
-            await LoadMarketplaceAsync(forceRefresh: false);
-        }
-    }
-
     /// <summary>Rescans installed plug-ins, then force-refreshes the catalog so the update set is fresh.</summary>
     [RelayCommand(CanExecute = nameof(CanUpdateAllPlugins))]
     private async Task UpdateAllPluginsAsync()
@@ -179,11 +176,14 @@ public partial class OptionsDialogViewModel
 
     partial void OnIsMarketplaceSectionExpandedChanged(bool value)
     {
-        OnPropertyChanged(nameof(MarketplaceSectionToggleLabel));
-        OnPropertyChanged(nameof(ShowMarketplaceSectionContent));
         OnPropertyChanged(nameof(ShowMarketplacePaneEmptyState));
         OnPropertyChanged(nameof(ShowMarketplacePaneFilterEmptyState));
         OnPropertyChanged(nameof(ShowMarketplacePaneList));
+
+        if (value)
+        {
+            EnsureMarketplaceSnapshot();
+        }
     }
 
     private static string FormatSectionHeader(string key, int count, bool isPending) =>

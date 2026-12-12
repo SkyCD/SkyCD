@@ -14,6 +14,7 @@
         xmlns:multiSelect="clr-namespace:SkyCD.UI.Controls.Selectors.MultiSelectDropdown;assembly=SkyCD.UI"
         xmlns:colorSelect="clr-namespace:SkyCD.UI.Controls.Selectors.ColorPaletteDropdown;assembly=SkyCD.UI"
         xmlns:actions="clr-namespace:SkyCD.UI.Controls.Actions;assembly=SkyCD.UI"
+        xmlns:disclosure="using:SkyCD.UI.Controls.Disclosure"
         xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox;assembly=SkyCD.UI"
         x:Class="SkyCD.App.Views.OptionsWindow"
         x:DataType="vm:OptionsDialogViewModel"
@@ -259,132 +260,88 @@
                                                    TextWrapping="Wrap"
                                                    VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <StackPanel IsVisible="{Binding ShowInstalledPluginSection}"
-                                                Spacing="{DynamicResource SkySpaceXxs}">
-                                        <TextBlock Text="{Binding InstalledPluginsHeader}"
-                                                   FontWeight="SemiBold"
-                                                   Padding="{DynamicResource SkyInsetXs}" />
-                                        <ListBox ItemsSource="{Binding FilteredPlugins}"
-                                                 SelectedItem="{Binding SelectedPlugin}"
-                                                 IsVisible="{Binding !ShowInstalledPluginsEmptyState}"
-                                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                                 SelectionChanged="OnInstalledPluginsSelectionChanged">
-                                            <ListBox.Styles>
-                                                <Style Selector="ListBoxItem">
-                                                    <Setter Property="Padding" Value="0" />
-                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                                </Style>
-                                            </ListBox.Styles>
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:OptionsPluginItem">
-                                                    <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                                                            BorderThickness="0,0,0,1"
-                                                            Padding="{DynamicResource SkyInsetSm}">
-                                                        <Grid ColumnDefinitions="Auto,*,Auto"
-                                                              ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                                            <Panel Width="32" Height="32" VerticalAlignment="Center">
-                                                                <Image Source="{Binding ListIcon, Converter={StaticResource PluginBitmapConverter}}"
-                                                                       Stretch="Uniform"
-                                                                       RenderOptions.BitmapInterpolationMode="HighQuality"
-                                                                       IsVisible="{Binding HasListBitmapIcon}" />
-                                                                <iconPacks:PackIconControl
-                                                                    Kind="{x:Static lucide:PackIconLucideKind.Puzzle}"
-                                                                    Width="28"
-                                                                    Height="28"
-                                                                    HorizontalAlignment="Center"
-                                                                    VerticalAlignment="Center"
-                                                                    Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                                                    IsVisible="{Binding !HasListBitmapIcon}" />
-                                                            </Panel>
-                                                            <StackPanel Grid.Column="1"
+                                    <disclosure:ExpansionItem Header="{Binding InstalledPluginsHeader}"
+                                                              IsVisible="{Binding ShowInstalledPluginSection}"
+                                                              IsExpanded="{Binding IsInstalledSectionExpanded, Mode=TwoWay}"
+                                                              ToggleToolTip="{Binding InstalledSectionToggleLabel}">
+                                        <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
+                                            <ListBox ItemsSource="{Binding FilteredPlugins}"
+                                                     SelectedItem="{Binding SelectedPlugin}"
+                                                     IsVisible="{Binding !ShowInstalledPluginsEmptyState}"
+                                                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                     SelectionChanged="OnInstalledPluginsSelectionChanged">
+                                                <ListBox.Styles>
+                                                    <Style Selector="ListBoxItem">
+                                                        <Setter Property="Padding" Value="0" />
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                    </Style>
+                                                </ListBox.Styles>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:OptionsPluginItem">
+                                                        <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}"
+                                                                BorderThickness="0,0,0,1"
+                                                                Padding="{DynamicResource SkyInsetSm}">
+                                                            <Grid ColumnDefinitions="Auto,*,Auto"
+                                                                  ColumnSpacing="{DynamicResource SkySpaceSm}">
+                                                                <Panel Width="32" Height="32" VerticalAlignment="Center">
+                                                                    <Image Source="{Binding ListIcon, Converter={StaticResource PluginBitmapConverter}}"
+                                                                           Stretch="Uniform"
+                                                                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                                                                           IsVisible="{Binding HasListBitmapIcon}" />
+                                                                    <iconPacks:PackIconControl
+                                                                        Kind="{x:Static lucide:PackIconLucideKind.Puzzle}"
+                                                                        Width="28"
+                                                                        Height="28"
+                                                                        HorizontalAlignment="Center"
                                                                         VerticalAlignment="Center"
-                                                                        Spacing="{DynamicResource SkySpaceXxs}">
-                                                                <TextBlock Text="{Binding Name}"
-                                                                           FontWeight="SemiBold"
-                                                                           TextTrimming="CharacterEllipsis" />
-                                                                <TextBlock Text="{Binding Type}"
+                                                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                                                                        IsVisible="{Binding !HasListBitmapIcon}" />
+                                                                </Panel>
+                                                                <StackPanel Grid.Column="1"
+                                                                            VerticalAlignment="Center"
+                                                                            Spacing="{DynamicResource SkySpaceXxs}">
+                                                                    <TextBlock Text="{Binding Name}"
+                                                                               FontWeight="SemiBold"
+                                                                               TextTrimming="CharacterEllipsis" />
+                                                                    <TextBlock Text="{Binding Type}"
+                                                                               Classes="caption"
+                                                                               TextTrimming="CharacterEllipsis" />
+                                                                </StackPanel>
+                                                                <ToggleSwitch Grid.Column="2"
+                                                                              IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                                              IsCheckedChanged="OnInstalledPluginCheckedChanged"
+                                                                              IsVisible="{Binding IsAvailable}"
+                                                                              OnContent=""
+                                                                              OffContent=""
+                                                                              MinWidth="0"
+                                                                              VerticalAlignment="Center"
+                                                                              AutomationProperties.Name="{Binding Name}" />
+                                                                <TextBlock Grid.Column="2"
+                                                                           Text="{Binding AvailabilityLabel}"
+                                                                           IsVisible="{Binding !IsAvailable}"
                                                                            Classes="caption"
-                                                                           TextTrimming="CharacterEllipsis" />
-                                                            </StackPanel>
-                                                            <ToggleSwitch Grid.Column="2"
-                                                                          IsChecked="{Binding IsEnabled, Mode=TwoWay}"
-                                                                          IsCheckedChanged="OnInstalledPluginCheckedChanged"
-                                                                          IsVisible="{Binding IsAvailable}"
-                                                                          OnContent=""
-                                                                          OffContent=""
-                                                                          MinWidth="0"
-                                                                          VerticalAlignment="Center"
-                                                                          AutomationProperties.Name="{Binding Name}" />
-                                                            <TextBlock Grid.Column="2"
-                                                                       Text="{Binding AvailabilityLabel}"
-                                                                       IsVisible="{Binding !IsAvailable}"
-                                                                       Classes="caption"
-                                                                       VerticalAlignment="Center" />
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.PluginFilterNoMatches}}"
-                                                   Classes="caption"
-                                                   Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                                   Padding="{DynamicResource SkyInsetSm}"
-                                                   TextWrapping="Wrap"
-                                                   IsHitTestVisible="False"
-                                                   IsVisible="{Binding ShowInstalledPluginsEmptyState}" />
-                                    </StackPanel>
+                                                                           VerticalAlignment="Center" />
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                            <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.PluginFilterNoMatches}}"
+                                                       Classes="caption"
+                                                       Foreground="{DynamicResource ThemeForegroundLowBrush}"
+                                                       Padding="{DynamicResource SkyInsetSm}"
+                                                       TextWrapping="Wrap"
+                                                       IsHitTestVisible="False"
+                                                       IsVisible="{Binding ShowInstalledPluginsEmptyState}" />
+                                        </StackPanel>
+                                    </disclosure:ExpansionItem>
 
-                                    <StackPanel IsVisible="{Binding ShowMarketplacePluginSection}"
-                                                Spacing="{DynamicResource SkySpaceXxs}">
-                                        <Button HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Stretch"
-                                                Background="Transparent"
-                                                Padding="{DynamicResource SkyInsetXs}"
-                                                Command="{Binding ToggleMarketplaceSectionCommand}"
-                                                ToolTip.Tip="{Binding MarketplaceSectionToggleLabel}"
-                                                AutomationProperties.Name="{Binding MarketplaceSectionToggleLabel}">
-                                            <Grid ColumnDefinitions="*,Auto"
-                                                  ColumnSpacing="{DynamicResource SkySpaceXs}">
-                                                <TextBlock Text="{Binding MarketplacePluginsHeader}"
-                                                           FontWeight="SemiBold"
-                                                           TextWrapping="Wrap"
-                                                           VerticalAlignment="Center" />
-                                                <Border Grid.Column="1"
-                                                        Width="{DynamicResource SkySpaceXl}"
-                                                        Height="{DynamicResource SkySpaceXl}"
-                                                        VerticalAlignment="Center">
-                                                    <Canvas Classes="marketplaceChevron"
-                                                            Classes.expanded="{Binding IsMarketplaceSectionExpanded}"
-                                                            Width="{DynamicResource SkyIconSize}"
-                                                            Height="{DynamicResource SkyIconSize}"
-                                                            HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center">
-                                                        <Canvas.Styles>
-                                                            <Style Selector="Canvas.marketplaceChevron">
-                                                                <Setter Property="RenderTransform" Value="rotate(0deg)" />
-                                                            </Style>
-                                                            <Style Selector="Canvas.marketplaceChevron.expanded">
-                                                                <Setter Property="RenderTransform" Value="rotate(180deg)" />
-                                                            </Style>
-                                                        </Canvas.Styles>
-                                                        <Canvas.Transitions>
-                                                            <Transitions>
-                                                                <TransformOperationsTransition Property="RenderTransform"
-                                                                                               Duration="0:0:0.18" />
-                                                            </Transitions>
-                                                        </Canvas.Transitions>
-                                                        <Path Data="M 2,5 L 8,11 L 14,5"
-                                                              Stroke="{DynamicResource ThemeForegroundBrush}"
-                                                              StrokeThickness="1.5"
-                                                              StrokeJoin="Round"
-                                                              StrokeLineCap="Round" />
-                                                    </Canvas>
-                                                </Border>
-                                            </Grid>
-                                        </Button>
-                                        <StackPanel IsVisible="{Binding ShowMarketplaceSectionContent}"
-                                                    Spacing="{DynamicResource SkySpaceXs}">
+                                    <disclosure:ExpansionItem Header="{Binding MarketplacePluginsHeader}"
+                                                              IsVisible="{Binding ShowMarketplacePluginSection}"
+                                                              IsExpanded="{Binding IsMarketplaceSectionExpanded, Mode=TwoWay}"
+                                                              ToggleToolTip="{Binding MarketplaceSectionToggleLabel}">
+                                        <StackPanel Spacing="{DynamicResource SkySpaceXs}">
                                             <!-- Issue #2440: a compact spinner with its own wording, matching the #2418 scan status. -->
                                             <StackPanel Orientation="Horizontal"
                                                         Spacing="{DynamicResource SkySpaceXs}"
@@ -499,7 +456,7 @@
                                                 </ListBox.ItemTemplate>
                                             </ListBox>
                                         </StackPanel>
-                                    </StackPanel>
+                                    </disclosure:ExpansionItem>
                                 </StackPanel>
                             </ScrollViewer>
                         </Border>

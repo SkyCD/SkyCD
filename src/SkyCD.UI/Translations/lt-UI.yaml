@@ -594,6 +594,10 @@ window:
     title: "Papildiniai"
     installed_section_header: "Įdiegti ({0})"
     marketplace_section_header: "Rinka ({0})"
+    installed_expand:
+      tooltip: "Išskleisti įdiegtus papildinius"
+    installed_collapse:
+      tooltip: "Suskleisti įdiegtus papildinius"
     marketplace_expand:
       tooltip: "Išskleisti rinką"
     marketplace_collapse:

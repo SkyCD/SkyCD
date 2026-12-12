@@ -232,6 +232,8 @@ public static class UiKeys
     public const string FilterMarketplacePlugins = "core.window.filter.marketplace_plugins";
     public const string PluginInstalledSectionHeader = "core.window.plugins.installed_section_header";
     public const string PluginMarketplaceSectionHeader = "core.window.plugins.marketplace_section_header";
+    public const string PluginInstalledExpandTooltip = "core.window.plugins.installed_expand.tooltip";
+    public const string PluginInstalledCollapseTooltip = "core.window.plugins.installed_collapse.tooltip";
     public const string PluginMarketplaceExpandTooltip = "core.window.plugins.marketplace_expand.tooltip";
     public const string PluginMarketplaceCollapseTooltip = "core.window.plugins.marketplace_collapse.tooltip";
     public const string PluginFilterAll = "core.window.plugins.filter_all";

@@ -28,7 +28,7 @@ public sealed class PluginMarketplaceOptionsTests
         using var vm = CreateViewModel(service);
         vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == "plugins");
         await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
-        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
+        vm.IsMarketplaceSectionExpanded = true;
         var item = Assert.Single(vm.FilteredMarketplacePlugins);
         var window = new OptionsWindow
         {
@@ -60,7 +60,7 @@ public sealed class PluginMarketplaceOptionsTests
         using var vm = CreateViewModel(service);
         vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == "plugins");
         await vm.ShowMarketplacePluginsCommand.ExecuteAsync(null);
-        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
+        vm.IsMarketplaceSectionExpanded = true;
         vm.SelectedMarketplacePlugin = Assert.Single(vm.FilteredMarketplacePlugins);
         var window = new OptionsWindow { DataContext = vm };
         window.Show();

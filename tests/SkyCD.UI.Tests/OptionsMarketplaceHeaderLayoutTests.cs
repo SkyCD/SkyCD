@@ -2,6 +2,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -12,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Disclosure;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -35,11 +37,11 @@ public sealed class OptionsMarketplaceHeaderLayoutTests
 
             var heading = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
                 label => label.IsEffectivelyVisible && label.Text == vm.MarketplacePluginsHeader);
-            var header = Assert.IsType<Grid>(heading.GetVisualParent());
-            var toggle = Assert.IsType<Button>(header.GetVisualAncestors().First(ancestor => ancestor is Button));
+            var header = heading.GetVisualAncestors().OfType<Grid>().First();
+            var toggle = header.GetVisualAncestors().OfType<ToggleButton>().First();
             Assert.True(toggle.IsEffectivelyVisible);
             Assert.Equal(vm.MarketplaceSectionToggleLabel, ToolTip.GetTip(toggle));
-            Assert.Equal(vm.MarketplaceSectionToggleLabel, AutomationProperties.GetName(toggle));
+            Assert.Equal(vm.MarketplacePluginsHeader, AutomationProperties.GetName(toggle));
             var iconSlot = Assert.Single(header.Children.OfType<Border>());
             var chevron = Assert.IsAssignableFrom<Control>(iconSlot.Child);
             Assert.True(chevron.IsEffectivelyVisible);
@@ -77,6 +79,52 @@ public sealed class OptionsMarketplaceHeaderLayoutTests
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             Assert.False(vm.IsMarketplaceSectionExpanded);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void InstalledAndMarketplaceExpandIndependently()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        vm.RestoreSettingCategory("plugins", 0);
+        vm.SetPlugins([]);
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+
+            var sections = window.GetVisualDescendants().OfType<ExpansionItem>().ToArray();
+            Assert.Equal(2, sections.Length);
+            var installed = Assert.Single(sections, section => Equals(section.Header, vm.InstalledPluginsHeader));
+            var marketplace = Assert.Single(sections, section => Equals(section.Header, vm.MarketplacePluginsHeader));
+            var installedBody = Assert.IsType<StackPanel>(installed.Content);
+            var marketplaceBody = Assert.IsType<StackPanel>(marketplace.Content);
+            Assert.Contains(installedBody, window.GetVisualDescendants().Where(control => control.IsEffectivelyVisible));
+            Assert.DoesNotContain(marketplaceBody, window.GetVisualDescendants().Where(control => control.IsEffectivelyVisible));
+
+            var header = Assert.Single(installed.GetVisualDescendants().OfType<ToggleButton>(), button => button.IsChecked == true);
+            Assert.True(header.Focus());
+            window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(vm.IsInstalledSectionExpanded);
+            Assert.False(vm.IsMarketplaceSectionExpanded);
+            Assert.DoesNotContain(installedBody, window.GetVisualDescendants().Where(control => control.IsEffectivelyVisible));
+            Assert.True(header.IsEffectivelyVisible);
+            Assert.Equal(vm.InstalledSectionToggleLabel, ToolTip.GetTip(header));
+
+            marketplace.IsExpanded = true;
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(vm.IsMarketplaceSectionExpanded);
+            Assert.DoesNotContain(installedBody, window.GetVisualDescendants().Where(control => control.IsEffectivelyVisible));
+            Assert.Contains(marketplaceBody, window.GetVisualDescendants().Where(control => control.IsEffectivelyVisible));
         }
         finally
         {
