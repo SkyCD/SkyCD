@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inputs="using:SkyCD.UI.Controls.Inputs"
+             x:Class="SkyCD.UI.Tests.Fixtures.SampleRadioChoiceView">
+    <StackPanel>
+        <inputs:RadioChoiceGroup Label="Choose a destination for the selected catalog items">
+            <RadioButton Content="New catalog" IsChecked="True" />
+            <RadioButton Content="Selected folder in the current catalog" />
+            <RadioButton Content="Existing catalog" />
+        </inputs:RadioChoiceGroup>
+        <inputs:RadioChoiceGroup Label="Choose a file format">
+            <RadioButton Content="Native format" IsChecked="True" />
+            <RadioButton Content="Plain text" />
+        </inputs:RadioChoiceGroup>
+    </StackPanel>
+</UserControl>
