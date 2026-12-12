@@ -9,6 +9,7 @@
         xmlns:converters="clr-namespace:SkyCD.App.Converters"
         xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
         xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
+        xmlns:material="clr-namespace:IconPacks.Avalonia.Material;assembly=IconPacks.Avalonia.Material"
         xmlns:multiSelect="clr-namespace:SkyCD.UI.Controls.Selectors.MultiSelectDropdown;assembly=SkyCD.UI"
         xmlns:colorSelect="clr-namespace:SkyCD.UI.Controls.Selectors.ColorPaletteDropdown;assembly=SkyCD.UI"
         xmlns:actions="clr-namespace:SkyCD.UI.Controls.Actions;assembly=SkyCD.UI"
@@ -2591,12 +2592,22 @@
                             <TextBlock Text="{Binding McpExposedSummary}"
                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
                                        VerticalAlignment="Center" />
-                            <Button Grid.Column="1"
-                                    Content="{i18n:Translate {x:Static i18n:UiKeys.SelectAll}}"
-                                    Command="{Binding SelectAllMcpToolsCommand}" />
-                            <Button Grid.Column="2"
-                                    Content="{i18n:Translate {x:Static i18n:UiKeys.ClearAll}}"
-                                    Command="{Binding ClearMcpToolsCommand}" />
+                            <Button Grid.Column="1" Classes="icon-action"
+                                    Command="{Binding SelectAllMcpToolsCommand}"
+                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.SelectAll}}"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectAll}}">
+                                <iconPacks:PackIconControl Kind="{x:Static material:PackIconMaterialKind.CheckboxMultipleMarkedOutline}"
+                                                          Width="{DynamicResource SkyIconSize}"
+                                                          Height="{DynamicResource SkyIconSize}" />
+                            </Button>
+                            <Button Grid.Column="2" Classes="icon-action"
+                                    Command="{Binding ClearMcpToolsCommand}"
+                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ClearAll}}"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ClearAll}}">
+                                <iconPacks:PackIconControl Kind="{x:Static material:PackIconMaterialKind.CheckboxMultipleBlankOutline}"
+                                                          Width="{DynamicResource SkyIconSize}"
+                                                          Height="{DynamicResource SkyIconSize}" />
+                            </Button>
                         </Grid>
 
                         <Grid Grid.Row="2" RowDefinitions="*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
