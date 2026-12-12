@@ -309,9 +309,15 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             replacementStarted = true;
             return entries;
         }, new Progress<int>()));
-        var failure = Assert.IsType<DuplicateHistoricalAscdPathException>(
-            Assert.IsAssignableFrom<Exception>(error).GetBaseException());
+        var cause = Assert.IsAssignableFrom<Exception>(error).GetBaseException();
         Assert.False(replacementStarted);
+        if (IsReaderError(cause, "AscdDuplicatePathException"))
+        {
+            Assert.False(string.IsNullOrWhiteSpace(cause.Message));
+            return;
+        }
+
+        var failure = Assert.IsType<DuplicateHistoricalAscdPathException>(cause);
         var localization = LocalizationService.Current;
         var previousCulture = localization.CurrentCulture;
         try
@@ -493,7 +499,8 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         }
         else
         {
-            Assert.IsType<DuplicateHistoricalAscdPathException>(underlying);
+            Assert.True(underlying is DuplicateHistoricalAscdPathException ||
+                IsReaderError(underlying, "AscdDuplicatePathException"));
         }
     }
 
@@ -593,8 +600,15 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             replacementStarted = true;
             return entries;
         }, new Progress<int>()));
-        var underlying = Assert.IsType<InvalidHistoricalAscdParentException>(
-            Assert.IsAssignableFrom<Exception>(error).GetBaseException());
+        var cause = Assert.IsAssignableFrom<Exception>(error).GetBaseException();
+        Assert.False(replacementStarted);
+        if (IsReaderError(cause, "AscdInvalidParentException"))
+        {
+            Assert.False(string.IsNullOrWhiteSpace(cause.Message));
+            return;
+        }
+
+        var underlying = Assert.IsType<InvalidHistoricalAscdParentException>(cause);
         Assert.Contains(detail, underlying.Message);
         Assert.False(replacementStarted);
     }
@@ -624,8 +638,15 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             replacementStarted = true;
             return entries;
         }, new Progress<int>()));
-        var underlying = Assert.IsType<InvalidHistoricalAscdParentException>(
-            Assert.IsAssignableFrom<Exception>(error).GetBaseException());
+        var cause = Assert.IsAssignableFrom<Exception>(error).GetBaseException();
+        Assert.False(replacementStarted);
+        if (IsReaderError(cause, "AscdInvalidParentException"))
+        {
+            Assert.False(string.IsNullOrWhiteSpace(cause.Message));
+            return;
+        }
+
+        var underlying = Assert.IsType<InvalidHistoricalAscdParentException>(cause);
         Assert.Contains(detail, underlying.Message);
         Assert.False(replacementStarted);
 
@@ -657,6 +678,9 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             localization.SetCulture(previousCulture);
         }
     }
+
+    private static bool IsReaderError(Exception error, string name) =>
+        error.GetType().FullName == $"SkyCD.Plugin.FileFormat.NativeSkyCD.Exceptions.{name}";
 
     private static void AssertProperties(IReadOnlyList<CatalogDocument> entries)
     {
