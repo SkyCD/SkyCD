@@ -24,6 +24,7 @@
         <StackPanel Spacing="{DynamicResource SkySpaceSm}">
             <TextBlock x:Name="GroupLabel" Text="{Binding #Group.Label}" TextWrapping="Wrap" />
             <StackPanel x:Name="OptionsPanel" Spacing="{DynamicResource SkySpaceXs}"
+                        Margin="{DynamicResource SkyGapLeftSm}"
                         AutomationProperties.LabeledBy="{Binding #GroupLabel}" />
         </StackPanel>
     </UserControl.Content>

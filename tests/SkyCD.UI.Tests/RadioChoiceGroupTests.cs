@@ -47,6 +47,12 @@ public sealed class RadioChoiceGroupTests
             var text = target.GetVisualDescendants().OfType<AccessText>().Single();
             var outline = target.GetVisualDescendants().OfType<Ellipse>().Single(shape => shape.Name == "border");
             var mark = target.GetVisualDescendants().OfType<Ellipse>().Single(shape => shape.Name == "checkMark");
+            var labelLeft = label.TranslatePoint(default, window)!.Value.X;
+            var outlineRight = outline.TranslatePoint(new Point(outline.Bounds.Width, 0), window)!.Value.X;
+            var outlineLeft = outlineRight - outline.Bounds.Width;
+            var textLeft = text.TranslatePoint(default, window)!.Value.X;
+            Assert.True(outlineLeft > labelLeft);
+            Assert.Equal(textLeft - outlineRight, outlineLeft - labelLeft, precision: 1);
             Assert.True(text.Bounds.Height > outline.Bounds.Height);
             Assert.Equal(0, outline.TranslatePoint(default, target)!.Value.Y, precision: 1);
             Assert.Equal(outline.Bounds.Height / 2,
