@@ -2595,7 +2595,7 @@
                                     Command="{Binding SelectAllMcpToolsCommand}"
                                     ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.SelectAll}}"
                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectAll}}">
-                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.SquareCheck}"
+                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ListCheck}"
                                                           Width="{DynamicResource SkyIconSize}"
                                                           Height="{DynamicResource SkyIconSize}" />
                             </Button>
@@ -2603,7 +2603,7 @@
                                     Command="{Binding ClearMcpToolsCommand}"
                                     ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ClearAll}}"
                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ClearAll}}">
-                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Square}"
+                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ListX}"
                                                           Width="{DynamicResource SkyIconSize}"
                                                           Height="{DynamicResource SkyIconSize}" />
                             </Button>
