@@ -33,6 +33,10 @@
         <Project Path="tests/SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
         <Project Path="tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj"/>
     </Folder>
+    <Folder Name="/tests/fixtures/">
+        <Project Path="tests/SkyCD.Plugin.Host.Tests/Fixtures/SkyCD.Plugin.Host.ConfigurationFixture/SkyCD.Plugin.Host.ConfigurationFixture.csproj"/>
+        <Project Path="tests/SkyCD.Plugin.Host.Tests/Fixtures/SkyCD.Plugin.Host.SettingsFixture/SkyCD.Plugin.Host.SettingsFixture.csproj"/>
+    </Folder>
     <Folder Name="/tests/slices/">
         <Project Path="tests/SkyCD.UI.Tests/Slice/SkyCD.UI.Standalone.Tests/SkyCD.UI.Standalone.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Runtime.Tests/Slice/Foreign/SkyCD.Plugin.ForeignSlice.csproj"/>
