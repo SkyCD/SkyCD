@@ -253,8 +253,11 @@ public sealed class CatalogImportTests
         Assert.Equal(12, child.Size);
     }
 
-    [Fact]
-    public void StructuredPluginRecordsKeepParentsEvenWhenPathsSuggestAnotherTree()
+    [Theory]
+    [InlineData("example-format")]
+    [InlineData("legacy-ascd")]
+    [InlineData("skycd-json")]
+    public void StructuredPluginRecordsKeepParentsEvenWhenPathsSuggestAnotherTree(string formatId)
     {
         CatalogRecord[] records =
         [
@@ -265,7 +268,7 @@ public sealed class CatalogImportTests
         ];
         var payload = new CatalogFileImport(records, new Dictionary<string, JsonElement>());
 
-        var documents = CatalogImport.ExtractCatalogEntriesForFormat(payload, "example-format", () => { });
+        var documents = CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId, () => { });
 
         Assert.Equal(3, documents.Count);
         Assert.Null(Assert.Single(documents, entry => entry.Id == "library").ParentId);

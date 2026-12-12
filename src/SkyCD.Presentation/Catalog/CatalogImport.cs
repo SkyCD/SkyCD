@@ -82,22 +82,20 @@ internal static class CatalogImport
         object? payload, string formatId, Action reportPropertyFallback,
         IReadOnlyList<StatusVariantDocument>? statusVariants = null)
     {
-        if (formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase))
+        var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
+        var isJson = formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase);
+        IReadOnlyList<CatalogDocument> entries;
+        if (payload is CatalogFileImport structuredImport &&
+            structuredImport.Records.All(record => !string.IsNullOrWhiteSpace(record.Id) && record.Name.Length > 0))
+        {
+            entries = BuildStructuredEntries(structuredImport.Records.Select(BuildFileImportRow).ToArray(),
+                isAscd || isJson ? reportPropertyFallback : null, nativeJson: isJson);
+        }
+        else if (isJson)
         {
             return ExtractCatalogEntriesCore(payload, reportPropertyFallback, nativeJson: true);
         }
-
-        // Historical ASCD records can be path-only or use paths to anchor named records.
-        // Other structured file-reader results already specify their tree explicitly.
-        if (!formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase) &&
-            payload is CatalogFileImport structuredImport &&
-            structuredImport.Records.All(record => !string.IsNullOrWhiteSpace(record.Id) && record.Name.Length > 0))
-        {
-            return BuildStructuredEntries(structuredImport.Records.Select(BuildFileImportRow).ToArray(),
-                reportPropertyFallback: null, nativeJson: false);
-        }
-
-        if (payload is CatalogFileImport pathImport && LegacyPathCaseCollisions.SupportsFormat(formatId))
+        else if (payload is CatalogFileImport pathImport && LegacyPathCaseCollisions.SupportsFormat(formatId))
         {
             if (pathImport.Records.All(record => !string.IsNullOrWhiteSpace(record.Id)))
             {
@@ -111,8 +109,10 @@ internal static class CatalogImport
                 preservePathCase: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
         }
 
-        var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
-        var entries = ExtractCatalogEntriesCore(payload, isAscd ? reportPropertyFallback : null);
+        else
+        {
+            entries = ExtractCatalogEntriesCore(payload, isAscd ? reportPropertyFallback : null);
+        }
         if (isAscd)
         {
             var variants = (statusVariants ?? [])
