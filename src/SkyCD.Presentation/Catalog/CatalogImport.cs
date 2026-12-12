@@ -89,7 +89,7 @@ internal static class CatalogImport
             structuredImport.Records.All(record => !string.IsNullOrWhiteSpace(record.Id) && record.Name.Length > 0))
         {
             entries = BuildStructuredEntries(structuredImport.Records.Select(BuildFileImportRow).ToArray(),
-                isAscd || isJson ? reportPropertyFallback : null, nativeJson: isJson);
+                isAscd || isJson ? reportPropertyFallback : null, nativeJson: isJson, legacyRootSentinel: false);
         }
         else if (isJson)
         {
@@ -605,7 +605,8 @@ internal static class CatalogImport
     }
 
     private static IReadOnlyList<CatalogDocument> BuildStructuredEntries(
-        IReadOnlyList<Dictionary<string, object?>> rows, Action? reportPropertyFallback, bool nativeJson)
+        IReadOnlyList<Dictionary<string, object?>> rows, Action? reportPropertyFallback, bool nativeJson,
+        bool legacyRootSentinel = true)
     {
         var accepted = new List<(Dictionary<string, object?> Row, string Id, string Name, string? ParentId)>(rows.Count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -625,7 +626,8 @@ internal static class CatalogImport
             }
 
             var parentId = ReadString(row, "parentId");
-            if (string.IsNullOrWhiteSpace(parentId) || string.Equals(parentId, "-1", StringComparison.Ordinal))
+            if (string.IsNullOrWhiteSpace(parentId) ||
+                (legacyRootSentinel && string.Equals(parentId, "-1", StringComparison.Ordinal)))
             {
                 parentId = null;
             }
