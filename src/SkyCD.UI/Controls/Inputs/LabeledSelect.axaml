@@ -24,10 +24,27 @@
         <Style Selector="TextBox.select-search.clearable">
             <Setter Property="Margin" Value="{DynamicResource SkySelectSearchClearMargin}" />
         </Style>
-        <Style Selector="Grid.invalid > Border.select-outline">
+        <Style Selector="inputs|LabeledSelect.grid-editor ToggleButton#DropdownButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="{DynamicResource SkyControlPadding}" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="inputs|LabeledSelect.grid-editor TextBox#SearchBox">
+            <Setter Property="Padding" Value="{DynamicResource SkyControlPadding}" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="TextBlock.select-option-label">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="inputs|LabeledSelect.wrap-options TextBlock.select-option-label">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextTrimming" Value="None" />
+        </Style>
+        <Style Selector="Grid.invalid > Border.select-outline, inputs|LabeledSelect.invalid Border.select-outline">
             <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
         </Style>
-        <Style Selector="Grid.warning > Border.select-outline">
+        <Style Selector="Grid.warning > Border.select-outline, inputs|LabeledSelect.warning Border.select-outline">
             <Setter Property="BorderBrush" Value="{DynamicResource SkyWarningForeground}" />
         </Style>
         <Style Selector="Button.select-option, CheckBox.select-option">
@@ -63,8 +80,6 @@
             <ToggleButton x:Name="DropdownButton" Grid.ColumnSpan="2"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                           Padding="{DynamicResource SkyComboBoxContentPadding}"
-                          AutomationProperties.Name="{Binding #Field.Label}"
-                          AutomationProperties.HelpText="{Binding #Field.Tooltip}"
                           Click="OnDropdownClick" KeyDown="OnDropdownKeyDown">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                     <TextBlock x:Name="SelectionText" Classes="select-summary" TextTrimming="CharacterEllipsis"
@@ -79,8 +94,6 @@
                      Padding="{DynamicResource SkyComboBoxContentPadding}"
                      PlaceholderForeground="{DynamicResource ThemeForegroundBrush}"
                      VerticalContentAlignment="Center"
-                     AutomationProperties.Name="{Binding #Field.Label}"
-                     AutomationProperties.HelpText="{Binding #Field.Tooltip}"
                      TextChanged="OnSearchChanged" />
             <Button Grid.Column="1" x:Name="ClearButton" Classes="icon-action inline-clear"
                     VerticalAlignment="Center" HorizontalContentAlignment="Center" Padding="0"
@@ -111,7 +124,7 @@
                         BorderBrush="{DynamicResource ThemeBorderMidBrush}" BorderThickness="1"
                         CornerRadius="{DynamicResource SkyCornerRadiusNone}"
                         Padding="{DynamicResource SkyInsetSm}"
-                        KeyDown="OnPopupKeyDown">
+                        KeyDown="OnPopupKeyDown" LostFocus="OnEditorLostFocus">
                     <ScrollViewer MaxHeight="{DynamicResource SkySelectOptionsMaxHeight}"
                                   HorizontalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="OptionRows" />

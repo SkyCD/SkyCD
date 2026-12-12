@@ -223,7 +223,8 @@ public partial class MainWindow
                 .Where(source => source.Type == LiveSourceType.InternetSource)
                 .SelectMany(source => source.SupportedFolderTypes.Select(folderType =>
                     new AddToListInternetSource(source.SupportedFolderTypes.Count == 1 ? plugin.Name : folderType,
-                        LiveSource: source, FolderType: folderType))))
+                        LiveSource: source, FolderType: folderType,
+                        Group: source.SupportedFolderTypes.Count > 1 ? plugin.Name : null))))
             .ToArray();
         var liveCaptureSources = pluginManager.Plugins
             .SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()

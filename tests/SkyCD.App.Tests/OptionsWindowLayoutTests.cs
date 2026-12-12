@@ -354,13 +354,15 @@ public class OptionsWindowLayoutTests
         Assert.Equal("Auto", (string?)viewer.Attribute("VerticalScrollBarVisibility"));
         Assert.Equal("Disabled", (string?)viewer.Attribute("HorizontalScrollBarVisibility"));
 
-        var markup = Assert.Single(viewer.Elements(Avalonia + "StackPanel")).ToString();
+        var form = Assert.Single(viewer.Elements(Avalonia + "StackPanel"));
+        var markup = form.ToString();
         Assert.Contains("UiKeys.ExclusionByAttributes", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.HiddenSystemEntries", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.HiddenSystemPolicyPlaceholder", markup, StringComparison.Ordinal);
-        Assert.Contains("ClearHiddenSystemPolicyCommand", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.HiddenSystemPolicyClear", markup, StringComparison.Ordinal);
+        var policy = Assert.Single(form.Descendants(XName.Get("LabeledSelect", "using:SkyCD.UI.Controls.Inputs")));
+        Assert.Equal("True", (string?)policy.Attribute("Clearable"));
+        Assert.Equal("{Binding SelectedHiddenSystemPolicyIndex}", (string?)policy.Attribute("SelectedIndex"));
+        Assert.Contains("UiKeys.HiddenSystemPolicyPlaceholder", (string?)policy.Attribute("PlaceholderText"), StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.HiddenSystemPolicyInclude", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.SkipRecycleBins", markup, StringComparison.Ordinal);
         Assert.Contains("UiKeys.SkipWellKnownSystemFolders", markup, StringComparison.Ordinal);

@@ -18,6 +18,7 @@ using SkyCD.Presentation.Search;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
+using SkyCD.UI.Controls.Inputs;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -57,13 +58,13 @@ public sealed class AdvancedFindSavedSearchLayoutTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var picker = Assert.Single(window.GetVisualDescendants().OfType<ComboBox>(),
+            var picker = Assert.Single(window.GetVisualDescendants().OfType<LabeledSelect>(),
                 control => ReferenceEquals(control.ItemsSource, vm.SavedSearches));
             var update = Assert.Single(window.GetVisualDescendants().OfType<Button>(),
                 control => ReferenceEquals(control.Command, vm.UpdateSavedSearchCommand));
             Assert.False(update.IsEffectivelyEnabled);
 
-            picker.SelectedIndex = 0;
+            picker.SelectedValue = vm.SavedSearches.Single();
             vm.LoadSavedSearchCommand.Execute(null);
             var filter = Assert.Single(vm.Filters);
 
@@ -74,14 +75,14 @@ public sealed class AdvancedFindSavedSearchLayoutTests
                 vm.UpdateSavedSearchCommand.Execute(null);
                 Dispatcher.UIThread.RunJobs();
 
-                Assert.Same(vm.SavedSearches.Single(), picker.SelectedItem);
+                Assert.Same(vm.SavedSearches.Single(), picker.SelectedValue);
                 Assert.Equal(saved.Id, vm.SelectedSavedSearch?.Id);
                 var persisted = savedSearches.GetDynamicQuery(saved.Id);
                 Assert.Equal("folder", persisted.Scope.RootId);
                 Assert.Equal(criterion, Assert.Single(persisted.Root.Predicates).Value?.ToString());
             }
 
-            picker.SelectedIndex = -1;
+            picker.SelectedValue = null;
             Assert.False(update.IsEffectivelyEnabled);
         }
         finally

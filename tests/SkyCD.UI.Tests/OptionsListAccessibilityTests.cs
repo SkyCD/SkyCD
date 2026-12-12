@@ -15,6 +15,7 @@ using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
+using SkyCD.UI.Controls.Inputs;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -33,9 +34,9 @@ public sealed class OptionsListAccessibilityTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var selector = window.FindControl<ComboBox>("ToolbarSelector")!;
+            var selector = window.FindControl<LabeledSelect>("ToolbarSelector")!;
             Assert.True(selector.IsEffectivelyVisible);
-            Assert.Same(target, selector.SelectedItem);
+            Assert.Same(target, selector.SelectedValue);
             Assert.Equal(LocalizationService.Current.Get(UiKeys.Toolbar), ReadName(selector));
         }
         finally
@@ -90,14 +91,14 @@ public sealed class OptionsListAccessibilityTests
             Assert.True(toolbar.SelectedItems[1].IsSeparator);
             Assert.Equal(toolbar.SelectedItems[1].Label, ReadName(FindRow(window, "ToolbarLayoutList", 1)));
 
-            var selector = window.FindControl<ComboBox>("ToolbarSelector")!;
-            Assert.Equal(new[] { main, plugin }, selector.Items.Cast<ToolbarCustomizationTarget>());
-            selector.SelectedItem = plugin;
+            var selector = window.FindControl<LabeledSelect>("ToolbarSelector")!;
+            Assert.Equal(new[] { main, plugin }, selector.ItemsSource!.Cast<ToolbarCustomizationTarget>());
+            selector.SelectedValue = plugin;
             Dispatcher.UIThread.RunJobs();
             Assert.Same(plugin, vm.SelectedToolbarTarget);
             Assert.Empty(window.FindControl<ListBox>("ToolbarLayoutList")!.Items);
 
-            selector.SelectedItem = main;
+            selector.SelectedValue = main;
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("Find", ReadName(FindRow(window, "ToolbarLayoutList", 0)));
         }

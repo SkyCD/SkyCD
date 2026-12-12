@@ -26,6 +26,18 @@ public partial class StatusVariantItemViewModel : ObservableObject
     [ObservableProperty] private bool isDropHintVisible;
 
     public ObservableCollection<MultiSelectOptionItem> TypeOptions { get; } = [];
+    public IReadOnlyList<object> SelectedTypeValues
+    {
+        get => TypeOptions.Where(static option => option.IsSelected).Cast<object>().ToArray();
+        set
+        {
+            foreach (var option in TypeOptions)
+            {
+                option.IsSelected = value.Contains(option);
+            }
+        }
+    }
+
     /// <summary>Pack/key strings registered at host startup; resolution happens in App converters.</summary>
     public IReadOnlyList<string> IconOptions => StatusIconCatalog.GetAllKeys();
     public IReadOnlyList<string> ColorOptions { get; } =
@@ -52,6 +64,7 @@ public partial class StatusVariantItemViewModel : ObservableObject
             {
                 if (args.PropertyName == nameof(MultiSelectOptionItem.IsSelected))
                 {
+                    OnPropertyChanged(nameof(SelectedTypeValues));
                     OnPropertyChanged(nameof(SelectedItemTypesDisplayText));
                 }
             };
@@ -135,6 +148,7 @@ public partial class StatusVariantItemViewModel : ObservableObject
             option.Label = GetTypeLabel(type);
         }
 
+        OnPropertyChanged(nameof(SelectedTypeValues));
         OnPropertyChanged(nameof(SelectedItemTypesDisplayText));
     }
 }

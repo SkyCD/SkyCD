@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Inputs;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -59,7 +60,7 @@ public sealed class AiDescriptionOptionsTests
     private static double[] SettingsRowLabelWidths(Visual scope) =>
         scope.GetVisualDescendants().OfType<Grid>()
             .Where(grid => grid.IsEffectivelyVisible
-                && !grid.GetVisualAncestors().OfType<ComboBox>().Any()
+                && !grid.GetVisualAncestors().OfType<LabeledSelect>().Any()
                 && grid.ColumnDefinitions.Count >= 2
                 && grid.GetVisualChildren().FirstOrDefault() is TextBlock label
                 && label.VerticalAlignment == VerticalAlignment.Center)

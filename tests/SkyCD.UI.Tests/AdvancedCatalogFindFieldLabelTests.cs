@@ -8,6 +8,7 @@ using SkyCD.App.Views;
 using SkyCD.Presentation.Search;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
+using SkyCD.UI.Controls.Inputs;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -40,11 +41,11 @@ public sealed class AdvancedCatalogFindFieldLabelTests
             {
                 Dispatcher.UIThread.RunJobs();
 
-                var selectors = window.GetVisualDescendants().OfType<ComboBox>().ToArray();
-                var field = Assert.Single(selectors, selector => selector.SelectedItem is AdvancedCatalogField);
-                var sort = Assert.Single(selectors, selector => selector.SelectedItem is AdvancedFindSortKey);
-                Assert.Equal(AdvancedCatalogField.SizeBytes, field.SelectedItem);
-                Assert.Equal(AdvancedFindSortKey.FullPath, sort.SelectedItem);
+                var selectors = window.GetVisualDescendants().OfType<LabeledSelect>().ToArray();
+                var field = Assert.Single(selectors, selector => selector.SelectedValue is AdvancedCatalogField);
+                var sort = Assert.Single(selectors, selector => selector.SelectedValue is AdvancedFindSortKey);
+                Assert.Equal(AdvancedCatalogField.SizeBytes, field.SelectedValue);
+                Assert.Equal(AdvancedFindSortKey.FullPath, sort.SelectedValue);
                 Assert.Contains(field.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == fieldLabel);
                 Assert.Contains(sort.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == sortLabel);
             }
