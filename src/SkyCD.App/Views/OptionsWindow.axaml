@@ -329,24 +329,30 @@
 
                                     <StackPanel IsVisible="{Binding ShowMarketplacePluginSection}"
                                                 Spacing="{DynamicResource SkySpaceXxs}">
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <TextBlock Text="{Binding MarketplacePluginsHeader}"
-                                                       FontWeight="SemiBold"
-                                                       TextWrapping="Wrap"
-                                                       VerticalAlignment="Center"
-                                                       Padding="{DynamicResource SkyInsetXs}" />
-                                            <Button Grid.Column="1" Classes="icon-action"
-                                                    Command="{Binding ToggleMarketplaceSectionCommand}"
-                                                    ToolTip.Tip="{Binding MarketplaceSectionToggleLabel}"
-                                                    AutomationProperties.Name="{Binding MarketplaceSectionToggleLabel}">
-                                                <Panel>
+                                        <Button HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch"
+                                                Background="Transparent"
+                                                Padding="{DynamicResource SkyInsetXs}"
+                                                Command="{Binding ToggleMarketplaceSectionCommand}"
+                                                ToolTip.Tip="{Binding MarketplaceSectionToggleLabel}"
+                                                AutomationProperties.Name="{Binding MarketplaceSectionToggleLabel}">
+                                            <Grid ColumnDefinitions="*,Auto"
+                                                  ColumnSpacing="{DynamicResource SkySpaceXs}">
+                                                <TextBlock Text="{Binding MarketplacePluginsHeader}"
+                                                           FontWeight="SemiBold"
+                                                           TextWrapping="Wrap"
+                                                           VerticalAlignment="Center" />
+                                                <Panel Grid.Column="1"
+                                                       Width="{DynamicResource SkyIconSize}"
+                                                       Height="{DynamicResource SkyIconSize}"
+                                                       VerticalAlignment="Center">
                                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ChevronDown}"
                                                                                IsVisible="{Binding !IsMarketplaceSectionExpanded}" />
                                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ChevronUp}"
                                                                                IsVisible="{Binding IsMarketplaceSectionExpanded}" />
                                                 </Panel>
-                                            </Button>
-                                        </Grid>
+                                            </Grid>
+                                        </Button>
                                         <StackPanel IsVisible="{Binding ShowMarketplaceSectionContent}"
                                                     Spacing="{DynamicResource SkySpaceXs}">
                                             <!-- Issue #2440: a compact spinner with its own wording, matching the #2418 scan status. -->
