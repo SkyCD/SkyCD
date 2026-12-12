@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Couchbase.Lite;
 using DryIoc;
 using SkyCD.Couchbase;
+using SkyCD.Core.BackgroundServices;
 using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -82,7 +83,9 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         viewModel.AttachOpenCatalogState(state);
         var source = new TestLiveSource();
         var failures = new List<Exception>();
-        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => failures.Add(exception));
+        var background = new AppBackgroundServiceHost([]);
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => failures.Add(exception),
+            backgroundServiceHost: background);
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
         var settings = new Dictionary<string, string?> { ["filter"] = "documents" };
         using var cancellation = new CancellationTokenSource();
@@ -116,8 +119,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(2, source.Tokens.Count);
         Assert.NotSame(token, source.Tokens[1]);
 
-        state.Attach(null);
-        await host.SynchronizeAsync(sources);
+        await background.StopAsync(CancellationToken.None);
         Assert.Equal(source.Tokens, source.Revoked);
         Assert.Empty(failures);
     }

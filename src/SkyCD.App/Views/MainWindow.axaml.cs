@@ -14,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
+using SkyCD.Core.BackgroundServices;
 using SkyCD.App.Marketplace;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.App.Connectivity;
@@ -59,6 +60,7 @@ public partial class MainWindow : Window
     private readonly ILogger<MainWindow> logger = ServiceProvider.Resolve<ILogger<MainWindow>>();
     private readonly OpenCatalogState openCatalogState;
     private readonly IMediaDriveProvider mediaDriveProvider;
+    private readonly AppBackgroundServiceHost? backgroundServices;
     private readonly SystemMediaEjector mediaEjector = new();
     private readonly ScanCompletionService scanCompletionService;
     private readonly PluginMarketplaceService pluginMarketplaceService;
@@ -94,7 +96,8 @@ public partial class MainWindow : Window
         IExternalPluginRemovalService externalPluginRemoval,
         OpenCatalogState openCatalogState,
         MimeTypeRegistry mimeTypeRegistry,
-        IMediaDriveProvider? mediaDriveProvider = null)
+        IMediaDriveProvider? mediaDriveProvider = null,
+        AppBackgroundServiceHost? backgroundServices = null)
     {
         this.repositoryManager = repositoryManager;
         this.pluginMarketplaceService = pluginMarketplaceService;
@@ -104,6 +107,7 @@ public partial class MainWindow : Window
         this.openCatalogState = openCatalogState;
         this.mimeTypeRegistry = mimeTypeRegistry;
         this.mediaDriveProvider = mediaDriveProvider ?? new SystemMediaDriveProvider();
+        this.backgroundServices = backgroundServices;
         appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
         catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
         statusVariantRepository = (StatusVariantDocumentRepository)repositoryManager.For<StatusVariantDocument>();
@@ -272,6 +276,10 @@ public partial class MainWindow : Window
                 await QuestionDialog.AskAsync(this, new QuestionRequest(title, message, QuestionButtons.YesNo)) == QuestionResult.Yes);
             subscribedViewModel.SetStatusVariants(statusVariantRepository.GetOrdered());
             var appOptions = LoadAppOptions();
+            if (backgroundServices is not null)
+            {
+                subscribedViewModel.SetBackgroundServiceHost(backgroundServices);
+            }
             subscribedViewModel.IsBackgroundMediaSyncEnabled = appOptions.IsBackgroundMediaSyncEnabled;
             subscribedViewModel.LoadToolbarLayout(appOptions.Toolbar, appOptions.ActiveToolbarId, appOptions.PluginToolbarLayouts,
                 appOptions.VisibleToolbarIds, appOptions.TopToolbarIds, appOptions.BottomToolbarIds, appOptions.ToolbarPositions);

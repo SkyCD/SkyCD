@@ -9,12 +9,12 @@ namespace SkyCD.Core.BackgroundServices;
 public interface IAppBackgroundService
 {
     /// <summary>
-    /// Starts the service. Called on a background context, in registration order.
+    /// Starts the service on attachment. Host startup attaches its initial services on a background context.
     /// </summary>
     Task StartAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Stops the service and releases its resources. Called in reverse registration order
+    /// Stops the service on detachment. Shutdown detaches workers in reverse attachment order
     /// with a bounded total drain timeout.
     /// </summary>
     Task StopAsync(CancellationToken cancellationToken);

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Couchbase;
+using SkyCD.Core.BackgroundServices;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Exceptions;
@@ -21,8 +22,9 @@ namespace SkyCD.Presentation.Catalog;
 /// <summary>Owns the catalog services and live source registrations exposed by the desktop host.</summary>
 public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindowViewModel> resolveViewModel,
     Action<Type, Exception> reportFailure,
-    Func<IReadOnlySet<string>>? resolveSecretNames = null)
+    Func<IReadOnlySet<string>>? resolveSecretNames = null, AppBackgroundServiceHost? backgroundServiceHost = null)
 {
+    private readonly AppBackgroundServiceHost backgroundServices = backgroundServiceHost ?? new([]);
     private readonly CatalogSnapshotReader snapshots = new(catalog, resolveSecretNames);
     private readonly CatalogRecordReplacement replacement = new(catalog);
     private readonly SemaphoreSlim synchronization = new(1, 1);
@@ -215,7 +217,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             {
                 try
                 {
-                    await source.Source.UnregisterAsync(source.Token, CancellationToken.None).ConfigureAwait(false);
+                    await backgroundServices.DetachAsync(source).ConfigureAwait(false);
                 }
                 catch (Exception exception)
                 {
@@ -248,12 +250,15 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
                 try
                 {
-                    await CatalogPropertyProtection.RunForPluginPropertiesAsync(protectedSource, async () =>
+                    var worker = new ActiveSource(source, token, folder);
+                    if (await backgroundServices.AttachAsync(worker, cancellationToken).ConfigureAwait(false))
                     {
-                        await source.RegisterAsync(folder, token, cancellationToken).ConfigureAwait(false);
-                        return true;
-                    }).ConfigureAwait(false);
-                    activeSources.Add(id, new ActiveSource(source, token));
+                        activeSources.Add(id, worker);
+                    }
+                    else
+                    {
+                        token.Revoke();
+                    }
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -273,7 +278,25 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         }
     }
 
-    private sealed record ActiveSource(ILiveSource Source, LiveCatalogRegistration Token);
+    private sealed class ActiveSource(ILiveSource source, LiveCatalogRegistration token, CatalogRecord folder)
+        : IAppBackgroundService
+    {
+        public ILiveSource Source => source;
+        public LiveCatalogRegistration Token => token;
+
+        public Task StartAsync(CancellationToken cancellationToken) =>
+            CatalogPropertyProtection.RunForPluginPropertiesAsync(source as IHasSecretProperties, async () =>
+            {
+                await source.RegisterAsync(folder, token, cancellationToken).ConfigureAwait(false);
+                return true;
+            });
+
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            token.Revoke();
+            return source.UnregisterAsync(token, cancellationToken);
+        }
+    }
 
     private sealed class PluginCatalogService(CatalogServiceHost host, string pluginId) : ICatalogService
     {

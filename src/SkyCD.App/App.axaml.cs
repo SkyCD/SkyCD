@@ -105,7 +105,6 @@ public partial class App : Avalonia.Application
                 InitializeDefaultScanExclusionRules(appServiceProvider.Resolve<RepositoryManager>());
                 InitializeDefaultAiScanExclusions(appServiceProvider.Resolve<RepositoryManager>());
                 mcpServerHost = appServiceProvider.Resolve<McpServerHost>();
-                mcpServerHost.UpdateConfiguration(options.IsMcpServerEnabled, options.McpPort, options.ExposedMcpTools);
                 backgroundServiceHost = appServiceProvider.Resolve<AppBackgroundServiceHost>();
                 var openCatalogState = appServiceProvider.Resolve<OpenCatalogState>();
                 openCatalogState.Changed += OnOpenCatalogChanged;
@@ -143,7 +142,7 @@ public partial class App : Avalonia.Application
                         mainWindow.ReportStartupPluginFailure(failure);
                     }
                 };
-                backgroundServicesStarted = StartBackgroundServicesAsync(backgroundServiceHost,
+                backgroundServicesStarted = StartBackgroundServicesAsync(backgroundServiceHost, options,
                     appServiceProvider.Resolve<ILogger<AppBackgroundServiceHost>>());
             }
             catch (Exception exception) when (DatabaseRecoveryWindow.IsDatabaseFailure(
@@ -172,12 +171,13 @@ public partial class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static async Task StartBackgroundServicesAsync(
-        AppBackgroundServiceHost host, ILogger<AppBackgroundServiceHost> logger)
+    private async Task StartBackgroundServicesAsync(
+        AppBackgroundServiceHost host, AppOptionsDocument options, ILogger<AppBackgroundServiceHost> logger)
     {
         try
         {
             await host.StartAsync(CancellationToken.None);
+            await ApplyMcpSettingsAsync(options, CancellationToken.None);
         }
         catch (Exception exception)
         {
@@ -248,7 +248,8 @@ public partial class App : Avalonia.Application
             ServiceProvider.Resolve<PluginManager>, ServiceProvider.Resolve<FileFormatManager>);
         var catalogHost = new CatalogServiceHost(catalogState,
             ResolveActiveCatalog, (source, exception) => PluginFailure.Publish(source, "catalog", exception),
-            () => CatalogSaveHostApi.GetCatalogSecretPropertyNames(ServiceProvider.Resolve<PluginManager>()));
+            () => CatalogSaveHostApi.GetCatalogSecretPropertyNames(ServiceProvider.Resolve<PluginManager>()),
+            appServiceProvider.Resolve<AppBackgroundServiceHost>());
         appServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance<PluginCatalogServiceResolver>(catalogHost.ForPlugin);
@@ -404,10 +405,10 @@ public partial class App : Avalonia.Application
                         IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow)?.ActiveInternetSourceCatalog,
                     resolver.Resolve<PluginManager>(),
                     resolver.Resolve<ILogger<InternetSourceRefreshService>>(),
-                    resolver.Resolve<CatalogServiceHost>(IfUnresolved.ReturnDefault)), Reuse.Singleton);
+                    () => resolver.Resolve<CatalogServiceHost>(IfUnresolved.ReturnDefault)), Reuse.Singleton);
             registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
                 new AppBackgroundServiceHost(
-                    [resolver.Resolve<McpServerHost>(), resolver.Resolve<InternetSourceRefreshService>()],
+                    [resolver.Resolve<InternetSourceRefreshService>()],
                     resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
             registrator.Register<PluginTranslationRegistry>(Reuse.Singleton);
             registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
@@ -447,7 +448,7 @@ public partial class App : Avalonia.Application
 
     public async Task ApplyMcpSettingsAsync(CancellationToken cancellationToken = default)
     {
-        if (appServiceProvider is null || mcpServerHost is null)
+        if (appServiceProvider is null)
         {
             return;
         }
@@ -455,8 +456,25 @@ public partial class App : Avalonia.Application
         var repositoryManager = appServiceProvider.Resolve<RepositoryManager>();
         var appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
         var options = appOptionsRepository.GetOrCreateAppOptions();
+        await ApplyMcpSettingsAsync(options, cancellationToken);
+    }
+
+    private async Task ApplyMcpSettingsAsync(AppOptionsDocument options, CancellationToken cancellationToken)
+    {
+        if (mcpServerHost is null || backgroundServiceHost is null)
+        {
+            return;
+        }
+
         mcpServerHost.UpdateConfiguration(options.IsMcpServerEnabled, options.McpPort, options.ExposedMcpTools);
-        await mcpServerHost.ApplyConfigurationAsync(cancellationToken);
+        if (options.IsMcpServerEnabled)
+        {
+            await backgroundServiceHost.AttachAsync(mcpServerHost, cancellationToken, reapply: true);
+        }
+        else
+        {
+            await backgroundServiceHost.DetachAsync(mcpServerHost, cancellationToken);
+        }
     }
 
     public (bool IsRunning, string? BaseUrl) GetMcpStatus()

@@ -42,6 +42,7 @@ using SkyCD.Presentation.Search;
 using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Core.UndoRedo;
+using SkyCD.Core.BackgroundServices;
 using SkyCD.Presentation.Tags;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Plugin.Host.Catalog;
@@ -55,15 +56,19 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class MainWindowViewModel : ObservableObject, IDisposable
 {
     private BackgroundMediaSyncService? backgroundMediaSync;
+    private AppBackgroundServiceHost? backgroundServices;
+    private Task? backgroundMediaSyncSuspension;
+
+    internal void SetBackgroundServiceHost(AppBackgroundServiceHost host) => backgroundServices = host;
 
     [ObservableProperty]
     private bool isBackgroundMediaSyncEnabled;
 
     partial void OnIsBackgroundMediaSyncEnabledChanged(bool value)
     {
-        backgroundMediaSync?.Dispose();
+        var previous = backgroundMediaSync;
         backgroundMediaSync = null;
-        if (value && catalogRepository is not null && !isDisposed)
+        if (value && catalogRepository is not null && !isDisposed && backgroundMediaSyncSuspension is null)
         {
             backgroundMediaSync = new BackgroundMediaSyncService(catalogRepository,
                 async (documents, token, canPublish) =>
@@ -82,9 +87,55 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 }, () => !isDisposed && !IsProgressVisible, mediaTargets: mediaTargetProvider,
                 traversalFactory: scanTraversalFactory);
             backgroundMediaSync.Failed += message => ReportPersistentStatus($"Background media sync failed: {message}");
-            backgroundMediaSync.Start();
         }
+        _ = UpdateBackgroundMediaSyncAsync(previous, backgroundMediaSync);
         RebuildMenuItems();
+    }
+
+    internal Task SuspendBackgroundMediaSyncAsync()
+    {
+        var previous = backgroundMediaSync;
+        backgroundMediaSync = null;
+        return backgroundMediaSyncSuspension ??= UpdateBackgroundMediaSyncAsync(previous, null);
+    }
+
+    internal void ResumeBackgroundMediaSync()
+    {
+        backgroundMediaSyncSuspension = null;
+        OnIsBackgroundMediaSyncEnabledChanged(IsBackgroundMediaSyncEnabled);
+    }
+
+    private async Task UpdateBackgroundMediaSyncAsync(BackgroundMediaSyncService? previous, BackgroundMediaSyncService? next)
+    {
+        if (previous is null && next is null)
+        {
+            return;
+        }
+
+        var host = backgroundServices ??= new([]);
+        try
+        {
+            if (previous is not null)
+            {
+                try
+                {
+                    await host.DetachAsync(previous);
+                }
+                finally
+                {
+                    previous.Dispose();
+                }
+            }
+
+            if (next is not null && ReferenceEquals(next, backgroundMediaSync) && !isDisposed)
+            {
+                await host.AttachAsync(next);
+            }
+        }
+        catch (Exception exception)
+        {
+            ReportPersistentStatus($"Background media sync failed: {PresentationExceptionText.Describe(exception)}");
+        }
     }
 
     [RelayCommand]
@@ -1051,7 +1102,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         StopCaptureMetadataQueue();
         sizeMaintenanceLifetime.Cancel();
         sizeMaintenanceLifetime.Dispose();
-        backgroundMediaSync?.Dispose();
+        _ = SuspendBackgroundMediaSyncAsync();
         localizationSubscription.Dispose();
         if (SelectedTreeNode is { } selectedNode)
         {

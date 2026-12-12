@@ -25,6 +25,48 @@ public sealed class AppBackgroundServiceHostTests
     }
 
     [Fact]
+    public async Task RuntimeWorkersCanDetachAndReattachBeforeShutdown()
+    {
+        var calls = new List<string>();
+        var scheduled = new RecordingService("scheduled", calls);
+        var scanner = new RecordingService("scanner", calls);
+        var capture = new RecordingService("capture", calls);
+        var host = CreateHost([scheduled]);
+
+        await host.StartAsync(CancellationToken.None);
+        Assert.True(await host.AttachAsync(scanner));
+        Assert.True(await host.AttachAsync(capture));
+        Assert.True(await host.AttachAsync(scanner));
+        await host.DetachAsync(scanner);
+        await host.DetachAsync(scanner);
+        Assert.True(await host.AttachAsync(scanner));
+        await host.StopAsync(CancellationToken.None);
+        Assert.False(await host.AttachAsync(capture));
+
+        Assert.Equal(new[]
+        {
+            "start:scheduled", "start:scanner", "start:capture", "stop:scanner",
+            "start:scanner", "stop:scanner", "stop:capture", "stop:scheduled"
+        }, calls);
+    }
+
+    [Fact]
+    public async Task WorkerFinishingStartupAfterShutdownIsStopped()
+    {
+        var worker = new DelayedStartService();
+        var host = CreateHost([]);
+        var attachment = host.AttachAsync(worker);
+        using var canceledDrain = new CancellationTokenSource();
+        canceledDrain.Cancel();
+
+        await host.StopAsync(canceledDrain.Token);
+        worker.Started.SetResult();
+
+        Assert.False(await attachment);
+        Assert.True(worker.Stopped);
+    }
+
+    [Fact]
     public async Task Start_ServiceFailure_IsLoggedAndOtherServicesStillStart()
     {
         var logger = new RecordingLogger();
@@ -101,6 +143,20 @@ public sealed class AppBackgroundServiceHostTests
         {
             Stopped = true;
             calls.Add($"stop:{name}");
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class DelayedStartService : IAppBackgroundService
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool Stopped { get; private set; }
+
+        public Task StartAsync(CancellationToken cancellationToken) => Started.Task;
+
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            Stopped = true;
             return Task.CompletedTask;
         }
     }

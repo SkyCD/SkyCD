@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -20,7 +21,8 @@ public sealed class AppBackgroundServiceHost
     private readonly ILogger<AppBackgroundServiceHost>? logger;
     private readonly TimeSpan shutdownTimeout;
     private readonly Lock sync = new();
-    private readonly List<IAppBackgroundService> startedServices = [];
+    private readonly List<IAppBackgroundService> attachedServices = [];
+    private readonly ConditionalWeakTable<IAppBackgroundService, SemaphoreSlim> serviceGates = new();
     private bool startRequested;
     private bool stopRequested;
 
@@ -53,33 +55,9 @@ public sealed class AppBackgroundServiceHost
             foreach (var service in services)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                lock (sync)
-                {
-                    if (stopRequested)
-                    {
-                        return;
-                    }
-                }
-
                 try
                 {
-                    await service.StartAsync(cancellationToken).ConfigureAwait(false);
-                    bool stopImmediately;
-                    lock (sync)
-                    {
-                        stopImmediately = stopRequested;
-                        if (!stopImmediately)
-                        {
-                            startedServices.Add(service);
-                        }
-                    }
-
-                    // Shutdown began while this service was starting, so it is not part of the stop snapshot.
-                    if (stopImmediately)
-                    {
-                        await StopStartedServiceAsync(service).ConfigureAwait(false);
-                        return;
-                    }
+                    await AttachAsync(service, cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -93,18 +71,124 @@ public sealed class AppBackgroundServiceHost
         }, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Starts and tracks a worker until it is detached or the application shuts down.
+    /// Returns false if shutdown has begun. Workers that support applying updated settings can opt
+    /// into calling their start method again while attached.
+    /// </summary>
+    public async Task<bool> AttachAsync(IAppBackgroundService service, CancellationToken cancellationToken = default,
+        bool reapply = false)
+    {
+        var gate = serviceGates.GetValue(service, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            bool alreadyAttached;
+            lock (sync)
+            {
+                if (stopRequested)
+                {
+                    return false;
+                }
+
+                alreadyAttached = attachedServices.Contains(service, ReferenceEqualityComparer.Instance);
+                if (!alreadyAttached)
+                {
+                    attachedServices.Add(service);
+                }
+            }
+
+            try
+            {
+                if (!alreadyAttached || reapply)
+                {
+                    await service.StartAsync(cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch
+            {
+                if (!alreadyAttached)
+                {
+                    RemoveAttachment(service);
+                }
+
+                throw;
+            }
+
+            lock (sync)
+            {
+                if (!stopRequested)
+                {
+                    return true;
+                }
+            }
+
+            // The shutdown pass may have timed out waiting for this worker to start.
+            using var timeout = new CancellationTokenSource(shutdownTimeout);
+            await StopWorkerAsync(service, timeout.Token).ConfigureAwait(false);
+            return false;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>Stops a worker and removes it from the shutdown order.</summary>
+    public async Task DetachAsync(IAppBackgroundService service, CancellationToken cancellationToken = default)
+    {
+        var gate = serviceGates.GetValue(service, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            lock (sync)
+            {
+                if (!attachedServices.Contains(service, ReferenceEqualityComparer.Instance))
+                {
+                    return;
+                }
+            }
+
+            await StopWorkerAsync(service, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task StopWorkerAsync(IAppBackgroundService service, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await service.StopAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            RemoveAttachment(service);
+        }
+    }
+
+    private void RemoveAttachment(IAppBackgroundService service)
+    {
+        lock (sync)
+        {
+            attachedServices.RemoveAll(candidate => ReferenceEquals(candidate, service));
+        }
+    }
+
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         IAppBackgroundService[] toStop;
         lock (sync)
         {
             stopRequested = true;
-            toStop = startedServices.AsEnumerable().Reverse().ToArray();
-            startedServices.Clear();
+            toStop = attachedServices.AsEnumerable().Reverse().ToArray();
         }
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(shutdownTimeout);
+        var drainToken = timeout.Token;
 
         foreach (var service in toStop)
         {
@@ -116,8 +200,8 @@ public sealed class AppBackgroundServiceHost
                 break;
             }
 
-            var stopTask = Task.Run(() => service.StopAsync(timeout.Token), CancellationToken.None);
-            var completed = await Task.WhenAny(stopTask, Task.Delay(Timeout.Infinite, timeout.Token)).ConfigureAwait(false);
+            var stopTask = Task.Run(() => DetachAsync(service, drainToken), CancellationToken.None);
+            var completed = await Task.WhenAny(stopTask, Task.Delay(Timeout.Infinite, drainToken)).ConfigureAwait(false);
             if (completed != stopTask)
             {
                 _ = stopTask.ContinueWith(
@@ -138,23 +222,6 @@ public sealed class AppBackgroundServiceHost
             {
                 logger?.LogError(exception, "Background service {Service} failed to stop.", ServiceName(service));
             }
-        }
-    }
-
-    private async Task StopStartedServiceAsync(IAppBackgroundService service)
-    {
-        try
-        {
-            await service.StopAsync(CancellationToken.None).WaitAsync(shutdownTimeout).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            logger?.LogWarning(
-                "Background service {Service} did not stop within {Timeout}.", ServiceName(service), shutdownTimeout);
-        }
-        catch (Exception exception)
-        {
-            logger?.LogError(exception, "Background service {Service} failed to stop.", ServiceName(service));
         }
     }
 
