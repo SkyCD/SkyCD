@@ -6,7 +6,10 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -15,6 +18,7 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Progress;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -127,7 +131,7 @@ public sealed class AddingProgressWindowLayoutTests
             Assert.All(statValues, value => Assert.Equal(HorizontalAlignment.Right, value.HorizontalAlignment));
             Assert.Contains(statValues, value => value.Text == "1");
 
-            var logViewer = window.FindControl<ScrollViewer>("LogScrollViewer");
+            var logViewer = FindLogScrollViewer(window);
             Assert.NotNull(logViewer);
             Assert.True(logViewer!.IsVisible);
             var filteringLabel = LocalizationService.Current.Get(UiKeys.Filtering);
@@ -135,6 +139,50 @@ public sealed class AddingProgressWindowLayoutTests
                 text => text.Text == $"{filteringLabel}: /source/example.bin");
 
             Assert.Single(window.GetVisualDescendants().OfType<ProgressBar>());
+        }
+        finally
+        {
+            viewModel.FinishCancellation();
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LogActions_CopyFullTextAndClearVisibleEntries()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.ReportLog(OperationLogLevel.Error, "Could not read item", details: "First line\nAdditional details");
+        viewModel.FlushPendingReports();
+        var window = new AddingProgressWindow { DataContext = viewModel };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        try
+        {
+            var viewer = window.FindControl<OperationLogViewer>("OperationLog")!;
+            var errorRow = Assert.Single(viewer.GetVisualDescendants().OfType<OperationLogRow>(),
+                row => row.SeverityName == LocalizationService.Current.Get(UiKeys.LogLevelError));
+            Assert.DoesNotContain("Additional details", errorRow.Message!);
+
+            ClickLogAction(UiKeys.CopyLog);
+            var clipboard = Assert.IsAssignableFrom<IClipboard>(window.Clipboard);
+            var copied = await clipboard.TryGetTextAsync();
+            Assert.Equal(viewModel.GetFullLogText(), copied);
+            Assert.Contains("Additional details", copied);
+
+            ClickLogAction(UiKeys.ClearLog);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(viewModel.LogEntries);
+            Assert.Empty(viewer.GetVisualDescendants().OfType<OperationLogRow>());
+
+            void ClickLogAction(string key)
+            {
+                var button = Assert.Single(viewer.GetVisualDescendants().OfType<Button>(),
+                    button => Equals(button.Content, LocalizationService.Current.Get(key)));
+                var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+            }
         }
         finally
         {
@@ -207,7 +255,7 @@ public sealed class AddingProgressWindowLayoutTests
         try
         {
             var root = (Control)window.Content!;
-            var logViewer = window.FindControl<ScrollViewer>("LogScrollViewer")!;
+            var logViewer = FindLogScrollViewer(window);
             var cancel = FindCancelButton(window);
 
             Assert.True(logViewer.Bounds.Height >= 90,
@@ -283,7 +331,7 @@ public sealed class AddingProgressWindowLayoutTests
         try
         {
             var root = (Control)window.Content!;
-            var logViewer = window.FindControl<ScrollViewer>("LogScrollViewer")!;
+            var logViewer = FindLogScrollViewer(window);
             var cancel = FindCancelButton(window);
 
             Assert.True(logViewer.Bounds.Height >= 90,
@@ -328,7 +376,7 @@ public sealed class AddingProgressWindowLayoutTests
         try
         {
             var root = (Control)window.Content!;
-            var logViewer = window.FindControl<ScrollViewer>("LogScrollViewer")!;
+            var logViewer = FindLogScrollViewer(window);
             var cancel = FindCancelButton(window);
 
             Assert.True(logViewer.Extent.Height > logViewer.Viewport.Height,
@@ -363,7 +411,7 @@ public sealed class AddingProgressWindowLayoutTests
         try
         {
             var root = (Control)window.Content!;
-            var logViewer = window.FindControl<ScrollViewer>("LogScrollViewer")!;
+            var logViewer = FindLogScrollViewer(window);
             var cancel = FindCancelButton(window);
 
             AssertOnlyTheLogScrolls(window, logViewer);
@@ -380,6 +428,9 @@ public sealed class AddingProgressWindowLayoutTests
             window.Close();
         }
     }
+
+    private static ScrollViewer FindLogScrollViewer(Window window) =>
+        window.FindControl<OperationLogViewer>("OperationLog")!.FindControl<ScrollViewer>("LogScrollViewer")!;
 
     private static void AssertOnlyTheLogScrolls(Window window, ScrollViewer logViewer)
     {
