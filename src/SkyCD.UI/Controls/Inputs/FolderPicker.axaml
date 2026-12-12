@@ -13,6 +13,7 @@
                         State="{Binding #Picker.ValidationMessage, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
             <TextBox x:Name="PathEditor" Text="{Binding #Picker.FolderPath, Mode=TwoWay}"
+                     CornerRadius="{DynamicResource SkyCornerRadiusNone}"
                      Height="{DynamicResource SkySourceFieldHeight}"
                      AutomationProperties.Name="{Binding #Picker.Label}"
                      AutomationProperties.HelpText="{Binding #Picker.ValidationMessage}" />

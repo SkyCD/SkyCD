@@ -176,6 +176,7 @@
                         <input:LabeledInput Label="{i18n:Translate {x:Static i18n:UiKeys.SelectMediaName}}" Tooltip="{Binding MediaNameValidationMessage}"
                                               State="{Binding $self.Tooltip, Converter={x:Static input:LabeledInput.ErrorStateFromTooltip}}">
                             <TextBox Name="MediaNameTextBox" Classes="source-field" Text="{Binding MediaName}"
+                                     CornerRadius="{DynamicResource SkyCornerRadiusNone}"
                                      Tag="MediaName" LostFocus="OnValidationFieldLostFocus" />
                         </input:LabeledInput>
                         <StackPanel IsVisible="{Binding IsLocationPickerVisible}" Spacing="{DynamicResource SkySpaceXxs}">

@@ -85,6 +85,8 @@ public sealed class AddToListFolderAccessibilityTests
             Assert.Equal(mediaName, mediaNamePeer.GetName());
             Assert.Equal(folderPath, folderPathPeer.GetName());
             Assert.Equal(browseFolder, browsePeer.GetName());
+            Assert.Equal(default, mediaNameField.CornerRadius);
+            Assert.Equal(default, folderPathField.CornerRadius);
 
             Assert.True(folderPathField.Focus());
             window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
