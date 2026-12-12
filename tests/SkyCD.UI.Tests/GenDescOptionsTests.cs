@@ -14,6 +14,7 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Loading;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.TestSupport;
+using SkyCD.UI.Controls.SearchTextBox;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -128,6 +129,7 @@ public sealed class GenDescOptionsTests
                     site!.GetType().GetProperty("Children")!.GetValue(site)).Cast<object>().First();
                 tree.SelectedItem = category;
                 Assert.True(mimeTypes.IsEffectivelyVisible);
+                Assert.Single(view.GetVisualDescendants().OfType<SearchTextBox>());
                 Assert.False(editor.IsEffectivelyVisible);
                 tree.SelectedItem = selectedTemplate;
                 Assert.True(preview.IsEffectivelyVisible);

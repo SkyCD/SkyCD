@@ -1256,9 +1256,9 @@
                     <Grid Tag="options:mime-types" IsVisible="{Binding ShowMimeTypesSection}"
                           RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                            <TextBox Text="{Binding MimeTypeFilter, UpdateSourceTrigger=PropertyChanged}"
-                                     PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}"
-                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}" />
+                            <search:SearchTextBox Text="{Binding MimeTypeFilter, UpdateSourceTrigger=PropertyChanged}"
+                                                  PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}"
+                                                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
                                 <Button Classes="icon-action" Content="↺" Command="{Binding ResetMimeMappingsCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetMimeMappings}}"

@@ -8,11 +8,8 @@ using IconPacks.Avalonia.Lucide;
 namespace SkyCD.UI.Controls.SearchTextBox;
 
 /// <summary>
-/// Issue #1184: every search field shares one presentation. A <see cref="TextBox"/> that draws the
-/// Lucide search glyph in <see cref="TextBox.InnerLeftContent"/>, so the About assemblies filter,
-/// the Options plugin filter and every other search field show the magnifier at an identical size,
-/// gap and foreground. Bindings and automation names behave like a plain <see cref="TextBox"/>;
-/// the search placeholder uses the theme foreground for readability.
+/// A <see cref="TextBox"/> for search and filter inputs with a leading magnifier
+/// and a high-contrast placeholder.
 /// </summary>
 public sealed class SearchTextBox : TextBox
 {
@@ -23,8 +20,14 @@ public sealed class SearchTextBox : TextBox
     public SearchTextBox()
     {
         Classes.Add("search");
+        VerticalContentAlignment = VerticalAlignment.Center;
         this.Bind(PlaceholderForegroundProperty, new DynamicResourceExtension("ThemeForegroundBrush"));
-        var icon = new PackIconControl { Kind = PackIconLucideKind.Search };
+        var icon = new PackIconControl
+        {
+            Kind = PackIconLucideKind.Search,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false
+        };
         icon.Bind(Layoutable.WidthProperty, new DynamicResourceExtension("SkySearchIconSize"));
         icon.Bind(Layoutable.HeightProperty, new DynamicResourceExtension("SkySearchIconSize"));
         icon.Bind(Layoutable.MarginProperty, new DynamicResourceExtension("SkySearchIconMargin"));

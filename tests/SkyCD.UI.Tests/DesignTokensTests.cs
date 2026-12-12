@@ -73,18 +73,15 @@ public sealed class DesignTokensTests
     }
 
     [AvaloniaFact]
-    public void Inputs_ShareOneInnerInsetAndSearchIconSize()
+    public void Inputs_UseTheExpectedInsetsAndSearchIconSize()
     {
-        // Issue #1184: every text input uses the same inner inset, and the shared search field
-        // draws its magnifier at one token size. The inset matches the combo content padding so
-        // input text and the search icon start at one shared edge.
         Assert.Equal(Token("SkyComboBoxContentPadding"), Token("SkyInputPadding"));
         Assert.Equal(new Thickness(8, 4), Token("SkyInputPadding"));
+        Assert.Equal(new Thickness(6), Token("SkySearchInputPadding"));
         Assert.Equal(14, Size("SkySearchIconSize"));
 
-        // Issue #1312: the glyph keeps the input inset on its left and one ramp step of air
-        // before the query text on its right.
-        Assert.Equal(new Thickness(8, 0, 4, 0), Token("SkySearchIconMargin"));
+        // The text box applies the input inset; the glyph margin adds only the gap before the query.
+        Assert.Equal(new Thickness(0, 0, 6, 0), Token("SkySearchIconMargin"));
     }
 
     [AvaloniaFact]

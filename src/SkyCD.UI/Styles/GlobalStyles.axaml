@@ -74,7 +74,6 @@
     <Style Selector="TextBox">
         <Setter Property="FontFamily" Value="{DynamicResource SkyFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource SkyFontSecondary}" />
-        <!-- Issue #1184: every text input shares one inner inset with the search fields. -->
         <Setter Property="Padding" Value="{DynamicResource SkyInputPadding}" />
     </Style>
     <Style Selector=":is(TextBox)[IsReadOnly=True]:not(:disabled)">
@@ -85,6 +84,9 @@
     </Style>
     <Style Selector="TextBox.warning, TextBox.warning:focus, AutoCompleteBox.warning /template/ TextBox">
         <Setter Property="BorderBrush" Value="{DynamicResource SkyWarningForeground}" />
+    </Style>
+    <Style Selector="TextBox.search">
+        <Setter Property="Padding" Value="{DynamicResource SkySearchInputPadding}" />
     </Style>
     <!-- The Simple theme halves placeholder opacity, making search hints unreadable in dark mode. -->
     <Style Selector="TextBox.search /template/ TextBlock#placeholder">
