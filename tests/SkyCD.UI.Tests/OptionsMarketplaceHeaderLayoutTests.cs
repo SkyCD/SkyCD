@@ -40,9 +40,13 @@ public sealed class OptionsMarketplaceHeaderLayoutTests
             Assert.True(toggle.IsEffectivelyVisible);
             Assert.Equal(vm.MarketplaceSectionToggleLabel, ToolTip.GetTip(toggle));
             Assert.Equal(vm.MarketplaceSectionToggleLabel, AutomationProperties.GetName(toggle));
-            var icons = Assert.Single(header.Children.OfType<Panel>()).Children;
-            Assert.True(icons[0].IsVisible);
-            Assert.False(icons[1].IsVisible);
+            var iconSlot = Assert.Single(header.Children.OfType<Border>());
+            var chevron = Assert.IsAssignableFrom<Control>(iconSlot.Child);
+            Assert.True(chevron.IsEffectivelyVisible);
+            Assert.NotEmpty(chevron.Transitions!);
+            chevron.Transitions = null;
+            Assert.Equal(1, chevron.RenderTransform!.Value.M11, precision: 3);
+            AssertChevronAlignment(heading, iconSlot, chevron);
 
             var expandLabel = vm.MarketplaceSectionToggleLabel;
             var titlePoint = heading.TranslatePoint(new(heading.Bounds.Width / 2, heading.Bounds.Height / 2), window);
@@ -53,8 +57,9 @@ public sealed class OptionsMarketplaceHeaderLayoutTests
             Dispatcher.UIThread.RunJobs();
             Assert.NotEqual(expandLabel, ToolTip.GetTip(toggle));
             Assert.Equal(vm.MarketplaceSectionToggleLabel, ToolTip.GetTip(toggle));
-            Assert.False(icons[0].IsVisible);
-            Assert.True(icons[1].IsVisible);
+            Assert.NotNull(chevron.RenderTransform);
+            Assert.Equal(-1, chevron.RenderTransform.Value.M11, precision: 3);
+            AssertChevronAlignment(heading, iconSlot, chevron);
 
             var padding = heading.Padding;
             using var layout = new TextLayout(heading.Text!,
@@ -65,8 +70,7 @@ public sealed class OptionsMarketplaceHeaderLayoutTests
 
             Assert.True(availableHeight + 0.1 >= layout.Height,
                 $"The heading needs {layout.Height}px but its text area is {availableHeight}px high.");
-            var iconColumn = Assert.Single(header.Children.OfType<Panel>());
-            Assert.True(iconColumn.Bounds.Right <= header.Bounds.Width + 0.1);
+            Assert.True(iconSlot.Bounds.Right <= header.Bounds.Width + 0.1);
             Assert.True(toggle.Bounds.Width > header.Bounds.Width);
 
             Assert.True(toggle.Focus());
@@ -78,5 +82,18 @@ public sealed class OptionsMarketplaceHeaderLayoutTests
         {
             window.Close();
         }
+    }
+
+    private static void AssertChevronAlignment(TextBlock heading, Border iconSlot, Control chevron)
+    {
+        Assert.Equal(16, chevron.Bounds.Width);
+        Assert.Equal(16, chevron.Bounds.Height);
+
+        // A rotating square needs room for its diagonal at 45 degrees.
+        var diagonal = System.Math.Sqrt(2) * chevron.Bounds.Width;
+        Assert.True(iconSlot.Bounds.Width >= diagonal);
+        Assert.True(iconSlot.Bounds.Height >= diagonal);
+        Assert.InRange(chevron.Bounds.Center.X - iconSlot.Bounds.Width / 2, -0.5, 0.5);
+        Assert.InRange(iconSlot.Bounds.Y + chevron.Bounds.Center.Y - heading.Bounds.Center.Y, -0.5, 0.5);
     }
 }
