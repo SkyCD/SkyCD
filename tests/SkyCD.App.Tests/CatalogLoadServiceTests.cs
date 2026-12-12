@@ -131,7 +131,7 @@ public sealed class CatalogLoadServiceTests
             importing.Report(90);
             return documents.Count;
         }, progress);
-        Assert.Equal(5, count);
+        Assert.Equal(4, count);
         Assert.Equal(progress.Values.Order(), progress.Values);
         Assert.Equal(100, progress.Values.Last());
     }
@@ -188,12 +188,12 @@ public sealed class CatalogLoadServiceTests
 
         var entries = await new CatalogLoadService(formats).LoadAsync(path,
             (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
-        var root = Assert.Single(entries, entry => entry.Name == "Library");
         var importedMedia = Assert.Single(entries, entry => entry.Name == media.Name);
         var importedFolder = Assert.Single(entries, entry => entry.Name == folder.Name);
         var importedFile = Assert.Single(entries, entry => entry.Name == file.Name);
-        Assert.Equal(4, entries.Count);
-        Assert.Equal((root.Id, media.Type), (importedMedia.ParentId, importedMedia.Type));
+        Assert.Equal(3, entries.Count);
+        Assert.Null(importedMedia.ParentId);
+        Assert.Equal(media.Type, importedMedia.Type);
         Assert.Equal((importedMedia.Id, folder.Type), (importedFolder.ParentId, importedFolder.Type));
         Assert.Equal((importedFolder.Id, file.Type, file.Size),
             (importedFile.ParentId, importedFile.Type, importedFile.Size));

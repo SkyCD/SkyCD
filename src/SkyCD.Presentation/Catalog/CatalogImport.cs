@@ -145,7 +145,7 @@ internal static class CatalogImport
 
         if (TryExtractPathEntries(payload, out var pathEntries))
         {
-            return BuildEntriesFromPaths(pathEntries);
+            return BuildEntriesFromPaths(pathEntries, includeSyntheticRoot: false);
         }
 
         throw new InvalidCatalogPayloadException();
@@ -363,7 +363,7 @@ internal static class CatalogImport
             return BuildEntriesFromPaths(rows.Select(row => new PathEntry(
                 ReadString(row, "fullPath"), ReadLong(row, "size", "sizeBytes"), false, null,
                 ReadString(row, "kind").Equals("folder", StringComparison.OrdinalIgnoreCase),
-                ReadString(row, "icon", "Icon"))).ToArray());
+                ReadString(row, "icon", "Icon"))).ToArray(), includeSyntheticRoot: false);
         }
 
         return BuildStructuredEntries(rows, reportPropertyFallback, nativeJson);
@@ -455,7 +455,8 @@ internal static class CatalogImport
             var matchedAnchorIds = new HashSet<string>(StringComparer.Ordinal);
             var pathTerminalParents = new Dictionary<string, string?>(StringComparer.Ordinal);
             var projectedIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var document in BuildEntriesFromPaths(paths, pathTerminalParents, anchors, matchedAnchorIds, nativeJson))
+            foreach (var document in BuildEntriesFromPaths(paths, pathTerminalParents, anchors, matchedAnchorIds, nativeJson,
+                         includeSyntheticRoot: false))
             {
                 if (!projectedIds.Add(document.Id))
                 {
@@ -465,15 +466,6 @@ internal static class CatalogImport
                 if (matchedAnchorIds.Contains(document.Id))
                 {
                     // The structured document is authoritative; the path only anchors its children.
-                    continue;
-                }
-
-                if (document is { Id: "library", ParentId: null } &&
-                    entries.TryGetValue(document.Id, out var structuredRoot) &&
-                    structuredRoot.ParentId is null && structuredRoot.Type == CatalogDocumentType.Folder)
-                {
-                    // Both groups share the desktop's reserved root, with the structured row
-                    // providing its actual name and metadata.
                     continue;
                 }
 
