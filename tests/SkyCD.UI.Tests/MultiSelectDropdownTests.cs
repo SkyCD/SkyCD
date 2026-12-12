@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SkyCD.UI.Controls.SearchTextBox;
 using SkyCD.UI.Controls.Selectors.MultiSelectDropdown;
 using Xunit;
 
@@ -25,11 +26,14 @@ public sealed class MultiSelectDropdownTests
 
         try
         {
-            var search = dropdown.FindControl<TextBox>("InlineSearchTextBox")!;
+            var search = Assert.IsType<SearchTextBox>(dropdown.FindControl<TextBox>("InlineSearchTextBox"));
+            var icon = Assert.IsAssignableFrom<Control>(search.InnerLeftContent);
+            Assert.False(icon.IsVisible);
             var list = dropdown.FindControl<ListBox>("ItemsListBox")!;
             search.Focus();
             Dispatcher.UIThread.RunJobs();
 
+            Assert.True(icon.IsVisible);
             Assert.Collection(list.Items,
                 row => Assert.IsType<SelectionSectionHeader>(row),
                 row => Assert.Same(image, row),

@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.SearchTextBox;
 using SkyCD.UI.Controls.Selectors.MultiSelectDropdown;
 using Xunit;
 
@@ -35,7 +36,7 @@ public sealed class OptionsStatusTypeLayoutTests
 
             var dropdown = Assert.Single(window.GetVisualDescendants().OfType<MultiSelectDropdown>(),
                 control => !control.IsIconPicker && ReferenceEquals(control.ItemsSource, status.TypeOptions));
-            var textBox = Assert.IsType<TextBox>(dropdown.FindControl<TextBox>("InlineSearchTextBox"));
+            var textBox = Assert.IsType<SearchTextBox>(dropdown.FindControl<TextBox>("InlineSearchTextBox"));
             Assert.Equal(status.SelectedItemTypesDisplayText, textBox.Text);
             var presenter = Assert.Single(textBox.GetVisualDescendants().OfType<TextPresenter>());
             var text = new TextLayout(textBox.Text, new Typeface(textBox.FontFamily, textBox.FontStyle,
