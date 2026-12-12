@@ -21,7 +21,6 @@ internal sealed class LegacySizeNameLoss
         try
         {
             var projected = LegacyRowPaths.Build(rows,
-                omitCatalogLibraryRoot: formatId.Equals("legacy-cscd", StringComparison.OrdinalIgnoreCase),
                 textFormat: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
             var affectedOwners = new HashSet<int>();
             var sourceLines = new Dictionary<int, IReadOnlyList<string>>();

@@ -10,12 +10,12 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 internal static class LegacyTextDataLoss
 {
     internal static FileFormatDataLossAssessment Assess(
-        FileFormatDataLossRequest request, bool preservesMediaKind = false, bool omitCatalogLibraryRoot = false,
+        FileFormatDataLossRequest request, bool preservesMediaKind = false,
         bool textFormat = false)
     {
         var httpsFolders = textFormat && request.Entries.Any(entry =>
             entry.Kind.Equals("NetworkFolder", StringComparison.OrdinalIgnoreCase))
-            ? GetHttpsFolders(request.Entries, omitCatalogLibraryRoot)
+            ? GetHttpsFolders(request.Entries)
             : [];
         bool WritesSize(FileFormatDataLossEntry entry) =>
             !LegacyRowPaths.IsDirectoryKind(entry.Kind) || httpsFolders.Contains(entry.Id);
@@ -26,9 +26,7 @@ internal static class LegacyTextDataLoss
         AddNameLoss(request, items);
         AddLoss(request, items, FileFormatDataLossFields.LegacyNetworkKinds, entry => LegacyRowPaths.IsNetworkKind(entry.Kind));
         AddLoss(request, items, FileFormatDataLossFields.LegacyDirectorySizes,
-            entry => entry.Size > 0 && !WritesSize(entry) &&
-                !(omitCatalogLibraryRoot && LegacyRowPaths.IsCatalogLibraryRoot(
-                    entry.Id, entry.ParentId, entry.Name, entry.Kind)));
+            entry => entry.Size > 0 && !WritesSize(entry));
         if (!preservesMediaKind)
         {
             var mediaEntries = request.Entries
@@ -67,7 +65,7 @@ internal static class LegacyTextDataLoss
     }
 
     private static HashSet<string> GetHttpsFolders(
-        IReadOnlyList<FileFormatDataLossEntry> entries, bool omitCatalogLibraryRoot)
+        IReadOnlyList<FileFormatDataLossEntry> entries)
     {
         var rows = entries.Select(entry => new Dictionary<string, object?>
         {
@@ -80,7 +78,7 @@ internal static class LegacyTextDataLoss
         });
         try
         {
-            return LegacyRowPaths.Build(rows, omitCatalogLibraryRoot, textFormat: true)
+            return LegacyRowPaths.Build(rows, textFormat: true)
                 .Where(row => !row.IsDirectory && LegacyRowPaths.IsDirectoryKind(entries[row.SourceIndex].Kind))
                 .Select(row => entries[row.SourceIndex].Id)
                 .ToHashSet(StringComparer.Ordinal);

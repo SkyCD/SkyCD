@@ -92,7 +92,6 @@ internal static class CatalogImport
             return BuildEntriesFromPaths(pathImport.Records.Where(record => !string.IsNullOrWhiteSpace(record.Path))
                 .Select(record => CreatePathEntry(record.Path!, record.Size, record.Kind == CatalogRecordKind.Folder,
                     record.Properties.TryGetValue("icon", out var icon) ? icon as string : null)).ToArray(),
-                includeSyntheticRoot: false,
                 preservePathCase: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
         }
 
@@ -146,7 +145,7 @@ internal static class CatalogImport
 
         if (TryExtractPathEntries(payload, out var pathEntries))
         {
-            return BuildEntriesFromPaths(pathEntries, includeSyntheticRoot: false);
+            return BuildEntriesFromPaths(pathEntries);
         }
 
         throw new InvalidCatalogPayloadException();
@@ -364,7 +363,7 @@ internal static class CatalogImport
             return BuildEntriesFromPaths(rows.Select(row => new PathEntry(
                 ReadString(row, "fullPath"), ReadLong(row, "size", "sizeBytes"), false, null,
                 ReadString(row, "kind").Equals("folder", StringComparison.OrdinalIgnoreCase),
-                ReadString(row, "icon", "Icon"))).ToArray(), includeSyntheticRoot: false);
+                ReadString(row, "icon", "Icon"))).ToArray());
         }
 
         return BuildStructuredEntries(rows, reportPropertyFallback, nativeJson);
@@ -456,8 +455,7 @@ internal static class CatalogImport
             var matchedAnchorIds = new HashSet<string>(StringComparer.Ordinal);
             var pathTerminalParents = new Dictionary<string, string?>(StringComparer.Ordinal);
             var projectedIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var document in BuildEntriesFromPaths(paths, pathTerminalParents, anchors, matchedAnchorIds, nativeJson,
-                         includeSyntheticRoot: false))
+            foreach (var document in BuildEntriesFromPaths(paths, pathTerminalParents, anchors, matchedAnchorIds, nativeJson))
             {
                 if (!projectedIds.Add(document.Id))
                 {
@@ -859,23 +857,11 @@ internal static class CatalogImport
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromPaths(IReadOnlyList<PathEntry> pathEntries,
         IDictionary<string, string?>? ownedParents = null, IReadOnlyList<PathEntry>? anchors = null,
-        ISet<string>? matchedAnchorIds = null, bool nativeJson = false, bool includeSyntheticRoot = true,
+        ISet<string>? matchedAnchorIds = null, bool nativeJson = false,
         bool preservePathCase = false)
     {
         var entries = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
         var rootId = "library";
-        if (includeSyntheticRoot)
-        {
-            entries[rootId] = new CatalogDocument
-            {
-                Id = rootId,
-                Name = "Library",
-                ParentId = null,
-                Type = CatalogDocumentType.Folder,
-                Size = 0,
-                ChildrenCount = 0
-            };
-        }
 
         var ownedTerminals = new Dictionary<string, (string? SourceId, string? SourceParentId, bool HasMetadata)>(StringComparer.Ordinal);
         foreach (var pathEntry in pathEntries
@@ -886,7 +872,7 @@ internal static class CatalogImport
             if (pathEntry.IsHttps)
             {
                 BuildHttpsEntry(entries, rootId, pathEntry, ownedTerminals);
-                if (!includeSyntheticRoot && !string.IsNullOrWhiteSpace(pathEntry.Domain))
+                if (!string.IsNullOrWhiteSpace(pathEntry.Domain))
                 {
                     var domainId = CreateImportedNodeId(rootId, pathEntry.Domain);
                     var node = entries[domainId];
@@ -956,7 +942,7 @@ internal static class CatalogImport
                 {
                     Id = id,
                     Name = name,
-                    ParentId = !includeSyntheticRoot && i == 0 ? null : currentParentId,
+                    ParentId = i == 0 ? null : currentParentId,
                     Type = isFile
                         ? CatalogDocumentType.File
                         : isMediaRoot
