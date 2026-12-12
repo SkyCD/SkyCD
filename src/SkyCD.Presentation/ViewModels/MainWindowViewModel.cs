@@ -1037,10 +1037,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshDetailsHeaderMenuItems();
         RaiseToolbarItemsChanged();
         StatusText = DefaultStatusText;
-        if (treeNodesByKey.TryGetValue(string.Empty, out var catalogRoot))
-        {
-            catalogRoot.Title = LocalizationService.Current.Get(UiKeys.CatalogRoot);
-        }
         RefreshBrowserItemsForSelection();
     }
 
