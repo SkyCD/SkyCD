@@ -10,6 +10,7 @@ using CommandDotNet;
 using Couchbase.Lite;
 using DryIoc;
 using LiteCore.Interop;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.DependencyInjection;
 using SkyCD.Cli.Console;
@@ -33,6 +34,8 @@ using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Core.Versioning;
+using SkyCD.Core.Plugins.Installation;
+using SkyCD.Plugin.Runtime.Marketplace.Services;
 
 namespace SkyCD.Cli;
 
@@ -51,6 +54,11 @@ public sealed class CliHost(
     private static readonly HashSet<string> SystemCommandPathSet =
         SystemCommandPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+    private static readonly HashSet<string> PluginPackageCommands = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "search", "install", "uninstall", "update", "upgrade"
+    };
+
     private static readonly Lock ConsoleRedirectLock = new();
     private static readonly Lock PluginRuntimeLock = new();
 
@@ -66,6 +74,8 @@ public sealed class CliHost(
     {
         pluginManagerOverride = pluginManager;
     }
+
+    internal Func<CliPluginManagement>? CreatePluginManagementOverride { get; init; }
 
     internal JsonSerializerOptions JsonOptions => jsonOptions;
 
@@ -108,8 +118,14 @@ public sealed class CliHost(
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.InvalidArguments };
         }
 
+        CliPluginManagement CreateManagement() => CreatePluginManagementOverride?.Invoke()
+            ?? CreatePluginManagement(cliServiceProvider);
+
+        var isPackageCommand = routedTokens is [var pluginGroup, var pluginAction, ..] &&
+                               pluginGroup.Equals("plugins", StringComparison.OrdinalIgnoreCase) &&
+                               PluginPackageCommands.Contains(pluginAction);
         if (requiredCommandPath is null &&
-            ShouldHandleWithSystemRunner(routedTokens) && CanRunWithoutPluginRuntime(routedTokens))
+            ShouldHandleWithSystemRunner(routedTokens) && (isPackageCommand || CanRunWithoutPluginRuntime(routedTokens)))
         {
             var systemRunnerTokens = NormalizeImplicitNamespaceHelp(routedTokens);
             var lightweightFileFormatManager = cliServiceProvider.Resolve<FileFormatManager>();
@@ -122,14 +138,22 @@ public sealed class CliHost(
                 lightweightRegistry,
                 [],
                 null,
-                cancellationToken);
+                cancellationToken,
+                CreateManagement,
+                isPackageCommand);
             return new CliRunResult { Handled = true, ExitCode = exitCode };
         }
 
-        var pluginPath = IncludeLegacyMarketplaceFolder(
+        string? pluginPath = null;
+        var pluginDiscoveryBusyMessage = TryDiscoverPlugins(() => pluginPath = IncludeLegacyMarketplaceFolder(
             TryReadPluginPathFromAppSettings(cliServiceProvider),
-            PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot);
-        string? pluginDiscoveryBusyMessage = null;
+            PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot));
+        if (pluginDiscoveryBusyMessage is not null)
+        {
+            await stderr.WriteLineAsync(pluginDiscoveryBusyMessage);
+            return new CliRunResult { Handled = true, ExitCode = CliExitCodes.CommandFailed };
+        }
+
         IReadOnlyList<DiscoveredPlugin> discoveredPlugins = [];
         IReadOnlyList<CliPluginInventoryEntry> pluginInventory = [];
         FileFormatManager fileFormatManager = null!;
@@ -141,11 +165,6 @@ public sealed class CliHost(
             // stale, so the CLI reuses the registered state instead.
             if (pluginManagerOverride is null && !ServiceProvider.ArePluginsRegistered)
             {
-                // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
-                PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(
-                        ServiceProvider.Resolve<IPluginPackageInstaller>())
-                    .GetAwaiter()
-                    .GetResult();
                 var hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();
                 foreach (var assembly in bundledAssemblies ?? [])
                 {
@@ -156,8 +175,15 @@ public sealed class CliHost(
                 ServiceProvider.RegisterInstance<PluginTranslationResolver>(
                     namespaceName => new ScopedTranslationProvider(localizer.ForNamespace(namespaceName)));
                 var translations = new PluginTranslationRegistry(localizer, NullLogger<PluginTranslationRegistry>.Instance);
-                pluginDiscoveryBusyMessage = TryDiscoverPlugins(
-                    () => pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current));
+                pluginDiscoveryBusyMessage = TryDiscoverPlugins(() =>
+                {
+                    // Activate staged Marketplace changes before scanning or loading plugin assemblies.
+                    PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(
+                            cliServiceProvider.Resolve<ConfiguredPluginInstaller>())
+                        .GetAwaiter()
+                        .GetResult();
+                    pluginManager.Discover(pluginPath ?? string.Empty, hostVersionProvider.Current);
+                });
                 if (pluginDiscoveryBusyMessage is null)
                 {
                     translations.Refresh(pluginManager.AvailablePlugins);
@@ -221,7 +247,8 @@ public sealed class CliHost(
                 registry,
                 pluginInventory,
                 pluginPath,
-                cancellationToken);
+                cancellationToken,
+                CreateManagement);
             try
             {
                 CliCommandExecutionContextScope.Current = context;
@@ -286,7 +313,19 @@ public sealed class CliHost(
 
     internal static string? TryReadPluginPathFromAppSettings(IResolverContext resolver)
     {
-        return ResolveInstalledPluginPath(AppContext.BaseDirectory);
+        var path = GetAppOptionsRepository(resolver).GetOrCreateAppOptions().PluginPath;
+        var deployed = Path.Combine(AppContext.BaseDirectory, "Plugins");
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            path = deployed;
+        }
+
+        // Source builds also discover plugins under the solution's Plugins directory.
+        var installedPath = ResolveInstalledPluginPath(AppContext.BaseDirectory);
+        return string.Equals(path, deployed, StringComparison.Ordinal) &&
+               installedPath is not null && !string.Equals(path, installedPath, StringComparison.Ordinal)
+            ? string.Join(Path.PathSeparator, installedPath, deployed)
+            : path;
     }
 
     internal static string IncludeLegacyMarketplaceFolder(string? configuredPath, string legacyPluginRoot)
@@ -309,7 +348,34 @@ public sealed class CliHost(
         return ServiceProvider.RegisterChildContainer(static registrator =>
         {
             new CliRuntimeServiceRegistrator().RegisterServices(registrator);
+            registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
+                GetAppOptionsRepository(resolver), resolver.Resolve<HostVersionProvider>(),
+                resolver.Resolve<ILogger<PluginInstallService>>()), Reuse.Singleton);
         });
+    }
+
+    private static AppOptionsDocumentRepository GetAppOptionsRepository(IResolverContext resolver) =>
+        (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>();
+
+    private CliPluginManagement CreatePluginManagement(IResolverContext resolver)
+    {
+        var installer = resolver.Resolve<ConfiguredPluginInstaller>();
+        var catalog = resolver.Resolve<PluginCatalog>();
+        var sources = (GetAppOptionsRepository(resolver).GetOrCreateAppOptions().PluginRepositorySources ?? [])
+            .Select(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri : null)
+            .OfType<Uri>()
+            .ToArray();
+        var sourceKey = string.Join('\n', new[] { "1", catalog.Options.HostVersion.ToString(), catalog.Options.RuntimeIdentifier }
+            .Concat(catalog.Options.CatalogEndpoints.Concat(sources).Select(uri => uri.AbsoluteUri)));
+        var stateRoot = Path.GetDirectoryName(PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot)!;
+        var index = new CliMarketplaceCatalog(Path.Combine(stateRoot, "marketplace-index.json"), sourceKey,
+            async cancellationToken =>
+            {
+                await catalog.UpdateRepositorySourcesAsync(sources, cancellationToken);
+                return (await catalog.RefreshAsync(cancellationToken)).Snapshot;
+            });
+        return new CliPluginManagement(index.LoadAsync, installer, installer, installer,
+            pluginManagerOverride ?? ServiceProvider.Resolve<PluginManager>());
     }
 
     private async Task<CliExitCodes> ExecuteSystemCommandAsync(
@@ -319,7 +385,9 @@ public sealed class CliHost(
         CliContributionRegistry registry,
         IReadOnlyList<CliPluginInventoryEntry> pluginInventory,
         string? pluginDirectory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<CliPluginManagement> createPluginManagement,
+        bool isPackageCommand)
     {
         var runnerArgs = NormalizeSystemRunnerArgs(args);
         var context = new CliCommandExecutionContext(
@@ -329,7 +397,8 @@ public sealed class CliHost(
             registry,
             pluginInventory,
             pluginDirectory,
-            cancellationToken);
+            cancellationToken,
+            createPluginManagement);
 
         try
         {
@@ -346,7 +415,8 @@ public sealed class CliHost(
                 systemContribution,
                 runnerArgs,
                 jsonOutput,
-                cancellationToken);
+                cancellationToken,
+                isPackageCommand);
         }
         catch (OperationCanceledException)
         {
@@ -676,13 +746,15 @@ public sealed class CliHost(
         RegisteredCliContribution command,
         IReadOnlyList<string> pluginArgs,
         bool jsonOutput,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isPackageCommand = false)
     {
         var commandOutput = jsonOutput ? new CommandOutputWriter(stdout) : null;
         var executionResult = await ExecuteWithTimeoutAsync(
             token => InvokeContributionCommandAsync(
                 consoleRedirectLock, commandOutput ?? stdout, stderr, command, pluginArgs, jsonOutput, token),
-            cancellationToken);
+            cancellationToken,
+            isPackageCommand);
 
         if (!executionResult.Success)
         {
@@ -783,10 +855,14 @@ public sealed class CliHost(
 
     private static async Task<ContributionCommandExecutionResult> ExecuteWithTimeoutAsync(
         Func<CancellationToken, Task<ContributionCommandExecutionResult>> executor,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isPackageCommand)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
+        if (!isPackageCommand)
+        {
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
+        }
 
         try
         {
