@@ -589,6 +589,7 @@ window:
     catalog_password:
       button: "Keisti katalogo slaptažodį"
     title: "Parinktys"
+    statuses_description: "Tvarkykite būsenas, kurias galite priskirti failams, medijai ir aplankams. Nustatykite kiekvienos būsenos piktogramą, spalvą ir kur ją galima naudoti."
   catalog:
     root: "Katalogo šaknis"
   status:
