@@ -56,6 +56,8 @@ public sealed class AppOptionsDocument
 
     public string? OptionsCategoryId { get; set; }
 
+    public bool IsMarketplaceSectionExpanded { get; set; }
+
     /// <summary>Stable key of the About window tab selected last; <c>null</c> means the default tab.</summary>
     public string? AboutTabKey { get; set; }
 

@@ -503,10 +503,10 @@ public partial class OptionsDialogViewModel
         }
     }
 
-    /// <summary>Loads the published snapshot once so the settings page can show repository states.</summary>
+    /// <summary>Loads the catalog for the browse count and repository states.</summary>
     private void EnsureMarketplaceSnapshot()
     {
-        if ((!ShowPluginsSettingsSection && !(marketplaceNeedsRefresh && ShowPluginListSection)) ||
+        if ((!ShowPluginsSettingsSection && !ShowPluginListSection) ||
             marketplaceLoaded || IsMarketplaceLoading || marketplaceService is null)
         {
             return;

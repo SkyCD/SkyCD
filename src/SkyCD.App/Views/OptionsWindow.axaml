@@ -337,19 +337,52 @@
 
                                     <StackPanel IsVisible="{Binding ShowMarketplacePluginSection}"
                                                 Spacing="{DynamicResource SkySpaceXxs}">
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <TextBlock Text="{Binding MarketplacePluginsHeader}"
-                                                       FontWeight="SemiBold"
-                                                       TextWrapping="Wrap"
-                                                       VerticalAlignment="Center"
-                                                       Padding="{DynamicResource SkyInsetXs}" />
-                                            <Button Grid.Column="1"
-                                                    Content="{Binding MarketplaceSectionToggleText}"
-                                                    Command="{Binding ToggleMarketplaceSectionCommand}"
-                                                    Background="Transparent"
-                                                    BorderThickness="0"
-                                                    Padding="{DynamicResource SkyInsetXs}" />
-                                        </Grid>
+                                        <Button HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch"
+                                                Background="Transparent"
+                                                Padding="{DynamicResource SkyInsetXs}"
+                                                Command="{Binding ToggleMarketplaceSectionCommand}"
+                                                ToolTip.Tip="{Binding MarketplaceSectionToggleLabel}"
+                                                AutomationProperties.Name="{Binding MarketplaceSectionToggleLabel}">
+                                            <Grid ColumnDefinitions="*,Auto"
+                                                  ColumnSpacing="{DynamicResource SkySpaceXs}">
+                                                <TextBlock Text="{Binding MarketplacePluginsHeader}"
+                                                           FontWeight="SemiBold"
+                                                           TextWrapping="Wrap"
+                                                           VerticalAlignment="Center" />
+                                                <Border Grid.Column="1"
+                                                        Width="{DynamicResource SkySpaceXl}"
+                                                        Height="{DynamicResource SkySpaceXl}"
+                                                        VerticalAlignment="Center">
+                                                    <Canvas Classes="marketplaceChevron"
+                                                            Classes.expanded="{Binding IsMarketplaceSectionExpanded}"
+                                                            Width="{DynamicResource SkyIconSize}"
+                                                            Height="{DynamicResource SkyIconSize}"
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center">
+                                                        <Canvas.Styles>
+                                                            <Style Selector="Canvas.marketplaceChevron">
+                                                                <Setter Property="RenderTransform" Value="rotate(0deg)" />
+                                                            </Style>
+                                                            <Style Selector="Canvas.marketplaceChevron.expanded">
+                                                                <Setter Property="RenderTransform" Value="rotate(180deg)" />
+                                                            </Style>
+                                                        </Canvas.Styles>
+                                                        <Canvas.Transitions>
+                                                            <Transitions>
+                                                                <TransformOperationsTransition Property="RenderTransform"
+                                                                                               Duration="0:0:0.18" />
+                                                            </Transitions>
+                                                        </Canvas.Transitions>
+                                                        <Path Data="M 2,5 L 8,11 L 14,5"
+                                                              Stroke="{DynamicResource ThemeForegroundBrush}"
+                                                              StrokeThickness="1.5"
+                                                              StrokeJoin="Round"
+                                                              StrokeLineCap="Round" />
+                                                    </Canvas>
+                                                </Border>
+                                            </Grid>
+                                        </Button>
                                         <StackPanel IsVisible="{Binding ShowMarketplaceSectionContent}"
                                                     Spacing="{DynamicResource SkySpaceXs}">
                                             <!-- Issue #2440: a compact spinner with its own wording, matching the #2418 scan status. -->

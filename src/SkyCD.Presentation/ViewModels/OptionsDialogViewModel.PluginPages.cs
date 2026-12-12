@@ -41,9 +41,17 @@ public partial class OptionsDialogViewModel
 
     public void RestoreSettingCategory(string? categoryId, int legacyTabIndex)
     {
-        SelectedSettingCategory = SettingCategories.FirstOrDefault(category => category.Id == categoryId)
+        var category = SettingCategories.FirstOrDefault(category => category.Id == categoryId)
             ?? SettingCategories.FirstOrDefault(category => category.BuiltInIndex == legacyTabIndex)
             ?? SettingCategories[0];
+        if (SelectedSettingCategory == category)
+        {
+            EnsureMarketplaceSnapshot();
+        }
+        else
+        {
+            SelectedSettingCategory = category;
+        }
     }
 
     private Func<string, string, Task<bool>>? pluginDependencyPrompt;

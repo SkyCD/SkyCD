@@ -594,8 +594,10 @@ window:
     title: "Papildiniai"
     installed_section_header: "Įdiegti ({0})"
     marketplace_section_header: "Rinka ({0})"
-    show_more: "Rodyti daugiau"
-    show_less: "Rodyti mažiau"
+    marketplace_expand:
+      tooltip: "Išskleisti rinką"
+    marketplace_collapse:
+      tooltip: "Suskleisti rinką"
     filter_all: "Visi"
     filter_installed: "Įdiegti"
     filter_marketplace: "Rinka"
