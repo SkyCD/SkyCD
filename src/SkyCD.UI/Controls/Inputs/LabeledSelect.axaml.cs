@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.UI.Controls.Inputs;
 
@@ -44,6 +45,8 @@ public sealed partial class LabeledSelect : UserControl
     public LabeledSelect()
     {
         InitializeComponent();
+        SearchBox.AddHandler(PointerPressedEvent, OnSearchPointerPressed, RoutingStrategies.Tunnel);
+        SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
         ready = true;
         RefreshSelection();
     }
@@ -246,9 +249,15 @@ public sealed partial class LabeledSelect : UserControl
         IReadOnlyList<object> values = Multiple ? SelectedValues ?? [] : SelectedValue is { } value ? [value] : [];
         var labels = (Options ?? []).Where(option => values.Contains(option.Value)).Select(option => option.Label).ToArray();
         SelectionText.Text = labels.Length == 0 ? PlaceholderText : string.Join(", ", labels);
-        ToolTip.SetTip(DropdownButton, labels.Length == 0 ? null : SelectionText.Text);
+        DropdownButton.IsTabStop = !UseInput;
+        SearchBox.PlaceholderText = OptionsPopup.IsOpen
+            ? LocalizationService.Current.Get(UiKeys.Search)
+            : SelectionText.Text;
+        ToolTip.SetTip(UseInput ? SearchBox : DropdownButton,
+            OptionsPopup.IsOpen || labels.Length == 0 ? null : SelectionText.Text);
         ClearButton.IsVisible = Clearable && values.Count > 0;
         SelectionText.Classes.Set("clearable", ClearButton.IsVisible);
+        SearchBox.Classes.Set("clearable", ClearButton.IsVisible);
 
         foreach (var (option, row) in visibleOptions)
         {
@@ -330,7 +339,14 @@ public sealed partial class LabeledSelect : UserControl
     private void CloseAndFocusField()
     {
         OptionsPopup.IsOpen = false;
-        DropdownButton.Focus();
+        if (UseInput)
+        {
+            SearchBox.Focus();
+        }
+        else
+        {
+            DropdownButton.Focus();
+        }
     }
 
     private void OnPopupClosed(object? sender, EventArgs e)
@@ -339,9 +355,40 @@ public sealed partial class LabeledSelect : UserControl
         SearchBox.Text = null;
         visibleOptions.Clear();
         OptionRows.Children.Clear();
+        RefreshSelection();
     }
 
-    private void OnSearchChanged(object? sender, TextChangedEventArgs e) => RefreshOptions();
+    private void OnSearchChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (OptionsPopup.IsOpen)
+        {
+            RefreshOptions();
+        }
+        else if (UseInput && !string.IsNullOrEmpty(SearchBox.Text))
+        {
+            OpenPopup();
+        }
+    }
+
+    private void OnSearchPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!OptionsPopup.IsOpen && e.GetCurrentPoint(SearchBox).Properties.IsLeftButtonPressed)
+        {
+            OpenPopup();
+        }
+    }
+
+    private void OnSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (OptionsPopup.IsOpen)
+        {
+            OnPopupKeyDown(sender, e);
+        }
+        else
+        {
+            OnDropdownKeyDown(sender, e);
+        }
+    }
 
     private void OnDropdownKeyDown(object? sender, KeyEventArgs e)
     {

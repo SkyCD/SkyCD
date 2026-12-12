@@ -18,6 +18,12 @@
         <Style Selector="Button.inline-clear:pointerover iconPacks|PackIconControl">
             <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}" />
         </Style>
+        <Style Selector="TextBox.select-search">
+            <Setter Property="Margin" Value="{DynamicResource SkyComboBoxInlineClearMargin}" />
+        </Style>
+        <Style Selector="TextBox.select-search.clearable">
+            <Setter Property="Margin" Value="{DynamicResource SkySelectSearchClearMargin}" />
+        </Style>
         <Style Selector="Grid.invalid > Border.select-outline">
             <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
         </Style>
@@ -62,10 +68,20 @@
                           Click="OnDropdownClick" KeyDown="OnDropdownKeyDown">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                     <TextBlock x:Name="SelectionText" Classes="select-summary" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding !UseInput, ElementName=Field}"
                                VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Text="▾" VerticalAlignment="Center" />
                 </Grid>
             </ToggleButton>
+            <TextBox x:Name="SearchBox" Grid.ColumnSpan="2" Classes="select-search"
+                     IsVisible="{Binding #Field.UseInput}"
+                     Background="Transparent" BorderThickness="0" MinWidth="0"
+                     Padding="{DynamicResource SkyComboBoxContentPadding}"
+                     PlaceholderForeground="{DynamicResource ThemeForegroundBrush}"
+                     VerticalContentAlignment="Center"
+                     AutomationProperties.Name="{Binding #Field.Label}"
+                     AutomationProperties.HelpText="{Binding #Field.Tooltip}"
+                     TextChanged="OnSearchChanged" />
             <Button Grid.Column="1" x:Name="ClearButton" Classes="icon-action inline-clear"
                     VerticalAlignment="Center" HorizontalContentAlignment="Center" Padding="0"
                     IsVisible="False"
@@ -88,23 +104,18 @@
                     CornerRadius="{DynamicResource SkyCornerRadius}" IsHitTestVisible="False" />
             <Popup x:Name="OptionsPopup" PlacementTarget="{Binding #SelectEditor}"
                    Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True"
+                   OverlayInputPassThroughElement="{Binding #SelectEditor}"
                    Closed="OnPopupClosed">
                 <Border Width="{Binding #SelectEditor.Bounds.Width}"
                         Background="{DynamicResource ThemeBackgroundBrush}"
                         BorderBrush="{DynamicResource ThemeBorderMidBrush}" BorderThickness="1"
-                        CornerRadius="{DynamicResource SkyCornerRadiusLarge}"
+                        CornerRadius="{DynamicResource SkyCornerRadiusNone}"
                         Padding="{DynamicResource SkyInsetSm}"
                         KeyDown="OnPopupKeyDown">
-                    <Grid RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
-                        <TextBox x:Name="SearchBox" IsVisible="{Binding #Field.UseInput}"
-                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.Search}}"
-                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Search}}"
-                                 TextChanged="OnSearchChanged" />
-                        <ScrollViewer Grid.Row="1" MaxHeight="{DynamicResource SkySelectOptionsMaxHeight}"
-                                      HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel x:Name="OptionRows" />
-                        </ScrollViewer>
-                    </Grid>
+                    <ScrollViewer MaxHeight="{DynamicResource SkySelectOptionsMaxHeight}"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="OptionRows" />
+                    </ScrollViewer>
                 </Border>
             </Popup>
         </Grid>

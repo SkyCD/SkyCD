@@ -79,14 +79,16 @@ public sealed class LabeledSelectTests
         window.Show();
         try
         {
-            var trigger = field.FindControl<ToggleButton>("DropdownButton")!;
-            trigger.RaiseEvent(new(Button.ClickEvent));
-            Dispatcher.UIThread.RunJobs();
             var search = field.FindControl<TextBox>("SearchBox")!;
-            Assert.True(search.IsFocused);
+            var popup = field.FindControl<Popup>("OptionsPopup")!;
+            Assert.True(search.Focus());
+            Assert.False(popup.IsOpen);
+            Assert.Equal("Rating", search.PlaceholderText);
 
-            search.Text = "ART";
+            window.KeyTextInput("ART");
             Dispatcher.UIThread.RunJobs();
+            Assert.True(popup.IsOpen);
+            Assert.True(search.IsFocused);
             var rows = field.FindControl<StackPanel>("OptionRows")!;
             Assert.Equal("Music", Assert.Single(GroupLabels(rows)));
             Assert.False(Assert.Single(rows.Children.OfType<CheckBox>()).IsChecked);
@@ -102,8 +104,10 @@ public sealed class LabeledSelectTests
             Assert.Equal(2, rows.Children.OfType<CheckBox>().Count());
             search.Focus();
             Press(window, Key.Escape, PhysicalKey.Escape);
-            Assert.False(field.FindControl<Popup>("OptionsPopup")!.IsOpen);
-            Assert.True(trigger.IsFocused);
+            Assert.False(popup.IsOpen);
+            Assert.True(search.IsFocused);
+            Assert.True(string.IsNullOrEmpty(search.Text));
+            Assert.Equal("Artist, Rating", search.PlaceholderText);
 
             field.FindControl<Button>("ClearButton")!.RaiseEvent(new(Button.ClickEvent));
             Assert.Empty(field.SelectedValues!);
