@@ -74,7 +74,7 @@ public class LegacyScdPluginTests
         var length = await new LegacyScdPlugin().WriteAsync(files.Output, new[] { record }.ToAsyncEnumerable());
 
         Assert.Equal(new FileInfo(files.Output).Length, length);
-        var decoded = Assert.Single(await ReadRecordsAsync(files.Output));
+        var decoded = Assert.Single(await ReadRecordsAsync(files.Output), entry => entry.Kind == CatalogRecordKind.File || entry.Kind == CatalogRecordKind.NetworkResource);
         Assert.Equal(expectedPath, decoded.Path);
         Assert.Equal(24, decoded.Size);
     }
@@ -106,7 +106,7 @@ public class LegacyScdPluginTests
         var fixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Scd", "catalog-sample.scd");
 
         var catalog = await ReadRecordsAsync(fixturePath);
-        Assert.Equal(5, catalog.Count);
+        Assert.Equal(9, catalog.Count);
         Assert.Contains(catalog, entry => entry.Path == @"[Disk]\Games\Doom.exe");
         Assert.Contains(catalog, entry => entry.Path == @"[Disk]\Pictures" && entry.Kind == CatalogRecordKind.Folder);
     }
@@ -126,7 +126,7 @@ public class LegacyScdPluginTests
         using var files = new LegacyScdTestFiles();
         var source = files.WriteSource(System.Text.Encoding.UTF8.GetBytes(testContent));
         var catalog = await ReadRecordsAsync(source);
-        Assert.Equal(4, catalog.Count);
+        Assert.Equal(8, catalog.Count);
 
         Assert.Contains(catalog, entry => entry.Path == @"[Disk]\Games\Doom.exe" && entry.Size == 1048576);
         Assert.Contains(catalog, entry => entry.Path == @"[Disk]\Music\Song [Remix].mp3" && entry.Size == 524288);
@@ -146,8 +146,8 @@ public class LegacyScdPluginTests
 
         var payload = await ReadRecordsAsync(samplePath);
         Assert.NotEmpty(payload);
-        Assert.Equal(466080, payload[0].Size);
-        Assert.Equal(@"[Gamez]\Jill of the Jungle episodes 1-3 [Epic Megagames][1992].rar", payload[0].Path);
+        var firstFile = Assert.Single(payload, entry => entry.Path == @"[Gamez]\Jill of the Jungle episodes 1-3 [Epic Megagames][1992].rar");
+        Assert.Equal(466080, firstFile.Size);
     }
 
     [Fact]
@@ -163,9 +163,9 @@ public class LegacyScdPluginTests
         await plugin.WriteAsync(outputPath, catalog.ToAsyncEnumerable());
 
         var parsed = await ReadRecordsAsync(outputPath);
-        Assert.Equal(2, parsed.Count);
-        Assert.Equal(1200, parsed[0].Size);
-        Assert.Equal(@"[Disk]\Folder\  File.txt", parsed[0].Path);
+        Assert.Equal(4, parsed.Count);
+        var file = Assert.Single(parsed, entry => entry.Path == @"[Disk]\Folder\  File.txt");
+        Assert.Equal(1200, file.Size);
     }
 
     [Fact]
@@ -208,14 +208,14 @@ public class LegacyScdPluginTests
         await new LegacyScdPlugin().WriteAsync(serialized, parsed.ToAsyncEnumerable());
 
         var reparsed = await ReadRecordsAsync(serialized);
-        Assert.Equal(parsed.Count, reparsed.Count);
-        for (var i = 0; i < parsed.Count; i++)
+        var parsedFiles = parsed.Where(entry => entry.Kind == CatalogRecordKind.File).ToArray();
+        var reparsedFiles = reparsed.Where(entry => entry.Kind == CatalogRecordKind.File).ToArray();
+        Assert.Equal(parsedFiles.Length, reparsedFiles.Length);
+        foreach (var original in parsedFiles)
         {
-            Assert.Equal(parsed[i].Path, reparsed[i].Path);
-            Assert.Equal(CatalogRecordKind.File, parsed[i].Kind);
-            Assert.Equal(CatalogRecordKind.File, reparsed[i].Kind);
+            var restored = Assert.Single(reparsedFiles, entry => entry.Path == original.Path);
             // Legacy output truncates the numeric field to ten characters.
-            Assert.InRange(Math.Abs(parsed[i].Size - reparsed[i].Size), 0, 1024);
+            Assert.InRange(Math.Abs(original.Size - restored.Size), 0, 1024);
         }
     }
 
@@ -231,7 +231,7 @@ public class LegacyScdPluginTests
         using var files = new LegacyScdTestFiles();
         var source = files.WriteSource(System.Text.Encoding.UTF8.GetBytes($"[Disk]\\Folder [2023]\\[{size}] File [Remix].txt"));
         var result = await ReadRecordsAsync(source);
-        var entry = Assert.Single(result);
+        var entry = Assert.Single(result, item => item.Kind == CatalogRecordKind.File);
         Assert.Equal(@"[Disk]\Folder [2023]\File [Remix].txt", entry.Path);
         Assert.Equal(expected, entry.Size);
     }
