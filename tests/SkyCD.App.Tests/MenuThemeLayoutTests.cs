@@ -62,7 +62,7 @@ public sealed class MenuThemeLayoutTests
     [Fact]
     public void DesignTokens_DefineTheMenuRhythm()
     {
-        var tokens = ReadRepoFile("src", "SkyCD.App", "Styles", "DesignTokens.axaml");
+        var tokens = ReadRepoFile("src", "SkyCD.UI", "Styles", "DesignTokens.axaml");
 
         Assert.Contains("x:Key=\"SkyMenuItemMinHeight\"", tokens, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"SkyMenuItemPadding\"", tokens, StringComparison.Ordinal);
@@ -227,7 +227,7 @@ public sealed class MenuThemeLayoutTests
         scope.Descendants(Avalonia + elementName).Single(e => (string?)e.Attribute("Name") == name);
 
     private static HashSet<string> TokenDefinitionKeys() =>
-        Regex.Matches(ReadRepoFile("src", "SkyCD.App", "Styles", "DesignTokens.axaml"), "x:Key=\"(Sky[A-Za-z]+)\"")
+        Regex.Matches(ReadRepoFile("src", "SkyCD.UI", "Styles", "DesignTokens.axaml"), "x:Key=\"(Sky[A-Za-z]+)\"")
             .Select(match => match.Groups[1].Value)
             .ToHashSet(StringComparer.Ordinal);
 

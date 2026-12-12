@@ -156,8 +156,8 @@ public sealed class ToolbarIconsTests : IDisposable
     public void DesignTokens_IncludeTheSharedIconSlot()
     {
         // The toolbar template and both Options lists read the same slot instead of ad-hoc 16s.
-        var tokens = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Styles", "DesignTokens.axaml"));
-        var styles = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Styles", "ButtonStyles.axaml"));
+        var tokens = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SkyCD.UI", "Styles", "DesignTokens.axaml"));
+        var styles = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SkyCD.UI", "Styles", "ButtonStyles.axaml"));
 
         Assert.Contains("<x:Double x:Key=\"SkyIconSize\">16</x:Double>", tokens, StringComparison.Ordinal);
         Assert.Contains("Width=\"{DynamicResource SkyIconSize}\"", styles, StringComparison.Ordinal);

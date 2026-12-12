@@ -21,8 +21,7 @@ public sealed class DesignTokensTests
 {
     private static object Token(string key)
     {
-        var resources = Application.Current!.Resources;
-        Assert.True(resources.TryGetResource(key, null, out var value), $"Token '{key}' is missing.");
+        Assert.True(Application.Current!.TryGetResource(key, null, out var value), $"Token '{key}' is missing.");
         return value!;
     }
 

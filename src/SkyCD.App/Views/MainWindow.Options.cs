@@ -90,6 +90,7 @@ public partial class MainWindow
         {
             e.Dialog.SetToolbarCustomization(toolbarViewModel.CreateToolbarCustomizationTargets(), toolbarViewModel.ActiveToolbarId);
         }
+        e.Dialog.IsInstalledSectionExpanded = options.IsInstalledSectionExpanded;
         e.Dialog.IsMarketplaceSectionExpanded = options.IsMarketplaceSectionExpanded;
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
@@ -201,6 +202,7 @@ public partial class MainWindow
                 options.Language = e.Dialog.SelectedLanguage.CultureCode;
                 options.OptionsTabIndex = Math.Max(0, e.Dialog.SelectedSettingCategory?.BuiltInIndex ?? 0);
                 options.OptionsCategoryId = e.Dialog.SelectedSettingCategory?.Id;
+                options.IsInstalledSectionExpanded = e.Dialog.IsInstalledSectionExpanded;
                 options.IsMarketplaceSectionExpanded = e.Dialog.IsMarketplaceSectionExpanded;
                 options.Browser.DetailsColumns = e.Dialog.GetDetailsColumns().ToList();
                 options.AiScanMaxFileSizeBytes = e.Dialog.AiScanMaxFileSizeMegabytes * 1024L * 1024L;
@@ -267,9 +269,11 @@ public partial class MainWindow
             }
             else
             {
-                if (options.IsMarketplaceSectionExpanded != e.Dialog.IsMarketplaceSectionExpanded)
+                if (options.IsInstalledSectionExpanded != e.Dialog.IsInstalledSectionExpanded ||
+                    options.IsMarketplaceSectionExpanded != e.Dialog.IsMarketplaceSectionExpanded)
                 {
                     var currentOptions = LoadAppOptions();
+                    currentOptions.IsInstalledSectionExpanded = e.Dialog.IsInstalledSectionExpanded;
                     currentOptions.IsMarketplaceSectionExpanded = e.Dialog.IsMarketplaceSectionExpanded;
                     SaveAppOptions(currentOptions);
                 }

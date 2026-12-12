@@ -84,10 +84,12 @@ public class MainWindowLayoutParityTests
     [Fact]
     public void ButtonStyles_ToolbarButton_ProvidesPaintedSurfaceAndAccessKeys()
     {
-        var stylesXaml = ReadRepoFile("src", "SkyCD.App", "Styles", "ButtonStyles.axaml");
+        var stylesXaml = ReadRepoFile("src", "SkyCD.UI", "Styles", "ButtonStyles.axaml");
         var appXaml = ReadRepoFile("src", "SkyCD.App", "App.axaml");
 
-        Assert.Contains("<StyleInclude Source=\"avares://SkyCD.App/Styles/ButtonStyles.axaml\" />", appXaml, StringComparison.Ordinal);
+        Assert.Contains("<ui:SkyCdTheme />", appXaml, StringComparison.Ordinal);
+        Assert.Contains("avares://SkyCD.UI/Styles/ButtonStyles.axaml",
+            ReadRepoFile("src", "SkyCD.UI", "Styles", "SkyCdTheme.axaml"), StringComparison.Ordinal);
         Assert.Contains("Selector=\"ct|ClassicToolbarButton\"", stylesXaml, StringComparison.Ordinal);
         Assert.Contains("<AccessText", stylesXaml, StringComparison.Ordinal);
         Assert.Contains("Border Name=\"PART_ButtonBorder\"", stylesXaml, StringComparison.Ordinal);

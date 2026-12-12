@@ -51,15 +51,15 @@ public partial class CliOutputWindow : Window
     {
         public override void Initialize()
         {
-            var appUri = new Uri("avares://SkyCD.App/");
-            Resources.MergedDictionaries.Add(new ResourceInclude(appUri)
+            var uiUri = new Uri("avares://SkyCD.UI/");
+            Resources.MergedDictionaries.Add(new ResourceInclude(uiUri)
             {
-                Source = new Uri(appUri, "Styles/DesignTokens.axaml")
+                Source = new Uri(uiUri, "Styles/DesignTokens.axaml")
             });
             Styles.Add(new SimpleTheme());
-            Styles.Add(new StyleInclude(appUri)
+            Styles.Add(new StyleInclude(uiUri)
             {
-                Source = new Uri(appUri, "Styles/ButtonStyles.axaml")
+                Source = new Uri(uiUri, "Styles/ButtonStyles.axaml")
             });
         }
 

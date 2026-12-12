@@ -131,7 +131,7 @@ public class ToolbarToggleTests
     public void ClassicToolbarButton_CheckedState_PaintsThemeBrushBackgroundFromAppStyles()
     {
         var window = new Window { Width = 200, Height = 50 };
-        var buttonStyles = new Uri("avares://SkyCD.App/Styles/ButtonStyles.axaml");
+        var buttonStyles = new Uri("avares://SkyCD.UI/Styles/ButtonStyles.axaml");
         window.Styles.Add(new StyleInclude(buttonStyles) { Source = buttonStyles });
 
         var toolbar = new ClassicToolbar();

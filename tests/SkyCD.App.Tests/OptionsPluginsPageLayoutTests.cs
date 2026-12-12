@@ -53,12 +53,10 @@ public sealed class OptionsPluginsPageLayoutTests
         Assert.All(lists, list =>
             Assert.Equal("Disabled", (string?)list.Attribute("ScrollViewer.VerticalScrollBarVisibility")));
 
-        Assert.Contains(page.Descendants(),
-            element => (string?)element.Attribute("Text") == "{Binding InstalledPluginsHeader}");
-        Assert.Contains(page.Descendants(),
-            element => (string?)element.Attribute("Text") == "{Binding MarketplacePluginsHeader}");
-        Assert.Contains(page.Descendants(),
-            element => (string?)element.Attribute("ToolTip.Tip") == "{Binding MarketplaceSectionToggleLabel}");
+        var sections = page.Descendants().Where(element => element.Name.LocalName == "ExpansionItem").ToArray();
+        Assert.Collection(sections,
+            installed => Assert.Equal("{Binding InstalledPluginsHeader}", (string?)installed.Attribute("Header")),
+            marketplace => Assert.Equal("{Binding MarketplacePluginsHeader}", (string?)marketplace.Attribute("Header")));
 
         // Issue #2418 moved plugin busy states onto the compact spinner, so the page keeps no progress bar.
         Assert.DoesNotMatch("ProgressBar", page.ToString());

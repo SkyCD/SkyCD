@@ -73,7 +73,7 @@ public sealed class AppIconAssetTests
         {
             if (File.Exists(Path.Combine(current.FullName, "SkyCD.slnx")))
             {
-                return Path.Combine(current.FullName, "src", "SkyCD.App", "Assets", "skycd.ico");
+                return Path.Combine(current.FullName, "src", "SkyCD.UI", "Assets", "skycd.ico");
             }
 
             current = current.Parent;

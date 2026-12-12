@@ -23,7 +23,7 @@ public sealed class OptionsPluginsPageTests
         using var vm = CreateViewModel(service);
         vm.RestoreSettingCategory("plugins", 0);
         vm.SetPlugins([new OptionsPluginItem("Installed", "Test", "Test", true, "local")]);
-        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
+        vm.IsMarketplaceSectionExpanded = true;
         var item = Assert.Single(vm.FilteredMarketplacePlugins);
         Assert.True(vm.RequestMarketplaceInstallCommand.CanExecute(item));
 
@@ -115,12 +115,12 @@ public sealed class OptionsPluginsPageTests
     }
 
     [Fact]
-    public async Task EmptyCatalog_ShowsCatalogEmptyStateInsteadOfFilterMessage()
+    public void EmptyCatalog_ShowsCatalogEmptyStateInsteadOfFilterMessage()
     {
         var service = new FakeMarketplaceService();
         using var vm = CreateViewModel(service);
 
-        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
+        vm.IsMarketplaceSectionExpanded = true;
 
         Assert.True(vm.ShowMarketplacePaneEmptyState);
         Assert.False(vm.ShowMarketplacePaneFilterEmptyState);
@@ -139,7 +139,7 @@ public sealed class OptionsPluginsPageTests
         using var vm = CreateViewModel(service);
         vm.SetPlugins([new OptionsPluginItem("XML", "IFileFormatPluginCapability", "xml v2.0.0", id: "acme.xml")]);
         await vm.LoadMarketplaceAsync(forceRefresh: false);
-        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
+        vm.IsMarketplaceSectionExpanded = true;
 
         Assert.False(vm.ShowInstalledPluginsEmptyState);
         Assert.True(vm.ShowMarketplacePaneList);
@@ -224,9 +224,8 @@ public sealed class OptionsPluginsPageTests
         var pending = new TaskCompletionSource<PluginCatalogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
         service.Load = _ => pending.Task;
         using var vm = CreateViewModel(service);
-        vm.IsMarketplaceSectionExpanded = true;
-
         var load = vm.LoadMarketplaceAsync(forceRefresh: false);
+        vm.IsMarketplaceSectionExpanded = true;
 
         Assert.True(vm.IsMarketplaceLoading);
         Assert.Contains("…", vm.MarketplacePluginsHeader);
@@ -268,12 +267,12 @@ public sealed class OptionsPluginsPageTests
     }
 
     [Fact]
-    public async Task CatalogFailure_ShowsOnlyTheFailureStatusWithoutEmptyStateMessages()
+    public void CatalogFailure_ShowsOnlyTheFailureStatusWithoutEmptyStateMessages()
     {
         var service = new FakeMarketplaceService { LoadFailure = new InvalidOperationException("network down") };
         using var vm = CreateViewModel(service);
 
-        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
+        vm.IsMarketplaceSectionExpanded = true;
 
         Assert.True(vm.ShowMarketplaceStatusMessage);
         Assert.False(vm.ShowMarketplacePaneEmptyState);
@@ -282,7 +281,7 @@ public sealed class OptionsPluginsPageTests
     }
 
     [Fact]
-    public async Task MarketplaceSection_LoadsCountWhileCollapsed_AndReusesCatalogWhenToggled()
+    public void MarketplaceSection_LoadsCountWhileCollapsed_AndReusesCatalogWhenToggled()
     {
         var service = new FakeMarketplaceService
         {
@@ -291,27 +290,24 @@ public sealed class OptionsPluginsPageTests
         using var vm = CreateViewModel(service);
 
         Assert.False(vm.IsMarketplaceSectionExpanded);
-        Assert.False(vm.ShowMarketplaceSectionContent);
         Assert.Empty(service.Loads);
 
         vm.RestoreSettingCategory("plugins", legacyTabIndex: 0);
 
         Assert.Contains("1", vm.MarketplacePluginsHeader);
-        Assert.False(vm.ShowMarketplaceSectionContent);
         Assert.False(vm.ShowMarketplacePaneList);
 
-        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
+        vm.IsMarketplaceSectionExpanded = true;
 
         Assert.True(vm.IsMarketplaceSectionExpanded);
-        Assert.True(vm.ShowMarketplaceSectionContent);
         Assert.False(vm.ShowMarketplacePaneEmptyState);
         var load = Assert.Single(service.Loads);
         Assert.False(load.ForceRefresh);
 
-        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
-        Assert.False(vm.IsMarketplaceSectionExpanded);
-        await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
-        Assert.True(vm.IsMarketplaceSectionExpanded);
+        vm.IsMarketplaceSectionExpanded = false;
+        Assert.False(vm.ShowMarketplacePaneList);
+        vm.IsMarketplaceSectionExpanded = true;
+        Assert.True(vm.ShowMarketplacePaneList);
         Assert.Single(service.Loads);
     }
 

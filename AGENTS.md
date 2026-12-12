@@ -84,7 +84,7 @@ commit SHA (issue #2743); rationale and the gate are in
 ## UI Design Tokens
 Spacing, typography and control metrics come from
 [docs/implementation/issue-898-design-tokens.md](docs/implementation/issue-898-design-tokens.md).
-- Reference `Sky*` keys from `src/SkyCD.App/Styles/DesignTokens.axaml` (spacing ramp, type scale,
+- Reference `Sky*` keys from `src/SkyCD.UI/Styles/DesignTokens.axaml` (spacing ramp, type scale,
   corner radius, font family) instead of literal `FontSize`, `Spacing`, `RowSpacing` or
   `ColumnSpacing` values; use the `h1`/`h2`/`caption`/`body` classes for headings.
 - `Margin`, `Padding` and control metrics follow the same rule: `SkySpaceXxs/Xs/Sm/Md/Lg/Xl/Xxl`

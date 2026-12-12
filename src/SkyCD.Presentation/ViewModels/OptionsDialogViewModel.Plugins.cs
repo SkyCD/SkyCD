@@ -29,7 +29,13 @@ public partial class OptionsDialogViewModel
 
     [ObservableProperty] private PluginSectionFilter pluginSectionFilter;
 
-    [ObservableProperty] private bool isMarketplaceSectionExpanded;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InstalledSectionToggleLabel))]
+    private bool isInstalledSectionExpanded = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MarketplaceSectionToggleLabel))]
+    private bool isMarketplaceSectionExpanded;
 
     private bool marketplaceHasBrowseItems;
 
@@ -47,10 +53,10 @@ public partial class OptionsDialogViewModel
         PluginSectionFilter != PluginSectionFilter.Installed && !IsPluginPathScanning;
 
     public string InstalledPluginsHeader =>
-        FormatSectionHeader(UiKeys.PluginInstalledSectionHeader, InstalledPluginsCount, IsPluginPathScanning);
+        FormatSectionHeader("core.window.plugins.installed_section_header", InstalledPluginsCount, IsPluginPathScanning);
 
     public string MarketplacePluginsHeader =>
-        FormatSectionHeader(UiKeys.PluginMarketplaceSectionHeader, MarketplacePluginsCount, IsMarketplaceLoading);
+        FormatSectionHeader("core.window.plugins.marketplace_section_header", MarketplacePluginsCount, IsMarketplaceLoading);
 
     public int InstalledPluginsCount => FilteredPlugins.Count;
 
@@ -64,9 +70,14 @@ public partial class OptionsDialogViewModel
         !IsPluginPathScanning && !PluginScanFailed && FilteredPlugins.Count == 0;
 
     public string MarketplaceSectionToggleLabel =>
-        LocalizationService.Current.Get(IsMarketplaceSectionExpanded ? UiKeys.PluginMarketplaceCollapseTooltip : UiKeys.PluginMarketplaceExpandTooltip);
+        LocalizationService.Current.Get(IsMarketplaceSectionExpanded
+            ? "core.window.plugins.marketplace_collapse.tooltip"
+            : "core.window.plugins.marketplace_expand.tooltip");
 
-    public bool ShowMarketplaceSectionContent => IsMarketplaceSectionExpanded;
+    public string InstalledSectionToggleLabel =>
+        LocalizationService.Current.Get(IsInstalledSectionExpanded
+            ? "core.window.plugins.installed_collapse.tooltip"
+            : "core.window.plugins.installed_expand.tooltip");
 
     public bool ShowMarketplacePaneEmptyState =>
         IsMarketplaceSectionExpanded && !IsMarketplaceOffline && !IsMarketplaceLoading &&
@@ -134,16 +145,6 @@ public partial class OptionsDialogViewModel
     [RelayCommand]
     private void ShowMarketplacePluginsOnly() => PluginSectionFilter = PluginSectionFilter.Marketplace;
 
-    [RelayCommand]
-    private async Task ToggleMarketplaceSectionAsync()
-    {
-        IsMarketplaceSectionExpanded = !IsMarketplaceSectionExpanded;
-        if (IsMarketplaceSectionExpanded && !marketplaceLoaded && !IsMarketplaceLoading)
-        {
-            await LoadMarketplaceAsync(forceRefresh: false);
-        }
-    }
-
     /// <summary>Rescans installed plug-ins, then force-refreshes the catalog so the update set is fresh.</summary>
     [RelayCommand(CanExecute = nameof(CanUpdateAllPlugins))]
     private async Task UpdateAllPluginsAsync()
@@ -179,11 +180,14 @@ public partial class OptionsDialogViewModel
 
     partial void OnIsMarketplaceSectionExpandedChanged(bool value)
     {
-        OnPropertyChanged(nameof(MarketplaceSectionToggleLabel));
-        OnPropertyChanged(nameof(ShowMarketplaceSectionContent));
         OnPropertyChanged(nameof(ShowMarketplacePaneEmptyState));
         OnPropertyChanged(nameof(ShowMarketplacePaneFilterEmptyState));
         OnPropertyChanged(nameof(ShowMarketplacePaneList));
+
+        if (value)
+        {
+            EnsureMarketplaceSnapshot();
+        }
     }
 
     private static string FormatSectionHeader(string key, int count, bool isPending) =>

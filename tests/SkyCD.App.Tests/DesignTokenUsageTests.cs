@@ -40,8 +40,11 @@ public sealed class DesignTokenUsageTests
     {
         var app = ReadRepoFile("src", "SkyCD.App", "App.axaml");
 
-        Assert.Contains("Styles/DesignTokens.axaml", app, StringComparison.Ordinal);
-        Assert.Contains("Styles/GlobalStyles.axaml", app, StringComparison.Ordinal);
+        var theme = ReadRepoFile("src", "SkyCD.UI", "Styles", "SkyCdTheme.axaml");
+
+        Assert.Contains("<ui:SkyCdTheme />", app, StringComparison.Ordinal);
+        Assert.Contains("Styles/DesignTokens.axaml", theme, StringComparison.Ordinal);
+        Assert.Contains("Styles/GlobalStyles.axaml", theme, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -83,7 +86,7 @@ public sealed class DesignTokenUsageTests
     [Fact]
     public void EveryReferencedTokenIsDefined()
     {
-        var defined = TokenDefinition.Matches(ReadRepoFile("src", "SkyCD.App", "Styles", "DesignTokens.axaml"))
+        var defined = TokenDefinition.Matches(ReadRepoFile("src", "SkyCD.UI", "Styles", "DesignTokens.axaml"))
             .Select(match => match.Groups[1].Value)
             .ToHashSet(StringComparer.Ordinal);
 
