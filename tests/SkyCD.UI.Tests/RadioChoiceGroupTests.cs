@@ -1,6 +1,8 @@
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -33,7 +35,7 @@ public sealed class RadioChoiceGroupTests
             foreach (var option in options)
             {
                 var top = option.TranslatePoint(default, window)!.Value.Y;
-                Assert.True(top >= previousBottom);
+                Assert.True(top > previousBottom);
                 previousBottom = top + option.Bounds.Height;
             }
 
@@ -41,6 +43,20 @@ public sealed class RadioChoiceGroupTests
             var click = target.TranslatePoint(new Point(12, target.Bounds.Height / 2), window)!.Value;
             window.MouseDown(click, MouseButton.Left);
             window.MouseUp(click, MouseButton.Left);
+
+            var text = target.GetVisualDescendants().OfType<AccessText>().Single();
+            var outline = target.GetVisualDescendants().OfType<Ellipse>().Single(shape => shape.Name == "border");
+            var mark = target.GetVisualDescendants().OfType<Ellipse>().Single(shape => shape.Name == "checkMark");
+            var labelLeft = label.TranslatePoint(default, window)!.Value.X;
+            var outlineRight = outline.TranslatePoint(new Point(outline.Bounds.Width, 0), window)!.Value.X;
+            var outlineLeft = outlineRight - outline.Bounds.Width;
+            var textLeft = text.TranslatePoint(default, window)!.Value.X;
+            Assert.True(outlineLeft > labelLeft);
+            Assert.Equal(textLeft - outlineRight, outlineLeft - labelLeft, precision: 1);
+            Assert.True(text.Bounds.Height > outline.Bounds.Height);
+            Assert.Equal(0, outline.TranslatePoint(default, target)!.Value.Y, precision: 1);
+            Assert.Equal(outline.Bounds.Height / 2,
+                mark.TranslatePoint(default, target)!.Value.Y + mark.Bounds.Height / 2, precision: 1);
 
             Assert.False(options[0].IsChecked);
             Assert.True(target.IsChecked);
