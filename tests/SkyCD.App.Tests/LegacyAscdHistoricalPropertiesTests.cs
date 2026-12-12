@@ -260,7 +260,10 @@ public sealed class LegacyAscdHistoricalPropertiesTests
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>());
         Assert.Equal(originalShape.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)),
             opened.Select(entry => (entry.Id, entry.ParentId, entry.Name, entry.Type, entry.Size)));
-        Assert.Equal(true, Assert.Single(opened, entry => entry.Name == "report.txt").Properties["Value"]);
+        var fileEntry = Assert.Single(opened, entry => entry.Id == "unused-file");
+        Assert.Equal("ignored file", fileEntry.Name);
+        Assert.Null(fileEntry.ParentId);
+        Assert.Equal(true, fileEntry.Properties["Value"]);
     }
 
     [Theory]

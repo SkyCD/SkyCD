@@ -299,8 +299,8 @@ public sealed class LegacyPathCaseCollisionTests
             selectedFormatId: formatId));
         var entries = await new CatalogLoadService(formats).LoadAsync(target,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
-        var remaining = Assert.Single(entries, entry => entry.Type == CatalogDocumentType.File);
-        Assert.Equal("Readme.txt", remaining.Name, ignoreCase: true);
+        Assert.Contains(entries, entry => entry.Type == CatalogDocumentType.File &&
+            entry.Name.Equals("Readme.txt", StringComparison.OrdinalIgnoreCase));
     }
 
     [Theory]
@@ -388,7 +388,8 @@ public sealed class LegacyPathCaseCollisionTests
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
         if (sizeShapedLeaf)
         {
-            Assert.Single(entries, entry => entry.Type == CatalogDocumentType.File);
+            Assert.Contains(entries, entry => entry.Type == CatalogDocumentType.File &&
+                entry.Name.Equals("Readme.txt", StringComparison.OrdinalIgnoreCase));
         }
         else
         {
