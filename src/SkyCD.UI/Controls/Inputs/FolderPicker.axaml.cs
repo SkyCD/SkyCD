@@ -27,9 +27,6 @@ public partial class FolderPicker : UserControl
     public static readonly StyledProperty<string?> PathNameProperty =
         AvaloniaProperty.Register<FolderPicker, string?>(nameof(PathName));
 
-    public static readonly StyledProperty<string?> BrowseTextProperty =
-        AvaloniaProperty.Register<FolderPicker, string?>(nameof(BrowseText));
-
     public static readonly StyledProperty<bool> BrowseBelowProperty =
         AvaloniaProperty.Register<FolderPicker, bool>(nameof(BrowseBelow));
 
@@ -89,12 +86,6 @@ public partial class FolderPicker : UserControl
     {
         get => GetValue(PathNameProperty);
         set => SetValue(PathNameProperty, value);
-    }
-
-    public string? BrowseText
-    {
-        get => GetValue(BrowseTextProperty);
-        set => SetValue(BrowseTextProperty, value);
     }
 
     public bool BrowseBelow

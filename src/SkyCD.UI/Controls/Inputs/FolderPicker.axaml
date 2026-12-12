@@ -39,10 +39,8 @@
                         <KeyBinding Gesture="Enter" Command="{Binding #Picker.SubmitPathCommand}" />
                     </TextBox.KeyBindings>
                 </TextBox>
-                <Button x:Name="BrowseButton"
-                        Classes.icon-action="{Binding #Picker.BrowseText, Converter={x:Static converters:StringConverters.IsNullOrEmpty}}"
-                        Classes.text-action="{Binding #Picker.BrowseText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
-                        Content="{Binding #Picker.BrowseText, TargetNullValue='...'}"
+                <Button x:Name="BrowseButton" Classes="icon-action" Content="..."
+                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Browse}}"
                         Height="{DynamicResource SkySourceFieldHeight}"
                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.BrowseFolder}}"
                         AutomationProperties.HelpText="{Binding #Picker.ValidationMessage}"

@@ -986,7 +986,6 @@
                         <StackPanel Grid.Row="1" Spacing="{DynamicResource SkySpaceXs}">
                             <input:FolderPicker FolderPath="{Binding PluginPath, UpdateSourceTrigger=PropertyChanged}"
                                                 PathName="{i18n:Translate {x:Static i18n:UiKeys.PluginPath}}"
-                                                BrowseText="{i18n:Translate {x:Static i18n:UiKeys.Browse}}"
                                                 ValidationMessage="{Binding PluginPathHint}" ValidationBelow="True"
                                                 SubmitPathCommand="{Binding RescanPluginPathCommand}"
                                                 LostFocus="OnPluginPathFieldLostFocus"
