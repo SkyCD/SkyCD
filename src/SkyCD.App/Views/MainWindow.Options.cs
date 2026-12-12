@@ -90,6 +90,7 @@ public partial class MainWindow
         {
             e.Dialog.SetToolbarCustomization(toolbarViewModel.CreateToolbarCustomizationTargets(), toolbarViewModel.ActiveToolbarId);
         }
+        e.Dialog.IsMarketplaceSectionExpanded = options.IsMarketplaceSectionExpanded;
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
         e.Dialog.SetExternalPluginRemoval(externalPluginRemoval);
@@ -200,6 +201,7 @@ public partial class MainWindow
                 options.Language = e.Dialog.SelectedLanguage.CultureCode;
                 options.OptionsTabIndex = Math.Max(0, e.Dialog.SelectedSettingCategory?.BuiltInIndex ?? 0);
                 options.OptionsCategoryId = e.Dialog.SelectedSettingCategory?.Id;
+                options.IsMarketplaceSectionExpanded = e.Dialog.IsMarketplaceSectionExpanded;
                 options.Browser.DetailsColumns = e.Dialog.GetDetailsColumns().ToList();
                 options.AiScanMaxFileSizeBytes = e.Dialog.AiScanMaxFileSizeMegabytes * 1024L * 1024L;
                 options.AiDescriptionImplementation = e.Dialog.SelectedAiDescriptionImplementation?.Id
@@ -265,6 +267,13 @@ public partial class MainWindow
             }
             else
             {
+                if (options.IsMarketplaceSectionExpanded != e.Dialog.IsMarketplaceSectionExpanded)
+                {
+                    var currentOptions = LoadAppOptions();
+                    currentOptions.IsMarketplaceSectionExpanded = e.Dialog.IsMarketplaceSectionExpanded;
+                    SaveAppOptions(currentOptions);
+                }
+
                 // A rescan performed while the dialog was open changed live plugin state; put the stored
                 // folder back so Cancel leaves the running app on the persisted path.
                 await e.Dialog.RevertPluginPathPreviewAsync();

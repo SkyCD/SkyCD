@@ -282,7 +282,7 @@ public sealed class OptionsPluginsPageTests
     }
 
     [Fact]
-    public async Task MarketplaceSection_StartsCollapsed_AndExpandsWithOneLoad()
+    public async Task MarketplaceSection_LoadsCountWhileCollapsed_AndReusesCatalogWhenToggled()
     {
         var service = new FakeMarketplaceService
         {
@@ -293,6 +293,12 @@ public sealed class OptionsPluginsPageTests
         Assert.False(vm.IsMarketplaceSectionExpanded);
         Assert.False(vm.ShowMarketplaceSectionContent);
         Assert.Empty(service.Loads);
+
+        vm.RestoreSettingCategory("plugins", legacyTabIndex: 0);
+
+        Assert.Contains("1", vm.MarketplacePluginsHeader);
+        Assert.False(vm.ShowMarketplaceSectionContent);
+        Assert.False(vm.ShowMarketplacePaneList);
 
         await vm.ToggleMarketplaceSectionCommand.ExecuteAsync(null);
 

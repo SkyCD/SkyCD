@@ -957,6 +957,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         NotifySelectedPluginDetailsChanged();
         NotifyMcpToolsLocalizationChanged();
         RefreshPluginRepositoryLocalization();
+        OnPropertyChanged(nameof(MarketplaceSectionToggleLabel));
         NotifySettingsVisibilityChanged();
     }
 

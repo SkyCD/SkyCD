@@ -58,7 +58,7 @@ public sealed class OptionsPluginsPageLayoutTests
         Assert.Contains(page.Descendants(),
             element => (string?)element.Attribute("Text") == "{Binding MarketplacePluginsHeader}");
         Assert.Contains(page.Descendants(),
-            element => (string?)element.Attribute("Content") == "{Binding MarketplaceSectionToggleText}");
+            element => (string?)element.Attribute("ToolTip.Tip") == "{Binding MarketplaceSectionToggleLabel}");
 
         // Issue #2418 moved plugin busy states onto the compact spinner, so the page keeps no progress bar.
         Assert.DoesNotMatch("ProgressBar", page.ToString());

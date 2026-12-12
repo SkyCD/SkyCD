@@ -335,12 +335,17 @@
                                                        TextWrapping="Wrap"
                                                        VerticalAlignment="Center"
                                                        Padding="{DynamicResource SkyInsetXs}" />
-                                            <Button Grid.Column="1"
-                                                    Content="{Binding MarketplaceSectionToggleText}"
+                                            <Button Grid.Column="1" Classes="icon-action"
                                                     Command="{Binding ToggleMarketplaceSectionCommand}"
-                                                    Background="Transparent"
-                                                    BorderThickness="0"
-                                                    Padding="{DynamicResource SkyInsetXs}" />
+                                                    ToolTip.Tip="{Binding MarketplaceSectionToggleLabel}"
+                                                    AutomationProperties.Name="{Binding MarketplaceSectionToggleLabel}">
+                                                <Panel>
+                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ChevronDown}"
+                                                                               IsVisible="{Binding !IsMarketplaceSectionExpanded}" />
+                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ChevronUp}"
+                                                                               IsVisible="{Binding IsMarketplaceSectionExpanded}" />
+                                                </Panel>
+                                            </Button>
                                         </Grid>
                                         <StackPanel IsVisible="{Binding ShowMarketplaceSectionContent}"
                                                     Spacing="{DynamicResource SkySpaceXs}">

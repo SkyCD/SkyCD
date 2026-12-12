@@ -1,4 +1,5 @@
 using System.Linq;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -34,7 +35,19 @@ public sealed class OptionsMarketplaceHeaderLayoutTests
             var header = Assert.IsType<Grid>(heading.GetVisualParent());
             var toggle = Assert.Single(header.Children.OfType<Button>());
             Assert.True(toggle.IsEffectivelyVisible);
-            Assert.Equal(vm.MarketplaceSectionToggleText, toggle.Content);
+            Assert.Equal(vm.MarketplaceSectionToggleLabel, ToolTip.GetTip(toggle));
+            Assert.Equal(vm.MarketplaceSectionToggleLabel, AutomationProperties.GetName(toggle));
+            var icons = Assert.IsType<Panel>(toggle.Content).Children;
+            Assert.True(icons[0].IsVisible);
+            Assert.False(icons[1].IsVisible);
+
+            var expandLabel = vm.MarketplaceSectionToggleLabel;
+            vm.IsMarketplaceSectionExpanded = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotEqual(expandLabel, ToolTip.GetTip(toggle));
+            Assert.Equal(vm.MarketplaceSectionToggleLabel, ToolTip.GetTip(toggle));
+            Assert.False(icons[0].IsVisible);
+            Assert.True(icons[1].IsVisible);
 
             var padding = heading.Padding;
             using var layout = new TextLayout(heading.Text!,

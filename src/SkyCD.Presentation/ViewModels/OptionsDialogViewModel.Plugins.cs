@@ -63,8 +63,8 @@ public partial class OptionsDialogViewModel
     public bool ShowInstalledPluginsEmptyState =>
         !IsPluginPathScanning && !PluginScanFailed && FilteredPlugins.Count == 0;
 
-    public string MarketplaceSectionToggleText =>
-        LocalizationService.Current.Get(IsMarketplaceSectionExpanded ? UiKeys.PluginShowLess : UiKeys.PluginShowMore);
+    public string MarketplaceSectionToggleLabel =>
+        LocalizationService.Current.Get(IsMarketplaceSectionExpanded ? UiKeys.PluginMarketplaceCollapseTooltip : UiKeys.PluginMarketplaceExpandTooltip);
 
     public bool ShowMarketplaceSectionContent => IsMarketplaceSectionExpanded;
 
@@ -179,7 +179,7 @@ public partial class OptionsDialogViewModel
 
     partial void OnIsMarketplaceSectionExpandedChanged(bool value)
     {
-        OnPropertyChanged(nameof(MarketplaceSectionToggleText));
+        OnPropertyChanged(nameof(MarketplaceSectionToggleLabel));
         OnPropertyChanged(nameof(ShowMarketplaceSectionContent));
         OnPropertyChanged(nameof(ShowMarketplacePaneEmptyState));
         OnPropertyChanged(nameof(ShowMarketplacePaneFilterEmptyState));
