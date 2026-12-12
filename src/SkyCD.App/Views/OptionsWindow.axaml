@@ -1122,20 +1122,24 @@
                           Tag="options:statuses" IsVisible="{Binding ShowStatusesSection}"
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
-                        <StackPanel Orientation="Horizontal"
-                                    HorizontalAlignment="Right"
-                                    Spacing="{DynamicResource SkySpaceSm}">
-                            <Button Classes="icon-action" Content="↺"
-                                    FontSize="{DynamicResource SkyFontSubtitle}"
-                                    Height="28"
-                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetStatusesTooltip}}"
-                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetStatusesTooltip}}"
-                                    Command="{Binding ResetStatusVariantsCommand}" />
-                            <Button Classes="icon-action" Content="+"
-                                    FontSize="{DynamicResource SkyFontSubtitle}"
-                                    Height="28"
-                                    Command="{Binding AddStatusVariantCommand}" />
-                        </StackPanel>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
+                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.OptionsStatusesDescription}}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                        VerticalAlignment="Top"
+                                        Spacing="{DynamicResource SkySpaceSm}">
+                                <Button Classes="icon-action" Content="↺"
+                                        FontSize="{DynamicResource SkyFontSubtitle}"
+                                        Height="28"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetStatusesTooltip}}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetStatusesTooltip}}"
+                                        Command="{Binding ResetStatusVariantsCommand}" />
+                                <Button Classes="icon-action" Content="+"
+                                        FontSize="{DynamicResource SkyFontSubtitle}"
+                                        Height="28"
+                                        Command="{Binding AddStatusVariantCommand}" />
+                            </StackPanel>
+                        </Grid>
 
                         <sg:SkyGrid Grid.Row="1"
                                     ItemsSource="{Binding StatusVariants}"

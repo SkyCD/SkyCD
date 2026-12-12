@@ -581,6 +581,7 @@ window:
     catalog_password:
       button: "Change catalog password"
     title: "Options"
+    statuses_description: "Manage the statuses you can assign to files, media, and folders. Set each status’s icon, color, and where it can be used."
   catalog:
     root: "Catalog root"
   status:

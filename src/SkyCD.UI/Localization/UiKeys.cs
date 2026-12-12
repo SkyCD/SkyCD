@@ -158,6 +158,7 @@ public static class UiKeys
     public const string AssemblyFilterNoMatches = "core.window.general.assembly_filter_no_matches";
     public const string ProjectLicense = "core.window.general.project_license";
     public const string Options = "core.window.options.title";
+    public const string OptionsStatusesDescription = "core.window.options.statuses_description";
     public const string Settings = "core.window.general.settings";
     public const string Search = "core.dialog.find.search";
     public const string SearchOptionsCategories = "core.dialog.find.options_categories";
