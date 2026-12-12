@@ -27,10 +27,9 @@ public class DropDestinationTests
     }
 
     [Fact]
-    public void LibraryRoot_KeepsTheCatalogSentinelId()
+    public void LibraryRoot_HasNoParentId()
     {
-        Assert.Equal("library", DropDestination.LibraryRootId);
-        Assert.Equal("library", DropDestination.LibraryRoot.ParentId);
+        Assert.Null(DropDestination.LibraryRoot.ParentId);
         Assert.Null(DropDestination.LibraryRoot.DisplayName);
     }
 

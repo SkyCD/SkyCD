@@ -40,13 +40,8 @@
                 <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}" Command="{Binding RenameTagCommand}" />
                 <Separator Margin="{DynamicResource SkyGapYSm}" />
                 <TextBlock Text="{i18n:Translate {x:Static ui:UiKeys.MergeInto}}" />
-                <ComboBox ItemsSource="{Binding Tags}" SelectedItem="{Binding MergeTarget, Mode=TwoWay}" HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:TagAssignmentViewModel">
-                            <TextBlock Text="{Binding Name}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
+                <input:LabeledSelect ItemsSource="{Binding Tags}" UseInput="True" AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.MergeTags}}" SelectedValue="{Binding MergeTarget, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                                     DisplayMemberBinding="{ReflectionBinding Name}" />
                 <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.MergeTags}}" Command="{Binding MergeTagsCommand}" />
                 <Separator Margin="{DynamicResource SkyGapYSm}" />
                 <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.DeleteTag}}" Command="{Binding DeleteTagCommand}" />

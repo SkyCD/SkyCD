@@ -84,11 +84,13 @@ public sealed class LabeledSelectTests
             var popup = field.FindControl<Popup>("OptionsPopup")!;
             Assert.True(search.Focus());
             Assert.False(popup.IsOpen);
+            Assert.False(search.ShowSearchIcon);
             Assert.Equal("Rating", search.PlaceholderText);
 
             window.KeyTextInput("ART");
             Dispatcher.UIThread.RunJobs();
             Assert.True(popup.IsOpen);
+            Assert.True(search.ShowSearchIcon);
             Assert.True(search.IsFocused);
             var rows = field.FindControl<StackPanel>("OptionRows")!;
             Assert.Equal("Music", Assert.Single(GroupLabels(rows)));

@@ -44,7 +44,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         Assert.Empty(viewModel.TreeNodes);
 
         var parentId = viewModel.ResolveAddToListParentId(
-            AddToListTargetPlacement.SelectedFolder, DropDestination.LibraryRootId);
+            AddToListTargetPlacement.SelectedFolder, null);
         var scan = new FolderCatalogScanner().Scan(new FolderScanOptions(scanTestDirectory, TargetParentId: parentId));
         await viewModel.AddImportedDocumentsAsync(scan);
 
@@ -54,6 +54,30 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         Assert.Equal(root.Id, node.Key);
         viewModel.SelectedTreeNode = node;
         Assert.Contains(viewModel.BrowserItems, item => item.Name == "inside.txt");
+    }
+
+    [Fact]
+    public async Task FolderScan_DistinguishesCatalogRootFromRealLibraryFolder()
+    {
+        using var provider = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(provider);
+        var repositories = provider.Resolve<RepositoryManager>();
+        var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        catalog.Save("library", new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder });
+        using var viewModel = new MainWindowViewModel(repositories);
+
+        var rootParent = viewModel.ResolveAddToListParentId(AddToListTargetPlacement.SelectedFolder, null);
+        var libraryParent = viewModel.ResolveAddToListParentId(AddToListTargetPlacement.SelectedFolder, "library");
+        Assert.Null(rootParent);
+        Assert.Equal("library", libraryParent);
+
+        var scanner = new FolderCatalogScanner();
+        var atRoot = scanner.Scan(new FolderScanOptions(scanTestDirectory, TargetParentId: rootParent));
+        var inLibrary = scanner.Scan(new FolderScanOptions(scanTestDirectory, TargetParentId: libraryParent));
+        await viewModel.AddImportedDocumentsAsync(atRoot);
+        await viewModel.AddImportedDocumentsAsync(inLibrary);
+        Assert.Null(viewModel.GetAllCatalogEntries().Single(entry => entry.Id == atRoot[0].Id).ParentId);
+        Assert.Equal("library", viewModel.GetAllCatalogEntries().Single(entry => entry.Id == inLibrary[0].Id).ParentId);
     }
 
     [Fact]
@@ -158,7 +182,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
             FolderPath: musicDir,
             MediaName: "MusicAlbum",
             TargetParentId: viewModel.ResolveAddToListParentId(
-                AddToListTargetPlacement.SelectedFolder, DropDestination.LibraryRootId),
+                AddToListTargetPlacement.SelectedFolder, "library"),
             RootType: CatalogDocumentType.Folder,
             IncludeSubfolders: true,
             IncludeExtendedInfo: true);

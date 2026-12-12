@@ -23,15 +23,6 @@
         <vm:AddToListDialogViewModel />
     </Design.DataContext>
 
-    <Window.Resources>
-        <!-- Issue #1030: the dropdown rows share the closed field's inset. -->
-        <ControlTheme x:Key="SourceComboBoxItemTheme"
-                      TargetType="ComboBoxItem"
-                      BasedOn="{StaticResource {x:Type ComboBoxItem}}">
-            <Setter Property="Padding" Value="{DynamicResource SkyComboBoxContentPadding}" />
-        </ControlTheme>
-    </Window.Resources>
-
     <Window.Styles>
         <Style Selector="Button.source">
             <Setter Property="MinHeight" Value="{DynamicResource SkySourceButtonMinHeight}" />
@@ -49,24 +40,20 @@
         <Style Selector="Button.source:disabled">
             <Setter Property="Opacity" Value="0.4" />
         </Style>
-        <Style Selector="TextBox.source-field, ComboBox.source-field, Button.source-field, AutoCompleteBox.source-field">
+        <Style Selector="TextBox.source-field, input|LabeledSelect.source-field, Button.source-field, AutoCompleteBox.source-field">
             <Setter Property="Height" Value="{DynamicResource SkySourceFieldHeight}" />
         </Style>
-        <Style Selector="Grid#ContentColumn TextBox, Grid#ContentColumn ComboBox">
+        <Style Selector="Grid#ContentColumn TextBox">
             <Setter Property="CornerRadius" Value="{DynamicResource SkyCornerRadius}" />
         </Style>
-        <Style Selector="Grid#ContentColumn TextBox:focus, Grid#ContentColumn ComboBox:focus">
+        <Style Selector="Grid#ContentColumn TextBox:focus">
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}" />
         </Style>
-        <Style Selector="Grid#ContentColumn TextBox.invalid, Grid#ContentColumn ComboBox.invalid">
+        <Style Selector="Grid#ContentColumn TextBox.invalid">
             <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
         </Style>
-        <Style Selector="Grid#ContentColumn TextBox.invalid:focus, Grid#ContentColumn ComboBox.invalid:focus, Grid#ContentColumn AutoCompleteBox.invalid /template/ TextBox:focus">
+        <Style Selector="Grid#ContentColumn TextBox.invalid:focus, Grid#ContentColumn AutoCompleteBox.invalid /template/ TextBox:focus">
             <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
-        </Style>
-        <Style Selector="ComboBox">
-            <Setter Property="Padding" Value="{DynamicResource SkyComboBoxContentPadding}" />
-            <Setter Property="ItemContainerTheme" Value="{StaticResource SourceComboBoxItemTheme}" />
         </Style>
         <!--
             Issue #2528: only reserve the scrollbar gutter while the vertical scrollbar is actually
@@ -184,18 +171,13 @@
                             <ProgressBar IsVisible="{Binding IsLoadingLocations}"
                                          IsIndeterminate="True"
                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
-                            <ComboBox Classes="source-field"
-                                      IsVisible="{Binding !IsLoadingLocations}"
-                                      ItemsSource="{Binding LocationChoices}"
-                                      SelectedItem="{Binding SelectedLocation}"
-                                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PhysicalLocation}}"
-                                      HorizontalAlignment="Stretch">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:LocationItemViewModel">
-                                        <TextBlock Text="{Binding Name}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
+                            <input:LabeledSelect Classes="source-field"
+                                                 IsVisible="{Binding !IsLoadingLocations}"
+                                                 ItemsSource="{Binding LocationChoices}"
+                                                 SelectedValue="{Binding SelectedLocation}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PhysicalLocation}}"
+                                                 HorizontalAlignment="Stretch"
+                                                 DisplayMemberBinding="{ReflectionBinding Name}" />
                             <TextBlock Classes="caption"
                                        IsVisible="{Binding !IsLoadingLocations}"
                                        Text="{i18n:Translate {x:Static i18n:UiKeys.PhysicalLocationHint}}"
@@ -214,17 +196,12 @@
                                     Spacing="{DynamicResource SkySpaceXxs}"
                                     VerticalAlignment="Top">
                             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.DroppedRoots}}" />
-                            <ComboBox Classes="source-field"
-                                      ItemsSource="{Binding DroppedRoots}"
-                                      SelectedItem="{Binding SelectedDroppedRoot}"
-                                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.DroppedRoots}}"
-                                      HorizontalAlignment="Stretch">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:DroppedSource">
-                                        <TextBlock Text="{Binding Value}" TextTrimming="CharacterEllipsis" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
+                            <input:LabeledSelect Classes="source-field"
+                                                 ItemsSource="{Binding DroppedRoots}"
+                                                 SelectedValue="{Binding SelectedDroppedRoot}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.DroppedRoots}}"
+                                                 HorizontalAlignment="Stretch"
+                                                 DisplayMemberBinding="{ReflectionBinding Value}" />
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsSourceMedia}" Spacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Top">
@@ -235,21 +212,17 @@
                                              IsIndeterminate="True"
                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}" />
                                 <Grid>
-                                    <ComboBox x:Name="MediaDriveComboBox"
-                                              Classes="source-field"
-                                              IsVisible="{Binding !IsLoadingDrives}"
-                                              ItemsSource="{Binding AvailableDrives}"
-                                              SelectedItem="{Binding SelectedDrive}"
-                                              Tag="Drive" LostFocus="OnValidationFieldLostFocus"
-                                              Classes.invalid="{Binding DriveValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                              AutomationProperties.HelpText="{Binding DriveValidationMessage}"
-                                              HorizontalAlignment="Stretch">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding DisplayName}" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
+                                    <input:LabeledSelect x:Name="MediaDriveComboBox"
+                                                         Classes="source-field"
+                                                         IsVisible="{Binding !IsLoadingDrives}"
+                                                         ItemsSource="{Binding AvailableDrives}"
+                                                         SelectedValue="{Binding SelectedDrive}"
+                                                         Tag="Drive" LostFocus="OnValidationFieldLostFocus"
+                                                         Classes.invalid="{Binding DriveValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectDrive}}"
+                                                         AutomationProperties.HelpText="{Binding DriveValidationMessage}"
+                                                         HorizontalAlignment="Stretch"
+                                                         DisplayMemberBinding="{ReflectionBinding DisplayName}" />
                                     <Border Classes="validation-callout overlay"
                                             IsVisible="{Binding DriveValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}">
                                         <TextBlock Classes="validation-message"
@@ -273,18 +246,12 @@
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetProtocol}}" />
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <ComboBox x:Name="InternetProtocolComboBox"
-                                              Classes="source-field"
-                                              ItemsSource="{Binding InternetSources}"
-                                              SelectedItem="{Binding SelectedInternetSource}"
-                                              AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetProtocol}}"
-                                              HorizontalAlignment="Stretch">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:AddToListInternetSource">
-                                                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
+                                    <input:LabeledSelect x:Name="InternetProtocolComboBox"
+                                                         Classes="source-field"
+                                                         Options="{Binding InternetSourceOptions}"
+                                                         SelectedValue="{Binding SelectedInternetSource}"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetProtocol}}"
+                                                         HorizontalAlignment="Stretch" />
                                 </Grid>
                             </StackPanel>
                             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
@@ -304,17 +271,12 @@
 
                             <StackPanel IsVisible="{Binding IsCaptureProviderPickerVisible}" Spacing="{DynamicResource SkySpaceXxs}">
                                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}" />
-                                <ComboBox Classes="source-field"
-                                          ItemsSource="{Binding CaptureSourceOptions}"
-                                          SelectedItem="{Binding SelectedCaptureOption}"
-                                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}"
-                                          HorizontalAlignment="Stretch">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:AddToListCaptureSource">
-                                            <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
+                                <input:LabeledSelect Classes="source-field"
+                                                     ItemsSource="{Binding CaptureSourceOptions}"
+                                                     SelectedValue="{Binding SelectedCaptureOption}"
+                                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CapturePlugin}}"
+                                                     HorizontalAlignment="Stretch"
+                                                     DisplayMemberBinding="{ReflectionBinding DisplayName}" />
                             </StackPanel>
 
                             <TextBlock Text="{Binding TargetParentDescription}"

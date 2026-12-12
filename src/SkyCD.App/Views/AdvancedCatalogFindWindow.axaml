@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:search="clr-namespace:SkyCD.Presentation.Search;assembly=SkyCD.Presentation"
@@ -39,23 +40,23 @@
                       Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeDescendants}}" />
         </StackPanel>
 
-        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
             <WrapPanel Orientation="Horizontal"
                        ItemSpacing="{DynamicResource SkySpaceSm}"
                        VerticalAlignment="Center">
                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.MatchMode}}" VerticalAlignment="Center" />
-                <ComboBox ItemsSource="{Binding AvailableCombinations}"
-                          SelectedItem="{Binding SelectedCombination}"
-                          MinWidth="90"
-                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MatchMode}}" />
-                <ComboBox ItemsSource="{Binding AvailableScopeTypes}"
-                          SelectedItem="{Binding SelectedScopeType}"
-                          PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchScopeAll}}"
-                          MinWidth="110"
-                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Scope}}" />
+                <input:LabeledSelect ItemsSource="{Binding AvailableCombinations}"
+                                     SelectedValue="{Binding SelectedCombination}"
+                                     MinWidth="90"
+                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MatchMode}}" />
+                <input:LabeledSelect ItemsSource="{Binding AvailableScopeTypes}"
+                                     SelectedValue="{Binding SelectedScopeType}"
+                                     PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchScopeAll}}"
+                                     MinWidth="110"
+                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Scope}}" />
             </WrapPanel>
             <!-- Filter-editing actions stay grouped apart from the run actions. -->
-            <WrapPanel Grid.Column="2"
+            <WrapPanel Grid.Column="1"
                        Orientation="Horizontal"
                        ItemSpacing="{DynamicResource SkySpaceMd}"
                        LineSpacing="{DynamicResource SkySpaceSm}"
@@ -103,33 +104,23 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <ComboBox ItemsSource="{Binding Fields}"
-                                  SelectedItem="{Binding SelectedField}"
-                                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FilterField}}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Converter={StaticResource FieldLabel}}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <ComboBox Grid.Column="1"
-                                  ItemsSource="{Binding Operators}"
-                                  SelectedItem="{Binding SelectedOperator}"
-                                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FilterOperator}}" />
+                        <input:LabeledSelect ItemsSource="{Binding Fields}"
+                                             SelectedValue="{Binding SelectedField}"
+                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FilterField}}"
+                                             DisplayMemberBinding="{ReflectionBinding Converter={StaticResource FieldLabel}}" />
+                        <input:LabeledSelect Grid.Column="1"
+                                             ItemsSource="{Binding Operators}"
+                                             SelectedValue="{Binding SelectedOperator}"
+                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FilterOperator}}" />
                         <Grid Grid.Column="2">
                             <TextBox Text="{Binding Key}"
                                      IsVisible="{Binding IsKeyed}"
                                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FilterKey}}" />
-                            <ComboBox ItemsSource="{Binding ContributedFields}"
-                                      SelectedItem="{Binding SelectedContributedField}"
-                                      IsVisible="{Binding IsContributed}"
-                                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FilterKey}}">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="search:ContributedSearchFieldDefinition">
-                                        <TextBlock Text="{Binding Title}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
+                            <input:LabeledSelect ItemsSource="{Binding ContributedFields}"
+                                                 SelectedValue="{Binding SelectedContributedField}"
+                                                 IsVisible="{Binding IsContributed}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FilterKey}}"
+                                                 DisplayMemberBinding="{ReflectionBinding Title}" />
                         </Grid>
                         <TextBox Grid.Column="3"
                                  Text="{Binding ValueText}"
@@ -147,16 +138,11 @@
         <WrapPanel Grid.Row="4" Orientation="Horizontal" ItemSpacing="{DynamicResource SkySpaceSm}"
                    LineSpacing="{DynamicResource SkySpaceSm}" VerticalAlignment="Center">
             <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SortBy}}" VerticalAlignment="Center" />
-            <ComboBox ItemsSource="{Binding AvailableSortKeys}"
-                      SelectedItem="{Binding SelectedSortKey}"
-                      MinWidth="110"
-                      AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SortBy}}">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding Converter={StaticResource FieldLabel}}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
+            <input:LabeledSelect ItemsSource="{Binding AvailableSortKeys}"
+                                 SelectedValue="{Binding SelectedSortKey}"
+                                 MinWidth="110"
+                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SortBy}}"
+                                 DisplayMemberBinding="{ReflectionBinding Converter={StaticResource FieldLabel}}" />
             <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SortDescending}}"
                       IsChecked="{Binding SortDescending}" />
             <Button Content="{i18n:Translate {x:Static i18n:UiKeys.PreviousPage}}"
@@ -166,25 +152,15 @@
                     Command="{Binding NextPageCommand}" />
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
                 <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AdvancedFindDuplicateMode}}" VerticalAlignment="Center" />
-                <ComboBox ItemsSource="{Binding AvailableDuplicateFilters}"
-                          SelectedItem="{Binding SelectedDuplicateFilter, Mode=TwoWay}"
-                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AdvancedFindDuplicateMode}}">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="search:DuplicateFilterMode">
-                            <TextBlock Text="{Binding Converter={StaticResource ComparisonLabel}}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <ComboBox ItemsSource="{Binding AvailableHashAlgorithms}"
-                          SelectedItem="{Binding SelectedHashAlgorithm, Mode=TwoWay}"
-                          IsEnabled="{Binding IsDuplicateSearch}"
-                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AdvancedFindComparisonAlgorithm}}">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="search:ComparisonAlgorithm">
-                            <TextBlock Text="{Binding Converter={StaticResource ComparisonLabel}}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
+                <input:LabeledSelect ItemsSource="{Binding AvailableDuplicateFilters}"
+                                     SelectedValue="{Binding SelectedDuplicateFilter, Mode=TwoWay}"
+                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AdvancedFindDuplicateMode}}"
+                                     DisplayMemberBinding="{ReflectionBinding Converter={StaticResource ComparisonLabel}}" />
+                <input:LabeledSelect ItemsSource="{Binding AvailableHashAlgorithms}"
+                                     SelectedValue="{Binding SelectedHashAlgorithm, Mode=TwoWay}"
+                                     IsEnabled="{Binding IsDuplicateSearch}"
+                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AdvancedFindComparisonAlgorithm}}"
+                                     DisplayMemberBinding="{ReflectionBinding Converter={StaticResource ComparisonLabel}}" />
             </StackPanel>
         </WrapPanel>
 
@@ -229,12 +205,9 @@
                          PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SaveSearchName}}"
                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SaveSearchName}}" />
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.SaveSearch}}" Command="{Binding SaveSearchCommand}" />
-                <ComboBox Width="150" ItemsSource="{Binding SavedSearches}" SelectedItem="{Binding SelectedSavedSearch}"
-                          AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SavedSearch}}">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
+                <input:LabeledSelect Width="150" ItemsSource="{Binding SavedSearches}" SelectedValue="{Binding SelectedSavedSearch}"
+                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SavedSearch}}"
+                                     DisplayMemberBinding="{ReflectionBinding Name}" />
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.LoadSearch}}" Command="{Binding LoadSavedSearchCommand}" />
                 <Button Content="{i18n:Translate {x:Static i18n:UiKeys.UpdateSearch}}" Command="{Binding UpdateSavedSearchCommand}" />
             </WrapPanel>

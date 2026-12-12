@@ -6,11 +6,9 @@ namespace SkyCD.Presentation.ViewModels;
 /// Catalog container that receives an OS-dropped source. Captured while the pointer is over the
 /// window so the parent cannot drift between the drag and the confirmed Add To List dialog.
 /// </summary>
-public readonly record struct DropDestination(string ParentId, string? DisplayName)
+public readonly record struct DropDestination(string? ParentId, string? DisplayName)
 {
-    public const string LibraryRootId = "library";
-
-    public static DropDestination LibraryRoot { get; } = new(LibraryRootId, null);
+    public static DropDestination LibraryRoot { get; } = new(null, null);
 
     public static DropDestination FromTreeNode(string key, string? title) => new(key, title);
 

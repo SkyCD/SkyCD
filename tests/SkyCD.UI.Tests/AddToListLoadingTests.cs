@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using SkyCD.App.Views;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Inputs;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -33,7 +34,7 @@ public sealed class AddToListLoadingTests
         {
             await provider.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             var indicator = window.FindControl<ProgressBar>("DriveLoadingIndicator")!;
-            var picker = window.FindControl<ComboBox>("MediaDriveComboBox")!;
+            var picker = window.FindControl<LabeledSelect>("MediaDriveComboBox")!;
             Assert.True(indicator.IsVisible);
             Assert.False(picker.IsVisible);
 
@@ -48,7 +49,7 @@ public sealed class AddToListLoadingTests
 
             Assert.False(indicator.IsVisible);
             Assert.True(picker.IsVisible);
-            Assert.Equal(provider.Drive, picker.SelectedItem);
+            Assert.Equal(provider.Drive, picker.SelectedValue);
             Assert.True(viewModel.ConfirmCommand.CanExecute(null));
         }
         finally

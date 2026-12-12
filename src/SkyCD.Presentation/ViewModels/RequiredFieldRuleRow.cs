@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.UI.Controls.Selectors.MultiSelectDropdown;
@@ -16,6 +17,26 @@ public sealed partial class RequiredFieldRuleRow : ObservableObject
     [ObservableProperty] private string? fileTypeValidationMessage;
 
     [ObservableProperty] private string? fieldNamesValidationMessage;
+
+    public IReadOnlyList<object> SelectedFieldValues
+    {
+        get => FieldOptions.Where(static option => option.IsSelected).Cast<object>().ToArray();
+        set
+        {
+            foreach (var option in FieldOptions)
+            {
+                option.IsSelected = value.Contains(option);
+            }
+        }
+    }
+
+    private void OnOptionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MultiSelectOptionItem.IsSelected))
+        {
+            OnPropertyChanged(nameof(SelectedFieldValues));
+        }
+    }
 
     public IReadOnlyList<string> SelectedFieldNames =>
         FieldOptions
@@ -44,10 +65,19 @@ public sealed partial class RequiredFieldRuleRow : ObservableObject
             return;
         }
 
+        foreach (var option in FieldOptions)
+        {
+            option.PropertyChanged -= OnOptionChanged;
+        }
+
         FieldOptions.Clear();
         foreach (var name in names)
         {
-            FieldOptions.Add(new MultiSelectOptionItem { Label = name, IsSelected = required.Contains(name) });
+            var option = new MultiSelectOptionItem { Label = name, IsSelected = required.Contains(name) };
+            option.PropertyChanged += OnOptionChanged;
+            FieldOptions.Add(option);
         }
+
+        OnPropertyChanged(nameof(SelectedFieldValues));
     }
 }

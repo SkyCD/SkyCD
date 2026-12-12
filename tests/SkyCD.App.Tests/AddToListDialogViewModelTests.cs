@@ -537,7 +537,7 @@ public class AddToListDialogViewModelTests
 
         vm.SetTargetParent(null, null);
 
-        Assert.Equal(DropDestination.LibraryRootId, vm.TargetParentId);
+        Assert.Null(vm.TargetParentId);
         Assert.False(vm.HasTargetParentDescription);
     }
 

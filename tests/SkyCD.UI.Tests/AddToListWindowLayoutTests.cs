@@ -677,8 +677,8 @@ public sealed class AddToListWindowLayoutTests
         var source = new TestInternetLiveSource();
         var option = new AddToListInternetSource("Feed", LiveSource: source, FolderType: "test.feed");
         using var fixture = ShowWindow(AddToListSourceMode.Internet, liveInternetSources: [option]);
-        var picker = fixture.Window.FindControl<ComboBox>("InternetProtocolComboBox")!;
-        picker.SelectedItem = option;
+        var picker = fixture.Window.FindControl<LabeledSelect>("InternetProtocolComboBox")!;
+        picker.SelectedValue = option;
         Dispatcher.UIThread.RunJobs();
         fixture.Window.UpdateLayout();
 
