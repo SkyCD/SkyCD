@@ -97,7 +97,6 @@ internal static class CatalogWritePreparation
             rows.Any(row => row["name"] is "." or ".."))
         {
             LegacyRowPaths.Build(rows,
-                omitCatalogLibraryRoot: formatId.Equals("legacy-cscd", StringComparison.OrdinalIgnoreCase),
                 textFormat: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
         }
 

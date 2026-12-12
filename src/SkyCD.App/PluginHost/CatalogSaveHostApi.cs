@@ -127,7 +127,6 @@ public sealed partial class CatalogSaveHostApi(
             }
 
             var projected = LegacyRowPaths.Build(rows,
-                omitCatalogLibraryRoot: formatId.Equals("legacy-cscd", StringComparison.OrdinalIgnoreCase),
                 textFormat: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
             foreach (var row in projected)
             {

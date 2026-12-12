@@ -36,6 +36,30 @@ namespace SkyCD.App.Tests;
 
 public sealed class SaveDataLossTests
 {
+    [Theory]
+    [InlineData("x.txt", false)]
+    [InlineData("Library\\x.txt", true)]
+    public async Task CscdCollisionWarningUsesPreservedLibraryPath(string rootFileName, bool expectCollision)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.cscd");
+        var formats = new FileFormatManager([new LegacyCscdPlugin()]);
+        CatalogDocument[] documents =
+        [
+            new() { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
+            new() { Id = "child", Name = "x.txt", ParentId = "library", Size = 12 },
+            new() { Id = "root-file", Name = rootFileName, Size = 12 }
+        ];
+        var warned = false;
+        await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            warned = preview.Items.Any(item =>
+                item.Name == "Entries merged on reopen because paths normalize to the same name");
+            return Task.FromResult(false);
+        }, selectedFormatId: "legacy-cscd");
+        Assert.Equal(expectCollision, warned);
+    }
+
     private const string FileId = "file-1";
     private const string ParentId = "root-1";
     private const string SizeMarker = "12345";

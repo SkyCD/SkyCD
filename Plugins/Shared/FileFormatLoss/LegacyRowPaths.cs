@@ -13,7 +13,7 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 internal static class LegacyRowPaths
 {
     public static List<LegacyRowEntry> Build(
-        IEnumerable<Dictionary<string, object?>> rows, bool omitCatalogLibraryRoot = false, bool textFormat = false)
+        IEnumerable<Dictionary<string, object?>> rows, bool textFormat = false)
     {
         var list = rows.ToList();
         var byId = new Dictionary<string, Dictionary<string, object?>>(System.StringComparer.Ordinal);
@@ -32,15 +32,6 @@ internal static class LegacyRowPaths
         }
 
         var paths = new Dictionary<Dictionary<string, object?>, (string Path, bool HasBlankAncestor)>();
-        Dictionary<string, object?>? wrapper = null;
-        if (omitCatalogLibraryRoot && byId.TryGetValue("library", out var library) &&
-            IsCatalogLibraryRoot("library", ReadString(library, "parentId"), ReadString(library, "name"),
-                ReadString(library, "kind")))
-        {
-            // The desktop importer recreates this root when opening any path-based catalog.
-            wrapper = library;
-            paths[wrapper] = (string.Empty, false);
-        }
 
         (string Path, bool HasBlankAncestor) Resolve(Dictionary<string, object?> row)
         {
@@ -101,7 +92,7 @@ internal static class LegacyRowPaths
                 var name = ReadString(child, "name");
                 var httpsPath = LegacyHttpsPaths.Compose(resolved, name, allowExplicitUrl: IsNetworkRow(child));
                 hasBlankAncestor = httpsPath is null && (hasBlankAncestor ||
-                    (!ReferenceEquals(current, wrapper) && string.IsNullOrWhiteSpace(ReadString(current, "name"))));
+                    string.IsNullOrWhiteSpace(ReadString(current, "name")));
                 resolved = httpsPath ?? (resolved.Length == 0
                     ? FormatLiteralRootName(name)
                     : resolved.EndsWith('\\') ? resolved + name.TrimEnd() : $"{resolved}\\{name.TrimEnd()}");
@@ -116,11 +107,6 @@ internal static class LegacyRowPaths
         for (var index = 0; index < list.Count; index++)
         {
             var row = list[index];
-            if (ReferenceEquals(row, wrapper))
-            {
-                continue;
-            }
-
             var kind = ReadKind(row);
 
             var isFolder = IsDirectoryKind(kind);
@@ -143,10 +129,6 @@ internal static class LegacyRowPaths
 
     private static bool IsHttpsPath(string path) =>
         System.Uri.TryCreate(path.Trim(), System.UriKind.Absolute, out var uri) && uri.Scheme == System.Uri.UriSchemeHttps;
-
-    internal static bool IsCatalogLibraryRoot(string id, string? parentId, string name, string kind) =>
-        id == "library" && string.IsNullOrEmpty(parentId) && name == "Library" &&
-        kind.Equals("folder", System.StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsDirectoryKind(string kind) =>
         kind.Equals("Folder", System.StringComparison.OrdinalIgnoreCase) ||
