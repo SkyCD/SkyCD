@@ -77,8 +77,8 @@
         <!-- Issue #1184: every text input shares one inner inset with the search fields. -->
         <Setter Property="Padding" Value="{DynamicResource SkyInputPadding}" />
     </Style>
-    <Style Selector=":is(TextBox)[IsReadOnly=True]">
-        <Setter Property="FontStyle" Value="Italic" />
+    <Style Selector=":is(TextBox)[IsReadOnly=True]:not(:disabled)">
+        <Setter Property="Foreground" Value="{DynamicResource SkyReadOnlyTextForeground}" />
     </Style>
     <Style Selector="TextBox.invalid, TextBox.invalid:focus, AutoCompleteBox.invalid /template/ TextBox">
         <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />

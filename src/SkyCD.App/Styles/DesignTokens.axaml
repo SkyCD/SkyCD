@@ -237,6 +237,7 @@
             <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#EDF2FA" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#D4E2FF" />
             <SolidColorBrush x:Key="SkyTextSelectionForeground" Color="#1E1F22" />
+            <SolidColorBrush x:Key="SkyReadOnlyTextForeground" Color="#666666" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <Color x:Key="SkyWizardBrandHighlight">#345079</Color>
@@ -248,6 +249,7 @@
             <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#393F48" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#2A4371" />
             <SolidColorBrush x:Key="SkyTextSelectionForeground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SkyReadOnlyTextForeground" Color="#B5B5B5" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <Color x:Key="SkyWizardBrandHighlight">#345079</Color>
@@ -259,6 +261,7 @@
             <SolidColorBrush x:Key="SkyDetailsRowHoverBackground" Color="#393F48" />
             <SolidColorBrush x:Key="SkyTextSelectionBackground" Color="#2A4371" />
             <SolidColorBrush x:Key="SkyTextSelectionForeground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SkyReadOnlyTextForeground" Color="#B5B5B5" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
