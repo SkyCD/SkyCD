@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using SkyCD.Presentation.Scanning;
+using SkyCD.UI;
 
 namespace SkyCD.App;
 

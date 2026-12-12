@@ -222,10 +222,10 @@
             <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.SourceRefresh}}" IsVisible="{Binding HasInternetSourceSettings}">
                 <StackPanel Spacing="{DynamicResource SkySpaceXs}">
                     <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
-                    <NumericUpDown Value="{Binding InternetSourceSyncMinutes}"
-                                   Minimum="1" Maximum="{x:Static scanning:InternetSourceRefreshSettings.MaximumIntervalMinutes}"
-                                   Increment="1" FormatString="0"
-                                   AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
+                    <input:SkyNumericUpDown Value="{Binding InternetSourceSyncMinutes}"
+                                            Minimum="1" Maximum="{x:Static scanning:InternetSourceRefreshSettings.MaximumIntervalMinutes}"
+                                            Increment="1"
+                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
                     <TextBlock Text="{Binding InternetSourceSyncError}" TextWrapping="Wrap"
                                Foreground="{DynamicResource SkyErrorForeground}" />
                 </StackPanel>

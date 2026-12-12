@@ -2,41 +2,50 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace SkyCD.App;
+namespace SkyCD.UI;
 
 /// <summary>
 /// Plays the operating system's notification sound on every supported desktop platform without adding packages:
 /// the Windows system beep, the macOS system sound through <c>afplay</c>, and Linux through the freedesktop
 /// sound theme when a player is installed. Calls are best-effort and never throw for missing players or themes.
 /// </summary>
-internal static class SystemNotificationSound
+public static class SystemNotificationSound
 {
     private const uint AsteriskBeep = 0x00000040;
+    private const uint ErrorBeep = 0x00000010;
 
-    public static void Play()
+    public static void Play() => Play(isError: false);
+
+    internal static void PlayError() => Play(isError: true);
+
+    private static void Play(bool isError)
     {
         if (OperatingSystem.IsWindows())
         {
-            // Prefer the "asterisk" sound configured in Windows; fall back to the plain beep.
-            _ = MessageBeep(AsteriskBeep);
+            _ = MessageBeep(isError ? ErrorBeep : AsteriskBeep);
             return;
         }
 
         if (OperatingSystem.IsMacOS())
         {
-            TryStartProcess("/usr/bin/afplay", ["/System/Library/Sounds/Glass.aiff"]);
+            TryStartProcess("/usr/bin/afplay", [isError ? "/System/Library/Sounds/Basso.aiff" : "/System/Library/Sounds/Glass.aiff"]);
             return;
         }
 
         if (OperatingSystem.IsLinux())
         {
             // canberra-gtk-play ships with libcanberra, which every freedesktop sound theme relies on.
-            if (TryStartProcess("/usr/bin/canberra-gtk-play", ["--id=complete"]))
+            if (TryStartProcess("/usr/bin/canberra-gtk-play", [isError ? "--id=dialog-error" : "--id=complete"]))
             {
                 return;
             }
 
-            TryStartProcess("/usr/bin/paplay", ["/usr/share/sounds/freedesktop/stereo/complete.oga"]);
+            var soundFile = isError ? "dialog-error.oga" : "complete.oga";
+            var soundPath = $"/usr/share/sounds/freedesktop/stereo/{soundFile}";
+            if (!TryStartProcess("/usr/bin/paplay", [soundPath]))
+            {
+                TryStartProcess("/usr/bin/pw-play", [soundPath]);
+            }
         }
     }
 
