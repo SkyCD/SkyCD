@@ -614,6 +614,8 @@ window:
     issues_save_as_text: "Išsaugoti tekstu…"
     issues_saved: "Nuskaitymo problemos išsaugotos."
 message:
+  plugin_error:
+    startup_failure: "Paleidžiant programą įvyko papildinio {0} klaida. {1}"
   catalog_password:
     unlock_prompt: "Įveskite slaptažodį, kad atrakintumėte apsaugotas katalogo savybes."
     retry_prompt: "Apsaugotų katalogo savybių atrakinti nepavyko. Bandykite kitą slaptažodį."

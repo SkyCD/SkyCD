@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -83,6 +84,8 @@ public partial class App : Avalonia.Application
         {
             string? lastOpenedCatalogPath = null;
             var databaseInitializationIsActive = false;
+            var startupPluginFailures = new ConcurrentQueue<PluginFailure>();
+            PluginFailure.Reported += startupPluginFailures.Enqueue;
             try
             {
                 appServiceProvider = CreateAppServiceProvider();
@@ -133,6 +136,13 @@ public partial class App : Avalonia.Application
                     appServiceProvider.Dispose();
                 };
                 desktop.MainWindow = mainWindow;
+                mainWindow.Opened += (_, _) =>
+                {
+                    while (startupPluginFailures.TryDequeue(out var failure))
+                    {
+                        mainWindow.ReportStartupPluginFailure(failure);
+                    }
+                };
                 backgroundServicesStarted = StartBackgroundServicesAsync(backgroundServiceHost,
                     appServiceProvider.Resolve<ILogger<AppBackgroundServiceHost>>());
             }
@@ -152,6 +162,10 @@ public partial class App : Avalonia.Application
                 catch (Exception) { /* Startup failed; cleanup must not hide the visible error. */ }
                 desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
                 desktop.MainWindow = new StartupErrorWindow(exception);
+            }
+            finally
+            {
+                PluginFailure.Reported -= startupPluginFailures.Enqueue;
             }
         }
 

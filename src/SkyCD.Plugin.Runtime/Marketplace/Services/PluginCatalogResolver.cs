@@ -405,7 +405,7 @@ internal sealed class PluginCatalogResolver
         {
             var definition = new PluginReleaseDefinition(release.Version, release.MinHostVersion,
                 release.MaxHostVersion, release.Platforms);
-            var report = PluginCatalogRules.Evaluate(definition, options);
+            var report = PluginCatalogRules.EvaluatePackageRelease(package.Id, definition, options);
             var excluded = PluginCatalogRules.ApplyAvailability(report, definition, versions.Availability, options);
             report = excluded ?? report;
 

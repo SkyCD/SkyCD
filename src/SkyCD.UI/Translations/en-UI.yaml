@@ -614,6 +614,8 @@ common:
   browse: "Browse..."
   save: "Save"
 message:
+  plugin_error:
+    startup_failure: "{0} failed during startup. {1}"
   catalog_password:
     unlock_prompt: "Enter the password to unlock this catalog’s protected properties."
     retry_prompt: "The catalog’s protected properties could not be unlocked. Try another password."

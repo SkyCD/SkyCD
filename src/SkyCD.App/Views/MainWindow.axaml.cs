@@ -136,13 +136,13 @@ public partial class MainWindow : Window
         AddHandler(InputElement.KeyDownEvent, OnMainWindowKeyDown, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
         QuickFindResultList.AddHandler(InputElement.KeyDownEvent, OnQuickFindResultKeyDown, RoutingStrategies.Tunnel);
         DataContextChanged += OnDataContextChanged;
+        Opened += (_, _) => PluginFailure.Reported += ReportPluginFailure;
         Opened += OnOpened;
         Closing += OnClosing;
-        PluginFailure.Reported += OnPluginFailure;
         Closed += (_, _) =>
         {
             NetworkAvailability.Current.ChangedState -= OnNetworkAvailabilityChanged;
-            PluginFailure.Reported -= OnPluginFailure;
+            PluginFailure.Reported -= ReportPluginFailure;
             subscribedViewModel?.Dispose();
         };
     }
@@ -168,7 +168,11 @@ public partial class MainWindow : Window
             }
         });
 
-    private void OnPluginFailure(PluginFailure failure)
+    internal void ReportStartupPluginFailure(PluginFailure failure) => ShowPluginFailure(failure, duringStartup: true);
+
+    private void ReportPluginFailure(PluginFailure failure) => ShowPluginFailure(failure, duringStartup: false);
+
+    private void ShowPluginFailure(PluginFailure failure, bool duringStartup)
     {
         // While an add is running, the failure belongs in its progress log instead of a modal on top
         // of the Adding dialog; the routed log line keeps the fingerprint for later triage.
@@ -191,7 +195,7 @@ public partial class MainWindow : Window
             {
                 if (IsVisible)
                 {
-                    await new PluginErrorWindow(failure).ShowDialog(this);
+                    await new PluginErrorWindow(failure, duringStartup).ShowDialog(this);
                 }
             }
             finally
