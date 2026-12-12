@@ -67,7 +67,10 @@ public class AddToListWindowLayoutTests
         Assert.Equal(Avalonia + "TextBlock", children[1].Name);
         Assert.Equal("{Binding IsSourceTitleOnly}", (string?)children[1].Attribute("IsVisible"));
         Assert.Contains("TitleOnlyMediaHint", (string?)children[1].Attribute("Text"));
-        Assert.All(children.Skip(2), child => Assert.Equal(Avalonia + "RadioButton", child.Name));
+        var choices = Assert.Single(children.Skip(2));
+        Assert.Equal(XName.Get("RadioChoiceGroup", "using:SkyCD.UI.Controls.Inputs"), choices.Name);
+        Assert.Contains("AddToListDestination", (string?)choices.Attribute("Label"));
+        Assert.Equal(2, choices.Elements(Avalonia + "RadioButton").Count());
     }
 
     [Fact]
