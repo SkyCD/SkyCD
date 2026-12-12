@@ -47,8 +47,10 @@ public sealed class OptionsPluginActionTests
 
         Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginIncompatible), plugin.AvailabilityLabel);
         Assert.Equal(plugin.AvailabilityLabel, vm.PluginPrimaryActionLabel);
-        Assert.False(vm.CanToggleSelectedPlugin);
-        vm.ToggleSelectedPluginEnabledCommand.Execute(null);
+        Assert.True(vm.CanRunSelectedPluginPrimaryAction);
+        Assert.False(vm.ShowPluginUninstallUnavailableMessage);
+        vm.RunSelectedPluginPrimaryActionCommand.Execute(null);
+        Assert.True(vm.ShowPluginUninstallUnavailableMessage);
         Assert.True(plugin.IsEnabled);
     }
 
@@ -58,7 +60,7 @@ public sealed class OptionsPluginActionTests
         using var vm = CreateViewModel();
         vm.SetPlugins([Plugin("Demo")]);
 
-        vm.ToggleSelectedPluginEnabledCommand.Execute(null);
+        vm.RunSelectedPluginPrimaryActionCommand.Execute(null);
 
         Assert.False(vm.SelectedPlugin!.IsEnabled);
         Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginEnableAction), vm.PluginPrimaryActionLabel);
@@ -66,7 +68,7 @@ public sealed class OptionsPluginActionTests
             vm.PluginPrimaryActionToolTip);
         Assert.Equal([PluginId], vm.GetDisabledPluginIds());
 
-        vm.ToggleSelectedPluginEnabledCommand.Execute(null);
+        vm.RunSelectedPluginPrimaryActionCommand.Execute(null);
 
         Assert.True(vm.SelectedPlugin!.IsEnabled);
         Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginDisableAction), vm.PluginPrimaryActionLabel);

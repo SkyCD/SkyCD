@@ -1,7 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -66,13 +69,13 @@ public sealed class OptionsPluginActionLayoutTests
     }
 
     [AvaloniaFact]
-    public void ExternallyInstalledPlugin_HidesUninstallAndExplainsItsFolder()
+    public void UnavailablePlugin_ClickRevealsRemovalExplanationAndFolder()
     {
         var folder = Path.Combine(Path.GetTempPath(), "skycd-plugin-demo");
         using var viewModel = new OptionsDialogViewModel(["English"]);
         viewModel.SetPluginUninstaller(new NeverCalledUninstaller());
         viewModel.SetPlugins([new OptionsPluginItem("Demo", "IFileFormatPluginCapability", "demo v1.0.0",
-            id: PluginId, canBeUninstalled: false, pluginFolder: folder)]);
+            id: PluginId, canBeUninstalled: false, pluginFolder: folder) { IsAvailable = false }]);
         Dispatcher.UIThread.RunJobs();
 
         var window = new OptionsWindow { DataContext = viewModel };
@@ -89,8 +92,23 @@ public sealed class OptionsPluginActionLayoutTests
 
             var explanation = window.GetVisualDescendants().OfType<TextBlock>()
                 .Single(text => text.Text == viewModel.PluginUninstallUnavailableMessage);
+            var openFolder = window.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Command == viewModel.OpenSelectedPluginFolderCommand);
+            Assert.False(explanation.IsEffectivelyVisible);
+            Assert.False(openFolder.IsEffectivelyVisible);
+
+            var primary = split.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Name == "PrimaryActionButton");
+            Assert.True(primary.IsEffectivelyEnabled);
+            var point = primary.TranslatePoint(new Point(primary.Bounds.Width / 2, primary.Bounds.Height / 2), window);
+            Assert.NotNull(point);
+            window.MouseDown(point.Value, MouseButton.Left);
+            window.MouseUp(point.Value, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
             Assert.True(explanation.IsEffectivelyVisible);
             Assert.Contains(folder, explanation.Text);
+            Assert.True(openFolder.IsEffectivelyVisible);
         }
         finally
         {
