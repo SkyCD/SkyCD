@@ -260,10 +260,18 @@ public partial class OptionsWindow : Window
 
     private void OnPluginPathFieldLostFocus(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is OptionsDialogViewModel { IsPluginsSettingsCategorySelected: true } vm)
+        if (e.Source is TextBox && DataContext is OptionsDialogViewModel { IsPluginsSettingsCategorySelected: true } vm)
         {
             // Leaving the field commits the typed folder; typing itself never scans.
             vm.RescanPluginPathCommand.Execute(null);
+        }
+    }
+
+    private void OnPluginPathBrowseRequested(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is OptionsDialogViewModel vm)
+        {
+            vm.BrowsePluginPathCommand.Execute(null);
         }
     }
 

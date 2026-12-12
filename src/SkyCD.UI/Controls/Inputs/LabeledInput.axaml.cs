@@ -48,6 +48,14 @@ public partial class LabeledInput : UserControl
             UpdateFeedbackPopup();
         };
         LayoutUpdated += (_, _) => UpdateFeedbackPopup();
+        AttachedToVisualTree += (_, _) =>
+        {
+            // Wizard pages can attach visually before their presenters join a logical tree.
+            if (EditorHost.Child is null && EditorHost.Content is Control)
+            {
+                EditorHost.UpdateChild();
+            }
+        };
         DetachedFromVisualTree += (_, _) =>
         {
             inViewport = false;

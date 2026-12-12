@@ -5,7 +5,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -15,6 +19,7 @@ using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Grids;
+using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -29,6 +34,49 @@ public sealed class OptionsPluginsSettingsPageLayoutTests : IDisposable
     private readonly AppDataSandbox sandbox = new();
 
     public void Dispose() => sandbox.Dispose();
+
+    [AvaloniaFact]
+    public void PluginFolderUsesTheSharedPickerAndCommitsOnEnterOrLostFocus()
+    {
+        var viewModel = new OptionsDialogViewModel(["English"]);
+        viewModel.SelectedSettingCategory = viewModel.SettingCategories
+            .Single(category => category.Id == "plugins-settings");
+        var browseRequests = 0;
+        viewModel.SetPluginPathBrowser(() =>
+        {
+            browseRequests++;
+            return Task.CompletedTask;
+        });
+        var window = new OptionsWindow { DataContext = viewModel };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var picker = Assert.Single(window.GetVisualDescendants().OfType<FolderPicker>());
+            var path = picker.FindControl<TextBox>("PathEditor")!;
+            var browse = picker.FindControl<Button>("BrowseButton")!;
+            var missing = Path.Combine(sandbox.Root, "missing");
+            Assert.True(path.Focus());
+            path.Text = missing;
+            Assert.Equal(missing, viewModel.PluginPath);
+            Assert.False(viewModel.HasPluginPathHint);
+
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.True(viewModel.HasPluginPathHint);
+            Assert.Equal(viewModel.PluginPathHint, picker.ValidationMessage);
+
+            viewModel.InitializePluginPath(null);
+            path.Text = missing;
+            Assert.True(browse.Focus());
+            Assert.True(viewModel.HasPluginPathHint);
+            browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(1, browseRequests);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 
     [AvaloniaFact]
     public void RepositoryList_AlignsListActionsWithTheListAndProtectsTheBuiltInRow()

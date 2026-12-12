@@ -15,18 +15,18 @@ namespace SkyCD.App.Tests;
 public sealed class OptionsPluginPathFieldLayoutTests
 {
     private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
+    private static readonly XNamespace Inputs = "using:SkyCD.UI.Controls.Inputs";
 
     [Fact]
     public void FolderField_CommitsOnLostFocusAndEnter()
     {
         var field = GetFolderField();
 
-        Assert.Equal("{Binding PluginPath, UpdateSourceTrigger=PropertyChanged}", (string?)field.Attribute("Text"));
+        Assert.Equal("{Binding PluginPath, UpdateSourceTrigger=PropertyChanged}", (string?)field.Attribute("FolderPath"));
         Assert.Equal("OnPluginPathFieldLostFocus", (string?)field.Attribute("LostFocus"));
 
-        var keyBinding = Assert.Single(field.Descendants(Avalonia + "KeyBinding"));
-        Assert.Equal("Enter", (string?)keyBinding.Attribute("Gesture"));
-        Assert.Equal("{Binding RescanPluginPathCommand}", (string?)keyBinding.Attribute("Command"));
+        Assert.Equal("{Binding RescanPluginPathCommand}", (string?)field.Attribute("SubmitPathCommand"));
+        Assert.Equal("OnPluginPathBrowseRequested", (string?)field.Attribute("BrowseRequested"));
     }
 
     [Fact]
@@ -67,15 +67,9 @@ public sealed class OptionsPluginPathFieldLayoutTests
     }
 
     [Fact]
-    public void FolderField_ShowsTheMissingFolderHintBeneathIt()
+    public void FolderField_PassesTheMissingFolderHintToTheSharedPicker()
     {
-        var hint = Assert.Single(GetFieldColumn().Descendants(Avalonia + "TextBlock"),
-            textBlock => (string?)textBlock.Attribute("Text") == "{Binding PluginPathHint}");
-
-        Assert.Equal("validation-callout", (string?)hint.Parent!.Attribute("Classes"));
-        Assert.Equal("{Binding HasPluginPathHint}", (string?)hint.Parent.Attribute("IsVisible"));
-        Assert.Equal("{Binding HasPluginPathHint}", (string?)GetFolderField().Attribute("Classes.invalid"));
-        Assert.Equal("validation-message", (string?)hint.Attribute("Classes"));
+        Assert.Equal("{Binding PluginPathHint}", (string?)GetFolderField().Attribute("ValidationMessage"));
     }
 
     [Fact]
@@ -87,8 +81,7 @@ public sealed class OptionsPluginPathFieldLayoutTests
         Assert.DoesNotMatch(new Regex("(Margin|Padding)=\"[0-9.]+\""), markup);
     }
 
-    private static XElement GetFolderField() => Assert.Single(GetFieldColumn().Descendants(Avalonia + "TextBox"),
-        textBox => ((string?)textBox.Attribute("AutomationProperties.Name"))?.Contains("UiKeys.PluginPath") == true);
+    private static XElement GetFolderField() => Assert.Single(GetFieldColumn().Descendants(Inputs + "FolderPicker"));
 
     private static XElement GetFieldColumn()
     {
