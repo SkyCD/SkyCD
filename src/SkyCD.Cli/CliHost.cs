@@ -56,7 +56,7 @@ public sealed class CliHost(
 
     private static readonly HashSet<string> PluginPackageCommands = new(StringComparer.OrdinalIgnoreCase)
     {
-        "marketplace", "install", "uninstall", "update"
+        "search", "install", "uninstall", "update", "upgrade"
     };
 
     private static readonly Lock ConsoleRedirectLock = new();
@@ -360,15 +360,22 @@ public sealed class CliHost(
     private CliPluginManagement CreatePluginManagement(IResolverContext resolver)
     {
         var installer = resolver.Resolve<ConfiguredPluginInstaller>();
-        return new CliPluginManagement(async cancellationToken =>
-        {
-            var catalog = resolver.Resolve<PluginCatalog>();
-            var sources = GetAppOptionsRepository(resolver).GetOrCreateAppOptions().PluginRepositorySources;
-            await catalog.UpdateRepositorySourcesAsync((sources ?? [])
-                .Select(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri : null)
-                .OfType<Uri>(), cancellationToken);
-            return (await catalog.GetCatalogAsync(cancellationToken)).Snapshot;
-        }, installer, installer, installer, pluginManagerOverride ?? ServiceProvider.Resolve<PluginManager>());
+        var catalog = resolver.Resolve<PluginCatalog>();
+        var sources = (GetAppOptionsRepository(resolver).GetOrCreateAppOptions().PluginRepositorySources ?? [])
+            .Select(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri : null)
+            .OfType<Uri>()
+            .ToArray();
+        var sourceKey = string.Join('\n', new[] { "1", catalog.Options.HostVersion.ToString(), catalog.Options.RuntimeIdentifier }
+            .Concat(catalog.Options.CatalogEndpoints.Concat(sources).Select(uri => uri.AbsoluteUri)));
+        var stateRoot = Path.GetDirectoryName(PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot)!;
+        var index = new CliMarketplaceCatalog(Path.Combine(stateRoot, "marketplace-index.json"), sourceKey,
+            async cancellationToken =>
+            {
+                await catalog.UpdateRepositorySourcesAsync(sources, cancellationToken);
+                return (await catalog.RefreshAsync(cancellationToken)).Snapshot;
+            });
+        return new CliPluginManagement(index.LoadAsync, installer, installer, installer,
+            pluginManagerOverride ?? ServiceProvider.Resolve<PluginManager>());
     }
 
     private async Task<CliExitCodes> ExecuteSystemCommandAsync(

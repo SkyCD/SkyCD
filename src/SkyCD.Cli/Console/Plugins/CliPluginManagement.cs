@@ -15,7 +15,7 @@ using static System.Console;
 namespace SkyCD.Cli.Console.Plugins;
 
 internal sealed class CliPluginManagement(
-    Func<CancellationToken, Task<PluginCatalogSnapshot>> loadCatalog,
+    Func<bool, CancellationToken, Task<PluginCatalogSnapshot>> loadCatalog,
     IPluginPackageInstaller installer,
     IPluginInstallStateSource states,
     IPluginPackageUninstaller uninstaller,
@@ -27,7 +27,28 @@ internal sealed class CliPluginManagement(
     private static CliCommandExecutionContext Context =>
         CliCommandExecutionContextScope.Current ?? throw new CliCommandContextMissingException();
 
-    public async Task<CliExitCodes> ListMarketplaceAsync(string? query)
+    public async Task<CliExitCodes> UpdateAsync()
+    {
+        var catalog = await ReadCatalogAsync(refresh: true);
+        if (catalog is null)
+        {
+            return CliExitCodes.CommandFailed;
+        }
+
+        var packageCount = catalog.Packages.Count;
+        if (Context.JsonOutput)
+        {
+            await Out.WriteJsonAsync(new { command = "plugins update", packageCount }, Context.Host.JsonOptions);
+        }
+        else
+        {
+            await Out.WriteLineAsync($"Refreshed the Marketplace index ({packageCount} package entries).");
+        }
+
+        return CliExitCodes.Success;
+    }
+
+    public async Task<CliExitCodes> SearchAsync(string? query)
     {
         var catalog = await ReadCatalogAsync();
         if (catalog is null)
@@ -114,7 +135,7 @@ internal sealed class CliPluginManagement(
         return await WriteInstallResultAsync("uninstall", result, "Uninstalled", "Uninstall scheduled");
     }
 
-    public async Task<CliExitCodes> UpdateAsync(string? pluginId)
+    public async Task<CliExitCodes> UpgradeAsync(string? pluginId)
     {
         var installations = FindInstallations(pluginId).Where(state => state.ActiveVersion is not null).ToArray();
         if (pluginId is not null && installations.Length != 1)
@@ -124,7 +145,7 @@ internal sealed class CliPluginManagement(
 
         if (installations.Length == 0)
         {
-            return await WriteResultsAsync("update", [], "No Marketplace plugins installed.");
+            return await WriteResultsAsync("upgrade", [], "No Marketplace plugins installed.");
         }
 
         var catalog = await ReadCatalogAsync();
@@ -158,7 +179,7 @@ internal sealed class CliPluginManagement(
             var currentVersion = state.RestartRequired ? state.PendingVersion : state.ActiveVersion;
             if (release is null || !PluginPackageVersion.TryParse(currentVersion, out var version))
             {
-                await Error.WriteLineAsync($"No compatible update from the installed feed for '{state.PluginId}'.");
+                await Error.WriteLineAsync($"No compatible upgrade from the installed feed for '{state.PluginId}'.");
                 exitCode = CliExitCodes.CommandFailed;
                 continue;
             }
@@ -171,16 +192,16 @@ internal sealed class CliPluginManagement(
             var result = await StageAsync(release);
             if (!result.IsSuccess)
             {
-                await Error.WriteLineAsync(result.Message ?? $"Could not update '{state.PluginId}'.");
+                await Error.WriteLineAsync(result.Message ?? $"Could not upgrade '{state.PluginId}'.");
                 exitCode = CliExitCodes.CommandFailed;
                 continue;
             }
 
-            changes.Add(ToChange(result, "Updated", "Update scheduled"));
+            changes.Add(ToChange(result, "Upgraded", "Upgrade scheduled"));
         }
 
-        await WriteResultsAsync("update", changes,
-            exitCode == CliExitCodes.Success ? "Marketplace plugins are up to date." : "No updates were applied.");
+        await WriteResultsAsync("upgrade", changes,
+            exitCode == CliExitCodes.Success ? "Marketplace plugins are up to date." : "No upgrades were applied.");
         return exitCode;
     }
 
@@ -213,9 +234,9 @@ internal sealed class CliPluginManagement(
             : all.Where(state => string.Equals(state.PackageId, id, StringComparison.OrdinalIgnoreCase));
     }
 
-    private async Task<PluginCatalogSnapshot?> ReadCatalogAsync()
+    private async Task<PluginCatalogSnapshot?> ReadCatalogAsync(bool refresh = false)
     {
-        var catalog = await loadCatalog(Context.CancellationToken);
+        var catalog = await loadCatalog(refresh, Context.CancellationToken);
         if (catalog.IsOffline)
         {
             await Error.WriteLineAsync(catalog.CatalogDetail.Message);
@@ -226,7 +247,10 @@ internal sealed class CliPluginManagement(
             await Error.WriteLineAsync($"{source.ManifestUri}: {source.Detail.Message}");
         }
 
-        return catalog.Packages.Count == 0 && (catalog.IsOffline || catalog.HasTotalFailure) ? null : catalog;
+        var failed = refresh
+            ? catalog.IsOffline || catalog.FailingSources.Count > 0
+            : catalog.Packages.Count == 0 && (catalog.IsOffline || catalog.HasTotalFailure);
+        return failed ? null : catalog;
     }
 
     private Task<PluginInstallResult> StageAsync(MarketplaceRelease release) =>
