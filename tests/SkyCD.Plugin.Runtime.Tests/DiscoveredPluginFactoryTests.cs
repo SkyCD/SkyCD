@@ -9,10 +9,12 @@ using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Services;
@@ -257,6 +259,7 @@ public sealed class DiscoveredPluginFactoryTests
     [InlineData(typeof(RegistersTranslationCatalog), true)]
     [InlineData(typeof(CatalogServiceCapability), true)]
     [InlineData(typeof(OptionalCatalogServiceCapability), true)]
+    [InlineData(typeof(OptionalOptionsGatherer), true)]
     [InlineData(typeof(UnsupportedCapability), false)]
     [InlineData(typeof(MultipleSupportedConstructors), false)]
     [InlineData(typeof(MultiplePublicConstructors), false)]
@@ -279,6 +282,21 @@ public sealed class DiscoveredPluginFactoryTests
         var plugin = new DiscoveredPluginFactory(
             resolveCatalogService: _ => new StubCatalogService()).BuildFromAssembly(assembly);
         Assert.Equal(supported, plugin.Capabilities.Any(capability => capability.GetType() == capabilityType));
+    }
+
+    [Fact]
+    public async Task GathererWithOptionalOptionsContributesPropertiesAfterDiscovery()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+        var gatherer = Assert.Single(plugin.Capabilities.OfType<OptionalOptionsGatherer>());
+        var manager = new MediaExtensionManager([new MediaProvider(plugin.Id, plugin.Version.ToString(), gatherer)]);
+        var item = new MediaScanItem(".fake", "application/fake", 0);
+
+        var result = Assert.Single(await manager.ProcessAsync(item, _ => Task.FromResult(Stream.Null)));
+
+        Assert.False(result.Failed);
+        Assert.Equal("default-title", result.Properties!["title"]);
+        Assert.Equal(1L, result.Properties["page-count"]);
     }
 
     [Fact]
@@ -454,6 +472,23 @@ public sealed class DiscoveredPluginFactoryTests
     private sealed class UnsupportedCapability(string value) : IPluginCapability
     {
         public string Value { get; } = value;
+    }
+
+    private sealed class OptionalOptionsGatherer(ITranslationRegistry registry, string title = "default-title")
+        : IMetadataGatherer
+    {
+        public string SourceId => "optional-options";
+        public string DisplayName => registry.Get(SourceId);
+
+        public bool IsSupported(MetadataGatheringInput input) => input.MimeType == "application/fake";
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
+        {
+            properties["title"] = title;
+            properties["page-count"] = 1;
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
+        }
     }
 
     private sealed class MultipleSupportedConstructors : IPluginCapability

@@ -391,7 +391,7 @@ public sealed class MediaExtensionManager
             var valueBytes = value switch
             {
                 string text => (long)Encoding.UTF8.GetByteCount(text),
-                long or bool or DateTimeOffset => 32,
+                int or long or bool or DateTimeOffset => 32,
                 double number when double.IsFinite(number) => 32,
                 byte[] binary => binary.Length,
                 _ => -1
@@ -410,7 +410,12 @@ public sealed class MediaExtensionManager
             }
 
             bytes += fieldBytes;
-            properties.Add(key, value is byte[] data ? (byte[])data.Clone() : value);
+            properties.Add(key, value switch
+            {
+                int integer => (long)integer,
+                byte[] data => (byte[])data.Clone(),
+                _ => value
+            });
         }
         return properties;
     }
