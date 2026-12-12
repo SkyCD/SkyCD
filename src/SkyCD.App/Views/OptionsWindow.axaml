@@ -216,11 +216,24 @@
                         </StackPanel>
                     </Grid>
 
-                    <TextBlock Grid.Row="1"
-                               Classes="caption"
-                               TextWrapping="Wrap"
-                               Text="{i18n:Translate {x:Static i18n:TextKeys.MarketplaceNetworkRequired}}"
-                               IsVisible="{Binding IsMarketplaceOffline}" />
+                    <StackPanel Grid.Row="1" Spacing="{DynamicResource SkySpaceXs}"
+                                AutomationProperties.LiveSetting="Polite">
+                        <TextBlock Classes="caption"
+                                   TextWrapping="Wrap"
+                                   Text="{i18n:Translate {x:Static i18n:TextKeys.MarketplaceNetworkRequired}}"
+                                   IsVisible="{Binding IsMarketplaceOffline}" />
+                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanFailed}}"
+                                   Classes="caption"
+                                   Foreground="{DynamicResource SkyErrorForeground}"
+                                   TextWrapping="Wrap"
+                                   IsHitTestVisible="False"
+                                   IsVisible="{Binding PluginScanFailed}" />
+                        <TextBlock Text="{Binding MarketplaceStatusMessage}"
+                                   Classes="caption"
+                                   Foreground="{DynamicResource SkyErrorForeground}"
+                                   TextWrapping="Wrap"
+                                   IsVisible="{Binding ShowMarketplaceStatusMessage}" />
+                    </StackPanel>
 
                     <Grid Grid.Row="2" ColumnDefinitions="2*,3*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                         <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1">
@@ -311,13 +324,6 @@
                                                 </DataTemplate>
                                             </ListBox.ItemTemplate>
                                         </ListBox>
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanFailed}}"
-                                                   Classes="caption"
-                                                   Foreground="{DynamicResource SkyErrorForeground}"
-                                                   Padding="{DynamicResource SkyInsetSm}"
-                                                   TextWrapping="Wrap"
-                                                   IsHitTestVisible="False"
-                                                   IsVisible="{Binding PluginScanFailed}" />
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.PluginFilterNoMatches}}"
                                                    Classes="caption"
                                                    Foreground="{DynamicResource ThemeForegroundLowBrush}"
@@ -383,11 +389,6 @@
                                                        TextWrapping="Wrap"
                                                        IsHitTestVisible="False"
                                                        IsVisible="{Binding ShowMarketplacePaneFilterEmptyState}" />
-                                            <TextBlock Text="{Binding MarketplaceStatusMessage}"
-                                                       Classes="caption"
-                                                       Padding="{DynamicResource SkyInsetSm}"
-                                                       TextWrapping="Wrap"
-                                                       IsVisible="{Binding ShowMarketplaceStatusMessage}" />
                                             <TextBlock Text="{Binding QueuedMarketplaceInstallsSummary}"
                                                        Classes="caption"
                                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
@@ -537,9 +538,6 @@
                                                Classes="caption" />
                                     <TextBlock Text="{Binding SelectedInstalledMarketplacePackage.StatusMessage}"
                                                IsVisible="{Binding SelectedInstalledMarketplacePackage.HasStatusMessage, FallbackValue=False}"
-                                               TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding SelectedInstalledMarketplacePackage.ErrorMessage}"
-                                               IsVisible="{Binding SelectedInstalledMarketplacePackage.HasError, FallbackValue=False}"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
                                 <StackPanel Spacing="{DynamicResource SkySpaceXs}"
@@ -731,9 +729,6 @@
                                 <TextBlock Text="{Binding SelectedMarketplacePlugin.StatusMessage}"
                                            TextWrapping="Wrap"
                                            IsVisible="{Binding SelectedMarketplacePlugin.HasResultStatusMessage}" />
-                                <TextBlock Text="{Binding SelectedMarketplacePlugin.ErrorMessage}"
-                                           TextWrapping="Wrap"
-                                           IsVisible="{Binding SelectedMarketplacePlugin.HasError}" />
                                 <actions:SplitActionButton x:Name="MarketplacePluginActionButton"
                                                            HorizontalAlignment="Left"
                                                            PrimaryContent="{Binding SelectedMarketplacePlugin.StatusLabel}"

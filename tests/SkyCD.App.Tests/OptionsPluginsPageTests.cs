@@ -520,6 +520,30 @@ public sealed class OptionsPluginsPageTests
         Assert.False(item.HasError);
     }
 
+    [Fact]
+    public async Task MarketplaceInstall_ReportsPostInstallRefreshFailureAsAListError()
+    {
+        var service = new FakeMarketplaceService
+        {
+            Snapshot = SnapshotAt(Package("acme.one", "1.0.0")),
+            Install = release => Task.FromResult(PluginInstallResult.Success(ActiveState(release.PackageId, "1.0.0")))
+        };
+        using var vm = CreateViewModel(service);
+        vm.ConfirmMarketplaceInstallAsync = _ => Task.FromResult(true);
+        vm.RefreshAfterMarketplaceInstallAsync = _ => Task.FromException(new InvalidOperationException("refresh failed"));
+        var failures = new List<string>();
+        vm.MarketplaceInstallFailed += (_, message) => failures.Add(message);
+        await vm.LoadMarketplaceAsync(forceRefresh: false);
+        var item = Assert.Single(vm.FilteredMarketplacePlugins);
+
+        await vm.RequestMarketplaceInstallCommand.ExecuteAsync(item);
+
+        Assert.True(item.IsInstalled);
+        Assert.True(vm.PluginScanFailed);
+        Assert.Empty(failures);
+        Assert.Single(service.StagedReleases);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -531,6 +555,8 @@ public sealed class OptionsPluginsPageTests
             Install = release => Task.FromResult(FailedInstall(release.PackageId))
         };
         using var vm = CreateViewModel(service);
+        var failures = new List<string>();
+        vm.MarketplaceInstallFailed += (_, message) => failures.Add(message);
         vm.PluginInstallRetryCount = retryCount;
         vm.ConfirmMarketplaceInstallAsync = _ => Task.FromResult(true);
         await vm.LoadMarketplaceAsync(forceRefresh: false);
@@ -539,6 +565,7 @@ public sealed class OptionsPluginsPageTests
         await vm.RequestMarketplaceInstallCommand.ExecuteAsync(item);
 
         Assert.Equal(1 + retryCount, service.StagedReleases.Count);
+        Assert.Equal("download failed", Assert.Single(failures));
         Assert.False(item.IsBusy);
         Assert.True(item.ShowRetryAction);
         Assert.Equal("download failed", item.ErrorMessage);
@@ -546,6 +573,7 @@ public sealed class OptionsPluginsPageTests
         service.Install = release =>
             Task.FromResult(PluginInstallResult.Success(ActiveState(release.PackageId, "1.0.0")));
         await vm.RequestMarketplaceInstallCommand.ExecuteAsync(item);
+        Assert.Single(failures);
         Assert.True(item.IsInstalled);
         Assert.False(item.ShowRetryAction);
     }

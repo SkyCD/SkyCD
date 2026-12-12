@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -95,6 +96,8 @@ public partial class OptionsDialogViewModel
     [ObservableProperty] private string marketplaceFilterText = string.Empty;
 
     [ObservableProperty] private MarketplacePluginItem? selectedMarketplacePlugin;
+
+    public event EventHandler<string>? MarketplaceInstallFailed;
 
     public Func<MarketplacePluginItem, Task<bool>>? ConfirmMarketplaceInstallAsync { get; set; }
     public Func<CancellationToken, Task>? RefreshAfterMarketplaceInstallAsync { get; set; }
@@ -320,7 +323,8 @@ public partial class OptionsDialogViewModel
                     catch (Exception exception) when (exception is not OperationCanceledException ||
                                                       !request.LifetimeToken.IsCancellationRequested)
                     {
-                        PluginFailure.Publish(GetType(), "refresh after install", exception);
+                        Trace.TraceError("Could not refresh installed plug-ins: {0}", exception.GetType().Name);
+                        PluginScanFailed = true;
                     }
                 }
 
@@ -337,7 +341,7 @@ public partial class OptionsDialogViewModel
         }
         catch (Exception exception)
         {
-            PluginFailure.Publish(GetType(), "install", exception);
+            Trace.TraceError("Could not install a Marketplace plug-in: {0}", exception.GetType().Name);
             RequeueOrFinishFailedAttempt(request, null, exception);
         }
     }
@@ -367,7 +371,7 @@ public partial class OptionsDialogViewModel
                 TextKeys.PluginInstallFailedDetail, exception is null ? string.Empty : LocalizationService.Current.DescribeException(exception)));
         }
 
-        request.Completion.TrySetResult();
+        CompleteMarketplaceInstallFailure(request);
     }
 
     private void RequeueMarketplaceInstallRequest(MarketplaceInstallRequest request)
@@ -388,11 +392,22 @@ public partial class OptionsDialogViewModel
         if (request.ConnectionLost.IsCancellationRequested && !request.LifetimeToken.IsCancellationRequested)
         {
             request.Item.ApplyFailure(LocalizationService.Current.Get(TextKeys.MarketplaceNetworkRequired));
+            CompleteMarketplaceInstallFailure(request);
+            return;
         }
-        else
+        request.Item.StatusMessage = string.Empty;
+        request.Item.IsBusy = false;
+        request.Completion.TrySetResult();
+    }
+
+    private void CompleteMarketplaceInstallFailure(MarketplaceInstallRequest request)
+    {
+        if (!request.LifetimeToken.IsCancellationRequested)
         {
-            request.Item.StatusMessage = string.Empty;
-            request.Item.IsBusy = false;
+            var message = request.Item.ErrorMessage;
+            MarketplaceInstallFailed?.Invoke(this, string.IsNullOrWhiteSpace(message)
+                ? LocalizationService.Current.Get(TextKeys.PluginInstallFailed)
+                : message);
         }
 
         request.Completion.TrySetResult();
@@ -467,7 +482,7 @@ public partial class OptionsDialogViewModel
         }
         catch (Exception exception)
         {
-            PluginFailure.Publish(GetType(), "install", exception);
+            Trace.TraceError("Could not fetch the Marketplace catalog: {0}", exception.GetType().Name);
             MarketplaceStatusMessage = LocalizationService.Current.Get(TextKeys.PluginCatalogFailure);
         }
         finally
