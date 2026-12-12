@@ -30,8 +30,9 @@ public sealed class AddToListFolderAccessibilityTests
         {
             Dispatcher.UIThread.RunJobs();
             var name = window.FindControl<TextBox>("MediaNameTextBox")!;
-            var path = window.FindControl<TextBox>("FolderPathTextBox")!;
-            var browse = window.FindControl<Button>("BrowseFolderButton")!;
+            var picker = window.FindControl<FolderPicker>("SourceFolderPicker")!;
+            var path = picker.FindControl<TextBox>("PathEditor")!;
+            var browse = picker.FindControl<Button>("BrowseButton")!;
             Assert.True(name.Focus());
 
             window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
@@ -74,8 +75,9 @@ public sealed class AddToListFolderAccessibilityTests
             Dispatcher.UIThread.RunJobs();
 
             var mediaNameField = Assert.IsType<TextBox>(window.FindControl<TextBox>("MediaNameTextBox"));
-            var folderPathField = Assert.IsType<TextBox>(window.FindControl<TextBox>("FolderPathTextBox"));
-            var browseButton = Assert.IsType<Button>(window.FindControl<Button>("BrowseFolderButton"));
+            var picker = window.FindControl<FolderPicker>("SourceFolderPicker")!;
+            var folderPathField = Assert.IsType<TextBox>(picker.FindControl<TextBox>("PathEditor"));
+            var browseButton = Assert.IsType<Button>(picker.FindControl<Button>("BrowseButton"));
             var mediaNamePeer = ControlAutomationPeer.CreatePeerForElement(mediaNameField);
             var folderPathPeer = ControlAutomationPeer.CreatePeerForElement(folderPathField);
             var browsePeer = ControlAutomationPeer.CreatePeerForElement(browseButton);
@@ -83,12 +85,26 @@ public sealed class AddToListFolderAccessibilityTests
             Assert.Equal(mediaName, mediaNamePeer.GetName());
             Assert.Equal(folderPath, folderPathPeer.GetName());
             Assert.Equal(browseFolder, browsePeer.GetName());
+            Assert.Equal(default, mediaNameField.CornerRadius);
+            Assert.Equal(default, folderPathField.CornerRadius);
 
             Assert.True(folderPathField.Focus());
             window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
 
+            Assert.Same(browseButton, window.FocusManager?.GetFocusedElement());
+            Assert.Null(viewModel.FolderPathValidationMessage);
+            Assert.True(mediaNameField.Focus());
+            Dispatcher.UIThread.RunJobs();
+
             Assert.Equal(folderError, folderPathPeer.GetHelpText());
+            Assert.Equal(folderError, browsePeer.GetHelpText());
+            var field = folderPathField.GetVisualAncestors().OfType<LabeledInput>().Single();
+            var row = Assert.IsType<Grid>(field.Editor);
+            Assert.Contains("invalid", row.Classes);
+            Assert.Same(row, browseButton.GetVisualParent());
+            Assert.Same(row, folderPathField.GetVisualParent());
+            Assert.True(browseButton.Bounds.Left > folderPathField.Bounds.Right);
             var validationPeer = ControlAutomationPeer.CreatePeerForElement(
                 FeedbackFor(folderPathField));
             Assert.Equal(AutomationLiveSetting.Polite, validationPeer.GetLiveSetting());
@@ -96,6 +112,14 @@ public sealed class AddToListFolderAccessibilityTests
             Assert.Equal(AutomationLiveSetting.Polite,
                 ControlAutomationPeer.CreatePeerForElement(FeedbackFor(mediaNameField))
                     .GetLiveSetting());
+
+            Assert.True(folderPathField.Focus());
+            folderPathField.Text = "/test-folder";
+            Assert.True(mediaNameField.Focus());
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("/test-folder", viewModel.SourceValue);
+            Assert.Null(viewModel.FolderPathValidationMessage);
+            Assert.DoesNotContain("invalid", row.Classes);
         }
         finally
         {

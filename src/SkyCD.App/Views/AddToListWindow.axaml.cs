@@ -1,15 +1,13 @@
 using System;
 using System.ComponentModel;
 using System.IO;
-using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Localization;
+using SkyCD.UI.Controls.Inputs;
 
 namespace SkyCD.App.Views;
 
@@ -121,34 +119,21 @@ public partial class AddToListWindow : Window
         }
     }
 
-    private async void OnBrowseFolderClicked(object? sender, RoutedEventArgs e)
+    private void OnSourceFolderSelected(object? sender, IStorageFolder folder)
     {
-        if (DataContext is not AddToListDialogViewModel vm)
+        if (sender is not FolderPicker { FolderPath: { } path } || DataContext is not AddToListDialogViewModel vm)
         {
             return;
         }
 
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        if (string.IsNullOrWhiteSpace(vm.MediaName))
         {
-            Title = LocalizationService.Current.Get(UiKeys.SelectFolder),
-            AllowMultiple = false
-        });
-
-        var localPath = folders.FirstOrDefault()?.TryGetLocalPath();
-        if (!string.IsNullOrWhiteSpace(localPath))
-        {
-            vm.SourceValue = localPath;
-            if (string.IsNullOrWhiteSpace(vm.MediaName))
-            {
-                var trimmed = localPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                var folderName = Path.GetFileName(trimmed);
-                if (string.IsNullOrWhiteSpace(folderName))
-                {
-                    folderName = trimmed;
-                }
-                vm.MediaName = folderName;
-            }
+            var trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var folderName = Path.GetFileName(trimmed);
+            vm.MediaName = string.IsNullOrWhiteSpace(folderName) ? trimmed : folderName;
         }
+
+        vm.ValidateField(AddToListDialogViewModel.ValidationTarget.FolderPath);
     }
 
     private void OnCancelClicked(object? sender, RoutedEventArgs e)
@@ -156,23 +141,12 @@ public partial class AddToListWindow : Window
         Close(false);
     }
 
-    private async void OnBrowseCaptureDestinationClicked(object? sender, RoutedEventArgs e)
+    private void OnCaptureFolderSelected(object? sender, IStorageFolder folder)
     {
-        if (DataContext is not AddToListDialogViewModel vm)
+        if (sender is FolderPicker { FolderPath: { } path } && DataContext is AddToListDialogViewModel vm)
         {
-            return;
-        }
-
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = LocalizationService.Current.Get(UiKeys.CaptureDestination),
-            AllowMultiple = false
-        });
-
-        var folder = folders.FirstOrDefault();
-        if (folder is not null && folder.TryGetLocalPath() is { } localPath && !string.IsNullOrWhiteSpace(localPath))
-        {
-            vm.SelectCaptureDestination(localPath, folder.Name);
+            vm.SelectCaptureDestination(path, folder.Name);
+            vm.ValidateField(AddToListDialogViewModel.ValidationTarget.CaptureDestination);
         }
     }
 }
