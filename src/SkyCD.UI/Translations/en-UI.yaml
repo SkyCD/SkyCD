@@ -329,7 +329,7 @@ window:
     clear_log: "Clear"
     copy_log: "Copy"
     physical_location: "Physical location (optional)"
-    physical_location_hint: "Where this media is stored. '(Unassigned)' leaves it unassigned; you can set it later under Manage locations."
+    physical_location_hint: "Where this media is stored. The location is saved when you add the entry. Choose ‘(Unassigned)’ to leave it unset."
     open_result: "Open"
     tags: "Tags"
     manage_tags: "Manage tags..."
