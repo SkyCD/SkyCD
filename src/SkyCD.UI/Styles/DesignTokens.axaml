@@ -58,9 +58,9 @@
     <Thickness x:Key="SkyInputPadding">8,4</Thickness>
     <!-- The Lucide search glyph every search field draws (issue #1184). -->
     <x:Double x:Key="SkySearchIconSize">14</x:Double>
-    <!-- Search fields use the medium spacing step for both the horizontal inset and the icon gap. -->
-    <Thickness x:Key="SkySearchInputPadding">12,4</Thickness>
-    <Thickness x:Key="SkySearchIconMargin">0,0,12,0</Thickness>
+    <!-- Search fields use the same inset on every edge and match it in the gap after the icon. -->
+    <Thickness x:Key="SkySearchInputPadding">6</Thickness>
+    <Thickness x:Key="SkySearchIconMargin">0,0,6,0</Thickness>
 
     <!--
         The inset vocabulary (issue #999). Margin and Padding take one of these keys, or a plain 0

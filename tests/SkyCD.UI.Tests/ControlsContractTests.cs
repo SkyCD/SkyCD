@@ -845,9 +845,9 @@ public class ControlsContractTests
             Assert.True(textLeft - iconRight >= gap, $"text starts {textLeft - iconRight}px after the glyph");
             Assert.True(placeholderLeft - iconRightInEmpty >= gap, $"placeholder starts {placeholderLeft - iconRightInEmpty}px after the glyph");
 
-            // The icon shares the plain input inset, so both fields measure the same height.
+            // Search fields have two extra units of padding above and below the text.
             var plain = window.GetVisualDescendants().OfType<TextBox>().Single(box => box is not SearchTextBox);
-            Assert.Equal(plain.Bounds.Height, first.Bounds.Height, 0.5);
+            Assert.Equal(plain.Bounds.Height + 4, first.Bounds.Height, 0.5);
 
             Assert.Equal("query", first.Text);
             Assert.Equal("Search", first.PlaceholderText);

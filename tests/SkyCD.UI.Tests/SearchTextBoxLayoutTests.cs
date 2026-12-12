@@ -38,8 +38,8 @@ public sealed class SearchTextBoxLayoutTests
             var iconOrigin = icon.TranslatePoint(default, search)!.Value;
             var textOrigin = placeholder.TranslatePoint(default, search)!.Value;
 
-            Assert.Equal(search.BorderThickness.Left + 12, iconOrigin.X);
-            Assert.Equal(12, textOrigin.X - (iconOrigin.X + icon.Bounds.Width));
+            Assert.Equal(search.BorderThickness.Left + 6, iconOrigin.X);
+            Assert.Equal(6, textOrigin.X - (iconOrigin.X + icon.Bounds.Width));
             var iconCenter = iconOrigin.Y + icon.Bounds.Height / 2;
             var textCenter = textOrigin.Y + placeholder.Bounds.Height / 2;
             Assert.InRange(iconCenter - textCenter, -1, 1);

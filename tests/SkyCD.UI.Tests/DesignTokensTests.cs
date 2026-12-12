@@ -77,11 +77,11 @@ public sealed class DesignTokensTests
     {
         Assert.Equal(Token("SkyComboBoxContentPadding"), Token("SkyInputPadding"));
         Assert.Equal(new Thickness(8, 4), Token("SkyInputPadding"));
-        Assert.Equal(new Thickness(12, 4), Token("SkySearchInputPadding"));
+        Assert.Equal(new Thickness(6), Token("SkySearchInputPadding"));
         Assert.Equal(14, Size("SkySearchIconSize"));
 
         // The text box applies the input inset; the glyph margin adds only the gap before the query.
-        Assert.Equal(new Thickness(0, 0, 12, 0), Token("SkySearchIconMargin"));
+        Assert.Equal(new Thickness(0, 0, 6, 0), Token("SkySearchIconMargin"));
     }
 
     [AvaloniaFact]
