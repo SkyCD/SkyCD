@@ -45,7 +45,7 @@ public partial class AddToListDialogViewModel
         PluginConfigurationPage? page = null;
         try
         {
-            var parentId = IsTargetSelectedFolder && TargetParentId != DropDestination.LibraryRootId
+            var parentId = IsTargetSelectedFolder
                 ? TargetParentId : null;
             page = await CatalogPropertyProtection.RunForPluginPropertiesAsync(
                 selection.LiveSource as IHasSecretProperties,

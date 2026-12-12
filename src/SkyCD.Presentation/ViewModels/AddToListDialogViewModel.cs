@@ -202,7 +202,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         PluginConfigurationPage? created = null;
         try
         {
-            var parentId = CanTargetSelectedFolder && TargetParentId != DropDestination.LibraryRootId
+            var parentId = CanTargetSelectedFolder
                 ? TargetParentId
                 : null;
             created = await source.GetFormFieldsForCreateAsync(folderType, CatalogPath, parentId, token);
@@ -352,7 +352,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public void SetTargetParent(string? parentId, string? displayName, bool canAdd = true)
     {
-        TargetParentId = string.IsNullOrWhiteSpace(parentId) ? DropDestination.LibraryRootId : parentId;
+        TargetParentId = string.IsNullOrWhiteSpace(parentId) ? null : parentId;
         TargetParentName = displayName;
         CanTargetSelectedFolder = canAdd;
         OnPropertyChanged(nameof(CanTargetSelectedFolder));

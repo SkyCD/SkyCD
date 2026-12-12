@@ -1915,13 +1915,23 @@ public class MainWindowViewModelTests
     [InlineData("empty.scd")]
     public void FileMenu_SplitIsDisabledForAnEmptyCatalog(string? path)
     {
-        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
-            [new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder }]);
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog([]);
         vm.CurrentCatalogPath = path;
         var contribution = new MenuContribution("skycd.split", "Split", "File", 140, RequiresWritableFormat: true);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
         Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+    }
+
+    [Fact]
+    public void FileMenu_SplitIsEnabledForARealLibraryFolder()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+            [new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder }]);
+        var contribution = new MenuContribution("skycd.split", "Split", "File", 140, RequiresWritableFormat: true);
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
+
+        Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
     }
 
     [Fact]

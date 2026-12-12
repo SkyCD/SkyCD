@@ -5,7 +5,7 @@ namespace SkyCD.Presentation.Scanning;
 public sealed record FolderScanOptions(
     string FolderPath,
     string? MediaName = null,
-    string? TargetParentId = "library",
+    string? TargetParentId = null,
     CatalogDocumentType RootType = CatalogDocumentType.Folder,
     bool IncludeSubfolders = true,
     bool IncludeFiles = true,
