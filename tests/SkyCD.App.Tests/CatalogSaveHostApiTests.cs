@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
+using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -26,6 +27,41 @@ namespace SkyCD.App.Tests;
 
 public sealed class CatalogSaveHostApiTests
 {
+    [Fact]
+    public async Task LegacyPartExportPreservesRealLibraryRootAndChildren()
+    {
+        using var workspace = new TestWorkspace();
+        using var databaseManager = new DatabaseManager();
+        using var database = databaseManager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(databaseManager);
+        var repository = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        repository.Save("library", new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder });
+        repository.Save("file", new CatalogDocument { Id = "file", Name = "note.txt", ParentId = "library", Size = 24 });
+        var state = new OpenCatalogState();
+        state.Attach(repository);
+        var catalog = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("export-test");
+        var records = await catalog.ReadDocumentsAsync().ToArrayAsync();
+        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
+        var formats = new FileFormatManager([new LegacyScdPlugin()]);
+        var writer = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats)
+            .FileFormats.GetWriter("legacy-scd");
+        var output = workspace.GetPath("part.scd");
+
+        await writer.WriteAsync(output, records.ToAsyncEnumerable());
+
+        var parsed = await new LegacyScdPlugin().ReadAsync(output).Records.ToArrayAsync();
+        Assert.Contains(parsed, entry => entry.Path == @"Library\");
+        Assert.Contains(parsed, entry => entry.Path == @"Library\note.txt");
+
+        var rootOnly = workspace.GetPath("root-only.scd");
+        await writer.WriteAsync(rootOnly, records.Where(record => record.Id == "library").ToAsyncEnumerable());
+        var rootRecord = Assert.Single(await new LegacyScdPlugin().ReadAsync(rootOnly).Records.ToArrayAsync());
+        Assert.Equal(@"Library\", rootRecord.Path);
+    }
+
     [Fact]
     public void FormatsAreAvailableWithoutAnOpenCatalog()
     {
