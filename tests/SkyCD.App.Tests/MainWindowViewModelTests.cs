@@ -54,7 +54,8 @@ public class MainWindowViewModelTests
             new CatalogDocument { Id = "root-file", Name = "top.txt", Type = CatalogDocumentType.File }
         ]);
 
-        vm.SelectedTreeNode = vm.TreeNodes.Single().Children.Single(node => node.Key == "library");
+        vm.SelectedTreeNode = vm.TreeNodes.SelectMany(node => node.Key.Length == 0 ? node.Children : [node])
+            .Single(node => node.Key == "library");
         Assert.Equal("child", Assert.Single(vm.BrowserItems).Id);
 
         vm.SelectedTreeNode = null;
