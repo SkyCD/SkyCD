@@ -229,6 +229,30 @@ public sealed class CatalogImportTests
         Assert.Equal(library.Id, Assert.Single(documents, entry => entry.Name == "Readme.txt").ParentId);
     }
 
+    [Theory]
+    [InlineData("legacy-scd")]
+    [InlineData("legacy-cscd")]
+    [InlineData("legacy-scd-binary")]
+    public void StructuredLegacyRecordsKeepTheirOwnRootsAndParents(string formatId)
+    {
+        CatalogRecord[] records =
+        [
+            new("library", "Library", CatalogRecordKind.Folder) { Path = @"Library\" },
+            new("child", "x.txt", CatalogRecordKind.File) { ParentId = "library", Path = @"Library\x.txt", Size = 12 },
+            new("other", "Other", CatalogRecordKind.Folder) { Path = @"Other\" }
+        ];
+        var payload = new CatalogFileImport(records, new Dictionary<string, JsonElement>());
+
+        var documents = CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId, () => { });
+
+        Assert.Equal(3, documents.Count);
+        Assert.Null(Assert.Single(documents, entry => entry.Id == "library").ParentId);
+        Assert.Null(Assert.Single(documents, entry => entry.Id == "other").ParentId);
+        var child = Assert.Single(documents, entry => entry.Id == "child");
+        Assert.Equal("library", child.ParentId);
+        Assert.Equal(12, child.Size);
+    }
+
     [Fact]
     public async Task LegacyImportPreservesCaseSensitiveHttpsPathsUnderOneHost()
     {
