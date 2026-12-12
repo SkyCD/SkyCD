@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -27,6 +28,7 @@ public partial class OptionsWindow : Window
     private const double TargetWidth = 1024;
     private const double TargetHeight = 768;
     private const double ScreenUsageFactor = 0.9;
+    private readonly SemaphoreSlim marketplaceInstallErrorGate = new(1, 1);
     private bool hasOpened;
     private OptionsDialogViewModel? observedViewModel;
     private readonly Dictionary<string, Control> settingPages = new(StringComparer.Ordinal);
@@ -138,6 +140,7 @@ public partial class OptionsWindow : Window
             observedViewModel = vm;
             vm.PropertyChanged += OnViewModelPropertyChanged;
             vm.PluginEnableRejected += OnPluginEnableRejected;
+            vm.MarketplaceInstallFailed += OnMarketplaceInstallFailed;
             vm.ConfirmMarketplaceInstallAsync = ConfirmMarketplaceInstallAsync;
             vm.CollectionsPage?.WatchCatalogChanges(action => Dispatcher.UIThread.Post(action));
             vm.SetSettingLabelSearch(MatchesSettingLabel);
@@ -150,6 +153,7 @@ public partial class OptionsWindow : Window
         {
             vm.PropertyChanged -= OnViewModelPropertyChanged;
             vm.PluginEnableRejected -= OnPluginEnableRejected;
+            vm.MarketplaceInstallFailed -= OnMarketplaceInstallFailed;
             observedViewModel = null;
         }
     }
@@ -163,6 +167,26 @@ public partial class OptionsWindow : Window
             {
                 var title = LocalizationService.Current.Get(UiKeys.Plugins);
                 await QuestionDialog.AskAsync(this, new QuestionRequest(title, message, QuestionButtons.Ok));
+            }
+        }, DispatcherPriority.Background);
+    }
+
+    private void OnMarketplaceInstallFailed(object? sender, string message)
+    {
+        Dispatcher.UIThread.Post(async () =>
+        {
+            await marketplaceInstallErrorGate.WaitAsync();
+            try
+            {
+                if (IsVisible && ReferenceEquals(sender, observedViewModel))
+                {
+                    var title = LocalizationService.Current.Get(UiKeys.Failed);
+                    await QuestionDialog.AskAsync(this, new QuestionRequest(title, message, QuestionButtons.Ok));
+                }
+            }
+            finally
+            {
+                marketplaceInstallErrorGate.Release();
             }
         }, DispatcherPriority.Background);
     }

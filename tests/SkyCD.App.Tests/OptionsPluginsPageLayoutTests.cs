@@ -112,6 +112,10 @@ public sealed class OptionsPluginsPageLayoutTests
         var failure = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("Text") == "{i18n:Translate {x:Static i18n:UiKeys.PluginScanFailed}}");
 
+        var status = Assert.Single(page.Elements(), element => (string?)element.Attribute("Grid.Row") == "1");
+        Assert.Same(status, failure.Parent);
+        Assert.Contains(status.Elements(), element =>
+            (string?)element.Attribute("Text") == "{Binding MarketplaceStatusMessage}");
         Assert.Equal("{Binding PluginScanFailed}", (string?)failure.Attribute("IsVisible"));
         Assert.Equal("{DynamicResource SkyErrorForeground}", (string?)failure.Attribute("Foreground"));
         Assert.Equal("False", (string?)failure.Attribute("IsHitTestVisible"));
