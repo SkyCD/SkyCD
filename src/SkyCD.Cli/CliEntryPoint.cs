@@ -28,6 +28,11 @@ public static class CliEntryPoint
         System.Console.CancelKeyPress += handler;
         try
         {
+            if (args.Length > 0)
+            {
+                CliHost.LoadProfileLanguage(stderr ?? System.Console.Error);
+            }
+
             var host = new CliHost(
                 stdout ?? System.Console.Out,
                 stderr ?? System.Console.Error,

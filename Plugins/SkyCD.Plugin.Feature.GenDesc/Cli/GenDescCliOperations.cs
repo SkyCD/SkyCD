@@ -57,7 +57,7 @@ internal sealed class GenDescCliOperations
         if (string.IsNullOrWhiteSpace(output) &&
             string.Equals(Path.GetExtension(attempt.SourcePath), ".nfo", StringComparison.OrdinalIgnoreCase))
         {
-            await stderr.WriteLineAsync("The default output would overwrite the source NFO. Specify a different output path.");
+            await stderr.WriteLineAsync(GenDescKeys.Text.Get("message.cli.would_overwrite_source"));
             return GenDescCliExitCodes.CommandFailed;
         }
 
@@ -76,7 +76,7 @@ internal sealed class GenDescCliOperations
 
         if (!force && File.Exists(target))
         {
-            await stderr.WriteLineAsync($"Output '{target}' already exists. Pass --force to overwrite it.");
+            await stderr.WriteLineAsync(GenDescKeys.Text.Format("message.cli.output_exists", target));
             return GenDescCliExitCodes.CommandFailed;
         }
 
@@ -93,7 +93,7 @@ internal sealed class GenDescCliOperations
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or ArgumentException)
         {
-            await stderr.WriteLineAsync($"Cannot write '{target}': {GenDescKeys.DescribeException(exception)}");
+            await stderr.WriteLineAsync(GenDescKeys.Text.Format("message.cli.cannot_write", target, GenDescKeys.DescribeException(exception)));
             return GenDescCliExitCodes.CommandFailed;
         }
 
@@ -152,7 +152,7 @@ internal sealed class GenDescCliOperations
     {
         if (string.IsNullOrWhiteSpace(file))
         {
-            await stderr.WriteLineAsync("A file path is required.");
+            await stderr.WriteLineAsync(GenDescKeys.Text.Get("message.cli.missing_file"));
             return RenderAttempt.Failed(GenDescCliExitCodes.InvalidArguments);
         }
 
@@ -195,14 +195,14 @@ internal sealed class GenDescCliOperations
                 var pinned = store.Find(templateId);
                 if (pinned is null)
                 {
-                    await stderr.WriteLineAsync($"Template '{templateId}' was not found.");
+                    await stderr.WriteLineAsync(GenDescKeys.Text.Format("message.cli.template_missing", templateId));
                     return RenderAttempt.Failed(GenDescCliExitCodes.InvalidArguments);
                 }
 
                 if (!string.Equals(pinned.Kind, kind, StringComparison.OrdinalIgnoreCase))
                 {
                     await stderr.WriteLineAsync(
-                        $"Template '{templateId}' has kind '{pinned.Kind}', but this command requires '{kind}'.");
+                        GenDescKeys.Text.Format("message.cli.wrong_template_kind", templateId, pinned.Kind, kind));
                     return RenderAttempt.Failed(GenDescCliExitCodes.InvalidArguments);
                 }
             }
@@ -260,7 +260,7 @@ internal sealed class GenDescCliOperations
             var separator = fact.IndexOf('=', StringComparison.Ordinal);
             if (separator <= 0 || separator == fact.Length - 1)
             {
-                error = $"Each --fact must be key=value, but got '{fact}'.";
+                error = GenDescKeys.Text.Format("message.cli.invalid_fact", fact);
                 return false;
             }
 

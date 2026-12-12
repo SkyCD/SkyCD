@@ -13,7 +13,7 @@ using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Cli.Console;
 
-[Command("open", Description = "Read a catalog file using its detected format or a format you specify.",
+[Command("open", Description = "core.message.cli_help.open.description",
     Usage = "%AppName% %CmdPath% <file> [--format <id>] [--json]")]
 internal sealed class OpenCommand : ICliPluginCapability
 {
@@ -47,14 +47,14 @@ internal sealed class OpenCommand : ICliPluginCapability
     {
         if (string.IsNullOrWhiteSpace(file))
         {
-            await stderr.WriteLineAsync("Missing required argument: <file>");
+            await stderr.WriteLineAsync(CliText.Get("message.cli_open.missing_file"));
             return CliExitCodes.InvalidArguments;
         }
 
         var fullPath = Path.GetFullPath(file);
         if (!File.Exists(fullPath))
         {
-            await stderr.WriteLineAsync($"File not found: {fullPath}");
+            await stderr.WriteLineAsync(CliText.Format("message.cli_open.file_missing", fullPath));
             return CliExitCodes.InvalidArguments;
         }
 
@@ -76,7 +76,7 @@ internal sealed class OpenCommand : ICliPluginCapability
         }
         else
         {
-            await stdout.WriteLineAsync($"Opened '{fullPath}' as {resolvedFormat}.");
+            await stdout.WriteLineAsync(CliText.Format("message.cli_open.opened", fullPath, resolvedFormat));
         }
 
         return CliExitCodes.Success;

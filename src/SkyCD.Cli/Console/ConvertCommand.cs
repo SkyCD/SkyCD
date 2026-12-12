@@ -16,7 +16,7 @@ using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Cli.Console;
 
-[Command("convert", Description = "Read a catalog file and write a copy in another supported format.",
+[Command("convert", Description = "core.message.cli_help.convert.description",
     Usage = "%AppName% %CmdPath% --in <file> --out <file> [--in-format <id>] [--format <id>] [--json]")]
 internal sealed class ConvertCommand : ICliPluginCapability
 {
@@ -26,7 +26,7 @@ internal sealed class ConvertCommand : ICliPluginCapability
         [Option("out")] string? outputPath = null,
         [Option("in-format")] string? inputFormat = null,
         [Option("format")] string? outputFormat = null,
-        [Option("overwrite", Description = "Allow replacing an existing output file.")] bool overwrite = false)
+        [Option("overwrite", Description = "core.message.cli_help.convert.overwrite")] bool overwrite = false)
     {
         var context = CliCommandExecutionContextScope.Current
                       ?? throw new CliCommandContextMissingException();
@@ -59,7 +59,7 @@ internal sealed class ConvertCommand : ICliPluginCapability
     {
         if (string.IsNullOrWhiteSpace(inputPath) || string.IsNullOrWhiteSpace(outputPath))
         {
-            await stderr.WriteLineAsync("Missing required options: --in <file> --out <file>");
+            await stderr.WriteLineAsync(CliText.Get("message.cli_convert.missing_options"));
             return CliExitCodes.InvalidArguments;
         }
 
@@ -68,13 +68,13 @@ internal sealed class ConvertCommand : ICliPluginCapability
 
         if (!File.Exists(fullInputPath) && !Directory.Exists(fullInputPath))
         {
-            await stderr.WriteLineAsync($"Input file not found: {fullInputPath}");
+            await stderr.WriteLineAsync(CliText.Format("message.cli_convert.input_missing", fullInputPath));
             return CliExitCodes.InvalidArguments;
         }
 
         if (!overwrite && File.Exists(fullOutputPath))
         {
-            await stderr.WriteLineAsync($"Output file already exists: {fullOutputPath}. Use --overwrite to replace it.");
+            await stderr.WriteLineAsync(CliText.Format("message.cli_convert.output_exists", fullOutputPath));
             return CliExitCodes.InvalidArguments;
         }
 
@@ -84,9 +84,9 @@ internal sealed class ConvertCommand : ICliPluginCapability
         foreach (var item in dataLoss.DistinctBy(item => (item.Category, item.Name, item.AffectedCount)))
         {
             var detail = item.Category == FileFormatDataLossCategories.Entries
-                ? $"'{item.Name}' ({item.AffectedCount} affected)"
-                : $"catalog scope '{item.Name}' ({item.AffectedCount})";
-            await stderr.WriteLineAsync($"Warning: '{resolvedOutputFormat}' cannot preserve {detail}.");
+                ? CliText.Format("message.cli_convert.entries_lost", item.Name, item.AffectedCount)
+                : CliText.Format("message.cli_convert.scope_lost", item.Name, item.AffectedCount);
+            await stderr.WriteLineAsync(CliText.Format("message.cli_convert.loss_warning", resolvedOutputFormat, detail));
         }
 
         if (jsonOutput)
@@ -110,7 +110,7 @@ internal sealed class ConvertCommand : ICliPluginCapability
         else
         {
             await stdout.WriteLineAsync(
-                $"Converted '{fullInputPath}' ({resolvedInputFormat}) -> '{fullOutputPath}' ({resolvedOutputFormat}).");
+                CliText.Format("message.cli_convert.converted", fullInputPath, resolvedInputFormat, fullOutputPath, resolvedOutputFormat));
         }
 
         return CliExitCodes.Success;

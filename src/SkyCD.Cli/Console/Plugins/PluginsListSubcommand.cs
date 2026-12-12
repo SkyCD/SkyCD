@@ -15,7 +15,7 @@ using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Cli.Console.Plugins;
 
-[Command("list", Description = "List installed plugins, their capabilities, supported formats, and available CLI commands.",
+[Command("list", Description = "core.message.cli_help.plugins_list.description",
     Usage = "%AppName% %CmdPath% [--json]")]
 internal sealed class PluginsListSubcommand : ICliPluginCapability
 {
@@ -88,16 +88,16 @@ internal sealed class PluginsListSubcommand : ICliPluginCapability
 
         if (pluginInfo.Count == 0)
         {
-            await stdout.WriteLineAsync("No installed plugins found.");
+            await stdout.WriteLineAsync(CliText.Get("message.cli_plugins.empty"));
         }
         else
         {
             foreach (var plugin in pluginInfo)
             {
                 var formats = plugin.Formats.Length == 0 ? "-" : string.Join(", ", plugin.Formats);
-                await stdout.WriteLineAsync($"{plugin.PluginId} ({plugin.DisplayName}) [{plugin.Status}]");
-                await stdout.WriteLineAsync($"  capabilities: {string.Join(", ", plugin.Capabilities)}");
-                await stdout.WriteLineAsync($"  formats: {formats}");
+                await stdout.WriteLineAsync($"{plugin.PluginId} ({plugin.DisplayName}) [{CliText.Get("message.cli_plugins.status." + plugin.Status)}]");
+                await stdout.WriteLineAsync(CliText.Format("message.cli_plugins.capabilities", string.Join(", ", plugin.Capabilities)));
+                await stdout.WriteLineAsync(CliText.Format("message.cli_plugins.formats", formats));
             }
         }
 
@@ -105,14 +105,14 @@ internal sealed class PluginsListSubcommand : ICliPluginCapability
             .ToArray();
         if (pluginCommands.Length > 0)
         {
-            await stdout.WriteLineAsync("Plugin CLI commands:");
+            await stdout.WriteLineAsync(CliText.Get("message.cli_plugins.commands"));
             foreach (var path in pluginCommands)
             {
                 await stdout.WriteLineAsync($"  {path}");
             }
         }
 
-        await stdout.WriteLineAsync($"Plugin directories checked: {pluginDirectory ?? "(not configured)"}");
+        await stdout.WriteLineAsync(CliText.Format("message.cli_plugins.directories", pluginDirectory ?? CliText.Get("message.cli.directory_not_configured")));
 
         return CliExitCodes.Success;
     }

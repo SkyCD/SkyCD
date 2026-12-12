@@ -58,6 +58,31 @@ window:
     list: "Šablonai"
     actions: "Šablono veiksmai"
 message:
+  cli:
+    would_overwrite_source: "Numatytoji išvestis perrašytų pradinį NFO failą. Nurodykite kitą išvesties kelią."
+    output_exists: "Išvesties failas „{0}“ jau yra. Norėdami jį perrašyti, naudokite --force."
+    cannot_write: "Nepavyko įrašyti „{0}“: {1}"
+    missing_file: "Būtina nurodyti failo kelią."
+    template_missing: "Šablonas „{0}“ nerastas."
+    wrong_template_kind: "Šablono „{0}“ tipas yra „{1}“, o šiai komandai reikia „{2}“."
+    invalid_fact: "Kiekvieno --fact reikšmė turi būti rakto ir reikšmės pora (key=value). Gauta „{0}“."
+  cli_help:
+    gen_desc_cli:
+      description: "Kurti .nfo failus ir svetainių aprašymus pagal „GenDesc“ šablonus."
+    gen_desc_nfo:
+      description: "Įrašyti .nfo failą pagal vietinio failo duomenis."
+      output: "Įrašyti .nfo nurodytu keliu; standartinei išvesčiai naudokite -."
+      template: "Pasirinkti šabloną pagal ID."
+      language: "Šablono kalbos kodas; numatytoji reikšmė yra sąsajos kalba."
+      mime: "Nepaisyti MIME tipo, naudojamo šablonui parinkti."
+      fact: "Pridėti arba pakeisti duomenį formatu key=value. Galima kartoti."
+      force: "Perrašyti esamą išvesties failą."
+    gen_desc_description:
+      description: "Išvesti svetainės aprašymą pagal vietinio failo duomenis."
+      template: "Pasirinkti šabloną pagal ID."
+      language: "Šablono kalbos kodas; numatytoji reikšmė yra sąsajos kalba."
+      mime: "Nepaisyti MIME tipo, naudojamo šablonui parinkti."
+      fact: "Pridėti arba pakeisti duomenį formatu key=value. Galima kartoti."
   template_editor:
     exception_details:
       directory_not_configured: "nenustatytas šablonų katalogas"

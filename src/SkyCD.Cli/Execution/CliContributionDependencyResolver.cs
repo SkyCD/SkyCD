@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
+using CommandDotNet;
 using CommandDotNet.Builders;
 using SkyCD.SDK.Capabilities.Cli;
 
@@ -8,30 +11,60 @@ internal sealed class CliContributionDependencyResolver(object commandInstance) 
 {
     public object Resolve(Type type)
     {
-        if (type.IsInstanceOfType(commandInstance))
+        if (TryResolve(type, out var existing))
         {
-            return commandInstance;
+            return existing;
         }
 
-        var instance = Activator.CreateInstance(type)!;
-        if (commandInstance is ISupportsJsonOutput { JsonOutput: true } &&
-            instance is ISupportsJsonOutput jsonCapable)
-        {
-            jsonCapable.JsonOutput = true;
-        }
-
-        return instance;
+        return ApplyJsonOutput(Activator.CreateInstance(type)!);
     }
 
     public bool TryResolve(Type type, out object instance)
     {
-        if (type.IsInstanceOfType(commandInstance))
+        var existing = FindCommand(type, commandInstance, new HashSet<object>(ReferenceEqualityComparer.Instance));
+        if (existing is not null)
         {
-            instance = commandInstance;
+            instance = ApplyJsonOutput(existing);
             return true;
         }
 
         instance = null!;
         return false;
+    }
+
+    private object ApplyJsonOutput(object instance)
+    {
+        if (commandInstance is ISupportsJsonOutput root && instance is ISupportsJsonOutput command)
+        {
+            command.JsonOutput = root.JsonOutput;
+        }
+
+        return instance;
+    }
+
+    private static object? FindCommand(Type type, object command, HashSet<object> visited)
+    {
+        if (!visited.Add(command))
+        {
+            return null;
+        }
+
+        if (type.IsInstanceOfType(command))
+        {
+            return command;
+        }
+
+        foreach (var property in command.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public |
+                                                                 BindingFlags.NonPublic))
+        {
+            if (property.GetCustomAttribute<SubcommandAttribute>() is not null &&
+                property.GetValue(command) is { } child &&
+                FindCommand(type, child, visited) is { } match)
+            {
+                return match;
+            }
+        }
+
+        return null;
     }
 }

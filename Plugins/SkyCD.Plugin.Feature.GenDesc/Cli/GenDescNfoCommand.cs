@@ -1,13 +1,14 @@
 using System;
 using System.Threading.Tasks;
 using CommandDotNet;
+using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 
 /// <summary>Generates an .nfo file for a local file using the matching template.</summary>
-[Command("nfo", Description = "Write an .nfo file generated from a local file's facts.")]
+[Command("nfo", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_nfo.description")]
 public sealed class GenDescNfoCommand : ICliPluginCapability, ISupportsJsonOutput
 {
     private ITranslator? translator;
@@ -17,17 +18,17 @@ public sealed class GenDescNfoCommand : ICliPluginCapability, ISupportsJsonOutpu
     [DefaultCommand]
     public Task<int> Execute(
         string file,
-        [Option("output", Description = "Write the .nfo to this path instead of next to the file; use - for stdout.")]
+        [Option("output", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_nfo.output")]
         string? output = null,
-        [Option("template", Description = "Pin a template by its id.")]
+        [Option("template", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_nfo.template")]
         string? template = null,
-        [Option("language", Description = "Template language code; defaults to the current UI language.")]
+        [Option("language", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_nfo.language")]
         string? language = null,
-        [Option("mime", Description = "Override the MIME type used for template matching.")]
+        [Option("mime", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_nfo.mime")]
         string? mime = null,
-        [Option("fact", Description = "Add or override a fact as key=value; repeatable.")]
+        [Option("fact", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_nfo.fact")]
         string[]? facts = null,
-        [Option("force", Description = "Overwrite an existing output file.")]
+        [Option("force", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_nfo.force")]
         bool force = false) =>
         new GenDescCliOperations(translator).GenerateNfoAsync(file, output, template, language, mime, facts, force,
             JsonOutput, Console.Out, Console.Error);

@@ -10,6 +10,7 @@ using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.UI.Localization;
 
 namespace SkyCD.App;
 
@@ -29,7 +30,7 @@ sealed class Program
         if (!TryParseLogLevel(args, out args, out var minimumLogLevel))
         {
             CliStdIo.CreateErrorWriter().WriteLine(
-                "Specify --log-level once with 0–6 (None, Critical, Error, Warning, Information, Debug, Trace).");
+                LocalizationService.Current.Get("core.message.cli.invalid_log_level"));
             Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
             return;
         }
@@ -60,7 +61,7 @@ sealed class Program
 
             if (windowsConsoleAvailable)
             {
-                stderr.WriteLine($"Unknown command '{args[0]}'. Run skycd --help for available commands.");
+                stderr.WriteLine(LocalizationService.Current.Format("core.message.cli.unknown_command", args[0]));
                 Environment.ExitCode = (int)CliExitCodes.InvalidArguments;
                 return;
             }

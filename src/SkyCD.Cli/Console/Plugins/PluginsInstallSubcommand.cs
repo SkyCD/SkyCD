@@ -3,7 +3,7 @@ using CommandDotNet;
 
 namespace SkyCD.Cli.Console.Plugins;
 
-[Command("install", Description = "Install a compatible Marketplace package by package ID.")]
+[Command("install", Description = "core.message.cli_help.plugins_install.description")]
 internal sealed class PluginsInstallSubcommand
 {
     [DefaultCommand]

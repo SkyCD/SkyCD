@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -402,7 +403,8 @@ public sealed class CliMcpBridge
     {
         var commands = BuiltInCommandTypeMap.ToDictionary(
             static command => command.Key,
-            static command => command.Value.GetCustomAttribute<CommandAttribute>()?.Description,
+            static command => CliText.ResolveHelp(command.Value.GetCustomAttribute<CommandAttribute>()?.Description,
+                CultureInfo.GetCultureInfo("en")),
             StringComparer.OrdinalIgnoreCase);
 
         var stdout = new StringWriter();

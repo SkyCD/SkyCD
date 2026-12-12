@@ -1,6 +1,5 @@
 using System;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
-using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Localization;
@@ -9,14 +8,12 @@ namespace SkyCD.Plugin.Feature.GenDesc.Localization;
 public static class GenDescKeys
 {
     /// <summary>Translation namespace for this plugin, derived like the host registry derives it.</summary>
-    public static readonly string Namespace = TranslationNamespace.FromAssemblyName(
-        typeof(GenDescKeys).Assembly.GetName().Name, PluginId);
+    public static readonly string Namespace = CatalogNamespace;
+
+    internal const string CatalogNamespace = "plugins.feature.gendesc";
 
     /// <summary>Short-key lookups in <see cref="Namespace"/>.</summary>
     public static readonly ILocalizationScope Text = LocalizationService.Current.ForNamespace(Namespace);
-
-    // Plugin id from AssemblyInfo.cs; used only when the assembly falls outside the SkyCD.Plugin.* convention.
-    private const string PluginId = "skycd.ai-gendesc";
 
     internal static string DescribeException(Exception exception, ILocalizationService? localizer = null)
     {

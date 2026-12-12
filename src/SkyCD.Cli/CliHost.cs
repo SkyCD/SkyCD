@@ -96,7 +96,7 @@ public sealed class CliHost(
 
         if (cancellationToken.IsCancellationRequested)
         {
-            await stderr.WriteLineAsync("Operation cancelled.");
+            await stderr.WriteLineAsync(CliText.Get("message.cli.cancelled"));
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.Cancelled };
         }
 
@@ -114,7 +114,7 @@ public sealed class CliHost(
             TryGetConcatenatedSubcommandHint(routedTokens, out var invalidCommandEarly, out var suggestedCommandEarly))
         {
             await stderr.WriteLineAsync(
-                $"Unknown command '{invalidCommandEarly}'. Did you mean '{suggestedCommandEarly}'?");
+                CliText.Format("message.cli.command_hint", invalidCommandEarly, suggestedCommandEarly));
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.InvalidArguments };
         }
 
@@ -273,7 +273,7 @@ public sealed class CliHost(
             routedTokens.TakeWhile(token => token != "--").Any(IsHelpToken))
         {
             await stderr.WriteLineAsync(
-                $"Help is unavailable for '{routedTokens[0]}'. Check the command name and whether its plugin is enabled.");
+                CliText.Format("message.cli.help_unavailable", routedTokens[0]));
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.InvalidArguments };
         }
 
@@ -295,14 +295,32 @@ public sealed class CliHost(
 
     internal static string? GetPluginDiscoveryDatabaseBusyMessage(Exception exception)
     {
-        const string message = "Plugin discovery could not access the SkyCD profile database because another process has it locked. Close other SkyCD processes or retry after they finish.";
-
         return exception switch
         {
-            CouchbaseSQLiteException { BaseError: SQLiteStatus.Busy or SQLiteStatus.Locked } => message,
-            CouchbaseLiteException { Error: CouchbaseLiteError.Busy } => message,
+            CouchbaseSQLiteException { BaseError: SQLiteStatus.Busy or SQLiteStatus.Locked } => CliText.Get("message.cli.profile_busy"),
+            CouchbaseLiteException { Error: CouchbaseLiteError.Busy } => CliText.Get("message.cli.profile_busy"),
             _ => null
         };
+    }
+
+    internal static void LoadProfileLanguage(TextWriter diagnostics)
+    {
+        lock (ConsoleRedirectLock)
+        {
+            // Couchbase writes its first startup log directly to stdout, even with its console sink disabled.
+            var previousOut = System.Console.Out;
+            try
+            {
+                System.Console.SetOut(diagnostics);
+                using var services = CreateCliExecutionServiceProvider();
+                TryDiscoverPlugins(() => LocalizationService.Current.SetLanguage(
+                    GetAppOptionsRepository(services).Get(AppOptionsDocument.DocumentId)?.Language));
+            }
+            finally
+            {
+                System.Console.SetOut(previousOut);
+            }
+        }
     }
 
     internal static string? TryReadPluginPathFromAppSettings()
@@ -420,12 +438,12 @@ public sealed class CliHost(
         }
         catch (OperationCanceledException)
         {
-            await stderr.WriteLineAsync("Operation cancelled.");
+            await stderr.WriteLineAsync(CliText.Get("message.cli.cancelled"));
             return CliExitCodes.Cancelled;
         }
         catch (Exception exception)
         {
-            await stderr.WriteLineAsync($"Command failed: {LocalizationService.Current.DescribeException(exception)}");
+            await stderr.WriteLineAsync(CliText.Format("message.cli.command_failed", LocalizationService.Current.DescribeException(exception)));
             return CliExitCodes.CommandFailed;
         }
         finally
@@ -764,7 +782,7 @@ public sealed class CliHost(
             }
             else if (command.CommandInstance is not ConvertCommand)
             {
-                await stderr.WriteLineAsync($"Plugin command returned {executionResult.ExitCode}.");
+                await stderr.WriteLineAsync(CliText.Format("message.cli.plugin_exit", executionResult.ExitCode));
             }
 
             return executionResult.ExitCode;
@@ -793,9 +811,6 @@ public sealed class CliHost(
     {
         try
         {
-            ApplyJsonOutput(command.CommandInstance, jsonOutput);
-            var runner = CreateContributionRunner(command.CommandInstance);
-
             var canonicalPluginArgs = CanonicalizeCommandTokens(command.CommandInstance.GetType(), pluginArgs);
             var normalizedArgs = NormalizeSystemRunnerArgs(canonicalPluginArgs);
             var exitCode = await Task.Run(() =>
@@ -804,14 +819,18 @@ public sealed class CliHost(
                 {
                     var previousOut = System.Console.Out;
                     var previousError = System.Console.Error;
+                    var previousResources = Resources.A;
                     try
                     {
+                        ApplyJsonOutput(command.CommandInstance, jsonOutput);
+                        var runner = CreateContributionRunner(command.CommandInstance);
                         System.Console.SetOut(TextWriter.Synchronized(stdout));
                         System.Console.SetError(TextWriter.Synchronized(stderr));
                         return runner.Run(normalizedArgs);
                     }
                     finally
                     {
+                        Resources.A = previousResources;
                         System.Console.SetOut(previousOut);
                         System.Console.SetError(previousError);
                     }
@@ -930,14 +949,16 @@ public sealed class CliHost(
     }
 
     internal static AppRunner CreateContributionRunner(object commandInstance) =>
-        new AppRunner(commandInstance.GetType(), new AppSettings(), new Resources())
+        new AppRunner(commandInstance.GetType(),
+                new AppSettings { Localization = { Localize = text => CliText.ResolveHelp(text) } },
+                new ResourcesProxy(CliText.ResolveResource, memberNameAsKey: true))
             .UseDependencyResolver(new CliContributionDependencyResolver(commandInstance));
 
     internal static void ApplyJsonOutput(object commandInstance, bool jsonOutput)
     {
-        if (jsonOutput && commandInstance is ISupportsJsonOutput jsonCapable)
+        if (commandInstance is ISupportsJsonOutput jsonCapable)
         {
-            jsonCapable.JsonOutput = true;
+            jsonCapable.JsonOutput = jsonOutput;
         }
     }
 

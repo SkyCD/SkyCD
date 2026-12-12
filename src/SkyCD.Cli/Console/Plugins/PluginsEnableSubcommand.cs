@@ -3,7 +3,7 @@ using CommandDotNet;
 
 namespace SkyCD.Cli.Console.Plugins;
 
-[Command("enable", Description = "Enable an installed plugin by plugin ID on the next launch.")]
+[Command("enable", Description = "core.message.cli_help.plugins_enable.description")]
 internal sealed class PluginsEnableSubcommand
 {
     [DefaultCommand]

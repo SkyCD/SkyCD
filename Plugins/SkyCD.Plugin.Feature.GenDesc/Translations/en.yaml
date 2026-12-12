@@ -58,6 +58,31 @@ window:
     list: "Templates"
     actions: "Template actions"
 message:
+  cli:
+    would_overwrite_source: "The default output would overwrite the source NFO. Specify a different output path."
+    output_exists: "Output '{0}' already exists. Pass --force to overwrite it."
+    cannot_write: "Cannot write '{0}': {1}"
+    missing_file: "A file path is required."
+    template_missing: "Template '{0}' was not found."
+    wrong_template_kind: "Template '{0}' has kind '{1}', but this command requires '{2}'."
+    invalid_fact: "Each --fact must be key=value, but got '{0}'."
+  cli_help:
+    gen_desc_cli:
+      description: "Generate .nfo files and torrent-site descriptions from GenDesc templates."
+    gen_desc_nfo:
+      description: "Write an .nfo file generated from a local file's facts."
+      output: "Write the .nfo to this path instead of next to the file; use - for stdout."
+      template: "Pin a template by its id."
+      language: "Template language code; defaults to the current UI language."
+      mime: "Override the MIME type used for template matching."
+      fact: "Add or override a fact as key=value; repeatable."
+      force: "Overwrite an existing output file."
+    gen_desc_description:
+      description: "Print a site description generated from a local file's facts."
+      template: "Pin a template by its id."
+      language: "Template language code; defaults to the current UI language."
+      mime: "Override the MIME type used for template matching."
+      fact: "Add or override a fact as key=value; repeatable."
   template_editor:
     exception_details:
       directory_not_configured: "the template directory is not configured"

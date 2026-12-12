@@ -3,7 +3,7 @@ using CommandDotNet;
 
 namespace SkyCD.Cli.Console.Plugins;
 
-[Command("upgrade", Description = "Upgrade one Marketplace installation, or upgrade all when no ID is supplied.")]
+[Command("upgrade", Description = "core.message.cli_help.plugins_upgrade.description")]
 internal sealed class PluginsUpgradeSubcommand
 {
     [DefaultCommand]
