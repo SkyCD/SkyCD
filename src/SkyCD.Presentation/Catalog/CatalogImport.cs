@@ -89,6 +89,12 @@ internal static class CatalogImport
 
         if (payload is CatalogFileImport pathImport && LegacyPathCaseCollisions.SupportsFormat(formatId))
         {
+            if (pathImport.Records.All(record => !string.IsNullOrWhiteSpace(record.Id)))
+            {
+                return BuildStructuredEntries(pathImport.Records.Select(BuildFileImportRow).ToArray(),
+                    reportPropertyFallback: null, nativeJson: false);
+            }
+
             return BuildEntriesFromPaths(pathImport.Records.Where(record => !string.IsNullOrWhiteSpace(record.Path))
                 .Select(record => CreatePathEntry(record.Path!, record.Size, record.Kind == CatalogRecordKind.Folder,
                     record.Properties.TryGetValue("icon", out var icon) ? icon as string : null)).ToArray(),
