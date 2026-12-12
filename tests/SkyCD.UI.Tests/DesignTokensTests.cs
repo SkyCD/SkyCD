@@ -82,9 +82,8 @@ public sealed class DesignTokensTests
         Assert.Equal(new Thickness(8, 4), Token("SkyInputPadding"));
         Assert.Equal(14, Size("SkySearchIconSize"));
 
-        // Issue #1312: the glyph keeps the input inset on its left and one ramp step of air
-        // before the query text on its right.
-        Assert.Equal(new Thickness(8, 0, 4, 0), Token("SkySearchIconMargin"));
+        // The text box applies the input inset; the glyph margin adds only the gap before the query.
+        Assert.Equal(new Thickness(0, 0, 4, 0), Token("SkySearchIconMargin"));
     }
 
     [AvaloniaFact]
