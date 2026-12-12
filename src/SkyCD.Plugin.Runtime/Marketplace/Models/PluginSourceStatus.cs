@@ -51,5 +51,8 @@ public enum PluginReleaseIncompatibility
     NotPublished,
 
     /// <summary>The release is a prerelease and prereleases are excluded from automatic selection.</summary>
-    Prerelease
+    Prerelease,
+
+    /// <summary>The release uses metadata contracts removed from the SkyCD SDK.</summary>
+    LegacyMetadataSdk
 }

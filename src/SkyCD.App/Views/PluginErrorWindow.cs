@@ -13,7 +13,7 @@ namespace SkyCD.App.Views;
 /// <summary>Explicit review and consent before opening the public report submission form.</summary>
 public sealed class PluginErrorWindow : Window
 {
-    public PluginErrorWindow(PluginFailure failure)
+    public PluginErrorWindow(PluginFailure failure, bool duringStartup = false)
     {
         Title = "A plugin stopped working";
         Width = 720;
@@ -26,6 +26,14 @@ public sealed class PluginErrorWindow : Window
         var fixes = new Button { Content = "Find linked fixes", IsEnabled = false };
         var close = new Button { Content = "Don't send", IsCancel = true };
         close.Click += (_, _) => Close();
+        var message = LocalizationService.Current.FindPluginFailureTranslation(failure)
+            ?? "The plugin could not complete the operation.";
+        if (duringStartup)
+        {
+            message = LocalizationService.Current.Format(UiKeys.PluginStartupFailure, failure.PluginId,
+                failure.Operation == "media-settings" ? failure.Reason ?? message : message);
+        }
+
         Content = new StackPanel
         {
             Margin = new Thickness(20),
@@ -34,8 +42,7 @@ public sealed class PluginErrorWindow : Window
             {
                 new TextBlock
                 {
-                    Text = LocalizationService.Current.FindPluginFailureTranslation(failure)
-                        ?? "The plugin could not complete the operation.",
+                    Text = message,
                     Classes = { "h1" },
                     TextWrapping = Avalonia.Media.TextWrapping.Wrap
                 },

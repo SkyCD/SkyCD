@@ -20,6 +20,36 @@ namespace SkyCD.Plugin.Runtime.Marketplace.Services;
 /// </summary>
 public static class PluginCatalogRules
 {
+    // Last published releases from before the media contract was replaced (SkyCD #2898).
+    // New releases of these packages are subject to the normal host and platform rules.
+    private static readonly Dictionary<string, PluginPackageVersion> LegacyMetadataReleases =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SkyCD.Plugin.Metadata.Archives"] = PluginPackageVersion.Parse("0.1.4"),
+            ["SkyCD.Plugin.Metadata.DiskImages"] = PluginPackageVersion.Parse("0.1.4"),
+            ["SkyCD.Plugin.Metadata.EBook"] = PluginPackageVersion.Parse("0.1.3"),
+            ["SkyCD.Plugin.Metadata.EComic"] = PluginPackageVersion.Parse("0.1.4"),
+            ["SkyCD.Plugin.Metadata.Executable"] = PluginPackageVersion.Parse("0.1.4"),
+            ["SkyCD.Plugin.Metadata.FileMetadata"] = PluginPackageVersion.Parse("0.1.2"),
+            ["SkyCD.Plugin.Metadata.Fonts"] = PluginPackageVersion.Parse("0.1.3"),
+            ["SkyCD.Plugin.Metadata.GameDev"] = PluginPackageVersion.Parse("0.1.2"),
+            ["SkyCD.Plugin.Metadata.MimeTypeDetect"] = PluginPackageVersion.Parse("0.1.1"),
+            ["SkyCD.Plugin.Metadata.Models3D"] = PluginPackageVersion.Parse("0.1.4"),
+            ["SkyCD.Plugin.Metadata.Sequencer"] = PluginPackageVersion.Parse("0.1.2"),
+            ["SkyCD.Plugin.Metadata.Volume"] = PluginPackageVersion.Parse("0.1.2"),
+            ["SkyCD.Plugin.Metadata.Xmp"] = PluginPackageVersion.Parse("0.1.4")
+        };
+
+    internal static PluginCompatibilityReport EvaluatePackageRelease(string packageId,
+        PluginReleaseDefinition release, PluginCatalogOptions options)
+    {
+        var report = Evaluate(release, options);
+        return report.IsCompatible && LegacyMetadataReleases.TryGetValue(packageId, out var lastLegacy) &&
+            release.Version <= lastLegacy
+            ? PluginCompatibilityReport.LegacyMetadataSdk()
+            : report;
+    }
+
     public static PluginCompatibilityReport Evaluate(PluginReleaseDefinition release, PluginCatalogOptions options)
     {
         ArgumentNullException.ThrowIfNull(release);
@@ -140,7 +170,7 @@ public static class PluginCatalogRules
             release.MaxHostVersion, release.Platforms);
         var report = release.Compatibility.Status == PluginCompatibilityStatus.Unknown
             ? release.Compatibility
-            : Evaluate(definition, options);
+            : EvaluatePackageRelease(release.PackageId, definition, options);
 
         if (report.Status == PluginCompatibilityStatus.Unknown)
         {

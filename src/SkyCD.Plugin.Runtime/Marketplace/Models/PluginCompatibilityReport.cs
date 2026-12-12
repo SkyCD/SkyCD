@@ -60,6 +60,10 @@ public sealed record PluginCompatibilityReport
             PluginReleaseIncompatibility.NotPublished, message);
     }
 
+    public static PluginCompatibilityReport LegacyMetadataSdk() =>
+        new(PluginCompatibilityStatus.Incompatible, PluginReleaseIncompatibility.LegacyMetadataSdk,
+            "This release uses metadata contracts removed from the SkyCD SDK.");
+
     public static PluginCompatibilityReport PrereleaseExcluded()
     {
         return new PluginCompatibilityReport(PluginCompatibilityStatus.Incompatible,

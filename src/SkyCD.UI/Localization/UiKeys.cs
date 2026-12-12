@@ -5,6 +5,7 @@ public static class UiKeys
 {
     public const string CatalogExportElevationTitle = "core.dialog.catalog_export.elevation.title";
     public const string CatalogExportElevationPrompt = "core.dialog.catalog_export.elevation.prompt";
+    public const string PluginStartupFailure = "core.message.plugin_error.startup_failure";
 
     public const string CatalogPasswordLabel = "core.dialog.catalog_password.password";
     public const string CatalogPasswordTitle = "core.dialog.catalog_password.title";

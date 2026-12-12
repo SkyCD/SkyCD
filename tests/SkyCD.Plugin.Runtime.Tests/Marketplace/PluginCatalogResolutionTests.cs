@@ -13,6 +13,30 @@ namespace SkyCD.Plugin.Runtime.Tests.Marketplace;
 /// <summary>End-to-end resolution of the catalog, manifests and NuGet feeds through a deterministic handler.</summary>
 public sealed class PluginCatalogResolutionTests
 {
+    [Theory]
+    [InlineData("0.1.3", false)]
+    [InlineData("0.1.4", false)]
+    [InlineData("0.1.5", true)]
+    public async Task LegacyMetadataReleaseIsIneligibleUntilRebuilt(string version, bool eligible)
+    {
+        const string packageId = "SkyCD.Plugin.Metadata.Xmp";
+        var (catalog, feed) = PluginCatalogFixture.Create();
+        using var _ = catalog;
+        feed.Serve(PluginCatalogFixture.CatalogUrl, PluginCatalogFixture.Catalog(PluginCatalogFixture.SourceAUri));
+        feed.ServeNuGetFeed(PluginCatalogFixture.FeedA, PluginCatalogFixture.FeedABase, (packageId, [version]));
+        feed.Serve(PluginCatalogFixture.SourceAUri, PluginCatalogFixture.Manifest(PluginCatalogFixture.FeedA,
+            PluginCatalogFixture.Package(packageId, PluginCatalogFixture.Release(version))));
+
+        var package = Assert.Single((await catalog.GetCatalogAsync()).Snapshot.Packages);
+        var release = Assert.Single(package.Releases);
+        Assert.Equal(eligible, release.IsEligible);
+        Assert.Equal(eligible, package.BestRelease is not null);
+        if (!eligible)
+        {
+            Assert.Equal(PluginReleaseIncompatibility.LegacyMetadataSdk, release.Compatibility.Reason);
+        }
+    }
+
     [Fact]
     public async Task LoadsSingleSourceAndSelectsTheHighestCompatibleRelease()
     {
