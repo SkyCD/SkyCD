@@ -129,9 +129,13 @@ public sealed class TranslationParityTests
         return entries;
     }
 
-    private static IEnumerable<string> TranslationFiles(string culture) =>
-        Directory.EnumerateFiles(Path.Combine(FindRepoRoot(), "src", "SkyCD.UI", "Translations"), culture + "-*.yaml")
+    private static IEnumerable<string> TranslationFiles(string culture)
+    {
+        var source = Path.Combine(FindRepoRoot(), "src");
+        return new[] { "SkyCD.UI", "SkyCD.App" }
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(source, project, "Translations"), culture + "-*.yaml"))
             .OrderBy(path => path, StringComparer.Ordinal);
+    }
 
     private static string Relative(string fullPath) =>
         Path.GetRelativePath(FindRepoRoot(), fullPath).Replace('\\', '/');
