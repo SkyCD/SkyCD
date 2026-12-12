@@ -3081,11 +3081,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        if (string.Equals(node.Key, "library", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
         return true;
     }
 
