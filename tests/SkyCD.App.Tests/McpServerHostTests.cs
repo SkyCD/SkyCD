@@ -4,10 +4,12 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using SkyCD.App.Mcp;
+using SkyCD.Core.BackgroundServices;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -113,6 +115,30 @@ public sealed class McpServerHostTests
         Assert.False(host.IsRunning);
         Assert.Null(host.BaseUrl);
         await Assert.ThrowsAnyAsync<HttpRequestException>(() => client.GetAsync($"{url}/tools"));
+    }
+
+    [Fact]
+    public async Task BackgroundHost_ReattachesMcpAndClosesItsListenerOnShutdown()
+    {
+        using var server = CreateHost();
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        var background = new AppBackgroundServiceHost([]);
+        var port = GetFreeTcpPort();
+        var url = $"http://127.0.0.1:{port}/mcp/tools";
+
+        server.UpdateConfiguration(enabled: true, port);
+        Assert.True(await background.AttachAsync(server));
+        await RetryGetStringAsync(client, url);
+
+        await background.DetachAsync(server);
+        Assert.False(server.IsRunning);
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => client.GetAsync(url));
+
+        Assert.True(await background.AttachAsync(server));
+        await RetryGetStringAsync(client, url);
+        await background.StopAsync(CancellationToken.None);
+        Assert.False(server.IsRunning);
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() => client.GetAsync(url));
     }
 
     [Theory]

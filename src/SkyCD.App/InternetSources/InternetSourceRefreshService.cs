@@ -19,7 +19,7 @@ public sealed class InternetSourceRefreshService(
     Func<MainWindowViewModel?> activeCatalog,
     PluginManager pluginManager,
     ILogger<InternetSourceRefreshService> logger,
-    CatalogServiceHost? catalogService = null) : IAppBackgroundService
+    Func<CatalogServiceHost?> resolveCatalogService) : IAppBackgroundService
 {
     private static readonly HttpClient AssetClient = new(new HttpClientHandler
     {
@@ -83,7 +83,7 @@ public sealed class InternetSourceRefreshService(
         var connectionLost = NetworkAvailability.Current.ConnectionLost;
         if (connectionLost.IsCancellationRequested || lifetime.IsCancellationRequested ||
             activeCatalog() is not { IsCatalogLoading: false, HasLockedCatalogProperties: false } ||
-            catalogService is null)
+            resolveCatalogService() is not { } catalogService)
         {
             return;
         }

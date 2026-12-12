@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using DryIoc;
+using SkyCD.Core.BackgroundServices;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Documents;
@@ -451,6 +452,34 @@ public sealed class CollectionAssignmentTests : IDisposable
             });
         await changed.RunOnceAsync();
         Assert.Equal(0, publications);
+    }
+
+    [Fact]
+    public async Task DetachingBackgroundMediaSyncCancelsAndDrainsAnActivePublication()
+    {
+        using var stack = CreateStack();
+        stack.Catalog.Save("media", SyncMedia());
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var background = new AppBackgroundServiceHost([]);
+        using var service = new BackgroundMediaSyncService(stack.Catalog, async (_, token, _) =>
+        {
+            started.SetResult(token);
+            await release.Task;
+        }, drives: new SyncDriveProvider(), scan: (_, _) => new CatalogScanResult
+        {
+            Documents = [SyncMedia("scanned"), Entry("new", "scanned")],
+            Statistics = new ScanTraversalStatistics()
+        });
+
+        Assert.True(await background.AttachAsync(service));
+        var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var detachment = background.DetachAsync(service);
+
+        Assert.True(token.IsCancellationRequested);
+        Assert.False(detachment.IsCompleted);
+        release.SetResult();
+        await detachment.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
     [Fact]

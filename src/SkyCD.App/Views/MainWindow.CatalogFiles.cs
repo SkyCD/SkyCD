@@ -202,8 +202,12 @@ public partial class MainWindow
 
             // The new catalog runs on the shared working database, so the previous catalog's background sync must
             // stop before that database is cleared and handed to the new view model.
-            var resumeBackgroundSync = vm.IsBackgroundMediaSyncEnabled;
-            vm.IsBackgroundMediaSyncEnabled = false;
+            await vm.SuspendBackgroundMediaSyncAsync();
+            if (!ReferenceEquals(window.DataContext, vm))
+            {
+                return;
+            }
+
             MainWindowViewModel? newCatalog = null;
             try
             {
@@ -221,7 +225,7 @@ public partial class MainWindow
             catch (Exception ex)
             {
                 newCatalog?.Dispose();
-                vm.IsBackgroundMediaSyncEnabled = resumeBackgroundSync;
+                vm.ResumeBackgroundMediaSync();
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToCreateNewCatalog,
                     LocalizationService.Current.DescribeException(ex.GetBaseException()));
                 return;
