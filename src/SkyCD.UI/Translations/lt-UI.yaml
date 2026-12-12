@@ -330,7 +330,7 @@ window:
     clear_log: "Išvalyti"
     copy_log: "Kopijuoti"
     physical_location: "Fizinė vieta (neprivaloma)"
-    physical_location_hint: "Čia nurodoma, kur laikmena saugoma. „(Nepriskirta)“ palieka ją nepriskirtą; vėliau galėsite ją nustatyti skiltyje Vietos."
+    physical_location_hint: "Čia nurodoma, kur saugoma laikmena. Vieta išsaugoma pridedant įrašą. Jei vietos priskirti nenorite, pasirinkite „(Nepriskirta)“."
     open_result: "Atverti"
     tags: "Žymos"
     manage_tags: "Tvarkyti žymas..."
