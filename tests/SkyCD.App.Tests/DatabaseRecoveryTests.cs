@@ -4,8 +4,11 @@ using System.Linq;
 using System.Reflection;
 using Avalonia.Controls;
 using Couchbase.Lite;
+using DryIoc;
 using SkyCD.App;
 using SkyCD.App.Views;
+using SkyCD.Couchbase;
+using SkyCD.Couchbase.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.TestSupport;
@@ -15,6 +18,27 @@ namespace SkyCD.App.Tests;
 
 public sealed class DatabaseRecoveryTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StartupDatabaseRegistration_CreatesDatabaseWhenMissing(bool emptyBundleExists)
+    {
+        using var sandbox = new AppDataSandbox();
+        var bundlePath = Path.Combine(sandbox.DatabaseDirectory, "default.cblite2");
+        if (emptyBundleExists)
+        {
+            Directory.CreateDirectory(bundlePath);
+        }
+
+        using var container = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(container);
+        var repositories = container.Resolve<RepositoryManager>();
+        var repository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
+
+        Assert.Equal("English", repository.GetOrCreateAppOptions().Language);
+        Assert.NotEmpty(Directory.EnumerateFileSystemEntries(bundlePath));
+    }
+
     [Fact]
     public void IsDatabaseFailure_RequiresCouchbaseOrKnownDatabaseInitializationFailure()
     {

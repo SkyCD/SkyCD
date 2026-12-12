@@ -21,11 +21,31 @@ public sealed class CouchbaseServiceRegistrator
             var databaseDirectory = ResolveDatabaseDirectory();
 
             Directory.CreateDirectory(databaseDirectory);
+            RemoveEmptyDatabaseBundle(databaseDirectory);
             manager.Connect(DefaultDatabaseName, databaseDirectory);
 
             return manager;
         }, Reuse.Singleton);
         registrator.Register<RepositoryManager>(Reuse.Singleton);
+    }
+
+    private static void RemoveEmptyDatabaseBundle(string databaseDirectory)
+    {
+        var bundlePath = Path.Combine(databaseDirectory, DefaultDatabaseName + ".cblite2");
+        try
+        {
+            if (Directory.Exists(bundlePath) &&
+                (File.GetAttributes(bundlePath) & FileAttributes.ReparsePoint) == 0 &&
+                !Directory.EnumerateFileSystemEntries(bundlePath).Any())
+            {
+                // Couchbase Lite creates the bundle itself and rejects an existing empty directory.
+                Directory.Delete(bundlePath, recursive: false);
+            }
+        }
+        catch (IOException)
+        {
+            // Another instance may have created or removed the database. Let Couchbase Lite open it normally.
+        }
     }
 
     public static string ResolveDatabaseDirectory()
