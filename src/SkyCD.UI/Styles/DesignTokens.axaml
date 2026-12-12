@@ -94,6 +94,7 @@
     <Thickness x:Key="SkyGapXXs">4,0,4,0</Thickness>
 
     <!-- Composed insets: each replaces the second wrapper element a per-side inset would need. -->
+    <Thickness x:Key="SkyRadioChoiceTextMargin">8,2,0,0</Thickness>
     <Thickness x:Key="SkyRowPadding">8,6</Thickness>
     <Thickness x:Key="SkyControlPaddingTight">4,2</Thickness>
     <!--

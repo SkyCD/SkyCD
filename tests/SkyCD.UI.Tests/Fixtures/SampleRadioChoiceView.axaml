@@ -5,7 +5,7 @@
     <StackPanel>
         <inputs:RadioChoiceGroup Label="Choose a destination for the selected catalog items">
             <RadioButton Content="New catalog" IsChecked="True" />
-            <RadioButton Content="Selected folder in the current catalog" />
+            <RadioButton Content="Selected folder in the current catalog, including all of its subfolders and any files this scan discovers" />
             <RadioButton Content="Existing catalog" />
         </inputs:RadioChoiceGroup>
         <inputs:RadioChoiceGroup Label="Choose a file format">
