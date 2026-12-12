@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using SkyCD.Plugin.Feature.Loans.Models;
+using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Plugin.Feature.Loans.Views;
@@ -28,12 +29,12 @@ public partial class ContactsView : UserControl
     private async void ImportClicked(object? sender, RoutedEventArgs args)
     {
         if (DataContext is not ContactsDialogViewModel viewModel ||
-            TopLevel.GetTopLevel(this)?.StorageProvider is not { } storageProvider)
+            TopLevel.GetTopLevel(this) is not { } owner)
         {
             return;
         }
 
-        var files = await storageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        var files = await ModalStoragePicker.OpenFileAsync(owner, new FilePickerOpenOptions
         {
             Title = LoansKeys.Text.Get(LoansKeys.ImportContacts),
             AllowMultiple = true,
@@ -66,12 +67,12 @@ public partial class ContactsView : UserControl
     private async void ExportClicked(object? sender, RoutedEventArgs args)
     {
         if (DataContext is not ContactsDialogViewModel viewModel ||
-            TopLevel.GetTopLevel(this)?.StorageProvider is not { } storageProvider)
+            TopLevel.GetTopLevel(this) is not { } owner)
         {
             return;
         }
 
-        var file = await storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await ModalStoragePicker.SaveFileAsync(owner, new FilePickerSaveOptions
         {
             Title = LoansKeys.Text.Get(LoansKeys.ExportContacts),
             SuggestedFileName = "contacts.vcf",

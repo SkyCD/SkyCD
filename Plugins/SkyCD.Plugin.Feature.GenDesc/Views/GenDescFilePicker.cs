@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using SkyCD.UI.Dialogs;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Views;
 
@@ -22,7 +23,7 @@ internal sealed class AvaloniaGenDescFilePicker(TopLevel topLevel) : IGenDescFil
 {
     public async Task<string?> PickOpenAsync(string title, GenDescFileType fileType)
     {
-        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        var files = await ModalStoragePicker.OpenFileAsync(topLevel, new FilePickerOpenOptions
         {
             Title = title,
             AllowMultiple = false,
@@ -34,7 +35,7 @@ internal sealed class AvaloniaGenDescFilePicker(TopLevel topLevel) : IGenDescFil
 
     public async Task<string?> PickSaveAsync(string title, string suggestedFileName, GenDescFileType fileType)
     {
-        var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var file = await ModalStoragePicker.SaveFileAsync(topLevel, new FilePickerSaveOptions
         {
             Title = title,
             SuggestedFileName = suggestedFileName,

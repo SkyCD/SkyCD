@@ -1,8 +1,10 @@
 using System;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Platform.Storage;
+using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.UI.Controls.Inputs;
@@ -28,13 +30,18 @@ public class FolderPicker : PathPickerBase
 
     protected override async Task BrowseAsync(IStorageProvider storage)
     {
-        if (!storage.CanPickFolder)
+        if (!storage.CanPickFolder || TopLevel.GetTopLevel(this) is not { } owner)
         {
             return;
         }
 
         using var startFolder = await TryGetStartFolderAsync(storage, FolderPath?.Trim());
-        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        if (!ReferenceEquals(owner, TopLevel.GetTopLevel(this)) || !IsEffectivelyVisible)
+        {
+            return;
+        }
+
+        var folders = await ModalStoragePicker.OpenFolderAsync(owner, new FolderPickerOpenOptions
         {
             Title = PickerTitle ?? Label ?? PathName,
             AllowMultiple = false,

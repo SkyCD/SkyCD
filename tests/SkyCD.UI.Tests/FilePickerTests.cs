@@ -79,7 +79,7 @@ public sealed class FilePickerTests
             _ => throw new NotSupportedException(method.Name)
         });
 
-        IReadOnlyList<IStorageFile> result = [];
+        var result = new TaskCompletionSource<IReadOnlyList<IStorageFile>>();
         FilePickerOpenOptions? options = null;
         var provider = CreateProxy<IStorageProvider>((method, args) => method.Name switch
         {
@@ -97,14 +97,25 @@ public sealed class FilePickerTests
             Dispatcher.UIThread.RunJobs();
             var browse = picker.FindControl<Button>("BrowseButton")!;
             browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(window.IsEnabled);
+            Assert.False(browse.IsEffectivelyEnabled);
             Assert.Equal(prior, value.Text);
             Assert.NotNull(options);
             Assert.Equal("Select a file", options.Title);
             Assert.False(options.AllowMultiple);
             Assert.Same(filters, options.FileTypeFilter);
 
-            result = [file];
+            result.SetResult([]);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(window.IsEnabled);
+            Assert.Equal(prior, value.Text);
+
+            result = new TaskCompletionSource<IReadOnlyList<IStorageFile>>();
             browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(window.IsEnabled);
+            result.SetResult([file]);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(window.IsEnabled);
             Assert.Equal(selected, picker.FilePath);
             Assert.Equal(selected, value.Text);
             Assert.True(fileDisposed);
@@ -117,7 +128,7 @@ public sealed class FilePickerTests
         Task<IReadOnlyList<IStorageFile>> Open(FilePickerOpenOptions request)
         {
             options = request;
-            return Task.FromResult(result);
+            return result.Task;
         }
 
         object? DisposeFile()
