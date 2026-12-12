@@ -673,6 +673,25 @@ public sealed class CollectionAssignmentTests : IDisposable
     }
 
     [Fact]
+    public void SaveCurrentSearchWithoutTreeSelection_UsesCatalogRoot()
+    {
+        using var stack = CreateStack();
+        stack.Catalog.Save("library", new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder });
+        stack.Catalog.Save("root", new CatalogDocument { Id = "root", Name = "match-root", Type = CatalogDocumentType.File });
+        stack.Catalog.Save("child", new CatalogDocument { Id = "child", Name = "match-child", ParentId = "library", Type = CatalogDocumentType.File });
+        using var viewModel = new MainWindowViewModel(stack.Container.Resolve<RepositoryManager>());
+        viewModel.SelectedTreeNode = null;
+        viewModel.QuickFindQuery = "match";
+
+        viewModel.SaveCurrentSearchAsCollectionCommand.Execute(null);
+
+        var saved = Assert.Single(stack.Service.GetCollections(), item => item.Kind == VirtualCollectionKind.Dynamic);
+        var query = VirtualCollectionService.DeserializeQuery(saved.SavedQueryJson!);
+        Assert.Equal(string.Empty, query.Scope.RootId);
+        Assert.Equal("root", Assert.Single(stack.Service.ResolveEntries(saved.Id, out _)).Id);
+    }
+
+    [Fact]
     public async Task SaveCurrentSearchAsCollection_RedoRestoresOriginalDynamicCollection()
     {
         using var stack = CreateStack();

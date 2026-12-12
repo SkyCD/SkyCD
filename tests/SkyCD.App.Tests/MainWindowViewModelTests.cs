@@ -44,6 +44,25 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
+    public void ClearingTreeSelection_ShowsRootsRatherThanRealLibraryChildren()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "other", Name = "Other", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "child", Name = "inside.txt", ParentId = "library", Type = CatalogDocumentType.File },
+            new CatalogDocument { Id = "root-file", Name = "top.txt", Type = CatalogDocumentType.File }
+        ]);
+
+        vm.SelectedTreeNode = vm.TreeNodes.Single().Children.Single(node => node.Key == "library");
+        Assert.Equal("child", Assert.Single(vm.BrowserItems).Id);
+
+        vm.SelectedTreeNode = null;
+
+        Assert.Equal(new[] { "library", "other", "root-file" }, vm.BrowserItems.Select(item => item.Id).OrderBy(id => id));
+    }
+
+    [Fact]
     public void Constructor_InitializesLegacyShellDefaults()
     {
         var vm = CreateViewModel();
