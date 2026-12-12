@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:converters="using:Avalonia.Data.Converters"
              xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+             xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox;assembly=SkyCD.UI"
              xmlns:l="clr-namespace:SkyCD.Plugin.Feature.GenDesc.Localization"
              xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
              xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
@@ -108,8 +109,9 @@
                     <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.MimeTypes}, Namespace={x:Static l:GenDescKeys.Namespace}}" FontWeight="SemiBold" />
                     <TextBlock Text="{i18n:Translate {x:Static l:GenDescKeys.CategoryMimeHint}, Namespace={x:Static l:GenDescKeys.Namespace}}" TextWrapping="Wrap" />
                 </StackPanel>
-                <TextBox Grid.Row="1" Text="{Binding CategoryMimeSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}, Namespace={x:Static l:GenDescKeys.Namespace}}" />
+                <search:SearchTextBox Grid.Row="1" Text="{Binding CategoryMimeSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      PlaceholderText="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}, Namespace={x:Static l:GenDescKeys.Namespace}}"
+                                      AutomationProperties.Name="{i18n:Translate {x:Static l:GenDescKeys.SearchMimeTypes}, Namespace={x:Static l:GenDescKeys.Namespace}}" />
                 <ListBox Grid.Row="2" x:Name="TemplateMimeTypes" ItemsSource="{Binding VisibleCategoryMimeChoices}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
