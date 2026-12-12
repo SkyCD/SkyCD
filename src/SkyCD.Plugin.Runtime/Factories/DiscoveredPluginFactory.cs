@@ -80,17 +80,21 @@ public sealed class DiscoveredPluginFactory
     private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<ParameterInfo, bool> supportsService)
     {
         var constructors = capabilityType.GetConstructors();
-        // Gatherers may also expose constructors that accept parser options or test fixtures.
-        // Discover the unambiguous constructor whose services the host can supply.
-        if (capabilityType.GetInterfaces().Any(contract =>
-                contract.FullName == typeof(IMetadataGatherer).FullName &&
-                contract.Assembly.GetName().Name == typeof(IMetadataGatherer).Assembly.GetName().Name))
-            constructors = constructors.Where(Supported).ToArray();
+        if (!capabilityType.GetInterfaces().Any(contract => IsContract(contract, typeof(IMetadataGatherer))))
+            return constructors is [var constructor] && constructor.GetParameters().All(supportsService)
+                ? constructor
+                : null;
 
-        return constructors is [var constructor] && Supported(constructor) ? constructor : null;
+        // Keep the existing host-service constructor when one is available. Some published gatherers
+        // instead take optional parser options alongside host services and use their declared defaults.
+        var supported = constructors.Where(constructor => constructor.GetParameters().All(supportsService)).ToArray();
+        if (supported.Length == 0)
+        {
+            supported = constructors.Where(constructor => constructor.GetParameters().All(parameter =>
+                supportsService(parameter) || (parameter.IsOptional && parameter.HasDefaultValue))).ToArray();
+        }
 
-        bool Supported(ConstructorInfo constructor) =>
-            constructor.GetParameters().All(supportsService);
+        return supported is [var gathererConstructor] ? gathererConstructor : null;
     }
 
     private sealed record PluginIdentity(string Id, string? AssemblyName);
