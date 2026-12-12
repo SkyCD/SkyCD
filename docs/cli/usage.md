@@ -23,9 +23,26 @@ skycd open <file> [--format <id>] [--json]
 skycd convert --in <file> --out <file> [--in-format <id>] [--format <id>] [--overwrite] [--json]
 skycd fileformats list [--json]
 skycd plugins list [--json]
+skycd plugins marketplace [query] [--json]
+skycd plugins install <package-id> [--json]
+skycd plugins uninstall <plugin-or-package-id> [--json]
+skycd plugins update [plugin-or-package-id] [--json]
+skycd plugins enable <plugin-id> [--json]
+skycd plugins disable <plugin-id> [--json]
 skycd --help
 skycd --version
 ```
+
+`plugins marketplace` shows packages from the Marketplace and the repositories
+saved in SkyCD's Options. An optional query matches the package ID or title.
+Use the package ID shown there with `plugins install`. Use `plugins list` to
+find installed plugin IDs and their status.
+
+Run `plugins update` without an ID to check all Marketplace installations for
+newer compatible releases from their original feeds. Supply an ID to update a
+single plugin. Uninstall applies to Marketplace installations. Enable and disable
+also work with bundled plugins. Relaunch SkyCD when a command reports that a
+change is pending.
 
 ## Logging
 

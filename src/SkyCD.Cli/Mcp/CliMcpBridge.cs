@@ -57,9 +57,13 @@ public sealed class CliMcpBridge
         }
 
         string? registeredPluginPath = null;
-        if (!BuiltInCommandTypeMap.ContainsKey(commandPath) &&
-            !CliHost.GetSystemCommandPaths().Contains(commandPath))
+        if (!BuiltInCommandTypeMap.ContainsKey(commandPath))
         {
+            if (CliHost.GetSystemCommandPaths().Contains(commandPath))
+            {
+                return UnknownTool(toolName);
+            }
+
             var commands = await DiscoverCommandsAsync(cancellationToken);
             registeredPluginPath = commands.Keys.FirstOrDefault(path =>
                 string.Equals(CommandPathToToolName(path), toolName.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -396,9 +400,9 @@ public sealed class CliMcpBridge
 
     private async Task<IReadOnlyDictionary<string, string?>> DiscoverCommandsAsync(CancellationToken cancellationToken)
     {
-        var commands = CliHost.GetSystemCommandPaths().ToDictionary(
-            static path => path,
-            static path => BuiltInCommandTypeMap.GetValueOrDefault(path)?.GetCustomAttribute<CommandAttribute>()?.Description,
+        var commands = BuiltInCommandTypeMap.ToDictionary(
+            static command => command.Key,
+            static command => command.Value.GetCustomAttribute<CommandAttribute>()?.Description,
             StringComparer.OrdinalIgnoreCase);
 
         var stdout = new StringWriter();
@@ -427,6 +431,11 @@ public sealed class CliMcpBridge
                                        && !string.IsNullOrWhiteSpace(commandPath))
             {
                 var path = commandPath.Trim();
+                if (CliHost.GetSystemCommandPaths().Contains(path))
+                {
+                    continue;
+                }
+
                 var description = (rootNode["cliCommandDescriptions"] as JsonObject)?[path]?.GetValue<string>();
                 commands.TryAdd(path, description);
             }

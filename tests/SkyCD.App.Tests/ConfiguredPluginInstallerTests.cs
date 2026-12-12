@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.App.Marketplace;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;

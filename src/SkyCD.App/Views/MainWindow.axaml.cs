@@ -15,6 +15,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.Marketplace;
+using SkyCD.Core.Plugins.Installation;
 using SkyCD.App.Connectivity;
 using SkyCD.App.Plugins;
 using SkyCD.Core.DependencyInjection;

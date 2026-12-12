@@ -7,12 +7,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.DependencyInjection.Registrators;
-using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Installation;
 
-namespace SkyCD.App.Marketplace;
+namespace SkyCD.Core.Plugins.Installation;
 
 public sealed class ConfiguredPluginInstaller(
     AppOptionsDocumentRepository options,
@@ -100,7 +99,7 @@ public sealed class ConfiguredPluginInstaller(
         ResolveOwner(pluginId).UninstallAsync(pluginId, cancellationToken);
 
     /// <summary>Every folder assembly discovery scans, including the legacy marketplace root.</summary>
-    internal IReadOnlyList<string> GetPluginRoots()
+    public IReadOnlyList<string> GetPluginRoots()
     {
         var folders = GetConfiguredFolders();
         var paths = folders.Length == 0 ? [GetConfiguredPath(folders)] : folders;
@@ -111,7 +110,7 @@ public sealed class ConfiguredPluginInstaller(
     }
 
     /// <summary>Deletes a folder that has no catalog receipt through the installer that owns the plugin root.</summary>
-    internal async Task<PluginInstallResult> UninstallExternalFolderAsync(string pluginId, string folder,
+    public async Task<PluginInstallResult> UninstallExternalFolderAsync(string pluginId, string folder,
         CancellationToken cancellationToken = default)
     {
         var owner = GetSearchInstallers(GetConfiguredFolders()).FirstOrDefault(installer =>

@@ -56,7 +56,7 @@ public sealed class OptionsContainerScopeIntegrationTests : IDisposable
     {
         Assert.Contains(typeof(SkyCD.Presentation.Plugins.IExternalPluginRemovalService), AppScopedServices);
         Assert.True(appContainer.IsRegistered(typeof(SkyCD.Presentation.Plugins.IExternalPluginRemovalService)));
-        Assert.True(appContainer.IsRegistered(typeof(SkyCD.App.Marketplace.ConfiguredPluginInstaller)));
+        Assert.True(appContainer.IsRegistered(typeof(SkyCD.Core.Plugins.Installation.ConfiguredPluginInstaller)));
     }
 
     [Fact]

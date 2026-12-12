@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using SkyCD.Cli.Console.Plugins;
 using System.Threading;
 using SkyCD.Plugin.Runtime.Managers;
 
@@ -11,4 +13,5 @@ internal sealed record CliCommandExecutionContext(
     CliContributionRegistry Registry,
     IReadOnlyList<CliPluginInventoryEntry> PluginInventory,
     string? PluginDirectory,
-    CancellationToken CancellationToken);
+    CancellationToken CancellationToken,
+    Func<CliPluginManagement>? CreatePluginManagement = null);
