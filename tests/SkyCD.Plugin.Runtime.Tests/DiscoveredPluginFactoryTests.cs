@@ -296,6 +296,7 @@ public sealed class DiscoveredPluginFactoryTests
 
         Assert.False(result.Failed);
         Assert.Equal("default-title", result.Properties!["title"]);
+        Assert.Equal(1L, result.Properties["page-count"]);
     }
 
     [Fact]
@@ -485,6 +486,7 @@ public sealed class DiscoveredPluginFactoryTests
             CancellationToken cancellationToken)
         {
             properties["title"] = title;
+            properties["page-count"] = 1;
             return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
