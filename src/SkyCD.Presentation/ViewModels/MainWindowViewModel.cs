@@ -390,7 +390,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var allTreeNodes = FlattenNodes(TreeNodes).ToArray();
         treeNodesByKey = allTreeNodes.ToDictionary(static node => node.Key, StringComparer.Ordinal);
         RebuildMenuItems();
-        SelectedTreeNode = TreeNodes.FirstOrDefault();
+        SelectedTreeNode = HasRootFiles() ? null : TreeNodes.FirstOrDefault();
         RefreshBrowserItemsForSelection();
         RefreshTopMenuState();
         localizationSubscription = LocalizationObserver.Observe(this, static vm => vm.RefreshLocalization());
@@ -1005,7 +1005,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var allTreeNodes = FlattenNodes(TreeNodes).ToArray();
         treeNodesByKey = allTreeNodes.ToDictionary(static node => node.Key, StringComparer.Ordinal);
         RebuildMenuItems();
-        SelectedTreeNode = TreeNodes.FirstOrDefault();
+        SelectedTreeNode = HasRootFiles() ? null : TreeNodes.FirstOrDefault();
         RefreshBrowserItemsForSelection();
         RefreshTopMenuState();
         localizationSubscription = LocalizationObserver.Observe(this, static vm => vm.RefreshLocalization());
@@ -1521,7 +1521,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 MarkCatalogEdited(isUndoRecorded: false);
                 RefreshCollectionsMenuItems();
             },
-            SelectedTreeNode?.Key,
+            SelectedTreeNode?.Key ?? string.Empty,
             BuildContributedSearchFields(),
             searchFieldProvider);
     }
@@ -1670,6 +1670,15 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void NavigateToFindResult(CatalogFindResult result)
     {
         var document = result.Document;
+        if (!IsTreeVisibleType(document) && string.IsNullOrEmpty(document.ParentId))
+        {
+            SelectedTreeNode = null;
+            RefreshBrowserItemsForSelection();
+            SelectedBrowserItem = BrowserItems.FirstOrDefault(item =>
+                string.Equals(item.Id, document.Id, StringComparison.Ordinal));
+            return;
+        }
+
         var nodeKey = IsTreeVisibleType(document) ? document.Id : document.ParentId ?? string.Empty;
         if (!treeNodesByKey.TryGetValue(nodeKey, out var node)) return;
 
@@ -3493,7 +3502,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         else
         {
-            SelectedTreeNode = TreeNodes.FirstOrDefault();
+            SelectedTreeNode = HasRootFiles() ? null : TreeNodes.FirstOrDefault();
         }
     }
 
@@ -3882,11 +3891,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             SelectedTreeNode = parentNode;
             ShowTransientStatus(LocalizationService.Current.Format(TextKeys.NavigatedTo, parentNode.Title));
         }
+        else if (HasRootFiles())
+        {
+            SelectedTreeNode = null;
+            ShowTransientStatus(LocalizationService.Current.Format(TextKeys.NavigatedTo,
+                LocalizationService.Current.Get(UiKeys.CatalogRoot)));
+        }
     }
 
     private bool CanNavigateToParentFolder()
     {
-        return SelectedTreeNode is not null && FindParentTreeNode(TreeNodes, SelectedTreeNode.Key) is not null;
+        return SelectedTreeNode is not null &&
+            (FindParentTreeNode(TreeNodes, SelectedTreeNode.Key) is not null || HasRootFiles());
     }
 
     [RelayCommand(CanExecute = nameof(IsCutEnabled))]
@@ -4317,7 +4333,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IReadOnlyList<CatalogDocument>? selectionToRestore)
     {
         var previouslySelectedName = SelectedBrowserItem?.Name;
-        var nodeKey = SelectedTreeNode?.Key ?? "library";
+        var nodeKey = SelectedTreeNode?.Key ?? string.Empty;
         var baseItems = GetBrowserItems(nodeKey);
         if (deletedItemNamesByNodeKey.TryGetValue(nodeKey, out var deletedNames) && deletedNames.Count > 0)
         {
@@ -5988,18 +6004,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             .Select(root => BuildTreeNodeFromLookup(root, byParent, isExpanded: true))
             .ToArray();
 
-        // Catalogs with root-level files need a browsable parent even when they have no folder.
-        if (entries.Any(entry => string.IsNullOrEmpty(entry.ParentId) && !IsTreeVisibleType(entry)))
-        {
-            return
-            [
-                new BrowserTreeNode(string.Empty, LocalizationService.Current.Get(UiKeys.CatalogRoot),
-                    CatalogDocumentType.Folder.ResolveIconGlyph(), rootNodes, isExpanded: true)
-            ];
-        }
-
         return rootNodes;
     }
+
+    private bool HasRootFiles() =>
+        (catalogRepository?.GetRoots() ?? (inMemoryCatalogEntries ?? [])
+            .Where(entry => string.IsNullOrEmpty(entry.ParentId)).ToArray())
+        .Any(entry => !IsTreeVisibleType(entry));
 
     private static bool IsTreeVisibleType(CatalogDocument entry)
     {
@@ -6382,7 +6393,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Scope = new CatalogQueryScope
                 {
-                    RootId = SelectedTreeNode?.Key ?? "library",
+                    RootId = SelectedTreeNode?.Key ?? string.Empty,
                     IncludeDescendants = false,
                     ImmediateChildrenOnly = true
                 }
