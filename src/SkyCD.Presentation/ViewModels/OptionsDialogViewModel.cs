@@ -258,8 +258,10 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
 
             // Every plugin page is a configuration page. Data-management pages (locations, detectors, AI
             // settings) order themselves before plain settings pages through their descriptor.
+            var enabledPluginIds = initialEnabledPluginIds ?? Plugins.Where(static plugin => plugin.IsEnabled)
+                .Select(static plugin => plugin.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             categories.AddRange(pluginPages.Values
-                .Where(page => Plugins.Any(plugin => plugin.IsEnabled && plugin.Id.Equals(page.Registration.PluginId, StringComparison.OrdinalIgnoreCase)))
+                .Where(page => enabledPluginIds.Contains(page.Registration.PluginId))
                 .OrderBy(static page => page.Order)
                 .ThenBy(page => page.Registration.PluginName, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(page => page.Id, StringComparer.OrdinalIgnoreCase)
@@ -617,6 +619,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
 
     public void SetPlugins(IEnumerable<OptionsPluginItem> plugins)
     {
+        initialEnabledPluginIds = null;
         pluginSelectionBeforeFilter = null;
         var snapshot = plugins.ToArray();
         foreach (var plugin in Plugins) plugin.PropertyChanged -= OnPluginEnabledChanged;

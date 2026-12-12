@@ -16,9 +16,16 @@ public partial class OptionsDialogViewModel
     private PluginConfigurationManager? configurationManager;
     private TimeSpan pluginConfigurationTimeout = TimeSpan.FromMinutes(5);
     private bool disposed;
+    private HashSet<string>? initialEnabledPluginIds;
 
-    public void SetPluginConfigurations(PluginConfigurationManager manager, TimeSpan timeout)
+    public void SetPluginConfigurations(PluginConfigurationManager manager, TimeSpan timeout,
+        IEnumerable<string>? enabledPluginIds = null)
     {
+        if (enabledPluginIds is not null)
+        {
+            initialEnabledPluginIds = enabledPluginIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
         configurationManager = manager;
         pluginConfigurationTimeout = timeout;
         var registrations = manager.GetRegistrations(includeDisabled: true);
