@@ -92,7 +92,8 @@ internal static class CatalogImport
             return BuildEntriesFromPaths(pathImport.Records.Where(record => !string.IsNullOrWhiteSpace(record.Path))
                 .Select(record => CreatePathEntry(record.Path!, record.Size, record.Kind == CatalogRecordKind.Folder,
                     record.Properties.TryGetValue("icon", out var icon) ? icon as string : null)).ToArray(),
-                includeSyntheticRoot: false);
+                includeSyntheticRoot: false,
+                preservePathCase: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
         }
 
         var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
@@ -858,7 +859,8 @@ internal static class CatalogImport
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromPaths(IReadOnlyList<PathEntry> pathEntries,
         IDictionary<string, string?>? ownedParents = null, IReadOnlyList<PathEntry>? anchors = null,
-        ISet<string>? matchedAnchorIds = null, bool nativeJson = false, bool includeSyntheticRoot = true)
+        ISet<string>? matchedAnchorIds = null, bool nativeJson = false, bool includeSyntheticRoot = true,
+        bool preservePathCase = false)
     {
         var entries = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
         var rootId = "library";
@@ -912,7 +914,7 @@ internal static class CatalogImport
                 var isMediaRoot = i == 0 &&
                                   ((name.Length == 2 && char.IsLetter(name[0]) && name[1] == ':') ||
                                    (name.StartsWith('[') && name.EndsWith(']')));
-                var id = CreateImportedNodeId(currentParentId, name);
+                var id = CreateImportedNodeId(currentParentId, name, ignoreCase: !preservePathCase);
                 var isOwnedTerminal = pathEntry.Properties is not null && i == parts.Length - 1;
                 if (isOwnedTerminal)
                 {

@@ -272,8 +272,6 @@ public sealed class LegacyPathCaseCollisionTests
     }
 
     [Theory]
-    [InlineData("legacy-scd", ".scd")]
-    [InlineData("legacy-cscd", ".cscd")]
     [InlineData("legacy-scd-binary", ".scd")]
     public async Task LegacySaveAsExplainsCaseCollisionBeforeReplacingTheTarget(string formatId, string extension)
     {
@@ -306,6 +304,32 @@ public sealed class LegacyPathCaseCollisionTests
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
         var remaining = Assert.Single(entries, entry => entry.Type == CatalogDocumentType.File);
         Assert.Equal("Readme.txt", remaining.Name, ignoreCase: true);
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
+    public async Task LegacyTextSaveAndReopenPreservesCaseDistinctNames(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog" + extension);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        CatalogDocument[] documents =
+        [
+            new() { Id = "mixed", Name = "Readme.txt", Size = 24 },
+            new() { Id = "upper", Name = "README.txt", Size = 24 }
+        ];
+
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            Assert.DoesNotContain(preview.Items, item => item.Name == CaseLoss);
+            return Task.FromResult(true);
+        }, selectedFormatId: formatId));
+        var entries = await new CatalogLoadService(formats).LoadWithFormatAsync(target,
+            (payload, detectedFormat, _) => CatalogImport.ExtractCatalogEntriesForFormat(payload, detectedFormat, () => { }),
+            new Progress<int>(_ => { }));
+        Assert.Contains(entries, entry => entry.Name == "Readme.txt");
+        Assert.Contains(entries, entry => entry.Name == "README.txt");
     }
 
     [Theory]
