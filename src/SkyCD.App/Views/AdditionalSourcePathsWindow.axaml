@@ -26,18 +26,10 @@
             <ItemsControl ItemsSource="{Binding Paths}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:SourcePathRowViewModel">
-                        <Grid ColumnDefinitions="*,Auto"
-                              ColumnSpacing="{DynamicResource SkySpaceXs}"
-                              Margin="{DynamicResource SkyGapBottomXs}">
-                            <TextBox Text="{Binding Path}"
-                                     Padding="{DynamicResource SkyInputPadding}"
-                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AdditionalSourcePathRow}}" />
-                            <Button Grid.Column="1"
-                                    Classes="icon-action"
-                                    Click="OnBrowseClicked"
-                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.BrowseSourcePath}}"
-                                    Content="…" />
-                        </Grid>
+                        <input:FolderPicker FolderPath="{Binding Path}"
+                                            PathName="{i18n:Translate {x:Static i18n:UiKeys.AdditionalSourcePathRow}}"
+                                            PickerTitle="{i18n:Translate {x:Static i18n:UiKeys.BrowseSourcePath}}"
+                                            Margin="{DynamicResource SkyGapBottomXs}" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
