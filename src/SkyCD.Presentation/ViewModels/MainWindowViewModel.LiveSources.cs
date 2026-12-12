@@ -129,7 +129,7 @@ public partial class MainWindowViewModel
             {
                 Id = id,
                 Name = name,
-                ParentId = ResolveCaptureParent(repository, parentId),
+                ParentId = parentId,
                 Type = CatalogDocumentType.Folder,
                 Properties = properties
             });
@@ -486,29 +486,6 @@ public partial class MainWindowViewModel
         {
             await Dispatcher.UIThread.InvokeAsync(Refresh);
         }
-    }
-
-    private static string ResolveCaptureParent(CatalogDocumentRepository repository, string? parentId)
-    {
-        if (parentId is not null && repository.Get(parentId) is { } parent && DropDestination.IsContainer(parent.Type))
-        {
-            return parentId;
-        }
-
-        var root = repository.GetRoots().FirstOrDefault(entry => DropDestination.IsContainer(entry.Type));
-        if (root is not null)
-        {
-            return root.Id;
-        }
-
-        var libraryId = DropDestination.LibraryRootId;
-        repository.Save(libraryId, new CatalogDocument
-        {
-            Id = libraryId,
-            Name = "Library",
-            Type = CatalogDocumentType.Folder
-        });
-        return libraryId;
     }
 
     internal bool CanWriteLiveSources(CatalogDocumentRepository repository) =>

@@ -35,6 +35,45 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     public void Dispose() => sandbox.Dispose();
 
     [Fact]
+    public async Task CreatingLiveSourceInEmptyCatalogDoesNotCreateLibraryRecord()
+    {
+        using var context = new TestContext();
+        using var viewModel = MainWindowViewModel.CreateNewCatalog(context.Repositories);
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestLiveSource();
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+
+        await host.CreateSourceFolderAsync(source, state.Generation, null, "Feed", "test.feed",
+            new Dictionary<string, string?>(), null, sources, CancellationToken.None);
+
+        var folder = Assert.Single(context.Catalog.GetAll());
+        Assert.Equal("Feed", folder.Name);
+        Assert.Null(folder.ParentId);
+        Assert.Null(context.Catalog.Get("library"));
+    }
+
+    [Fact]
+    public async Task CreatingLiveSourceAtRootDoesNotUseAnExistingRootAsParent()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestLiveSource();
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+
+        await host.CreateSourceFolderAsync(source, state.Generation, null, "Feed", "test.feed",
+            new Dictionary<string, string?>(), null, sources, CancellationToken.None);
+
+        Assert.NotNull(context.Catalog.Get("library"));
+        var folder = Assert.Single(context.Catalog.GetAll(), entry => entry.Name == "Feed");
+        Assert.Null(folder.ParentId);
+    }
+
+    [Fact]
     public async Task CreatingLiveSourceFolderPersistsSettingsAndRegistersOnlyAfterValidation()
     {
         using var context = new TestContext();
