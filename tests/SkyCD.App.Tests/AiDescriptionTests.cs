@@ -19,6 +19,7 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -420,6 +421,47 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Contains("agent crashed", viewModel.ErrorText, StringComparison.Ordinal);
         Assert.Equal("Earlier accepted", viewModel.DescriptionText);
         Assert.Equal("User comment", stack.Catalog.Get("entry")!.Properties["Comment"]);
+    }
+
+    [Fact]
+    public async Task SingleAndBatchFailuresUseTheOwningDescriptionPluginCatalog()
+    {
+        const string pluginId = "sample.description-failure";
+        const string catalog = "plugins.sample.description-failure";
+        const string message = "The description provider could not open its input.";
+        const string diagnostic = "private provider diagnostic";
+        var localizer = LocalizationService.Current;
+        localizer.Register(catalog, culture => culture == "en" ? """
+            exceptions:
+              system:
+                io:
+                  io_exception: "The description provider could not open its input."
+            """ : null);
+        try
+        {
+            using var stack = new Stack();
+            using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
+            stack.Catalog.Save("entry", Entry("entry"));
+            var exception = new IOException(diagnostic);
+            var capability = new FakeCapability((_, _) => Task.FromException<GeneratedDescription>(exception));
+            var manager = new DescriptionExtensionManager([capability], _ => pluginId);
+            var service = new AiDescriptionService(stack.Catalog, store, manager.Capability, pluginId: manager.ActivePluginId);
+
+            var failure = await Assert.ThrowsAsync<IOException>(() =>
+                service.GenerateAsync("entry", regenerate: true, CancellationToken.None));
+            Assert.Same(exception, failure);
+            var viewModel = new DescriptionViewModel(catalogDescription: null, service: service, entryId: "entry");
+            await viewModel.GenerateCommand.ExecuteAsync(null);
+            Assert.Contains(message, viewModel.ErrorText, StringComparison.Ordinal);
+            Assert.DoesNotContain(diagnostic, viewModel.ErrorText, StringComparison.Ordinal);
+
+            var batch = await service.GenerateBatchAsync(["entry"], regenerate: true, progress: null, CancellationToken.None);
+            Assert.Equal(message, Assert.Single(batch.Items).Error);
+        }
+        finally
+        {
+            localizer.Unregister(catalog);
+        }
     }
 
     [Fact]

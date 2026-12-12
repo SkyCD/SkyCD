@@ -27,18 +27,24 @@ public sealed class AiDescriptionService
     private readonly IMediaCacheStore store;
     private readonly IDescriptionGeneratorCapability? capability;
     private readonly Func<AiScanPolicy>? scanPolicyFactory;
+    private readonly string? pluginId;
 
     public AiDescriptionService(
         CatalogDocumentRepository repository,
         IMediaCacheStore store,
         IDescriptionGeneratorCapability? capability = null,
-        Func<AiScanPolicy>? scanPolicyFactory = null)
+        Func<AiScanPolicy>? scanPolicyFactory = null,
+        string? pluginId = null)
     {
         this.repository = repository ?? throw new ArgumentNullException(nameof(repository));
         this.store = store ?? throw new ArgumentNullException(nameof(store));
         this.capability = capability;
         this.scanPolicyFactory = scanPolicyFactory;
+        this.pluginId = pluginId;
     }
+
+    internal string DescribeFailure(Exception exception) =>
+        LocalizationService.Current.FindExceptionTranslation(exception, pluginId) ?? exception.Message;
 
     /// <summary>Reports the configured provider and the context an explicit pass would use.</summary>
     public AiDescriptionProviderInfo GetProviderInfo()
@@ -212,7 +218,7 @@ public sealed class AiDescriptionService
             catch (Exception exception)
             {
                 results[index] = new AiDescriptionBatchItemResult(entryId, ResolveName(entryId),
-                    AiDescriptionBatchItemOutcome.Failed, LocalizationService.Current.DescribeException(exception));
+                    AiDescriptionBatchItemOutcome.Failed, DescribeFailure(exception));
             }
             finally
             {
