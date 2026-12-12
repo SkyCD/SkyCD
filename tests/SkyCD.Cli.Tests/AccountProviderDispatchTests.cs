@@ -1,6 +1,9 @@
 using System.IO;
 using System.Text.Json;
+using CommandDotNet;
+using SkyCD.Cli.Execution;
 using SkyCD.Plugin.Feature.LicenseInventory;
+using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -9,6 +12,20 @@ namespace SkyCD.Cli.Tests;
 [Collection("Console capture")]
 public sealed class AccountProviderDispatchTests
 {
+    [Fact]
+    public void ResolverReusesNestedCommandAndAppliesParentJsonSetting()
+    {
+        var root = new ParentCommand { JsonOutput = true };
+        var resolver = new CliContributionDependencyResolver(root);
+
+        Assert.Same(root.Child, resolver.Resolve(typeof(ChildCommand)));
+        Assert.True(root.Child.JsonOutput);
+
+        root.JsonOutput = false;
+        Assert.Same(root.Child, resolver.Resolve(typeof(ChildCommand)));
+        Assert.False(root.Child.JsonOutput);
+    }
+
     [Theory]
     [InlineData("licenses", "licenses")]
     [InlineData("subscriptions", "subscriptions")]
@@ -44,5 +61,16 @@ public sealed class AccountProviderDispatchTests
         var records = document.RootElement.GetProperty(recordCollection);
         Assert.Equal(JsonValueKind.Array, records.ValueKind);
         Assert.Equal(0, records.GetArrayLength());
+    }
+    private sealed class ParentCommand : ISupportsJsonOutput
+    {
+        public bool JsonOutput { get; set; }
+        [Subcommand] public ChildCommand Child { get; } = new("plugin dependency");
+    }
+
+    private sealed class ChildCommand(string dependency) : ISupportsJsonOutput
+    {
+        public string Dependency { get; } = dependency;
+        public bool JsonOutput { get; set; }
     }
 }

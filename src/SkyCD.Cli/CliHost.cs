@@ -811,8 +811,6 @@ public sealed class CliHost(
     {
         try
         {
-            ApplyJsonOutput(command.CommandInstance, jsonOutput);
-
             var canonicalPluginArgs = CanonicalizeCommandTokens(command.CommandInstance.GetType(), pluginArgs);
             var normalizedArgs = NormalizeSystemRunnerArgs(canonicalPluginArgs);
             var exitCode = await Task.Run(() =>
@@ -824,6 +822,7 @@ public sealed class CliHost(
                     var previousResources = Resources.A;
                     try
                     {
+                        ApplyJsonOutput(command.CommandInstance, jsonOutput);
                         var runner = CreateContributionRunner(command.CommandInstance);
                         System.Console.SetOut(TextWriter.Synchronized(stdout));
                         System.Console.SetError(TextWriter.Synchronized(stderr));
@@ -957,9 +956,9 @@ public sealed class CliHost(
 
     internal static void ApplyJsonOutput(object commandInstance, bool jsonOutput)
     {
-        if (jsonOutput && commandInstance is ISupportsJsonOutput jsonCapable)
+        if (commandInstance is ISupportsJsonOutput jsonCapable)
         {
-            jsonCapable.JsonOutput = true;
+            jsonCapable.JsonOutput = jsonOutput;
         }
     }
 
