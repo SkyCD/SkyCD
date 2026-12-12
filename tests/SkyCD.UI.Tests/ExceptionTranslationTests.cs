@@ -43,7 +43,7 @@ public sealed class ExceptionTranslationTests
             PluginId = "sample.stream"
         };
 
-        Assert.Equal(expected, localizer.DescribeException(exception));
+        Assert.Equal("Private stream diagnostic", localizer.DescribeException(exception));
         Assert.Equal(expected, localizer.FindPluginFailureTranslation(failure));
         Assert.Equal("Private stream diagnostic", exception.Message);
 

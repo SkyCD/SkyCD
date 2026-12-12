@@ -9,6 +9,8 @@ namespace SkyCD.UI.Localization;
 /// <summary>Resolves user-facing exception text by CLR type using the host's translation catalogs.</summary>
 public static class ExceptionTranslations
 {
+    private static readonly string GenericIoExceptionKey = ExceptionTranslationKey.FromType(typeof(IOException));
+
     /// <summary>Returns a translation or the original exception message.</summary>
     public static string DescribeException(this ILocalizationService localizer, Exception exception, params object[] arguments) =>
         FindTranslation(localizer, exception, null, arguments) ?? exception.Message;
@@ -28,7 +30,8 @@ public static class ExceptionTranslations
             ? null
             : FindTranslation(localizer, failure.TranslationKey,
                 string.IsNullOrWhiteSpace(failure.PluginId) ? null : localizer.ForPlugin(failure.PluginId),
-                failure.TranslationArguments.ToArray());
+                failure.TranslationArguments.ToArray(),
+                failure.TranslationKey == GenericIoExceptionKey ? "exceptions.plugin_io_failure" : null);
 
     private static string? FindTranslation(ILocalizationService localizer, Exception exception,
         ILocalizationScope? scope, object[] arguments)

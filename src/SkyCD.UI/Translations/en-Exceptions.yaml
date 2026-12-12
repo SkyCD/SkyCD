@@ -1,4 +1,5 @@
 exceptions:
+  plugin_io_failure: "A file or stream operation failed."
   sky_cd:
     documents:
       collection_duplicate_name_exception: "A collection named '{0}' already exists."
@@ -38,7 +39,6 @@ exceptions:
       file_not_found_exception: "The requested file could not be found."
       file_not_found_exception_with_file_name: "The file '{0}' could not be found."
       invalid_data_exception: "The data is invalid or damaged."
-      io_exception: "A file or stream operation failed."
       path_too_long_exception: "The file or directory path is too long."
     net:
       http:
