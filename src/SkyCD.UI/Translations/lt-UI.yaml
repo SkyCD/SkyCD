@@ -189,6 +189,9 @@ window:
     tools: "Įrankiai"
     project_settings: "Projekto nustatymai"
     browse_folder: "Naršyti aplanką"
+    browse_file: "Naršyti failus"
+    file_picker:
+      required: "Pasirinkite esamą failą."
     browse_catalog: "Naršyti"
     add_plugin_repository_tooltip: "Pridėti saugyklą"
     remove_plugin_repository_tooltip: "Pašalinti saugyklą"

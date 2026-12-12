@@ -225,6 +225,8 @@ public static class UiKeys
     public const string PluginMarketplaceListLoading = "core.window.plugins.marketplace_list_loading";
     public const string Browse = "core.common.browse";
     public const string BrowseFolder = "core.window.general.browse_folder";
+    public const string BrowseFile = "core.window.general.browse_file";
+    public const string FilePickerRequired = "core.window.general.file_picker.required";
     public const string BrowseCatalog = "core.window.general.browse_catalog";
     public const string CatalogRoot = "core.window.catalog.root";
     public const string Plugins = "core.window.plugins.title";
