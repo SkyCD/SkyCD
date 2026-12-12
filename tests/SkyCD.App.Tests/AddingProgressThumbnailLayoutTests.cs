@@ -71,8 +71,8 @@ public sealed class AddingProgressThumbnailLayoutTests
         var grid = RootGrid();
 
         Assert.Equal("Auto,Auto,*", (string?)grid.Attribute("RowDefinitions"));
-        var errorLog = Assert.Single(grid.Elements(Avalonia + "Grid"),
-            element => ContainsText(element, "UiKeys.ErrorLog}"));
+        var errorLog = Assert.Single(grid.Elements(),
+            element => element.Name.LocalName == "OperationLogViewer");
         Assert.Equal("2", (string?)errorLog.Attribute("Grid.Row"));
 
         var parent = grid.Parent!;
@@ -91,12 +91,7 @@ public sealed class AddingProgressThumbnailLayoutTests
     [Fact]
     public void FixedDialog_HasNoOuterScroller()
     {
-        var viewerNames = WindowDocument().Descendants(Avalonia + "ScrollViewer")
-            .Select(viewer => (string?)viewer.Attribute(Xaml + "Name"))
-            .ToList();
-
-        Assert.DoesNotContain("ProgressContentScroller", viewerNames);
-        Assert.Contains("LogScrollViewer", viewerNames);
+        Assert.Empty(WindowDocument().Descendants(Avalonia + "ScrollViewer"));
     }
 
     [Fact]

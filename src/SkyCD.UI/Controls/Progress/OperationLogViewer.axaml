@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization"
+             xmlns:converters="using:Avalonia.Data.Converters"
+             x:Class="SkyCD.UI.Controls.Progress.OperationLogViewer"
+             x:Name="Viewer">
+    <Grid RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
+            <TextBlock Text="{Binding #Viewer.Header}"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Content="{i18n:Translate {x:Static i18n:UiKeys.CopyLog}}"
+                    Click="OnCopyLogClicked"
+                    IsVisible="{Binding #Viewer.CopyTextProvider, Converter={x:Static converters:ObjectConverters.IsNotNull}}"
+                    Padding="{DynamicResource SkyControlPadding}" />
+            <Button Grid.Column="2"
+                    Content="{i18n:Translate {x:Static i18n:UiKeys.ClearLog}}"
+                    Command="{Binding #Viewer.ClearCommand}"
+                    IsVisible="{Binding #Viewer.ClearCommand, Converter={x:Static converters:ObjectConverters.IsNotNull}}"
+                    Padding="{DynamicResource SkyControlPadding}" />
+        </Grid>
+        <Border Grid.Row="1"
+                MinHeight="{DynamicResource SkyOperationLogMinHeight}"
+                BorderBrush="{DynamicResource ThemeBorderLowBrush}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource SkyCornerRadiusMedium}"
+                Background="{DynamicResource ThemeBackgroundBrush}">
+            <ScrollViewer x:Name="LogScrollViewer"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding #Viewer.ItemsSource}"
+                              ItemTemplate="{Binding #Viewer.ItemTemplate}" />
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

@@ -491,6 +491,8 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
         });
     }
 
+    public Func<string> CopyLogTextProvider => GetFullLogText;
+
     public string GetFullLogText()
     {
         if (Application.Current is null || Dispatcher.UIThread.CheckAccess())

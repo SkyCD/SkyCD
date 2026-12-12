@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
+        xmlns:progress="clr-namespace:SkyCD.UI.Controls.Progress;assembly=SkyCD.UI"
         xmlns:ops="clr-namespace:SkyCD.Presentation.Operations;assembly=SkyCD.Presentation"
         x:Class="SkyCD.App.Views.AddingProgressWindow"
         x:DataType="vm:AddingProgressDialogViewModel"
@@ -129,71 +130,21 @@
                              Height="14" />
             </StackPanel>
 
-            <!-- Always-visible error log -->
-            <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ErrorLog}}"
-                               FontWeight="SemiBold"
-                               VerticalAlignment="Center" />
-                    <Button Grid.Column="1"
-                            Content="{i18n:Translate {x:Static i18n:UiKeys.CopyLog}}"
-                            Click="OnCopyLogClicked"
-                            Padding="{DynamicResource SkyControlPadding}" />
-                    <Button Grid.Column="2"
-                            Content="{i18n:Translate {x:Static i18n:UiKeys.ClearLog}}"
-                            Command="{Binding ClearLogCommand}"
-                            Padding="{DynamicResource SkyControlPadding}" />
-                </Grid>
-                <Border Grid.Row="1"
-                        MinHeight="90"
-                        BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{DynamicResource SkyCornerRadiusMedium}"
-                        Background="{DynamicResource ThemeBackgroundBrush}">
-                    <ScrollViewer x:Name="LogScrollViewer"
-                                  HorizontalScrollBarVisibility="Disabled"
-                                  VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding LogEntries}">
-                            <ItemsControl.ItemTemplate>
-                                <!--
-                                    Compact log row (issue #1203): fixed timestamp and glyph columns so
-                                    every message starts at the same x, wrapping message column so long
-                                    paths never need horizontal scrolling. The glyph column reuses
-                                    SkyIconSize instead of space padding, which cannot align emoji.
-                                -->
-                                <DataTemplate x:DataType="ops:OperationLogEntry">
-                                    <Grid Margin="{DynamicResource SkyControlPaddingTight}"
-                                          ColumnSpacing="{DynamicResource SkySpaceXs}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding CompactTimestamp, StringFormat='[{0}]'}"
-                                                   FontFamily="Cascadia Code,Consolas,Courier New,monospace"
-                                                   FontSize="{DynamicResource SkyFontSecondary}"
-                                                   VerticalAlignment="Top" />
-                                        <TextBlock Grid.Column="1"
-                                                   Text="{Binding LevelGlyph}"
-                                                   AutomationProperties.Name="{Binding LevelAutomationName}"
-                                                   FontFamily="Cascadia Code,Consolas,Courier New,monospace"
-                                                   FontSize="{DynamicResource SkyFontSecondary}"
-                                                   Width="{DynamicResource SkyIconSize}"
-                                                   HorizontalAlignment="Center"
-                                                   TextAlignment="Center"
-                                                   VerticalAlignment="Top" />
-                                        <TextBlock Grid.Column="2"
-                                                   Text="{Binding CompactMessage}"
-                                                   FontFamily="Cascadia Code,Consolas,Courier New,monospace"
-                                                   FontSize="{DynamicResource SkyFontSecondary}"
-                                                   TextWrapping="Wrap" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                </Border>
-            </Grid>
+            <progress:OperationLogViewer x:Name="OperationLog"
+                                         Grid.Row="2"
+                                         Header="{i18n:Translate {x:Static i18n:UiKeys.ErrorLog}}"
+                                         ItemsSource="{Binding LogEntries}"
+                                         CopyTextProvider="{Binding CopyLogTextProvider}"
+                                         ClearCommand="{Binding ClearLogCommand}">
+                <progress:OperationLogViewer.ItemTemplate>
+                    <DataTemplate x:DataType="ops:OperationLogEntry">
+                        <progress:OperationLogRow Timestamp="{Binding CompactTimestamp}"
+                                                  SeverityGlyph="{Binding LevelGlyph}"
+                                                  SeverityName="{Binding LevelAutomationName}"
+                                                  Message="{Binding CompactMessage}" />
+                    </DataTemplate>
+                </progress:OperationLogViewer.ItemTemplate>
+            </progress:OperationLogViewer>
         </Grid>
 
         <!-- Footer: status, analysis time and Cancel, sharing one baseline and pinned inside the window inset -->

@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SkyCD.UI.Controls.Progress.OperationLogRow"
+             x:Name="Row">
+    <Grid Margin="{DynamicResource SkyControlPaddingTight}"
+          ColumnSpacing="{DynamicResource SkySpaceXs}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding #Row.Timestamp, StringFormat='[{0}]'}"
+                   FontFamily="Cascadia Code,Consolas,Courier New,monospace"
+                   FontSize="{DynamicResource SkyFontSecondary}"
+                   VerticalAlignment="Top" />
+        <TextBlock Grid.Column="1"
+                   Text="{Binding #Row.SeverityGlyph}"
+                   AutomationProperties.Name="{Binding #Row.SeverityName}"
+                   FontFamily="Cascadia Code,Consolas,Courier New,monospace"
+                   FontSize="{DynamicResource SkyFontSecondary}"
+                   Width="{DynamicResource SkyIconSize}"
+                   HorizontalAlignment="Center"
+                   TextAlignment="Center"
+                   VerticalAlignment="Top" />
+        <TextBlock Grid.Column="2"
+                   Text="{Binding #Row.Message}"
+                   FontFamily="Cascadia Code,Consolas,Courier New,monospace"
+                   FontSize="{DynamicResource SkyFontSecondary}"
+                   TextWrapping="Wrap" />
+    </Grid>
+</UserControl>
