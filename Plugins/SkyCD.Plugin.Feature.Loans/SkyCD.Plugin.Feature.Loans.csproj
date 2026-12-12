@@ -25,7 +25,7 @@
     </ItemGroup>
     <ItemGroup>
         <!-- Shared application icon so the dialog windows resolve /Assets/skycd.ico in this assembly. -->
-        <AvaloniaResource Include="..\..\src\SkyCD.App\Assets\skycd.ico" Link="Assets\skycd.ico"/>
+        <AvaloniaResource Include="..\..\src\SkyCD.UI\Assets\skycd.ico" Link="Assets\skycd.ico"/>
     </ItemGroup>
     <ItemGroup>
         <EmbeddedResource Include="Translations\*.yaml" />

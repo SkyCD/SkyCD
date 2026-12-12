@@ -13,7 +13,7 @@ public sealed class ErrorForegroundContrastTests
     [InlineData("Dark", "#282828")]
     public void ValidationErrorForeground_MeetsNormalTextContrastInEachTheme(string theme, string background)
     {
-        var tokensPath = Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Styles", "DesignTokens.axaml");
+        var tokensPath = Path.Combine(FindRepoRoot(), "src", "SkyCD.UI", "Styles", "DesignTokens.axaml");
         var document = XDocument.Load(tokensPath);
         XNamespace avalonia = "https://github.com/avaloniaui";
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";

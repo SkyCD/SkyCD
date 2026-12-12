@@ -67,6 +67,12 @@ An explicit culture passed to `Get` only controls that lookup.
 
 ## Filesystem language packs and Options
 
+Keep built-in labels used by reusable controls in the `SkyCD.UI` catalogs.
+The desktop plugin management screen ships its own labels in
+`SkyCD.App/Translations/*-PluginOptions.yaml`. The app build copies those files
+into the same culture directories so language-pack overrides keep using the
+existing keys.
+
 The build and publish output includes `Data/i18n/{culture}/*.yaml`, for example
 `Data/i18n/lt/lt-UI.yaml`. Each directory name is a .NET culture code. The YAML
 files contain local keys such as `common.cancel: Atšaukti` (omit the `core.` prefix).

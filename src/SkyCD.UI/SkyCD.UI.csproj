@@ -10,6 +10,7 @@
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyWriteErrorData.cs" Link="Shared/FileFormatLoss/LegacyWriteErrorData.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCaseLossNames.cs" Link="Shared/FileFormatLoss/LegacyCaseLossNames.cs" />
         <PackageReference Include="Avalonia" Version="12.1.6"/>
+        <PackageReference Include="Avalonia.Themes.Simple" Version="12.1.6"/>
         <PackageReference Include="YamlDotNet" Version="18.1.0"/>
         <PackageReference Include="SmartFormat" Version="3.6.2"/>
         <PackageReference Include="I18Next.Net" Version="2.0.0"/>
@@ -22,7 +23,7 @@
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\SkyCD.Formatting\SkyCD.Formatting.csproj"/>
-        <AvaloniaResource Include="../SkyCD.App/Assets/skycd.ico" Link="Assets/skycd.ico"/>
+        <AvaloniaResource Include="Assets/skycd.ico"/>
         <EmbeddedResource Include="Translations\*.yaml"/>
         <Content Include="Translations\en-*.yaml" Link="Data\i18n\en\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
         <Content Include="Translations\lt-*.yaml" Link="Data\i18n\lt\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>

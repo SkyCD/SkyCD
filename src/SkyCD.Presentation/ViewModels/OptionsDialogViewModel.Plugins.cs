@@ -53,10 +53,10 @@ public partial class OptionsDialogViewModel
         PluginSectionFilter != PluginSectionFilter.Installed && !IsPluginPathScanning;
 
     public string InstalledPluginsHeader =>
-        FormatSectionHeader(UiKeys.PluginInstalledSectionHeader, InstalledPluginsCount, IsPluginPathScanning);
+        FormatSectionHeader("core.window.plugins.installed_section_header", InstalledPluginsCount, IsPluginPathScanning);
 
     public string MarketplacePluginsHeader =>
-        FormatSectionHeader(UiKeys.PluginMarketplaceSectionHeader, MarketplacePluginsCount, IsMarketplaceLoading);
+        FormatSectionHeader("core.window.plugins.marketplace_section_header", MarketplacePluginsCount, IsMarketplaceLoading);
 
     public int InstalledPluginsCount => FilteredPlugins.Count;
 

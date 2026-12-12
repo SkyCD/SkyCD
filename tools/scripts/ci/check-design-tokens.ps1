@@ -30,7 +30,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$tokenFile = Join-Path $RepositoryRoot "src/SkyCD.App/Styles/DesignTokens.axaml"
+$tokenFile = Join-Path $RepositoryRoot "src/SkyCD.UI/Styles/DesignTokens.axaml"
 $literalPattern = '(FontSize|Spacing|RowSpacing|ColumnSpacing)="[0-9.]+"'
 $insetPattern = '(?:(?:[A-Za-z]+)\.)?(?:Margin|Padding)="(?<inset>[^"]*)"'
 $insetSetterPattern = 'Property="(?:(?:[A-Za-z]+)\.)?(?:Margin|Padding)" Value="(?<inset>[^"]*)"'
@@ -63,9 +63,9 @@ function Test-LiteralInset([string]$value) {
 }
 
 if (-not (Test-Path -LiteralPath $tokenFile)) {
-    Add-Violation "src/SkyCD.App/Styles/DesignTokens.axaml is missing."
+    Add-Violation "src/SkyCD.UI/Styles/DesignTokens.axaml is missing."
     Write-Host "Design token violations:" -ForegroundColor Red
-    Write-Host "  - src/SkyCD.App/Styles/DesignTokens.axaml is missing." -ForegroundColor Red
+    Write-Host "  - src/SkyCD.UI/Styles/DesignTokens.axaml is missing." -ForegroundColor Red
     exit 1
 }
 

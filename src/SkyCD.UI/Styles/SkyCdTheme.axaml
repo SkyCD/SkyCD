@@ -1,0 +1,28 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
+        x:Class="SkyCD.UI.Styles.SkyCdTheme">
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://SkyCD.UI/Styles/DesignTokens.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <!-- The packaged IconPacks theme was compiled against an older Avalonia binding API. -->
+            <ControlTheme x:Key="{x:Type iconPacks:PackIconControl}" TargetType="iconPacks:PackIconControl">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Path Data="{TemplateBinding Data}"
+                              Fill="{TemplateBinding Foreground}"
+                              Stretch="Uniform"
+                              UseLayoutRounding="False" />
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
+        </ResourceDictionary>
+    </Styles.Resources>
+    <SimpleTheme />
+    <StyleInclude Source="avares://SkyCD.UI/Styles/GlobalStyles.axaml" />
+    <StyleInclude Source="avares://SkyCD.UI/Styles/TabControlStyles.axaml" />
+    <StyleInclude Source="avares://SkyCD.UI/Styles/IconStyles.axaml" />
+    <StyleInclude Source="avares://SkyCD.UI/Styles/ButtonStyles.axaml" />
+</Styles>
