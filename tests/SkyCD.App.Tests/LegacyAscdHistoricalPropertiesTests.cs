@@ -180,6 +180,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         var input = workspace.GetPath("mixed.ascd");
         await WriteCatalogAsync(input,
             """{"id":"library","name":"Named library","kind":"Folder"}""",
+            """{"id":"linked","fullPath":"Linked","kind":"Folder","parentId":"library","properties":{"Note":"Linked"}}""",
             """{"id":"ordinary","fullPath":" Branch /ordinary.txt","size":12}""",
             """{"id":"branch","fullPath":"Branch","kind":"Folder","size":48,"properties":{"BranchNotes":{"I":"upper","i":"lower"}}}""",
             """{"id":"file","fullPath":"Branch/report.txt","size":24,"icon":"wrapper","status":"wrapper","properties":{"Icon":"custom","StatusName":"stored","Null":null}}""",
@@ -209,9 +210,10 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         var reopened = repository.GetAll();
 
         Assert.Equal("Named library", Assert.Single(reopened, entry => entry.Id == "library").Name);
+        Assert.Equal("library", Assert.Single(reopened, entry => entry.Id == "linked").ParentId);
         var branch = Assert.Single(reopened, entry => entry.Id == "branch");
         Assert.Equal(SkyCD.Documents.Enum.CatalogDocumentType.Folder, branch.Type);
-        Assert.Equal("library", branch.ParentId);
+        Assert.Null(branch.ParentId);
         Assert.Equal(48L, branch.Size);
         var notes = Assert.IsType<Dictionary<string, object?>>(branch.Properties["BranchNotes"]);
         Assert.Equal("upper", notes["I"]);

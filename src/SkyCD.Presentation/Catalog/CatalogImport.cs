@@ -455,10 +455,8 @@ internal static class CatalogImport
             var matchedAnchorIds = new HashSet<string>(StringComparer.Ordinal);
             var pathTerminalParents = new Dictionary<string, string?>(StringComparer.Ordinal);
             var projectedIds = new HashSet<string>(StringComparer.Ordinal);
-            var hasLibraryParent = entries.TryGetValue("library", out var existingLibrary) &&
-                existingLibrary.ParentId is null && existingLibrary.Type == CatalogDocumentType.Folder;
             foreach (var document in BuildEntriesFromPaths(paths, pathTerminalParents, anchors, matchedAnchorIds, nativeJson,
-                         includeSyntheticRoot: hasLibraryParent))
+                         includeSyntheticRoot: false))
             {
                 if (!projectedIds.Add(document.Id))
                 {
@@ -468,15 +466,6 @@ internal static class CatalogImport
                 if (matchedAnchorIds.Contains(document.Id))
                 {
                     // The structured document is authoritative; the path only anchors its children.
-                    continue;
-                }
-
-                if (document is { Id: "library", ParentId: null } &&
-                    entries.TryGetValue(document.Id, out var structuredRoot) &&
-                    structuredRoot.ParentId is null && structuredRoot.Type == CatalogDocumentType.Folder)
-                {
-                    // Both groups share the desktop's reserved root, with the structured row
-                    // providing its actual name and metadata.
                     continue;
                 }
 
