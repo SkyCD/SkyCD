@@ -253,6 +253,34 @@ public sealed class CatalogImportTests
         Assert.Equal(12, child.Size);
     }
 
+    [Theory]
+    [InlineData("example-format")]
+    [InlineData("legacy-ascd")]
+    [InlineData("skycd-json")]
+    public void StructuredPluginRecordsKeepParentsEvenWhenPathsSuggestAnotherTree(string formatId)
+    {
+        CatalogRecord[] records =
+        [
+            new("library", "Library", CatalogRecordKind.Folder) { Path = @"unrelated\library" },
+            new("other", "Other", CatalogRecordKind.Folder) { Path = @"unrelated\other" },
+            new("-1", "Real folder", CatalogRecordKind.Folder) { Path = @"unrelated\real" },
+            new("child", "x.txt", CatalogRecordKind.File)
+                { ParentId = "library", Path = @"unrelated\other\x.txt", Size = 12 },
+            new("another-child", "y.txt", CatalogRecordKind.File) { ParentId = "-1", Path = @"unrelated\y.txt" }
+        ];
+        var payload = new CatalogFileImport(records, new Dictionary<string, JsonElement>());
+
+        var documents = CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId, () => { });
+
+        Assert.Equal(5, documents.Count);
+        Assert.Null(Assert.Single(documents, entry => entry.Id == "library").ParentId);
+        Assert.Null(Assert.Single(documents, entry => entry.Id == "other").ParentId);
+        var child = Assert.Single(documents, entry => entry.Id == "child");
+        Assert.Equal("library", child.ParentId);
+        Assert.Equal(12, child.Size);
+        Assert.Equal("-1", Assert.Single(documents, entry => entry.Id == "another-child").ParentId);
+    }
+
     [Fact]
     public async Task LegacyImportPreservesCaseSensitiveHttpsPathsUnderOneHost()
     {
