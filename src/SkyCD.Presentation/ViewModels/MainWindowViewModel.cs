@@ -2614,7 +2614,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             foreach (var doc in documents)
             {
-                var parentKey = doc.ParentId ?? "library";
+                var parentKey = doc.ParentId ?? string.Empty;
                 if (!addedItemsByNodeKey.TryGetValue(parentKey, out var list))
                 {
                     list = [];
@@ -2804,7 +2804,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         else
         {
-            var nodeKey = SelectedTreeNode?.Key ?? "library";
+            var nodeKey = SelectedTreeNode?.Key ?? string.Empty;
             if (!deletedItemNamesByNodeKey.TryGetValue(nodeKey, out var deletedNamesSet))
             {
                 deletedNamesSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -3398,7 +3398,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         // Entries projected by a plugin are not stored in the catalog; stage the rename the same way
         // the Properties dialog does so the list shows it for the rest of the session.
-        StageBrowserItemRename(SelectedTreeNode?.Key ?? "library", item.Name, newName);
+        StageBrowserItemRename(SelectedTreeNode?.Key ?? string.Empty, item.Name, newName);
         return true;
     }
 
@@ -4287,7 +4287,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private string GetBrowserItemObjectKey(CatalogDocument item)
     {
-        var nodeKey = SelectedTreeNode?.Key ?? "library";
+        var nodeKey = SelectedTreeNode?.Key ?? string.Empty;
         var originalName = ResolveOriginalBrowserItemName(nodeKey, item.Name);
         return $"item:{nodeKey}:{originalName}";
     }
@@ -4317,7 +4317,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IReadOnlyList<CatalogDocument>? selectionToRestore)
     {
         var previouslySelectedName = SelectedBrowserItem?.Name;
-        var nodeKey = SelectedTreeNode?.Key ?? "library";
+        var nodeKey = SelectedTreeNode?.Key ?? string.Empty;
         var baseItems = GetBrowserItems(nodeKey);
         if (deletedItemNamesByNodeKey.TryGetValue(nodeKey, out var deletedNames) && deletedNames.Count > 0)
         {
@@ -6382,7 +6382,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 Scope = new CatalogQueryScope
                 {
-                    RootId = SelectedTreeNode?.Key ?? "library",
+                    RootId = SelectedTreeNode?.Key ?? string.Empty,
                     IncludeDescendants = false,
                     ImmediateChildrenOnly = true
                 }
