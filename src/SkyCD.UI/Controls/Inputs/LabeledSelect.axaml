@@ -37,6 +37,14 @@
         <Style Selector="Button.select-option.current">
             <Setter Property="Background" Value="{DynamicResource ThemeBorderHighBrush}" />
         </Style>
+        <Style Selector="Border.select-group-line">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderMidBrush}" />
+        </Style>
+        <Style Selector="Border.select-group-line.leading">
+            <Setter Property="Width" Value="{DynamicResource SkySpaceSm}" />
+        </Style>
         <Style Selector="TextBlock.select-group">
             <Setter Property="Padding" Value="{DynamicResource SkyControlPadding}" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -84,7 +92,7 @@
                 <Border Width="{Binding #SelectEditor.Bounds.Width}"
                         Background="{DynamicResource ThemeBackgroundBrush}"
                         BorderBrush="{DynamicResource ThemeBorderMidBrush}" BorderThickness="1"
-                        CornerRadius="{DynamicResource SkyCornerRadius}"
+                        CornerRadius="{DynamicResource SkyCornerRadiusLarge}"
                         Padding="{DynamicResource SkyInsetSm}"
                         KeyDown="OnPopupKeyDown">
                     <Grid RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">

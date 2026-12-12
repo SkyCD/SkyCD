@@ -202,7 +202,7 @@ public sealed partial class LabeledSelect : UserControl
             {
                 if (group.Key is { } heading)
                 {
-                    OptionRows.Children.Add(new TextBlock { Text = heading, Classes = { "select-group" } });
+                    OptionRows.Children.Add(CreateGroupHeading(heading));
                 }
 
                 foreach (var option in group)
@@ -215,6 +215,20 @@ public sealed partial class LabeledSelect : UserControl
         }
 
         RefreshSelection();
+    }
+
+    private static Grid CreateGroupHeading(string heading)
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*") };
+        var label = new TextBlock { Text = heading, Classes = { "select-group" } };
+        var trailingLine = new Border { Classes = { "select-group-line" } };
+
+        Grid.SetColumn(label, 1);
+        Grid.SetColumn(trailingLine, 2);
+        row.Children.Add(new Border { Classes = { "select-group-line", "leading" } });
+        row.Children.Add(label);
+        row.Children.Add(trailingLine);
+        return row;
     }
 
     private Button CreateOptionRow(SelectOption option)

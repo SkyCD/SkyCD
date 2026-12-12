@@ -88,7 +88,7 @@ public sealed class LabeledSelectTests
             search.Text = "ART";
             Dispatcher.UIThread.RunJobs();
             var rows = field.FindControl<StackPanel>("OptionRows")!;
-            Assert.Equal("Music", Assert.Single(rows.Children.OfType<TextBlock>()).Text);
+            Assert.Equal("Music", Assert.Single(GroupLabels(rows)));
             Assert.False(Assert.Single(rows.Children.OfType<CheckBox>()).IsChecked);
             Press(window, Key.Down, PhysicalKey.ArrowDown);
             Assert.True(Assert.Single(rows.Children.OfType<CheckBox>()).IsFocused);
@@ -98,7 +98,7 @@ public sealed class LabeledSelectTests
             Assert.True(field.FindControl<Popup>("OptionsPopup")!.IsOpen);
 
             options.Add(new("Artwork", "artwork", "Details"));
-            Assert.Equal(new[] { "Music", "Details" }, rows.Children.OfType<TextBlock>().Select(row => row.Text));
+            Assert.Equal(new[] { "Music", "Details" }, GroupLabels(rows));
             Assert.Equal(2, rows.Children.OfType<CheckBox>().Count());
             search.Focus();
             Press(window, Key.Escape, PhysicalKey.Escape);
@@ -113,6 +113,11 @@ public sealed class LabeledSelectTests
             window.Close();
         }
     }
+
+    private static string?[] GroupLabels(StackPanel rows) =>
+        rows.Children.OfType<Grid>()
+            .Select(row => Assert.Single(row.Children.OfType<TextBlock>()).Text)
+            .ToArray();
 
     private static void Press(Window window, Key key, PhysicalKey physicalKey)
     {
