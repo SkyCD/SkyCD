@@ -87,6 +87,16 @@ internal static class CatalogImport
             return ExtractCatalogEntriesCore(payload, reportPropertyFallback, nativeJson: true);
         }
 
+        // Historical ASCD records can be path-only or use paths to anchor named records.
+        // Other structured file-reader results already specify their tree explicitly.
+        if (!formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase) &&
+            payload is CatalogFileImport structuredImport &&
+            structuredImport.Records.All(record => !string.IsNullOrWhiteSpace(record.Id) && record.Name.Length > 0))
+        {
+            return BuildStructuredEntries(structuredImport.Records.Select(BuildFileImportRow).ToArray(),
+                reportPropertyFallback: null, nativeJson: false);
+        }
+
         if (payload is CatalogFileImport pathImport && LegacyPathCaseCollisions.SupportsFormat(formatId))
         {
             if (pathImport.Records.All(record => !string.IsNullOrWhiteSpace(record.Id)))

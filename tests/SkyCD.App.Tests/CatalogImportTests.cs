@@ -254,6 +254,28 @@ public sealed class CatalogImportTests
     }
 
     [Fact]
+    public void StructuredPluginRecordsKeepParentsEvenWhenPathsSuggestAnotherTree()
+    {
+        CatalogRecord[] records =
+        [
+            new("library", "Library", CatalogRecordKind.Folder) { Path = @"unrelated\library" },
+            new("other", "Other", CatalogRecordKind.Folder) { Path = @"unrelated\other" },
+            new("child", "x.txt", CatalogRecordKind.File)
+                { ParentId = "library", Path = @"unrelated\other\x.txt", Size = 12 }
+        ];
+        var payload = new CatalogFileImport(records, new Dictionary<string, JsonElement>());
+
+        var documents = CatalogImport.ExtractCatalogEntriesForFormat(payload, "example-format", () => { });
+
+        Assert.Equal(3, documents.Count);
+        Assert.Null(Assert.Single(documents, entry => entry.Id == "library").ParentId);
+        Assert.Null(Assert.Single(documents, entry => entry.Id == "other").ParentId);
+        var child = Assert.Single(documents, entry => entry.Id == "child");
+        Assert.Equal("library", child.ParentId);
+        Assert.Equal(12, child.Size);
+    }
+
+    [Fact]
     public async Task LegacyImportPreservesCaseSensitiveHttpsPathsUnderOneHost()
     {
         const string catalog = """
