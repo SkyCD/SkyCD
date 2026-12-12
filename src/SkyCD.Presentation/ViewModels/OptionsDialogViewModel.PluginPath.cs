@@ -77,7 +77,11 @@ public partial class OptionsDialogViewModel
     [RelayCommand]
     private Task RescanPluginPathAsync() => CommitPluginPathAsync();
 
-    /// <summary>Loads the plugin list when the dialog opens and after plugin actions change the folder contents.</summary>
+    /// <summary>Populates the installed list from the already discovered runtime when Options opens.</summary>
+    public Task LoadInstalledPluginsAsync(Func<CancellationToken, Task> load) =>
+        StartPluginPathScanAsync(scanner: (_, token) => load(token));
+
+    /// <summary>Re-discovers plugins after an explicit refresh or changes to the folder contents.</summary>
     public Task ReloadPluginsAsync() => StartPluginPathScanAsync();
 
     /// <summary>Refreshes the persisted runtime after an immediate marketplace install.</summary>

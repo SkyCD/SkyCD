@@ -36,7 +36,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
     private const string LoansAssemblyFileName = "SkyCD.Plugin.Feature.Loans.dll";
 
     [AvaloniaFact]
-    public async Task OpenOptions_RefreshesThePluginList_ThroughTheAppScopedInstaller()
+    public async Task OpenOptions_UsesRuntimeSnapshot_AndExplicitRefreshStillDiscoversPlugins()
     {
         using var sandbox = new AppDataSandbox();
         using var services = SkyCD.App.App.CreateAppServiceProvider();
@@ -54,6 +54,13 @@ public sealed class OptionsPluginRefreshIntegrationTests
         options.PluginPath = pluginFolder;
         optionsRepository.Save(AppOptionsDocument.DocumentId, options);
 
+        var pluginManager = services.Resolve<PluginManager>();
+        pluginManager.Discover(pluginFolder, services.Resolve<HostVersionProvider>().Current);
+        ServiceProvider.ReregisterPluginsService();
+        var runtimeChanges = 0;
+        void OnRuntimeChanged(object? sender, EventArgs args) => runtimeChanges++;
+        pluginManager.PluginsChanged += OnRuntimeChanged;
+
         using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
         var window = services.Resolve<MainWindow>();
         window.DataContext = viewModel;
@@ -69,11 +76,17 @@ public sealed class OptionsPluginRefreshIntegrationTests
             var dialog = Assert.IsType<OptionsDialogViewModel>(optionsWindow!.DataContext);
             Assert.Equal(pluginFolder, dialog.PluginPath);
 
-            // Drive the real MainWindow scan to completion instead of racing the open-time pass.
+            PumpUntil(() => !dialog.IsPluginPathScanning);
+            Assert.False(dialog.PluginScanFailed);
+            Assert.Contains(dialog.Plugins, plugin => plugin.Id == LoansPluginId);
+            Assert.Equal(0, runtimeChanges);
+
+            // An explicit refresh still takes the real discovery and activation path.
             var scan = dialog.ReloadPluginsAsync();
             PumpUntilCompleted(scan);
             await scan;
 
+            Assert.Equal(1, runtimeChanges);
             Assert.False(dialog.IsPluginPathScanning);
             // The reported failure: the pass threw and the dialog surfaced the retry banner.
             Assert.False(dialog.PluginScanFailed);
@@ -85,6 +98,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
         }
         finally
         {
+            pluginManager.PluginsChanged -= OnRuntimeChanged;
             optionsWindow?.Close();
             PumpUntil(() => optionsWindow is null || !window.OwnedWindows.Contains(optionsWindow));
             window.DataContext = null;

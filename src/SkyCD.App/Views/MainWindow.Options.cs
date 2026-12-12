@@ -147,7 +147,6 @@ public partial class MainWindow
                 ? options.OptionsCategoryId
                 : e.PreselectCategoryId;
             e.Dialog.RestoreSettingCategory(requestedCategory, options.OptionsTabIndex);
-            var initialCategory = e.Dialog.SelectedSettingCategory?.Id;
 
             bool? accepted = false;
             using var mcpDiscoveryCancellation = new CancellationTokenSource();
@@ -157,16 +156,7 @@ public partial class MainWindow
                 dialog.FitToOwnerScreen(dialogOwner);
                 var closed = dialog.ShowDialog<bool?>(dialogOwner);
                 _ = LoadMcpToolsAsync();
-                var loaded = e.Dialog.ReloadPluginsAsync();
-                if (requestedCategory is not null && requestedCategory != initialCategory &&
-                    await Task.WhenAny(closed, loaded) == loaded && !closed.IsCompleted &&
-                    e.Dialog.SelectedSettingCategory?.Id == initialCategory &&
-                    string.IsNullOrEmpty(e.Dialog.SettingsSearchText) &&
-                    e.Dialog.SettingCategories.Any(category => category.Id == requestedCategory))
-                {
-                    // A plugin newly discovered on disk had no category in the opening runtime.
-                    e.Dialog.RestoreSettingCategory(requestedCategory, options.OptionsTabIndex);
-                }
+                _ = e.Dialog.LoadInstalledPluginsAsync(token => LoadInstalledPluginSnapshotAsync(e.Dialog, token));
                 accepted = await closed;
 
                 async Task LoadMcpToolsAsync()
@@ -528,23 +518,9 @@ public partial class MainWindow
                     RefreshPluginRuntimeConsumers(ServiceProvider.Resolve<FileFormatManager>(),
                         appOptionsRepository.GetOrCreateAppOptions().AiDescriptionImplementation);
                 }
-                var pluginRoots = pluginInstaller.GetPluginRoots();
-                var plugins = await Task.Run(() =>
-                {
-                    var discoveredById = discovery.Discovered
-                        .ToDictionary(static item => item.Id, StringComparer.OrdinalIgnoreCase);
-                    var installStates = pluginMarketplaceService.GetInstallStates();
-                    return descriptors
-                        .Select(descriptor =>
-                            CreateOptionsPluginItem(descriptor, discoveredById, installStates, pluginRoots))
-                        .OrderBy(static plugin => plugin.Name, StringComparer.OrdinalIgnoreCase)
-                        .ToArray();
-                }, cancellationToken);
-                cancellationToken.ThrowIfCancellationRequested();
+                await PopulateInstalledPluginsAsync(dialogVm, discovery.Discovered, descriptors, cancellationToken);
 
                 var configurationManager = ServiceProvider.Resolve<PluginConfigurationManager>();
-                dialogVm.CapturePluginStates();
-                dialogVm.SetPlugins(plugins);
                 dialogVm.SetPluginConfigurations(configurationManager, PluginConfigurationTimeout);
                 dialogVm.SetMimeTypes(mimeTypeRegistry);
             }
@@ -558,6 +534,47 @@ public partial class MainWindow
             logger.LogWarning(exception, "Refreshing the plugin list failed; the Options dialog remains usable.");
             throw;
         }
+    }
+
+    private async Task LoadInstalledPluginSnapshotAsync(OptionsDialogViewModel dialogVm, CancellationToken cancellationToken)
+    {
+        await pluginScanGate.WaitAsync(cancellationToken);
+        try
+        {
+            await PopulateInstalledPluginsAsync(dialogVm, pluginManager.AvailablePlugins, descriptors: null, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Loading the installed plugin list for Options failed.");
+            throw;
+        }
+        finally
+        {
+            pluginScanGate.Release();
+        }
+    }
+
+    private async Task PopulateInstalledPluginsAsync(
+        OptionsDialogViewModel dialogVm,
+        IReadOnlyCollection<DiscoveredPlugin> discovered,
+        IReadOnlyList<PluginDocument>? descriptors,
+        CancellationToken cancellationToken)
+    {
+        var plugins = await Task.Run(() =>
+        {
+            var discoveredById = discovered.ToDictionary(static plugin => plugin.Id, StringComparer.OrdinalIgnoreCase);
+            var pluginRoots = pluginInstaller.GetPluginRoots();
+            var installStates = pluginMarketplaceService.GetInstallStates();
+            return (descriptors ?? pluginManager.GetPluginDescriptors())
+                .Select(descriptor =>
+                    CreateOptionsPluginItem(descriptor, discoveredById, installStates, pluginRoots))
+                .OrderBy(static plugin => plugin.Name, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        dialogVm.CapturePluginStates();
+        dialogVm.SetPlugins(plugins);
     }
 
     /// <summary>
