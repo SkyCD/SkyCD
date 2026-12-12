@@ -55,6 +55,25 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task CreatingLiveSourceAtRootDoesNotUseAnExistingRootAsParent()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestLiveSource();
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+
+        await host.CreateSourceFolderAsync(source, state.Generation, null, "Feed", "test.feed",
+            new Dictionary<string, string?>(), null, sources, CancellationToken.None);
+
+        Assert.NotNull(context.Catalog.Get("library"));
+        var folder = Assert.Single(context.Catalog.GetAll(), entry => entry.Name == "Feed");
+        Assert.Null(folder.ParentId);
+    }
+
+    [Fact]
     public async Task CreatingLiveSourceFolderPersistsSettingsAndRegistersOnlyAfterValidation()
     {
         using var context = new TestContext();
