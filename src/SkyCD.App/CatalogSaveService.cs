@@ -138,7 +138,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         ExportWithElevatedRetryAsync(path, selectedFormatId, documents, catalogScopeItems, null, cancellationToken,
             tagDefinitions, locationDefinitions);
 
-    internal async Task<string> ExportWithElevatedRetryAsync(
+    internal async Task<string?> ExportWithElevatedRetryAsync(
         string path,
         string? selectedFormatId,
         IReadOnlyList<CatalogDocument> documents,
@@ -147,9 +147,19 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         CancellationToken cancellationToken = default,
         IReadOnlyList<TagDocument>? tagDefinitions = null,
         IReadOnlyList<LocationDocument>? locationDefinitions = null,
-        CatalogFormatMetadata? sourceMetadata = null)
+        CatalogFormatMetadata? sourceMetadata = null,
+        Func<CatalogSavePreview, Task<bool>>? confirmLoss = null)
     {
         var formatId = formats.ResolveExportFormatId(path, selectedFormatId);
+        var metadataLoss = sourceMetadata?.GetLoss(formatId) ?? [];
+        if (metadataLoss.Count > 0)
+        {
+            var displayName = formats.GetExportFormats()
+                .FirstOrDefault(format => format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
+                ?.DisplayName ?? formatId;
+            if (confirmLoss is null || !await confirmLoss(new CatalogSavePreview(displayName, metadataLoss)))
+                return null;
+        }
         var rows = CatalogWritePreparation.BuildRows(formatId, documents,
             CatalogWritePreparation.SupportsExactProperties(formats, formatId, path), forExport: true);
         var payload = CatalogWritePreparation.BuildOutput(formatId, documents, rows, tagDefinitions, locationDefinitions);

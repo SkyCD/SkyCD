@@ -508,7 +508,10 @@ public partial class MainWindow
                     ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null,
                     tagDefinitions: tags,
                     locationDefinitions: locations,
-                    sourceMetadata: window.openCatalogState.FormatMetadata);
+                    sourceMetadata: window.openCatalogState.FormatMetadata,
+                    confirmLoss: preview => ConfirmSaveDataLossAsync(window, preview));
+                if (exportedFormatId is null)
+                    return;
 
                 var appOptions = window.LoadAppOptions();
                 appOptions.LastExportFormatId = exportedFormatId;

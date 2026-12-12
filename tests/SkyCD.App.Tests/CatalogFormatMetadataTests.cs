@@ -76,6 +76,28 @@ public sealed class CatalogFormatMetadataTests
     }
 
     [Fact]
+    public async Task ExportToAnotherFormat_RequiresConfirmationOfMetadataLoss()
+    {
+        using var workspace = new TestWorkspace();
+        var exporter = new MetadataExporter();
+        var service = new CatalogSaveService(new FileFormatManager([exporter]));
+        var source = new CatalogFileImport([], new Dictionary<string, JsonElement>
+        {
+            ["format.catalog"] = JsonSerializer.SerializeToElement(new { name = "Original" })
+        });
+        var destination = workspace.CreateFile("catalog.test", "unchanged");
+        var exported = await service.ExportWithElevatedRetryAsync(destination, "metadata-export", [], [], null,
+            sourceMetadata: CatalogFormatMetadata.Capture(source, "other-format"), confirmLoss: preview =>
+            {
+                Assert.Contains(preview.Items, item => item.Name == "format.catalog");
+                return Task.FromResult(false);
+            });
+
+        Assert.Null(exported);
+        Assert.Equal("unchanged", await File.ReadAllTextAsync(destination));
+    }
+
+    [Fact]
     public async Task Conversion_PreservesMetadataForTheSameFormat()
     {
         using var workspace = new TestWorkspace();
@@ -89,6 +111,18 @@ public sealed class CatalogFormatMetadataTests
 
         Assert.Equal("Original", ((JsonElement)plugin.Metadata!["format.catalog"]!).GetProperty("name").GetString());
         Assert.DoesNotContain(result.Loss, item => item.Name == "format.catalog");
+    }
+
+    private sealed class MetadataExporter : IFileExporter
+    {
+        public FileFormatDescriptor SupportedFormat => new("metadata-export", "Metadata export", [".test"], [], false, true);
+
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        {
+            await File.WriteAllTextAsync(destinationPath, "exported", cancellationToken);
+            return 8;
+        }
     }
 
     private sealed class MetadataWriter : IFileWriter, IFileReader
