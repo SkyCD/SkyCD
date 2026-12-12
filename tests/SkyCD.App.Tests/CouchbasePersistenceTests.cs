@@ -389,7 +389,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
         {
             Assert.NotNull(libraryNode);
             viewModel.SelectedTreeNode = libraryNode;
-            Assert.False(viewModel.DeleteItemCommand.CanExecute(null));
+            Assert.True(viewModel.DeleteItemCommand.CanExecute(null));
         }
 
         viewModel.SelectedTreeNode = viewModel.TreeNodes.Single(node => node.Key == "import-root");
@@ -496,17 +496,15 @@ public sealed class CouchbasePersistenceTests : IDisposable
     }
 
     [Fact]
-    public async Task MainWindowViewModel_DeleteSyntheticRoot_IsDisabledAndProtected()
+    public async Task MainWindowViewModel_DeletesAndRestoresRealLibraryRoot()
     {
         using var provider = new Container();
         new CouchbaseServiceRegistrator().RegisterServices(provider);
         var repositoryManager = provider.Resolve<RepositoryManager>();
         var catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
         ClearCatalog(catalogRepository);
-        foreach (var entry in catalogRepository.CreateDefaultEntries())
-        {
-            catalogRepository.Save(entry.Id, entry);
-        }
+        catalogRepository.Save("library", new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder });
+        catalogRepository.Save("child", new CatalogDocument { Id = "child", Name = "child.txt", ParentId = "library", Type = CatalogDocumentType.File });
 
         var appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
         var options = appOptionsRepository.GetOrCreateAppOptions();
@@ -518,13 +516,20 @@ public sealed class CouchbasePersistenceTests : IDisposable
         viewModel.SelectedTreeNode = libraryNode;
         viewModel.ActivePane = ActivePane.Tree;
 
-        Assert.False(viewModel.DeleteItemCommand.CanExecute(null));
-        Assert.False(viewModel.IsDeleteEnabled);
+        Assert.True(viewModel.DeleteItemCommand.CanExecute(null));
+        Assert.True(viewModel.IsDeleteEnabled);
 
         await viewModel.DeleteItemCommand.ExecuteAsync(null);
 
+        Assert.Null(catalogRepository.Get("library"));
+        Assert.Null(catalogRepository.Get("child"));
+        Assert.Empty(viewModel.TreeNodes);
+
+        Assert.True(viewModel.UndoCommand.CanExecute(null));
+        await viewModel.UndoCommand.ExecuteAsync(null);
         Assert.NotNull(catalogRepository.Get("library"));
-        Assert.NotEmpty(viewModel.TreeNodes);
+        Assert.Equal("library", catalogRepository.Get("child")?.ParentId);
+        Assert.Equal("library", Assert.Single(viewModel.TreeNodes).Key);
     }
 
     [Fact]

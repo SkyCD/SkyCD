@@ -85,8 +85,9 @@ public sealed class CatalogDeleteShortcutTests
 
             if (rootSelected)
             {
-                Assert.Null(vm.DeleteItemCommand.ExecutionTask);
-                Assert.All(selected, item => Assert.Contains(item, vm.BrowserItems));
+                Assert.NotNull(vm.DeleteItemCommand.ExecutionTask);
+                Assert.Empty(vm.TreeNodes);
+                Assert.Empty(vm.BrowserItems);
             }
             else if (treeFocused)
             {

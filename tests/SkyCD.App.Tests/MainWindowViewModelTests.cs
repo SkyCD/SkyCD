@@ -980,15 +980,15 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void DeleteCommand_SyntheticRoot_IsDisabled()
+    public void DeleteCommand_RealLibraryRoot_IsEnabled()
     {
         var vm = CreateViewModel();
         var libraryNode = vm.TreeNodes.Single();
         vm.SelectedTreeNode = libraryNode;
         vm.ActivePane = ActivePane.Tree;
 
-        Assert.False(vm.DeleteItemCommand.CanExecute(null));
-        Assert.False(vm.IsDeleteEnabled);
+        Assert.True(vm.DeleteItemCommand.CanExecute(null));
+        Assert.True(vm.IsDeleteEnabled);
     }
 
     [Fact]
