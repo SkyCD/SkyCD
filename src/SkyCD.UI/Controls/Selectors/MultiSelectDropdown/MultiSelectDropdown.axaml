@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="using:Avalonia.Data.Converters"
              xmlns:i18n="clr-namespace:SkyCD.UI.Localization"
              xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox"
              xmlns:multiSelect="clr-namespace:SkyCD.UI.Controls.Selectors.MultiSelectDropdown"
@@ -47,17 +48,23 @@
     <Grid RowDefinitions="Auto">
         <Border Classes="dropdown-field">
             <Grid x:Name="DropdownFieldContent" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                <TextBox x:Name="InlineSearchTextBox"
+                <search:SearchTextBox x:Name="InlineSearchTextBox"
                          Background="Transparent"
                          BorderThickness="0"
-                         VerticalContentAlignment="Center"
                          IsReadOnly="{Binding IsIconPicker, ElementName=Root}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
                          KeyDown="OnInlineSearchTextBoxKeyDown"
                          TextChanged="OnInlineSearchTextChanged"
                          GotFocus="OnInlineSearchTextBoxGotFocus"
-                         LostFocus="OnInlineSearchTextBoxLostFocus" />
+                         LostFocus="OnInlineSearchTextBoxLostFocus">
+                    <search:SearchTextBox.ShowSearchIcon>
+                        <MultiBinding Converter="{x:Static converters:BoolConverters.And}">
+                            <Binding Path="!IsIconPicker" ElementName="Root" />
+                            <Binding Path="IsOpen" ElementName="DropdownPopup" />
+                        </MultiBinding>
+                    </search:SearchTextBox.ShowSearchIcon>
+                </search:SearchTextBox>
                 <ContentControl x:Name="SelectedIconPreview"
                                 Grid.ColumnSpan="2"
                                 IsVisible="False"

@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using SkyCD.UI.Controls.Inputs;
+using SkyCD.UI.Controls.SearchTextBox;
 using Xunit;
 
 namespace SkyCD.UI.Standalone.Tests;
@@ -79,15 +80,17 @@ public sealed class LabeledSelectTests
         window.Show();
         try
         {
-            var search = field.FindControl<TextBox>("SearchBox")!;
+            var search = Assert.IsType<SearchTextBox>(field.FindControl<TextBox>("SearchBox"));
             var popup = field.FindControl<Popup>("OptionsPopup")!;
             Assert.True(search.Focus());
             Assert.False(popup.IsOpen);
+            Assert.False(search.ShowSearchIcon);
             Assert.Equal("Rating", search.PlaceholderText);
 
             window.KeyTextInput("ART");
             Dispatcher.UIThread.RunJobs();
             Assert.True(popup.IsOpen);
+            Assert.True(search.ShowSearchIcon);
             Assert.True(search.IsFocused);
             var rows = field.FindControl<StackPanel>("OptionRows")!;
             Assert.Equal("Music", Assert.Single(GroupLabels(rows)));

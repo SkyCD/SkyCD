@@ -1,4 +1,5 @@
 using System;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -13,6 +14,15 @@ namespace SkyCD.UI.Controls.SearchTextBox;
 /// </summary>
 public sealed class SearchTextBox : TextBox
 {
+    public static readonly StyledProperty<bool> ShowSearchIconProperty =
+        AvaloniaProperty.Register<SearchTextBox, bool>(nameof(ShowSearchIcon), true);
+
+    public bool ShowSearchIcon
+    {
+        get => GetValue(ShowSearchIconProperty);
+        set => SetValue(ShowSearchIconProperty, value);
+    }
+
     // Inherit the TextBox look (implicit style and theme template): without this the control
     // would neither take the shared input padding nor realize any template to host the icon.
     protected override Type StyleKeyOverride => typeof(TextBox);
@@ -32,6 +42,7 @@ public sealed class SearchTextBox : TextBox
         icon.Bind(Layoutable.HeightProperty, new DynamicResourceExtension("SkySearchIconSize"));
         icon.Bind(Layoutable.MarginProperty, new DynamicResourceExtension("SkySearchIconMargin"));
         icon.Bind(PackIconControl.ForegroundProperty, new DynamicResourceExtension("ThemeForegroundBrush"));
+        icon.Bind(IsVisibleProperty, this.GetObservable(ShowSearchIconProperty));
         InnerLeftContent = icon;
     }
 }

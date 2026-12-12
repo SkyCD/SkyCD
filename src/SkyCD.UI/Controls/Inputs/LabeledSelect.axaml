@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:search="using:SkyCD.UI.Controls.SearchTextBox"
              xmlns:inputs="using:SkyCD.UI.Controls.Inputs"
              xmlns:i18n="using:SkyCD.UI.Localization"
              xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
@@ -88,13 +89,11 @@
                     <TextBlock Grid.Column="1" Text="▾" VerticalAlignment="Center" />
                 </Grid>
             </ToggleButton>
-            <TextBox x:Name="SearchBox" Grid.ColumnSpan="2" Classes="select-search"
-                     IsVisible="{Binding #Field.UseInput}"
-                     Background="Transparent" BorderThickness="0" MinWidth="0"
-                     Padding="{DynamicResource SkyComboBoxContentPadding}"
-                     PlaceholderForeground="{DynamicResource ThemeForegroundBrush}"
-                     VerticalContentAlignment="Center"
-                     TextChanged="OnSearchChanged" />
+            <search:SearchTextBox x:Name="SearchBox" Grid.ColumnSpan="2" Classes="select-search"
+                                  IsVisible="{Binding #Field.UseInput}"
+                                  ShowSearchIcon="{Binding #OptionsPopup.IsOpen}"
+                                  Background="Transparent" BorderThickness="0" MinWidth="0"
+                                  TextChanged="OnSearchChanged" />
             <Button Grid.Column="1" x:Name="ClearButton" Classes="icon-action inline-clear"
                     VerticalAlignment="Center" HorizontalContentAlignment="Center" Padding="0"
                     IsVisible="False"

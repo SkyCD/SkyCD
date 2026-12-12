@@ -9,6 +9,7 @@ using SkyCD.App.Views;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Inputs;
+using SkyCD.UI.Controls.SearchTextBox;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -34,7 +35,8 @@ public sealed class OptionsStatusTypeLayoutTests
 
             var dropdown = Assert.Single(window.GetVisualDescendants().OfType<LabeledSelect>(),
                 control => ReferenceEquals(control.ItemsSource, status.TypeOptions));
-            var textBox = dropdown.FindControl<TextBox>("SearchBox")!;
+            var textBox = Assert.IsType<SearchTextBox>(dropdown.FindControl<TextBox>("SearchBox"));
+            Assert.False(textBox.ShowSearchIcon);
             Assert.Equal(status.SelectedItemTypesDisplayText, textBox.PlaceholderText);
             var text = new TextLayout(textBox.PlaceholderText, new Typeface(textBox.FontFamily, textBox.FontStyle,
                 textBox.FontWeight, textBox.FontStretch), textBox.FontSize, textBox.Foreground);
