@@ -85,8 +85,10 @@ internal static class CatalogImport
         var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
         var isJson = formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase);
         IReadOnlyList<CatalogDocument> entries;
-        if (payload is CatalogFileImport structuredImport && HasStructuredRecords(structuredImport))
+        if (payload is CatalogFileImport structuredImport)
         {
+            if (!HasStructuredRecords(structuredImport))
+                throw new InvalidCatalogPayloadException();
             entries = BuildStructuredEntries(structuredImport.Records.Select(BuildFileImportRow).ToArray(),
                 isAscd || isJson ? reportPropertyFallback : null, nativeJson: isJson, legacyRootSentinel: false);
         }
@@ -94,20 +96,6 @@ internal static class CatalogImport
         {
             return ExtractCatalogEntriesCore(payload, reportPropertyFallback, nativeJson: true);
         }
-        else if (payload is CatalogFileImport pathImport && LegacyPathCaseCollisions.SupportsFormat(formatId))
-        {
-            if (pathImport.Records.All(record => !string.IsNullOrWhiteSpace(record.Id)))
-            {
-                return BuildStructuredEntries(pathImport.Records.Select(BuildFileImportRow).ToArray(),
-                    reportPropertyFallback: null, nativeJson: false);
-            }
-
-            return BuildEntriesFromPaths(pathImport.Records.Where(record => !string.IsNullOrWhiteSpace(record.Path))
-                .Select(record => CreatePathEntry(record.Path!, record.Size, record.Kind == CatalogRecordKind.Folder,
-                    record.Properties.TryGetValue("icon", out var icon) ? icon as string : null)).ToArray(),
-                preservePathCase: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
-        }
-
         else
         {
             entries = ExtractCatalogEntriesCore(payload, isAscd ? reportPropertyFallback : null);
@@ -149,13 +137,10 @@ internal static class CatalogImport
     {
         if (payload is CatalogFileImport import)
         {
-            var decoded = import.Records.Select(BuildFileImportRow).ToArray();
-            if (HasStructuredRecords(import))
-            {
-                return BuildStructuredEntries(decoded, reportPropertyFallback, nativeJson, legacyRootSentinel: false);
-            }
-
-            return BuildEntriesFromRows(decoded, reportPropertyFallback, nativeJson);
+            if (!HasStructuredRecords(import))
+                throw new InvalidCatalogPayloadException();
+            return BuildStructuredEntries(import.Records.Select(BuildFileImportRow).ToArray(), reportPropertyFallback,
+                nativeJson, legacyRootSentinel: false);
         }
 
         if (TryExtractRows(payload, out var rows))
@@ -882,8 +867,7 @@ internal static class CatalogImport
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromPaths(IReadOnlyList<PathEntry> pathEntries,
         IDictionary<string, string?>? ownedParents = null, IReadOnlyList<PathEntry>? anchors = null,
-        ISet<string>? matchedAnchorIds = null, bool nativeJson = false,
-        bool preservePathCase = false)
+        ISet<string>? matchedAnchorIds = null, bool nativeJson = false)
     {
         var entries = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
         var rootId = "library";
@@ -925,7 +909,7 @@ internal static class CatalogImport
                 var isMediaRoot = i == 0 &&
                                   ((name.Length == 2 && char.IsLetter(name[0]) && name[1] == ':') ||
                                    (name.StartsWith('[') && name.EndsWith(']')));
-                var id = CreateImportedNodeId(currentParentId, name, ignoreCase: !preservePathCase);
+                var id = CreateImportedNodeId(currentParentId, name, ignoreCase: true);
                 var isOwnedTerminal = pathEntry.Properties is not null && i == parts.Length - 1;
                 if (isOwnedTerminal)
                 {
