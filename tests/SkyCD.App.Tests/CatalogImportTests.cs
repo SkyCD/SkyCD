@@ -209,7 +209,7 @@ public sealed class CatalogImportTests
     }
 
     [Fact]
-    public void PathImportPreservesMultipleRootsWithoutCreatingLibraryParent()
+    public void PathOnlyPluginRecordsAreRejectedInsteadOfInventingParents()
     {
         CatalogRecord[] records =
         [
@@ -219,14 +219,9 @@ public sealed class CatalogImportTests
         ];
         var payload = new CatalogFileImport(records, new Dictionary<string, JsonElement>());
 
-        var documents = CatalogImport.ExtractCatalogEntriesForFormat(payload, "legacy-cscd", () => { });
-
-        Assert.Equal(3, documents.Count);
-        var library = Assert.Single(documents, entry => entry.Name == "Library");
-        var other = Assert.Single(documents, entry => entry.Name == "Other");
-        Assert.Null(library.ParentId);
-        Assert.Null(other.ParentId);
-        Assert.Equal(library.Id, Assert.Single(documents, entry => entry.Name == "Readme.txt").ParentId);
+        Assert.Throws<InvalidCatalogPayloadException>(() =>
+            CatalogImport.ExtractCatalogEntriesForFormat(payload, "legacy-cscd", () => { }));
+        Assert.Throws<InvalidCatalogPayloadException>(() => CatalogImport.ExtractCatalogEntries(payload));
     }
 
     [Theory]
