@@ -139,6 +139,17 @@
         "resolved": "3.0.0-alpha.69",
         "contentHash": "f66Qspm2xgDoM9WgdtcIHzlGk5rnu6z3zJ4FrkgwGVMHkX+mTOZIxmVjxKfeIQR8wLeL2rWCpLIGz06uaIbNXw=="
       },
+      "SkyCD.UI.Imaging": {
+        "type": "Direct",
+        "requested": "[0.1.2, )",
+        "resolved": "0.1.2",
+        "contentHash": "ZcfMxz0RtwQ6qlXeLBTU7GxVAXK+GrcSUOCyoUSL9/B2OPhW7lG1azgTRQzFMcJJoQ1vnbJBcJ1Ur1AoMotGzA==",
+        "dependencies": {
+          "Avalonia": "12.1.6",
+          "Avalonia.Skia": "12.1.6",
+          "Svg.Controls.Skia.Avalonia": "12.0.0.13"
+        }
+      },
       "SmartFormat": {
         "type": "Direct",
         "requested": "[3.6.2, )",
@@ -146,16 +157,6 @@
         "contentHash": "LMgV9QqRhYn+mBkGurpAf7U5LOJJ1MviD9s0MjN/DXn7BdUNWRzhgNmqzjDdrEQBoYaKjS2VkEYlcJQx560BaQ==",
         "dependencies": {
           "ZString": "2.6.0"
-        }
-      },
-      "Svg.Controls.Skia.Avalonia": {
-        "type": "Direct",
-        "requested": "[12.0.0.13, )",
-        "resolved": "12.0.0.13",
-        "contentHash": "jepGZzlv7tHLWFWzCEVrZn4XgTHfFjFE2WtFqsV7bANYxKWyPkXfVcBlPJrccNmyH7oARJ71y54YKHKkr8AkjQ==",
-        "dependencies": {
-          "Avalonia.Skia": "12.0.0",
-          "Svg.Skia": "5.1.1"
         }
       },
       "YamlDotNet": {
@@ -656,6 +657,15 @@
           "SkiaSharp": "3.119.2",
           "Svg.Custom": "5.1.1",
           "Svg.Model": "5.1.1"
+        }
+      },
+      "Svg.Controls.Skia.Avalonia": {
+        "type": "Transitive",
+        "resolved": "12.0.0.13",
+        "contentHash": "jepGZzlv7tHLWFWzCEVrZn4XgTHfFjFE2WtFqsV7bANYxKWyPkXfVcBlPJrccNmyH7oARJ71y54YKHKkr8AkjQ==",
+        "dependencies": {
+          "Avalonia.Skia": "12.0.0",
+          "Svg.Skia": "5.1.1"
         }
       },
       "Svg.Custom": {

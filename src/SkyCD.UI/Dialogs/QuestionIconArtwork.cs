@@ -1,7 +1,7 @@
 using System;
 using Avalonia.Media;
+using SkyCD.Imaging;
 using SkyCD.Lookup.Twemoji;
-using SkyCD.UI.Icons;
 
 namespace SkyCD.UI.Dialogs;
 
@@ -18,5 +18,7 @@ internal static class QuestionIconArtwork
     };
 
     internal static IImage? Load(string emoji) =>
-        TwemojiAssetCatalog.FindByEmoji(emoji) is { } icon ? TwemojiArtwork.Render(icon) : null;
+        TwemojiAssetCatalog.FindByEmoji(emoji) is { } icon
+            ? ArtworkRenderer.GetOrLoad(icon.Prefix, icon.Name, () => ArtworkRenderer.LoadSvg(icon.Svg))
+            : null;
 }

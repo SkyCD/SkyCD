@@ -1,11 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Xml;
-using System.Xml.Linq;
-using Avalonia;
 using Avalonia.Media;
+using SkyCD.Imaging;
 using SkyCD.Resource.Icons.Lobe;
 
 namespace SkyCD.UI.Icons;
@@ -19,10 +16,6 @@ namespace SkyCD.UI.Icons;
 /// </summary>
 public static class ProviderBrandIcons
 {
-    // Avalonia picks the fill rule with the leading "F": F1 is non-zero winding, F0 is even-odd.
-    private const string NonZeroFillRule = "F1 ";
-    private const string EvenOddFillRule = "F0 ";
-
     // Lobe monochrome marks use currentColor, so dark surfaces get a near-white brand mark.
     private static readonly Color DarkMonochromeFill = Color.Parse("#F4F4F4");
 
@@ -82,127 +75,6 @@ public static class ProviderBrandIcons
     private static DrawingImage? ReadArtwork(string resourceKey, Color? currentColor)
     {
         using var stream = LobeIcons.Open(resourceKey);
-        return stream is null ? null : CreateDrawing(stream, currentColor);
+        return stream is null ? null : ArtworkRenderer.TryLoadFlatSvg(stream, currentColor);
     }
-
-    private static DrawingImage? CreateDrawing(System.IO.Stream stream, Color? currentColor)
-    {
-        try
-        {
-            var svg = XDocument.Load(stream).Root;
-            if (svg is null || !TryReadViewBox(svg, out var width, out var height))
-            {
-                return null;
-            }
-
-            var drawing = new DrawingGroup();
-
-            // The transparent canvas fixes the drawing bounds so the artwork keeps its relative size
-            // inside the icon slot instead of being scaled up to fill it.
-            drawing.Children.Add(new GeometryDrawing
-            {
-                Brush = Brushes.Transparent,
-                Geometry = new RectangleGeometry(new Rect(0, 0, width, height))
-            });
-
-            foreach (var element in svg.Elements())
-            {
-                // Lobe monochrome marks declare fill/fill-rule once on the root svg and let the paths inherit.
-                if (!TryAddLayer(drawing, element, currentColor, svg.Attribute("fill")?.Value,
-                        svg.Attribute("fill-rule")?.Value))
-                {
-                    return null;
-                }
-            }
-
-            return drawing.Children.Count > 1 ? new DrawingImage { Drawing = drawing } : null;
-        }
-        catch (Exception exception) when (exception is XmlException or FormatException or ArgumentException
-            or InvalidOperationException or OverflowException)
-        {
-            return null;
-        }
-    }
-
-    private static bool TryAddLayer(DrawingGroup drawing, XElement element, Color? currentColor,
-        string? inheritedFill, string? inheritedFillRule)
-    {
-        var name = element.Name.LocalName;
-        if (name is "title" or "desc" or "defs")
-        {
-            return true;
-        }
-
-        var fill = element.Attribute("fill")?.Value ?? inheritedFill;
-        var brush = fill switch
-        {
-            "currentColor" when currentColor is { } tint => new SolidColorBrush(tint),
-            { Length: > 1 } hex when hex[0] == '#' => new SolidColorBrush(Color.Parse(hex)),
-            _ => null
-        };
-        if (brush is null)
-        {
-            return false;
-        }
-
-        var pathData = name switch
-        {
-            "path" => element.Attribute("d")?.Value,
-            "circle" => EllipsePathData(element, "r", "r"),
-            "ellipse" => EllipsePathData(element, "rx", "ry"),
-            _ => null
-        };
-        if (string.IsNullOrWhiteSpace(pathData))
-        {
-            return false;
-        }
-
-        var fillRule = string.Equals(element.Attribute("fill-rule")?.Value ?? inheritedFillRule, "evenodd",
-            StringComparison.OrdinalIgnoreCase)
-            ? EvenOddFillRule
-            : NonZeroFillRule;
-
-        drawing.Children.Add(new GeometryDrawing
-        {
-            Brush = brush,
-            Geometry = StreamGeometry.Parse(fillRule + pathData)
-        });
-        return true;
-    }
-
-    private static bool TryReadViewBox(XElement svg, out double width, out double height)
-    {
-        width = 0;
-        height = 0;
-        var parts = svg.Attribute("viewBox")?.Value.Split(
-            [' ', ','], StringSplitOptions.RemoveEmptyEntries);
-        if (parts is not { Length: 4 } ||
-            !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out width) ||
-            !double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out height) ||
-            width <= 0 || height <= 0)
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    private static string? EllipsePathData(XElement element, string horizontalName, string verticalName)
-    {
-        if (!TryReadNumber(element, "cx", out var cx) ||
-            !TryReadNumber(element, "cy", out var cy) ||
-            !TryReadNumber(element, horizontalName, out var horizontalRadius) ||
-            !TryReadNumber(element, verticalName, out var verticalRadius))
-        {
-            return null;
-        }
-
-        // Two half arcs, so the closed figure is a whole ellipse expressed as path data like every layer.
-        return FormattableString.Invariant(
-            $"M {cx - horizontalRadius} {cy} a {horizontalRadius} {verticalRadius} 0 1 0 {horizontalRadius * 2} 0 a {horizontalRadius} {verticalRadius} 0 1 0 {horizontalRadius * -2} 0 Z");
-    }
-
-    private static bool TryReadNumber(XElement element, string attributeName, out double value) =>
-        double.TryParse(element.Attribute(attributeName)?.Value, NumberStyles.Float,
-            CultureInfo.InvariantCulture, out value);
 }

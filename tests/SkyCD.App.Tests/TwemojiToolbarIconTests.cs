@@ -3,11 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Media;
 using SkyCD.App.Icons;
-using SkyCD.UI.Icons;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 
@@ -120,15 +118,10 @@ public sealed class TwemojiToolbarIconTests : IDisposable
 
             Assert.True(materialized.Contains(name), $"Twemoji asset '{name}' for '{key}' was not materialized in {assets}.");
 
-            var layers = TwemojiArtwork.ReadLayers(XDocument.Load(Path.Combine(assets, name + ".svg")).Root!, name);
+            var colors = TwemojiArtworkTestAssets.ReadColors(assets, name);
 
-            Assert.NotEmpty(layers);
-            Assert.All(layers, layer =>
-            {
-                Assert.Matches("^#[0-9a-fA-F]{3,8}$", layer.Fill);
-                Assert.False(string.IsNullOrWhiteSpace(layer.PathData));
-                Assert.True(Color.Parse(layer.Fill).A > 0, $"Layer fill '{layer.Fill}' paints nothing.");
-            });
+            Assert.NotEmpty(colors);
+            Assert.All(colors, color => Assert.True(color.A > 0, $"Layer fill '{color}' paints nothing."));
         }
     }
 
@@ -138,9 +131,8 @@ public sealed class TwemojiToolbarIconTests : IDisposable
         var assets = ToolbarAssetDirectory();
 
         var fills = TwemojiToolbarIcons.Keys
-            .SelectMany(key => ShippedLayers(assets, TwemojiToolbarIcons.IconNameFor(key)))
-            .Select(layer => layer.Fill)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .SelectMany(key => TwemojiArtworkTestAssets.ReadColors(assets, TwemojiToolbarIcons.IconNameFor(key)))
+            .Distinct()
             .ToArray();
 
         Assert.True(
@@ -164,36 +156,6 @@ public sealed class TwemojiToolbarIconTests : IDisposable
     public void NewCatalog_UsesTheDocumentArtworkInsteadOfTheNewWordBadge()
     {
         Assert.Equal("page-facing-up", TwemojiToolbarIcons.IconNameFor(ToolbarIconKeys.NewCatalog));
-    }
-
-    [Fact]
-    public void Artwork_ReadsCircleAndEllipseAsFilledLayers()
-    {
-        var svg = XElement.Parse(
-            """<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"><circle cx="18" cy="18" r="9" fill="#5dadec"/><ellipse cx="10" cy="20" rx="4" ry="6" fill="#dd2e44"/></svg>""");
-
-        var layers = TwemojiArtwork.ReadLayers(svg, "probe");
-
-        Assert.Equal(2, layers.Count);
-        Assert.Equal(["#5dadec", "#dd2e44"], layers.Select(layer => layer.Fill));
-        Assert.All(layers, layer => Assert.StartsWith("M ", layer.PathData, StringComparison.Ordinal));
-        Assert.Contains("a 9 9 0 1 0 18 0", layers[0].PathData, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg"><g><path fill="#5dadec" d="M0 0h6v6z"/></g></svg>""")]
-    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h6v6z"/></svg>""")]
-    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M0 0h6v6z"/></svg>""")]
-    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg"><path fill="#5dadec"/></svg>""")]
-    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg"><rect fill="#5dadec" width="6" height="6"/></svg>""")]
-    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg"><circle cx="wide" cy="4" r="3" fill="#5dadec"/></svg>""")]
-    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg"></svg>""")]
-    public void Artwork_RejectsAnythingTheFlatPipelineCannotPaint(string markup)
-    {
-        var exception = Assert.Throws<UnsupportedTwemojiArtworkException>(
-            () => TwemojiArtwork.ReadLayers(XElement.Parse(markup), "probe"));
-
-        Assert.Contains("probe", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -237,9 +199,6 @@ public sealed class TwemojiToolbarIconTests : IDisposable
         Assert.Equal(["ToolbarIcon.PluginCustom"], artworkRequests);
         Assert.Equal(["ToolbarIcon.PluginCustom"], glyphRequests);
     }
-
-    private static IReadOnlyList<TwemojiArtwork.Layer> ShippedLayers(string assets, string name) =>
-        TwemojiArtwork.ReadLayers(XDocument.Load(Path.Combine(assets, name + ".svg")).Root!, name);
 
     private static IEnumerable<string> ShippedToolbarKeys() =>
         typeof(ToolbarIconKeys)
