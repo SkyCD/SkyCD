@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using Avalonia.Data.Converters;
 using Avalonia.Media.Imaging;
+using SkyCD.Imaging;
 
 namespace SkyCD.App.Converters;
 
@@ -26,7 +27,7 @@ public sealed class PluginBitmapConverter : IValueConverter
         try
         {
             using var stream = new MemoryStream(icon);
-            return new Bitmap(stream);
+            return ArtworkRenderer.LoadBitmap(stream);
         }
         catch
         {

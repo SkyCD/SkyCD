@@ -1,9 +1,8 @@
 using System.IO;
 using System.Linq;
-using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Media;
-using SkyCD.Lookup.Twemoji.Avalonia;
+using SkyCD.Imaging;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -21,8 +20,8 @@ internal static class TwemojiArtworkTestAssets
 
     internal static Color[] ReadColors(string assets, string name)
     {
-        var svg = XDocument.Load(Path.Combine(assets, name + ".svg")).Root!;
-        var image = ArtworkRenderer.CreateDrawing(svg, 36, 36, name);
+        using var svg = File.OpenRead(Path.Combine(assets, name + ".svg"));
+        var image = Assert.IsType<DrawingImage>(ArtworkRenderer.LoadSvg(svg));
         var drawing = Assert.IsType<DrawingGroup>(image.Drawing);
         return drawing.Children.Skip(1)
             .Select(layer => Assert.IsAssignableFrom<ISolidColorBrush>(Assert.IsType<GeometryDrawing>(layer).Brush).Color)
