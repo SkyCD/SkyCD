@@ -50,6 +50,7 @@
     -->
     <Thickness x:Key="SkyComboBoxInlineClearPadding">8,4,52,4</Thickness>
     <Thickness x:Key="SkyComboBoxInlineClearMargin">0,0,20,0</Thickness>
+    <Thickness x:Key="SkySelectTextPadding">4,3</Thickness>
     <Thickness x:Key="SkySelectSearchClearMargin">0,0,52,0</Thickness>
     <Thickness x:Key="SkySelectClearSpace">0,0,32,0</Thickness>
     <x:Double x:Key="SkyComboBoxInlineClearBadgeSize">16</x:Double>
