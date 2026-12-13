@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using SkyCD.Formatting;
 using Xunit;
 
@@ -15,35 +17,34 @@ public sealed class CatalogSizeParsingTests
         Assert.Equal(expected, CatalogSizeParsing.ParseExport(input));
 
     [Theory]
-    [InlineData("1054 GO", 1_131_723_882_496L)]
-    [InlineData("9,307 bytes", 9307L)]
-    [InlineData("—", 0L)]
-    public void ParseNeoFinder_PreservesLocalizedUnitsAndWholeBytes(string input, long expected) =>
-        Assert.Equal(expected, CatalogSizeParsing.ParseNeoFinder(input));
+    [InlineData("0.5", "B", NumberStyles.AllowDecimalPoint, MidpointRounding.ToEven, 0L)]
+    [InlineData("0.5", "B", NumberStyles.AllowDecimalPoint, MidpointRounding.AwayFromZero, 1L)]
+    [InlineData("2", "GiB", NumberStyles.AllowDecimalPoint, MidpointRounding.ToEven, 2_147_483_648L)]
+    [InlineData("1.5e-1", "k", NumberStyles.Float, MidpointRounding.ToZero, 153L)]
+    [InlineData("12.9", "unknown", NumberStyles.Float, MidpointRounding.ToZero, 12L)]
+    public void TryParseBytes_AppliesTheCallersNumberStyleAndRounding(
+        string amount, string unit, NumberStyles style, MidpointRounding rounding, long expected)
+    {
+        Assert.True(CatalogSizeParsing.TryParseBytes(amount, unit, out var bytes, style, rounding));
+        Assert.Equal(expected, bytes);
+    }
 
-    [Theory]
-    [InlineData("0,5 B", 1L)]
-    [InlineData("2 GiB", 2_147_483_648L)]
-    [InlineData("99999999999999 TB", long.MaxValue)]
-    public void ParseCdCat_PreservesRoundingAndSaturation(string input, long expected) =>
-        Assert.Equal(expected, CatalogSizeParsing.ParseCdCat(input));
-
-    [Theory]
-    [InlineData("1.5e-1", "k", 153L)]
-    [InlineData("1054", " GiB ", 1_131_723_882_496L)]
-    [InlineData("12.9", "unknown", 12L)]
-    [InlineData("1,054", "GB", 0L)]
-    public void ParseGCstar_PreservesSplitFields(string amount, string unit, long expected) =>
-        Assert.Equal(expected, CatalogSizeParsing.ParseGCstar(amount, unit));
+    [Fact]
+    public void TryParseBytes_ClampsOverflowWhenRequested()
+    {
+        Assert.False(CatalogSizeParsing.TryParseBytes("99999999999999", "TB", out _));
+        Assert.True(CatalogSizeParsing.TryParseBytes("99999999999999", "TB", out var bytes, clampOverflow: true));
+        Assert.Equal(long.MaxValue, bytes);
+    }
 
     [Theory]
     [InlineData("1,50181961 GB", 1_612_566_527L)]
     [InlineData("4 Bits", 0L)]
     [InlineData("12 Bits", 2L)]
     [InlineData("9007199254740993 Bytes", 9_007_199_254_740_993L)]
-    public void TryParseLegacyScd_PreservesExactDecimalConversion(string input, long expected)
+    public void TryParseExactBytes_PreservesExactDecimalConversion(string input, long expected)
     {
-        Assert.True(CatalogSizeParsing.TryParseLegacyScd(input, out var bytes));
+        Assert.True(CatalogSizeParsing.TryParseExactBytes(input, out var bytes));
         Assert.Equal(expected, bytes);
     }
 }

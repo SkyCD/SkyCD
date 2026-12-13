@@ -7,7 +7,7 @@ namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 internal static class LegacyScdSize
 {
     public static bool TryParse(string text, out long bytes) =>
-        CatalogSizeParsing.TryParseLegacyScd(text, out bytes);
+        CatalogSizeParsing.TryParseExactBytes(text, out bytes);
 
     public static string Format(long bytes)
     {
