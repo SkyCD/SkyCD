@@ -305,8 +305,7 @@ public partial class GenDescTemplatesView : UserControl
             var delete = new MenuItem { Header = GenDescKeys.Text.Get(GenDescKeys.Delete) };
             delete.Click += async (_, _) =>
             {
-                if (TopLevel.GetTopLevel(this) is Window owner &&
-                    await QuestionDialog.ShowAsync(owner, GenDescKeys.Text.Get(GenDescKeys.Delete),
+                if (await QuestionDialog.ShowAsync(GenDescKeys.Text.Get(GenDescKeys.Delete),
                         GenDescKeys.Text.Format(GenDescKeys.ConfirmDelete, node.Title), QuestionIcon.Warning))
                 {
                     viewModel.SelectedTreeNode = node;
@@ -321,8 +320,8 @@ public partial class GenDescTemplatesView : UserControl
 
     private async void OnDiscardClick(object? sender, RoutedEventArgs e)
     {
-        if (observed is { } viewModel && TopLevel.GetTopLevel(this) is Window owner &&
-            await QuestionDialog.ShowAsync(owner, GenDescKeys.Text.Get(GenDescKeys.Reload),
+        if (observed is { } viewModel &&
+            await QuestionDialog.ShowAsync(GenDescKeys.Text.Get(GenDescKeys.Reload),
                 GenDescKeys.Text.Get(GenDescKeys.ConfirmDiscard), QuestionIcon.Warning))
         {
             viewModel.ReloadCommand.Execute(null);

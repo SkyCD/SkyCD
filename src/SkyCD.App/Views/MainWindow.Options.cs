@@ -112,18 +112,18 @@ public partial class MainWindow
             }
         };
         e.Dialog.SetPluginDependencyPrompt(async (title, message) =>
-            await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message), QuestionIcon.Question) == QuestionResult.Yes);
+            await QuestionDialog.AskAsync(title, message, icon: QuestionIcon.Question) == QuestionResult.Yes);
         e.Dialog.SetDeleteConfirmation(async (title, message) =>
-            await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message, QuestionButtons.YesNo), QuestionIcon.Warning) == QuestionResult.Yes);
+            await QuestionDialog.AskAsync(title, message, QuestionButtons.YesNo, icon: QuestionIcon.Warning) == QuestionResult.Yes);
 
         void OnResetStatusVariantsRequested(object? sender, EventArgs args) =>
-            _ = RunUiActionAsync(() => ResetStatusVariantsRequestedAsync(sender, dialog));
+            _ = RunUiActionAsync(() => ResetStatusVariantsRequestedAsync(sender));
 
         void OnResetScanExclusionRulesRequested(object? sender, EventArgs args) =>
-            _ = RunUiActionAsync(() => ResetScanExclusionRulesRequestedAsync(sender, dialog));
+            _ = RunUiActionAsync(() => ResetScanExclusionRulesRequestedAsync(sender));
 
         void OnResetAiScanExclusionsRequested(object? sender, EventArgs args) =>
-            _ = RunUiActionAsync(() => ResetAiScanExclusionsRequestedAsync(sender, dialog));
+            _ = RunUiActionAsync(() => ResetAiScanExclusionsRequestedAsync(sender));
 
         var optionsOpen = true;
         void OnMarketplaceConnectionChanged(object? sender, EventArgs args) => Dispatcher.UIThread.Post(() =>
@@ -431,14 +431,14 @@ public partial class MainWindow
         _ = RunUiActionAsync(() => dialogVm.ReloadPluginsAsync());
     }
 
-    private async Task ResetStatusVariantsRequestedAsync(object? sender, Window owner)
+    private async Task ResetStatusVariantsRequestedAsync(object? sender)
     {
         if (sender is not OptionsDialogViewModel dialogVm)
         {
             return;
         }
 
-        var confirmed = await ShowResetPromptAsync(owner, UiKeys.ResetStatusesTitle, UiKeys.ResetStatusesConfirmation);
+        var confirmed = await ShowResetPromptAsync(UiKeys.ResetStatusesTitle, UiKeys.ResetStatusesConfirmation);
         if (!confirmed)
         {
             return;
@@ -448,14 +448,14 @@ public partial class MainWindow
             .OrderBy(static status => status.Name, StringComparer.OrdinalIgnoreCase));
     }
 
-    private async Task ResetScanExclusionRulesRequestedAsync(object? sender, Window owner)
+    private async Task ResetScanExclusionRulesRequestedAsync(object? sender)
     {
         if (sender is not OptionsDialogViewModel dialogVm)
         {
             return;
         }
 
-        var confirmed = await ShowResetPromptAsync(owner, UiKeys.ResetRulesTitle, UiKeys.ResetRulesConfirmation);
+        var confirmed = await ShowResetPromptAsync(UiKeys.ResetRulesTitle, UiKeys.ResetRulesConfirmation);
         if (!confirmed)
         {
             return;
@@ -466,14 +466,14 @@ public partial class MainWindow
             .ThenBy(static rule => rule.Pattern, StringComparer.OrdinalIgnoreCase));
     }
 
-    private async Task ResetAiScanExclusionsRequestedAsync(object? sender, Window owner)
+    private async Task ResetAiScanExclusionsRequestedAsync(object? sender)
     {
         if (sender is not OptionsDialogViewModel dialogVm)
         {
             return;
         }
 
-        var confirmed = await ShowResetPromptAsync(owner, UiKeys.ResetMimeTypesTitle, UiKeys.ResetMimeTypesConfirmation);
+        var confirmed = await ShowResetPromptAsync(UiKeys.ResetMimeTypesTitle, UiKeys.ResetMimeTypesConfirmation);
         if (!confirmed)
         {
             return;
@@ -713,11 +713,11 @@ public partial class MainWindow
             : PluginUpdateSource.PluginFolder;
     }
 
-    private static async Task<bool> ShowResetPromptAsync(Window owner, string titleKey, string questionKey)
+    private static async Task<bool> ShowResetPromptAsync(string titleKey, string questionKey)
     {
         var localization = LocalizationService.Current;
-        return await QuestionDialog.AskAsync(owner,
-            new QuestionRequest(localization.Get(titleKey), localization.Get(questionKey)), QuestionIcon.Warning) == QuestionResult.Yes;
+        return await QuestionDialog.AskAsync(localization.Get(titleKey), localization.Get(questionKey),
+            icon: QuestionIcon.Warning) == QuestionResult.Yes;
     }
 
     private static int ToAiScanMaxFileSizeMegabytes(long maxFileSizeBytes)

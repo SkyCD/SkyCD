@@ -37,24 +37,16 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
-    internal static QuestionRequest BuildSaveDataLossQuestion(CatalogSavePreview preview)
+    internal static (string Title, string Question, QuestionButtons Buttons, IReadOnlyList<string> Details) BuildSaveDataLossQuestion(CatalogSavePreview preview)
     {
         var localization = LocalizationService.Current;
         var hasCompatibilityAdvisory = CatalogDataLossText.HasCompatibilityAdvisory(preview.Items);
-        return new QuestionRequest(
+        return (
             localization.Get(hasCompatibilityAdvisory ? UiKeys.SaveWarningTitle : UiKeys.SaveDataLoss),
             localization.Format(hasCompatibilityAdvisory ? UiKeys.FormatWarningIntro : UiKeys.SaveDataLossIntro,
                 preview.FormatDisplayName),
             QuestionButtons.SaveAnywayCancel,
             CatalogDataLossText.BuildLines(preview.Items));
-    }
-
-    internal static QuestionRequest BuildSaveErrorRequest(Exception failure)
-    {
-        var localization = LocalizationService.Current;
-        return new QuestionRequest(localization.Get(TextKeys.SaveCatalog),
-            localization.Format(TextKeys.FailedToSaveCatalog, DescribeCatalogFileFailure(failure) ?? CatalogWriteErrorText.Describe(failure)),
-            QuestionButtons.Ok);
     }
 
     internal static FilePickerSaveOptions BuildExportPickerOptions(
@@ -87,11 +79,11 @@ public partial class MainWindow
         };
     }
 
-    internal static QuestionRequest BuildCatalogOpenErrorRequest(string path, Exception failure)
+    internal static (string Title, string Question, IReadOnlyList<string> Details) BuildCatalogOpenErrorMessage(string path, Exception failure)
     {
         var localization = LocalizationService.Current;
-        return new QuestionRequest(localization.Get(TextKeys.OpenCatalog),
-            localization.Get(TextKeys.FailedToReadSelectedCatalog), QuestionButtons.Ok, [path, DescribeCatalogOpenError(failure)]);
+        return (localization.Get(TextKeys.OpenCatalog),
+            localization.Get(TextKeys.FailedToReadSelectedCatalog), [path, DescribeCatalogOpenError(failure)]);
     }
 
     private static string? DescribeCatalogFileFailure(Exception failure)
@@ -336,20 +328,20 @@ public partial class MainWindow
             catch (FileFormatReadFailedException ex)
             {
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalogPluginReadError, DescribeCatalogOpenError(ex));
-                await QuestionDialog.AskAsync(window, BuildCatalogOpenErrorRequest(localPath, ex), QuestionIcon.Error);
+                await ShowCatalogOpenErrorAsync(localPath, ex);
             }
             catch (Exception ex) when (ex is DuplicateCatalogEntryIdException or InvalidCatalogPayloadException
                 or InvalidHistoricalAscdPathException or DuplicateHistoricalAscdPathException
                 or UnsupportedHistoricalAscdPropertyException or InvalidHistoricalAscdParentException)
             {
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, DescribeCatalogOpenError(ex));
-                await QuestionDialog.AskAsync(window, BuildCatalogOpenErrorRequest(localPath, ex), QuestionIcon.Error);
+                await ShowCatalogOpenErrorAsync(localPath, ex);
             }
             catch (Exception ex) when (ex is DuplicateNativeJsonPropertyException or DuplicateNativeJsonPathException
                 or UnrepresentableNativeJsonPathException)
             {
-                await QuestionDialog.AskAsync(window, new QuestionRequest(
-                    LocalizationService.Current.Get(TextKeys.OpenCatalog), LocalizationService.Current.DescribeException(ex), QuestionButtons.Ok), QuestionIcon.Error);
+                await QuestionDialog.AskAsync(
+                    LocalizationService.Current.Get(TextKeys.OpenCatalog), LocalizationService.Current.DescribeException(ex), QuestionButtons.Ok, icon: QuestionIcon.Error);
             }
             catch (Exception ex)
             {
@@ -407,7 +399,7 @@ public partial class MainWindow
                     vm.GetAllCatalogEntries(),
                     scopeItems,
                     choosingDestination
-                        ? preview => ConfirmSaveDataLossAsync(window, preview)
+                        ? preview => ConfirmSaveDataLossAsync(preview)
                         : null,
                     retryElevatedOnAccessDenied: true,
                     selectedFormatId: selectedFormatId,
@@ -457,14 +449,21 @@ public partial class MainWindow
             catch (Exception ex)
             {
                 window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
-                await QuestionDialog.AskAsync(window, BuildSaveErrorRequest(ex), QuestionIcon.Error);
+                await ShowSaveErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToSaveCatalog,
+                    DescribeCatalogFileFailure(ex) ?? CatalogWriteErrorText.Describe(ex)));
                 return false;
             }
         }
 
-        private Task ShowSaveErrorAsync(string message) =>
-            QuestionDialog.AskAsync(window, new QuestionRequest(
-                LocalizationService.Current.Get(TextKeys.SaveCatalog), message, QuestionButtons.Ok), QuestionIcon.Error);
+        private static Task ShowCatalogOpenErrorAsync(string path, Exception failure)
+        {
+            var (title, question, details) = BuildCatalogOpenErrorMessage(path, failure);
+            return QuestionDialog.AskAsync(title, question, QuestionButtons.Ok, details, QuestionIcon.Error);
+        }
+
+        private static Task ShowSaveErrorAsync(string message) =>
+            QuestionDialog.AskAsync(
+                LocalizationService.Current.Get(TextKeys.SaveCatalog), message, QuestionButtons.Ok, icon: QuestionIcon.Error);
 
         public async Task ExportCatalogAsync(MainWindowViewModel vm)
         {
@@ -513,7 +512,7 @@ public partial class MainWindow
                     tagDefinitions: tags,
                     locationDefinitions: locations,
                     sourceMetadata: window.openCatalogState.FormatMetadata,
-                    confirmLoss: preview => ConfirmSaveDataLossAsync(window, preview));
+                    confirmLoss: preview => ConfirmSaveDataLossAsync(preview));
                 if (exportedFormatId is null)
                     return;
 
@@ -578,21 +577,22 @@ public partial class MainWindow
                 // A disconnected console or redirected pipe must not suppress the dialog.
             }
 
-            return QuestionDialog.AskAsync(window, new QuestionRequest(
-                LocalizationService.Current.Get(TextKeys.ExportCatalog), message, QuestionButtons.Ok), QuestionIcon.Error);
+            return QuestionDialog.AskAsync(
+                LocalizationService.Current.Get(TextKeys.ExportCatalog), message, QuestionButtons.Ok, icon: QuestionIcon.Error);
         }
 
-        private static async Task<bool> ConfirmSaveDataLossAsync(Window owner, CatalogSavePreview preview)
+        private static async Task<bool> ConfirmSaveDataLossAsync(CatalogSavePreview preview)
         {
-            var result = await QuestionDialog.AskAsync(owner, BuildSaveDataLossQuestion(preview), QuestionIcon.Warning);
+            var (title, question, buttons, details) = BuildSaveDataLossQuestion(preview);
+            var result = await QuestionDialog.AskAsync(title, question, buttons, details, QuestionIcon.Warning);
             return result == QuestionResult.Save;
         }
 
         public async Task<UnsavedChangesDecision> ShowUnsavedChangesPromptAsync(string questionKey)
         {
             var localization = LocalizationService.Current;
-            var result = await QuestionDialog.AskAsync(window, new QuestionRequest(
-                localization.Get(UiKeys.UnsavedChanges), localization.Get(questionKey), QuestionButtons.YesNoCancel), QuestionIcon.Warning);
+            var result = await QuestionDialog.AskAsync(
+                localization.Get(UiKeys.UnsavedChanges), localization.Get(questionKey), QuestionButtons.YesNoCancel, icon: QuestionIcon.Warning);
             return result switch
             {
                 QuestionResult.Yes => UnsavedChangesDecision.Save,
@@ -700,10 +700,10 @@ public partial class MainWindow
                 if (nativeJsonPropertyFallbackCount > 0)
                 {
                     var localization = LocalizationService.Current;
-                    await QuestionDialog.AskAsync(window, new QuestionRequest(
+                    await QuestionDialog.AskAsync(
                         localization.Get(TextKeys.OpenCatalog),
                         localization.Format(UiKeys.NativeJsonPropertiesImportedAsText, nativeJsonPropertyFallbackCount),
-                        QuestionButtons.Ok), QuestionIcon.Warning);
+                        QuestionButtons.Ok, icon: QuestionIcon.Warning);
                 }
             }
             catch (OperationCanceledException)

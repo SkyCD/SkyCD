@@ -23,8 +23,8 @@ public partial class MainWindow
             .Select(path => localization.Format(UiKeys.OpenFromOriginalLocationSourcePath, path))
             .ToList();
 
-        var answer = await QuestionDialog.AskAsync(this, new QuestionRequest(
-            localization.Get(UiKeys.OpenFromOriginalLocation), question, QuestionButtons.YesNo, details), QuestionIcon.Warning);
+        var answer = await QuestionDialog.AskAsync(
+            localization.Get(UiKeys.OpenFromOriginalLocation), question, QuestionButtons.YesNo, details, QuestionIcon.Warning);
         if (answer != QuestionResult.Yes)
         {
             e.Complete(false, []);

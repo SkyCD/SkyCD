@@ -1,4 +1,5 @@
 using Avalonia.Markup.Xaml;
+using SkyCD.UI.Dialogs;
 
 namespace SkyCD.UI.Styles;
 
@@ -7,6 +8,7 @@ public partial class SkyCdTheme : Avalonia.Styling.Styles
 {
     public SkyCdTheme()
     {
+        ApplicationModalWindow.Initialize();
         AvaloniaXamlLoader.Load(this);
     }
 }
