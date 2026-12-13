@@ -58,6 +58,10 @@ public sealed class DiscoveredPlugin
 
     public required IReadOnlyCollection<IPluginCapability> Capabilities { get; init; }
 
+    /// <summary>Service instances exported by this plugin for lookup by name.</summary>
+    public IReadOnlyDictionary<string, object> NamedServices { get; init; } =
+        new Dictionary<string, object>(StringComparer.Ordinal);
+
     public IReadOnlyList<EmbeddedTranslationCatalog> TranslationCatalogs { get; init; } = [];
 
     public IReadOnlyList<string> RequiredPluginIds { get; init; } = [];

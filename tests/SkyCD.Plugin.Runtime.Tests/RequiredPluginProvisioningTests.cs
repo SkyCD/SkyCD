@@ -40,6 +40,8 @@ public sealed class RequiredPluginProvisioningTests
         {
             Assert.Same(provider.Capabilities.Single(), consumerCapability.Received);
             Assert.Null(consumerCapability.OtherReceived);
+            Assert.Same(provider.Capabilities.Single(), consumerCapability.NamedInstance);
+            Assert.Null(consumerCapability.MissingNamedInstance);
             Assert.Equal(1, consumerCapability.Initializations);
         }
         finally
@@ -61,6 +63,7 @@ public sealed class RequiredPluginProvisioningTests
         try
         {
             Assert.Null(consumerCapability.Received);
+            Assert.Null(consumerCapability.NamedInstance);
         }
         finally
         {
@@ -172,6 +175,7 @@ public sealed class RequiredPluginProvisioningTests
             MinHostVersion = new Version(3, 0),
             FileName = id + ".dll",
             Capabilities = [capability],
+            NamedServices = new Dictionary<string, object> { ["marker"] = capability },
             RequiredPluginIds = requiredPlugins ?? []
         };
     }
@@ -210,12 +214,18 @@ public sealed class RequiredPluginProvisioningTests
 
         public IOtherCapability? OtherReceived { get; private set; }
 
+        public object? NamedInstance { get; private set; }
+
+        public object? MissingNamedInstance { get; private set; }
+
         public int Initializations { get; private set; }
 
         public void InitializeRequiredPlugin(IPluginServiceContainer? provider)
         {
             Received = provider?.GetService<IProviderCapability>();
             OtherReceived = provider?.GetService<IOtherCapability>();
+            NamedInstance = provider?.GetService("marker");
+            MissingNamedInstance = provider?.GetService("missing");
             Initializations++;
         }
     }

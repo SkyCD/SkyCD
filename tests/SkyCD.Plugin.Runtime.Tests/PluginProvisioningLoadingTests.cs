@@ -54,6 +54,9 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
         var firstProviderCapability = Assert.Single(Provider(manager).Capabilities);
         Assert.Same(firstProviderCapability, Injected(firstConsumerCapability));
         Assert.Equal(1, Initializations(firstConsumerCapability));
+        var namedInstance = firstConsumerCapability.GetType().GetProperty("NamedInstance")!.GetValue(firstConsumerCapability);
+        Assert.Equal("NamedProviderService", namedInstance?.GetType().Name);
+        Assert.False(namedInstance is IPluginCapability);
 
         // Every discovery pass rebuilds the collectible assemblies and wires the fresh consumer.
         manager.Discover(root, HostVersion);

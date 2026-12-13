@@ -2,7 +2,7 @@
     <PropertyGroup>
         <!-- Keep the assembly file name identical to the project name so it can never silently diverge. -->
         <AssemblyName>$(MSBuildProjectName)</AssemblyName>
-        <SkyCdSdkVersion>3.0.0-alpha.70</SkyCdSdkVersion>
+        <SkyCdSdkVersion>3.0.0-alpha.71</SkyCdSdkVersion>
         <SkyCdUiComponentsVersion>0.1.0-alpha.11</SkyCdUiComponentsVersion>
         <!-- Emit packages.lock.json for every project so the Trivy license scan can read resolved dependencies. -->
         <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
@@ -18,6 +18,14 @@
     </PropertyGroup>
     <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) or '$(MSBuildProjectName)' == 'SkyCD.TestSupport'">
         <!-- Test fixtures still pin SDK alpha.2. The additive alpha.3 API runs those binaries against the host SDK. -->
+        <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);NU1608</MSBuildWarningsNotAsErrors>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'SkyCD.App' or
+                              '$(MSBuildProjectName)' == 'SkyCD.Cli' or
+                              '$(MSBuildProjectName)' == 'SkyCD.Presentation' or
+                              '$(MSBuildProjectName)' == 'SkyCD.Plugin.Feature.GenDesc' or
+                              '$(MSBuildProjectName)' == 'SkyCD.Plugin.Feature.Loans'">
+        <!-- The published UI packages pin SDK alpha.70. The additive alpha.71 SDK supports those binaries. -->
         <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);NU1608</MSBuildWarningsNotAsErrors>
     </PropertyGroup>
 </Project>

@@ -153,6 +153,11 @@ public sealed class PluginServiceRegistrator
         {
             var container = new Container();
             plugin.RegisterPluginServices(container);
+            foreach (var (key, service) in plugin.NamedServices)
+            {
+                container.RegisterInstance<object>(service, serviceKey: key,
+                    ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+            }
             containers[plugin.Id] = container;
         }
 
@@ -178,6 +183,9 @@ public sealed class PluginServiceRegistrator
         public TService? GetService<TService>()
             where TService : class =>
             container.Resolve<TService>(IfUnresolved.ReturnDefault);
+
+        public object? GetService(string key) =>
+            container.Resolve<object>(serviceKey: key, ifUnresolved: IfUnresolved.ReturnDefault);
     }
 
     private static IReadOnlyList<OnlineMetadataProvider> ReadMetadataProviders(IEnumerable<DiscoveredPlugin> plugins)
