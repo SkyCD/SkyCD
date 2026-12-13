@@ -7,7 +7,7 @@
     <ItemGroup>
         <ProjectReference Include="..\SkyCD.Couchbase\SkyCD.Couchbase.csproj"/>
         <PackageReference Include="SkyCD.Text.Formatting" Version="[1.0.0]" />
-        <PackageReference Include="SkyCD.UI.Components" Version="[$(SkyCdUiComponentsVersion)]" />
+        <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.1.6"/>

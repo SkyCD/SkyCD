@@ -1,6 +1,7 @@
 using System.Linq;
 using Avalonia.Controls;
 using SkyCD.Documents;
+using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 
@@ -16,7 +17,7 @@ internal sealed class MainWindowSessionState(AppOptionsDocumentRepository reposi
             window.Width, window.Height, treePaneColumn.Width);
 
         options.IsStatusBarVisible = vm.IsStatusBarVisible;
-        options.Browser.ViewMode = vm.CurrentViewMode;
+        options.Browser.ViewMode = (SavedBrowserViewMode)vm.CurrentViewMode;
         options.Browser.SortMode = vm.CurrentSortMode;
         options.Browser.SortDescending = vm.IsSortDescending;
         options.Browser.DetailsColumns = vm.GetDetailsColumnSettings().ToList();

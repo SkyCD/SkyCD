@@ -549,7 +549,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
             IsStatusBarVisible = false,
             Browser = new BrowserOptionsDocument
             {
-                ViewMode = BrowserViewMode.Tiles,
+                ViewMode = SavedBrowserViewMode.Tiles,
                 SortMode = "Type",
                 DetailsColumns =
                 [
@@ -661,7 +661,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
             IsStatusBarVisible = true,
             Browser = new BrowserOptionsDocument
             {
-                ViewMode = BrowserViewMode.Details,
+                ViewMode = SavedBrowserViewMode.Details,
                 SortMode = "Name"
             },
             PluginPath = "vfs://plugins",
