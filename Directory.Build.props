@@ -20,4 +20,12 @@
         <!-- Test fixtures still pin SDK alpha.2. The additive alpha.3 API runs those binaries against the host SDK. -->
         <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);NU1608</MSBuildWarningsNotAsErrors>
     </PropertyGroup>
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == 'SkyCD.App' or
+                              '$(MSBuildProjectName)' == 'SkyCD.Cli' or
+                              '$(MSBuildProjectName)' == 'SkyCD.Presentation' or
+                              '$(MSBuildProjectName)' == 'SkyCD.Plugin.Feature.GenDesc' or
+                              '$(MSBuildProjectName)' == 'SkyCD.Plugin.Feature.Loans'">
+        <!-- The published UI packages pin SDK alpha.70. The additive alpha.71 SDK supports those binaries. -->
+        <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);NU1608</MSBuildWarningsNotAsErrors>
+    </PropertyGroup>
 </Project>
