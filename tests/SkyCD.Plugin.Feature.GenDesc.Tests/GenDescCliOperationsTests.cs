@@ -13,6 +13,8 @@ namespace SkyCD.Plugin.Feature.GenDesc.Tests;
 
 public class GenDescCliOperationsTests
 {
+    static GenDescCliOperationsTests() => GenDescTestLocalization.EnsureRegistered();
+
     private static GenDescCliOperations Operations => new();
 
     [Theory]
