@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.Plugin.Feature.Loans.Exceptions;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Parsing;
@@ -22,14 +21,14 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
 {
     private readonly CatalogLoanService service;
     private readonly Action? onChanged;
-    private readonly IHostDialogService? dialogApi;
+    private readonly Func<string, string, Task<bool>>? confirmDelete;
     private BorrowerDocument? draft;
 
-    public ContactsDialogViewModel(CatalogLoanService service, Action? onChanged = null, IHostDialogService? dialogApi = null)
+    public ContactsDialogViewModel(CatalogLoanService service, Action? onChanged = null, Func<string, string, Task<bool>>? confirmDelete = null)
     {
         this.service = service;
         this.onChanged = onChanged;
-        this.dialogApi = dialogApi;
+        this.confirmDelete = confirmDelete;
         Reload();
     }
 
@@ -172,7 +171,7 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         }
 
         // No ConfigureAwait(false): the deletion below touches UI-bound state and must resume on the caller's context.
-        if (dialogApi is not null && !await ConfirmDeleteAsync(selected))
+        if (confirmDelete is not null && !await ConfirmDeleteAsync(selected))
         {
             return;
         }
@@ -191,14 +190,12 @@ public sealed partial class ContactsDialogViewModel : ObservableObject
         }
     }
 
-    private async Task<bool> ConfirmDeleteAsync(ContactListItem selected)
+    private Task<bool> ConfirmDeleteAsync(ContactListItem selected)
     {
         var localization = LoansKeys.Text;
-        var result = await dialogApi!.AskAsync(new QuestionRequest(
+        return confirmDelete!(
             localization.Get(LoansKeys.DeleteContactTitle),
-            localization.Format(LoansKeys.DeleteContactConfirm, selected.Name),
-            QuestionButtons.YesNo)).ConfigureAwait(false);
-        return result == QuestionResult.Yes;
+            localization.Format(LoansKeys.DeleteContactConfirm, selected.Name));
     }
 
     public void Import(string text)
