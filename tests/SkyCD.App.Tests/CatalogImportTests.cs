@@ -5,6 +5,8 @@ using System.IO;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Couchbase.Lite;
@@ -309,6 +311,7 @@ public sealed class CatalogImportTests
         var documents = await ReadLegacyAsync(workspace.CreateFile("legacy.scd", catalog));
         var host = Assert.Single(documents, entry => entry.Type == CatalogDocumentType.NetworkFolder);
         Assert.Equal("example.com", host.Name);
+        Assert.Null(host.ParentId);
         var resources = documents.Where(entry => entry.Type == CatalogDocumentType.NetworkResource).ToArray();
         Assert.Equal(3, resources.Length);
         Assert.All(resources, entry => Assert.Equal(host.Id, entry.ParentId));
@@ -342,8 +345,11 @@ public sealed class CatalogImportTests
         catalog.Entries.Add(new LegacyScdEntry { Path = $"[Disk]\\{segment}\\{segment}\\Other.txt", SizeBytes = 456 });
         catalog.Entries.Add(new LegacyScdEntry { Path = "https://example.com/" + segment, SizeBytes = 789 });
         var documents = Extract(catalog);
+        var host = Assert.Single(documents, entry => entry.Type == CatalogDocumentType.NetworkFolder);
+        Assert.Null(host.ParentId);
+        Assert.Equal(GeneratedRootId("example.com"), host.Id);
         Assert.Equal(documents.Count, documents.Select(entry => entry.Id).Distinct().Count());
-        Assert.All(documents, entry => Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(entry.Id), 1, 240));
+        Assert.All(documents, entry => Assert.InRange(Encoding.UTF8.GetByteCount(entry.Id), 1, 240));
         Assert.Equal(documents.Select(entry => entry.Id), Extract(catalog).Select(entry => entry.Id));
         Assert.All(documents.Where(entry => entry.ParentId is not null), entry => Assert.Contains(documents, parent => parent.Id == entry.ParentId));
         Persist(documents);
@@ -373,8 +379,12 @@ public sealed class CatalogImportTests
         Assert.DoesNotContain(documents, entry => entry.Name == "Library");
         var disk = Assert.Single(documents, entry => entry.Name == "Disk");
         Assert.Null(disk.ParentId);
+        Assert.Equal(GeneratedRootId("disk"), disk.Id);
         Assert.Equal(disk.Id, Assert.Single(documents, entry => entry.Name == "note.txt").ParentId);
     }
+
+    private static string GeneratedRootId(string normalizedName) =>
+        "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("/" + normalizedName)));
 
     [Fact]
     public void Import_PreservesJsonNodeHierarchy()
