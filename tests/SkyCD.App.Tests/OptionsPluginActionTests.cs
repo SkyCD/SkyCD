@@ -35,7 +35,7 @@ public sealed class OptionsPluginActionTests
     }
 
     [Fact]
-    public void UnavailablePluginShowsAvailabilityWithoutChangingItsEnabledPreference()
+    public async Task UnavailablePluginShowsAvailabilityWithoutChangingItsEnabledPreference()
     {
         using var vm = CreateViewModel();
         var plugin = new OptionsPluginItem("Demo", "Formats", "demo v1")
@@ -49,8 +49,17 @@ public sealed class OptionsPluginActionTests
         Assert.Equal(plugin.AvailabilityLabel, vm.PluginPrimaryActionLabel);
         Assert.True(vm.CanRunSelectedPluginPrimaryAction);
         Assert.False(vm.ShowPluginUninstallUnavailableMessage);
-        vm.RunSelectedPluginPrimaryActionCommand.Execute(null);
-        Assert.True(vm.ShowPluginUninstallUnavailableMessage);
+        string? explanation = null;
+        vm.ShowPluginUninstallUnavailableAsync = message =>
+        {
+            explanation = message;
+            return Task.CompletedTask;
+        };
+
+        await vm.RunSelectedPluginPrimaryActionCommand.ExecuteAsync(null);
+
+        Assert.Equal(vm.PluginUninstallUnavailableMessage, explanation);
+        Assert.False(vm.ShowPluginUninstallUnavailableMessage);
         Assert.True(plugin.IsEnabled);
     }
 

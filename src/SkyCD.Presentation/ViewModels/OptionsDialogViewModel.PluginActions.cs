@@ -25,6 +25,7 @@ public partial class OptionsDialogViewModel
     private Action<string>? pluginFolderOpener;
     private OptionsPluginItem? pluginActionSource;
     public Func<string, Task<bool>>? ConfirmPluginUninstallAsync { get; set; }
+    public Func<string, Task>? ShowPluginUninstallUnavailableAsync { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPluginActionAlert))]
@@ -43,14 +44,8 @@ public partial class OptionsDialogViewModel
     private bool CanRevealPluginUninstallExplanation =>
         SelectedPlugin is { IsAvailable: false } && IsSelectedPluginUninstallBlocked;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowPluginUninstallUnavailableMessage))]
-    [NotifyPropertyChangedFor(nameof(HasPluginFileActions))]
-    private bool isPluginUninstallExplanationRevealed;
-
     public bool ShowPluginUninstallUnavailableMessage =>
-        HasPluginUninstallUnavailableMessage &&
-        (!CanRevealPluginUninstallExplanation || IsPluginUninstallExplanationRevealed);
+        HasPluginUninstallUnavailableMessage && !CanRevealPluginUninstallExplanation;
 
     /// <summary>
     /// Uninstall is offered for catalog-owned files and for plugins installed outside the catalog below a scan
@@ -85,9 +80,9 @@ public partial class OptionsDialogViewModel
 
     public bool HasSelectedPluginFolder => SelectedPlugin?.HasPluginFolder == true;
 
-    /// <summary>Shows the folder explanation and the Open Folder action next to the plugin action button.</summary>
     public bool HasPluginFileActions =>
-        ShowPluginUninstallUnavailableMessage || SelectedPlugin is { IsExternalInstall: true, HasPluginFolder: true };
+        ShowPluginUninstallUnavailableMessage || CanRevealPluginUninstallExplanation && HasSelectedPluginFolder ||
+        SelectedPlugin is { IsExternalInstall: true, HasPluginFolder: true };
 
     public string PluginPrimaryActionLabel => SelectedPlugin is { IsAvailable: false } plugin
         ? plugin.AvailabilityLabel
@@ -116,7 +111,7 @@ public partial class OptionsDialogViewModel
     public void SetPluginFolderOpener(Action<string>? opener) => pluginFolderOpener = opener;
 
     [RelayCommand]
-    private void RunSelectedPluginPrimaryAction()
+    private async Task RunSelectedPluginPrimaryActionAsync()
     {
         if (!CanRunSelectedPluginPrimaryAction || SelectedPlugin is not { } plugin)
         {
@@ -125,7 +120,11 @@ public partial class OptionsDialogViewModel
 
         if (!plugin.IsAvailable)
         {
-            IsPluginUninstallExplanationRevealed = true;
+            if (ShowPluginUninstallUnavailableAsync is { } showExplanation)
+            {
+                await showExplanation(PluginUninstallUnavailableMessage);
+            }
+
             return;
         }
 
