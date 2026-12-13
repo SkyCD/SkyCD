@@ -1024,8 +1024,8 @@
       },
       "SkyCD.UI.Components": {
         "type": "Transitive",
-        "resolved": "0.1.0-alpha.10",
-        "contentHash": "s/ejedlYMf7zeKYHRb43cEK4KTiDNA6EfKX7DcUD89oceXU97igkYCxrfxoiR4GQFN3NlGQpz1gAlCrfCJlEsA==",
+        "resolved": "0.1.0-alpha.11",
+        "contentHash": "We7dschWh8giLzUxrCArvXkKU/QOSzEnAgy/Wh/SsW8SjDwv/S5JXMm4Hc2b6FgNk+ai0Y5+Y+baxWS27sHMKA==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
@@ -1283,7 +1283,7 @@
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]",
-          "SkyCD.UI.Components": "[0.1.0-alpha.10, 0.1.0-alpha.10]"
+          "SkyCD.UI.Components": "[0.1.0-alpha.11, 0.1.0-alpha.11]"
         }
       },
       "skycd.formatting": {
@@ -1304,7 +1304,7 @@
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.70, 3.0.0-alpha.70]",
           "SkyCD.Text.Encodings": "[1.0.0, )",
-          "SkyCD.UI.Components": "[0.1.0-alpha.10, 0.1.0-alpha.10]",
+          "SkyCD.UI.Components": "[0.1.0-alpha.11, 0.1.0-alpha.11]",
           "vCardLib.dll": "[6.3.2, )"
         }
       },
@@ -1371,7 +1371,7 @@
         "dependencies": {
           "Avalonia.Themes.Simple": "[12.1.6, )",
           "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
-          "SkyCD.UI.Components": "[0.1.0-alpha.10, 0.1.0-alpha.10]",
+          "SkyCD.UI.Components": "[0.1.0-alpha.11, 0.1.0-alpha.11]",
           "SkyCD.UI.Imaging": "[0.1.2, )"
         }
       }
