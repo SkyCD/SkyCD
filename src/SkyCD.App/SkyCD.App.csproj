@@ -54,7 +54,7 @@
         <PackageReference Include="Flags.Icons.Avalonia" Version="3.4.3" />
         <PackageReference Include="HarfBuzzSharp" Version="8.3.1.5" />
         <PackageReference Include="IconifyBundle.Twemoji" Version="0.3.1" />
-        <PackageReference Include="SkyCD.Avalonia.Imaging" Version="0.1.0" />
+        <PackageReference Include="SkyCD.UI.Imaging" Version="0.1.1" />
         <PackageReference Include="SkyCD.Lookup.Twemoji" Version="0.1.0" />
         <PackageReference Include="IconPacks.Avalonia" Version="2.0.0" />
         <PackageReference Include="SkyCD.Resource.Icons.LlmBackends" Version="0.2.0" />

@@ -118,17 +118,6 @@
           "IconPacks.Avalonia.Core": "2.0.0"
         }
       },
-      "SkyCD.Avalonia.Imaging": {
-        "type": "Direct",
-        "requested": "[0.1.0, )",
-        "resolved": "0.1.0",
-        "contentHash": "Z1GW0yVKvZk7he33GOVMrcTPB21jzeWOG2bQeC5PvuFU0P59VMnS8XGT1HExpIswN6DQDB3s18t1qPvnoM37Hw==",
-        "dependencies": {
-          "Avalonia": "12.1.6",
-          "Avalonia.Skia": "12.1.6",
-          "Svg.Controls.Skia.Avalonia": "12.0.0.13"
-        }
-      },
       "SkyCD.Lookup.Twemoji": {
         "type": "Direct",
         "requested": "[0.1.0, )",
@@ -149,6 +138,17 @@
         "requested": "[3.0.0-alpha.69, 3.0.0-alpha.69]",
         "resolved": "3.0.0-alpha.69",
         "contentHash": "f66Qspm2xgDoM9WgdtcIHzlGk5rnu6z3zJ4FrkgwGVMHkX+mTOZIxmVjxKfeIQR8wLeL2rWCpLIGz06uaIbNXw=="
+      },
+      "SkyCD.UI.Imaging": {
+        "type": "Direct",
+        "requested": "[0.1.1, )",
+        "resolved": "0.1.1",
+        "contentHash": "lSfj45Pv5Ow7R5AXEBwxe+fTBS8haJnQFgd330tn6QQYmlcACHsVYW79eWrRsnFDxPpModEQKeHKADf4pYk5eQ==",
+        "dependencies": {
+          "Avalonia": "12.1.6",
+          "Avalonia.Skia": "12.1.6",
+          "Svg.Controls.Skia.Avalonia": "12.0.0.13"
+        }
       },
       "SmartFormat": {
         "type": "Direct",
