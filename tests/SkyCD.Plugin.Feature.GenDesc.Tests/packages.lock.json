@@ -957,10 +957,21 @@
       },
       "SkyCD.Lookup.Twemoji": {
         "type": "Transitive",
-        "resolved": "0.1.0",
-        "contentHash": "7VLu6DOqSc2AE8OmNLaEGCWRQ9BnqR9nwNwzgSNN3y0mIsSvO/Nc26zepPLAGU27Mn8im/Ngr+j4VhWWlgu2jQ==",
+        "resolved": "0.1.2",
+        "contentHash": "wTUEjHHqA5PArhG6h2IgQKk4/QHXh46zYM8fNdYWnAm+wymLHiE8JcGWlwIp2qMnny8FWdVuByCGMQAUR1lKxg==",
         "dependencies": {
           "IconifyBundle.Twemoji": "0.3.1"
+        }
+      },
+      "SkyCD.Lookup.Twemoji.Avalonia": {
+        "type": "Transitive",
+        "resolved": "0.1.2",
+        "contentHash": "nv/CApx9qX+MkfWd2mo8cjJwPMqVEx8PZtaJDFPUtzStYpiDfWwqtaPYmyaASrVVCgy/+y2Ajff8JF38EEmrQQ==",
+        "dependencies": {
+          "Avalonia": "12.1.6",
+          "Avalonia.Skia": "12.1.6",
+          "SkyCD.Lookup.Twemoji": "0.1.2",
+          "Svg.Controls.Skia.Avalonia": "12.0.0.13"
         }
       },
       "SkyCD.Plugin.Feature.Translation.Contracts": {
@@ -1269,11 +1280,10 @@
           "IconPacks.Avalonia": "[2.0.0, )",
           "IconPacks.Avalonia.Lucide": "[2.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
-          "SkyCD.Lookup.Twemoji": "[0.1.0, )",
+          "SkyCD.Lookup.Twemoji.Avalonia": "[0.1.2, )",
           "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.69, 3.0.0-alpha.69]",
           "SmartFormat": "[3.6.2, )",
-          "Svg.Controls.Skia.Avalonia": "[12.0.0.13, )",
           "YamlDotNet": "[18.1.0, )"
         }
       }

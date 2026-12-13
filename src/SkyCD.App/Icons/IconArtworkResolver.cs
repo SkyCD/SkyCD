@@ -5,9 +5,9 @@ using Avalonia.Media;
 using IconifyBundle;
 using SkyCD.App.Converters;
 using SkyCD.Lookup.Twemoji;
+using SkyCD.Lookup.Twemoji.Avalonia;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Services;
-using SkyCD.UI.Icons;
 
 namespace SkyCD.App.Icons;
 
@@ -26,7 +26,7 @@ internal sealed class IconArtworkResolver : IPluginIconResolver
 
     public object ResolveEmoji(string emoji) =>
         TwemojiAssetCatalog.FindByEmoji(emoji) is { } icon
-            ? TwemojiArtwork.Render(icon)
+            ? ArtworkRenderer.Render(icon)
             : throw new PluginIconResolutionException(emoji);
 
     public object ResolveImage(byte[] encodedImage) =>
@@ -41,7 +41,7 @@ internal sealed class IconArtworkResolver : IPluginIconResolver
             ?? throw new PluginIconResolutionException(assembly.GetName().Name ?? typeof(T).Name);
     }
 
-    internal static IImage Create(Icon icon) => TwemojiArtwork.Render(icon);
+    internal static IImage Create(Icon icon) => ArtworkRenderer.Render(icon);
 
-    internal static IImage GetTwemoji(string name, Func<Icon> load) => TwemojiArtwork.Render(name, load);
+    internal static IImage GetTwemoji(string name, Func<Icon> load) => ArtworkRenderer.Render(name, load);
 }

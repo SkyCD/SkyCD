@@ -1,11 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Xml.Linq;
-using Avalonia.Media;
-using SkyCD.App.Icons;
-using SkyCD.UI.Icons;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -35,8 +30,7 @@ public sealed class SourceIconImageTests
         var assets = TwemojiAssetDirectory();
 
         var palettes = AssetNames
-            .Select(name => ShippedLayers(assets, name))
-            .Select(layers => string.Join(',', layers.Select(layer => layer.Fill).Distinct(StringComparer.OrdinalIgnoreCase)))
+            .Select(name => string.Join(',', TwemojiArtworkTestAssets.ReadColors(assets, name).Distinct()))
             .ToArray();
 
         Assert.Equal(AssetNames.Length, palettes.Distinct(StringComparer.Ordinal).Count());
@@ -46,19 +40,12 @@ public sealed class SourceIconImageTests
             Assert.True(File.Exists(Path.Combine(assets, name + ".svg")),
                 $"Twemoji asset '{name}' used by the Add To List source icons was not materialized in {assets}.");
 
-            var layers = ShippedLayers(assets, name);
+            var colors = TwemojiArtworkTestAssets.ReadColors(assets, name);
 
-            Assert.NotEmpty(layers);
-            Assert.All(layers, layer =>
-            {
-                Assert.Matches("^#[0-9a-fA-F]{3,8}$", layer.Fill);
-                Assert.True(Color.Parse(layer.Fill).A > 0, $"Layer fill '{layer.Fill}' paints nothing.");
-            });
+            Assert.NotEmpty(colors);
+            Assert.All(colors, color => Assert.True(color.A > 0, $"Layer fill '{color}' paints nothing."));
         }
     }
-
-    private static IReadOnlyList<TwemojiArtwork.Layer> ShippedLayers(string assets, string name) =>
-        TwemojiArtwork.ReadLayers(XDocument.Load(Path.Combine(assets, name + ".svg")).Root!, name);
 
     private static string TwemojiAssetDirectory()
     {

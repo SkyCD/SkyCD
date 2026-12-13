@@ -118,13 +118,16 @@
           "IconPacks.Avalonia.Core": "2.0.0"
         }
       },
-      "SkyCD.Lookup.Twemoji": {
+      "SkyCD.Lookup.Twemoji.Avalonia": {
         "type": "Direct",
-        "requested": "[0.1.0, )",
-        "resolved": "0.1.0",
-        "contentHash": "7VLu6DOqSc2AE8OmNLaEGCWRQ9BnqR9nwNwzgSNN3y0mIsSvO/Nc26zepPLAGU27Mn8im/Ngr+j4VhWWlgu2jQ==",
+        "requested": "[0.1.2, )",
+        "resolved": "0.1.2",
+        "contentHash": "nv/CApx9qX+MkfWd2mo8cjJwPMqVEx8PZtaJDFPUtzStYpiDfWwqtaPYmyaASrVVCgy/+y2Ajff8JF38EEmrQQ==",
         "dependencies": {
-          "IconifyBundle.Twemoji": "0.3.1"
+          "Avalonia": "12.1.6",
+          "Avalonia.Skia": "12.1.6",
+          "SkyCD.Lookup.Twemoji": "0.1.2",
+          "Svg.Controls.Skia.Avalonia": "12.0.0.13"
         }
       },
       "SkyCD.Resource.Icons.Lobe": {
@@ -146,16 +149,6 @@
         "contentHash": "LMgV9QqRhYn+mBkGurpAf7U5LOJJ1MviD9s0MjN/DXn7BdUNWRzhgNmqzjDdrEQBoYaKjS2VkEYlcJQx560BaQ==",
         "dependencies": {
           "ZString": "2.6.0"
-        }
-      },
-      "Svg.Controls.Skia.Avalonia": {
-        "type": "Direct",
-        "requested": "[12.0.0.13, )",
-        "resolved": "12.0.0.13",
-        "contentHash": "jepGZzlv7tHLWFWzCEVrZn4XgTHfFjFE2WtFqsV7bANYxKWyPkXfVcBlPJrccNmyH7oARJ71y54YKHKkr8AkjQ==",
-        "dependencies": {
-          "Avalonia.Skia": "12.0.0",
-          "Svg.Skia": "5.1.1"
         }
       },
       "YamlDotNet": {
@@ -647,6 +640,14 @@
         "resolved": "3.119.4",
         "contentHash": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
       },
+      "SkyCD.Lookup.Twemoji": {
+        "type": "Transitive",
+        "resolved": "0.1.2",
+        "contentHash": "wTUEjHHqA5PArhG6h2IgQKk4/QHXh46zYM8fNdYWnAm+wymLHiE8JcGWlwIp2qMnny8FWdVuByCGMQAUR1lKxg==",
+        "dependencies": {
+          "IconifyBundle.Twemoji": "0.3.1"
+        }
+      },
       "Svg.Animation": {
         "type": "Transitive",
         "resolved": "5.1.1",
@@ -656,6 +657,15 @@
           "SkiaSharp": "3.119.2",
           "Svg.Custom": "5.1.1",
           "Svg.Model": "5.1.1"
+        }
+      },
+      "Svg.Controls.Skia.Avalonia": {
+        "type": "Transitive",
+        "resolved": "12.0.0.13",
+        "contentHash": "jepGZzlv7tHLWFWzCEVrZn4XgTHfFjFE2WtFqsV7bANYxKWyPkXfVcBlPJrccNmyH7oARJ71y54YKHKkr8AkjQ==",
+        "dependencies": {
+          "Avalonia.Skia": "12.0.0",
+          "Svg.Skia": "5.1.1"
         }
       },
       "Svg.Custom": {
