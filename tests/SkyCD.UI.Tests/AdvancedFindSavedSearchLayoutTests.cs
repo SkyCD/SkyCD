@@ -18,6 +18,7 @@ using SkyCD.Presentation.Collections;
 using SkyCD.Presentation.Search;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Controls.Inputs;
 using Xunit;

@@ -29,6 +29,7 @@ using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;

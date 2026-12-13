@@ -28,6 +28,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "SkyCD.SDK",
         "SkyCD.UI",
         "SkyCD.UI.Components",
+        "SkyCD.UI.Localization",
         "SkyCD.Presentation",
         // The catalog provider exposes Documents types backed by these repository assemblies.
         "SkyCD.Documents",

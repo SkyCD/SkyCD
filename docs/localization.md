@@ -1,8 +1,9 @@
 # Localization
 
 SkyCD uses a shared `ILocalizationService` for presentation code and an Avalonia
-`TranslateExtension` for XAML. The implementation lives in `SkyCD.UI.Localization`;
-plugin translation contracts live in `SkyCD.SDK.Localization`.
+`TranslateExtension` for XAML. The implementation is published as the
+`SkyCD.UI.Localization` NuGet package. Plugin translation contracts live in
+`SkyCD.SDK.Localization`.
 
 Core translations are shipped as filesystem YAML packs with embedded fallback resources. I18Next.Net resolves one
 language namespace at a time (requested language, then its parts, then English) and caches the parsed trees;
@@ -48,8 +49,9 @@ works inside one namespace uses a scope instead, so the domain is selected once:
 references typed key constants:
 
 ```xml
-<Button xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Components"
-        Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
+<Button xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
+        xmlns:componentText="using:SkyCD.UI.Components.Localization"
+        Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}" />
 ```
 
 The extension also accepts a literal key such as
@@ -67,10 +69,11 @@ An explicit culture passed to `Get` only controls that lookup.
 
 ## Filesystem language packs and Options
 
-Keep built-in labels used by reusable controls in the `SkyCD.UI` catalogs.
-SkyCD's desktop and CLI strings ship through `SkyCD.Presentation/Translations`.
-When changing a shared control label, update the embedded control default and
-the corresponding value in the deployed SkyCD language pack.
+The `SkyCD.UI.Components` package owns the labels used by reusable controls.
+SkyCD registers those catalogs with `ComponentTranslations.Register` before
+adding its desktop and CLI catalogs from `SkyCD.Presentation/Translations`.
+Application entries can override component defaults. When changing a shared
+control label, update the corresponding SkyCD entry when the app overrides it.
 The desktop plugin management screen ships its own labels in
 `SkyCD.App/Translations/*-PluginOptions.yaml`. The app build copies those files
 into the same culture directories so language-pack overrides keep using the

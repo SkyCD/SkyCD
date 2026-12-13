@@ -13,6 +13,7 @@ using SkyCD.UI.Controls.Inputs;
 using SkyCD.App.Views;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

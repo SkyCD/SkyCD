@@ -1,7 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:componentText="using:SkyCD.UI.Components.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Components"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:progress="clr-namespace:SkyCD.UI.Controls.Progress;assembly=SkyCD.UI.Components"
         xmlns:ops="clr-namespace:SkyCD.Presentation.Operations;assembly=SkyCD.Presentation"
@@ -126,7 +127,7 @@
                              Maximum="100"
                              Value="{Binding OverallProgressValue}"
                              IsIndeterminate="{Binding IsOverallIndeterminate}"
-                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Progress}}"
+                             AutomationProperties.Name="{i18n:Translate {x:Static componentText:UiKeys.Progress}}"
                              AutomationProperties.HelpText="{Binding StageCaptionText}"
                              Height="14" />
             </StackPanel>
@@ -174,10 +175,10 @@
                     Width="72">
                 <Button.Styles>
                     <Style Selector="Button">
-                        <Setter Property="Content" Value="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
+                        <Setter Property="Content" Value="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}" />
                     </Style>
                     <Style Selector="Button.close">
-                        <Setter Property="Content" Value="{i18n:Translate {x:Static i18n:UiKeys.Close}}" />
+                        <Setter Property="Content" Value="{i18n:Translate {x:Static componentText:UiKeys.Close}}" />
                     </Style>
                 </Button.Styles>
             </Button>

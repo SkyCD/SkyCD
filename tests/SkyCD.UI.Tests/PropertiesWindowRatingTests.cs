@@ -20,6 +20,7 @@ using SkyCD.Documents.Collections;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Rating;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

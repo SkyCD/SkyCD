@@ -2,9 +2,10 @@
         xmlns:avaloniaConverters="using:Avalonia.Data.Converters"
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:sg="clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI.Components"
+        xmlns:componentText="using:SkyCD.UI.Components.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Components"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:marketplace="clr-namespace:SkyCD.Presentation.Marketplace;assembly=SkyCD.Presentation"
         xmlns:hostmedia="clr-namespace:SkyCD.Plugin.Host.Media;assembly=SkyCD.Plugin.Host"
@@ -98,7 +99,7 @@
                     Padding="{DynamicResource SkyInsetXs}">
                 <Grid RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
                     <search:SearchTextBox Name="SettingsSearchBox"
-                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.Search}}"
+                                                 PlaceholderText="{i18n:Translate {x:Static componentText:UiKeys.Search}}"
                                                  AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.SearchOptionsCategories}}"
                                                  Text="{Binding SettingsSearchText, UpdateSourceTrigger=PropertyChanged}" />
 
@@ -1121,7 +1122,7 @@
                                         <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Type}}" />
                                     </Border>
                                     <Border Grid.Column="3" Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Color}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static componentText:UiKeys.Color}}" />
                                     </Border>
                                     <Border Grid.Column="4" Classes="grid-cell last heading" />
                                 </Grid>
@@ -1254,8 +1255,8 @@
                                 </StackPanel>
                             </Grid>
                             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
-                                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}" Command="{Binding ApplyMimeMappingCommand}" />
-                                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" Command="{Binding CancelMimeMappingCommand}" />
+                                <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Ok}}" Command="{Binding ApplyMimeMappingCommand}" />
+                                <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}" Command="{Binding CancelMimeMappingCommand}" />
                             </StackPanel>
                         </StackPanel>
                         <sg:SkyGrid Grid.Row="2" ItemsSource="{Binding FilteredMimeTypes}"
@@ -1518,12 +1519,12 @@
                                     <TextBlock Text="{Binding CollectionsPage.DeleteCollectionConfirmationPrompt}"
                                                VerticalAlignment="Center"
                                                TextWrapping="Wrap" />
-                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
+                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Ok}}"
                                             Command="{Binding CollectionsPage.ConfirmDeleteCollectionCommand}"
-                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Ok}}" />
-                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                                            ToolTip.Tip="{i18n:Translate {x:Static componentText:UiKeys.Ok}}" />
+                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}"
                                             Command="{Binding CollectionsPage.CancelDeleteCollectionCommand}"
-                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
+                                            ToolTip.Tip="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}" />
                                 </StackPanel>
                             </Border>
                             <Border IsVisible="{Binding CollectionsPage.IsCleanMissingEntriesConfirmationVisible}"
@@ -1537,12 +1538,12 @@
                                     <TextBlock Text="{Binding CollectionsPage.CleanMissingEntriesConfirmationPrompt}"
                                                VerticalAlignment="Center"
                                                TextWrapping="Wrap" />
-                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
+                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Ok}}"
                                             Command="{Binding CollectionsPage.ConfirmRemoveMissingEntriesCommand}"
-                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Ok}}" />
-                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                                            ToolTip.Tip="{i18n:Translate {x:Static componentText:UiKeys.Ok}}" />
+                                    <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}"
                                             Command="{Binding CollectionsPage.CancelRemoveMissingEntriesCommand}"
-                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
+                                            ToolTip.Tip="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -1637,20 +1638,20 @@
                                                         <Grid ColumnDefinitions="*,*" IsVisible="{Binding IsRenaming}">
                                                             <Button Classes="text-action grid-editor"
                                                                     Padding="0" HorizontalAlignment="Stretch"
-                                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Save}}"
+                                                                    AutomationProperties.Name="{i18n:Translate {x:Static componentText:UiKeys.Save}}"
                                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.CommitRenameCollectionCommand}"
                                                                     CommandParameter="{Binding}"
-                                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Save}}">
+                                                                    ToolTip.Tip="{i18n:Translate {x:Static componentText:UiKeys.Save}}">
                                                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Check}"
                                                                                           Width="{DynamicResource SkyIconSize}"
                                                                                           Height="{DynamicResource SkyIconSize}" />
                                                             </Button>
                                                             <Button Grid.Column="1" Classes="text-action grid-editor"
                                                                     Padding="0" HorizontalAlignment="Stretch"
-                                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                                                                    AutomationProperties.Name="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}"
                                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.CancelRenameCollectionCommand}"
                                                                     CommandParameter="{Binding}"
-                                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}">
+                                                                    ToolTip.Tip="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}">
                                                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.X}"
                                                                                           Width="{DynamicResource SkyIconSize}"
                                                                                           Height="{DynamicResource SkyIconSize}" />
@@ -1824,12 +1825,12 @@
                                             <TextBlock Text="{Binding CollectionsPage.RemoveMemberConfirmationPrompt}"
                                                        VerticalAlignment="Center"
                                                        TextWrapping="Wrap" />
-                                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
+                                            <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Ok}}"
                                                     Command="{Binding CollectionsPage.ConfirmRemoveSelectedMemberCommand}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Ok}}" />
-                                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static componentText:UiKeys.Ok}}" />
+                                            <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}"
                                                     Command="{Binding CollectionsPage.CancelRemoveMemberCommand}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
+                                                    ToolTip.Tip="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}" />
                                         </StackPanel>
                                     </Border>
                                 </Grid>
@@ -2588,10 +2589,10 @@
                         Spacing="{DynamicResource SkySpaceSm}">
                 <Button Classes="text-action" Name="ChangeCatalogPasswordButton"
                         Content="{i18n:Translate {x:Static appLoc:AppUiKeys.CatalogPasswordChange}}" />
-                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Save}}"
+                <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Save}}"
                         IsDefault="True"
                         Command="{Binding ConfirmCommand}" />
-                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}"
                         IsCancel="True"
                         Click="OnCancelClicked" />
             </StackPanel>

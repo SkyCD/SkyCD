@@ -54,21 +54,18 @@
       },
       "SkyCD.UI.Components": {
         "type": "Direct",
-        "requested": "[0.1.0-alpha.5, 0.1.0-alpha.5]",
-        "resolved": "0.1.0-alpha.5",
-        "contentHash": "yaFEaLqIZ5VQVUVR4lsBoK/K3l3fo+n7yS+TmMo6LiwCS/EkE/db9lB0zff/kEPbL0tqLMAQdIWVJ9yPXp39Gw==",
+        "requested": "[0.1.0-alpha.7, 0.1.0-alpha.7]",
+        "resolved": "0.1.0-alpha.7",
+        "contentHash": "Q928ppmZztUP5bjIIE3VydUnwVp54kXSieYjRDaLJ05jjo/g2qYkGSQi54x14umaESCAzLz4bNBEnU5Hzf8Mvw==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
-          "I18Next.Net": "2.0.0",
-          "I18Next.Net.Yaml": "2.0.0",
           "IconPacks.Avalonia": "2.0.0",
           "IconPacks.Avalonia.Lucide": "2.0.0",
           "SkyCD.Lookup.Twemoji": "0.1.0",
           "SkyCD.SDK": "[3.0.0-alpha.69]",
           "SkyCD.UI.Imaging": "0.1.2",
-          "SmartFormat": "3.6.2",
-          "YamlDotNet": "18.1.0"
+          "SkyCD.UI.Localization": "[0.1.0-alpha.3]"
         }
       },
       "xunit": {
@@ -886,6 +883,19 @@
           "Svg.Controls.Skia.Avalonia": "12.0.0.13"
         }
       },
+      "SkyCD.UI.Localization": {
+        "type": "Transitive",
+        "resolved": "0.1.0-alpha.3",
+        "contentHash": "sDG4sQ3aCNKCtRkax7BgO8lyyWlWZzJvcHfzMR0kPTzGjVNx8iUQ3O0KHENM9zXU+X4FAU4yfMRCrSAyLP+W1Q==",
+        "dependencies": {
+          "Avalonia": "12.1.6",
+          "I18Next.Net": "2.0.0",
+          "I18Next.Net.Yaml": "2.0.0",
+          "SkyCD.SDK": "[3.0.0-alpha.69]",
+          "SmartFormat": "3.6.2",
+          "YamlDotNet": "18.1.0"
+        }
+      },
       "SmartFormat": {
         "type": "Transitive",
         "resolved": "3.6.2",
@@ -1067,7 +1077,7 @@
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
-          "SkyCD.UI.Components": "[0.1.0-alpha.5, 0.1.0-alpha.5]"
+          "SkyCD.UI.Components": "[0.1.0-alpha.7, 0.1.0-alpha.7]"
         }
       },
       "skycd.formatting": {

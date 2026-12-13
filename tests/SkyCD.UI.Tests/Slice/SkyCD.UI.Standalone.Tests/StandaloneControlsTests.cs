@@ -20,6 +20,7 @@ using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Controls.Preview;
 using SkyCD.UI.Controls.RichText;
 using SkyCD.UI.Controls.Toolbars;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Styles;
 using Xunit;
@@ -38,7 +39,7 @@ public sealed class StandaloneControlsTests
     {
         Assert.Equal("SkyCD.UI.Components", typeof(RichTextEditor).Assembly.GetName().Name);
         Assert.Equal("SkyCD.UI.Components", typeof(SkyCdComponentStyles).Assembly.GetName().Name);
-        Assert.Same(typeof(RichTextEditor).Assembly, typeof(LocalizationService).Assembly);
+        Assert.NotSame(typeof(RichTextEditor).Assembly, typeof(LocalizationService).Assembly);
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.App.dll")));
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.Presentation.dll")));
         Assert.False(AssetLoader.Exists(new Uri("avares://SkyCD.UI.Components/Assets/skycd.ico")));
@@ -84,6 +85,7 @@ public sealed class StandaloneControlsTests
     public void StandaloneCatalogProvidesCommonLabelsWithoutPluginOptionsCopy()
     {
         var localizer = new LocalizationService();
+        ComponentTranslations.Register(localizer);
         var culture = CultureInfo.GetCultureInfo("en");
 
         Assert.Equal("Cancel", localizer.Get(UiKeys.Cancel, culture));
@@ -98,6 +100,7 @@ public sealed class StandaloneControlsTests
     {
         public override void Initialize()
         {
+            ComponentTranslations.Register(LocalizationService.Current);
             Styles.Add(new SimpleTheme());
             Styles.Add(new SkyCdComponentStyles());
         }

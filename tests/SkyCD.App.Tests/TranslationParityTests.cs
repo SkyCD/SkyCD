@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using SkyCD.Presentation.Localization;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

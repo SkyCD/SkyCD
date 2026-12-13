@@ -30,6 +30,7 @@ using SkyCD.Plugin.FileFormat.Yaml.Export;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 using SkyCD.TestFixtures;

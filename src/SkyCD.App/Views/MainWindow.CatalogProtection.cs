@@ -11,6 +11,7 @@ using SkyCD.Core.OAuth;
 using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;

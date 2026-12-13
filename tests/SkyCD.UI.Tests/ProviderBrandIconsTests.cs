@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
 using SkyCD.UI.Icons;
+using SkyCD.UI.Controls.RichText;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -21,7 +22,7 @@ public sealed class ProviderBrandIconsTests
     public void ProviderArtworkStaysInTheHostUiAssembly()
     {
         var hostAssembly = typeof(ProviderBrandIcon).Assembly;
-        var componentsAssembly = typeof(LocalizationService).Assembly;
+        var componentsAssembly = typeof(RichTextEditor).Assembly;
 
         Assert.Null(componentsAssembly.GetType(typeof(ProviderBrandIcon).FullName!));
         Assert.Contains(typeof(LocalizationService), hostAssembly.GetForwardedTypes());

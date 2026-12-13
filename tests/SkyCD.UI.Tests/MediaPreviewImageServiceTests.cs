@@ -13,6 +13,7 @@ using SkyCD.Presentation.MediaCache.Exceptions;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Preview;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

@@ -336,7 +336,7 @@ public class StarRatingControlTests
     {
         var control = new StarRatingControl();
 
-        Assert.Equal(SkyCD.UI.Localization.LocalizationService.Current.Get(SkyCD.UI.Localization.UiKeys.RatingName),
+        Assert.Equal(SkyCD.UI.Localization.LocalizationService.Current.Get(SkyCD.UI.Components.Localization.UiKeys.RatingName),
             control.RatingName);
     }
 }

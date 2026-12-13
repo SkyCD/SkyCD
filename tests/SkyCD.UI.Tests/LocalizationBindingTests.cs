@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.Presentation.ViewModels;
 using Xunit;

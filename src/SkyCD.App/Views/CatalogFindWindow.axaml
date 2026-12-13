@@ -1,7 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:componentText="using:SkyCD.UI.Components.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Components"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox;assembly=SkyCD.UI.Components"
         x:Class="SkyCD.App.Views.CatalogFindWindow"
@@ -42,7 +43,7 @@
                     Content="{i18n:Translate {x:Static appLoc:AppUiKeys.OpenResult}}"
                     Command="{Binding NavigateToResultCommand}" CommandParameter="{Binding SelectedResult}" />
             <Button Grid.Column="2" MinWidth="90" IsCancel="True"
-                    Content="{i18n:Translate {x:Static i18n:UiKeys.Close}}" Click="OnCloseClicked" />
+                    Content="{i18n:Translate {x:Static componentText:UiKeys.Close}}" Click="OnCloseClicked" />
         </Grid>
     </Grid>
 </Window>

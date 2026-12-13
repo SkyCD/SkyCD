@@ -1,8 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:componentText="using:SkyCD.UI.Components.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Components"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:avaloniaConverters="using:Avalonia.Data.Converters"
         xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
@@ -364,11 +365,11 @@
                         HorizontalAlignment="Right"
                         Margin="{DynamicResource SkyGapBottomXxs}"
                         Spacing="{DynamicResource SkySpaceSm}">
-                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
+                <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Ok}}"
                         Height="25"
                         IsDefault="True"
                         Command="{Binding ConfirmCommand}" />
-                <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                <Button Classes="text-action" Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}"
                         Height="25"
                         IsCancel="True"
                         Click="OnCancelClicked" />
