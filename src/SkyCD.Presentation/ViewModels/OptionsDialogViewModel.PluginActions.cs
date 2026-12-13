@@ -89,6 +89,14 @@ public partial class OptionsDialogViewModel
         : LocalizationService.Current.Get(SelectedPlugin is { IsEnabled: true }
             ? TextKeys.PluginDisableAction : TextKeys.PluginEnableAction);
 
+    public string[] PluginPrimaryActionSizingLabels =>
+    [
+        LocalizationService.Current.Get(TextKeys.PluginEnableAction),
+        LocalizationService.Current.Get(TextKeys.PluginDisableAction),
+        LocalizationService.Current.Get(TextKeys.PluginUnavailable),
+        LocalizationService.Current.Get(TextKeys.PluginIncompatible)
+    ];
+
     public string PluginPrimaryActionToolTip => SelectedPlugin is { IsAvailable: false } plugin
         ? plugin.AvailabilityLabel
         : LocalizationService.Current.Get(SelectedPlugin is { IsEnabled: true }

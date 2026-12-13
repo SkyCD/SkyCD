@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Avalonia;
@@ -123,6 +124,68 @@ public sealed class OptionsPluginActionLayoutTests
         finally
         {
             window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("lt")]
+    public void InstalledPluginPrimaryButton_KeepsItsWidthAcrossLabels(string language)
+    {
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        localization.SetCulture(CultureInfo.GetCultureInfo(language));
+
+        using var viewModel = new OptionsDialogViewModel(["English"]);
+        var available = new OptionsPluginItem("Available", "Capability", "1.0", id: "available", canBeUninstalled: true);
+        var unavailable = new OptionsPluginItem("Unavailable", "Capability", "1.0", id: "unavailable") { IsAvailable = false };
+        var incompatible = new OptionsPluginItem("Incompatible", "Capability", "1.0", id: "incompatible")
+        {
+            IsAvailable = false,
+            IsHostIncompatible = true
+        };
+        viewModel.SetPlugins([available, unavailable, incompatible]);
+
+        var window = new OptionsWindow { DataContext = viewModel, Width = 740, Height = 680 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var split = window.GetVisualDescendants().OfType<SplitActionButton>()
+                .Single(control => control.Name == "InstalledPluginActionButton");
+            var primary = split.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Name == "PrimaryActionButton");
+
+            viewModel.SelectedPlugin = available;
+            Dispatcher.UIThread.RunJobs();
+            var initialSize = primary.Bounds.Size;
+            Assert.True(initialSize.Width > 0);
+            Assert.Equal(localization.Get(TextKeys.PluginDisableAction), primary.Content);
+
+            primary.Command!.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(localization.Get(TextKeys.PluginEnableAction), primary.Content);
+            Assert.Equal(initialSize, primary.Bounds.Size);
+
+            viewModel.SelectedPlugin = unavailable;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(localization.Get(TextKeys.PluginUnavailable), primary.Content);
+            Assert.Equal(initialSize, primary.Bounds.Size);
+
+            viewModel.SelectedPlugin = incompatible;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(localization.Get(TextKeys.PluginIncompatible), primary.Content);
+            Assert.Equal(initialSize, primary.Bounds.Size);
+
+            if (language == "en")
+            {
+                Assert.All(viewModel.PluginPrimaryActionSizingLabels, label => Assert.Matches(@"^[A-Za-z]+$", label));
+            }
+        }
+        finally
+        {
+            window.Close();
+            localization.SetCulture(previousCulture);
         }
     }
 

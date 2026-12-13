@@ -50,6 +50,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     partial void OnSelectedLanguageChanged(LanguageItem value)
     {
         localizationService?.SetLanguage(value.CultureCode);
+        OnPropertyChanged(nameof(PluginPrimaryActionSizingLabels));
+        NotifyPluginActionChanged();
     }
 
     public void CompleteLanguageSelection(bool accepted)
