@@ -67,6 +67,15 @@
         "resolved": "3.0.0-alpha.69",
         "contentHash": "f66Qspm2xgDoM9WgdtcIHzlGk5rnu6z3zJ4FrkgwGVMHkX+mTOZIxmVjxKfeIQR8wLeL2rWCpLIGz06uaIbNXw=="
       },
+      "SkyCD.Text.Formatting": {
+        "type": "Direct",
+        "requested": "[1.0.0, 1.0.0]",
+        "resolved": "1.0.0",
+        "contentHash": "jRX21qFUEcmetn6oPSZnAfHcKZpUWp/96tEvDBk8Fx4CFNf5u7Ni9+k7mwIsO7aKJdHzoZv1QwypajXnzKzuVA==",
+        "dependencies": {
+          "Humanizer.Core": "3.0.10"
+        }
+      },
       "SkyCD.UI.Components": {
         "type": "Direct",
         "requested": "[0.1.0-alpha.8, 0.1.0-alpha.8]",
@@ -794,12 +803,6 @@
         "type": "Transitive",
         "resolved": "2.6.0",
         "contentHash": "XE8a+11nZg0LRaf+RGABEWaHIf8yGd5w8v/Ra1iWxMBmAVzwuKbW7G21mS0U7w7sh1lYcgckInWGgnz4qyET8A=="
-      },
-      "skycd.formatting": {
-        "type": "Project",
-        "dependencies": {
-          "Humanizer.Core": "[3.0.10, )"
-        }
       }
     }
   }

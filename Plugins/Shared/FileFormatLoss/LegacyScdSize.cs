@@ -1,6 +1,6 @@
 using System;
 using System.Globalization;
-using SkyCD.Formatting;
+using SkyCD.Text.Formatting;
 
 namespace SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 

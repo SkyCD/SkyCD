@@ -1,4 +1,5 @@
 using SkyCD.Presentation.Localization;
+using SkyCD.Text.Formatting;
 using SkyCD.UI.Localization;
 using System;
 using System.Collections.Generic;

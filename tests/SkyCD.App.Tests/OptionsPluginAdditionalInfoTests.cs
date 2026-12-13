@@ -2,12 +2,12 @@ using SkyCD.Presentation.Localization;
 using System;
 using System.Diagnostics;
 using System.IO;
-using SkyCD.Formatting;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.Text.Formatting;
 using SkyCD.UI.Localization;
 using Xunit;
 

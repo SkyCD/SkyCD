@@ -10,9 +10,9 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
-using SkyCD.Formatting;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.Text.Formatting;
 using Xunit;
 
 namespace SkyCD.App.Tests;
