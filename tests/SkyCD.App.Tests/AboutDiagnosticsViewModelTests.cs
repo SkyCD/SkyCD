@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -18,10 +19,10 @@ public sealed class AboutDiagnosticsViewModelTests
     {
         var vm = Create();
 
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.SystemInfoBuild), vm.BuildGroup.Title);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.SystemInfoRuntime), vm.RuntimeGroup.Title);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.SystemInfoProcess), vm.ProcessGroup.Title);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.SystemInfoApplication), vm.ApplicationGroup.Title);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.SystemInfoBuild), vm.BuildGroup.Title);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.SystemInfoRuntime), vm.RuntimeGroup.Title);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.SystemInfoProcess), vm.ProcessGroup.Title);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.SystemInfoApplication), vm.ApplicationGroup.Title);
     }
 
     [Fact]
@@ -29,8 +30,8 @@ public sealed class AboutDiagnosticsViewModelTests
     {
         var vm = Create(new AboutApplicationSnapshot(HostVersion: "3.0.0.0"));
 
-        Assert.Equal("3.0.0+test", Fact(vm.BuildGroup, UiKeys.SystemInfoVersion));
-        Assert.Equal("3.0.0.0", Fact(vm.BuildGroup, UiKeys.SystemInfoHostVersion));
+        Assert.Equal("3.0.0+test", Fact(vm.BuildGroup, AppUiKeys.SystemInfoVersion));
+        Assert.Equal("3.0.0.0", Fact(vm.BuildGroup, AppUiKeys.SystemInfoHostVersion));
     }
 
     [Fact]
@@ -39,8 +40,8 @@ public sealed class AboutDiagnosticsViewModelTests
         var vm = Create();
 
         Assert.Equal(
-            LocalizationService.Current.Get(UiKeys.SystemInfoUnavailable),
-            Fact(vm.BuildGroup, UiKeys.SystemInfoHostVersion));
+            LocalizationService.Current.Get(AppUiKeys.SystemInfoUnavailable),
+            Fact(vm.BuildGroup, AppUiKeys.SystemInfoHostVersion));
     }
 
     [Fact]
@@ -48,11 +49,11 @@ public sealed class AboutDiagnosticsViewModelTests
     {
         var vm = Create();
 
-        Assert.NotEmpty(Fact(vm.RuntimeGroup, UiKeys.SystemInfoDotnet));
-        Assert.NotEmpty(Fact(vm.RuntimeGroup, UiKeys.SystemInfoOs));
-        Assert.NotEmpty(Fact(vm.RuntimeGroup, UiKeys.SystemInfoArchitecture));
+        Assert.NotEmpty(Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoDotnet));
+        Assert.NotEmpty(Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoOs));
+        Assert.NotEmpty(Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoArchitecture));
         Assert.Equal(Environment.ProcessorCount.ToString(CultureInfo.CurrentCulture),
-            Fact(vm.RuntimeGroup, UiKeys.SystemInfoProcessors));
+            Fact(vm.RuntimeGroup, AppUiKeys.SystemInfoProcessors));
     }
 
     [Fact]
@@ -63,17 +64,17 @@ public sealed class AboutDiagnosticsViewModelTests
 
         foreach (var key in new[]
                  {
-                     UiKeys.SystemInfoWorkingSet,
-                     UiKeys.SystemInfoManagedHeap,
-                     UiKeys.SystemInfoHandles,
-                     UiKeys.SystemInfoGcCollections,
-                     UiKeys.Uptime
+                     AppUiKeys.SystemInfoWorkingSet,
+                     AppUiKeys.SystemInfoManagedHeap,
+                     AppUiKeys.SystemInfoHandles,
+                     AppUiKeys.SystemInfoGcCollections,
+                     AppUiKeys.Uptime
                  })
         {
             Assert.NotEmpty(Fact(vm.ProcessGroup, key));
         }
 
-        Assert.Contains(" / ", Fact(vm.ProcessGroup, UiKeys.SystemInfoHandles), StringComparison.Ordinal);
+        Assert.Contains(" / ", Fact(vm.ProcessGroup, AppUiKeys.SystemInfoHandles), StringComparison.Ordinal);
         Assert.Equal(5, facts.Count);
     }
 
@@ -82,8 +83,8 @@ public sealed class AboutDiagnosticsViewModelTests
     {
         var vm = Create(new AboutApplicationSnapshot(LoadedPluginCount: 4, EnabledPluginCount: 3));
 
-        Assert.Equal("1", Fact(vm.ApplicationGroup, UiKeys.LoadedAssemblies));
-        Assert.Equal("4 / 3", Fact(vm.ApplicationGroup, UiKeys.SystemInfoPlugins));
+        Assert.Equal("1", Fact(vm.ApplicationGroup, AppUiKeys.LoadedAssemblies));
+        Assert.Equal("4 / 3", Fact(vm.ApplicationGroup, AppUiKeys.SystemInfoPlugins));
     }
 
     [Fact]
@@ -92,7 +93,7 @@ public sealed class AboutDiagnosticsViewModelTests
         var vm = Create(new AboutApplicationSnapshot(LoadedPluginCount: 4));
 
         Assert.DoesNotContain(vm.ApplicationGroup.Facts,
-            fact => fact.Label == LocalizationService.Current.Get(UiKeys.SystemInfoPlugins));
+            fact => fact.Label == LocalizationService.Current.Get(AppUiKeys.SystemInfoPlugins));
     }
 
     [Fact]
@@ -100,9 +101,9 @@ public sealed class AboutDiagnosticsViewModelTests
     {
         var vm = Create(new AboutApplicationSnapshot(CatalogName: "media.scd", CatalogEntryCount: 1234));
 
-        Assert.Equal("media.scd", Fact(vm.ApplicationGroup, UiKeys.SystemInfoCatalog));
+        Assert.Equal("media.scd", Fact(vm.ApplicationGroup, AppUiKeys.SystemInfoCatalog));
         Assert.Equal(1234.ToString("N0", CultureInfo.CurrentCulture),
-            Fact(vm.ApplicationGroup, UiKeys.SystemInfoCatalogEntries));
+            Fact(vm.ApplicationGroup, AppUiKeys.SystemInfoCatalogEntries));
     }
 
     [Fact]
@@ -115,9 +116,9 @@ public sealed class AboutDiagnosticsViewModelTests
         vm.SetCatalogEntryCount(1234);
 
         Assert.True(notified);
-        Assert.Equal("media.scd", Fact(vm.ApplicationGroup, UiKeys.SystemInfoCatalog));
+        Assert.Equal("media.scd", Fact(vm.ApplicationGroup, AppUiKeys.SystemInfoCatalog));
         Assert.Equal(1234.ToString("N0", CultureInfo.CurrentCulture),
-            Fact(vm.ApplicationGroup, UiKeys.SystemInfoCatalogEntries));
+            Fact(vm.ApplicationGroup, AppUiKeys.SystemInfoCatalogEntries));
     }
 
     [Fact]
@@ -125,8 +126,8 @@ public sealed class AboutDiagnosticsViewModelTests
     {
         var vm = Create(new AboutApplicationSnapshot(CatalogEntryCount: 0));
 
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.SystemInfoCatalogUntitled),
-            Fact(vm.ApplicationGroup, UiKeys.SystemInfoCatalog));
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.SystemInfoCatalogUntitled),
+            Fact(vm.ApplicationGroup, AppUiKeys.SystemInfoCatalog));
     }
 
     [Fact]
@@ -135,16 +136,16 @@ public sealed class AboutDiagnosticsViewModelTests
         var vm = Create();
 
         Assert.DoesNotContain(vm.ApplicationGroup.Facts,
-            fact => fact.Label == LocalizationService.Current.Get(UiKeys.SystemInfoCatalog));
+            fact => fact.Label == LocalizationService.Current.Get(AppUiKeys.SystemInfoCatalog));
         Assert.DoesNotContain(vm.ApplicationGroup.Facts,
-            fact => fact.Label == LocalizationService.Current.Get(UiKeys.SystemInfoCatalogEntries));
+            fact => fact.Label == LocalizationService.Current.Get(AppUiKeys.SystemInfoCatalogEntries));
     }
 
     [Fact]
     public void SystemInfoKeys_AreTranslatedInBothShippedLanguagePacks()
     {
         var service = new LocalizationService();
-        var keys = typeof(UiKeys).GetFields()
+        var keys = typeof(AppUiKeys).GetFields()
             .Where(field => field.IsLiteral && field.Name.StartsWith("SystemInfo", StringComparison.Ordinal))
             .Select(field => (string)field.GetRawConstantValue()!);
 

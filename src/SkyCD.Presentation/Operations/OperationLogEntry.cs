@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using SkyCD.UI.Localization;
@@ -83,15 +84,15 @@ public sealed record OperationLogEntry
     /// <summary>A localized severity or event name for assistive technology.</summary>
     public string LevelAutomationName => LocalizationService.Current.Get(Level switch
     {
-        OperationLogLevel.Debug => UiKeys.LogLevelDebug,
-        OperationLogLevel.Information => UiKeys.LogLevelInformation,
-        OperationLogLevel.StageChanged => UiKeys.LogLevelStageChanged,
-        OperationLogLevel.Warning => UiKeys.LogLevelWarning,
-        OperationLogLevel.Error => UiKeys.LogLevelError,
-        OperationLogLevel.ItemProcessed => UiKeys.LogLevelProcessed,
-        OperationLogLevel.ItemSkipped => UiKeys.LogLevelSkipped,
-        OperationLogLevel.ItemFailed => UiKeys.LogLevelFailed,
-        _ => UiKeys.LogLevelInformation,
+        OperationLogLevel.Debug => AppUiKeys.LogLevelDebug,
+        OperationLogLevel.Information => AppUiKeys.LogLevelInformation,
+        OperationLogLevel.StageChanged => AppUiKeys.LogLevelStageChanged,
+        OperationLogLevel.Warning => AppUiKeys.LogLevelWarning,
+        OperationLogLevel.Error => AppUiKeys.LogLevelError,
+        OperationLogLevel.ItemProcessed => AppUiKeys.LogLevelProcessed,
+        OperationLogLevel.ItemSkipped => AppUiKeys.LogLevelSkipped,
+        OperationLogLevel.ItemFailed => AppUiKeys.LogLevelFailed,
+        _ => AppUiKeys.LogLevelInformation,
     });
 
     /// <summary>

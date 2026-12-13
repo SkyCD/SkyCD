@@ -100,7 +100,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
 
     /// <summary>Missing-reference notice bound in the members header; empty when nothing is missing.</summary>
     public string MissingMembersNotice => HasMissingMembers
-        ? $"{UnavailableCount} {LocalizationService.Current.Get(UiKeys.MissingEntries)}"
+        ? $"{UnavailableCount} {LocalizationService.Current.Get(AppUiKeys.MissingEntries)}"
         : string.Empty;
 
     /// <summary>Notice shown when a dynamic collection has no usable saved search.</summary>
@@ -358,13 +358,13 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
 
     private static string FormatEntrySummary(VirtualCollectionKind kind, int total, int missing)
     {
-        var entries = LocalizationService.Current.Get(UiKeys.CollectionEntries);
+        var entries = LocalizationService.Current.Get(AppUiKeys.CollectionEntries);
         if (kind == VirtualCollectionKind.Dynamic || missing <= 0)
         {
             return $"{total} {entries}";
         }
 
-        var unavailable = LocalizationService.Current.Get(UiKeys.MissingEntries);
+        var unavailable = LocalizationService.Current.Get(AppUiKeys.MissingEntries);
         return $"{total} {entries} · {missing} {unavailable}";
     }
 
@@ -459,7 +459,7 @@ public sealed partial class CollectionsDialogViewModel : ObservableObject
 
         try
         {
-            var created = service.CreateCollectionWithDefaultName(LocalizationService.Current.Get(UiKeys.NewCollection));
+            var created = service.CreateCollectionWithDefaultName(LocalizationService.Current.Get(AppUiKeys.NewCollection));
             undoManager?.RecordCollectionCreated(collectionRepository, created);
             StatusText = LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name);
             RefreshCollections();

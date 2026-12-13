@@ -8,6 +8,7 @@ using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

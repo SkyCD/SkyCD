@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -18,7 +19,7 @@ public sealed class OptionsPluginsSettingsLayoutTests
     {
         var section = GetSettingsSection();
         var hint = Assert.Single(section.Descendants(),
-            element => ((string?)element.Attribute("Text"))?.Contains("UiKeys.PluginRepositoryHint") == true);
+            element => ((string?)element.Attribute("Text"))?.Contains("AppUiKeys.PluginRepositoryHint") == true);
 
         var actions = Assert.Single(section.Descendants().OfType<XElement>(),
             element => element.Name.LocalName == "StackPanel" &&
@@ -32,7 +33,7 @@ public sealed class OptionsPluginsSettingsLayoutTests
         Assert.Equal("{Binding AddPluginRepositoryCommand}", (string?)button.Attribute("Command"));
         Assert.Equal("+", (string?)button.Attribute("Content"));
         Assert.Equal("{DynamicResource SkyFontSubtitle}", (string?)button.Attribute("FontSize"));
-        Assert.Contains("UiKeys.AddPluginRepositoryTooltip", (string?)button.Attribute("ToolTip.Tip"));
+        Assert.Contains("AppUiKeys.AddPluginRepositoryTooltip", (string?)button.Attribute("ToolTip.Tip"));
     }
 
     [Fact]
@@ -45,9 +46,9 @@ public sealed class OptionsPluginsSettingsLayoutTests
 
         var header = Assert.Single(table.Elements(grids + "SkyGrid.Header"));
         Assert.Contains(header.Descendants(),
-            element => ((string?)element.Attribute("Text"))?.Contains("UiKeys.PluginRepositoryColumn") == true);
+            element => ((string?)element.Attribute("Text"))?.Contains("AppUiKeys.PluginRepositoryColumn") == true);
         Assert.Contains(header.Descendants(),
-            element => ((string?)element.Attribute("Text"))?.Contains("UiKeys.Status") == true);
+            element => ((string?)element.Attribute("Text"))?.Contains("AppUiKeys.Status") == true);
 
         var rows = Assert.Single(table.Elements(grids + "SkyGrid.ItemTemplate"));
         var editor = Assert.Single(rows.Descendants(), element => element.Name.LocalName == "TextBox");
@@ -61,7 +62,7 @@ public sealed class OptionsPluginsSettingsLayoutTests
             element => (string?)element.Attribute("Text") == "{Binding StateLabel}");
         var badge = Assert.Single(status.Descendants(),
             element => element.Name.LocalName == "Border" && (string?)element.Attribute("IsVisible") == "{Binding IsBuiltIn}");
-        Assert.Contains("UiKeys.PluginRepositoryBuiltIn", (string?)badge.Descendants()
+        Assert.Contains("AppUiKeys.PluginRepositoryBuiltIn", (string?)badge.Descendants()
             .First(child => child.Name.LocalName == "TextBlock").Attribute("Text"));
 
         var remove = Assert.Single(rows.Descendants(),

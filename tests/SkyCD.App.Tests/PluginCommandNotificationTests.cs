@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

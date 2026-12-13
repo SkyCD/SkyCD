@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System.Linq;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -37,7 +38,7 @@ public sealed class OptionsListAccessibilityTests
             var selector = window.FindControl<LabeledSelect>("ToolbarSelector")!;
             Assert.True(selector.IsEffectivelyVisible);
             Assert.Same(target, selector.SelectedValue);
-            Assert.Equal(LocalizationService.Current.Get(UiKeys.Toolbar), ReadName(selector));
+            Assert.Equal(LocalizationService.Current.Get(AppUiKeys.Toolbar), ReadName(selector));
         }
         finally
         {
@@ -124,11 +125,11 @@ public sealed class OptionsListAccessibilityTests
             Dispatcher.UIThread.RunJobs();
             var actions = new[]
             {
-                (toolbar.AddCommand, UiKeys.AddToolbarButton, PackIconLucideKind.Plus),
-                (toolbar.AddSeparatorCommand, UiKeys.AddSeparator, PackIconLucideKind.SeparatorVertical),
-                (toolbar.MoveUpCommand, UiKeys.MoveUp, PackIconLucideKind.ArrowUp),
-                (toolbar.MoveDownCommand, UiKeys.MoveDown, PackIconLucideKind.ArrowDown),
-                (toolbar.ResetCommand, UiKeys.ResetToolbar, PackIconLucideKind.RotateCcw)
+                (toolbar.AddCommand, AppUiKeys.AddToolbarButton, PackIconLucideKind.Plus),
+                (toolbar.AddSeparatorCommand, AppUiKeys.AddSeparator, PackIconLucideKind.SeparatorVertical),
+                (toolbar.MoveUpCommand, AppUiKeys.MoveUp, PackIconLucideKind.ArrowUp),
+                (toolbar.MoveDownCommand, AppUiKeys.MoveDown, PackIconLucideKind.ArrowDown),
+                (toolbar.ResetCommand, AppUiKeys.ResetToolbar, PackIconLucideKind.RotateCcw)
             };
             var buttons = window.GetVisualDescendants().OfType<Button>().ToList();
             foreach (var (command, key, icon) in actions)
@@ -144,7 +145,7 @@ public sealed class OptionsListAccessibilityTests
             }
 
             var remove = Assert.Single(buttons, button => button.Command == toolbar.RemoveCommand);
-            var removeLabel = LocalizationService.Current.Get(UiKeys.RemoveToolbarButton);
+            var removeLabel = LocalizationService.Current.Get(AppUiKeys.RemoveToolbarButton);
             Assert.Equal(32, remove.Bounds.Width);
             var removeIcon = Assert.IsType<Panel>(remove.Content);
             var removeDash = Assert.Single(removeIcon.Children.OfType<Rectangle>());

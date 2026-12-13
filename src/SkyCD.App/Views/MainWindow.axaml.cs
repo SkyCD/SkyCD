@@ -131,6 +131,7 @@ public partial class MainWindow : Window
         catalogFiles = new CatalogFileActions(this);
         sessionState = new MainWindowSessionState(appOptionsRepository);
         InitializeComponent();
+        MainBrowserItemsView.TileTypeBindingFactory = DisplayTypeBinding.Create;
         InitializeInternetFileDrag();
         NetworkAvailability.Current.ChangedState += OnNetworkAvailabilityChanged;
         RefreshNetworkStatusIndicator();
@@ -163,7 +164,7 @@ public partial class MainWindow : Window
             var generation = openCatalogState.Generation;
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = LocalizationService.Current.Get(UiKeys.LiveSourceDestination),
+                Title = LocalizationService.Current.Get(AppUiKeys.LiveSourceDestination),
                 AllowMultiple = false
             });
             if (ReferenceEquals(DataContext, vm) && folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
@@ -518,7 +519,7 @@ public partial class MainWindow : Window
             var message = PresentationExceptionText.Describe(exception.GetBaseException());
             if (DataContext is MainWindowViewModel vm)
             {
-                vm.StatusText = $"{LocalizationService.Current.Get(UiKeys.Failed)}: {message}";
+                vm.StatusText = $"{LocalizationService.Current.Get(AppUiKeys.Failed)}: {message}";
             }
 
             if (IsVisible && !isActionErrorDialogOpen)
@@ -528,7 +529,7 @@ public partial class MainWindow : Window
                 {
                     var localization = LocalizationService.Current;
                     await QuestionDialog.AskAsync(
-                        localization.Get(UiKeys.Failed), localization.Get(UiKeys.UnexpectedActionError),
+                        localization.Get(AppUiKeys.Failed), localization.Get(AppUiKeys.UnexpectedActionError),
                         QuestionButtons.Ok, [message], QuestionIcon.Error);
                 }
                 catch (Exception dialogError)

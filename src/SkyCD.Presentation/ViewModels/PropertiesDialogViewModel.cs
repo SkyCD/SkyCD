@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -459,7 +460,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
     private static string FormatExactByteCount(ulong bytes, CultureInfo culture)
     {
-        var unit = LocalizationService.Current.Get(PreviewKeys.BytesUnit, culture);
+        var unit = LocalizationService.Current.Get(AppPreviewKeys.BytesUnit, culture);
         return $"{bytes.ToString("N0", culture)} {unit}";
     }
 

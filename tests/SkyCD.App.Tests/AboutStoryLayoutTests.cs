@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -15,7 +16,7 @@ public sealed class AboutStoryLayoutTests
     {
         var overview = Tabs()[0];
         var markup = overview.ToString();
-        Assert.Contains("UiKeys.AboutOverview", (string?)overview.Attribute("Header"), StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.AboutOverview", (string?)overview.Attribute("Header"), StringComparison.Ordinal);
         foreach (var key in new[] { "AboutStoryWhat", "AboutStoryOrigin", "AboutStoryRewrite", "AboutStoryAuthorName" })
         {
             Assert.Contains("UiKeys." + key, markup, StringComparison.Ordinal);
@@ -31,11 +32,11 @@ public sealed class AboutStoryLayoutTests
     {
         var thanks = Tabs()[1];
         var markup = thanks.ToString();
-        Assert.Contains("UiKeys.AboutStoryThanks", (string?)thanks.Attribute("Header"), StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.AboutStoryThanks", (string?)thanks.Attribute("Header"), StringComparison.Ordinal);
 
         // The heading/intro stay localized; the credit cards are generated from data (issue #2758).
-        Assert.Contains("UiKeys.AboutThanksHeading", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.AboutThanksIntro", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.AboutThanksHeading", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.AboutThanksIntro", markup, StringComparison.Ordinal);
         Assert.Contains("ItemsSource=\"{Binding ThanksCredits}\"", markup, StringComparison.Ordinal);
 
         // No credit is hardcoded in markup any more.

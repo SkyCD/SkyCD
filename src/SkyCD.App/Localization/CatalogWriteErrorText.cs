@@ -1,7 +1,10 @@
 using System;
 using SkyCD.FileFormats;
 
-namespace SkyCD.UI.Localization;
+using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
+
+namespace SkyCD.App.Localization;
 
 /// <summary>Provides localized details for catalog writer errors shared across host and plugin assemblies.</summary>
 public static class CatalogWriteErrorText

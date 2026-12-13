@@ -70,7 +70,7 @@ public sealed class PreviewPaneUiContractTests
     {
         foreach (var culture in new[] { "en", "lt" })
         {
-            var yaml = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{culture}-Preview.yaml");
+            var yaml = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{culture}-Preview.yaml");
 
             Assert.Contains("pane:", yaml, StringComparison.Ordinal);
             Assert.Contains("state_stale:", yaml, StringComparison.Ordinal);

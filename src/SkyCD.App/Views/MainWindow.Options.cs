@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -104,8 +105,8 @@ public partial class MainWindow
         string? pendingCatalogPassword = null;
         dialog.ChangeCatalogPasswordButton.Click += async (_, _) =>
         {
-            var password = await new CatalogPasswordWindow(UiKeys.CatalogPasswordTitle,
-                UiKeys.CatalogPasswordSetPrompt, UiKeys.Save).ShowDialog<string?>(dialog);
+            var password = await new CatalogPasswordWindow(AppUiKeys.CatalogPasswordTitle,
+                AppUiKeys.CatalogPasswordSetPrompt, UiKeys.Save).ShowDialog<string?>(dialog);
             if (password is not null)
             {
                 pendingCatalogPassword = password;
@@ -438,7 +439,7 @@ public partial class MainWindow
             return;
         }
 
-        var confirmed = await ShowResetPromptAsync(UiKeys.ResetStatusesTitle, UiKeys.ResetStatusesConfirmation);
+        var confirmed = await ShowResetPromptAsync(AppUiKeys.ResetStatusesTitle, AppUiKeys.ResetStatusesConfirmation);
         if (!confirmed)
         {
             return;
@@ -455,7 +456,7 @@ public partial class MainWindow
             return;
         }
 
-        var confirmed = await ShowResetPromptAsync(UiKeys.ResetRulesTitle, UiKeys.ResetRulesConfirmation);
+        var confirmed = await ShowResetPromptAsync(AppUiKeys.ResetRulesTitle, AppUiKeys.ResetRulesConfirmation);
         if (!confirmed)
         {
             return;
@@ -473,7 +474,7 @@ public partial class MainWindow
             return;
         }
 
-        var confirmed = await ShowResetPromptAsync(UiKeys.ResetMimeTypesTitle, UiKeys.ResetMimeTypesConfirmation);
+        var confirmed = await ShowResetPromptAsync(AppUiKeys.ResetMimeTypesTitle, AppUiKeys.ResetMimeTypesConfirmation);
         if (!confirmed)
         {
             return;

@@ -10,6 +10,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Platform;
+using SkyCD.UI.Controls.Wizards;
+using SkyCD.UI.Dialogs;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.UI.Controls.Disclosure;
@@ -34,7 +36,13 @@ public sealed class StandaloneControlsTests
     public void LibraryThemeSupportsControlsWithoutDesktopAssets()
     {
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.App.dll")));
-        Assert.True(AssetLoader.Exists(new Uri("avares://SkyCD.UI/Assets/skycd.ico")));
+        Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.Presentation.dll")));
+        Assert.False(AssetLoader.Exists(new Uri("avares://SkyCD.UI/Assets/skycd.ico")));
+
+        var question = new QuestionDialog("Example", "Continue?");
+        var wizard = new WizardWindow();
+        Assert.Null(question.Icon);
+        Assert.Null(wizard.Icon);
 
         var content = new TextBlock { Text = "Example content" };
         var disclosure = new ExpansionItem { Header = "Advanced settings", Content = content };
@@ -77,6 +85,9 @@ public sealed class StandaloneControlsTests
         Assert.Equal("Cancel", localizer.Get(UiKeys.Cancel, culture));
         const string appKey = "core.window.plugins.repository_hint";
         Assert.Equal(appKey, localizer.Get(appKey, culture));
+        const string catalogKey = "core.dialog.catalog_password.title";
+        Assert.Equal(catalogKey, localizer.Get(catalogKey, culture));
+        Assert.Equal("Atšaukti", localizer.Get(UiKeys.Cancel, CultureInfo.GetCultureInfo("lt")));
     }
 
     private sealed class StandaloneApplication : Application

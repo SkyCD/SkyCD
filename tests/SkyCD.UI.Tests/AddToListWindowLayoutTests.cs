@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input.Raw;
 using Avalonia.Input;
@@ -390,7 +391,7 @@ public sealed class AddToListWindowLayoutTests
                 previousBottom = buttonBounds.Bottom;
             }
 
-            var title = LocalizationService.Current.Get(UiKeys.TitleOnly);
+            var title = LocalizationService.Current.Get(AppUiKeys.TitleOnly);
             var titleButton = Assert.Single(buttons, button => button.GetVisualDescendants().OfType<TextBlock>()
                 .Any(text => text.Text == title));
             var titleLabel = Assert.Single(titleButton.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == title);

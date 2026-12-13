@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Linq;
 using Avalonia;
@@ -272,7 +273,7 @@ public sealed class OptionsRequiredFieldsTests
 
             // Shared icon-action pattern from the sibling lists: icon-only buttons
             // carry a tooltip and an accessible name.
-            foreach (var (button, key) in new[] { (restore, UiKeys.ResetRequiredFields), (add, UiKeys.AddRule) })
+            foreach (var (button, key) in new[] { (restore, AppUiKeys.ResetRequiredFields), (add, AppUiKeys.AddRule) })
             {
                 Assert.Contains("icon-action", button.Classes);
                 Assert.Equal(LocalizationService.Current.Get(key), AutomationProperties.GetName(button));

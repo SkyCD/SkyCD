@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -97,7 +98,7 @@ public partial class MainWindowViewModel
         yield return Separator();
         yield return new MainMenuItemViewModel
         {
-            Header = LocalizationService.Current.Get(UiKeys.InternetSourceKeepUpdated),
+            Header = LocalizationService.Current.Get(AppUiKeys.InternetSourceKeepUpdated),
             ToggleType = MenuItemToggleType.CheckBox,
             IsChecked = !HasLockedCatalogProperties && enabled,
             Command = ToggleInternetSourceRefreshCommand,

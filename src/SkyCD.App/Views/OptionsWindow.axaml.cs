@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using System;
 using System.Collections.Generic;
@@ -169,7 +170,7 @@ public partial class OptionsWindow : Window
         {
             if (IsVisible && ReferenceEquals(sender, observedViewModel))
             {
-                var title = LocalizationService.Current.Get(UiKeys.Plugins);
+                var title = LocalizationService.Current.Get(AppUiKeys.Plugins);
                 await QuestionDialog.AskAsync(title, message, QuestionButtons.Ok, icon: QuestionIcon.Error);
             }
         }, DispatcherPriority.Background);
@@ -184,7 +185,7 @@ public partial class OptionsWindow : Window
             {
                 if (IsVisible && ReferenceEquals(sender, observedViewModel))
                 {
-                    var title = LocalizationService.Current.Get(UiKeys.Failed);
+                    var title = LocalizationService.Current.Get(AppUiKeys.Failed);
                     await QuestionDialog.AskAsync(title, message, QuestionButtons.Ok, icon: QuestionIcon.Error);
                 }
             }
@@ -254,7 +255,7 @@ public partial class OptionsWindow : Window
     {
         var localization = LocalizationService.Current;
         return await QuestionDialog.AskAsync(
-            localization.Get(UiKeys.Plugins),
+            localization.Get(AppUiKeys.Plugins),
             localization.Format(TextKeys.PluginInstallConfirmation, item.Title, item.Publisher),
             QuestionButtons.OkCancel,
             details: [item.SourceLabel, localization.Get(TextKeys.PluginRunsCodeNotice)],
@@ -263,13 +264,13 @@ public partial class OptionsWindow : Window
     }
 
     private Task ShowPluginUninstallUnavailableAsync(string message) =>
-        QuestionDialog.AskAsync(LocalizationService.Current.Get(UiKeys.Plugins), message,
+        QuestionDialog.AskAsync(LocalizationService.Current.Get(AppUiKeys.Plugins), message,
             QuestionButtons.Ok, icon: QuestionIcon.Warning);
 
     private async Task<bool> ConfirmPluginUninstallAsync(string prompt)
     {
         var localization = LocalizationService.Current;
-        return await QuestionDialog.AskAsync(localization.Get(UiKeys.Plugins), prompt,
+        return await QuestionDialog.AskAsync(localization.Get(AppUiKeys.Plugins), prompt,
             QuestionButtons.OkCancel, icon: QuestionIcon.Warning,
             actionLabel: localization.Get(TextKeys.PluginUninstallAction)) == QuestionResult.Ok;
     }

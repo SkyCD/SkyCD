@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -101,14 +102,14 @@ public partial class OptionsDialogViewModel
         row.FileTypeValidationMessage = type is null || RequiredFieldRows.Any(other =>
             other != row && string.Equals(type, RequiredFieldRules.NormalizeFileType(other.FileType),
                 StringComparison.OrdinalIgnoreCase))
-            ? LocalizationService.Current.Get(UiKeys.InvalidRequiredFieldType)
+            ? LocalizationService.Current.Get(AppUiKeys.InvalidRequiredFieldType)
             : null;
     }
 
     public void ValidateRequiredFieldNames(RequiredFieldRuleRow row) =>
         row.FieldNamesValidationMessage =
             row.SelectedFieldNames.Any(field => !RequiredFieldRules.IsEditableField(field))
-                ? LocalizationService.Current.Get(UiKeys.InvalidRequiredFieldNames)
+                ? LocalizationService.Current.Get(AppUiKeys.InvalidRequiredFieldNames)
                 : null;
 
     private void ClearRequiredFieldValidation()
@@ -133,7 +134,7 @@ public partial class OptionsDialogViewModel
             row.FileTypeValidationMessage is not null || row.FieldNamesValidationMessage is not null);
         RequiredFieldError = invalid is null
             ? string.Empty
-            : LocalizationService.Current.Get(UiKeys.InvalidRequiredFields);
+            : LocalizationService.Current.Get(AppUiKeys.InvalidRequiredFields);
         return invalid;
     }
 }

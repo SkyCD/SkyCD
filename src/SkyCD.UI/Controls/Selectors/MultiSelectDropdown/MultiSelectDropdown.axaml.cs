@@ -77,7 +77,7 @@ public partial class MultiSelectDropdown : UserControl
     public MultiSelectDropdown()
     {
         InitializeComponent();
-        this.Bind(PlaceholderTextProperty, new Binding($"[{ExtraKeys.Select}]")
+        this.Bind(PlaceholderTextProperty, new Binding($"[{UiKeys.Select}]")
         {
             Source = LocalizationService.Current,
             Priority = BindingPriority.Style

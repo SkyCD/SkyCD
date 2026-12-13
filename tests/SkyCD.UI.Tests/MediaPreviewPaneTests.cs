@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
@@ -23,7 +24,7 @@ public class MediaPreviewPaneTests
         var pane = new MediaPreviewPane
         {
             State = MediaPreviewState.NoSelection,
-            StateMessage = LocalizationService.Current.Get(PreviewKeys.SelectItemToPreview)
+            StateMessage = LocalizationService.Current.Get(AppPreviewKeys.SelectItemToPreview)
         };
         Dispatcher.UIThread.RunJobs();
 
@@ -32,7 +33,7 @@ public class MediaPreviewPaneTests
         Assert.False(pane.IsPreviewTextShown);
         Assert.True(pane.IsStateMessageShown);
         Assert.False(pane.AreFieldsShown);
-        Assert.Equal(LocalizationService.Current.Get(PreviewKeys.SelectItemToPreview), Message(pane).Text);
+        Assert.Equal(LocalizationService.Current.Get(AppPreviewKeys.SelectItemToPreview), Message(pane).Text);
     }
 
     [AvaloniaFact]

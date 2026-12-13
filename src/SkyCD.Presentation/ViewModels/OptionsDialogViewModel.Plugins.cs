@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -119,8 +120,8 @@ public partial class OptionsDialogViewModel
 
     public string SelectedPluginDetailsUpdateSource => SelectedPlugin?.UpdateSource switch
     {
-        PluginUpdateSource.Marketplace => LocalizationService.Current.Get(UiKeys.PluginUpdatesFromMarketplace),
-        PluginUpdateSource.PluginFolder => LocalizationService.Current.Get(UiKeys.PluginUpdatesFromPluginFolder),
+        PluginUpdateSource.Marketplace => LocalizationService.Current.Get(AppUiKeys.PluginUpdatesFromMarketplace),
+        PluginUpdateSource.PluginFolder => LocalizationService.Current.Get(AppUiKeys.PluginUpdatesFromPluginFolder),
         _ => string.Empty
     };
 

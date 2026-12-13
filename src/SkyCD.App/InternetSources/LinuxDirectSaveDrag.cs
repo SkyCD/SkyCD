@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Reflection;
@@ -90,7 +91,7 @@ internal sealed class LinuxDirectSaveDrag(string fileName, Func<string, Task>? s
                     if (GetLocalPath(ReadDestination(gdk_drag_context_get_source_window(context), directSave, text))
                         is not { } path)
                     {
-                        throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileDragUnavailable));
+                        throw new IOException(LocalizationService.Current.Get(AppUiKeys.InternetFileDragUnavailable));
                     }
 
                     var task = save(path);
@@ -215,7 +216,7 @@ internal sealed class LinuxDirectSaveDrag(string fileName, Func<string, Task>? s
     }
 
     private static PlatformNotSupportedException Unavailable(Exception? inner = null) =>
-        new(LocalizationService.Current.Get(UiKeys.InternetFileDragUnavailable), inner);
+        new(LocalizationService.Current.Get(AppUiKeys.InternetFileDragUnavailable), inner);
 
     private static string ReadDestination(IntPtr window, IntPtr property, IntPtr text)
     {

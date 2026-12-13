@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -214,9 +215,9 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
     /// <summary>Localized name of the active add-source, shown inline on the filtering line.</summary>
     public string SourceLabel => SourceKind switch
     {
-        AddingProgressSourceKind.Media => LocalizationService.Current.Get(UiKeys.FromMedia),
-        AddingProgressSourceKind.Folder => LocalizationService.Current.Get(UiKeys.FromFolder),
-        AddingProgressSourceKind.Internet => LocalizationService.Current.Get(UiKeys.FromInternet),
+        AddingProgressSourceKind.Media => LocalizationService.Current.Get(AppUiKeys.FromMedia),
+        AddingProgressSourceKind.Folder => LocalizationService.Current.Get(AppUiKeys.FromFolder),
+        AddingProgressSourceKind.Internet => LocalizationService.Current.Get(AppUiKeys.FromInternet),
         _ => string.Empty
     };
 
@@ -537,7 +538,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
             {
                 EnqueueEntryLocked(new OperationLogEntry(
                     OperationLogLevel.Debug,
-                    LocalizationService.Current.Get(UiKeys.Filtering),
+                    LocalizationService.Current.Get(AppUiKeys.Filtering),
                     itemPath: report.CurrentItem));
             }
 
@@ -595,7 +596,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
 
     public void ReportFinished()
     {
-        var finished = LocalizationService.Current.Get(UiKeys.Finished);
+        var finished = LocalizationService.Current.Get(AppUiKeys.Finished);
         lock (gate)
         {
             if (isCompleted)
@@ -926,7 +927,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
         var stage = StageCaptionText;
         if (!string.Equals(stage, previousStage, StringComparison.Ordinal))
         {
-            ProgressAnnouncement = LocalizationService.Current.Format(UiKeys.ProgressStageAnnouncement, stage);
+            ProgressAnnouncement = LocalizationService.Current.Format(AppUiKeys.ProgressStageAnnouncement, stage);
             lastAnnouncedProgressBucket = IsOverallIndeterminate
                 ? 0
                 : (int)(OverallProgressValue / ProgressAnnouncementStep) * ProgressAnnouncementStep;
@@ -942,7 +943,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
         if (progressBucket >= ProgressAnnouncementStep && progressBucket > lastAnnouncedProgressBucket)
         {
             ProgressAnnouncement = LocalizationService.Current.Format(
-                UiKeys.ProgressPercentAnnouncement,
+                AppUiKeys.ProgressPercentAnnouncement,
                 stage,
                 progressBucket);
             lastAnnouncedProgressBucket = progressBucket;
@@ -1191,7 +1192,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
         }
 
         ProgressAnnouncement = LocalizationService.Current.Format(
-            UiKeys.ProgressSeverityAnnouncement,
+            AppUiKeys.ProgressSeverityAnnouncement,
             StageCaptionText,
             ErrorCount,
             WarningCount);

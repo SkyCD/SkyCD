@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -73,7 +74,7 @@ public partial class OptionsDialogViewModel
 
     /// <summary>Explains where media ejection applies, or why the option is unavailable on this platform.</summary>
     public string MediaEjectionSupportHint => LocalizationService.Current.Get(
-        IsMediaEjectionSupported ? UiKeys.MediaEjectionSupported : UiKeys.MediaEjectionUnsupported);
+        IsMediaEjectionSupported ? AppUiKeys.MediaEjectionSupported : AppUiKeys.MediaEjectionUnsupported);
 
     /// <summary>Disables the eject option where the platform cannot eject media; the persisted value stays untouched.</summary>
     public void SetMediaEjectionSupported(bool supported) => IsMediaEjectionSupported = supported;
@@ -160,7 +161,7 @@ public partial class OptionsDialogViewModel
     {
         var candidate = new ScanExclusionRuleItemViewModel
         {
-            Pattern = LocalizationService.Current.Get(UiKeys.NewRule),
+            Pattern = LocalizationService.Current.Get(AppUiKeys.NewRule),
             EntryTypeIndex = (int)ScanEntryType.Both
         };
         ScanExclusionRules.Add(candidate);
@@ -306,13 +307,13 @@ public partial class OptionsDialogViewModel
     private void RefreshScanLocalization()
     {
         HiddenSystemPolicyOptions.Clear();
-        HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(UiKeys.HiddenSystemPolicySkipHidden));
-        HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(UiKeys.HiddenSystemPolicySkipSystem));
-        HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(UiKeys.HiddenSystemPolicySkipHiddenAndSystem));
+        HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(AppUiKeys.HiddenSystemPolicySkipHidden));
+        HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(AppUiKeys.HiddenSystemPolicySkipSystem));
+        HiddenSystemPolicyOptions.Add(LocalizationService.Current.Get(AppUiKeys.HiddenSystemPolicySkipHiddenAndSystem));
         var previousScanConcurrencyModeIndex = SelectedScanConcurrencyModeIndex;
         ScanConcurrencyModeOptions.Clear();
-        ScanConcurrencyModeOptions.Add(LocalizationService.Current.Get(UiKeys.ScanConcurrencyAutomatic));
-        ScanConcurrencyModeOptions.Add(LocalizationService.Current.Get(UiKeys.ScanConcurrencyManual));
+        ScanConcurrencyModeOptions.Add(LocalizationService.Current.Get(AppUiKeys.ScanConcurrencyAutomatic));
+        ScanConcurrencyModeOptions.Add(LocalizationService.Current.Get(AppUiKeys.ScanConcurrencyManual));
         SelectedScanConcurrencyModeIndex = previousScanConcurrencyModeIndex is >= 0 and < 2
             ? previousScanConcurrencyModeIndex
             : 0;

@@ -1,6 +1,7 @@
 using System.Globalization;
 using SkyCD.App.InternetSources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

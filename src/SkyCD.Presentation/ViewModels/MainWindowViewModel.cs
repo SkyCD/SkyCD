@@ -376,7 +376,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             if (item.Key == "details_columns_options")
             {
-                item.Header = LocalizationService.Current.Get(UiKeys.ConfigureColumns);
+                item.Header = LocalizationService.Current.Get(AppUiKeys.ConfigureColumns);
                 continue;
             }
 
@@ -387,7 +387,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             }
 
             item.Header = definition.IsRequired
-                ? LocalizationService.Current.Format(UiKeys.DetailsColumnRequiredHeader, definition.Header)
+                ? LocalizationService.Current.Format(AppUiKeys.DetailsColumnRequiredHeader, definition.Header)
                 : definition.Header;
             item.IsEnabled = !definition.IsRequired;
             item.IsChecked = visibility.TryGetValue(definition.Id, out var isVisible) && isVisible;
@@ -679,7 +679,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             yield return Separator();
             yield return new MainMenuItemViewModel
             {
-                Header = LocalizationService.Current.Get(UiKeys.CapturePause),
+                Header = LocalizationService.Current.Get(AppUiKeys.CapturePause),
                 ToggleType = MenuItemToggleType.CheckBox,
                 IsChecked = IsPausedCaptureFolder(folder),
                 Command = ToggleCapturePausedCommand,
@@ -689,7 +689,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 yield return new MainMenuItemViewModel
                 {
-                    Header = LocalizationService.Current.Get(UiKeys.LiveSourceDestination),
+                    Header = LocalizationService.Current.Get(AppUiKeys.LiveSourceDestination),
                     Command = ChangeLiveSourceDestinationCommand,
                     CommandParameter = folder.Id
                 };
@@ -2481,7 +2481,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             if (!service.GetProviderInfo().IsEnabled) return;
 
             var localization = LocalizationService.Current;
-            var stage = localization.Get(UiKeys.AiDescriptionBatch);
+            var stage = localization.Get(AppUiKeys.AiDescriptionBatch);
             progress?.ReportStage(stage, stageCurrent: 0, stageTotal: entryIds.Length);
             IProgress<AiDescriptionBatchProgress>? descriptionProgress = progress is null ? null :
                 new Progress<AiDescriptionBatchProgress>(item => progress.ReportItem(item.Item.Name,
@@ -2520,7 +2520,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             if (service?.CanCollect == true || audioCdService is not null)
             {
-                progress?.ReportWarning(LocalizationService.Current.Get(UiKeys.ScanMetadataSkippedWarning));
+                progress?.ReportWarning(LocalizationService.Current.Get(AppUiKeys.ScanMetadataSkippedWarning));
             }
 
             return null;
@@ -3937,7 +3937,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             SelectedTreeNode = null;
             ShowTransientStatus(LocalizationService.Current.Format(TextKeys.NavigatedTo,
-                LocalizationService.Current.Get(UiKeys.CatalogRoot)));
+                LocalizationService.Current.Get(AppUiKeys.CatalogRoot)));
         }
     }
 
@@ -5002,7 +5002,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     new MainMenuItemViewModel
                     {
                         Key = "view_toolbars",
-                        Header = LocalizationService.Current.Get(UiKeys.Toolbars),
+                        Header = LocalizationService.Current.Get(AppUiKeys.Toolbars),
                         Description = LocalizationService.Current.Get("core.menu.commands.toolbars_menu"),
                         Items = BuildToolbarMenuItems()
                     },
@@ -5112,7 +5112,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             },
             new MainMenuItemViewModel
             {
-                Header = LocalizationService.Current.Get(UiKeys.FillMissingData),
+                Header = LocalizationService.Current.Get(AppUiKeys.FillMissingData),
                 Command = FillMissingDataCommand
             }
         };
@@ -5468,7 +5468,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Key = "edit_collections",
-                Header = LocalizationService.Current.Get(UiKeys.Collections),
+                Header = LocalizationService.Current.Get(AppUiKeys.Collections),
                 Description = LocalizationService.Current.Get("core.menu.commands.collections_menu"),
                 Items = BuildCollectionsMenuItems()
             },
@@ -5476,7 +5476,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel
             {
                 Key = "edit_tags",
-                Header = LocalizationService.Current.Get(UiKeys.Tags),
+                Header = LocalizationService.Current.Get(AppUiKeys.Tags),
                 Description = LocalizationService.Current.Get("core.menu.commands.tags_menu"),
                 Items = BuildTagsMenuItems()
             },
@@ -6167,7 +6167,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             items.Add(new MainMenuItemViewModel
             {
-                Header = LocalizationService.Current.Get(UiKeys.Tags),
+                Header = LocalizationService.Current.Get(AppUiKeys.Tags),
                 IsEnabled = false
             });
             return items;
@@ -6194,7 +6194,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         items.Add(new MainMenuItemViewModel
         {
-            Header = LocalizationService.Current.Get(UiKeys.ManageTags),
+            Header = LocalizationService.Current.Get(AppUiKeys.ManageTags),
             Command = OpenTagsDialogCommand
         });
         return items;
@@ -6289,7 +6289,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             items.Add(new MainMenuItemViewModel
             {
-                Header = LocalizationService.Current.Get(UiKeys.Collections),
+                Header = LocalizationService.Current.Get(AppUiKeys.Collections),
                 IsEnabled = false
             });
             return items;
@@ -6327,12 +6327,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         items.Add(new MainMenuItemViewModel
         {
-            Header = LocalizationService.Current.Get(UiKeys.NewCollection),
+            Header = LocalizationService.Current.Get(AppUiKeys.NewCollection),
             Command = CreateCollectionCommand
         });
         items.Add(new MainMenuItemViewModel
         {
-            Header = LocalizationService.Current.Get(UiKeys.ManageCollections),
+            Header = LocalizationService.Current.Get(AppUiKeys.ManageCollections),
             Command = OpenCollectionsDialogCommand
         });
         return items;
@@ -6367,7 +6367,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         try
         {
-            var created = collectionService.CreateCollectionWithDefaultName(LocalizationService.Current.Get(UiKeys.NewCollection));
+            var created = collectionService.CreateCollectionWithDefaultName(LocalizationService.Current.Get(AppUiKeys.NewCollection));
             undoManager?.RecordCollectionCreated(collectionRepository, created);
             MarkCatalogEdited(isUndoRecorded: true);
             UpdateUndoRedoState();

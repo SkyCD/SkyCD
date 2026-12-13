@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -21,9 +22,9 @@ public sealed class AddingProgressThumbnailLayoutTests
         var section = ThumbnailSection(row);
         var statistics = Assert.Single(row.Elements(Avalonia + "Grid"));
         var volume = Assert.Single(statistics.Elements(Avalonia + "StackPanel"),
-            element => ContainsText(element, "UiKeys.VolumeStatistics}"));
+            element => ContainsText(element, "AppUiKeys.VolumeStatistics}"));
         var scan = Assert.Single(statistics.Elements(Avalonia + "StackPanel"),
-            element => ContainsText(element, "UiKeys.ScanStatistics}"));
+            element => ContainsText(element, "AppUiKeys.ScanStatistics}"));
 
         Assert.Equal("*,Auto", (string?)row.Attribute("ColumnDefinitions"));
         Assert.Null(row.Attribute("Grid.Row"));
@@ -52,7 +53,7 @@ public sealed class AddingProgressThumbnailLayoutTests
         var section = ThumbnailSection(StatisticsRow());
 
         var caption = Assert.Single(section.Elements(Avalonia + "TextBlock"));
-        Assert.Equal("Text=\"{i18n:Translate {x:Static i18n:UiKeys.LatestThumbnail}}\"",
+        Assert.Equal("Text=\"{i18n:Translate {x:Static appLoc:AppUiKeys.LatestThumbnail}}\"",
             caption.Attribute("Text")?.ToString());
         Assert.Equal("SemiBold", (string?)caption.Attribute("FontWeight"));
 
@@ -120,11 +121,11 @@ public sealed class AddingProgressThumbnailLayoutTests
 
     private static XElement StatisticsRow() =>
         Assert.Single(RootGrid().Elements(Avalonia + "Grid"),
-            element => ContainsText(element, "UiKeys.VolumeStatistics}"));
+            element => ContainsText(element, "AppUiKeys.VolumeStatistics}"));
 
     private static XElement ThumbnailSection(XElement statisticsRow) =>
         Assert.Single(statisticsRow.Elements(Avalonia + "StackPanel"),
-            element => ContainsText(element, "UiKeys.LatestThumbnail}"));
+            element => ContainsText(element, "AppUiKeys.LatestThumbnail}"));
 
     private static bool ContainsText(XElement element, string text) =>
         element.DescendantsAndSelf()

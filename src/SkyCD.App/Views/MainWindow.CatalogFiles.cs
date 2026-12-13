@@ -1,3 +1,5 @@
+using SkyCD.App.Localization;
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,8 +44,8 @@ public partial class MainWindow
         var localization = LocalizationService.Current;
         var hasCompatibilityAdvisory = CatalogDataLossText.HasCompatibilityAdvisory(preview.Items);
         return (
-            localization.Get(hasCompatibilityAdvisory ? UiKeys.SaveWarningTitle : UiKeys.SaveDataLoss),
-            localization.Format(hasCompatibilityAdvisory ? UiKeys.FormatWarningIntro : UiKeys.SaveDataLossIntro,
+            localization.Get(hasCompatibilityAdvisory ? AppUiKeys.SaveWarningTitle : AppUiKeys.SaveDataLoss),
+            localization.Format(hasCompatibilityAdvisory ? AppUiKeys.FormatWarningIntro : AppUiKeys.SaveDataLossIntro,
                 preview.FormatDisplayName),
             QuestionButtons.SaveAnywayCancel,
             CatalogDataLossText.BuildLines(preview.Items));
@@ -180,7 +182,7 @@ public partial class MainWindow
 
             if (vm.IsDirtyDocument)
             {
-                var decision = await ShowUnsavedChangesPromptAsync(UiKeys.SaveCatalogConfirmation);
+                var decision = await ShowUnsavedChangesPromptAsync(AppUiKeys.SaveCatalogConfirmation);
                 if (decision == UnsavedChangesDecision.Cancel)
                 {
                     return;
@@ -263,7 +265,7 @@ public partial class MainWindow
 
             if (vm.IsDirtyDocument)
             {
-                var decision = await ShowUnsavedChangesPromptAsync(UiKeys.SaveCatalogConfirmation);
+                var decision = await ShowUnsavedChangesPromptAsync(AppUiKeys.SaveCatalogConfirmation);
                 if (decision == UnsavedChangesDecision.Cancel)
                 {
                     return;
@@ -592,7 +594,7 @@ public partial class MainWindow
         {
             var localization = LocalizationService.Current;
             var result = await QuestionDialog.AskAsync(
-                localization.Get(UiKeys.UnsavedChanges), localization.Get(questionKey), QuestionButtons.YesNoCancel, icon: QuestionIcon.Warning);
+                localization.Get(AppUiKeys.UnsavedChanges), localization.Get(questionKey), QuestionButtons.YesNoCancel, icon: QuestionIcon.Warning);
             return result switch
             {
                 QuestionResult.Yes => UnsavedChangesDecision.Save,
@@ -685,7 +687,7 @@ public partial class MainWindow
                 reloadedViewModel.CompleteOpenCatalog();
                 if (importWarnings.Count > 0)
                 {
-                    reloadedViewModel.StatusText = LocalizationService.Current.Format(UiKeys.PluginImportWarnings, string.Join("; ", importWarnings));
+                    reloadedViewModel.StatusText = LocalizationService.Current.Format(AppUiKeys.PluginImportWarnings, string.Join("; ", importWarnings));
                 }
                 reloadedViewModel.AttachOpenCatalogState(window.openCatalogState);
                 window.openCatalogState.FormatMetadata = loadedMetadata;
@@ -702,7 +704,7 @@ public partial class MainWindow
                     var localization = LocalizationService.Current;
                     await QuestionDialog.AskAsync(
                         localization.Get(TextKeys.OpenCatalog),
-                        localization.Format(UiKeys.NativeJsonPropertiesImportedAsText, nativeJsonPropertyFallbackCount),
+                        localization.Format(AppUiKeys.NativeJsonPropertiesImportedAsText, nativeJsonPropertyFallbackCount),
                         QuestionButtons.Ok, icon: QuestionIcon.Warning);
                 }
             }

@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -225,7 +226,7 @@ public class OptionsDialogViewModelTests
         Assert.Equal(["details-columns", "toolbar"],
             vm.FilteredSettingCategories.Select(category => category.Id));
         Assert.Contains(vm.SidebarEntries, entry =>
-            entry.IsGroupHeader && entry.Title == LocalizationService.Current.Get(UiKeys.UiGroup));
+            entry.IsGroupHeader && entry.Title == LocalizationService.Current.Get(AppUiKeys.UiGroup));
         Assert.True(vm.ShowDetailsColumnsSection);
     }
 
@@ -241,7 +242,7 @@ public class OptionsDialogViewModelTests
         Assert.Contains("mcp-tools", filteredIds);
         Assert.DoesNotContain("acp", filteredIds);
         Assert.Contains(vm.SidebarEntries, entry =>
-            entry.IsGroupHeader && entry.Title == LocalizationService.Current.Get(UiKeys.AiGroup));
+            entry.IsGroupHeader && entry.Title == LocalizationService.Current.Get(AppUiKeys.AiGroup));
     }
 
     [Fact]
@@ -709,7 +710,7 @@ public class OptionsDialogViewModelTests
             new OptionsPluginItem("JSON", "IFileFormatPluginCapability", "json v2.0.0", id: "plugin.json", description: description)
         ]);
 
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.NoPluginDescription), vm.SelectedPluginDescription);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.NoPluginDescription), vm.SelectedPluginDescription);
         Assert.DoesNotContain(vm.SelectedPluginDescription, vm.InfoMessage, StringComparison.Ordinal);
     }
 
@@ -720,7 +721,7 @@ public class OptionsDialogViewModelTests
         vm.SetPlugins([]);
 
         Assert.Null(vm.SelectedPlugin);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.NoPluginDescription), vm.SelectedPluginDescription);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.NoPluginDescription), vm.SelectedPluginDescription);
     }
 
     [Fact]
@@ -814,7 +815,7 @@ public class OptionsDialogViewModelTests
         await vm.RemoveStatusVariantCommand.ExecuteAsync(row);
 
         var confirmation = Assert.Single(confirmations);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.Remove), confirmation.Title);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.Remove), confirmation.Title);
         Assert.Equal(
             LocalizationService.Current.Format(TextKeys.RemoveStatusVariantConfirm, "Urgent"),
             confirmation.Question);

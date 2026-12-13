@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -221,7 +222,7 @@ public partial class OptionsDialogViewModel
 
     private void RefreshPluginPathHint() => PluginPathHint = IsExistingPluginFolder(PluginPath)
         ? string.Empty
-        : LocalizationService.Current.Get(UiKeys.PluginPathDirectoryMissing);
+        : LocalizationService.Current.Get(AppUiKeys.PluginPathDirectoryMissing);
 
     /// <summary>
     /// Matches how the runtime reads the field: a path-separator list of folders that must all exist.

@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using Avalonia.Controls;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.Documents;
@@ -110,7 +111,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     private void RefreshLocationChoiceLabels()
     {
-        LocationChoices[0].Name = LocalizationService.Current.Get(UiKeys.LocationNone);
+        LocationChoices[0].Name = LocalizationService.Current.Get(AppUiKeys.LocationNone);
     }
 
     [ObservableProperty] private MediaDriveInfo? selectedDrive;
@@ -345,7 +346,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public string? TargetParentDescription => string.IsNullOrWhiteSpace(TargetParentName)
         ? null
-        : LocalizationService.Current.Format(UiKeys.DropTargetFormat, TargetParentName);
+        : LocalizationService.Current.Format(AppUiKeys.DropTargetFormat, TargetParentName);
 
     public bool HasTargetParentDescription =>
         IsTargetSelectedFolder && !string.IsNullOrWhiteSpace(TargetParentDescription);
@@ -845,7 +846,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     {
         if (IsCatalogLocked)
         {
-            yield return (ValidationTarget.Catalog, LocalizationService.Current.Get(UiKeys.CatalogPasswordLocked));
+            yield return (ValidationTarget.Catalog, LocalizationService.Current.Get(AppUiKeys.CatalogPasswordLocked));
             yield break;
         }
 

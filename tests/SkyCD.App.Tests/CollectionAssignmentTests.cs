@@ -21,6 +21,7 @@ using SkyCD.Presentation.MediaCache;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.TestSupport;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using System.Security.Cryptography;
 using System.Threading;

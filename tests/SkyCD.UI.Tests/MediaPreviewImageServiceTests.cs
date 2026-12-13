@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -76,8 +77,8 @@ public sealed class MediaPreviewImageServiceTests
         await preview.ShowAsync(entry);
 
         Assert.Equal(MediaPreviewState.Failed, preview.State);
-        Assert.Equal(LocalizationService.Current.Get(PreviewKeys.StateFailed), preview.StatusText);
-        Assert.Equal(LocalizationService.Current.Get(PreviewKeys.PreviewFailed), preview.StateMessage);
+        Assert.Equal(LocalizationService.Current.Get(AppPreviewKeys.StateFailed), preview.StatusText);
+        Assert.Equal(LocalizationService.Current.Get(AppPreviewKeys.PreviewFailed), preview.StateMessage);
         Assert.Null(preview.PreviewImage);
     }
 
@@ -96,7 +97,7 @@ public sealed class MediaPreviewImageServiceTests
 
         Assert.Equal(MediaPreviewState.Ready, preview.State);
         Assert.Null(preview.PreviewImage);
-        Assert.Equal(LocalizationService.Current.Get(PreviewKeys.NoPreviewStored), preview.StateMessage);
+        Assert.Equal(LocalizationService.Current.Get(AppPreviewKeys.NoPreviewStored), preview.StateMessage);
     }
 
     [AvaloniaFact]

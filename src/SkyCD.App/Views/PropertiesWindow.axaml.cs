@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Properties;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;

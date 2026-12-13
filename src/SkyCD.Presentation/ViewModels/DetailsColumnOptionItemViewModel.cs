@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.UI.Localization;
 
@@ -18,7 +19,7 @@ public sealed partial class DetailsColumnOptionItemViewModel : ObservableObject
 
     public bool IsRemovable => !IsRequired;
 
-    public string RequiredLabel => LocalizationService.Current.Get(UiKeys.RequiredColumn);
+    public string RequiredLabel => LocalizationService.Current.Get(AppUiKeys.RequiredColumn);
 
     public void RefreshLocalization(string header)
     {

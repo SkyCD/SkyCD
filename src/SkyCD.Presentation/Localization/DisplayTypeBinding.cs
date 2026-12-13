@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
+using SkyCD.UI.Localization;
 
-namespace SkyCD.UI.Localization;
+namespace SkyCD.Presentation.Localization;
 
 /// <summary>Localizes a document's display type without changing its stored enum identity.</summary>
-internal static class DisplayTypeBinding
+public static class DisplayTypeBinding
 {
     public static MultiBinding Create()
     {

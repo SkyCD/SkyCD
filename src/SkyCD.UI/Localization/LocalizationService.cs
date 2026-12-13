@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using I18Next.Net;
 using I18Next.Net.Backends;
@@ -32,7 +33,7 @@ public sealed partial class LocalizationService : ILocalizationService
     private readonly DefaultTranslator translator;
     private readonly I18NextNet i18n;
 
-    public static LocalizationService Current { get; } = new(userLanguageDirectory: Environment.GetEnvironmentVariable("SKYCD_I18N_DIRECTORY"));
+    public static LocalizationService Current { get; } = new();
 
     public LocalizationService(string? languageDirectory = null, string? userLanguageDirectory = null)
     {
@@ -49,7 +50,7 @@ public sealed partial class LocalizationService : ILocalizationService
             Language = ToLanguageName(CultureInfo.CurrentUICulture),
         };
         i18n.SetFallbackLanguages("en");
-        Register("core", LoadCoreCatalog);
+        RegisterEmbeddedCoreCatalog(typeof(LocalizationService).Assembly, "SkyCD.UI.Translations.");
         LoadLanguagePacks(languageDirectory ?? Path.Combine(AppContext.BaseDirectory, "Data", "i18n"));
         if (userLanguageDirectory is not null)
         {
@@ -589,10 +590,16 @@ public sealed partial class LocalizationService : ILocalizationService
         }
     }
 
-    private static string? LoadCoreCatalog(string culture)
+    /// <summary>Registers a core catalog from embedded YAML files named by culture.</summary>
+    public void RegisterEmbeddedCoreCatalog(Assembly assembly, string resourcePrefix)
     {
-        var assembly = typeof(LocalizationService).Assembly;
-        const string prefix = "SkyCD.UI.Translations.";
+        ArgumentNullException.ThrowIfNull(assembly);
+        ArgumentException.ThrowIfNullOrWhiteSpace(resourcePrefix);
+        Register("core", culture => LoadCoreCatalog(assembly, resourcePrefix, culture));
+    }
+
+    private static string? LoadCoreCatalog(Assembly assembly, string prefix, string culture)
+    {
         var flat = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var name in assembly.GetManifestResourceNames())
         {

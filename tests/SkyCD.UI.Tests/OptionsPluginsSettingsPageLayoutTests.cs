@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -146,7 +147,7 @@ public sealed class OptionsPluginsSettingsPageLayoutTests : IDisposable
         try
         {
             Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
-            var hintText = LocalizationService.Current.Get(UiKeys.PluginRepositoryHint);
+            var hintText = LocalizationService.Current.Get(AppUiKeys.PluginRepositoryHint);
             var hint = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == hintText);
             Assert.True(hint.IsEffectivelyVisible);
             var hintBrush = Assert.IsAssignableFrom<ISolidColorBrush>(hint.Foreground);
@@ -155,7 +156,7 @@ public sealed class OptionsPluginsSettingsPageLayoutTests : IDisposable
                 .Single(category => category.Id == "custom-properties");
             Dispatcher.UIThread.RunJobs();
 
-            var descriptionText = LocalizationService.Current.Get(UiKeys.CustomPropertiesDescription);
+            var descriptionText = LocalizationService.Current.Get(AppUiKeys.CustomPropertiesDescription);
             var description = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
                 text => text.Text == descriptionText);
             Assert.True(description.IsEffectivelyVisible);
@@ -197,7 +198,7 @@ public sealed class OptionsPluginsSettingsPageLayoutTests : IDisposable
         try
         {
             var status = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
-                text => text.Text == LocalizationService.Current.Get(UiKeys.PluginScanInProgress));
+                text => text.Text == LocalizationService.Current.Get(AppUiKeys.PluginScanInProgress));
             Assert.True(status.IsEffectivelyVisible);
 
             var row = Assert.IsType<StackPanel>(status.Parent);

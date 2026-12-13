@@ -26,6 +26,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Lists;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

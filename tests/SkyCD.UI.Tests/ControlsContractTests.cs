@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using System.Globalization;
@@ -296,14 +297,14 @@ public class ControlsContractTests
         {
             LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo("en"));
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(LocalizationService.Current[UiKeys.Property], table.PropertyHeader);
-            Assert.Equal(LocalizationService.Current[UiKeys.Value], table.ValueHeader);
+            Assert.Equal(LocalizationService.Current[AppUiKeys.Property], table.PropertyHeader);
+            Assert.Equal(LocalizationService.Current[AppUiKeys.Value], table.ValueHeader);
             var englishHeader = table.PropertyHeader;
 
             LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo("lt"));
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(LocalizationService.Current[UiKeys.Property], table.PropertyHeader);
-            Assert.Equal(LocalizationService.Current[UiKeys.Value], table.ValueHeader);
+            Assert.Equal(LocalizationService.Current[AppUiKeys.Property], table.PropertyHeader);
+            Assert.Equal(LocalizationService.Current[AppUiKeys.Value], table.ValueHeader);
             Assert.NotEqual(englishHeader, table.PropertyHeader);
         }
         finally

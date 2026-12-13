@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -100,7 +101,7 @@ public sealed class OptionsPluginAdditionalInfoTests
         Assert.True(vm.HasSelectedPluginDetailsCapabilityType);
         Assert.Equal("xml", vm.SelectedPluginDetailsExtension);
         Assert.True(vm.HasSelectedPluginDetailsExtension);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.PluginUpdatesFromMarketplace),
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.PluginUpdatesFromMarketplace),
             vm.SelectedPluginDetailsUpdateSource);
         Assert.True(vm.HasSelectedPluginDetailsUpdateSource);
         Assert.True(vm.HasSelectedPluginDetailsProjectUrl);
@@ -139,7 +140,7 @@ public sealed class OptionsPluginAdditionalInfoTests
         ]);
 
         Assert.True(vm.HasSelectedPluginDetailsUpdateSource);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.PluginUpdatesFromPluginFolder),
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.PluginUpdatesFromPluginFolder),
             vm.SelectedPluginDetailsUpdateSource);
     }
 

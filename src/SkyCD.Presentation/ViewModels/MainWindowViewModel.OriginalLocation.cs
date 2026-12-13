@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -44,7 +45,7 @@ public partial class MainWindowViewModel
     private MainMenuItemViewModel BuildOpenFromOriginalLocationMenuItem() => new()
     {
         Key = "open_from_original_location",
-        Header = LocalizationService.Current.Get(UiKeys.OpenFromOriginalLocation),
+        Header = LocalizationService.Current.Get(AppUiKeys.OpenFromOriginalLocation),
         IsEnabled = CanOpenFromOriginalLocation(),
         Command = OpenFromOriginalLocationCommand
     };
@@ -123,19 +124,19 @@ public partial class MainWindowViewModel
         switch (attempt.Status)
         {
             case OriginalLocationStatus.Opened:
-                ShowTransientStatus(LocalizationService.Current.Format(UiKeys.OpenedFromOriginalLocation, name));
+                ShowTransientStatus(LocalizationService.Current.Format(AppUiKeys.OpenedFromOriginalLocation, name));
                 break;
             case OriginalLocationStatus.NoSourcePath:
-                StatusText = LocalizationService.Current.Format(UiKeys.OpenFromOriginalLocationNoSourceStatus, name);
+                StatusText = LocalizationService.Current.Format(AppUiKeys.OpenFromOriginalLocationNoSourceStatus, name);
                 break;
             case OriginalLocationStatus.Missing:
-                StatusText = LocalizationService.Current.Format(UiKeys.OpenFromOriginalLocationMissing, name);
+                StatusText = LocalizationService.Current.Format(AppUiKeys.OpenFromOriginalLocationMissing, name);
                 break;
             case OriginalLocationStatus.AccessDenied:
-                StatusText = LocalizationService.Current.Format(UiKeys.OpenFromOriginalLocationAccessDenied, name);
+                StatusText = LocalizationService.Current.Format(AppUiKeys.OpenFromOriginalLocationAccessDenied, name);
                 break;
             default:
-                StatusText = LocalizationService.Current.Format(UiKeys.OpenFromOriginalLocationFailed, name,
+                StatusText = LocalizationService.Current.Format(AppUiKeys.OpenFromOriginalLocationFailed, name,
                     attempt.ErrorMessage ?? string.Empty);
                 break;
         }

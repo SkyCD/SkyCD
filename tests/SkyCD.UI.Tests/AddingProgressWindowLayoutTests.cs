@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -53,39 +54,39 @@ public sealed class AddingProgressWindowLayoutTests
             viewModel.ReportStage("Reading source", overallPercentage: 4);
             viewModel.FlushPendingReports();
             Assert.Equal(
-                LocalizationService.Current.Format(UiKeys.ProgressStageAnnouncement, "Reading source"),
+                LocalizationService.Current.Format(AppUiKeys.ProgressStageAnnouncement, "Reading source"),
                 viewModel.ProgressAnnouncement);
 
             viewModel.ReportOverall(9);
             viewModel.FlushPendingReports();
             Assert.Equal(
-                LocalizationService.Current.Format(UiKeys.ProgressStageAnnouncement, "Reading source"),
+                LocalizationService.Current.Format(AppUiKeys.ProgressStageAnnouncement, "Reading source"),
                 viewModel.ProgressAnnouncement);
 
             viewModel.ReportOverall(20);
             viewModel.FlushPendingReports();
             Assert.Equal(
-                LocalizationService.Current.Format(UiKeys.ProgressPercentAnnouncement, "Reading source", 20),
+                LocalizationService.Current.Format(AppUiKeys.ProgressPercentAnnouncement, "Reading source", 20),
                 viewModel.ProgressAnnouncement);
 
             viewModel.ReportError("Could not read item");
             viewModel.FlushPendingReports();
             var errorEntry = Assert.Single(viewModel.LogEntries, entry => entry.Level == OperationLogLevel.Error);
-            Assert.Equal(LocalizationService.Current.Get(UiKeys.LogLevelError), errorEntry.LevelAutomationName);
+            Assert.Equal(LocalizationService.Current.Get(AppUiKeys.LogLevelError), errorEntry.LevelAutomationName);
             Assert.Equal(
-                LocalizationService.Current.Format(UiKeys.ProgressSeverityAnnouncement, "Reading source", 1, 0),
+                LocalizationService.Current.Format(AppUiKeys.ProgressSeverityAnnouncement, "Reading source", 1, 0),
                 viewModel.ProgressAnnouncement);
 
             viewModel.ReportWarning("Metadata was incomplete");
             viewModel.FlushPendingReports();
             Assert.Equal(
-                LocalizationService.Current.Format(UiKeys.ProgressSeverityAnnouncement, "Reading source", 1, 0),
+                LocalizationService.Current.Format(AppUiKeys.ProgressSeverityAnnouncement, "Reading source", 1, 0),
                 viewModel.ProgressAnnouncement);
 
             await Task.Delay(TimeSpan.FromSeconds(2.1));
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(
-                LocalizationService.Current.Format(UiKeys.ProgressSeverityAnnouncement, "Reading source", 1, 1),
+                LocalizationService.Current.Format(AppUiKeys.ProgressSeverityAnnouncement, "Reading source", 1, 1),
                 viewModel.ProgressAnnouncement);
             Assert.Equal(viewModel.ProgressAnnouncement,
                 ControlAutomationPeer.CreatePeerForElement(liveCaption).GetName());
@@ -114,11 +115,11 @@ public sealed class AddingProgressWindowLayoutTests
             var texts = window.GetVisualDescendants().OfType<TextBlock>()
                 .Select(text => text.Text)
                 .ToArray();
-            Assert.DoesNotContain(LocalizationService.Current.Get(UiKeys.Filtering), texts);
-            Assert.Contains(LocalizationService.Current.Get(UiKeys.VolumeStatistics), texts);
-            Assert.Contains(LocalizationService.Current.Get(UiKeys.ScanStatistics), texts);
-            Assert.Contains(LocalizationService.Current.Get(UiKeys.ErrorLog), texts);
-            Assert.Contains(LocalizationService.Current.Get(UiKeys.AnalysisTime), texts);
+            Assert.DoesNotContain(LocalizationService.Current.Get(AppUiKeys.Filtering), texts);
+            Assert.Contains(LocalizationService.Current.Get(AppUiKeys.VolumeStatistics), texts);
+            Assert.Contains(LocalizationService.Current.Get(AppUiKeys.ScanStatistics), texts);
+            Assert.Contains(LocalizationService.Current.Get(AppUiKeys.ErrorLog), texts);
+            Assert.Contains(LocalizationService.Current.Get(AppUiKeys.AnalysisTime), texts);
             Assert.Contains(viewModel.ProgressAnnouncement, texts);
 
             var root = Assert.IsType<Grid>(window.Content);
@@ -134,7 +135,7 @@ public sealed class AddingProgressWindowLayoutTests
             var logViewer = FindLogScrollViewer(window);
             Assert.NotNull(logViewer);
             Assert.True(logViewer!.IsVisible);
-            var filteringLabel = LocalizationService.Current.Get(UiKeys.Filtering);
+            var filteringLabel = LocalizationService.Current.Get(AppUiKeys.Filtering);
             Assert.Contains(logViewer.GetVisualDescendants().OfType<TextBlock>(),
                 text => text.Text == $"{filteringLabel}: /source/example.bin");
 
@@ -161,7 +162,7 @@ public sealed class AddingProgressWindowLayoutTests
         {
             var viewer = window.FindControl<OperationLogViewer>("OperationLog")!;
             var errorRow = Assert.Single(viewer.GetVisualDescendants().OfType<OperationLogRow>(),
-                row => row.SeverityName == LocalizationService.Current.Get(UiKeys.LogLevelError));
+                row => row.SeverityName == LocalizationService.Current.Get(AppUiKeys.LogLevelError));
             Assert.DoesNotContain("Additional details", errorRow.Message!);
 
             ClickLogAction(UiKeys.CopyLog);
@@ -287,8 +288,8 @@ public sealed class AddingProgressWindowLayoutTests
         try
         {
             var root = (Control)window.Content!;
-            var pleaseWait = FindText(window, UiKeys.PleaseWait);
-            var analysisLabel = FindText(window, UiKeys.AnalysisTime);
+            var pleaseWait = FindText(window, AppUiKeys.PleaseWait);
+            var analysisLabel = FindText(window, AppUiKeys.AnalysisTime);
             var analysisGroup = (Control)analysisLabel.Parent!;
             var cancel = FindCancelButton(window);
 

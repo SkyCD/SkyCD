@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;

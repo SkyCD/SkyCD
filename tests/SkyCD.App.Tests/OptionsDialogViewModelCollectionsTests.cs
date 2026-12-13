@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Linq;
 using SkyCD.Presentation.ViewModels;
@@ -30,7 +31,7 @@ public sealed class OptionsDialogViewModelCollectionsTests
         Assert.Equal(Array.IndexOf(ids, "custom-properties") + 1,
             Array.IndexOf(ids, OptionsDialogViewModel.CollectionsCategoryId));
         var category = viewModel.SettingCategories.Single(item => item.Id == OptionsDialogViewModel.CollectionsCategoryId);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.Collections), category.Title);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.Collections), category.Title);
         Assert.Contains(viewModel.SidebarEntries, entry => entry.Category?.Id == OptionsDialogViewModel.CollectionsCategoryId);
     }
 
@@ -79,7 +80,7 @@ public sealed class OptionsDialogViewModelCollectionsTests
         var viewModel = new OptionsDialogViewModel(["English"]);
         viewModel.SetCollections(new CollectionsDialogViewModel());
 
-        viewModel.SettingsSearchText = LocalizationService.Current.Get(UiKeys.Collections);
+        viewModel.SettingsSearchText = LocalizationService.Current.Get(AppUiKeys.Collections);
 
         Assert.Contains(viewModel.FilteredSettingCategories,
             category => category.Id == OptionsDialogViewModel.CollectionsCategoryId);
@@ -109,17 +110,17 @@ public sealed class OptionsDialogViewModelCollectionsTests
         var lithuanian = System.Globalization.CultureInfo.GetCultureInfo("lt");
         var keys = new[]
         {
-            UiKeys.Collections,
-            UiKeys.ManageCollections,
-            UiKeys.NewCollection,
-            UiKeys.CollectionName,
-            UiKeys.RenameCollection,
-            UiKeys.DeleteCollection,
-            UiKeys.RemoveMissing,
-            UiKeys.GoToEntry,
-            UiKeys.CollectionMembers,
-            UiKeys.CollectionEntries,
-            UiKeys.NoCollections,
+            AppUiKeys.Collections,
+            AppUiKeys.ManageCollections,
+            AppUiKeys.NewCollection,
+            AppUiKeys.CollectionName,
+            AppUiKeys.RenameCollection,
+            AppUiKeys.DeleteCollection,
+            AppUiKeys.RemoveMissing,
+            AppUiKeys.GoToEntry,
+            AppUiKeys.CollectionMembers,
+            AppUiKeys.CollectionEntries,
+            AppUiKeys.NoCollections,
             TextKeys.CollectionNameRequired,
             TextKeys.CollectionCreated,
             TextKeys.CollectionRenamed,

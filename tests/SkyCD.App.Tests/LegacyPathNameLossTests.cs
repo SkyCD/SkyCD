@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Catalog;
 using System;
 using System.Globalization;
@@ -118,6 +119,6 @@ public sealed class LegacyPathNameLossTests
     [InlineData("en", "Entry names changed by legacy path syntax")]
     [InlineData("lt", "Įrašų pavadinimai, kuriuos pakeis senojo formato kelio sintaksė")]
     public void LegacyPathLossLabelIsTranslated(string culture, string expected) =>
-        Assert.Equal(expected, LocalizationService.Current.Get(UiKeys.DataLossFieldLegacyPathNames,
+        Assert.Equal(expected, LocalizationService.Current.Get(AppUiKeys.DataLossFieldLegacyPathNames,
             CultureInfo.GetCultureInfo(culture)));
 }

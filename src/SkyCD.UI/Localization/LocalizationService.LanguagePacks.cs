@@ -33,6 +33,20 @@ public sealed partial class LocalizationService
         SetCulture(CultureInfo.GetCultureInfo(match?.CultureCode ?? "en"));
     }
 
+    /// <summary>Loads additional language packs over the existing catalogs.</summary>
+    public void AddLanguagePacks(string directory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        LoadLanguagePacks(directory);
+        lock (registryGate)
+        {
+            unavailableNamespaces.RemoveWhere(entry => entry.Namespace == "core");
+        }
+
+        translator.ClearCache();
+        Invalidate();
+    }
+
     private void LoadLanguagePacks(string directory)
     {
         try

@@ -1,7 +1,7 @@
 using System;
 using System.Text;
 
-namespace SkyCD.UI.Localization;
+namespace SkyCD.Presentation.Localization;
 
 /// <summary>Translation keys for reusable controls and document type choices.</summary>
 public static class ExtraKeys

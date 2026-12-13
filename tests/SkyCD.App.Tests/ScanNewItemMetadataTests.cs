@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -74,7 +75,7 @@ public sealed class ScanNewItemMetadataTests : IDisposable
         var file = Assert.Single(harness.ViewModel.GetAllCatalogEntries(),
             entry => entry.Name == "notes.txt");
         Assert.Empty(harness.ViewModel.MediaCache.GetRecordsForEntry(file.Id));
-        Assert.Contains(LocalizationService.Current.Get(UiKeys.ScanMetadataSkippedWarning), progress.Warnings);
+        Assert.Contains(LocalizationService.Current.Get(AppUiKeys.ScanMetadataSkippedWarning), progress.Warnings);
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public sealed class ScanNewItemMetadataTests : IDisposable
         var file = Assert.Single(harness.ViewModel.GetAllCatalogEntries(),
             entry => entry.Name == "notes.txt");
         Assert.NotEmpty(harness.ViewModel.MediaCache.GetRecordsForEntry(file.Id));
-        Assert.DoesNotContain(LocalizationService.Current.Get(UiKeys.ScanMetadataSkippedWarning), progress.Warnings);
+        Assert.DoesNotContain(LocalizationService.Current.Get(AppUiKeys.ScanMetadataSkippedWarning), progress.Warnings);
     }
 
     [Fact]

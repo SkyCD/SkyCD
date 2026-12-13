@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System.Linq;
 using System.Windows.Input;
 using Avalonia.Controls;
@@ -95,9 +96,9 @@ public sealed class OptionsCollectionsPageLayoutTests
 
             var headerTexts = new[]
             {
-                LocalizationService.Current.Get(UiKeys.CollectionName),
-                LocalizationService.Current.Get(UiKeys.SavedSearch),
-                LocalizationService.Current.Get(UiKeys.CollectionEntries)
+                LocalizationService.Current.Get(AppUiKeys.CollectionName),
+                LocalizationService.Current.Get(AppUiKeys.SavedSearch),
+                LocalizationService.Current.Get(AppUiKeys.CollectionEntries)
             };
             var renderedTexts = window.GetVisualDescendants().OfType<TextBlock>()
                 .Select(block => block.Text)

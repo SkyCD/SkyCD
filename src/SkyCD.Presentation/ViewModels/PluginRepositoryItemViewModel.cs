@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.UI.Localization;
 
@@ -33,10 +34,10 @@ public sealed partial class PluginRepositoryItemViewModel : ObservableObject
 
     public string StateLabel => LocalizationService.Current.Get(State switch
     {
-        PluginRepositoryState.Ok => UiKeys.PluginRepositoryStateOk,
-        PluginRepositoryState.Offline => UiKeys.PluginRepositoryStateOffline,
-        PluginRepositoryState.Rejected => UiKeys.PluginRepositoryStateRejected,
-        _ => UiKeys.PluginRepositoryStateUnknown
+        PluginRepositoryState.Ok => AppUiKeys.PluginRepositoryStateOk,
+        PluginRepositoryState.Offline => AppUiKeys.PluginRepositoryStateOffline,
+        PluginRepositoryState.Rejected => AppUiKeys.PluginRepositoryStateRejected,
+        _ => AppUiKeys.PluginRepositoryStateUnknown
     });
 
     public void RefreshLocalization()

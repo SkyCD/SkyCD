@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -379,7 +380,7 @@ public sealed class PluginOptionsTests : IDisposable
         window.Show();
         try
         {
-            var label = LocalizationService.Current.Get(UiKeys.ShowStatusIcon);
+            var label = LocalizationService.Current.Get(AppUiKeys.ShowStatusIcon);
             vm.SettingsSearchText = label;
             Dispatcher.UIThread.RunJobs();
 
@@ -391,7 +392,7 @@ public sealed class PluginOptionsTests : IDisposable
             Assert.False(outline.IsHitTestVisible);
             Assert.NotNull(outline.BorderBrush);
             var contextLabel = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
-                control => control.IsEffectivelyVisible && control.Text == LocalizationService.Current.Get(UiKeys.Port));
+                control => control.IsEffectivelyVisible && control.Text == LocalizationService.Current.Get(AppUiKeys.Port));
             Assert.Contains("optionsSearchContext", contextLabel.Classes);
 
             vm.SettingsSearchText = string.Empty;
@@ -493,7 +494,7 @@ public sealed class PluginOptionsTests : IDisposable
         var descriptionIndex = vm.SidebarEntries.IndexOf(description);
         var header = vm.SidebarEntries[descriptionIndex - 1];
         Assert.True(header.IsGroupHeader);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.AiGroup), header.Title);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.AiGroup), header.Title);
         Assert.Equal(descriptionIndex + 1, vm.SidebarEntries.IndexOf(mcp));
 
         var window = new OptionsWindow { DataContext = vm };

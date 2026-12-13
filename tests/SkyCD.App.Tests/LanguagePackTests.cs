@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Diagnostics;
 using System.Globalization;
@@ -161,7 +162,7 @@ public sealed class LanguagePackTests : IDisposable
         var service = new LocalizationService();
         service.SetCulture(CultureInfo.GetCultureInfo("en"));
 
-        foreach (var type in new[] { typeof(UiKeys), typeof(TextKeys) })
+        foreach (var type in new[] { typeof(UiKeys), typeof(AppUiKeys), typeof(TextKeys) })
         {
             var keys = type.GetFields(BindingFlags.Public | BindingFlags.Static)
                 .Where(field => field.IsLiteral && field.FieldType == typeof(string))
@@ -205,12 +206,12 @@ public sealed class LanguagePackTests : IDisposable
         var culture = CultureInfo.GetCultureInfo(cultureCode);
         var service = new LocalizationService();
 
-        var loading = service.Get(UiKeys.PluginMarketplaceListLoading, culture);
-        Assert.NotEqual(UiKeys.PluginMarketplaceListLoading, loading);
+        var loading = service.Get(AppUiKeys.PluginMarketplaceListLoading, culture);
+        Assert.NotEqual(AppUiKeys.PluginMarketplaceListLoading, loading);
         Assert.DoesNotContain("{0}", loading, StringComparison.Ordinal);
 
         // A scan and a catalog fetch are different waits, so the two lines must not collapse into one.
-        Assert.NotEqual(service.Get(UiKeys.PluginScanInProgress, culture), loading);
+        Assert.NotEqual(service.Get(AppUiKeys.PluginScanInProgress, culture), loading);
     }
 
     [Theory]

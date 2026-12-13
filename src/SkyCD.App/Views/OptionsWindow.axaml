@@ -3,6 +3,7 @@
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:sg="clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:marketplace="clr-namespace:SkyCD.Presentation.Marketplace;assembly=SkyCD.Presentation"
@@ -25,7 +26,7 @@
         CanResize="False"
         CanMinimize="False"
         Icon="/Assets/skycd.ico"
-        Title="{i18n:Translate {x:Static i18n:UiKeys.Options}}">
+        Title="{i18n:Translate {x:Static appLoc:AppUiKeys.Options}}">
 
     <Design.DataContext>
         <vm:OptionsDialogViewModel />
@@ -98,7 +99,7 @@
                 <Grid RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
                     <search:SearchTextBox Name="SettingsSearchBox"
                                                  PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.Search}}"
-                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SearchOptionsCategories}}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.SearchOptionsCategories}}"
                                                  Text="{Binding SettingsSearchText, UpdateSourceTrigger=PropertyChanged}" />
 
                     <ListBox Grid.Row="1"
@@ -156,7 +157,7 @@
                     </ListBox>
                     <TextBlock Grid.Row="1"
                                IsVisible="{Binding ShowNoSearchResults}"
-                               Text="{i18n:Translate {x:Static i18n:UiKeys.NoMatchingCategories}}"
+                               Text="{i18n:Translate {x:Static appLoc:AppUiKeys.NoMatchingCategories}}"
                                Foreground="{DynamicResource ThemeForegroundLowBrush}"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
@@ -178,29 +179,29 @@
                       RowSpacing="{DynamicResource SkySpaceSm}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                         <search:SearchTextBox Text="{Binding PluginSearchText, UpdateSourceTrigger=PropertyChanged}"
-                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.FilterPlugins}}"
-                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FilterPlugins}}" />
+                                                 PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.FilterPlugins}}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.FilterPlugins}}" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
-                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.PluginUpdateAll}}"
+                            <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginUpdateAll}}"
                                     Command="{Binding UpdateAllPluginsCommand}"
-                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginUpdateAll}}" />
-                            <Button AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginFilterAll}}"
-                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.PluginManageHint}}">
+                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginUpdateAll}}" />
+                            <Button AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginFilterAll}}"
+                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginManageHint}}">
                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Funnel}"
                                                            Width="14"
                                                            Height="14" />
                                 <Button.Flyout>
                                     <Flyout Placement="BottomEdgeAlignedRight">
                                         <StackPanel Spacing="{DynamicResource SkySpaceXs}">
-                                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.PluginFilterAll}}"
+                                            <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginFilterAll}}"
                                                     Command="{Binding ShowAllPluginSectionsCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left" />
-                                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.PluginFilterInstalled}}"
+                                            <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginFilterInstalled}}"
                                                     Command="{Binding ShowInstalledPluginsOnlyCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left" />
-                                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.PluginFilterMarketplace}}"
+                                            <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginFilterMarketplace}}"
                                                     Command="{Binding ShowMarketplacePluginsOnlyCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left" />
@@ -215,9 +216,9 @@
                                 AutomationProperties.LiveSetting="Polite">
                         <TextBlock Classes="caption"
                                    TextWrapping="Wrap"
-                                   Text="{i18n:Translate {x:Static i18n:TextKeys.MarketplaceNetworkRequired}}"
+                                   Text="{i18n:Translate {x:Static appLoc:TextKeys.MarketplaceNetworkRequired}}"
                                    IsVisible="{Binding IsMarketplaceOffline}" />
-                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanFailed}}"
+                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginScanFailed}}"
                                    Classes="caption"
                                    Foreground="{DynamicResource SkyErrorForeground}"
                                    TextWrapping="Wrap"
@@ -248,7 +249,7 @@
                                                   Foreground="{DynamicResource ThemeAccentBrush}"
                                                   Data="M 8,0 A 8,8 0 1 1 0,8 L 2,8 A 6,6 0 1 0 8,2 Z" />
                                         <TextBlock Classes="caption"
-                                                   Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}"
+                                                   Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginScanInProgress}}"
                                                    TextWrapping="Wrap"
                                                    VerticalAlignment="Center" />
                                     </StackPanel>
@@ -319,7 +320,7 @@
                                                     </DataTemplate>
                                                 </ListBox.ItemTemplate>
                                             </ListBox>
-                                            <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.PluginFilterNoMatches}}"
+                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:TextKeys.PluginFilterNoMatches}}"
                                                        Classes="caption"
                                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
                                                        Padding="{DynamicResource SkyInsetSm}"
@@ -348,25 +349,25 @@
                                                           Foreground="{DynamicResource ThemeAccentBrush}"
                                                           Data="M 8,0 A 8,8 0 1 1 0,8 L 2,8 A 6,6 0 1 0 8,2 Z" />
                                                 <TextBlock Classes="caption"
-                                                           Text="{i18n:Translate {x:Static i18n:UiKeys.PluginMarketplaceListLoading}}"
+                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginMarketplaceListLoading}}"
                                                            TextWrapping="Wrap"
                                                            VerticalAlignment="Center" />
                                             </StackPanel>
-                                            <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.MarketplaceNetworkOffline}}"
+                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:TextKeys.MarketplaceNetworkOffline}}"
                                                        Classes="caption"
                                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
                                                        Padding="{DynamicResource SkyInsetSm}"
                                                        TextWrapping="Wrap"
                                                        IsHitTestVisible="False"
                                                        IsVisible="{Binding IsMarketplaceOffline}" />
-                                            <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.PluginCatalogEmpty}}"
+                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:TextKeys.PluginCatalogEmpty}}"
                                                        Classes="caption"
                                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
                                                        Padding="{DynamicResource SkyInsetSm}"
                                                        TextWrapping="Wrap"
                                                        IsHitTestVisible="False"
                                                        IsVisible="{Binding ShowMarketplacePaneEmptyState}" />
-                                            <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.PluginMarketplaceFilterNoMatches}}"
+                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:TextKeys.PluginMarketplaceFilterNoMatches}}"
                                                        Classes="caption"
                                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
                                                        Padding="{DynamicResource SkyInsetSm}"
@@ -461,8 +462,8 @@
                                 <Grid ColumnDefinitions="Auto,*"
                                       ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <Panel x:Name="SelectedPluginDetailsIconPanel"
-                                           Width="{DynamicResource SkyPluginDetailsIconSize}"
-                                           Height="{DynamicResource SkyPluginDetailsIconSize}"
+                                           Width="{DynamicResource SkyDetailsHeaderIconSize}"
+                                           Height="{DynamicResource SkyDetailsHeaderIconSize}"
                                            VerticalAlignment="Top">
                                         <Image Source="{Binding SelectedPlugin.Icon, Converter={StaticResource PluginBitmapConverter}}"
                                                Stretch="Uniform"
@@ -470,8 +471,8 @@
                                                IsVisible="{Binding SelectedPlugin.HasBitmapIcon}" />
                                         <iconPacks:PackIconControl
                                             Kind="{x:Static lucide:PackIconLucideKind.Puzzle}"
-                                            Width="{DynamicResource SkyPluginDetailsGlyphSize}"
-                                            Height="{DynamicResource SkyPluginDetailsGlyphSize}"
+                                            Width="{DynamicResource SkyDetailsHeaderGlyphSize}"
+                                            Height="{DynamicResource SkyDetailsHeaderGlyphSize}"
                                             HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
                                             Foreground="{DynamicResource ThemeForegroundLowBrush}"
@@ -504,9 +505,9 @@
                                                                IsPrimaryEnabled="{Binding CanRunSelectedPluginPrimaryAction}"
                                                                IsSecondaryVisible="{Binding CanUninstallSelectedPlugin}"
                                                                IsSecondaryEnabled="{Binding !IsPluginActionBusy}"
-                                                               SecondaryContent="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallAction}}"
+                                                               SecondaryContent="{i18n:Translate {x:Static appLoc:TextKeys.PluginUninstallAction}}"
                                                                SecondaryCommand="{Binding RequestPluginUninstallCommand}"
-                                                               SecondaryToolTip="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallActionToolTip}}" />
+                                                               SecondaryToolTip="{i18n:Translate {x:Static appLoc:TextKeys.PluginUninstallActionToolTip}}" />
                                     <TextBlock Grid.Column="1"
                                                Text="{Binding SelectedPluginDetailsVersion}"
                                                TextWrapping="Wrap"
@@ -535,7 +536,7 @@
                                                IsVisible="{Binding ShowPluginUninstallUnavailableMessage}" />
                                     <Button Classes="text-action"
                                             HorizontalAlignment="Left"
-                                            Content="{i18n:Translate {x:Static i18n:UiKeys.OpenFolder}}"
+                                            Content="{i18n:Translate {x:Static appLoc:AppUiKeys.OpenFolder}}"
                                             Command="{Binding OpenSelectedPluginFolderCommand}"
                                             IsVisible="{Binding HasSelectedPluginFolder}" />
                                 </StackPanel>
@@ -545,7 +546,7 @@
                                            TextWrapping="Wrap" />
                             </StackPanel>
                             <TabControl x:Name="InstalledPluginDetailTabs" Grid.Row="2">
-                                <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.PluginTabOverview}}">
+                                <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginTabOverview}}">
                                     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                                         <StackPanel>
                                             <TextBlock Text="{Binding SelectedPluginDescription}"
@@ -560,7 +561,7 @@
                                         </StackPanel>
                                     </ScrollViewer>
                                 </TabItem>
-                                <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.PluginTabAdditionalInfo}}">
+                                <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginTabAdditionalInfo}}">
                                     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                                         <StackPanel Spacing="{DynamicResource SkySpaceMd}">
                                             <StackPanel Spacing="{DynamicResource SkySpaceXs}">
@@ -568,9 +569,9 @@
                                                         IsVisible="{Binding HasSelectedPluginDetailsProjectUrl}"
                                                         Command="{Binding OpenSelectedPluginProjectUrlCommand}"
                                                         ToolTip.Tip="{Binding SelectedPlugin.ProjectUrl}"
-                                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginProjectLinkLabel}}">
+                                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginProjectLinkLabel}}">
                                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXxs}">
-                                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginProjectLinkLabel}}" />
+                                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginProjectLinkLabel}}" />
                                                         <TextBlock Text="↗" />
                                                     </StackPanel>
                                                 </Button>
@@ -578,9 +579,9 @@
                                                         IsVisible="{Binding HasSelectedPluginDetailsAuthorUrl}"
                                                         Command="{Binding OpenSelectedPluginAuthorUrlCommand}"
                                                         ToolTip.Tip="{Binding SelectedPlugin.AuthorUrl}"
-                                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginAuthorLinkLabel}}">
+                                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginAuthorLinkLabel}}">
                                                     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXxs}">
-                                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginAuthorLinkLabel}}" />
+                                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginAuthorLinkLabel}}" />
                                                         <TextBlock Text="↗" />
                                                     </StackPanel>
                                                 </Button>
@@ -589,7 +590,7 @@
                                                   RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                                                   RowSpacing="{DynamicResource SkySpaceXs}"
                                                   ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginVendorLabel}}"
+                                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginVendorLabel}}"
                                                            Classes="caption"
                                                            IsVisible="{Binding HasSelectedPluginDetailsType}" />
                                                 <SelectableTextBlock Grid.Column="1"
@@ -597,7 +598,7 @@
                                                                      TextWrapping="Wrap"
                                                                      IsVisible="{Binding HasSelectedPluginDetailsType}" />
                                                 <TextBlock Grid.Row="1"
-                                                           Text="{i18n:Translate {x:Static i18n:UiKeys.PluginVersionLabel}}"
+                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginVersionLabel}}"
                                                            Classes="caption"
                                                            IsVisible="{Binding HasSelectedPluginDetailsVersionNumber}" />
                                                 <SelectableTextBlock Grid.Row="1"
@@ -606,7 +607,7 @@
                                                                      TextWrapping="Wrap"
                                                                      IsVisible="{Binding HasSelectedPluginDetailsVersionNumber}" />
                                                 <TextBlock Grid.Row="2"
-                                                           Text="{i18n:Translate {x:Static i18n:UiKeys.PluginSizeLabel}}"
+                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginSizeLabel}}"
                                                            Classes="caption"
                                                            IsVisible="{Binding HasSelectedPluginDetailsSize}" />
                                                 <SelectableTextBlock Grid.Row="2"
@@ -614,14 +615,14 @@
                                                                      Text="{Binding SelectedPluginDetailsSize}"
                                                                      IsVisible="{Binding HasSelectedPluginDetailsSize}" />
                                                 <TextBlock Grid.Row="3"
-                                                           Text="{i18n:Translate {x:Static i18n:UiKeys.PluginIdentityLabel}}"
+                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginIdentityLabel}}"
                                                            Classes="caption" />
                                                 <SelectableTextBlock Grid.Row="3"
                                                                      Grid.Column="1"
                                                                      Text="{Binding SelectedPluginDetailsId}"
                                                                      TextWrapping="Wrap" />
                                                 <TextBlock Grid.Row="4"
-                                                           Text="{i18n:Translate {x:Static i18n:UiKeys.Type}}"
+                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Type}}"
                                                            Classes="caption"
                                                            IsVisible="{Binding HasSelectedPluginDetailsCapabilityType}" />
                                                 <SelectableTextBlock Grid.Row="4"
@@ -630,7 +631,7 @@
                                                                      TextWrapping="Wrap"
                                                                      IsVisible="{Binding HasSelectedPluginDetailsCapabilityType}" />
                                                 <TextBlock Grid.Row="5"
-                                                           Text="{i18n:Translate {x:Static i18n:UiKeys.PluginExtensionLabel}}"
+                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginExtensionLabel}}"
                                                            Classes="caption"
                                                            IsVisible="{Binding HasSelectedPluginDetailsExtension}" />
                                                 <SelectableTextBlock Grid.Row="5"
@@ -638,7 +639,7 @@
                                                                      Text="{Binding SelectedPluginDetailsExtension}"
                                                                      IsVisible="{Binding HasSelectedPluginDetailsExtension}" />
                                                 <TextBlock Grid.Row="6"
-                                                           Text="{i18n:Translate {x:Static i18n:UiKeys.PluginUpdatesFromLabel}}"
+                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginUpdatesFromLabel}}"
                                                            Classes="caption"
                                                            IsVisible="{Binding HasSelectedPluginDetailsUpdateSource}" />
                                                 <SelectableTextBlock Grid.Row="6"
@@ -660,8 +661,8 @@
                                 <Grid ColumnDefinitions="Auto,*"
                                       ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <Panel x:Name="MarketplaceDetailsIconPanel"
-                                           Width="{DynamicResource SkyPluginDetailsIconSize}"
-                                           Height="{DynamicResource SkyPluginDetailsIconSize}"
+                                           Width="{DynamicResource SkyDetailsHeaderIconSize}"
+                                           Height="{DynamicResource SkyDetailsHeaderIconSize}"
                                            VerticalAlignment="Top">
                                         <Image x:Name="MarketplaceDetailsIcon"
                                                Source="{Binding SelectedMarketplacePlugin, Converter={StaticResource PluginIconConverter}}"
@@ -669,8 +670,8 @@
                                                RenderOptions.BitmapInterpolationMode="HighQuality" />
                                         <iconPacks:PackIconControl
                                             Kind="{Binding SelectedMarketplacePlugin.IconKey, Converter={StaticResource PluginGlyphConverter}}"
-                                            Width="{DynamicResource SkyPluginDetailsGlyphSize}"
-                                            Height="{DynamicResource SkyPluginDetailsGlyphSize}"
+                                            Width="{DynamicResource SkyDetailsHeaderGlyphSize}"
+                                            Height="{DynamicResource SkyDetailsHeaderGlyphSize}"
                                             HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
                                             Foreground="{DynamicResource ThemeForegroundLowBrush}"
@@ -704,25 +705,25 @@
                                                            PrimaryCommand="{Binding RequestMarketplaceInstallCommand}"
                                                            PrimaryCommandParameter="{Binding SelectedMarketplacePlugin}"
                                                            IsPrimaryEnabled="{Binding SelectedMarketplacePlugin.CanRunPrimaryAction}"
-                                                           PrimaryToolTip="{i18n:Translate {x:Static i18n:TextKeys.PluginMarketplaceActionToolTip}}"
+                                                           PrimaryToolTip="{i18n:Translate {x:Static appLoc:TextKeys.PluginMarketplaceActionToolTip}}"
                                                            IsSecondaryVisible="{Binding SelectedMarketplacePlugin.CanUninstall}"
                                                            IsSecondaryEnabled="{Binding !IsPluginActionBusy}"
-                                                           SecondaryContent="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallAction}}"
+                                                           SecondaryContent="{i18n:Translate {x:Static appLoc:TextKeys.PluginUninstallAction}}"
                                                            SecondaryCommand="{Binding RequestMarketplacePluginUninstallCommand}"
-                                                           SecondaryToolTip="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallActionToolTip}}" />
+                                                           SecondaryToolTip="{i18n:Translate {x:Static appLoc:TextKeys.PluginUninstallActionToolTip}}" />
                                 <TextBlock Text="{Binding PluginActionAlertMessage}"
                                            IsVisible="{Binding HasPluginActionAlert}"
                                            Classes="caption"
                                            TextWrapping="Wrap" />
                             </StackPanel>
                             <TabControl x:Name="MarketplacePluginDetailTabs" Grid.Row="2">
-                                <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.PluginTabOverview}}">
+                                <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginTabOverview}}">
                                     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                                         <StackPanel>
                                             <TextBlock Text="{Binding SelectedMarketplacePlugin.Summary}"
                                                        TextWrapping="Wrap"
                                                        IsVisible="{Binding SelectedMarketplacePlugin.HasSummary}" />
-                                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.NoPluginDescription}}"
+                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.NoPluginDescription}}"
                                                        Classes="caption"
                                                        TextWrapping="Wrap"
                                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
@@ -730,16 +731,16 @@
                                         </StackPanel>
                                     </ScrollViewer>
                                 </TabItem>
-                                <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.PluginTabAdditionalInfo}}">
+                                <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginTabAdditionalInfo}}">
                                     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                                         <StackPanel Spacing="{DynamicResource SkySpaceMd}">
                                             <Button Classes="pluginLink"
                                                     IsVisible="{Binding HasSelectedMarketplaceProjectUrl}"
                                                     Command="{Binding OpenSelectedMarketplaceProjectUrlCommand}"
                                                     ToolTip.Tip="{Binding SelectedMarketplacePlugin.ProjectUrl}"
-                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginProjectLinkLabel}}">
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginProjectLinkLabel}}">
                                                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXxs}">
-                                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginProjectLinkLabel}}" />
+                                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginProjectLinkLabel}}" />
                                                     <TextBlock Text="↗" />
                                                 </StackPanel>
                                             </Button>
@@ -747,27 +748,27 @@
                                                   RowDefinitions="Auto,Auto,Auto,Auto"
                                                   RowSpacing="{DynamicResource SkySpaceXs}"
                                                   ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginPublisherLabel}}"
+                                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginPublisherLabel}}"
                                                            Classes="caption" />
                                                 <SelectableTextBlock Grid.Column="1"
                                                                      Text="{Binding SelectedMarketplacePlugin.Publisher}"
                                                                      TextWrapping="Wrap" />
                                                 <TextBlock Grid.Row="1"
-                                                           Text="{i18n:Translate {x:Static i18n:UiKeys.PluginSourceLabel}}"
+                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginSourceLabel}}"
                                                            Classes="caption" />
                                                 <SelectableTextBlock Grid.Row="1"
                                                                      Grid.Column="1"
                                                                      Text="{Binding SelectedMarketplacePlugin.Source}"
                                                                      TextWrapping="Wrap" />
                                                 <TextBlock Grid.Row="2"
-                                                           Text="{i18n:Translate {x:Static i18n:UiKeys.PluginVersionLabel}}"
+                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginVersionLabel}}"
                                                            Classes="caption" />
                                                 <SelectableTextBlock Grid.Row="2"
                                                                      Grid.Column="1"
                                                                      Text="{Binding SelectedMarketplacePlugin.VersionSummary}"
                                                                      TextWrapping="Wrap" />
                                                 <TextBlock Grid.Row="3"
-                                                           Text="{i18n:Translate {x:Static i18n:UiKeys.Status}}"
+                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Status}}"
                                                            Classes="caption" />
                                                 <SelectableTextBlock Grid.Row="3"
                                                                      Grid.Column="1"
@@ -786,11 +787,11 @@
                                 IsVisible="False"
                                 Spacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Actions}}" FontSize="{DynamicResource SkyFontBody}" />
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Actions}}" FontSize="{DynamicResource SkyFontBody}" />
                             <Border Grid.Column="1" Height="1" Background="{DynamicResource ThemeBorderLowBrush}" VerticalAlignment="Center" />
                         </Grid>
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                            <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Refresh}}"
+                            <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.Refresh}}"
                                     MinWidth="90"
                                     Command="{Binding RefreshPluginsCommand}" />
                         </StackPanel>
@@ -820,7 +821,7 @@
                                 Tag="options:language" IsVisible="{Binding ShowLanguageSection}"
                                 Spacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ApplicationSettings}}" FontSize="{DynamicResource SkyFontBody}" />
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ApplicationSettings}}" FontSize="{DynamicResource SkyFontBody}" />
                             <Border Grid.Column="1" Height="1" Background="{DynamicResource ThemeBorderLowBrush}" VerticalAlignment="Center" />
                         </Grid>
                         <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -828,7 +829,7 @@
                                 <ColumnDefinition Width="{StaticResource SkySettingsLabelWidth}" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Language}}" VerticalAlignment="Top" />
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Language}}" VerticalAlignment="Top" />
                             <ListBox Grid.Column="1"
                                      ItemsSource="{Binding Languages}"
                                      SelectedItem="{Binding SelectedLanguage}">
@@ -851,7 +852,7 @@
                                 Grid.IsSharedSizeScope="True"
                                 Spacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.McpServerSettings}}" FontSize="{DynamicResource SkyFontBody}" />
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.McpServerSettings}}" FontSize="{DynamicResource SkyFontBody}" />
                             <Border Grid.Column="1" Height="1" Background="{DynamicResource ThemeBorderLowBrush}" VerticalAlignment="Center" />
                         </Grid>
                         <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -859,7 +860,7 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="McpSettingsLabels" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Enabled}}" VerticalAlignment="Center" />
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Enabled}}" VerticalAlignment="Center" />
                             <CheckBox Grid.Column="1"
                                       IsChecked="{Binding IsMcpServerEnabled}"
                                       VerticalAlignment="Center"
@@ -871,7 +872,7 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Name="McpStatusIconLabel"
-                                       Text="{i18n:Translate {x:Static i18n:UiKeys.ShowStatusIcon}}" VerticalAlignment="Center" />
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ShowStatusIcon}}" VerticalAlignment="Center" />
                             <CheckBox Grid.Column="1"
                                       IsChecked="{Binding IsMcpStatusIconVisible}"
                                       VerticalAlignment="Center"
@@ -883,7 +884,7 @@
                                 <ColumnDefinition Width="120" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Port}}" VerticalAlignment="Center" />
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Port}}" VerticalAlignment="Center" />
                             <TextBox Grid.Column="1"
                                      IsEnabled="{Binding IsMcpServerEnabled}"
                                      Text="{Binding McpPort, UpdateSourceTrigger=PropertyChanged}" />
@@ -894,7 +895,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ServerUri}}" VerticalAlignment="Center" />
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ServerUri}}" VerticalAlignment="Center" />
                             <TextBox x:Name="McpUrlTextBox"
                                      Grid.Column="1"
                                      IsReadOnly="True"
@@ -924,13 +925,13 @@
                           RowDefinitions="Auto,Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginSettings}}"
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginSettings}}"
                                        FontSize="{DynamicResource SkyFontBody}" />
                             <Border Grid.Column="1" Height="1" Background="{DynamicResource ThemeBorderLowBrush}" VerticalAlignment="Center" />
                         </Grid>
                         <StackPanel Grid.Row="1" Spacing="{DynamicResource SkySpaceXs}">
                             <input:FolderPicker FolderPath="{Binding PluginPath, UpdateSourceTrigger=PropertyChanged}"
-                                                PathName="{i18n:Translate {x:Static i18n:UiKeys.PluginPath}}"
+                                                PathName="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginPath}}"
                                                 ValidationMessage="{Binding PluginPathHint}" ValidationBelow="True"
                                                 SubmitPathCommand="{Binding RescanPluginPathCommand}"
                                                 LostFocus="OnPluginPathFieldLostFocus"
@@ -950,16 +951,16 @@
                                           Foreground="{DynamicResource ThemeAccentBrush}"
                                           Data="M 8,0 A 8,8 0 1 1 0,8 L 2,8 A 6,6 0 1 0 8,2 Z" />
                                 <TextBlock Classes="caption"
-                                           Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}"
+                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginScanInProgress}}"
                                            TextWrapping="Wrap"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                             <TextBlock Foreground="{DynamicResource SkyErrorForeground}"
                                        IsVisible="{Binding PluginScanFailed}"
-                                       Text="{i18n:Translate {x:Static i18n:UiKeys.PluginScanFailed}}"
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginScanFailed}}"
                                        TextWrapping="Wrap" />
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginInstallRetryCount}}"
+                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginInstallRetryCount}}"
                                            VerticalAlignment="Center"
                                            TextWrapping="Wrap" />
                                 <input:SkyNumericUpDown Grid.Column="1"
@@ -967,7 +968,7 @@
                                                         Minimum="0"
                                                         Maximum="2147483647"
                                                         Increment="1"
-                                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginInstallRetryCount}}"
+                                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginInstallRetryCount}}"
                                                         Value="{Binding PluginInstallRetryCount}" />
                             </Grid>
                         </StackPanel>
@@ -975,13 +976,13 @@
                               RowDefinitions="Auto,Auto,*"
                               RowSpacing="{DynamicResource SkySpaceSm}">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositories}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginRepositories}}"
                                                FontSize="{DynamicResource SkyFontBody}" />
                                     <Border Grid.Column="1" Height="1" Background="{DynamicResource ThemeBorderLowBrush}"
                                             VerticalAlignment="Center" />
                                 </Grid>
                                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositoryHint}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginRepositoryHint}}"
                                                TextWrapping="Wrap"
                                                VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1"
@@ -991,8 +992,8 @@
                                         <Button Classes="icon-action" Content="+"
                                                 FontSize="{DynamicResource SkyFontSubtitle}"
                                                 Height="28"
-                                                AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddPluginRepositoryTooltip}}"
-                                                ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddPluginRepositoryTooltip}}"
+                                                AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddPluginRepositoryTooltip}}"
+                                                ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddPluginRepositoryTooltip}}"
                                                 Command="{Binding AddPluginRepositoryCommand}" />
                                     </StackPanel>
                                 </Grid>
@@ -1003,14 +1004,14 @@
                                         <Grid UseLayoutRounding="False">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="{DynamicResource SkyPluginRepositoryStatusColumnWidth}" />
+                                                <ColumnDefinition Width="{DynamicResource SkyStatusColumnWidth}" />
                                                 <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                             </Grid.ColumnDefinitions>
                                             <Border Classes="grid-cell heading">
-                                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositoryColumn}}" />
+                                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginRepositoryColumn}}" />
                                             </Border>
                                             <Border Grid.Column="1" Classes="grid-cell heading">
-                                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Status}}" />
+                                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Status}}" />
                                             </Border>
                                             <Border Grid.Column="2" Classes="grid-cell last heading" />
                                         </Grid>
@@ -1020,14 +1021,14 @@
                                             <Grid UseLayoutRounding="False">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="{DynamicResource SkyPluginRepositoryStatusColumnWidth}" />
+                                                    <ColumnDefinition Width="{DynamicResource SkyStatusColumnWidth}" />
                                                     <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                                 </Grid.ColumnDefinitions>
                                                 <Border Classes="grid-cell editor">
                                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                         <TextBox Classes="grid-editor" Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
                                                                  IsReadOnly="{Binding IsBuiltIn}"
-                                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositoryColumn}}"
+                                                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginRepositoryColumn}}"
                                                                  AutomationProperties.HelpText="{Binding Error}"
                                                                  LostFocus="OnOptionFieldLostFocus" />
                                                         <Border Grid.Column="1" Classes="grid-validation-indicator"
@@ -1050,7 +1051,7 @@
                                                                 CornerRadius="{DynamicResource SkyCornerRadius}"
                                                                 Padding="{DynamicResource SkyInsetXxs}">
                                                             <TextBlock Classes="caption"
-                                                                       Text="{i18n:Translate {x:Static i18n:UiKeys.PluginRepositoryBuiltIn}}" />
+                                                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginRepositoryBuiltIn}}" />
                                                         </Border>
                                                         <TextBlock Classes="caption"
                                                                    Text="{Binding StateLabel}"
@@ -1059,8 +1060,8 @@
                                                 </Border>
                                                 <Border Grid.Column="2" Classes="grid-cell last editor">
                                                     <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemovePluginRepositoryTooltip}}"
-                                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemovePluginRepositoryTooltip}}"
+                                                            AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RemovePluginRepositoryTooltip}}"
+                                                            ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RemovePluginRepositoryTooltip}}"
                                                             Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemovePluginRepositoryCommand}"
                                                             CommandParameter="{Binding}">
                                                         <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
@@ -1080,7 +1081,7 @@
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.OptionsStatusesDescription}}"
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.OptionsStatusesDescription}}"
                                        TextWrapping="Wrap" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal"
                                         VerticalAlignment="Top"
@@ -1088,8 +1089,8 @@
                                 <Button Classes="icon-action" Content="↺"
                                         FontSize="{DynamicResource SkyFontSubtitle}"
                                         Height="28"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetStatusesTooltip}}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetStatusesTooltip}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetStatusesTooltip}}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetStatusesTooltip}}"
                                         Command="{Binding ResetStatusVariantsCommand}" />
                                 <Button Classes="icon-action" Content="+"
                                         FontSize="{DynamicResource SkyFontSubtitle}"
@@ -1111,13 +1112,13 @@
                                         <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                     </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Status}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Status}}" />
                                     </Border>
                                     <Border Grid.Column="1" Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Icon}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Icon}}" />
                                     </Border>
                                     <Border Grid.Column="2" Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Type}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Type}}" />
                                     </Border>
                                     <Border Grid.Column="3" Classes="grid-cell heading">
                                         <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Color}}" />
@@ -1142,7 +1143,7 @@
                                         <Border Grid.Column="1" Classes="grid-cell editor">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                 <multiSelect:MultiSelectDropdown Classes="grid-editor"
-                                                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Icon}}"
+                                                                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Icon}}"
                                                                                  Classes.invalid="{Binding IconGlyphValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                                                  AutomationProperties.HelpText="{Binding IconGlyphValidationMessage}"
                                                                                  LostFocus="OnOptionFieldLostFocus"
@@ -1151,7 +1152,7 @@
                                                                                  SelectedIconKey="{Binding IconGlyph, Mode=TwoWay}"
                                                                                  IsSingleSelect="True"
                                                                                  ShowItemLabels="False"
-                                                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SelectIcon}}">
+                                                                                 PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.SelectIcon}}">
                                                     <multiSelect:MultiSelectDropdown.ItemPreviewTemplate>
                                                         <DataTemplate x:DataType="x:String">
                                                             <ContentControl Width="{DynamicResource SkyIconSize}"
@@ -1187,8 +1188,8 @@
                                                                  ItemsSource="{Binding TypeOptions}"
                                                                  SelectedValues="{Binding SelectedTypeValues}"
                                                                  DisplayMemberBinding="{ReflectionBinding Label}"
-                                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectItemTypes}}"
-                                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SelectItemTypes}}" />
+                                                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.SelectItemTypes}}"
+                                                                 PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.SelectItemTypes}}" />
                                         </Border>
                                         <Border Grid.Column="3" Classes="grid-cell editor">
                                             <colorSelect:ColorPaletteDropdownControl Classes="grid-editor"
@@ -1197,8 +1198,8 @@
                                         </Border>
                                         <Border Grid.Column="4" Classes="grid-cell last editor">
                                             <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveStatusVariantCommand}"
                                                     CommandParameter="{Binding}">
                                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
@@ -1217,22 +1218,22 @@
                           RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <search:SearchTextBox Text="{Binding MimeTypeFilter, UpdateSourceTrigger=PropertyChanged}"
-                                                  PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}"
-                                                  AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SearchMimeTypes}}" />
+                                                  PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.SearchMimeTypes}}"
+                                                  AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.SearchMimeTypes}}" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
                                 <Button Classes="icon-action" Content="↺" Command="{Binding ResetMimeMappingsCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetMimeMappings}}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetMimeMappings}}" />
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetMimeMappings}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetMimeMappings}}" />
                                 <Button Classes="icon-action" Content="+" Command="{Binding BeginAddMimeMappingCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}" />
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddMimeType}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddMimeType}}" />
                             </StackPanel>
                         </Grid>
                         <StackPanel Grid.Row="1" IsVisible="{Binding IsAddingMimeType}" Spacing="{DynamicResource SkySpaceSm}">
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                 <StackPanel>
-                                    <TextBox Text="{Binding NewMimeType}" PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
-                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
+                                    <TextBox Text="{Binding NewMimeType}" PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
+                                             AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
                                              Classes.invalid="{Binding MimeTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                              AutomationProperties.HelpText="{Binding MimeTypeValidationMessage}"
                                              LostFocus="OnMimeTypeLostFocus" />
@@ -1242,8 +1243,8 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
                                     <TextBox Text="{Binding NewMimeExtensions}"
-                                             PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.FileExtensions}}"
-                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FileExtensions}}"
+                                             PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.FileExtensions}}"
+                                             AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.FileExtensions}}"
                                              Classes.invalid="{Binding MimeExtensionsValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                              AutomationProperties.HelpText="{Binding MimeExtensionsValidationMessage}"
                                              LostFocus="OnMimeExtensionsLostFocus" />
@@ -1267,10 +1268,10 @@
                                         <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                     </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}" />
                                     </Border>
                                     <Border Grid.Column="1" Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.FileExtensions}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.FileExtensions}}" />
                                     </Border>
                                     <Border Grid.Column="2" Classes="grid-cell last heading" />
                                 </Grid>
@@ -1291,8 +1292,8 @@
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell last editor">
                                             <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}"
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveMimeType}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveMimeType}}"
                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveMimeMappingCommand}"
                                                     CommandParameter="{Binding}">
                                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
@@ -1308,19 +1309,19 @@
 
                     <Grid Tag="options:required-fields" IsVisible="{Binding ShowRequiredFieldsSection}"
                           RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource SkySpaceXs}">
-                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.RequiredFieldsDescription}}" TextWrapping="Wrap" />
+                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RequiredFieldsDescription}}" TextWrapping="Wrap" />
                         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceSm}">
                             <Button Classes="icon-action" Content="↺"
                                     FontSize="{DynamicResource SkyFontSubtitle}"
                                     Height="28"
-                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetRequiredFields}}"
-                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetRequiredFields}}}"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetRequiredFields}}"
+                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetRequiredFields}}}"
                                     Command="{Binding ResetRequiredFieldRulesCommand}" />
                             <Button Classes="icon-action" Content="+"
                                     FontSize="{DynamicResource SkyFontSubtitle}"
                                     Height="28"
-                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}"
-                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddRule}}"
+                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddRule}}"
                                     Command="{Binding AddRequiredFieldRuleCommand}" />
                         </StackPanel>
                         <sg:SkyGrid Grid.Row="2" ItemsSource="{Binding RequiredFieldRows}"
@@ -1333,10 +1334,10 @@
                                         <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                     </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}" />
                                     </Border>
                                     <Border Grid.Column="1" Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.RequiredFields}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RequiredFields}}" />
                                     </Border>
                                     <Border Grid.Column="2" Classes="grid-cell last heading" />
                                 </Grid>
@@ -1352,7 +1353,7 @@
                                         <Border Classes="grid-cell editor">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                 <TextBox Classes="grid-editor" Text="{Binding FileType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
                                                          Classes.invalid="{Binding FileTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                          AutomationProperties.HelpText="{Binding FileTypeValidationMessage}"
                                                          LostFocus="OnRequiredFieldTypeLostFocus" />
@@ -1370,14 +1371,14 @@
                                         <Border Grid.Column="1" Classes="grid-cell editor">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                 <input:LabeledSelect Classes="grid-editor" Multiple="True" UseInput="True"
-                                                                     AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RequiredFields}}"
+                                                                     AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RequiredFields}}"
                                                                      ItemsSource="{Binding FieldOptions}"
                                                                      SelectedValues="{Binding SelectedFieldValues}"
                                                                      DisplayMemberBinding="{ReflectionBinding Label}"
                                                                      Classes.invalid="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                                      AutomationProperties.HelpText="{Binding FieldNamesValidationMessage}"
                                                                      LostFocus="OnRequiredFieldNamesLostFocus"
-                                                                     PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SelectRequiredFields}}" />
+                                                                     PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.SelectRequiredFields}}" />
                                                 <Border Grid.Column="1" Classes="grid-validation-indicator"
                                                         IsVisible="{Binding FieldNamesValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                         AutomationProperties.Name="{Binding FieldNamesValidationMessage}"
@@ -1391,8 +1392,8 @@
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell last editor">
                                             <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveRequiredFieldRuleCommand}"
                                                     CommandParameter="{Binding}">
                                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
@@ -1410,7 +1411,7 @@
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CustomPropertiesDescription}}"
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.CustomPropertiesDescription}}"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1"
@@ -1421,8 +1422,8 @@
                                         FontSize="{DynamicResource SkyFontSubtitle}"
                                         Height="28"
                                         Command="{Binding AddCustomPropertyCommand}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddProperty}}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddProperty}}" />
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddProperty}}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddProperty}}" />
                             </StackPanel>
                         </Grid>
 
@@ -1437,10 +1438,10 @@
                                         <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                     </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PropertyName}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PropertyName}}" />
                                     </Border>
                                     <Border Grid.Column="1" Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.DefaultValue}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.DefaultValue}}" />
                                     </Border>
                                     <Border Grid.Column="2" Classes="grid-cell last heading" />
                                 </Grid>
@@ -1456,7 +1457,7 @@
                                         <Border Classes="grid-cell editor">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                 <TextBox Classes="grid-editor" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.PropertyName}}"
+                                                             AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PropertyName}}"
                                                              Classes.invalid="{Binding NameValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                              AutomationProperties.HelpText="{Binding NameValidationMessage}"
                                                              LostFocus="OnOptionFieldLostFocus" />
@@ -1476,8 +1477,8 @@
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell last editor">
                                             <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveProperty}}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveProperty}}"
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveProperty}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveProperty}}"
                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveCustomPropertyCommand}"
                                                     CommandParameter="{Binding}">
                                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
@@ -1503,8 +1504,8 @@
                                         FontSize="{DynamicResource SkyFontSubtitle}"
                                         Height="28"
                                         Command="{Binding CollectionsPage.AddCollectionCommand}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.NewCollection}}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.NewCollection}}" />
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.NewCollection}}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.NewCollection}}" />
                             </StackPanel>
                             <Border IsVisible="{Binding CollectionsPage.IsDeleteCollectionConfirmationVisible}"
                                     BorderBrush="{DynamicResource ThemeBorderLowBrush}"
@@ -1551,7 +1552,7 @@
                                 <sg:SkyGrid
                                             ItemsSource="{Binding CollectionsPage.Collections}"
                                             SelectedItem="{Binding CollectionsPage.SelectedCollection}"
-                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Collections}}">
+                                            AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Collections}}">
                                     <sg:SkyGrid.Header>
                                         <Grid UseLayoutRounding="False">
                                             <Grid.ColumnDefinitions>
@@ -1562,13 +1563,13 @@
                                                 <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                             </Grid.ColumnDefinitions>
                                             <Border Classes="grid-cell heading">
-                                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CollectionName}}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.CollectionName}}" TextWrapping="Wrap" />
                                             </Border>
                                             <Border Grid.Column="1" Classes="grid-cell heading">
-                                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.SavedSearch}}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.SavedSearch}}" TextWrapping="Wrap" />
                                             </Border>
                                             <Border Grid.Column="2" Classes="grid-cell heading">
-                                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CollectionEntries}}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.CollectionEntries}}" TextWrapping="Wrap" />
                                             </Border>
                                             <Border Grid.Column="3" Classes="grid-cell heading" />
                                             <Border Grid.Column="4" Classes="grid-cell last heading" />
@@ -1576,7 +1577,7 @@
                                     </sg:SkyGrid.Header>
                                     <sg:SkyGrid.ContextMenu>
                                         <ContextMenu>
-                                            <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.RemoveMissing}}"
+                                            <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveMissing}}"
                                                       Command="{Binding CollectionsPage.RequestRemoveMissingEntriesCommand}" />
                                         </ContextMenu>
                                     </sg:SkyGrid.ContextMenu>
@@ -1599,7 +1600,7 @@
                                                                    TextTrimming="CharacterEllipsis" />
                                                         <TextBox Classes="grid-editor" Text="{Binding RenameDraft}"
                                                                  IsVisible="{Binding IsRenaming}"
-                                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CollectionName}}" />
+                                                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.CollectionName}}" />
                                                     </Panel>
                                                 </Border>
                                                 <Border Grid.Column="1" Classes="grid-cell">
@@ -1610,7 +1611,7 @@
                                                             HorizontalAlignment="Left"
                                                             VerticalAlignment="Center">
                                                         <TextBlock Classes="caption"
-                                                                   Text="{i18n:Translate {x:Static i18n:UiKeys.SavedSearch}}" />
+                                                                   Text="{i18n:Translate {x:Static appLoc:AppUiKeys.SavedSearch}}" />
                                                     </Border>
                                                 </Border>
                                                 <Border Grid.Column="2" Classes="grid-cell">
@@ -1625,10 +1626,10 @@
                                                                 IsVisible="{Binding !IsRenaming}"
                                                                 HorizontalAlignment="Center"
                                                                 Padding="{DynamicResource SkyControlPaddingTight}"
-                                                                AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RenameCollection}}"
+                                                                AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RenameCollection}}"
                                                                 Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.BeginRenameCollectionCommand}"
                                                                 CommandParameter="{Binding}"
-                                                                ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RenameCollection}}">
+                                                                ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RenameCollection}}">
                                                             <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Pencil}"
                                                                                       Width="{DynamicResource SkyIconSize}"
                                                                                       Height="{DynamicResource SkyIconSize}" />
@@ -1659,8 +1660,8 @@
                                                 </Border>
                                                 <Border Grid.Column="4" Classes="grid-cell last editor">
                                                     <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.DeleteCollection}}"
-                                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.DeleteCollection}}"
+                                                            AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.DeleteCollection}}"
+                                                            ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.DeleteCollection}}"
                                                             Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.DeleteCollectionCommand}"
                                                             CommandParameter="{Binding}">
                                                         <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
@@ -1676,14 +1677,14 @@
                                             Spacing="{DynamicResource SkySpaceXs}"
                                             HorizontalAlignment="Center"
                                             VerticalAlignment="Center">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.NoCollections}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.NoCollections}}"
                                                HorizontalAlignment="Center"
                                                Opacity="0.75"
                                                TextWrapping="Wrap" />
-                                    <Button Content="{i18n:Translate {x:Static i18n:UiKeys.CreateFirstCollection}}"
+                                    <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.CreateFirstCollection}}"
                                             HorizontalAlignment="Center"
                                             Click="OnCreateFirstCollectionClicked"
-                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.CreateFirstCollection}}" />
+                                            ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.CreateFirstCollection}}" />
                                 </StackPanel>
                             </Grid>
 
@@ -1695,7 +1696,7 @@
                                             BorderThickness="0,0,0,1"
                                             Padding="{DynamicResource SkyRowPadding}">
                                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CollectionMembers}}"
+                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.CollectionMembers}}"
                                                        FontWeight="SemiBold"
                                                        VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="1"
@@ -1711,8 +1712,8 @@
                                                         FontSize="{DynamicResource SkyFontSubtitle}"
                                                         Height="28"
                                                         Command="{Binding CollectionsPage.AddSelectedEntriesCommand}"
-                                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddSelected}}"
-                                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddSelected}}" />
+                                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddSelected}}"
+                                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddSelected}}" />
                                             </StackPanel>
                                         </Grid>
                                     </Border>
@@ -1737,20 +1738,20 @@
                                     <search:SearchTextBox Grid.Row="2"
                                                                  Text="{Binding CollectionsPage.MemberFilterText}"
                                                                  Margin="{DynamicResource SkyRowPadding}"
-                                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.FilterMembers}}"
-                                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FilterMembers}}" />
+                                                                 PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.FilterMembers}}"
+                                                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.FilterMembers}}" />
                                     <ListBox Grid.Row="3"
                                              ItemsSource="{Binding CollectionsPage.FilteredMembers}"
                                              SelectedItem="{Binding CollectionsPage.SelectedMember}"
                                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CollectionMembers}}"
+                                             AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.CollectionMembers}}"
                                              DoubleTapped="OnCollectionMemberDoubleTapped">
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.GoToEntry}}"
+                                                <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.GoToEntry}}"
                                                           Command="{Binding CollectionsPage.NavigateToSelectedCommand}" />
-                                                <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.OpenFolder}}"
+                                                <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.OpenFolder}}"
                                                           Command="{Binding CollectionsPage.OpenMemberFolderCommand}" />
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
@@ -1774,8 +1775,8 @@
                                                         </StackPanel>
                                                         <Border Grid.Column="1" Classes="grid-cell last editor">
                                                             <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
-                                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
+                                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
+                                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
                                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).CollectionsPage.RequestRemoveSelectedMemberCommand}"
                                                                     CommandParameter="{Binding}">
                                                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
@@ -1791,7 +1792,7 @@
                                     <TextBlock Grid.Row="3"
                                                IsHitTestVisible="False"
                                                IsVisible="{Binding CollectionsPage.ShowSelectCollectionHint}"
-                                               Text="{i18n:Translate {x:Static i18n:UiKeys.SelectCollection}}"
+                                               Text="{i18n:Translate {x:Static appLoc:AppUiKeys.SelectCollection}}"
                                                HorizontalAlignment="Center"
                                                VerticalAlignment="Center"
                                                Opacity="0.75"
@@ -1799,7 +1800,7 @@
                                     <TextBlock Grid.Row="3"
                                                IsHitTestVisible="False"
                                                IsVisible="{Binding CollectionsPage.ShowNoMembersHint}"
-                                               Text="{i18n:Translate {x:Static i18n:UiKeys.NoMembers}}"
+                                               Text="{i18n:Translate {x:Static appLoc:AppUiKeys.NoMembers}}"
                                                HorizontalAlignment="Center"
                                                VerticalAlignment="Center"
                                                Opacity="0.75"
@@ -1807,7 +1808,7 @@
                                     <TextBlock Grid.Row="3"
                                                IsHitTestVisible="False"
                                                IsVisible="{Binding CollectionsPage.ShowNoFilterMatchHint}"
-                                               Text="{i18n:Translate {x:Static i18n:UiKeys.NoFilterMatch}}"
+                                               Text="{i18n:Translate {x:Static appLoc:AppUiKeys.NoFilterMatch}}"
                                                HorizontalAlignment="Center"
                                                VerticalAlignment="Center"
                                                Opacity="0.75"
@@ -1846,10 +1847,10 @@
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanSettings}}" FontWeight="SemiBold" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.ShowScanErrorsAfterScan}}"
+                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanSettings}}" FontWeight="SemiBold" />
+                                <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.ShowScanErrorsAfterScan}}"
                                           IsChecked="{Binding ShowScanErrorsAfterScan}" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SaveScanErrorsToComments}}"
+                                <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.SaveScanErrorsToComments}}"
                                           IsChecked="{Binding SaveScanErrorsToComments}" />
                             </StackPanel>
                         </ScrollViewer>
@@ -1861,11 +1862,11 @@
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ExclusionByAttributes}}" FontWeight="SemiBold" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SkipSymbolicLinks}}"
+                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ExclusionByAttributes}}" FontWeight="SemiBold" />
+                                <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.SkipSymbolicLinks}}"
                                           IsChecked="{Binding SkipSymbolicLinks}" />
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemEntries}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.HiddenSystemEntries}}"
                                                VerticalAlignment="Center" />
                                     <input:LabeledSelect Grid.Column="1"
                                                          MinWidth="280"
@@ -1873,16 +1874,16 @@
                                                          ItemsSource="{Binding HiddenSystemPolicyOptions}"
                                                          SelectedIndex="{Binding SelectedHiddenSystemPolicyIndex}"
                                                          Clearable="True"
-                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemEntries}}"
-                                                         PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.HiddenSystemPolicyPlaceholder}}" />
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.HiddenSystemEntries}}"
+                                                         PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.HiddenSystemPolicyPlaceholder}}" />
                                 </Grid>
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SkipRecycleBins}}"
+                                <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.SkipRecycleBins}}"
                                           IsChecked="{Binding SkipRecycleBins}" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SkipWellKnownSystemFolders}}"
+                                <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.SkipWellKnownSystemFolders}}"
                                           IsChecked="{Binding SkipWellKnownSystemFolders}" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SkipEmptyFolders}}"
+                                <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.SkipEmptyFolders}}"
                                           IsChecked="{Binding SkipEmptyFolders}" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.SkipOnlineOnlyCloudFiles}}"
+                                <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.SkipOnlineOnlyCloudFiles}}"
                                           IsChecked="{Binding SkipOnlineOnlyCloudFiles}"
                                           IsVisible="{Binding IsOnlineOnlyCloudFilesOptionVisible}" />
                             </StackPanel>
@@ -1893,7 +1894,7 @@
                           RowDefinitions="Auto,*,Auto"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ExclusionRules}}" FontWeight="SemiBold" />
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ExclusionRules}}" FontWeight="SemiBold" />
                             <StackPanel Grid.Column="1"
                                         Orientation="Horizontal"
                                         HorizontalAlignment="Right"
@@ -1901,14 +1902,14 @@
                                 <Button Classes="icon-action" Content="↺"
                                         FontSize="{DynamicResource SkyFontSubtitle}"
                                         Height="28"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetRulesTooltip}}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetRulesTooltip}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetRulesTooltip}}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetRulesTooltip}}"
                                         Command="{Binding ResetScanExclusionRulesCommand}" />
                                 <Button Classes="icon-action" Content="+"
                                         FontSize="{DynamicResource SkyFontSubtitle}"
                                         Height="28"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddRule}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddRule}}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddRule}}"
                                         Command="{Binding AddScanExclusionRuleCommand}" />
                             </StackPanel>
                         </Grid>
@@ -1925,13 +1926,13 @@
                                         <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                     </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Pattern}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Pattern}}" />
                                     </Border>
                                     <Border Grid.Column="1" Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.EntryType}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.EntryType}}" />
                                     </Border>
                                     <Border Grid.Column="2" Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.IncludeByMask}}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.IncludeByMask}}" />
                                     </Border>
                                     <Border Grid.Column="3" Classes="grid-cell last heading" />
                                 </Grid>
@@ -1948,7 +1949,7 @@
                                         <Border Classes="grid-cell editor">
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                 <TextBox Classes="grid-editor" Text="{Binding Pattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Pattern}}"
+                                                             AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Pattern}}"
                                                              Classes.invalid="{Binding PatternValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                              AutomationProperties.HelpText="{Binding PatternValidationMessage}"
                                                              LostFocus="OnOptionFieldLostFocus" />
@@ -1972,12 +1973,12 @@
                                             <CheckBox Classes="grid-editor"
                                                       IsChecked="{Binding IsInclude, Mode=TwoWay}"
                                                       VerticalAlignment="Center"
-                                                      ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.IncludeByMask}}" />
+                                                      ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.IncludeByMask}}" />
                                         </Border>
                                         <Border Grid.Column="3" Classes="grid-cell last editor">
                                             <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.Remove}}"
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.Remove}}"
                                                     Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveScanExclusionRuleCommand}"
                                                     CommandParameter="{Binding}">
                                                 <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
@@ -1998,7 +1999,7 @@
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.EjectMediaAfterScan}}"
+                                <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.EjectMediaAfterScan}}"
                                           IsChecked="{Binding EjectMediaAfterScan}"
                                           IsEnabled="{Binding IsMediaEjectionSupported}" />
                                 <TextBlock Text="{Binding MediaEjectionSupportHint}"
@@ -2006,9 +2007,9 @@
                                            FontSize="{DynamicResource SkyFontCaption}"
                                            TextWrapping="Wrap"
                                            Opacity="0.75" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.ActivateMainWindowAfterScan}}"
+                                <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.ActivateMainWindowAfterScan}}"
                                           IsChecked="{Binding ActivateMainWindowAfterScan}" />
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.PlaySoundAfterScan}}"
+                                <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.PlaySoundAfterScan}}"
                                           IsChecked="{Binding PlaySoundAfterScan}" />
                             </StackPanel>
                         </ScrollViewer>
@@ -2020,7 +2021,7 @@
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                <CheckBox Content="{i18n:Translate {x:Static i18n:UiKeys.IncludeMetadata}}"
+                                <CheckBox Content="{i18n:Translate {x:Static appLoc:AppUiKeys.IncludeMetadata}}"
                                           IsChecked="{Binding IncludeMetadata}" />
                             </StackPanel>
                         </ScrollViewer>
@@ -2033,18 +2034,18 @@
                                       HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanConcurrencyMode}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyMode}}"
                                                VerticalAlignment="Center" />
                                     <input:LabeledSelect Grid.Column="1"
                                                          MinWidth="220"
                                                          HorizontalAlignment="Left"
                                                          ItemsSource="{Binding ScanConcurrencyModeOptions}"
-                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ScanConcurrencyMode}}"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyMode}}"
                                                          SelectedIndex="{Binding SelectedScanConcurrencyModeIndex}" />
                                 </Grid>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}"
                                       IsVisible="{Binding IsManualScanConcurrency}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanConcurrencyManualWorkers}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyManualWorkers}}"
                                                VerticalAlignment="Center" />
                                     <input:SkyNumericUpDown Grid.Column="1"
                                                             Width="140"
@@ -2055,7 +2056,7 @@
                                                             Value="{Binding ScanConcurrencyManualWorkers}" />
                                 </Grid>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanConcurrencyCpuShare}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyCpuShare}}"
                                                VerticalAlignment="Center" />
                                     <input:SkyNumericUpDown Grid.Column="1"
                                                             Width="140"
@@ -2066,7 +2067,7 @@
                                                             Value="{Binding ScanConcurrencyCpuSharePercent}" />
                                 </Grid>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanConcurrencyLoadShrink}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyLoadShrink}}"
                                                VerticalAlignment="Center" />
                                     <input:SkyNumericUpDown Grid.Column="1"
                                                             Width="140"
@@ -2077,7 +2078,7 @@
                                                             Value="{Binding ScanConcurrencyLoadShrinkPercent}" />
                                 </Grid>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanConcurrencyLoadSuspend}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyLoadSuspend}}"
                                                VerticalAlignment="Center" />
                                     <input:SkyNumericUpDown Grid.Column="1"
                                                             Width="140"
@@ -2087,7 +2088,7 @@
                                                             Increment="5"
                                                             Value="{Binding ScanConcurrencyLoadSuspendPercent}" />
                                 </Grid>
-                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanConcurrencyHint}}"
+                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyHint}}"
                                            FontSize="{DynamicResource SkyFontCaption}"
                                            TextWrapping="Wrap"
                                            Opacity="0.75" />
@@ -2098,7 +2099,7 @@
                           Tag="options:details-columns" IsVisible="{Binding ShowDetailsColumnsSection}"
                           RowDefinitions="Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
-                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.DetailsColumnsDescription}}"
+                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.DetailsColumnsDescription}}"
                                    TextWrapping="Wrap"
                                    Opacity="0.8" />
 
@@ -2115,7 +2116,7 @@
                                     </Grid.ColumnDefinitions>
                                     <Border Classes="grid-cell heading" />
                                     <Border Grid.Column="1" Classes="grid-cell heading">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.Name}, StripMnemonic=True}" />
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:TextKeys.Name}, StripMnemonic=True}" />
                                     </Border>
                                     <Border Grid.Column="2" Classes="grid-cell heading" />
                                     <Border Grid.Column="3" Classes="grid-cell last heading" />
@@ -2165,8 +2166,8 @@
                                         <Border Grid.Column="3" Classes="grid-cell last editor">
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                                 <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
-                                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
+                                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MoveUp}}"
+                                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.MoveUp}}"
                                                         Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).MoveDetailsColumnUpCommand}"
                                                         CommandParameter="{Binding}">
                                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowUp}"
@@ -2174,8 +2175,8 @@
                                                                               Height="{DynamicResource SkyIconSize}" />
                                                 </Button>
                                                 <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
-                                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
+                                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MoveDown}}"
+                                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.MoveDown}}"
                                                         Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).MoveDetailsColumnDownCommand}"
                                                         CommandParameter="{Binding}">
                                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowDown}"
@@ -2201,20 +2202,20 @@
                             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}"
                                         IsVisible="{Binding ShowToolbarSelector}">
                                 <TextBlock x:Name="ToolbarSelectorLabel" VerticalAlignment="Center"
-                                           Text="{i18n:Translate {x:Static i18n:UiKeys.Toolbar}}" />
+                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Toolbar}}" />
                                 <input:LabeledSelect x:Name="ToolbarSelector" ItemsSource="{Binding ToolbarTargets}"
                                                      SelectedValue="{Binding SelectedToolbarTarget, Mode=TwoWay}"
                                                      AutomationProperties.LabeledBy="{Binding #ToolbarSelectorLabel}"
                                                      DisplayMemberBinding="{ReflectionBinding Title}" />
                             </StackPanel>
-                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CustomizeToolbarHint}}"
+                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.CustomizeToolbarHint}}"
                                        TextWrapping="Wrap" />
                         </StackPanel>
 
                         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                             <DockPanel Grid.Column="0">
                                 <TextBlock DockPanel.Dock="Top"
-                                           Text="{i18n:Translate {x:Static i18n:UiKeys.ToolbarCommands}}"
+                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ToolbarCommands}}"
                                            Margin="{DynamicResource SkyGapBottomXs}" />
                                 <Grid>
                                     <ListBox x:Name="ToolbarCommandsList"
@@ -2250,7 +2251,7 @@
                                     <Border x:Name="ToolbarRemovalMarker" IsVisible="False" IsHitTestVisible="False"
                                             BorderBrush="{DynamicResource ThemeAccentBrush}"
                                             BorderThickness="{DynamicResource SkyInsetXxs}">
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveToolbarButton}}"
                                                    Background="{DynamicResource ThemeBackgroundBrush}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Bottom"
                                                    Margin="{DynamicResource SkyInsetXs}" />
@@ -2271,13 +2272,13 @@
                                     </Style>
                                 </StackPanel.Styles>
                                 <Button Classes="icon-action" Command="{Binding Toolbar.AddCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddToolbarButton}}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddToolbarButton}}">
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddToolbarButton}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddToolbarButton}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Plus}" />
                                 </Button>
                                 <Button Classes="icon-action" Command="{Binding Toolbar.RemoveCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveToolbarButton}}">
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveToolbarButton}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveToolbarButton}}">
                                     <!-- Lucide's Minus glyph is flat and top-anchored by the icon renderer;
                                          draw the dash in a fixed icon slot so it centers like the square glyphs. -->
                                     <Panel Width="{DynamicResource SkyIconSize}"
@@ -2290,30 +2291,30 @@
                                     </Panel>
                                 </Button>
                                 <Button Classes="icon-action" Command="{Binding Toolbar.AddSeparatorCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddSeparator}}">
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddSeparator}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddSeparator}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.SeparatorVertical}" />
                                 </Button>
                                 <Button Classes="icon-action" Command="{Binding Toolbar.MoveUpCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveUp}}">
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.MoveUp}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MoveUp}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowUp}" />
                                 </Button>
                                 <Button Classes="icon-action" Command="{Binding Toolbar.MoveDownCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MoveDown}}">
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.MoveDown}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MoveDown}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowDown}" />
                                 </Button>
                                 <Button Classes="icon-action" Command="{Binding Toolbar.ResetCommand}"
-                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetToolbar}}"
-                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetToolbar}}">
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetToolbar}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetToolbar}}">
                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.RotateCcw}" />
                                 </Button>
                             </StackPanel>
 
                             <DockPanel Grid.Column="2">
                                 <TextBlock DockPanel.Dock="Top"
-                                           Text="{i18n:Translate {x:Static i18n:UiKeys.ToolbarButtons}}"
+                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ToolbarButtons}}"
                                            Margin="{DynamicResource SkyGapBottomXs}" />
                                 <Grid>
                                     <ListBox x:Name="ToolbarLayoutList"
@@ -2374,24 +2375,24 @@
                                         <ColumnDefinition Width="{StaticResource SkyFormLabelWidth}" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AiImplementation}}"
+                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.AiImplementation}}"
                                                VerticalAlignment="Center" />
                                     <input:LabeledSelect Grid.Column="1"
                                                          ItemsSource="{Binding AiDescriptionImplementations}"
-                                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AiImplementation}}"
+                                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AiImplementation}}"
                                                          SelectedValue="{Binding SelectedAiDescriptionImplementation}"
                                                          DisplayMemberBinding="{ReflectionBinding Name}" />
                                 </Grid>
 
                                 <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AiScanSettings}}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.AiScanSettings}}" FontWeight="SemiBold" />
                                     <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="{StaticResource SkyFormLabelWidth}" />
                                             <ColumnDefinition Width="120" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.MaxAiScanFileSize}}"
+                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.MaxAiScanFileSize}}"
                                                    VerticalAlignment="Center" />
                                         <TextBox Grid.Column="1"
                                                  Text="{Binding AiScanMaxFileSizeMegabytes, UpdateSourceTrigger=PropertyChanged}" />
@@ -2408,7 +2409,7 @@
 
                         <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="{DynamicResource SkySpaceSm}">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
-                                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AiMimeExclusions}}" FontWeight="SemiBold" />
+                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.AiMimeExclusions}}" FontWeight="SemiBold" />
                                 <StackPanel Grid.Column="1"
                                             Orientation="Horizontal"
                                             HorizontalAlignment="Right"
@@ -2416,14 +2417,14 @@
                                     <Button Classes="icon-action" Content="↺"
                                             FontSize="{DynamicResource SkyFontSubtitle}"
                                             Height="28"
-                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ResetMimeTypesTooltip}}"
-                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ResetMimeTypesTooltip}}"
+                                            AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetMimeTypesTooltip}}"
+                                            ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetMimeTypesTooltip}}"
                                             Command="{Binding ResetAiScanExclusionsCommand}" />
                                     <Button Classes="icon-action" Content="+"
                                             FontSize="{DynamicResource SkyFontSubtitle}"
                                             Height="28"
-                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}"
-                                            ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.AddMimeType}}"
+                                            AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AddMimeType}}"
+                                            ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.AddMimeType}}"
                                             Command="{Binding AddAiScanExclusionCommand}" />
                                 </StackPanel>
                             </Grid>
@@ -2437,7 +2438,7 @@
                                             <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell heading">
-                                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}" />
+                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}" />
                                         </Border>
                                         <Border Grid.Column="1" Classes="grid-cell last heading" />
                                     </Grid>
@@ -2453,7 +2454,7 @@
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
                                                     <TextBox Classes="grid-editor"
                                                              Text="{Binding MimeType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                             AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.MimeType}}"
+                                                             AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MimeType}}"
                                                              Classes.invalid="{Binding MimeTypeValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
                                                              AutomationProperties.HelpText="{Binding MimeTypeValidationMessage}"
                                                              LostFocus="OnOptionFieldLostFocus" />
@@ -2470,8 +2471,8 @@
                                             </Border>
                                             <Border Grid.Column="1" Classes="grid-cell last editor">
                                                 <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                                        AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}"
-                                                        ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RemoveMimeType}}"
+                                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveMimeType}}"
+                                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveMimeType}}"
                                                         Command="{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveAiScanExclusionCommand}"
                                                         CommandParameter="{Binding}">
                                                     <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
@@ -2491,8 +2492,8 @@
                           RowDefinitions="Auto,Auto,*"
                           RowSpacing="{DynamicResource SkySpaceSm}">
                         <search:SearchTextBox Name="McpToolSearchBox"
-                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.SearchMcpTools}}"
-                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SearchMcpTools}}"
+                                                 PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.SearchMcpTools}}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.SearchMcpTools}}"
                                                  Text="{Binding McpToolSearchText, UpdateSourceTrigger=PropertyChanged}" />
 
                         <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
@@ -2501,16 +2502,16 @@
                                        VerticalAlignment="Center" />
                             <Button Grid.Column="1" Classes="icon-action"
                                     Command="{Binding SelectAllMcpToolsCommand}"
-                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.SelectAll}}"
-                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.SelectAll}}">
+                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.SelectAll}}"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.SelectAll}}">
                                 <iconPacks:PackIconControl Kind="{x:Static material:PackIconMaterialKind.CheckboxMultipleMarkedOutline}"
                                                           Width="{DynamicResource SkyIconSize}"
                                                           Height="{DynamicResource SkyIconSize}" />
                             </Button>
                             <Button Grid.Column="2" Classes="icon-action"
                                     Command="{Binding ClearMcpToolsCommand}"
-                                    ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.ClearAll}}"
-                                    AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.ClearAll}}">
+                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.ClearAll}}"
+                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ClearAll}}">
                                 <iconPacks:PackIconControl Kind="{x:Static material:PackIconMaterialKind.CheckboxMultipleBlankOutline}"
                                                           Width="{DynamicResource SkyIconSize}"
                                                           Height="{DynamicResource SkyIconSize}" />
@@ -2529,10 +2530,10 @@
                                         </Grid.ColumnDefinitions>
                                         <Border Classes="grid-cell heading" />
                                         <Border Grid.Column="1" Classes="grid-cell heading">
-                                            <TextBlock Text="{i18n:Translate {x:Static i18n:TextKeys.Name}, StripMnemonic=True}" />
+                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:TextKeys.Name}, StripMnemonic=True}" />
                                         </Border>
                                         <Border Grid.Column="2" Classes="grid-cell last heading">
-                                            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.Description}}" />
+                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Description}}" />
                                         </Border>
                                     </Grid>
                                 </sg:SkyGrid.Header>
@@ -2565,14 +2566,14 @@
                             </sg:SkyGrid>
                             <TextBlock Grid.Row="1"
                                        IsVisible="{Binding ShowNoMatchingMcpTools}"
-                                       Text="{i18n:Translate {x:Static i18n:UiKeys.NoMatchingTools}}"
+                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.NoMatchingTools}}"
                                        Foreground="{DynamicResource ThemeForegroundLowBrush}"
                                        TextWrapping="Wrap" />
                         </Grid>
                     </Grid>
                     <TextBlock Grid.RowSpan="2"
                                IsVisible="{Binding ShowNoSearchResults}"
-                               Text="{i18n:Translate {x:Static i18n:UiKeys.NoSettingsMatch}}"
+                               Text="{i18n:Translate {x:Static appLoc:AppUiKeys.NoSettingsMatch}}"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
                                TextAlignment="Center"
@@ -2586,7 +2587,7 @@
                         HorizontalAlignment="Right"
                         Spacing="{DynamicResource SkySpaceSm}">
                 <Button Classes="text-action" Name="ChangeCatalogPasswordButton"
-                        Content="{i18n:Translate {x:Static i18n:UiKeys.CatalogPasswordChange}}" />
+                        Content="{i18n:Translate {x:Static appLoc:AppUiKeys.CatalogPasswordChange}}" />
                 <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Save}}"
                         IsDefault="True"
                         Command="{Binding ConfirmCommand}" />

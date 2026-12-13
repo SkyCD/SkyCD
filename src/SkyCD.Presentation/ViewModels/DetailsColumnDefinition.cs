@@ -1,5 +1,6 @@
 using System;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Layout;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.UI.Localization;
@@ -22,6 +23,8 @@ public sealed class DetailsColumnDefinition
 
     /// <summary>Optional per-item value projection used by plugin-contributed columns.</summary>
     public Func<object?, string?>? ValueSelector { get; init; }
+
+    public Func<BindingBase>? ValueBindingFactory { get; init; }
 
     public GridLength Width { get; init; } = new(1, GridUnitType.Star);
 
@@ -61,6 +64,7 @@ public sealed class DetailsColumnDefinition
         Header = DisplayHeader,
         ValuePath = ValuePath,
         ValueSelector = ValueSelector,
+        ValueBindingFactory = ValueBindingFactory,
         Width = width is > 0 ? new GridLength(width.Value, GridUnitType.Pixel) : Width,
         HeaderAlignment = HeaderAlignment,
         ValueAlignment = ValueAlignment,

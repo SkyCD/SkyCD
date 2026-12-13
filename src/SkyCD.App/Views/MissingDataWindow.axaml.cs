@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -54,7 +55,7 @@ public sealed partial class MissingDataWindow : Window
         inputs.Clear();
         providerInputs.Clear();
         SaveError.IsVisible = false;
-        StepText.Text = Format(UiKeys.MissingDataStep, step + 1, LastStep + 1);
+        StepText.Text = Format(AppUiKeys.MissingDataStep, step + 1, LastStep + 1);
         StepRing.Maximum = LastStep;
         StepRing.Value = step == 1 && !busy ? 2 : step;
         BackButton.IsEnabled = !busy && step > 0;
@@ -62,16 +63,16 @@ public sealed partial class MissingDataWindow : Window
         CloseButton.IsEnabled = !busy;
         CloseButton.IsVisible = step != LastStep;
         CloseButton.Content = Text(CurrentFile is null ? UiKeys.Cancel : UiKeys.Close);
-        NextButton.Content = Text(step == LastStep ? UiKeys.MissingDataFinish : UiKeys.Next);
+        NextButton.Content = Text(step == LastStep ? AppUiKeys.MissingDataFinish : UiKeys.Next);
 
         if (step == 0)
         {
-            Heading.Text = Text(UiKeys.MissingDataWelcome);
-            Instructions.Text = Format(UiKeys.MissingDataIntro, files.Length);
+            Heading.Text = Text(AppUiKeys.MissingDataWelcome);
+            Instructions.Text = Format(AppUiKeys.MissingDataIntro, files.Length);
         }
         else if (step == 1)
         {
-            Heading.Text = Text(UiKeys.MissingDataAutomatic);
+            Heading.Text = Text(AppUiKeys.MissingDataAutomatic);
             Instructions.Text = pluginStatus;
         }
         else if (CurrentFile is { } file)
@@ -80,8 +81,8 @@ public sealed partial class MissingDataWindow : Window
             var fields = editor.GetMissingFields(file.Id);
             var pending = matches.GetValueOrDefault(file.Id) ?? [];
             var providerFields = pending.Where(match => editor.IsProviderIdMissing(file.Id, match.Provider)).ToArray();
-            Instructions.Text = providerFields.Length > 0 ? Text(UiKeys.MissingDataProviderInstructions)
-                : fields.Count == 0 ? Text(UiKeys.MissingDataNoFields) : string.Empty;
+            Instructions.Text = providerFields.Length > 0 ? Text(AppUiKeys.MissingDataProviderInstructions)
+                : fields.Count == 0 ? Text(AppUiKeys.MissingDataNoFields) : string.Empty;
             foreach (var match in providerFields)
                 AddProviderInput(match);
             foreach (var field in fields.Where(field => !providerInputs.ContainsKey(field)))
@@ -94,11 +95,11 @@ public sealed partial class MissingDataWindow : Window
         }
         else
         {
-            Heading.Text = Text(UiKeys.MissingDataComplete);
+            Heading.Text = Text(AppUiKeys.MissingDataComplete);
             var remaining = files.Count(file => editor.GetMissingFields(file.Id).Count > 0);
             Instructions.Text = remaining == 0
-                ? Text(UiKeys.MissingDataSaved)
-                : Format(UiKeys.MissingDataRemaining, remaining);
+                ? Text(AppUiKeys.MissingDataSaved)
+                : Format(AppUiKeys.MissingDataRemaining, remaining);
         }
 
         Instructions.IsVisible = !string.IsNullOrEmpty(Instructions.Text);
@@ -162,14 +163,14 @@ public sealed partial class MissingDataWindow : Window
 
     private void AddProviderInput(VideoProviderMatch match)
     {
-        var input = new LabeledTextBox { Label = Format(UiKeys.MissingDataProviderId, match.Provider.DisplayName) };
+        var input = new LabeledTextBox { Label = Format(AppUiKeys.MissingDataProviderId, match.Provider.DisplayName) };
         if (match.Candidates.Count > 0)
         {
             var picker = new LabeledSelect
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 Classes = { "wrap-options" },
-                PlaceholderText = Format(UiKeys.MissingDataProviderCandidate, match.Provider.DisplayName),
+                PlaceholderText = Format(AppUiKeys.MissingDataProviderCandidate, match.Provider.DisplayName),
                 Options = match.Candidates.Select(candidate => new SelectOption(
                     string.IsNullOrEmpty(candidate.Details)
                         ? $"{candidate.Title} ({candidate.ProviderId})"
@@ -236,13 +237,13 @@ public sealed partial class MissingDataWindow : Window
         var canDescribe = descriptions?.GetProviderInfo().IsEnabled == true;
         if (!canEnrich && !canDescribe && sources is not { SuggestionProviders.Count: > 0 })
         {
-            pluginStatus = Text(UiKeys.MissingDataUnavailable);
+            pluginStatus = Text(AppUiKeys.MissingDataUnavailable);
             RenderStep();
             return;
         }
 
         busy = true;
-        pluginStatus = Text(UiKeys.MissingDataRunning);
+        pluginStatus = Text(AppUiKeys.MissingDataRunning);
         RenderStep();
         try
         {
@@ -292,12 +293,12 @@ public sealed partial class MissingDataWindow : Window
                     progress.Report(Interlocked.Increment(ref completed));
                 });
             pluginStatus = failed == 0
-                ? Text(UiKeys.MissingDataAutomaticDone)
-                : Format(UiKeys.MissingDataAutomaticResult, failed);
+                ? Text(AppUiKeys.MissingDataAutomaticDone)
+                : Format(AppUiKeys.MissingDataAutomaticResult, failed);
         }
         catch (Exception)
         {
-            pluginStatus = Text(UiKeys.MissingDataUnavailable);
+            pluginStatus = Text(AppUiKeys.MissingDataUnavailable);
         }
         finally
         {

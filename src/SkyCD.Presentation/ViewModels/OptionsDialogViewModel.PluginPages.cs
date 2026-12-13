@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.UI.Configuration;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;

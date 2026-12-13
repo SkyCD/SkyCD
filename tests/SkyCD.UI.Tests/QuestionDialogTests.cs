@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -348,7 +349,7 @@ public sealed class QuestionDialogTests
     public void UnsavedChangesWordingIdentifiesWhatWillBeSaved(string language, string catalog, string collection)
     {
         var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
-        Assert.Contains(catalog, LocalizationService.Current.Get(UiKeys.SaveCatalogConfirmation, culture));
-        Assert.Contains(collection, LocalizationService.Current.Get(UiKeys.SaveCollectionConfirmation, culture));
+        Assert.Contains(catalog, LocalizationService.Current.Get(AppUiKeys.SaveCatalogConfirmation, culture));
+        Assert.Contains(collection, LocalizationService.Current.Get(AppUiKeys.SaveCollectionConfirmation, culture));
     }
 }

@@ -9,6 +9,7 @@ using SkyCD.Cli.Enum;
 using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
+using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.UI.Localization;
 
@@ -23,6 +24,13 @@ sealed class Program
         {
             Environment.ExitCode = ElevatedCatalogSave.Commit(args[1], args[2]);
             return;
+        }
+
+        LocalizationService.Current.RegisterEmbeddedCoreCatalog(
+            typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
+        if (Environment.GetEnvironmentVariable("SKYCD_I18N_DIRECTORY") is { Length: > 0 } userLanguageDirectory)
+        {
+            LocalizationService.Current.AddLanguagePacks(userLanguageDirectory);
         }
 
         var windowsConsoleAvailable = args.Length > 0 && CliStdIo.TryAttachWindowsConsole();

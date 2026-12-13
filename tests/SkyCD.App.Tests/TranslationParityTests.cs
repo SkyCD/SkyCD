@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -77,13 +78,14 @@ public sealed class TranslationParityTests
     }
 
     private static IEnumerable<(Type Type, string Field, string Key)> ConstantKeys() =>
-        new[] { typeof(UiKeys), typeof(TextKeys) }
+        new[] { typeof(UiKeys), typeof(AppUiKeys), typeof(TextKeys) }
             .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static)
                 .Where(field => field.IsLiteral && field.FieldType == typeof(string))
                 .Select(field => (type, field.Name, Assert.IsType<string>(field.GetValue(null)))));
 
     private static Dictionary<string, string> AllEntries(string culture) =>
         TranslationFiles(culture)
+            .Where(file => !file.EndsWith("-Controls.yaml", StringComparison.Ordinal))
             .SelectMany(ReadEntries)
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
 
@@ -132,7 +134,7 @@ public sealed class TranslationParityTests
     private static IEnumerable<string> TranslationFiles(string culture)
     {
         var source = Path.Combine(FindRepoRoot(), "src");
-        return new[] { "SkyCD.UI", "SkyCD.App" }
+        return new[] { "SkyCD.UI", "SkyCD.Presentation", "SkyCD.App" }
             .SelectMany(project => Directory.EnumerateFiles(Path.Combine(source, project, "Translations"), culture + "-*.yaml"))
             .OrderBy(path => path, StringComparer.Ordinal);
     }

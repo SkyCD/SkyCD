@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using System;
 using System.Collections.Generic;
@@ -95,7 +96,7 @@ public partial class AboutDialogViewModel : ObservableObject
         Version = version;
         Website = website;
         this.applicationSnapshot = applicationSnapshot ?? new AboutApplicationSnapshot();
-        unavailableText = LocalizationService.Current.Get(UiKeys.SystemInfoUnavailable);
+        unavailableText = LocalizationService.Current.Get(AppUiKeys.SystemInfoUnavailable);
 
         var normalizedBaseDirectory = string.IsNullOrWhiteSpace(baseDirectory)
             ? AppContext.BaseDirectory
@@ -257,27 +258,27 @@ public partial class AboutDialogViewModel : ObservableObject
     {
         var localization = LocalizationService.Current;
         BuildGroup = new AboutDiagnosticGroup(
-            localization.Get(UiKeys.SystemInfoBuild),
+            localization.Get(AppUiKeys.SystemInfoBuild),
             [
-                new AboutDiagnosticFact(localization.Get(UiKeys.SystemInfoVersion), Version),
+                new AboutDiagnosticFact(localization.Get(AppUiKeys.SystemInfoVersion), Version),
                 new AboutDiagnosticFact(
-                    localization.Get(UiKeys.SystemInfoHostVersion),
+                    localization.Get(AppUiKeys.SystemInfoHostVersion),
                     applicationSnapshot.HostVersion ?? unavailableText)
             ]);
         RuntimeGroup = new AboutDiagnosticGroup(
-            localization.Get(UiKeys.SystemInfoRuntime),
+            localization.Get(AppUiKeys.SystemInfoRuntime),
             [
-                new AboutDiagnosticFact(localization.Get(UiKeys.SystemInfoDotnet), RuntimeInformation.FrameworkDescription),
-                new AboutDiagnosticFact(localization.Get(UiKeys.SystemInfoOs), RuntimeInformation.OSDescription),
+                new AboutDiagnosticFact(localization.Get(AppUiKeys.SystemInfoDotnet), RuntimeInformation.FrameworkDescription),
+                new AboutDiagnosticFact(localization.Get(AppUiKeys.SystemInfoOs), RuntimeInformation.OSDescription),
                 new AboutDiagnosticFact(
-                    localization.Get(UiKeys.SystemInfoArchitecture),
+                    localization.Get(AppUiKeys.SystemInfoArchitecture),
                     RuntimeInformation.ProcessArchitecture.ToString()),
                 new AboutDiagnosticFact(
-                    localization.Get(UiKeys.SystemInfoProcessors),
+                    localization.Get(AppUiKeys.SystemInfoProcessors),
                     Environment.ProcessorCount.ToString(CultureInfo.CurrentCulture))
             ]);
         ApplicationGroup = new AboutDiagnosticGroup(
-            localization.Get(UiKeys.SystemInfoApplication),
+            localization.Get(AppUiKeys.SystemInfoApplication),
             BuildApplicationFacts());
     }
 
@@ -286,7 +287,7 @@ public partial class AboutDialogViewModel : ObservableObject
         var localization = LocalizationService.Current;
         var facts = new List<AboutDiagnosticFact>
         {
-            new(localization.Get(UiKeys.LoadedAssemblies),
+            new(localization.Get(AppUiKeys.LoadedAssemblies),
                 LoadedAssemblies.Count.ToString(CultureInfo.CurrentCulture))
         };
 
@@ -294,18 +295,18 @@ public partial class AboutDialogViewModel : ObservableObject
             && applicationSnapshot.EnabledPluginCount is { } enabledPlugins)
         {
             facts.Add(new AboutDiagnosticFact(
-                localization.Get(UiKeys.SystemInfoPlugins),
+                localization.Get(AppUiKeys.SystemInfoPlugins),
                 $"{loadedPlugins.ToString(CultureInfo.CurrentCulture)} / {enabledPlugins.ToString(CultureInfo.CurrentCulture)}"));
         }
 
         if (applicationSnapshot.CatalogEntryCount is { } catalogEntries)
         {
             var catalogName = string.IsNullOrWhiteSpace(applicationSnapshot.CatalogName)
-                ? localization.Get(UiKeys.SystemInfoCatalogUntitled)
+                ? localization.Get(AppUiKeys.SystemInfoCatalogUntitled)
                 : applicationSnapshot.CatalogName;
-            facts.Add(new AboutDiagnosticFact(localization.Get(UiKeys.SystemInfoCatalog), catalogName));
+            facts.Add(new AboutDiagnosticFact(localization.Get(AppUiKeys.SystemInfoCatalog), catalogName));
             facts.Add(new AboutDiagnosticFact(
-                localization.Get(UiKeys.SystemInfoCatalogEntries),
+                localization.Get(AppUiKeys.SystemInfoCatalogEntries),
                 catalogEntries.ToString("N0", CultureInfo.CurrentCulture)));
         }
 
@@ -318,18 +319,18 @@ public partial class AboutDialogViewModel : ObservableObject
         string Sampled(string value) => processSampled ? value : unavailableText;
 
         ProcessGroup = new AboutDiagnosticGroup(
-            localization.Get(UiKeys.SystemInfoProcess),
+            localization.Get(AppUiKeys.SystemInfoProcess),
             [
                 new AboutDiagnosticFact(
-                    localization.Get(UiKeys.SystemInfoWorkingSet),
+                    localization.Get(AppUiKeys.SystemInfoWorkingSet),
                     processSampled ? $"{WorkingSet} / {privateMemoryText}" : unavailableText),
-                new AboutDiagnosticFact(localization.Get(UiKeys.SystemInfoManagedHeap), Sampled(ManagedHeap)),
+                new AboutDiagnosticFact(localization.Get(AppUiKeys.SystemInfoManagedHeap), Sampled(ManagedHeap)),
                 new AboutDiagnosticFact(
-                    localization.Get(UiKeys.SystemInfoHandles),
+                    localization.Get(AppUiKeys.SystemInfoHandles),
                     processSampled ? $"{handleCountText} / {threadCountText}" : unavailableText),
-                new AboutDiagnosticFact(localization.Get(UiKeys.SystemInfoGcCollections), Sampled(gcCollectionsText)),
+                new AboutDiagnosticFact(localization.Get(AppUiKeys.SystemInfoGcCollections), Sampled(gcCollectionsText)),
                 new AboutDiagnosticFact(
-                    localization.Get(UiKeys.Uptime),
+                    localization.Get(AppUiKeys.Uptime),
                     processSampled && !string.IsNullOrWhiteSpace(StartTime)
                         ? $"{UptimeFriendly} · {StartTime}"
                         : Sampled(UptimeFriendly))

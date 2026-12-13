@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using SkyCD.Documents;
 using SkyCD.UI.Localization;
 
@@ -31,7 +32,7 @@ public sealed class ToolbarEntryViewModel
 
     public static ToolbarEntryViewModel CreateSeparator()
     {
-        return new ToolbarEntryViewModel(null, LocalizationService.Current.Get(UiKeys.Separator));
+        return new ToolbarEntryViewModel(null, LocalizationService.Current.Get(AppUiKeys.Separator));
     }
 
     public ToolbarItemDocument ToDocument()
