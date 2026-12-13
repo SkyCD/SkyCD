@@ -1,0 +1,58 @@
+name: Formatting NuGet
+
+on:
+  pull_request:
+    paths:
+      - 'src/SkyCD.Formatting/**'
+      - 'tests/SkyCD.Formatting.Tests/**'
+      - '.github/workflows/formatting-package.yml'
+  push:
+    tags: ['formatting-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet restore tests/SkyCD.Formatting.Tests/SkyCD.Formatting.Tests.csproj --locked-mode
+      - run: dotnet test tests/SkyCD.Formatting.Tests/SkyCD.Formatting.Tests.csproj --configuration Release --no-restore
+      - run: dotnet pack src/SkyCD.Formatting/SkyCD.Formatting.csproj --configuration Release --no-restore --output artifacts
+      - name: Verify release tag
+        if: github.ref_type == 'tag'
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          version=$(dotnet msbuild src/SkyCD.Formatting/SkyCD.Formatting.csproj -getProperty:PackageVersion)
+          test "$GITHUB_REF_NAME" = "formatting-v$version"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: formatting-nuget
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: formatting-nuget
+          path: artifacts
+      - name: Publish to GitHub Packages
+        env:
+          NUGET_API_KEY: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet nuget push artifacts/*.nupkg --source https://nuget.pkg.github.com/SkyCD/index.json --api-key "$NUGET_API_KEY"
