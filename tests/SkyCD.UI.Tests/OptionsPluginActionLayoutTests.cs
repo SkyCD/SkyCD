@@ -14,6 +14,7 @@ using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Actions;
+using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -69,7 +70,7 @@ public sealed class OptionsPluginActionLayoutTests
     }
 
     [AvaloniaFact]
-    public void UnavailablePlugin_ClickRevealsRemovalExplanationAndFolder()
+    public void UnavailablePlugin_ClickShowsOwnedRemovalDialogWithOk()
     {
         var folder = Path.Combine(Path.GetTempPath(), "skycd-plugin-demo");
         using var viewModel = new OptionsDialogViewModel(["English"]);
@@ -95,7 +96,7 @@ public sealed class OptionsPluginActionLayoutTests
             var openFolder = window.GetVisualDescendants().OfType<Button>()
                 .Single(button => button.Command == viewModel.OpenSelectedPluginFolderCommand);
             Assert.False(explanation.IsEffectivelyVisible);
-            Assert.False(openFolder.IsEffectivelyVisible);
+            Assert.True(openFolder.IsEffectivelyVisible);
 
             var primary = split.GetVisualDescendants().OfType<Button>()
                 .Single(button => button.Name == "PrimaryActionButton");
@@ -106,9 +107,18 @@ public sealed class OptionsPluginActionLayoutTests
             window.MouseUp(point.Value, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.True(explanation.IsEffectivelyVisible);
-            Assert.Contains(folder, explanation.Text);
-            Assert.True(openFolder.IsEffectivelyVisible);
+            var dialog = Assert.IsType<QuestionDialog>(Assert.Single(window.OwnedWindows));
+            Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(),
+                text => text.Text == viewModel.PluginUninstallUnavailableMessage && text.Text.Contains(folder));
+            var ok = Assert.Single(dialog.GetVisualDescendants().OfType<Button>());
+            Assert.Equal(LocalizationService.Current.Get(UiKeys.Ok), ok.Content);
+            Assert.False(explanation.IsEffectivelyVisible);
+
+            ok.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Empty(window.OwnedWindows);
+            Assert.True(primary.IsEffectivelyEnabled);
         }
         finally
         {
