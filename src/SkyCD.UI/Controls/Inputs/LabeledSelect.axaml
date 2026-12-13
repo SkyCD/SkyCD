@@ -39,6 +39,9 @@
         <Style Selector="Border.select-outline">
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderMidBrush}" />
         </Style>
+        <Style Selector="Grid:pointerover > Border.select-outline">
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderHighBrush}" />
+        </Style>
         <Style Selector="Grid:focus-within > Border.select-outline">
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}" />
         </Style>
@@ -111,9 +114,11 @@
                                    IsVisible="{Binding !UseInput, ElementName=Field}"
                                    VerticalAlignment="Center" />
                     </Border>
-                    <Border Grid.Column="1" Width="{DynamicResource SkySpaceLg}"
-                            Background="{DynamicResource ThemeBorderMidBrush}">
-                        <TextBlock Text="▾" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border Grid.Column="1" Width="{DynamicResource SkySpaceLg}">
+                        <Path Width="{DynamicResource SkySpaceSm}" Height="{DynamicResource SkySpaceXs}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="M0,0 L8,0 L4,4 Z" Stretch="Uniform"
+                              Fill="{DynamicResource ThemeForegroundBrush}" />
                     </Border>
                 </Grid>
             </ToggleButton>
