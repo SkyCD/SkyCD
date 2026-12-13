@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -153,6 +154,7 @@ public sealed class PluginServiceRegistrator
         {
             var container = new Container();
             plugin.RegisterPluginServices(container);
+            RegisterNamedServices(container, plugin.Capabilities);
             containers[plugin.Id] = container;
         }
 
@@ -173,11 +175,45 @@ public sealed class PluginServiceRegistrator
         return containers.Values.ToArray();
     }
 
+    private static void RegisterNamedServices(IRegistrator container, IEnumerable<IPluginCapability> capabilities)
+    {
+        foreach (var capability in capabilities)
+        {
+            var capabilityType = capability.GetType();
+            foreach (var service in capabilityType.GetCustomAttributes<NamedServiceAttribute>())
+            {
+                if (string.IsNullOrWhiteSpace(service.Key) ||
+                    string.IsNullOrWhiteSpace(service.MethodName) ||
+                    service.DelegateType is not { ContainsGenericParameters: false } delegateType ||
+                    !delegateType.IsSubclassOf(typeof(MulticastDelegate)))
+                {
+                    continue;
+                }
+
+                foreach (var method in capabilityType.GetMember(service.MethodName, MemberTypes.Method,
+                             BindingFlags.Instance | BindingFlags.Public).OfType<MethodInfo>())
+                {
+                    if (!method.ContainsGenericParameters &&
+                        Delegate.CreateDelegate(delegateType, capability, method, throwOnBindFailure: false) is { } handler)
+                    {
+                        container.RegisterInstance(delegateType, handler, serviceKey: service.Key,
+                            ifAlreadyRegistered: IfAlreadyRegistered.Keep);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
     private sealed class PluginServiceContainer(IContainer container) : IPluginServiceContainer
     {
         public TService? GetService<TService>()
             where TService : class =>
             container.Resolve<TService>(IfUnresolved.ReturnDefault);
+
+        public TService? GetService<TService>(string key)
+            where TService : class =>
+            container.Resolve<TService>(serviceKey: key, ifUnresolved: IfUnresolved.ReturnDefault);
     }
 
     private static IReadOnlyList<OnlineMetadataProvider> ReadMetadataProviders(IEnumerable<DiscoveredPlugin> plugins)
