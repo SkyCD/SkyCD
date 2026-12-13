@@ -89,9 +89,10 @@ public sealed class QuestionDialogTests
     }
 
     [AvaloniaTheory]
-    [InlineData(true, "en", "This catalog has unsaved changes. Save before closing?")]
-    [InlineData(false, "lt", "Šiame kataloge yra neįrašytų pakeitimų. Ar norite juos įrašyti prieš užverdami katalogą?")]
-    public async Task MessageIconUsesTwemojiAndLeavesRoomForWrappedText(bool showIcon, string language, string message)
+    [InlineData("↩️", true, "en", "This catalog has unsaved changes. Save before closing?")]
+    [InlineData(null, false, "lt", "Šiame kataloge yra neįrašytų pakeitimų. Ar norite juos įrašyti prieš užverdami katalogą?")]
+    [InlineData("no emoji artwork", false, "en", "Close the catalog?")]
+    public async Task MessageIconUsesTwemojiAndLeavesRoomForWrappedText(string? emoji, bool showIcon, string language, string message)
     {
         var owner = new Window();
         owner.Show();
@@ -100,10 +101,11 @@ public sealed class QuestionDialogTests
         try
         {
             localization.SetCulture(CultureInfo.GetCultureInfo(language));
-            var dialog = new QuestionDialog("Catalog", message,
-                icon: showIcon ? QuestionIcon.FromEmoji("↩️") : null);
-            var showing = dialog.ShowDialog<QuestionResult>(owner);
+            var showing = emoji is null
+                ? QuestionDialog.AskAsync("Catalog", message, icon: QuestionIcon.None)
+                : QuestionDialog.AskAsync("Catalog", message, icon: emoji);
             Dispatcher.UIThread.RunJobs();
+            var dialog = Assert.IsType<QuestionDialog>(Assert.Single(owner.OwnedWindows));
 
             var icon = dialog.FindControl<Image>("MessageIcon")!;
             var text = dialog.FindControl<TextBlock>("QuestionText")!;

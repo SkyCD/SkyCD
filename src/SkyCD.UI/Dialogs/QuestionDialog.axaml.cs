@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Localization;
 
@@ -15,18 +16,25 @@ public partial class QuestionDialog : Window
     private QuestionResult result = QuestionResult.Cancel;
 
     public QuestionDialog(string title, string question, QuestionButtons buttons = QuestionButtons.YesNo,
-        IReadOnlyList<string>? details = null, QuestionIcon? icon = null, string? actionLabel = null)
-        : this(title, question, buttons, details, icon, actionLabel, preferNegative: false)
+        IReadOnlyList<string>? details = null, QuestionIcon icon = QuestionIcon.None, string? actionLabel = null)
+        : this(title, question, buttons, details, QuestionIconArtwork.Load(icon), actionLabel, preferNegative: false)
+    {
+    }
+
+    /// <summary>Displays a Unicode emoji rendered by Twemoji beside the message.</summary>
+    public QuestionDialog(string title, string question, string icon, QuestionButtons buttons = QuestionButtons.YesNo,
+        IReadOnlyList<string>? details = null, string? actionLabel = null)
+        : this(title, question, buttons, details, QuestionIconArtwork.Load(icon), actionLabel, preferNegative: false)
     {
     }
 
     internal QuestionDialog(string title, string question, QuestionButtons questionButtons,
-        IReadOnlyList<string>? details, QuestionIcon? icon, string? actionLabel, bool preferNegative)
+        IReadOnlyList<string>? details, IImage? icon, string? actionLabel, bool preferNegative)
     {
         InitializeComponent();
         Title = title;
         QuestionText.Text = question;
-        MessageIcon.Source = icon?.Load();
+        MessageIcon.Source = icon;
         MessageIcon.IsVisible = MessageIcon.Source is not null;
         DetailsBorder.IsVisible = details is { Count: > 0 };
         DetailsList.ItemsSource = details;
@@ -82,8 +90,13 @@ public partial class QuestionDialog : Window
     }
 
     public static Task<QuestionResult> AskAsync(string title, string question, QuestionButtons buttons = QuestionButtons.YesNo,
-        IReadOnlyList<string>? details = null, QuestionIcon? icon = null, string? actionLabel = null) =>
+        IReadOnlyList<string>? details = null, QuestionIcon icon = QuestionIcon.None, string? actionLabel = null) =>
         new QuestionDialog(title, question, buttons, details, icon, actionLabel).ShowModalAsync();
+
+    /// <summary>Shows an application-modal message with a Unicode emoji icon.</summary>
+    public static Task<QuestionResult> AskAsync(string title, string question, string icon,
+        QuestionButtons buttons = QuestionButtons.YesNo, IReadOnlyList<string>? details = null, string? actionLabel = null) =>
+        new QuestionDialog(title, question, icon, buttons, details, actionLabel).ShowModalAsync();
 
     public Task<QuestionResult> ShowModalAsync() =>
         ApplicationModalWindow.ShowAsync(this, () => result);

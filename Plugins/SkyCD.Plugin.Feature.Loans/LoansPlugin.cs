@@ -263,7 +263,7 @@ public sealed class LoansPlugin :
             return await ReturnSelectedAsync(
                 service,
                 entries,
-                () => QuestionDialog.ShowAsync(title, localization.Get(LoansKeys.ConfirmReturn), QuestionIcon.FromEmoji("↩️")),
+                () => QuestionDialog.ShowAsync(title, localization.Get(LoansKeys.ConfirmReturn), "↩️"),
                 () => CatalogQuestionDialog.AskAsync(title, localization.Get(LoansKeys.NoActiveLoansToReturn),
                     QuestionButtons.Ok, icon: QuestionIcon.Information),
                 cancellationToken);
