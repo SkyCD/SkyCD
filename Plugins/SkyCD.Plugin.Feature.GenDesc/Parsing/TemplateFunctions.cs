@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Scriban;
-using SkyCD.Formatting;
+using SkyCD.Text.Formatting;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Parsing;
 

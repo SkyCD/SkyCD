@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.Extensions.Localization;
 using SkyCD.SDK.Properties;
-using SkyCD.Formatting;
+using SkyCD.Text.Formatting;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.MediaCache;

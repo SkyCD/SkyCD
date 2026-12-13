@@ -7,7 +7,7 @@ using SkyCD.Couchbase.Attributes;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
-using SkyCD.Formatting;
+using SkyCD.Text.Formatting;
 
 namespace SkyCD.Documents;
 
