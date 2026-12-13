@@ -40,6 +40,10 @@
 - `docs/`: architecture, migration, plugin SDK, legal/license, and implementation guides.
 - `legacy/`: archived VB.NET WinForms code; reference-only for migration context.
 
+## Plugin Configuration Forms
+- Define plugin-owned configuration and source setup form layouts in Avalonia XAML (`.axaml`), including fields, actions, and templates for repeated content. Use C# for view models, validation, persistence, and event handling.
+- Apply this rule to bundled and first-party Marketplace plugins. Continue using the SDK schema for configuration forms rendered by the host.
+
 ## Plugin Project Layout
 Every project under `Plugins/` follows a
 role-based layout; full rules and examples are in
