@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation;
@@ -14,6 +15,9 @@ public partial class SplitActionButton : UserControl
 {
     public static readonly StyledProperty<object?> PrimaryContentProperty =
         AvaloniaProperty.Register<SplitActionButton, object?>(nameof(PrimaryContent));
+
+    public static readonly StyledProperty<IReadOnlyList<string>?> PrimarySizingLabelsProperty =
+        AvaloniaProperty.Register<SplitActionButton, IReadOnlyList<string>?>(nameof(PrimarySizingLabels));
 
     public static readonly StyledProperty<ICommand?> PrimaryCommandProperty =
         AvaloniaProperty.Register<SplitActionButton, ICommand?>(nameof(PrimaryCommand));
@@ -54,6 +58,12 @@ public partial class SplitActionButton : UserControl
     {
         get => GetValue(PrimaryContentProperty);
         set => SetValue(PrimaryContentProperty, value);
+    }
+
+    public IReadOnlyList<string>? PrimarySizingLabels
+    {
+        get => GetValue(PrimarySizingLabelsProperty);
+        set => SetValue(PrimarySizingLabelsProperty, value);
     }
 
     public ICommand? PrimaryCommand

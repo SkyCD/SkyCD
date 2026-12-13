@@ -497,6 +497,7 @@
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <actions:SplitActionButton x:Name="InstalledPluginActionButton"
                                                                PrimaryContent="{Binding PluginPrimaryActionLabel}"
+                                                               PrimarySizingLabels="{Binding PluginPrimaryActionSizingLabels}"
                                                                PrimaryCommand="{Binding RunSelectedPluginPrimaryActionCommand}"
                                                                PrimaryToolTip="{Binding PluginPrimaryActionToolTip}"
                                                                IsPrimaryEnabled="{Binding CanRunSelectedPluginPrimaryAction}"
