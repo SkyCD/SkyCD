@@ -12,7 +12,7 @@
         <PackageReference Include="Avalonia" Version="12.1.6"/>
         <PackageReference Include="Avalonia.Skia" Version="12.1.6"/>
         <PackageReference Include="Avalonia.Themes.Simple" Version="12.1.6"/>
-        <PackageReference Include="SkyCD.UI.Imaging" Version="0.1.1"/>
+        <PackageReference Include="SkyCD.UI.Imaging" Version="0.1.2"/>
         <PackageReference Include="SkyCD.Lookup.Twemoji" Version="0.1.0"/>
         <PackageReference Include="YamlDotNet" Version="18.1.0"/>
         <PackageReference Include="SmartFormat" Version="3.6.2"/>

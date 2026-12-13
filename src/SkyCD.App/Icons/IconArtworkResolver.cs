@@ -3,8 +3,8 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using IconifyBundle;
-using SkyCD.App.Converters;
 using SkyCD.Imaging;
+using SkyCD.Imaging.Converters;
 using SkyCD.Lookup.Twemoji;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Services;
@@ -30,14 +30,14 @@ internal sealed class IconArtworkResolver : IPluginIconResolver
             : throw new PluginIconResolutionException(emoji);
 
     public object ResolveImage(byte[] encodedImage) =>
-        PluginImages.GetValue(encodedImage, static bytes => new(() => PluginBitmapConverter.Decode(bytes))).Value
+        PluginImages.GetValue(encodedImage, static bytes => new(() => BitmapBytesConverter.Decode(bytes))).Value
         ?? throw new PluginIconResolutionException("encoded artwork");
 
     public object ResolvePluginIcon<T>()
     {
         var assembly = typeof(T).Assembly;
         return AssemblyImages.GetValue(assembly, static owner => new(() =>
-            PluginIconResolver.Resolve(owner) is { } encoded ? PluginBitmapConverter.Decode(encoded) : null)).Value
+            PluginIconResolver.Resolve(owner) is { } encoded ? BitmapBytesConverter.Decode(encoded) : null)).Value
             ?? throw new PluginIconResolutionException(assembly.GetName().Name ?? typeof(T).Name);
     }
 

@@ -3,7 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
+using SkyCD.Imaging;
 using SkyCD.Presentation.MediaCache.Exceptions;
 
 namespace SkyCD.Presentation.MediaCache;
@@ -34,17 +34,7 @@ public sealed class AvaloniaPreviewImageDecoder : IPreviewImageDecoder
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 using var stream = new MemoryStream(data, writable: false);
-                var bitmap = new Bitmap(stream);
-
-                // Some backends accept a payload they cannot turn into pixels and report an empty size
-                // instead of throwing, so the decoded result is validated before it is shown or cached.
-                if (bitmap.PixelSize.Width <= 0 || bitmap.PixelSize.Height <= 0)
-                {
-                    bitmap.Dispose();
-                    throw new InvalidDataException("The decoded preview has no pixels.");
-                }
-
-                return bitmap;
+                return ArtworkRenderer.LoadBitmap(stream);
             }, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)

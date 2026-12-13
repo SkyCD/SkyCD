@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using Avalonia.Data.Converters;
+using SkyCD.Imaging.Converters;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.Plugins;
 
@@ -8,13 +9,11 @@ namespace SkyCD.App.Converters;
 
 public sealed class PluginIconConverter : IValueConverter
 {
-    private readonly PluginBitmapConverter bitmapConverter = new();
-
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is MarketplacePluginItem plugin)
         {
-            return bitmapConverter.Convert(plugin.Package.IconPng, targetType, parameter, culture) ??
+            return BitmapBytesConverter.Decode(plugin.Package.IconPng) ??
                    ResolveKey(plugin.IconKey);
         }
 

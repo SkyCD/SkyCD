@@ -8,6 +8,7 @@
         xmlns:marketplace="clr-namespace:SkyCD.Presentation.Marketplace;assembly=SkyCD.Presentation"
         xmlns:hostmedia="clr-namespace:SkyCD.Plugin.Host.Media;assembly=SkyCD.Plugin.Host"
         xmlns:converters="clr-namespace:SkyCD.App.Converters"
+        xmlns:imaging="clr-namespace:SkyCD.Imaging.Converters;assembly=SkyCD.UI.Imaging"
         xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
         xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
         xmlns:material="clr-namespace:IconPacks.Avalonia.Material;assembly=IconPacks.Avalonia.Material"
@@ -73,7 +74,7 @@
         <converters:CatalogIconConverter x:Key="IconConverter" />
         <converters:PluginIconConverter x:Key="PluginIconConverter" />
         <converters:PluginGlyphConverter x:Key="PluginGlyphConverter" />
-        <converters:PluginBitmapConverter x:Key="PluginBitmapConverter" />
+        <imaging:BitmapBytesConverter x:Key="PluginBitmapConverter" />
         <converters:IconGlyphToSymbolConverter x:Key="IconGlyphToSymbolConverter" />
         <converters:LanguageFlagImageConverter x:Key="LanguageFlagImageConverter" />
         <converters:StatusBadgeIconConverter x:Key="StatusBadgeIconConverter" />

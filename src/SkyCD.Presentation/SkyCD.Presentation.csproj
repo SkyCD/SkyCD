@@ -28,6 +28,7 @@
     <ItemGroup>
         <!-- Declared explicitly (issue #1226): Presentation still renders Avalonia images/controls in the
              thumbnail pipeline, so the framework is a direct dependency, not only a transitive one. -->
+        <PackageReference Include="SkyCD.UI.Imaging" Version="0.1.2" />
         <PackageReference Include="Avalonia" Version="12.1.6" />
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <!-- Declared explicitly (issue #2758): the About "Thanks!" catalog parses embedded YAML. -->

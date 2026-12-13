@@ -141,9 +141,9 @@
       },
       "SkyCD.UI.Imaging": {
         "type": "Direct",
-        "requested": "[0.1.1, )",
-        "resolved": "0.1.1",
-        "contentHash": "lSfj45Pv5Ow7R5AXEBwxe+fTBS8haJnQFgd330tn6QQYmlcACHsVYW79eWrRsnFDxPpModEQKeHKADf4pYk5eQ==",
+        "requested": "[0.1.2, )",
+        "resolved": "0.1.2",
+        "contentHash": "ZcfMxz0RtwQ6qlXeLBTU7GxVAXK+GrcSUOCyoUSL9/B2OPhW7lG1azgTRQzFMcJJoQ1vnbJBcJ1Ur1AoMotGzA==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
