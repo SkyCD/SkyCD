@@ -18,7 +18,8 @@ using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Rendering;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
-using SkyCD.UI.Controls.Dialogs;
+using SkyCD.UI.Dialogs;
+using QuestionDialog = SkyCD.UI.Controls.Dialogs.QuestionDialog;
 using SkyCD.UI.Localization;
 using TextMateSharp.Grammars;
 
@@ -304,9 +305,8 @@ public partial class GenDescTemplatesView : UserControl
             var delete = new MenuItem { Header = GenDescKeys.Text.Get(GenDescKeys.Delete) };
             delete.Click += async (_, _) =>
             {
-                if (TopLevel.GetTopLevel(this) is Window owner &&
-                    await QuestionDialog.ShowAsync(owner, GenDescKeys.Text.Get(GenDescKeys.Delete),
-                        GenDescKeys.Text.Format(GenDescKeys.ConfirmDelete, node.Title)))
+                if (await QuestionDialog.ShowAsync(GenDescKeys.Text.Get(GenDescKeys.Delete),
+                        GenDescKeys.Text.Format(GenDescKeys.ConfirmDelete, node.Title), QuestionIcon.Warning))
                 {
                     viewModel.SelectedTreeNode = node;
                     viewModel.DeleteCommand.Execute(null);
@@ -320,9 +320,9 @@ public partial class GenDescTemplatesView : UserControl
 
     private async void OnDiscardClick(object? sender, RoutedEventArgs e)
     {
-        if (observed is { } viewModel && TopLevel.GetTopLevel(this) is Window owner &&
-            await QuestionDialog.ShowAsync(owner, GenDescKeys.Text.Get(GenDescKeys.Reload),
-                GenDescKeys.Text.Get(GenDescKeys.ConfirmDiscard)))
+        if (observed is { } viewModel &&
+            await QuestionDialog.ShowAsync(GenDescKeys.Text.Get(GenDescKeys.Reload),
+                GenDescKeys.Text.Get(GenDescKeys.ConfirmDiscard), QuestionIcon.Warning))
         {
             viewModel.ReloadCommand.Execute(null);
         }

@@ -8,8 +8,8 @@ using SkyCD.UI.Dialogs;
 namespace SkyCD.App.PluginHost;
 
 /// <summary>
-/// Shows plugin-provided content in a host-owned modal window. The owner is resolved at call time, and a
-/// headless host (no window) completes without rendering so plugin callers stay host-agnostic.
+/// Shows plugin-provided content in an owner-modal window or questions in an application-modal window. A
+/// host without an owner skips custom content windows.
 /// </summary>
 public sealed class AvaloniaHostDialogService(Func<Window?> ownerProvider) : IHostDialogService
 {
@@ -29,9 +29,9 @@ public sealed class AvaloniaHostDialogService(Func<Window?> ownerProvider) : IHo
     {
         ArgumentNullException.ThrowIfNull(request);
         return await Dispatcher.UIThread.InvokeAsync(() =>
-            ownerProvider() is { } owner
-                ? QuestionDialog.AskAsync(owner, request)
-                : Task.FromResult(QuestionResult.Cancel)).ConfigureAwait(false);
+            QuestionDialog.AskAsync(request.Title, request.Question, request.Buttons, request.Details,
+                request.Buttons == QuestionButtons.Ok ? QuestionIcon.Information : QuestionIcon.Question))
+            .ConfigureAwait(false);
     }
 
     private static Task<QuestionResult> ShowCoreAsync(Window owner, string title, int width, int height,

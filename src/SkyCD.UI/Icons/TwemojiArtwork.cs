@@ -1,22 +1,47 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Svg.Skia;
+using IconifyBundle;
 
-namespace SkyCD.Icons;
+namespace SkyCD.UI.Icons;
 
 /// <summary>
-/// Renders Twemoji artwork as flat solid-filled geometry (issue #1022). The palette is carried by the
-/// artwork itself, so nothing here reads a theme brush and the same result reads on the dark and light
-/// themes.
+/// Renders Twemoji artwork as Avalonia images. Simple shapes use solid-filled geometry
+/// and other SVG artwork uses the SVG renderer. Both preserve the artwork's original colors.
 /// </summary>
 public static class TwemojiArtwork
 {
     // Avalonia picks the fill rule with the leading "F": F1 is non-zero winding, which is the SVG default
     // the Twemoji bodies are authored for.
     private const string FillRulePrefix = "F1 ";
+
+    private static readonly ConcurrentDictionary<(string Pack, string Name), Lazy<IImage>> Images = new();
+
+    /// <summary>Renders and caches an icon provided by the Twemoji catalog.</summary>
+    public static IImage Render(Icon icon) =>
+        Images.GetOrAdd((icon.Prefix, icon.Name), static (_, artwork) => new(() => RenderCore(artwork)), icon).Value;
+
+    /// <summary>Renders a named Twemoji icon, loading its artwork only on a cache miss.</summary>
+    public static IImage Render(string name, Func<Icon> load) =>
+        Images.GetOrAdd(("twemoji", name), static (_, getIcon) => new(() => RenderCore(getIcon())), load).Value;
+
+    private static IImage RenderCore(Icon icon)
+    {
+        var svg = icon.Svg;
+        try
+        {
+            return CreateDrawing(XElement.Parse(svg), icon.Width, icon.Height, icon.Name);
+        }
+        catch (UnsupportedTwemojiArtworkException)
+        {
+            return new SvgImage { Source = SvgSource.LoadFromSvg(svg) };
+        }
+    }
 
     /// <summary>One painted layer: the artwork's own color and the path data it fills.</summary>
     internal sealed record Layer(string Fill, string PathData);

@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyCD.Icons;
+namespace SkyCD.UI.Icons;
 
 /// <summary>
 /// A Twemoji asset the solid-fill renderer cannot paint.

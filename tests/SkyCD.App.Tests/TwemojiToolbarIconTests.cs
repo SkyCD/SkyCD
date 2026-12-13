@@ -7,7 +7,7 @@ using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Media;
 using SkyCD.App.Icons;
-using SkyCD.Icons;
+using SkyCD.UI.Icons;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 

@@ -24,6 +24,121 @@ namespace SkyCD.UI.Tests;
 
 public sealed class QuestionDialogTests
 {
+    [AvaloniaFact]
+    public async Task ModalQuestionBlocksAllOtherWindowsAndRestoresTheirPriorState()
+    {
+        var main = new Window();
+        var secondary = new Window { IsEnabled = false };
+        var late = new Window();
+        var outer = new QuestionDialog("First", "Continue?");
+        var inner = new QuestionDialog("Second", "Continue?");
+        main.Show();
+        secondary.Show();
+        try
+        {
+            var outerDecision = outer.ShowModalAsync();
+            Assert.True(outer.IsEnabled);
+            Assert.False(main.IsEnabled);
+            Assert.False(secondary.IsEnabled);
+
+            late.Show();
+            Assert.False(late.IsEnabled);
+
+            var innerDecision = inner.ShowModalAsync();
+            Assert.False(outer.IsEnabled);
+            Assert.True(inner.IsEnabled);
+            inner.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.Equal(QuestionResult.No, await innerDecision.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.True(outer.IsEnabled);
+            Assert.False(main.IsEnabled);
+            Assert.False(late.IsEnabled);
+
+            outer.Close();
+            Assert.Equal(QuestionResult.Cancel, await outerDecision.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.True(main.IsEnabled);
+            Assert.True(late.IsEnabled);
+            Assert.False(secondary.IsEnabled);
+        }
+        finally
+        {
+            inner.Close();
+            outer.Close();
+            late.Close();
+            secondary.Close();
+            main.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ModalQuestionCanOpenBeforeAnyOtherWindow()
+    {
+        var dialog = new QuestionDialog("Startup", "Continue?", QuestionButtons.Ok);
+        var decision = dialog.ShowModalAsync();
+        try
+        {
+            Assert.Null(dialog.Owner);
+            Assert.True(dialog.IsVisible);
+            var button = Assert.Single(dialog.FindControl<UniformGrid>("Actions")!.Children.OfType<Button>());
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(QuestionResult.Ok, await decision.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("↩️", true, "en", "This catalog has unsaved changes. Save before closing?")]
+    [InlineData(null, false, "lt", "Šiame kataloge yra neįrašytų pakeitimų. Ar norite juos įrašyti prieš užverdami katalogą?")]
+    [InlineData("no emoji artwork", false, "en", "Close the catalog?")]
+    public async Task MessageIconUsesTwemojiAndLeavesRoomForWrappedText(string? emoji, bool showIcon, string language, string message)
+    {
+        var owner = new Window();
+        owner.Show();
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(language));
+            var showing = emoji is null
+                ? QuestionDialog.AskAsync("Catalog", message, icon: QuestionIcon.None)
+                : QuestionDialog.AskAsync("Catalog", message, icon: emoji);
+            Dispatcher.UIThread.RunJobs();
+            var dialog = Assert.IsType<QuestionDialog>(Assert.Single(owner.OwnedWindows));
+
+            var icon = dialog.FindControl<Image>("MessageIcon")!;
+            var text = dialog.FindControl<TextBlock>("QuestionText")!;
+            Assert.Equal(showIcon, icon.IsVisible);
+            if (showIcon)
+            {
+                Assert.NotNull(icon.Source);
+                Assert.Equal(32, icon.Bounds.Width);
+                Assert.True(text.Bounds.Left >= icon.Bounds.Right);
+            }
+
+            dialog.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.Equal(QuestionResult.No, await showing.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            owner.Close();
+            localization.SetCulture(previousCulture);
+        }
+    }
+
+    [AvaloniaFact]
+    public void PresetMessageIconsAllResolveToDistinctArtwork()
+    {
+        QuestionIcon[] presets = [QuestionIcon.Information, QuestionIcon.Question, QuestionIcon.Warning, QuestionIcon.Error];
+
+        var sources = presets.Select(preset =>
+            new QuestionDialog("Title", "Message", QuestionButtons.Ok, icon: preset).FindControl<Image>("MessageIcon")!.Source).ToArray();
+
+        Assert.All(sources, source => Assert.NotNull(source));
+        Assert.Equal(presets.Length, sources.Distinct().Count());
+    }
+
     [AvaloniaTheory]
     [InlineData("en", "Could not open the selected catalog.", false, "Line 3: Invalid JSON record.")]
     [InlineData("lt", "Nepavyko atverti pasirinkto katalogo.", false, "Eilutė 3: Netinkamas JSON įrašas.")]
@@ -43,8 +158,8 @@ public sealed class QuestionDialogTests
             Exception error = duplicateEntry
                 ? new DuplicateCatalogEntryIdException("duplicate")
                 : new FileFormatReadFailedException(parserDetail);
-            var request = MainWindow.BuildCatalogOpenErrorRequest(path, error);
-            var dialog = new QuestionDialog(request);
+            var (title, question, diagnostic) = MainWindow.BuildCatalogOpenErrorMessage(path, error);
+            var dialog = new QuestionDialog(title, question, QuestionButtons.Ok, diagnostic);
             var showing = dialog.ShowDialog<QuestionResult>(owner);
             Dispatcher.UIThread.RunJobs();
 
@@ -90,7 +205,7 @@ public sealed class QuestionDialogTests
         {
             for (var index = 0; index < expected.Length; index++)
             {
-                var dialog = new QuestionDialog(new QuestionRequest("Title", "Question?", set));
+                var dialog = new QuestionDialog("Title", "Question?", set);
                 var decision = dialog.ShowDialog<QuestionResult>(owner);
                 Dispatcher.UIThread.RunJobs();
 
@@ -127,7 +242,7 @@ public sealed class QuestionDialogTests
         owner.Show();
         try
         {
-            var dialog = new QuestionDialog(new QuestionRequest("Title", "Question?", set));
+            var dialog = new QuestionDialog("Title", "Question?", set);
             var decision = dialog.ShowDialog<QuestionResult>(owner);
             Dispatcher.UIThread.RunJobs();
             var buttons = dialog.FindControl<UniformGrid>("Actions")!.Children.Cast<Button>();
@@ -150,8 +265,7 @@ public sealed class QuestionDialogTests
         owner.Show();
         try
         {
-            var request = new QuestionRequest("Plugins", "Install Example?", QuestionButtons.OkCancel);
-            var dialog = new QuestionDialog(request, "Install");
+            var dialog = new QuestionDialog("Plugins", "Install Example?", QuestionButtons.OkCancel, actionLabel: "Install");
             var decision = dialog.ShowDialog<QuestionResult?>(owner);
             Dispatcher.UIThread.RunJobs();
 
@@ -164,7 +278,7 @@ public sealed class QuestionDialogTests
             Assert.True(decision.IsCompleted);
             Assert.Equal(QuestionResult.Cancel, await decision);
 
-            var dismissed = new QuestionDialog(request, "Install");
+            var dismissed = new QuestionDialog("Plugins", "Install Example?", QuestionButtons.OkCancel, actionLabel: "Install");
             var dismissal = dismissed.ShowDialog<QuestionResult?>(owner);
             dismissed.Close();
             Assert.Null(await dismissal);
@@ -184,9 +298,8 @@ public sealed class QuestionDialogTests
         owner.Show();
         try
         {
-            var request = new QuestionRequest("Confirm", "Continue?", QuestionButtons.OkCancel,
+            var dialog = new QuestionDialog("Confirm", "Continue?", QuestionButtons.OkCancel,
                 includeEmptyDetails ? Array.Empty<string>() : null);
-            var dialog = new QuestionDialog(request);
             var decision = dialog.ShowDialog<QuestionResult>(owner);
             Dispatcher.UIThread.RunJobs();
 
@@ -220,11 +333,11 @@ public sealed class QuestionDialogTests
     [AvaloniaFact]
     public void ShowsDetailsOnlyWhenProvided()
     {
-        var plain = new QuestionDialog(new QuestionRequest("Title", "Question?"));
+        var plain = new QuestionDialog("Title", "Question?");
         Assert.False(plain.FindControl<Border>("DetailsBorder")!.IsVisible);
 
         string[] details = ["First loss", "Second loss"];
-        var warning = new QuestionDialog(new QuestionRequest("Title", "Question?", Details: details));
+        var warning = new QuestionDialog("Title", "Question?", details: details);
         Assert.True(warning.FindControl<Border>("DetailsBorder")!.IsVisible);
         Assert.Equal(details, warning.FindControl<ItemsControl>("DetailsList")!.Items.Cast<string>());
     }

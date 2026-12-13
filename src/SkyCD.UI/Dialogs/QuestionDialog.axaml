@@ -11,7 +11,15 @@
         Icon="avares://SkyCD.UI/Assets/skycd.ico">
     <StackPanel Margin="{DynamicResource SkyQuestionDialogInset}"
                 Spacing="{DynamicResource SkySpaceMd}">
-        <TextBlock x:Name="QuestionText" TextWrapping="Wrap" />
+        <DockPanel>
+            <Image x:Name="MessageIcon"
+                   DockPanel.Dock="Left"
+                   VerticalAlignment="Top"
+                   Width="{DynamicResource SkyQuestionIconSize}"
+                   Height="{DynamicResource SkyQuestionIconSize}"
+                   Margin="{DynamicResource SkyGapRightLg}" />
+            <TextBlock x:Name="QuestionText" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
 
         <Border x:Name="DetailsBorder"
                 MaxHeight="{DynamicResource SkyQuestionDetailsHeight}"

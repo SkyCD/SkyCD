@@ -273,7 +273,7 @@ public partial class MainWindow : Window
             subscribedViewModel.ExternalLinkFailureLog =
                 message => logger.LogWarning("{ExternalLinkFailure}", message);
             subscribedViewModel.SetDeleteConfirmation(async (title, message) =>
-                await QuestionDialog.AskAsync(this, new QuestionRequest(title, message, QuestionButtons.YesNo)) == QuestionResult.Yes);
+                await QuestionDialog.AskAsync(title, message, QuestionButtons.YesNo, icon: QuestionIcon.Warning) == QuestionResult.Yes);
             subscribedViewModel.SetStatusVariants(statusVariantRepository.GetOrdered());
             var appOptions = LoadAppOptions();
             if (backgroundServices is not null)
@@ -387,7 +387,7 @@ public partial class MainWindow : Window
             DataContext = e.Dialog
         };
         e.Dialog.SetDeleteConfirmation(async (title, message) =>
-            await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message, QuestionButtons.YesNo)) == QuestionResult.Yes);
+            await QuestionDialog.AskAsync(title, message, QuestionButtons.YesNo, icon: QuestionIcon.Warning) == QuestionResult.Yes);
         await dialog.ShowDialog(this);
     }
 
@@ -526,16 +526,10 @@ public partial class MainWindow : Window
                 isActionErrorDialogOpen = true;
                 try
                 {
-                    Window owner = this;
-                    while (owner.OwnedWindows.LastOrDefault(window => window.IsVisible) is { } child)
-                    {
-                        owner = child;
-                    }
-
                     var localization = LocalizationService.Current;
-                    await QuestionDialog.AskAsync(owner, new QuestionRequest(
+                    await QuestionDialog.AskAsync(
                         localization.Get(UiKeys.Failed), localization.Get(UiKeys.UnexpectedActionError),
-                        QuestionButtons.Ok, [message]));
+                        QuestionButtons.Ok, [message], QuestionIcon.Error);
                 }
                 catch (Exception dialogError)
                 {

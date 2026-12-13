@@ -327,7 +327,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         {
             var cultureName = metadataLast ? "lt" : "en";
             localization.SetCulture(CultureInfo.GetCultureInfo(cultureName));
-            var request = MainWindow.BuildCatalogOpenErrorRequest(input, failure);
+            var request = MainWindow.BuildCatalogOpenErrorMessage(input, failure);
             var expected = cultureName == "lt"
                 ? $"Istorinio ASCD keliai nurodo tą patį įrašą: „{failure.EntryPath}“."
                 : $"Historical ASCD paths refer to the same entry: ‘{failure.EntryPath}’.";
@@ -658,7 +658,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         try
         {
             localization.SetCulture(CultureInfo.GetCultureInfo("en"));
-            var english = MainWindow.BuildCatalogOpenErrorRequest(input, underlying);
+            var english = MainWindow.BuildCatalogOpenErrorMessage(input, underlying);
             var expected = $"Historical ASCD entry ‘{underlying.EntryId}’ cannot use parent ‘{underlying.ParentId}’: {underlying.Reason}.";
             Assert.Equal([input, expected], english.Details);
 
@@ -671,7 +671,7 @@ public sealed class LegacyAscdHistoricalPropertiesTests
                 InvalidHistoricalAscdParentException.Cycle => "pirminių įrašų nuorodos sudaro ciklą",
                 _ => throw new InvalidOperationException(underlying.Reason)
             };
-            var lithuanian = MainWindow.BuildCatalogOpenErrorRequest(input, underlying);
+            var lithuanian = MainWindow.BuildCatalogOpenErrorMessage(input, underlying);
             Assert.Equal([input,
                 $"Istorinio ASCD įrašui „{underlying.EntryId}“ negalima priskirti pirminio įrašo „{underlying.ParentId}“: {lithuanianReason}."],
                 lithuanian.Details);
