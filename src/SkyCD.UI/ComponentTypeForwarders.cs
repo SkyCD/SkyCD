@@ -75,4 +75,3 @@ using System.Runtime.CompilerServices;
 [assembly: TypeForwardedTo(typeof(SkyCD.UI.Localization.ScopedTranslationProvider))]
 [assembly: TypeForwardedTo(typeof(SkyCD.UI.Localization.TranslateExtension))]
 [assembly: TypeForwardedTo(typeof(SkyCD.UI.Localization.TranslationCatalogRegistration))]
-[assembly: TypeForwardedTo(typeof(SkyCD.UI.SystemNotificationSound))]
