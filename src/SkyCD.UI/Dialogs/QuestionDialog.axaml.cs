@@ -16,12 +16,24 @@ public partial class QuestionDialog : Window
     }
 
     /// <summary>Labels an OK/Cancel action explicitly and defaults to Cancel.</summary>
-    public QuestionDialog(QuestionRequest request, string? actionLabel)
+    public QuestionDialog(QuestionRequest request, string? actionLabel) : this(request, actionLabel, null)
+    {
+    }
+
+    /// <summary>Displays a message with optional artwork and an optional custom OK label.</summary>
+    public QuestionDialog(QuestionRequest request, string? actionLabel, QuestionIcon? icon)
+        : this(request, actionLabel, icon, preferNegative: false)
+    {
+    }
+
+    internal QuestionDialog(QuestionRequest request, string? actionLabel, QuestionIcon? icon, bool preferNegative)
     {
         ArgumentNullException.ThrowIfNull(request);
         InitializeComponent();
         Title = request.Title;
         QuestionText.Text = request.Question;
+        MessageIcon.Source = icon?.Load();
+        MessageIcon.IsVisible = MessageIcon.Source is not null;
         DetailsBorder.IsVisible = request.Details is { Count: > 0 };
         DetailsList.ItemsSource = request.Details;
 
@@ -49,7 +61,7 @@ public partial class QuestionDialog : Window
         var cancelResult = request.Buttons == QuestionButtons.YesNo ? QuestionResult.No : QuestionResult.Cancel;
         AddHandler(KeyDownEvent, (_, args) =>
         {
-            if (args.Key is Key.Enter or Key.Escape && args.KeyModifiers == KeyModifiers.None)
+            if (!preferNegative && args.Key is (Key.Enter or Key.Escape) && args.KeyModifiers == KeyModifiers.None)
             {
                 args.Handled = true;
                 Close(args.Key == Key.Enter ? defaultResult : cancelResult);
@@ -62,14 +74,22 @@ public partial class QuestionDialog : Window
                 Content = hasCustomAction && result == QuestionResult.Ok
                     ? actionLabel
                     : LocalizationService.Current.Get(label),
-                IsDefault = result == defaultResult,
+                IsDefault = !preferNegative && result == defaultResult,
                 IsCancel = result == cancelResult
             };
+            if (preferNegative && result == QuestionResult.No)
+            {
+                Opened += (_, _) => button.Focus();
+            }
+
             button.Click += (_, _) => Close(result);
             Actions.Children.Add(button);
         }
     }
 
     public static Task<QuestionResult> AskAsync(Window owner, QuestionRequest request) =>
-        new QuestionDialog(request).ShowDialog<QuestionResult>(owner);
+        AskAsync(owner, request, null);
+
+    public static Task<QuestionResult> AskAsync(Window owner, QuestionRequest request, QuestionIcon? icon) =>
+        new QuestionDialog(request, null, icon).ShowDialog<QuestionResult>(owner);
 }

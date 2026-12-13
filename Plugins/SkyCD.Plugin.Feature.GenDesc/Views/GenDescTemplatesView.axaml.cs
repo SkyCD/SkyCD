@@ -18,7 +18,8 @@ using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Rendering;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
-using SkyCD.UI.Controls.Dialogs;
+using SkyCD.UI.Dialogs;
+using QuestionDialog = SkyCD.UI.Controls.Dialogs.QuestionDialog;
 using SkyCD.UI.Localization;
 using TextMateSharp.Grammars;
 
@@ -306,7 +307,7 @@ public partial class GenDescTemplatesView : UserControl
             {
                 if (TopLevel.GetTopLevel(this) is Window owner &&
                     await QuestionDialog.ShowAsync(owner, GenDescKeys.Text.Get(GenDescKeys.Delete),
-                        GenDescKeys.Text.Format(GenDescKeys.ConfirmDelete, node.Title)))
+                        GenDescKeys.Text.Format(GenDescKeys.ConfirmDelete, node.Title), QuestionIcon.Warning))
                 {
                     viewModel.SelectedTreeNode = node;
                     viewModel.DeleteCommand.Execute(null);
@@ -322,7 +323,7 @@ public partial class GenDescTemplatesView : UserControl
     {
         if (observed is { } viewModel && TopLevel.GetTopLevel(this) is Window owner &&
             await QuestionDialog.ShowAsync(owner, GenDescKeys.Text.Get(GenDescKeys.Reload),
-                GenDescKeys.Text.Get(GenDescKeys.ConfirmDiscard)))
+                GenDescKeys.Text.Get(GenDescKeys.ConfirmDiscard), QuestionIcon.Warning))
         {
             viewModel.ReloadCommand.Execute(null);
         }

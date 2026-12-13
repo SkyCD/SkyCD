@@ -112,9 +112,9 @@ public partial class MainWindow
             }
         };
         e.Dialog.SetPluginDependencyPrompt(async (title, message) =>
-            await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message)) == QuestionResult.Yes);
+            await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message), QuestionIcon.Question) == QuestionResult.Yes);
         e.Dialog.SetDeleteConfirmation(async (title, message) =>
-            await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message, QuestionButtons.YesNo)) == QuestionResult.Yes);
+            await QuestionDialog.AskAsync(dialog, new QuestionRequest(title, message, QuestionButtons.YesNo), QuestionIcon.Warning) == QuestionResult.Yes);
 
         void OnResetStatusVariantsRequested(object? sender, EventArgs args) =>
             _ = RunUiActionAsync(() => ResetStatusVariantsRequestedAsync(sender, dialog));
@@ -717,7 +717,7 @@ public partial class MainWindow
     {
         var localization = LocalizationService.Current;
         return await QuestionDialog.AskAsync(owner,
-            new QuestionRequest(localization.Get(titleKey), localization.Get(questionKey))) == QuestionResult.Yes;
+            new QuestionRequest(localization.Get(titleKey), localization.Get(questionKey)), QuestionIcon.Warning) == QuestionResult.Yes;
     }
 
     private static int ToAiScanMaxFileSizeMegabytes(long maxFileSizeBytes)

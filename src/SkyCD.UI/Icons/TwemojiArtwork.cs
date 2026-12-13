@@ -5,7 +5,7 @@ using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Media;
 
-namespace SkyCD.Icons;
+namespace SkyCD.UI.Icons;
 
 /// <summary>
 /// Renders Twemoji artwork as flat solid-filled geometry (issue #1022). The palette is carried by the

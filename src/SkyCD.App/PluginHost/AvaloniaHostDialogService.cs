@@ -30,7 +30,8 @@ public sealed class AvaloniaHostDialogService(Func<Window?> ownerProvider) : IHo
         ArgumentNullException.ThrowIfNull(request);
         return await Dispatcher.UIThread.InvokeAsync(() =>
             ownerProvider() is { } owner
-                ? QuestionDialog.AskAsync(owner, request)
+                ? QuestionDialog.AskAsync(owner, request,
+                    request.Buttons == QuestionButtons.Ok ? QuestionIcon.Information : QuestionIcon.Question)
                 : Task.FromResult(QuestionResult.Cancel)).ConfigureAwait(false);
     }
 

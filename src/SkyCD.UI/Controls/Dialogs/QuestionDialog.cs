@@ -1,48 +1,21 @@
 using System.Threading.Tasks;
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
-using SkyCD.UI.Localization;
+using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.UI.Dialogs;
+using SharedQuestionDialog = SkyCD.UI.Dialogs.QuestionDialog;
 
 namespace SkyCD.UI.Controls.Dialogs;
 
 /// <summary>A shared Yes/No dialog. Escape and closing the window both decline.</summary>
 public static class QuestionDialog
 {
-    public static Task<bool> ShowAsync(Window owner, string title, string question)
-    {
-        var yes = new Button { Content = LocalizationService.Current.Get("core.common.yes") };
-        var no = new Button { Content = LocalizationService.Current.Get("core.common.no"), IsCancel = true };
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Children = { yes, no }
-        };
-        buttons.Bind(StackPanel.SpacingProperty, buttons.GetResourceObservable("SkySpaceSm"));
-        var content = new StackPanel
-        {
-            Children =
-            {
-                new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap, MaxWidth = 400 },
-                buttons
-            }
-        };
-        content.Bind(StackPanel.MarginProperty, content.GetResourceObservable("SkyInsetMd"));
-        content.Bind(StackPanel.SpacingProperty, content.GetResourceObservable("SkySpaceMd"));
+    public static Task<bool> ShowAsync(Window owner, string title, string question) =>
+        ShowAsync(owner, title, question, null);
 
-        var dialog = new Window
-        {
-            Title = title,
-            Content = content,
-            SizeToContent = SizeToContent.WidthAndHeight,
-            CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner
-        };
-        yes.Click += (_, _) => dialog.Close(true);
-        no.Click += (_, _) => dialog.Close(false);
-        dialog.Opened += (_, _) => no.Focus();
-        return dialog.ShowDialog<bool>(owner);
+    public static async Task<bool> ShowAsync(Window owner, string title, string question, QuestionIcon? icon)
+    {
+        var request = new QuestionRequest(title, question, QuestionButtons.YesNo);
+        var dialog = new SharedQuestionDialog(request, null, icon, preferNegative: true);
+        return await dialog.ShowDialog<QuestionResult>(owner) == QuestionResult.Yes;
     }
 }

@@ -25,6 +25,56 @@ namespace SkyCD.UI.Tests;
 public sealed class QuestionDialogTests
 {
     [AvaloniaTheory]
+    [InlineData(true, "en", "This catalog has unsaved changes. Save before closing?")]
+    [InlineData(false, "lt", "Šiame kataloge yra neįrašytų pakeitimų. Ar norite juos įrašyti prieš užverdami katalogą?")]
+    public async Task MessageIconUsesTwemojiAndLeavesRoomForWrappedText(bool showIcon, string language, string message)
+    {
+        var owner = new Window();
+        owner.Show();
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo(language));
+            var request = new QuestionRequest("Catalog", message, QuestionButtons.YesNo);
+            var dialog = new QuestionDialog(request, null, showIcon ? QuestionIcon.FromEmoji("↩️") : null);
+            var showing = dialog.ShowDialog<QuestionResult>(owner);
+            Dispatcher.UIThread.RunJobs();
+
+            var icon = dialog.FindControl<Image>("MessageIcon")!;
+            var text = dialog.FindControl<TextBlock>("QuestionText")!;
+            Assert.Equal(showIcon, icon.IsVisible);
+            if (showIcon)
+            {
+                Assert.NotNull(icon.Source);
+                Assert.Equal(32, icon.Bounds.Width);
+                Assert.True(text.Bounds.Left >= icon.Bounds.Right);
+            }
+
+            dialog.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.Equal(QuestionResult.No, await showing.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            owner.Close();
+            localization.SetCulture(previousCulture);
+        }
+    }
+
+    [AvaloniaFact]
+    public void PresetMessageIconsAllResolveToDistinctArtwork()
+    {
+        var request = new QuestionRequest("Title", "Message", QuestionButtons.Ok);
+        QuestionIcon[] presets = [QuestionIcon.Information, QuestionIcon.Question, QuestionIcon.Warning, QuestionIcon.Error];
+
+        var sources = presets.Select(preset =>
+            new QuestionDialog(request, null, preset).FindControl<Image>("MessageIcon")!.Source).ToArray();
+
+        Assert.All(sources, source => Assert.NotNull(source));
+        Assert.Equal(presets.Length, sources.Distinct().Count());
+    }
+
+    [AvaloniaTheory]
     [InlineData("en", "Could not open the selected catalog.", false, "Line 3: Invalid JSON record.")]
     [InlineData("lt", "Nepavyko atverti pasirinkto katalogo.", false, "Eilutė 3: Netinkamas JSON įrašas.")]
     [InlineData("en", "Could not open the selected catalog.", true, "The catalog contains more than one entry with ID ‘duplicate’.")]

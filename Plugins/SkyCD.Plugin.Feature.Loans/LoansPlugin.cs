@@ -25,8 +25,9 @@ using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Views;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Controls.Dialogs;
 using SkyCD.UI.Localization;
+using SkyCD.UI.Dialogs;
+using QuestionDialog = SkyCD.UI.Controls.Dialogs.QuestionDialog;
 using CatalogQuestionDialog = SkyCD.UI.Dialogs.QuestionDialog;
 
 namespace SkyCD.Plugin.Feature.Loans;
@@ -262,9 +263,9 @@ public sealed class LoansPlugin :
             return await ReturnSelectedAsync(
                 service,
                 entries,
-                () => QuestionDialog.ShowAsync(owner, title, localization.Get(LoansKeys.ConfirmReturn)),
+                () => QuestionDialog.ShowAsync(owner, title, localization.Get(LoansKeys.ConfirmReturn), QuestionIcon.FromEmoji("↩️")),
                 () => CatalogQuestionDialog.AskAsync(owner, new QuestionRequest(
-                    title, localization.Get(LoansKeys.NoActiveLoansToReturn), QuestionButtons.Ok)),
+                    title, localization.Get(LoansKeys.NoActiveLoansToReturn), QuestionButtons.Ok), QuestionIcon.Information),
                 cancellationToken);
         }
 

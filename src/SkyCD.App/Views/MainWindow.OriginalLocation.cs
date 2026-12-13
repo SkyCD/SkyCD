@@ -24,7 +24,7 @@ public partial class MainWindow
             .ToList();
 
         var answer = await QuestionDialog.AskAsync(this, new QuestionRequest(
-            localization.Get(UiKeys.OpenFromOriginalLocation), question, QuestionButtons.YesNo, details));
+            localization.Get(UiKeys.OpenFromOriginalLocation), question, QuestionButtons.YesNo, details), QuestionIcon.Warning);
         if (answer != QuestionResult.Yes)
         {
             e.Complete(false, []);
