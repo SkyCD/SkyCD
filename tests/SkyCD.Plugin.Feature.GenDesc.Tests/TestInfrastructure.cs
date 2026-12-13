@@ -7,7 +7,7 @@ using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Views;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Ui;
+using Avalonia.Controls;
 using SkyCD.SDK.Services;
 using SkyCD.UI.Localization;
 
@@ -25,7 +25,7 @@ internal static class GenDescTestLocalization
         {
             if (registered) return;
             TranslationCatalogRegistration.Register(LocalizationService.Current, GenDescKeys.Namespace,
-                TestTranslationRegistry.Collect(registry => new GenDescPlugin(TestHostDialogService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new GenDescPlugin(registry: registry)));
             registered = true;
         }
     }
@@ -100,15 +100,14 @@ internal sealed class RecordingFilePicker : IGenDescFilePicker
     }
 }
 
-internal sealed class RecordingDialogApi : IHostDialogService
+internal sealed class RecordingDialogApi
 {
-    public List<(string Title, int Width, int Height)> Requests { get; } = [];
+    public List<(string Title, double Width, double Height)> Requests { get; } = [];
 
-    public Task<QuestionResult> ShowAsync(string title, int width, int height,
-            Func<Action<QuestionResult>, object> createContent)
+    public Task ShowAsync(string title, double width, double height, Func<Action, Control> createContent)
     {
         Requests.Add((title, width, height));
-        return Task.FromResult(QuestionResult.Cancel);
+        return Task.CompletedTask;
     }
 }
 

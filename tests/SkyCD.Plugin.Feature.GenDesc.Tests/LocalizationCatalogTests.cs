@@ -134,7 +134,7 @@ public sealed class LocalizationCatalogTests
     private static EmbeddedTranslationCatalog RegisteredCatalog()
     {
         return Assert.Single(TestTranslationRegistry.Collect(registry =>
-            new GenDescPlugin(TestHostDialogService.Instance, registry: registry)));
+            new GenDescPlugin(registry: registry)));
     }
 
     private static Dictionary<string, string?> Parse(string yaml)

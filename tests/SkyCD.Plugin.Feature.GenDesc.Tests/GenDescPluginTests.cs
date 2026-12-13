@@ -9,7 +9,6 @@ using SkyCD.Plugin.Feature.GenDesc.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
@@ -34,16 +33,17 @@ public class GenDescPluginTests
         };
 
     private static GenDescPlugin Plugin(ICatalogService? catalog, string templateDirectory,
-        IHostDialogService? dialogs = null) =>
-        new(dialogs ?? TestHostDialogService.Instance, catalogService: catalog)
+        RecordingDialogApi? dialogs = null) =>
+        new(catalogService: catalog)
         {
-            TemplateDirectory = templateDirectory
+            TemplateDirectory = templateDirectory,
+            ShowContentAsync = (dialogs ?? new RecordingDialogApi()).ShowAsync
         };
 
     [Fact]
     public void ContributionsRegisterBothCommandsInTheFileMenu()
     {
-        var contributions = new GenDescPlugin(TestHostDialogService.Instance).GetMenuContributions();
+        var contributions = new GenDescPlugin().GetMenuContributions();
 
         Assert.Equal(2, contributions.Count);
         var nfo = contributions.Single(contribution => contribution.CommandId == NfoCommand);
@@ -152,7 +152,7 @@ public class GenDescPluginTests
     public async Task MissingCatalogServiceIsReported()
     {
         using var workspace = new TestWorkspace();
-        var plugin = new GenDescPlugin(TestHostDialogService.Instance) { TemplateDirectory = workspace.Root };
+        var plugin = new GenDescPlugin() { TemplateDirectory = workspace.Root };
         var host = new RecordingHostCommandApi();
 
         await plugin.ExecuteMenuCommandAsync(DescriptionCommand, Context(host));

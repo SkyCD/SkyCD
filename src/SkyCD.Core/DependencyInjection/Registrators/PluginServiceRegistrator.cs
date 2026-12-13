@@ -67,8 +67,6 @@ public sealed class PluginServiceRegistrator
             new DiscoveredPluginFactory(
                 () => resolver.Resolve<IPluginIconResolver>(IfUnresolved.ReturnDefault)
                     ?? DiscoveredPluginFactory.HeadlessIconResolver,
-                () => resolver.Resolve<IHostDialogService>(IfUnresolved.ReturnDefault)
-                    ?? DiscoveredPluginFactory.HeadlessDialogService,
                 resolver.Resolve<HostVersionProvider>().Current,
                 resolver.Resolve<INetworkAvailability>(IfUnresolved.ReturnDefault),
                 pluginId => resolver.Resolve<OAuthService>().ForPlugin(pluginId),

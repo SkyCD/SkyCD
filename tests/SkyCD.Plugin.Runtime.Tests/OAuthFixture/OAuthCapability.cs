@@ -1,5 +1,4 @@
 using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Lifecycle;
 using SkyCD.SDK.OAuth;
 
@@ -8,8 +7,7 @@ using SkyCD.SDK.OAuth;
 
 namespace Tests.PluginOAuth;
 
-public sealed class OAuthCapability(IOAuthService oauth, IHostDialogService dialogs) : IPluginCapability
+public sealed class OAuthCapability(IOAuthService oauth) : IPluginCapability
 {
     public IOAuthService OAuth { get; } = oauth;
-    public IHostDialogService Dialogs { get; } = dialogs;
 }

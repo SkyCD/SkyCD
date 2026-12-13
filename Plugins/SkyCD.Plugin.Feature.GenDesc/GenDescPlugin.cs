@@ -14,7 +14,8 @@ using SkyCD.Plugin.Feature.GenDesc.Views;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Ui;
+using Avalonia.Controls;
+using SkyCD.UI.Dialogs;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Services;
 using SkyCD.UI.Localization;
@@ -32,13 +33,12 @@ public sealed class GenDescPlugin :
     IRequiredPluginConsumer
 {
     private readonly ITranslationProvider text;
-    private readonly IHostDialogService dialogs;
+    internal Func<string, double, double, Func<Action, Control>, Task> ShowContentAsync { get; init; } = ContentDialog.ShowAsync;
     private readonly ICatalogService? catalogService;
 
-    public GenDescPlugin(IHostDialogService dialogService, ITranslationRegistry? registry = null,
+    public GenDescPlugin(ITranslationRegistry? registry = null,
         ICatalogService? catalogService = null)
     {
-        dialogs = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         text = registry is null ? new ScopedTranslationProvider(GenDescKeys.Text) : registry;
         registry?.RegisterCatalog(Catalogs);
         this.catalogService = catalogService;
@@ -171,15 +171,15 @@ public sealed class GenDescPlugin :
         var viewModel = new NfoSaveDialogViewModel(title, suggestedName, result.Text,
             path => NotifyAsync(context, text.Format(GenDescKeys.NfoSaved, path),
                 cancellationToken));
-        await dialogs.ShowAsync(title, 520, 240,
-            close => new NfoSaveDialogView(viewModel, () => close(QuestionResult.Cancel)));
+        await ShowContentAsync(title, 520, 240,
+            close => new NfoSaveDialogView(viewModel, close));
     }
 
     private async Task ShowDescriptionAsync(GenDescEntryContext entry, GenDescResult result)
     {
         var title = text.Get(GenDescKeys.DescriptionTitle) + " - " + entry.FileName;
-        await dialogs.ShowAsync(title, 640, 520,
-            close => new DescriptionDialogView(title, result.Text, () => close(QuestionResult.Cancel)));
+        await ShowContentAsync(title, 640, 520,
+            close => new DescriptionDialogView(title, result.Text, close));
     }
 
     private static Task NotifyAsync(MenuCommandContext context, string message, CancellationToken cancellationToken) =>

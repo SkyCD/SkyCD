@@ -33,18 +33,18 @@
       },
       "SkyCD.UI.Components": {
         "type": "Direct",
-        "requested": "[0.1.0-alpha.8, 0.1.0-alpha.8]",
-        "resolved": "0.1.0-alpha.8",
-        "contentHash": "kptTeBtG0Rp0AWoyNGqHsFUDjMrg3zbyCSJbScndu4sRUrpazjXByoaqK+fLlBBPs8Wv83frU6SCdTUX0SE14w==",
+        "requested": "[0.1.0-alpha.9, 0.1.0-alpha.9]",
+        "resolved": "0.1.0-alpha.9",
+        "contentHash": "iv5Wva+r0bd2PnKkyKuFxQzjLGH2W6ZMm0NV6d5GPUsMXj3bfNCtiuQQ9VkvW7jPsZODZNaj+LkXKpSZ6idfPg==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
           "IconPacks.Avalonia": "2.0.0",
           "IconPacks.Avalonia.Lucide": "2.0.0",
           "SkyCD.Lookup.Twemoji": "0.1.0",
-          "SkyCD.SDK": "[3.0.0-alpha.69]",
+          "SkyCD.SDK": "[3.0.0-alpha.70]",
           "SkyCD.UI.Imaging": "0.1.2",
-          "SkyCD.UI.Localization": "[0.1.0-alpha.3]"
+          "SkyCD.UI.Localization": "[0.1.0-alpha.4]"
         }
       },
       "xunit.runner.visualstudio": {
@@ -743,8 +743,8 @@
       },
       "SkyCD.SDK": {
         "type": "Transitive",
-        "resolved": "3.0.0-alpha.69",
-        "contentHash": "f66Qspm2xgDoM9WgdtcIHzlGk5rnu6z3zJ4FrkgwGVMHkX+mTOZIxmVjxKfeIQR8wLeL2rWCpLIGz06uaIbNXw=="
+        "resolved": "3.0.0-alpha.70",
+        "contentHash": "C2upfkhEQ4MkfE8ZPlEuHBukxPLNc3bg8IBvjA+1ulGMW7C8msRJUNZPKgv8lKGeDQyJXP54uqBKDS04LtUd6w=="
       },
       "SkyCD.UI.Imaging": {
         "type": "Transitive",
@@ -758,13 +758,13 @@
       },
       "SkyCD.UI.Localization": {
         "type": "Transitive",
-        "resolved": "0.1.0-alpha.3",
-        "contentHash": "sDG4sQ3aCNKCtRkax7BgO8lyyWlWZzJvcHfzMR0kPTzGjVNx8iUQ3O0KHENM9zXU+X4FAU4yfMRCrSAyLP+W1Q==",
+        "resolved": "0.1.0-alpha.4",
+        "contentHash": "s+Gc+wVguKOdi5yYsUe0qeLD2D7LNIBjjlk0DahguMVrHXe2RzaC+LnZ+mqO+Gn7ta0cwDLK8TznM17iQCogFw==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "I18Next.Net": "2.0.0",
           "I18Next.Net.Yaml": "2.0.0",
-          "SkyCD.SDK": "[3.0.0-alpha.69]",
+          "SkyCD.SDK": "[3.0.0-alpha.70]",
           "SmartFormat": "3.6.2",
           "YamlDotNet": "18.1.0"
         }

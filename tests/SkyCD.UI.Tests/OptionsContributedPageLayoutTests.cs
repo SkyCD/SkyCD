@@ -57,7 +57,7 @@ public sealed class OptionsContributedPageLayoutTests
         var model = new LoanDialogViewModel(service, entry.Id, () => { });
         var localization = LocalizationService.Current;
         TranslationCatalogRegistration.Register(localization, localizationNamespace,
-                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
         var view = new LoanEditor { DataContext = model };
         var window = new Window
         {
@@ -129,7 +129,7 @@ public sealed class OptionsContributedPageLayoutTests
         catalog.Attach(repository);
 
         var registry = new TestTranslationRegistry(new ScopedTranslationProvider(LoansKeys.Text));
-        var plugin = new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance, registry: registry);
+        var plugin = new LoansPlugin(TestUserConfigurationService.Instance, registry: registry);
         plugin.InitializeCatalogRepository(catalog);
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);
         var configuration = Assert.Single(capability.Configurations);
@@ -255,7 +255,7 @@ public sealed class OptionsContributedPageLayoutTests
     [AvaloniaFact]
     public async Task UnsupportedConfigurationId_ReportsAnInlineError()
     {
-        var plugin = new LoansPlugin(TestHostDialogService.Instance, TestUserConfigurationService.Instance);
+        var plugin = new LoansPlugin(TestUserConfigurationService.Instance);
 
         using var page = await plugin.CreatePageAsync(new PluginConfigurationRequest
         {

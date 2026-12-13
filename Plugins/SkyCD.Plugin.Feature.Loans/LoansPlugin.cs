@@ -42,14 +42,12 @@ public sealed class LoansPlugin :
     IMenuPluginCapability, IPluginConfigurationCapability
 {
     private readonly ITranslationProvider text;
-    private readonly IHostDialogService dialogs;
 
     private readonly IUserConfigurationService configuration;
 
-    public LoansPlugin(IHostDialogService dialogService, IUserConfigurationService configuration,
+    public LoansPlugin(IUserConfigurationService configuration,
         ITranslationRegistry? registry = null)
     {
-        dialogs = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         this.configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         text = registry is null ? new ScopedTranslationProvider(LoansKeys.Text) : registry;
         registry?.RegisterCatalog(Catalogs);
