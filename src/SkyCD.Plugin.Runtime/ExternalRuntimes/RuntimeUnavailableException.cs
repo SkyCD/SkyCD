@@ -1,0 +1,7 @@
+using System;
+using SkyCD.SDK.Services;
+
+namespace SkyCD.Plugin.Runtime.ExternalRuntimes;
+
+public sealed class RuntimeUnavailableException(RuntimeKind kind)
+    : InvalidOperationException($"A compatible {kind} installation could not be provisioned.");

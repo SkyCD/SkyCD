@@ -222,6 +222,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             }
 
             categories.Add(new(RequiredFieldsCategoryId, LocalizationService.Current.Get(AppUiKeys.FieldsByFileType)));
+            categories.Add(new(RuntimesCategoryId, LocalizationService.Current.Get(AppUiKeys.Runtimes)));
 
             var scanGroup = LocalizationService.Current.Get(AppUiKeys.ScanExclusions);
             categories.AddRange(
@@ -347,7 +348,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ShowStatusesSection || ShowCustomPropertiesSection || ShowRequiredFieldsSection || ShowMimeTypesSection || ShowScanSection ||
         ShowScanExclusionsSection || ShowScanRulesSection || ShowScanCompletionSection || ShowScanNewItemSection || ShowScanPerformanceSection ||
         ShowDetailsColumnsSection || ShowToolbarSection ||
-        ShowAiDescriptionSection || ShowMcpToolsSection ||
+        ShowAiDescriptionSection || ShowMcpToolsSection || ShowRuntimesSection ||
         ShowPluginSettingsSection || ShowPluginsSettingsSection ||
         ShowCollectionsSection;
 
@@ -913,6 +914,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         if (index >= 0) SelectedTabIndex = index;
         SynchronizeSidebarSelection(newValue);
         NotifySettingsVisibilityChanged();
+        if (newValue.Id == RuntimesCategoryId) _ = RefreshRuntimesAsync();
         EnsureMarketplaceSnapshot();
     }
 
@@ -1103,6 +1105,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowScanPerformanceSection));
         OnPropertyChanged(nameof(IsAiDescriptionCategorySelected));
         OnPropertyChanged(nameof(ShowAiDescriptionSection));
+        OnPropertyChanged(nameof(ShowRuntimesSection));
         OnPropertyChanged(nameof(IsMcpToolsCategorySelected));
         OnPropertyChanged(nameof(ShowMcpToolsSection));
         OnPropertyChanged(nameof(IsPluginsSettingsCategorySelected));

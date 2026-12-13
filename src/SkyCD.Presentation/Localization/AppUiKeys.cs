@@ -225,6 +225,15 @@ public static class AppUiKeys
     public const string PluginFilterAll = "core.window.plugins.filter_all";
     public const string PluginFilterInstalled = "core.window.plugins.filter_installed";
     public const string PluginFilterMarketplace = "core.window.plugins.filter_marketplace";
+    public const string Runtimes = "core.window.options.runtimes.title";
+    public const string RuntimeManaged = "core.window.options.runtimes.managed";
+    public const string RuntimeSystem = "core.window.options.runtimes.system";
+    public const string RuntimeMissing = "core.window.options.runtimes.missing";
+    public const string RuntimeInstall = "core.window.options.runtimes.install";
+    public const string RuntimeUpdate = "core.window.options.runtimes.update";
+    public const string RuntimeRemove = "core.window.options.runtimes.remove";
+    public const string RuntimeBusy = "core.window.options.runtimes.busy";
+    public const string RuntimeRemovePrompt = "core.message.options.runtimes.remove_prompt";
     public const string PluginUpdateAll = "core.window.plugins.update_all";
     public const string PluginSettings = "core.window.plugins.settings";
     public const string PluginInstallRetryCount = "core.window.plugins.install_retry_count";

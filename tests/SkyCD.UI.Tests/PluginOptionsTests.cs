@@ -287,23 +287,23 @@ public sealed class PluginOptionsTests : IDisposable
     {
         using var vm = CreateViewModel();
         var withoutAi = vm.SettingCategories.ToList();
-        Assert.Equal([0, 1, 3, 4, -1, 6, 17, 14, 16, 15, 18, 7, 9, 2],
-            withoutAi.Take(14).Select(category => category.BuiltInIndex));
-        Assert.Equal(["plugins", "language", "statuses", "custom-properties", "required-fields", "scan",
+        Assert.Equal([0, 1, 3, 4, -1, -1, 6, 17, 14, 16, 15, 18, 7, 9, 2],
+            withoutAi.Take(15).Select(category => category.BuiltInIndex));
+        Assert.Equal(["plugins", "language", "statuses", "custom-properties", "required-fields", "runtimes", "scan",
             "scan-exclusions", "scan-rules", "scan-performance", "scan-completion", "scan-new-item", "details-columns", "toolbar", "mcp"],
-            withoutAi.Take(14).Select(category => category.Id));
-        Assert.All(withoutAi.Skip(15), category => Assert.Equal(-1, category.BuiltInIndex));
+            withoutAi.Take(15).Select(category => category.Id));
+        Assert.All(withoutAi.Skip(16), category => Assert.Equal(-1, category.BuiltInIndex));
 
         vm.SetAiDescriptionAvailable(true);
         var categories = vm.SettingCategories.ToList();
-        Assert.Equal([0, 1, 3, 4, -1, 6, 17, 14, 16, 15, 18, 7, 9, 10, 2],
-            categories.Take(15).Select(category => category.BuiltInIndex));
-        Assert.Equal("details-columns", categories[11].Id);
-        Assert.Equal("toolbar", categories[12].Id);
-        Assert.Equal("ai-description", categories[13].Id);
-        Assert.Equal((2, "mcp"), (categories[14].BuiltInIndex, categories[14].Id));
-        Assert.Equal((12, "mcp-tools"), (categories[15].BuiltInIndex, categories[15].Id));
-        Assert.All(categories.Skip(16).Where(category => category.Id != "plugins-settings"), category =>
+        Assert.Equal([0, 1, 3, 4, -1, -1, 6, 17, 14, 16, 15, 18, 7, 9, 10, 2],
+            categories.Take(16).Select(category => category.BuiltInIndex));
+        Assert.Equal("details-columns", categories[12].Id);
+        Assert.Equal("toolbar", categories[13].Id);
+        Assert.Equal("ai-description", categories[14].Id);
+        Assert.Equal((2, "mcp"), (categories[15].BuiltInIndex, categories[15].Id));
+        Assert.Equal((12, "mcp-tools"), (categories[16].BuiltInIndex, categories[16].Id));
+        Assert.All(categories.Skip(17).Where(category => category.Id != "plugins-settings"), category =>
         {
             Assert.Equal(-1, category.BuiltInIndex);
             Assert.NotNull(category.PluginPage);

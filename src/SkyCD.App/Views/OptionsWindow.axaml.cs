@@ -144,6 +144,8 @@ public partial class OptionsWindow : Window
             vm.MarketplaceInstallFailed += OnMarketplaceInstallFailed;
             vm.ConfirmMarketplaceInstallAsync = ConfirmMarketplaceInstallAsync;
             vm.ConfirmPluginUninstallAsync = ConfirmPluginUninstallAsync;
+            foreach (var runtime in vm.RuntimeRows)
+                runtime.ConfirmRemoveAsync = () => ConfirmRuntimeRemoveAsync(runtime.Name);
             vm.ShowPluginUninstallUnavailableAsync = ShowPluginUninstallUnavailableAsync;
             vm.CollectionsPage?.WatchCatalogChanges(action => Dispatcher.UIThread.Post(action));
             vm.SetSettingLabelSearch(MatchesSettingLabel);
@@ -158,6 +160,7 @@ public partial class OptionsWindow : Window
             vm.PluginEnableRejected -= OnPluginEnableRejected;
             vm.MarketplaceInstallFailed -= OnMarketplaceInstallFailed;
             vm.ConfirmPluginUninstallAsync = null;
+            foreach (var runtime in vm.RuntimeRows) runtime.ConfirmRemoveAsync = null;
             vm.ShowPluginUninstallUnavailableAsync = null;
             observedViewModel = null;
         }
@@ -266,6 +269,14 @@ public partial class OptionsWindow : Window
     private Task ShowPluginUninstallUnavailableAsync(string message) =>
         QuestionDialog.AskAsync(LocalizationService.Current.Get(AppUiKeys.Plugins), message,
             QuestionButtons.Ok, icon: QuestionIcon.Warning);
+
+    private static async Task<bool> ConfirmRuntimeRemoveAsync(string name)
+    {
+        var localization = LocalizationService.Current;
+        return await QuestionDialog.AskAsync(localization.Get(AppUiKeys.Runtimes),
+            localization.Format(AppUiKeys.RuntimeRemovePrompt, name), QuestionButtons.OkCancel,
+            icon: QuestionIcon.Warning, actionLabel: localization.Get(AppUiKeys.RuntimeRemove)) == QuestionResult.Ok;
+    }
 
     private async Task<bool> ConfirmPluginUninstallAsync(string prompt)
     {
