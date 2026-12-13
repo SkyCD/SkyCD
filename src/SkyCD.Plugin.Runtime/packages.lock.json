@@ -96,6 +96,19 @@
         "resolved": "8.0.0",
         "contentHash": "BvQniE/cRs8wpEhR3iVWMab3LUgz7QStiVVzlOairH1a7VtqA8Wwsbf4HarVYq6gjoZ2max1U4XeaG/IAdAWIw=="
       },
+      "SkyCD.Logging": {
+        "type": "Direct",
+        "requested": "[0.1.0-alpha.1, )",
+        "resolved": "0.1.0-alpha.1",
+        "contentHash": "E9QbRsYkAFwhLiHFdhrjsT/N2C7ItkEL26KJ36JTpHZrQ79q5/79780bHbdSJk7j7Doya5Ut7kbZBSDVCNT7GA==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging": "11.0.0",
+          "Microsoft.Extensions.Logging.Console": "11.0.0",
+          "Microsoft.Extensions.Logging.Debug": "11.0.0",
+          "Microsoft.Extensions.Logging.EventLog": "11.0.0",
+          "System.Text.Json": "11.0.1"
+        }
+      },
       "SkyCD.Plugin.Feature.Translation.Contracts": {
         "type": "Direct",
         "requested": "[0.2.0, 0.2.0]",
@@ -964,16 +977,6 @@
         "type": "Project",
         "dependencies": {
           "Humanizer.Core": "[3.0.10, )"
-        }
-      },
-      "skycd.logging": {
-        "type": "Project",
-        "dependencies": {
-          "Microsoft.Extensions.Logging": "[11.0.0, )",
-          "Microsoft.Extensions.Logging.Console": "[11.0.0, )",
-          "Microsoft.Extensions.Logging.Debug": "[11.0.0, )",
-          "Microsoft.Extensions.Logging.EventLog": "[11.0.0, )",
-          "System.Text.Json": "[11.0.1, )"
         }
       },
       "skycd.plugin.host": {
