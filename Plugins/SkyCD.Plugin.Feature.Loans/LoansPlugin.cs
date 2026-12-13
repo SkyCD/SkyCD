@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Media;
 using Couchbase.Lite;
 using SkyCD.Couchbase.Attributes;
 using SkyCD.Documents;
@@ -107,11 +106,7 @@ public sealed class LoansPlugin :
         if (!request.ConfigurationId.Equals(ContactsPageId, StringComparison.OrdinalIgnoreCase))
         {
             return Task.FromResult(new PluginConfigurationPage(
-                () => new TextBlock
-                {
-                    Text = $"Unsupported configuration '{request.ConfigurationId}'.",
-                    TextWrapping = TextWrapping.Wrap
-                },
+                () => new ConfigurationMessageView { Text = $"Unsupported configuration '{request.ConfigurationId}'." },
                 _ => Task.FromResult(new PluginConfigurationResult
                 {
                     Success = false,
@@ -122,11 +117,7 @@ public sealed class LoansPlugin :
         return Task.FromResult(new PluginConfigurationPage(
             () => Service() is { } service
                 ? new ContactsView { DataContext = new ContactsDialogViewModel(service, Invalidate, dialogs) }
-                : new TextBlock
-                {
-                    Text = text.Get(LoansKeys.ContactsRequireCatalog),
-                    TextWrapping = TextWrapping.Wrap
-                },
+                : new ConfigurationMessageView { Text = text.Get(LoansKeys.ContactsRequireCatalog) },
             token =>
             {
                 token.ThrowIfCancellationRequested();

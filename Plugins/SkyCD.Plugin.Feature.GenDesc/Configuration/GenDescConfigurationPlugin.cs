@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia.Controls;
-using Avalonia.Media;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
@@ -53,11 +51,7 @@ public sealed class GenDescConfigurationPlugin(ITranslationProvider? translation
         cancellationToken.ThrowIfCancellationRequested();
         return new PluginConfigurationPage(
             () => viewModel is null
-                ? new TextBlock
-                {
-                    Text = $"Unsupported configuration '{request.ConfigurationId}'.",
-                    TextWrapping = TextWrapping.Wrap
-                }
+                ? new ConfigurationMessageView { Text = $"Unsupported configuration '{request.ConfigurationId}'." }
                 : new GenDescTemplatesView { DataContext = viewModel },
             token =>
             {
