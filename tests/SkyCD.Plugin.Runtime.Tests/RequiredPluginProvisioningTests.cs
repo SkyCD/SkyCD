@@ -40,8 +40,8 @@ public sealed class RequiredPluginProvisioningTests
         {
             Assert.Same(provider.Capabilities.Single(), consumerCapability.Received);
             Assert.Null(consumerCapability.OtherReceived);
-            Assert.Equal("provider", consumerCapability.ReadNamedMarker?.Invoke());
-            Assert.Null(consumerCapability.WrongType);
+            Assert.Same(provider.Capabilities.Single(), consumerCapability.NamedInstance);
+            Assert.Null(consumerCapability.MissingNamedInstance);
             Assert.Equal(1, consumerCapability.Initializations);
         }
         finally
@@ -63,7 +63,7 @@ public sealed class RequiredPluginProvisioningTests
         try
         {
             Assert.Null(consumerCapability.Received);
-            Assert.Null(consumerCapability.ReadNamedMarker);
+            Assert.Null(consumerCapability.NamedInstance);
         }
         finally
         {
@@ -175,6 +175,7 @@ public sealed class RequiredPluginProvisioningTests
             MinHostVersion = new Version(3, 0),
             FileName = id + ".dll",
             Capabilities = [capability],
+            NamedServices = new Dictionary<string, object> { ["marker"] = capability },
             RequiredPluginIds = requiredPlugins ?? []
         };
     }
@@ -189,24 +190,18 @@ public sealed class RequiredPluginProvisioningTests
 
     // Non-public constructors keep the factory's parameterless-constructor filter from treating these
     // test doubles as capabilities of the runtime test assembly itself.
-    [NamedService("marker", nameof(ReadMarker), typeof(Func<string>))]
     private sealed class ProviderCapability : IProviderCapability
     {
         internal ProviderCapability(string marker) => Marker = marker;
 
         public string Marker { get; }
-
-        public string ReadMarker() => Marker;
     }
 
-    [NamedService("marker", nameof(ReadMarker), typeof(Func<string>))]
     private sealed class OtherProviderCapability : IOtherCapability
     {
         internal OtherProviderCapability()
         {
         }
-
-        public string ReadMarker() => "other";
     }
 
     private sealed class ConsumerCapability : IPluginCapability, IRequiredPluginConsumer
@@ -219,9 +214,9 @@ public sealed class RequiredPluginProvisioningTests
 
         public IOtherCapability? OtherReceived { get; private set; }
 
-        public Func<string>? ReadNamedMarker { get; private set; }
+        public object? NamedInstance { get; private set; }
 
-        public Action? WrongType { get; private set; }
+        public object? MissingNamedInstance { get; private set; }
 
         public int Initializations { get; private set; }
 
@@ -229,8 +224,8 @@ public sealed class RequiredPluginProvisioningTests
         {
             Received = provider?.GetService<IProviderCapability>();
             OtherReceived = provider?.GetService<IOtherCapability>();
-            ReadNamedMarker = provider?.GetService<Func<string>>("marker");
-            WrongType = provider?.GetService<Action>("marker");
+            NamedInstance = provider?.GetService("marker");
+            MissingNamedInstance = provider?.GetService("missing");
             Initializations++;
         }
     }

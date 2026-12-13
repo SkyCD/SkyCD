@@ -15,6 +15,7 @@ using SkyCD.SDK.Capabilities.Ui;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Attributes;
 using SkyCD.Plugin.Runtime.Logging;
 using PluginLogger = SkyCD.SDK.Capabilities.Logging.ILogger;
 using SkyCD.SDK.OAuth;
@@ -174,8 +175,9 @@ public sealed class DiscoveredPluginFactory
                                                                     assembly.GetName().Name ?? "unknown");
 
         var translationCatalogs = new List<EmbeddedTranslationCatalog>();
-        var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id, translationCatalogs);
-        if (capabilities.Count == 0)
+        var namedServices = new Dictionary<string, object>(StringComparer.Ordinal);
+        var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id, translationCatalogs, namedServices);
+        if (capabilities.Count == 0 && namedServices.Count == 0)
         {
             throw new PluginAssemblyCapabilitiesMissingException(assembly.FullName ??
                                                                  assembly.GetName().Name ?? "unknown");
@@ -204,6 +206,7 @@ public sealed class DiscoveredPluginFactory
                 .ToArray(),
             ReplacedPluginIds = ReadReplacedPluginIds(assembly),
             Capabilities = capabilities,
+            NamedServices = namedServices,
             TranslationCatalogs = translationCatalogs.ToArray()
         };
     }
@@ -274,7 +277,7 @@ public sealed class DiscoveredPluginFactory
     }
 
     private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly, string pluginId,
-        List<EmbeddedTranslationCatalog> translationCatalogs)
+        List<EmbeddedTranslationCatalog> translationCatalogs, Dictionary<string, object> namedServices)
     {
         Type[] types;
         try
@@ -298,7 +301,9 @@ public sealed class DiscoveredPluginFactory
         }
         var translationProvider = services[typeof(ITranslationProvider)];
         return types
-            .Where(type => !type.IsAbstract && typeof(IPluginCapability).IsAssignableFrom(type))
+            .Where(type => !type.IsAbstract && !type.ContainsGenericParameters &&
+                           (typeof(IPluginCapability).IsAssignableFrom(type) ||
+                            (type.IsClass && type.IsDefined(typeof(NamedServiceAttribute), inherit: false))))
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .Select(type =>
             {
@@ -315,18 +320,32 @@ public sealed class DiscoveredPluginFactory
 
                     var registry = new ConstructorTranslationRegistry(
                         () => (ITranslationProvider)translationProvider());
-                    var capability = constructor.Invoke(constructor.GetParameters().Select(parameter =>
+                    var instance = constructor.Invoke(constructor.GetParameters().Select(parameter =>
                         parameter.ParameterType == typeof(ITranslationRegistry)
                             ? registry
                             : services.TryGetValue(parameter.ParameterType, out var resolve)
                                 ? resolve()
-                                : parameter.DefaultValue).ToArray()) as IPluginCapability;
-                    if (capability is null || !IsInspectable(capability))
+                                : parameter.DefaultValue).ToArray());
+                    var capability = instance as IPluginCapability;
+                    if (capability is not null && !IsInspectable(capability))
                     {
-                        return null;
+                        capability = null;
                     }
 
-                    translationCatalogs.AddRange(registry.Catalogs);
+                    var hasNamedService = false;
+                    foreach (var attribute in type.GetCustomAttributes<NamedServiceAttribute>())
+                    {
+                        if (!string.IsNullOrWhiteSpace(attribute.Key))
+                        {
+                            hasNamedService |= namedServices.TryAdd(attribute.Key, instance);
+                        }
+                    }
+
+                    if (capability is not null || hasNamedService)
+                    {
+                        translationCatalogs.AddRange(registry.Catalogs);
+                    }
+
                     return capability;
                 }
                 catch

@@ -8,6 +8,8 @@ public sealed class ProvisioningConsumerCapability : IPluginCapability, IRequire
 {
     public IOwnershipProvider? Injected { get; private set; }
 
+    public object? NamedInstance { get; private set; }
+
     public int Initializations { get; private set; }
 
     public string ProviderId => "tests.runtime.provisioning-provider";
@@ -15,6 +17,7 @@ public sealed class ProvisioningConsumerCapability : IPluginCapability, IRequire
     public void InitializeRequiredPlugin(IPluginServiceContainer? provider)
     {
         Injected = provider?.GetService<IOwnershipProvider>();
+        NamedInstance = provider?.GetService("test-service");
         Initializations++;
     }
 }
