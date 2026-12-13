@@ -24,6 +24,7 @@ using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.ExternalRuntimes;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.Scanning;
@@ -88,6 +89,7 @@ public partial class MainWindow
         e.Dialog.IsMarketplaceSectionExpanded = options.IsMarketplaceSectionExpanded;
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
+        e.Dialog.SetRuntimeService(ServiceProvider.Resolve<ExternalRuntimeService>());
         e.Dialog.SetExternalPluginRemoval(externalPluginRemoval);
         e.Dialog.RefreshAfterMarketplaceInstallAsync = cancellationToken => e.Dialog.ReloadPluginsAsync(
             appOptionsRepository.GetOrCreateAppOptions().PluginPath,

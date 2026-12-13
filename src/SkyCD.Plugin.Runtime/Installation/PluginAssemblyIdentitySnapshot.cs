@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using SkyCD.Plugin.Runtime.ExternalRuntimes;
 using System.Text.Json.Serialization;
 
 namespace SkyCD.Plugin.Runtime.Installation;
@@ -24,6 +26,8 @@ public sealed record PluginAssemblyIdentitySnapshot
 
     /// <summary>Package-relative path of the entry assembly (forward slashes).</summary>
     public required string EntryAssemblyPath { get; init; }
+
+    public IReadOnlyList<RuntimeRequirement> RuntimeRequirements { get; init; } = [];
 
     public bool IsCompatibleWith(Version hostVersion) =>
         Discovery.PluginCompatibilityEvaluator.IsCompatibleWithBounds(hostVersion, MinHostVersion, MaxHostVersion);

@@ -10,6 +10,7 @@ using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Core.Storage;
 using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.ExternalRuntimes;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Plugin.Runtime.Marketplace.Services;
 using SkyCD.Couchbase;
@@ -63,6 +64,9 @@ public sealed class PluginServiceRegistrator
     {
         registrator.Register<AssembliesListFactory>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.Register<AppPluginStorageApiFactory>(Reuse.Singleton);
+        registrator.RegisterDelegate<ExternalRuntimeService>(static resolver => new ExternalRuntimeService(
+            (IRepository<RuntimeUsageDocument>)resolver.Resolve<RepositoryManager>().For<RuntimeUsageDocument>()),
+            Reuse.Singleton);
         registrator.RegisterDelegate<DiscoveredPluginFactory>(static resolver =>
             new DiscoveredPluginFactory(
                 () => resolver.Resolve<IPluginIconResolver>(IfUnresolved.ReturnDefault)
@@ -76,7 +80,8 @@ public sealed class PluginServiceRegistrator
                 loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
                 resolveUserConfigurationService: resolver.Resolve<UserConfigurationServiceResolver>(IfUnresolved.ReturnDefault),
                 resolveCatalogServiceProvider: () => resolver.Resolve<PluginCatalogServiceResolver>(IfUnresolved.ReturnDefault),
-                resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault)),
+                resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault),
+                resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {
@@ -97,7 +102,7 @@ public sealed class PluginServiceRegistrator
             new PluginInstallService(
                 CreatePluginInstallLayout(resolver.Resolve<HostVersionProvider>()),
                 resolver.Resolve<HostVersionProvider>().Current,
-                resolver.Resolve<ILogger<PluginInstallService>>()),
+                resolver.Resolve<ILogger<PluginInstallService>>(), runtimes: resolver.Resolve<ExternalRuntimeService>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IPluginInstallStateSource>(
             resolver => (IPluginInstallStateSource)resolver.Resolve<IPluginPackageInstaller>(),

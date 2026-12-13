@@ -581,11 +581,15 @@ window:
   options:
     runtimes:
       title: "Runtimes"
-      managed: "Managed by SkyCD"
-      system: "System installation"
+      intro: "Runtimes give plugins the tools they need to run JavaScript or Python. SkyCD uses a compatible system installation when available and downloads a local copy when a plugin needs one."
+      cleanup: "SkyCD tracks which plugins require each runtime. When you uninstall the last plugin that uses an automatically installed copy, SkyCD removes that copy. Copies you install here are kept until you remove them."
+      choice: "You can install a local copy even if you have a system installation. When both are available, choose which copy plugins should use. Existing plugin environments may need to be set up again."
+      local: "Local · {0}"
+      system: "System · {0}"
+      used_by: "Required by {0}"
       missing: "Not installed"
-      install: "Install"
-      update: "Update"
+      install: "Install local copy"
+      update: "Update local copy"
       remove: "Remove"
       busy: "Working…"
     catalog_password:

@@ -589,11 +589,15 @@ window:
   options:
     runtimes:
       title: "Vykdymo aplinkos"
-      managed: "Tvarko „SkyCD“"
-      system: "Sistemos diegimas"
+      intro: "Vykdymo aplinkos suteikia papildiniams „JavaScript“ ir „Python“ įrankius. „SkyCD“ naudoja suderinamą sistemos diegimą, o kai jo nėra, atsisiunčia vietinę kopiją."
+      cleanup: "„SkyCD“ seka, kuriems papildiniams reikia kiekvienos aplinkos. Pašalinus paskutinį papildinį, pašalinama ir automatiškai įdiegta kopija. Čia rankiniu būdu įdiegtos kopijos laikomos, kol jas pašalinsite."
+      choice: "Vietinę kopiją galite įdiegti net turėdami sistemos diegimą. Kai yra abi kopijos, pasirinkite, kurią naudoti papildiniams. Esamas papildinių aplinkas gali tekti paruošti iš naujo."
+      local: "Vietinė · {0}"
+      system: "Sistemos · {0}"
+      used_by: "Reikia papildiniams {0}"
       missing: "Neįdiegta"
-      install: "Įdiegti"
-      update: "Atnaujinti"
+      install: "Įdiegti vietinę kopiją"
+      update: "Atnaujinti vietinę kopiją"
       remove: "Pašalinti"
       busy: "Vykdoma…"
     catalog_password:

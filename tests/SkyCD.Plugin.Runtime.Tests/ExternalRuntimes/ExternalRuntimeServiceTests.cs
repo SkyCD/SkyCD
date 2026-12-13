@@ -9,10 +9,20 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using SkyCD.Core.Plugins.Installation;
+using SkyCD.Couchbase;
+using SkyCD.Couchbase.Repository;
+using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
+using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Tests.Installation;
+using SkyCD.SDK.Attributes;
 using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using Xunit;
+
+[assembly: RequiresRuntime(RuntimeKind.NodeJs, "91.0", "92.0")]
 
 namespace SkyCD.Plugin.Runtime.Tests.ExternalRuntimes;
 
@@ -39,7 +49,7 @@ public sealed class ExternalRuntimeServiceTests
 
         await service.RemoveAsync(RuntimeKind.NodeJs, CancellationToken.None);
         Assert.False(File.Exists(installation.ExecutablePath));
-        Assert.Null((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).Managed);
+        Assert.Null((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).Local);
     }
 
     [Fact]
@@ -58,6 +68,122 @@ public sealed class ExternalRuntimeServiceTests
         feed.ChecksumMatches = true;
         var installed = await service.ResolveAsync(RuntimeKind.NodeJs, new Version(91, 0), new Version(92, 0));
         Assert.True(File.Exists(installed.ExecutablePath));
+    }
+
+    [Fact]
+    public void ReadsRuntimeDeclarationFromAssemblyWithoutExecutingPlugin()
+    {
+        var attributes = PluginAssemblyAttributes.TryRead(typeof(ExternalRuntimeServiceTests).Assembly.Location);
+        var requirement = Assert.Single(attributes!.RuntimeRequirements);
+        Assert.Equal(new RuntimeRequirement(RuntimeKind.NodeJs, new Version(91, 0), new Version(92, 0)), requirement);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PersistsOwnershipAndPrunesOnlyUnusedAutomaticCopies(bool manuallyInstalled)
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.CreateDirectory("database"));
+        var repository = (IRepository<RuntimeUsageDocument>)new RepositoryManager(database).For<RuntimeUsageDocument>();
+        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
+        var root = workspace.CreateDirectory("runtimes");
+        var service = new ExternalRuntimeService(root, http, repository);
+        var requirement = new RuntimeRequirement(RuntimeKind.NodeJs, new Version(91, 0), new Version(92, 0));
+        if (manuallyInstalled) await service.InstallOrUpdateAsync(RuntimeKind.NodeJs, CancellationToken.None);
+        Assert.True(await service.ActivatePluginAsync("one", [requirement], () =>
+            Directory.Exists(Path.Combine(root, "node")), result => result, CancellationToken.None));
+        Assert.True(await service.ActivatePluginAsync("two", [requirement], () => true,
+            result => result, CancellationToken.None));
+        await service.SetPreferredSourceAsync(RuntimeKind.NodeJs, true, CancellationToken.None);
+
+        // A newly constructed service reads the preference and both owners from the database.
+        service = new ExternalRuntimeService(root, http, repository);
+        var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
+        Assert.True(status.PreferLocal);
+        Assert.Equal(new[] { "one", "two" }, status.PluginIds);
+        var executable = Assert.IsType<RuntimeInstallation>(status.Local).ExecutablePath;
+        await service.ReleasePluginAsync("one");
+        Assert.True(File.Exists(executable));
+        await service.ReleasePluginAsync("two");
+        Assert.Equal(manuallyInstalled, File.Exists(executable));
+        Assert.Empty((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).PluginIds);
+    }
+
+    [Fact]
+    public async Task SwitchesBetweenSystemAndLocalAndFallsBackForVersionBounds()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.CreateDirectory("database"));
+        var repository = (IRepository<RuntimeUsageDocument>)new RepositoryManager(database).For<RuntimeUsageDocument>();
+        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
+        var system = workspace.CreateDirectory("system");
+        var node = Path.Combine(system, "node");
+        WriteExecutable(node, "v90.0.0");
+        WriteExecutable(Path.Combine(system, "npm"), "10.0.0");
+        var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http, repository, () => [system]);
+        var plugin = service.ForPlugin("test");
+
+        Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
+        await service.InstallOrUpdateAsync(RuntimeKind.NodeJs, CancellationToken.None);
+        Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
+        await service.SetPreferredSourceAsync(RuntimeKind.NodeJs, true, CancellationToken.None);
+
+        Assert.Equal(new Version(91, 0, 0), (await plugin.ResolveAsync(RuntimeKind.NodeJs)).Version);
+        Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs,
+            maximumVersionExclusive: new Version(91, 0))).ExecutablePath);
+        var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
+        Assert.Equal(new Version(10, 0, 0), status.SystemManagerVersion);
+        Assert.Equal("test", Assert.Single(status.PluginIds));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CatalogActivationProvisionsDeclaredRuntimeBeforeInstalling(bool validChecksum)
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        const string pluginId = "tests.runtime.assembly-plugin";
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.CreateDirectory("database"));
+        var repository = (IRepository<RuntimeUsageDocument>)new RepositoryManager(database).For<RuntimeUsageDocument>();
+        using var http = new HttpClient(new NodeFeed(validChecksum));
+        var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http, repository);
+        var fixtures = new PluginPackageFixtures();
+        var assembly = Path.GetFileName(typeof(ExternalRuntimeServiceTests).Assembly.Location);
+        var fixture = fixtures.CreateFreshPlugin(pluginId, "1.0.0", assembly);
+        using var packageFeed = new FakeNuGetFeed();
+        packageFeed.AddPackage(fixture.PackageId, fixture.Version, fixtures.Build(fixture));
+        var layout = new PluginInstallLayout(workspace.CreateDirectory("plugins"), workspace.CreateDirectory("staging"));
+        var installer = new PluginInstallService(layout, new Version(3, 0, 0),
+            NullLogger<PluginInstallService>.Instance, packageFeed, runtimes: service);
+
+        var result = await installer.InstallFreshAsync(
+            new PluginPackageRequest(FakeNuGetFeed.ServiceIndexUrl, fixture.PackageId, fixture.Version));
+
+        Assert.Equal(validChecksum, result.IsSuccess);
+        if (!validChecksum) Assert.Equal(PluginInstallFailureReason.RuntimeUnavailable, result.FailureReason);
+        var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
+        Assert.Equal(validChecksum, status.Local is not null);
+        Assert.Equal(validChecksum, status.PluginIds.Length == 1);
+        Assert.Equal(validChecksum, Directory.Exists(Path.Combine(layout.PluginRoot, pluginId)));
+        if (!validChecksum) return;
+
+        Assert.True((await installer.UninstallAsync(pluginId)).IsSuccess);
+        status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
+        Assert.Null(status.Local);
+        Assert.Empty(status.PluginIds);
+    }
+
+    private static void WriteExecutable(string path, string version)
+    {
+        File.WriteAllText(path, $"#!/bin/sh\necho {version}\n");
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     private sealed class NodeFeed(bool checksumMatches) : HttpMessageHandler
