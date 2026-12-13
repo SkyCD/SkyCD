@@ -870,7 +870,6 @@ internal static class CatalogImport
         ISet<string>? matchedAnchorIds = null, bool nativeJson = false)
     {
         var entries = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
-        var rootId = "library";
 
         var ownedTerminals = new Dictionary<string, (string? SourceId, string? SourceParentId, bool HasMetadata)>(StringComparer.Ordinal);
         foreach (var pathEntry in pathEntries
@@ -880,13 +879,7 @@ internal static class CatalogImport
         {
             if (pathEntry.IsHttps)
             {
-                BuildHttpsEntry(entries, rootId, pathEntry, ownedTerminals);
-                if (!string.IsNullOrWhiteSpace(pathEntry.Domain))
-                {
-                    var domainId = CreateImportedNodeId(rootId, pathEntry.Domain);
-                    var node = entries[domainId];
-                    entries[domainId] = CopyImportedDocument(node, domainId, null, node.ChildrenCount);
-                }
+                BuildHttpsEntry(entries, pathEntry, ownedTerminals);
                 continue;
             }
 
@@ -901,7 +894,7 @@ internal static class CatalogImport
                 continue;
             }
 
-            var currentParentId = rootId;
+            string? currentParentId = null;
             for (var i = 0; i < parts.Length; i++)
             {
                 var name = parts[i];
@@ -951,7 +944,7 @@ internal static class CatalogImport
                 {
                     Id = id,
                     Name = name,
-                    ParentId = i == 0 ? null : currentParentId,
+                    ParentId = currentParentId,
                     Type = isFile
                         ? CatalogDocumentType.File
                         : isMediaRoot
@@ -972,7 +965,7 @@ internal static class CatalogImport
         {
             foreach (var anchor in anchors)
             {
-                if (GetPathAnchorId(rootId, anchor) is not { } id || !entries.ContainsKey(id))
+                if (GetPathAnchorId(anchor) is not { } id || !entries.ContainsKey(id))
                 {
                     continue;
                 }
@@ -1007,11 +1000,11 @@ internal static class CatalogImport
         }).ToArray();
     }
 
-    private static string? GetPathAnchorId(string rootId, PathEntry anchor)
+    private static string? GetPathAnchorId(PathEntry anchor)
     {
         if (anchor.IsHttps && anchor.Domain is { } domain)
         {
-            return CreateHttpsResourceId(CreateImportedNodeId(rootId, domain), anchor.Path);
+            return CreateHttpsResourceId(CreateImportedNodeId(null, domain), anchor.Path);
         }
 
         var parts = LegacyImportPathIdentity.SplitFileSystemPath(anchor.Path);
@@ -1020,7 +1013,7 @@ internal static class CatalogImport
             return null;
         }
 
-        var id = rootId;
+        string? id = null;
         foreach (var part in parts)
         {
             id = CreateImportedNodeId(id, part);
@@ -1073,7 +1066,7 @@ internal static class CatalogImport
         IReadOnlyDictionary<string, (string? SourceId, string? SourceParentId, bool HasMetadata)> ownedTerminals) =>
         ownedTerminals.TryGetValue(id, out var terminal) && terminal.SourceId is { Length: > 0 } sourceId ? sourceId : id;
 
-    private static void BuildHttpsEntry(IDictionary<string, CatalogDocument> entries, string rootId, PathEntry pathEntry,
+    private static void BuildHttpsEntry(IDictionary<string, CatalogDocument> entries, PathEntry pathEntry,
         Dictionary<string, (string? SourceId, string? SourceParentId, bool HasMetadata)> ownedTerminals)
     {
         if (string.IsNullOrWhiteSpace(pathEntry.Domain))
@@ -1081,14 +1074,13 @@ internal static class CatalogImport
             return;
         }
 
-        var domainNodeId = CreateImportedNodeId(rootId, pathEntry.Domain);
+        var domainNodeId = CreateImportedNodeId(null, pathEntry.Domain);
         if (!entries.ContainsKey(domainNodeId))
         {
             entries[domainNodeId] = new CatalogDocument
             {
                 Id = domainNodeId,
                 Name = pathEntry.Domain,
-                ParentId = rootId,
                 Type = CatalogDocumentType.NetworkFolder,
                 Size = 0L,
                 ChildrenCount = 0L
@@ -1190,7 +1182,7 @@ internal static class CatalogImport
         return 0L;
     }
 
-    private static string CreateImportedNodeId(string parentId, string name, bool ignoreCase = true)
+    private static string CreateImportedNodeId(string? parentId, string name, bool ignoreCase = true)
     {
         // Catalog paths and URLs can exceed Couchbase's document-ID limit.
         // Hash each parent/name pair so IDs stay bounded at every tree depth.
