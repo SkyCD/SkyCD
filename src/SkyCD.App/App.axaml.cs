@@ -14,10 +14,10 @@ using Microsoft.Extensions.Logging;
 using SkyCD.App.Connectivity;
 using SkyCD.App.Icons;
 using SkyCD.App.InternetSources;
+using SkyCD.App.PluginHost;
 using SkyCD.App.Views;
 using SkyCD.App.Marketplace;
 using SkyCD.App.Mcp;
-using SkyCD.App.PluginHost;
 using SkyCD.App.Plugins;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
@@ -56,15 +56,6 @@ namespace SkyCD.App;
 
 public partial class App : Avalonia.Application
 {
-    private readonly IHostDialogService dialogService = new AvaloniaHostDialogService(static () =>
-    {
-        // Prefer the window opened last so a dialog started from Options nests over it, not the
-        // disabled main window underneath.
-        var lifetime = Avalonia.Application.Current?.ApplicationLifetime
-            as IClassicDesktopStyleApplicationLifetime;
-        return lifetime?.Windows.LastOrDefault(window => window.IsVisible) ?? lifetime?.MainWindow;
-    });
-
     private IContainer? appServiceProvider;
     private PluginManager? pluginManager;
     private McpServerHost? mcpServerHost;
@@ -238,7 +229,6 @@ public partial class App : Avalonia.Application
         var appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
         var options = appOptionsRepository.GetOrCreateAppOptions();
         var pluginPath = options.PluginPath;
-        ServiceProvider.RegisterInstance<IHostDialogService>(dialogService);
         MainWindowViewModel ResolveActiveCatalog() =>
             (desktopLifetime?.MainWindow as MainWindow)?.ActiveCaptureViewModel
             ?? appServiceProvider!.Resolve<MainWindowViewModel>();

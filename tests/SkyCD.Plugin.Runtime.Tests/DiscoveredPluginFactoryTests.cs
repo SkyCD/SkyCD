@@ -184,41 +184,6 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.False(string.IsNullOrWhiteSpace(plugin.Description));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task BuildFromAssembly_UsesDialogConstructorInDesktopAndHeadlessHosts(bool desktop)
-    {
-        var dialogs = new TestDialogApi();
-        var factory = desktop
-            ? new DiscoveredPluginFactory(resolveDialogService: () => dialogs)
-            : new DiscoveredPluginFactory();
-
-        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
-
-        var capability = Assert.Single(plugin.Capabilities.OfType<DialogCapability>());
-        Assert.NotNull(capability.Dialogs);
-        Assert.Same(desktop ? dialogs : DiscoveredPluginFactory.HeadlessDialogService, capability.Dialogs);
-        if (!desktop)
-        {
-            Assert.Equal(QuestionResult.Cancel,
-                await capability.Dialogs.ShowAsync("Dialog", 100, 100,
-                    _ => throw new InvalidOperationException("Headless discovery must not create dialog content.")));
-        }
-    }
-
-    private sealed class TestDialogApi : IHostDialogService
-    {
-        public Task<QuestionResult> ShowAsync(string title, int width, int height,
-            Func<Action<QuestionResult>, object> createContent) =>
-            Task.FromResult(QuestionResult.Cancel);
-    }
-
-    public sealed class DialogCapability(IHostDialogService dialogs) : IPluginCapability
-    {
-        public IHostDialogService Dialogs { get; } = dialogs;
-    }
-
     [Fact]
     public void BuildFromAssembly_SharesAnHttpClientAcrossCapabilityConstructors()
     {
@@ -251,7 +216,6 @@ public sealed class DiscoveredPluginFactoryTests
     [InlineData(typeof(HttpClientCapability), true)]
     [InlineData(typeof(NetworkOnlyCapability), true)]
     [InlineData(typeof(NetworkCapability), true)]
-    [InlineData(typeof(DialogCapability), true)]
     [InlineData(typeof(IconCapability), true)]
     [InlineData(typeof(TranslationCapability), true)]
     [InlineData(typeof(RegistersTranslationCatalog), true)]

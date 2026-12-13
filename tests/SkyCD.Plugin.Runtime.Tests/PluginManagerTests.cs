@@ -201,10 +201,8 @@ public sealed class StandaloneFileFormatCapability : IFileReader
 
 public sealed class ConstructorLoggingCapability : IPluginCapability
 {
-    public ConstructorLoggingCapability(SkyCD.SDK.Capabilities.Logging.ILogger logger,
-        SkyCD.SDK.Capabilities.Ui.IHostDialogService dialogs)
+    public ConstructorLoggingCapability(SkyCD.SDK.Capabilities.Logging.ILogger logger)
     {
-        ArgumentNullException.ThrowIfNull(dialogs);
         if (logger.MinimumLevel == PluginLogLevel.Warning)
         {
             logger.Log(PluginLogLevel.Warning, "constructor warning at the configured minimum");

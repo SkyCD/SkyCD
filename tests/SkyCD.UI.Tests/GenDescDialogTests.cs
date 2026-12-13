@@ -9,10 +9,9 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using SkyCD.App.PluginHost;
+using SkyCD.UI.Dialogs;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Loading;
-using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -37,8 +36,7 @@ public sealed class GenDescDialogTests
         try
         {
             var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
-            var api = new AvaloniaHostDialogService(() => owner);
-            var plugin = new DiscoveredPluginFactory(resolveDialogService: () => api).BuildFromAssembly(assembly);
+            var plugin = new DiscoveredPluginFactory().BuildFromAssembly(assembly);
             TranslationCatalogRegistration.Register(LocalizationService.Current, localizationNamespace,
                 plugin.TranslationCatalogs);
             var viewType = assembly.GetType($"SkyCD.Plugin.Feature.GenDesc.Views.{viewName}", throwOnError: true)!;
@@ -46,9 +44,9 @@ public sealed class GenDescDialogTests
             owner.Show();
 
             var (width, height) = viewName == "NfoSaveDialogView" ? (520, 240) : (640, 520);
-            var showing = api.ShowAsync("GenDesc", width, height, complete =>
+            var showing = ContentDialog.ShowAsync("GenDesc", width, height, closeDialog =>
                 content = Assert.IsAssignableFrom<Control>(
-                    Activator.CreateInstance(viewType, (Action)(() => complete(QuestionResult.Cancel)))));
+                    Activator.CreateInstance(viewType, closeDialog)));
             Dispatcher.UIThread.RunJobs();
             if (showing.IsCompleted)
             {
@@ -79,49 +77,13 @@ public sealed class GenDescDialogTests
             var close = Assert.Single(buttons, button => button.IsCancel);
             close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.False(dialog.IsVisible);
-            Assert.Equal(QuestionResult.Cancel, await showing);
+            await showing;
         }
         finally
         {
             owner.Close();
             LocalizationService.Current.Unregister(localizationNamespace);
             context.Unload();
-        }
-    }
-
-    [AvaloniaTheory]
-    [InlineData(true, QuestionResult.Save)]
-    [InlineData(false, QuestionResult.Cancel)]
-    public async Task ShowAsyncReturnsTheButtonResultOrCancelOnDismissal(bool pressButton, QuestionResult expected)
-    {
-        var owner = new Window();
-        owner.Show();
-        try
-        {
-            var button = new Button();
-            var service = new AvaloniaHostDialogService(() => owner);
-            var showing = service.ShowAsync("Dialog", 100, 100, complete =>
-            {
-                button.Click += (_, _) => complete(QuestionResult.Save);
-                return button;
-            });
-
-            Dispatcher.UIThread.RunJobs();
-            var dialog = Assert.IsType<Window>(TopLevel.GetTopLevel(button));
-            if (pressButton)
-            {
-                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            }
-            else
-            {
-                dialog.Close();
-            }
-
-            Assert.Equal(expected, await showing);
-        }
-        finally
-        {
-            owner.Close();
         }
     }
 }

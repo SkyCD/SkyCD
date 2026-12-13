@@ -31,14 +31,12 @@ namespace SkyCD.Plugin.Runtime.Factories;
 public sealed class DiscoveredPluginFactory
 {
     public static IPluginIconResolver HeadlessIconResolver { get; } = new HeadlessResolver();
-    public static IHostDialogService HeadlessDialogService { get; } = new HeadlessHostDialogService();
 
     public static IUserConfigurationService HeadlessUserConfigurationService { get; } = new HeadlessConfigurationService();
 
     private static readonly ConstructorService[] ConstructorServices =
     [
         new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
-        new(typeof(IHostDialogService), (factory, _) => factory.resolveDialogService),
         new(typeof(IPluginTemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
@@ -115,7 +113,6 @@ public sealed class DiscoveredPluginFactory
     }
 
     private readonly Func<IPluginIconResolver> resolveIconResolver;
-    private readonly Func<IHostDialogService> resolveDialogService;
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IOAuthService>? resolveOAuthService;
@@ -134,7 +131,6 @@ public sealed class DiscoveredPluginFactory
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
-        Func<IHostDialogService>? resolveDialogService = null,
         Version? hostVersion = null,
         INetworkAvailability? networkAvailability = null,
         Func<string, IOAuthService>? resolveOAuthService = null,
@@ -149,7 +145,6 @@ public sealed class DiscoveredPluginFactory
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null)
     {
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
-        this.resolveDialogService = resolveDialogService ?? (() => HeadlessDialogService);
         this.resolveOAuthService = resolveOAuthService;
         this.resolveDataStorage = resolveDataStorage;
         this.resolveTranslations = resolveTranslations;
