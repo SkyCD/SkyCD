@@ -5,7 +5,7 @@
         <Nullable>enable</Nullable>
         <PackageVersion>1.0.0</PackageVersion>
         <Authors>SkyCD</Authors>
-        <Description>Byte-size parsing and formatting for SkyCD catalog tools.</Description>
+        <Description>Reusable byte-size parsing and formatting for .NET.</Description>
         <PackageLicenseExpression>BSD-2-Clause</PackageLicenseExpression>
         <RepositoryUrl>https://github.com/SkyCD/SkyCD</RepositoryUrl>
     </PropertyGroup>
