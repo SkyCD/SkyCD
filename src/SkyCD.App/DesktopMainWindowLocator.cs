@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using SkyCD.Presentation.Scanning;
-using SkyCD.UI;
+using SkyCD.UI.Sounds;
 
 namespace SkyCD.App;
 
@@ -25,7 +25,7 @@ public sealed class DesktopMainWindowLocator : IUserNotificationPresenter
         _ = Dispatcher.UIThread.InvokeAsync(ActivateCore);
     }
 
-    public void PlayScanCompleteSound() => SystemNotificationSound.Play();
+    public void PlayScanCompleteSound() => SystemSound.Play(SystemSoundKind.Complete);
 
     private static void ActivateCore()
     {
