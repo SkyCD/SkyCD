@@ -598,6 +598,7 @@ public partial class MainWindow
         var authorName = discovered?.Author?.Name ?? descriptor.Author?.Name;
         var version = discovered is null ? descriptor.Version : discovered.Version.ToString();
         var persistedIcon = PluginIconKey.TryDecodePersisted(descriptor.IconPng);
+        var lookupIcon = LookupPluginArtwork.Resolve(descriptor.Id, discovered?.Icon ?? persistedIcon);
         // A receipt-backed active install is the only folder the catalog uninstaller may delete. Discovery
         // state and enabled preference play no part: an unavailable catalog install stays removable.
         var canBeUninstalled = installStates.TryGetValue(descriptor.Id, out var installState) &&
@@ -619,8 +620,8 @@ public partial class MainWindow
             capabilityType: ResolveCapabilityType(discovered),
             sizeBytes: PluginFolderSize.TryComputeBytes(discovered?.AssemblyLocation),
             updateSource: ResolveUpdateSource(descriptor.Id, discovered, installStates),
-            icon: discovered?.GetIconNearest(PluginDetailsIconSize) ?? persistedIcon,
-            listIcon: discovered?.GetIconNearest(PluginListIconSize) ?? persistedIcon,
+            icon: lookupIcon ?? discovered?.GetIconNearest(PluginDetailsIconSize) ?? persistedIcon,
+            listIcon: lookupIcon ?? discovered?.GetIconNearest(PluginListIconSize) ?? persistedIcon,
             canBeUninstalled: canBeUninstalled,
             pluginFolder: pluginFolder,
             isExternalInstall: isExternalInstall)

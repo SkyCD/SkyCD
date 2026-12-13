@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using IconPacks.Avalonia;
 using IconPacks.Avalonia.Lucide;
 using SkyCD.App.Converters;
+using SkyCD.App.Icons;
 using SkyCD.App.Views;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
@@ -19,6 +20,17 @@ namespace SkyCD.UI.Tests;
 
 public sealed class PluginIconConverterTests
 {
+    [AvaloniaFact]
+    public void LookupPlugins_HaveDistinctArtworkWhenTheirAssemblyIsUnavailable()
+    {
+        var ids = new[] { "skycd.metadata-media-lookup", "skycd.metadata-musicbrainz", "skycd.metadata-openlibrary" };
+        var icons = ids.Select(id => Assert.IsType<byte[]>(LookupPluginArtwork.Resolve(id, null))).ToArray();
+        Assert.Equal(ids.Length, icons.Select(System.Convert.ToBase64String).Distinct().Count());
+
+        Assert.Null(LookupPluginArtwork.Resolve(ids[1], icons[1]));
+        Assert.Null(LookupPluginArtwork.Resolve("other-plugin", null));
+    }
+
     [AvaloniaTheory]
     [InlineData("./icon.ico", true)]
     [InlineData(null, true)]
