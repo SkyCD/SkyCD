@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -174,7 +175,7 @@ public sealed class OptionsPluginPathRescanTests : IDisposable
 
         Assert.True(vm.HasPluginPathHint);
         Assert.DoesNotContain("core.ui.", vm.PluginPathHint);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.PluginPathDirectoryMissing), vm.PluginPathHint);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.PluginPathDirectoryMissing), vm.PluginPathHint);
         Assert.Empty(scanner.ScanPaths);
         Assert.Single(vm.Plugins);
     }

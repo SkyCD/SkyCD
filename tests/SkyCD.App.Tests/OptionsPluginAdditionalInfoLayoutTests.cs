@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -13,7 +14,7 @@ namespace SkyCD.App.Tests;
 /// </summary>
 public sealed class OptionsPluginAdditionalInfoLayoutTests
 {
-    private const string AdditionalInfoHeader = "UiKeys.PluginTabAdditionalInfo";
+    private const string AdditionalInfoHeader = "AppUiKeys.PluginTabAdditionalInfo";
 
     [Fact]
     public void BothDetailPanes_HaveAScrollableAdditionalInfoTab()

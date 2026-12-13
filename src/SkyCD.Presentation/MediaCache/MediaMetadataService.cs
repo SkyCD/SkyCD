@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -66,12 +67,12 @@ public sealed class MediaMetadataService
         var inspectDownload = string.IsNullOrWhiteSpace(path) && MagixRemoteMetadataSource.CanRead(entry);
         if (inspectDownload)
         {
-            ReportDownloadProgress(UiKeys.CheckingDownloadType);
+            ReportDownloadProgress(AppUiKeys.CheckingDownloadType);
         }
 
         using var download = inspectDownload
             ? await MagixRemoteMetadataSource.DownloadAsync(entry, cancellationToken,
-                () => ReportDownloadProgress(UiKeys.DownloadingForInspection), remoteClient).ConfigureAwait(false)
+                () => ReportDownloadProgress(AppUiKeys.DownloadingForInspection), remoteClient).ConfigureAwait(false)
             : null;
         if (download is not null)
         {
@@ -80,7 +81,7 @@ public sealed class MediaMetadataService
         }
         else if (inspectDownload)
         {
-            ReportDownloadProgress(UiKeys.DownloadUnavailableForInspection);
+            ReportDownloadProgress(AppUiKeys.DownloadUnavailableForInspection);
         }
 
         void ReportDownloadProgress(string key) =>

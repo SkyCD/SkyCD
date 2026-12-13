@@ -68,6 +68,9 @@ An explicit culture passed to `Get` only controls that lookup.
 ## Filesystem language packs and Options
 
 Keep built-in labels used by reusable controls in the `SkyCD.UI` catalogs.
+SkyCD's desktop and CLI strings ship through `SkyCD.Presentation/Translations`.
+When changing a shared control label, update the embedded control default and
+the corresponding value in the deployed SkyCD language pack.
 The desktop plugin management screen ships its own labels in
 `SkyCD.App/Translations/*-PluginOptions.yaml`. The app build copies those files
 into the same culture directories so language-pack overrides keep using the

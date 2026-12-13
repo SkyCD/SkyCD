@@ -17,6 +17,7 @@ using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

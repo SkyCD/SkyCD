@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -188,7 +189,7 @@ public sealed class OptionsPluginsSettingsPageTests
         Assert.False(vm.DialogAccepted);
         var repository = vm.PluginRepositories[1];
         Assert.True(repository.HasError);
-        Assert.NotEqual(LocalizationService.Current.Get(UiKeys.PluginRepositoryInvalidUrl), repository.Error);
+        Assert.NotEqual(LocalizationService.Current.Get(AppUiKeys.PluginRepositoryInvalidUrl), repository.Error);
         Assert.Equal("plugins-settings", vm.SelectedSettingCategory?.Id);
     }
 

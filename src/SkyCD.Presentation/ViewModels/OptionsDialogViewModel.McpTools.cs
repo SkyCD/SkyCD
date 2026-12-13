@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -30,7 +31,7 @@ public partial class OptionsDialogViewModel
 
     public bool ShowNoMatchingMcpTools => FilteredMcpTools.Count == 0;
 
-    public string McpExposedSummary => LocalizationService.Current.Format(UiKeys.McpExposedCount,
+    public string McpExposedSummary => LocalizationService.Current.Format(AppUiKeys.McpExposedCount,
         McpTools.Count(static tool => tool.IsExposed), McpTools.Count);
 
     private IReadOnlyList<string>? persistedExposedToolNames;

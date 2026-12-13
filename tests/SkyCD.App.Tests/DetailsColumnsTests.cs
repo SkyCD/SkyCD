@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System.Linq;
 using Avalonia.Controls;
 using SkyCD.Documents;
@@ -101,13 +102,13 @@ public class DetailsColumnsTests
         Assert.True(nameItem.IsChecked);
         Assert.False(nameItem.IsEnabled);
         Assert.Equal(
-            LocalizationService.Current.Format(UiKeys.DetailsColumnRequiredHeader,
+            LocalizationService.Current.Format(AppUiKeys.DetailsColumnRequiredHeader,
                 LocalizationService.Current.Get(TextKeys.Name2)),
             nameItem.Header);
         Assert.Equal(MenuItemToggleType.CheckBox, nameItem.ToggleType);
         Assert.True(sizeItem.IsChecked);
         Assert.True(sizeItem.IsEnabled);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.ConfigureColumns), configureItem.Header);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.ConfigureColumns), configureItem.Header);
 
         vm.ToggleDetailsColumnCommand.Execute(DetailsColumnsCatalog.SizeId);
 
@@ -159,11 +160,11 @@ public class DetailsColumnsTests
         var categories = dialog.SettingCategories.ToList();
 
         dialog.SelectedTabIndex = categories.FindIndex(
-            category => category.Title == LocalizationService.Current.Get(UiKeys.DetailsColumns));
+            category => category.Title == LocalizationService.Current.Get(AppUiKeys.DetailsColumns));
 
         Assert.True(dialog.IsDetailsColumnsCategorySelected);
         Assert.True(dialog.ShowDetailsColumnsSection);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.DetailsColumns), dialog.CurrentCategoryName);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.DetailsColumns), dialog.CurrentCategoryName);
     }
 
     [Fact]

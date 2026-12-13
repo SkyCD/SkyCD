@@ -7,8 +7,7 @@
         CanResize="False"
         CanMinimize="False"
         ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner"
-        Icon="avares://SkyCD.UI/Assets/skycd.ico">
+        WindowStartupLocation="CenterOwner">
     <StackPanel Margin="{DynamicResource SkyQuestionDialogInset}"
                 Spacing="{DynamicResource SkySpaceMd}">
         <DockPanel>

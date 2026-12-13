@@ -1,12 +1,13 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:progress="clr-namespace:SkyCD.UI.Controls.Progress;assembly=SkyCD.UI"
         x:Class="SkyCD.App.Views.MissingDataWindow"
         Width="620" Height="440" MinWidth="480" MinHeight="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Icon="/Assets/skycd.ico"
-        Title="{i18n:Translate {x:Static i18n:UiKeys.FillMissingData}}">
+        Title="{i18n:Translate {x:Static appLoc:AppUiKeys.FillMissingData}}">
     <Grid RowDefinitions="*,Auto">
         <Grid>
             <Grid.ColumnDefinitions>
@@ -28,7 +29,7 @@
                     <TextBlock Name="Instructions" TextWrapping="Wrap" />
                     <StackPanel Name="Form" Spacing="{DynamicResource SkySpaceSm}" />
                     <TextBlock Name="SaveError" IsVisible="False" TextWrapping="Wrap"
-                               Text="{i18n:Translate {x:Static i18n:UiKeys.MissingDataSaveFailed}}" />
+                               Text="{i18n:Translate {x:Static appLoc:AppUiKeys.MissingDataSaveFailed}}" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>

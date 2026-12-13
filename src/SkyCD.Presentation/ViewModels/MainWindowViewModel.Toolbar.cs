@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -46,7 +47,7 @@ public partial class MainWindowViewModel
 
         return
         [
-            Target(FileToolbarId, ToolbarCategory(UiKeys.FileMenu), ToolbarLayout.CreateDefault()),
+            Target(FileToolbarId, ToolbarCategory(AppUiKeys.FileMenu), ToolbarLayout.CreateDefault()),
             .. PluginToolbars.DistinctBy(toolbar => toolbar.Id, StringComparer.OrdinalIgnoreCase)
                 .Select(toolbar => Target(toolbar.Id, toolbar.Title, PluginDefaultLayout(toolbar)))
         ];
@@ -120,7 +121,7 @@ public partial class MainWindowViewModel
 
         return
         [
-            Item(FileToolbarId, ToolbarCategory(UiKeys.FileMenu)),
+            Item(FileToolbarId, ToolbarCategory(AppUiKeys.FileMenu)),
             .. PluginToolbars.Select(toolbar => Item(toolbar.Id, toolbar.Title))
         ];
     }
@@ -286,10 +287,10 @@ public partial class MainWindowViewModel
 
     private IReadOnlyList<ToolbarCommandDescriptor> FileToolbarCommands()
     {
-        var file = ToolbarCategory(UiKeys.FileMenu);
-        var edit = ToolbarCategory(UiKeys.EditMenu);
-        var view = ToolbarCategory(UiKeys.ViewMenu);
-        var tools = ToolbarCategory(UiKeys.ToolsMenu);
+        var file = ToolbarCategory(AppUiKeys.FileMenu);
+        var edit = ToolbarCategory(AppUiKeys.EditMenu);
+        var view = ToolbarCategory(AppUiKeys.ViewMenu);
+        var tools = ToolbarCategory(AppUiKeys.ToolsMenu);
         return
         [
             Descriptor(ToolbarCommandIds.NewCatalog, file, TextKeys.New, NewCatalogCommand, icon: ToolbarIconKeys.NewCatalog),
@@ -317,9 +318,9 @@ public partial class MainWindowViewModel
             Descriptor(ToolbarCommandIds.Find, tools, TextKeys.Find, ToggleQuickFilterCommand, icon: ToolbarIconKeys.Find,
                 isToggle: true, isChecked: IsQuickFilterOpen),
             Descriptor(ToolbarCommandIds.AdvancedFind, tools, TextKeys.AdvancedFind, AdvancedFindCatalogCommand, icon: ToolbarIconKeys.AdvancedFind),
-            Descriptor(ToolbarCommandIds.Options, tools, UiKeys.Options, OpenOptionsCommand, icon: ToolbarIconKeys.Options),
-            Descriptor(ToolbarCommandIds.Tags, tools, UiKeys.ManageTags, OpenTagsDialogCommand, icon: ToolbarIconKeys.Tags),
-            Descriptor(ToolbarCommandIds.Collections, tools, UiKeys.ManageCollections, OpenCollectionsDialogCommand, icon: ToolbarIconKeys.Collections),
+            Descriptor(ToolbarCommandIds.Options, tools, AppUiKeys.Options, OpenOptionsCommand, icon: ToolbarIconKeys.Options),
+            Descriptor(ToolbarCommandIds.Tags, tools, AppUiKeys.ManageTags, OpenTagsDialogCommand, icon: ToolbarIconKeys.Tags),
+            Descriptor(ToolbarCommandIds.Collections, tools, AppUiKeys.ManageCollections, OpenCollectionsDialogCommand, icon: ToolbarIconKeys.Collections),
             Descriptor(ToolbarCommandIds.SaveSearchAsCollection, tools, TextKeys.SaveCurrentSearchAsCollection, SaveCurrentSearchAsCollectionCommand, icon: ToolbarIconKeys.SaveSearchAsCollection)
         ];
     }

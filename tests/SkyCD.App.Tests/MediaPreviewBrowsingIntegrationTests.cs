@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -115,7 +116,7 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
 
         Assert.Equal(MediaPreviewState.Ready, preview.State);
         Assert.Equal(entry.Name, preview.EntryName);
-        Assert.Equal(LocalizationService.Current.Get(PreviewKeys.StateReady), preview.StatusText);
+        Assert.Equal(LocalizationService.Current.Get(AppPreviewKeys.StateReady), preview.StatusText);
 
         var bitrate = preview.Fields.Single(row => row.Label == "Bitrate");
         Assert.Contains("320", bitrate.Value, StringComparison.Ordinal);
@@ -248,8 +249,8 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
         await preview.ShowAsync(entry);
 
         Assert.Equal(MediaPreviewState.Failed, preview.State);
-        Assert.Equal(LocalizationService.Current.Get(PreviewKeys.StateFailed), preview.StatusText);
-        Assert.Equal(LocalizationService.Current.Get(PreviewKeys.PreviewFailed), preview.StateMessage);
+        Assert.Equal(LocalizationService.Current.Get(AppPreviewKeys.StateFailed), preview.StatusText);
+        Assert.Equal(LocalizationService.Current.Get(AppPreviewKeys.PreviewFailed), preview.StateMessage);
     }
 
     [Fact]

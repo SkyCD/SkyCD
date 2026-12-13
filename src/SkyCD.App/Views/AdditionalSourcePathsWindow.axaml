@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
@@ -16,19 +17,19 @@
     <StackPanel Margin="{DynamicResource SkyQuestionDialogInset}"
                 Spacing="{DynamicResource SkySpaceMd}">
         <StackPanel Spacing="{DynamicResource SkySpaceXs}">
-            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.OriginalVolumeSourcePath}}"
+            <input:LabeledTextBox Label="{i18n:Translate {x:Static appLoc:AppUiKeys.OriginalVolumeSourcePath}}"
                                   Text="{Binding OriginalSourceDisplay}"
                                   IsReadOnly="True" />
         </StackPanel>
 
         <StackPanel Spacing="{DynamicResource SkySpaceXs}">
-            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AdditionalVolumeSourcePaths}}" />
+            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.AdditionalVolumeSourcePaths}}" />
             <ItemsControl ItemsSource="{Binding Paths}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:SourcePathRowViewModel">
                         <input:FolderPicker FolderPath="{Binding Path}"
-                                            PathName="{i18n:Translate {x:Static i18n:UiKeys.AdditionalSourcePathRow}}"
-                                            PickerTitle="{i18n:Translate {x:Static i18n:UiKeys.BrowseSourcePath}}"
+                                            PathName="{i18n:Translate {x:Static appLoc:AppUiKeys.AdditionalSourcePathRow}}"
+                                            PickerTitle="{i18n:Translate {x:Static appLoc:AppUiKeys.BrowseSourcePath}}"
                                             Margin="{DynamicResource SkyGapBottomXs}" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

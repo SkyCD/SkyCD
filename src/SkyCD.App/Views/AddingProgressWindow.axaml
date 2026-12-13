@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:progress="clr-namespace:SkyCD.UI.Controls.Progress;assembly=SkyCD.UI"
@@ -13,7 +14,7 @@
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         Icon="/Assets/skycd.ico"
-        Title="{i18n:Translate {x:Static i18n:UiKeys.Adding}}">
+        Title="{i18n:Translate {x:Static appLoc:AppUiKeys.Adding}}">
 
     <Design.DataContext>
         <vm:AddingProgressDialogViewModel />
@@ -52,43 +53,43 @@
             <Grid ColumnDefinitions="*,Auto">
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceMd}">
                     <StackPanel Grid.Column="0" Spacing="{DynamicResource SkySpaceXxs}">
-                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.VolumeStatistics}}" FontWeight="SemiBold" />
+                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.VolumeStatistics}}" FontWeight="SemiBold" />
                         <Border Height="1" Margin="{DynamicResource SkyGapBottomXxs}" Background="{DynamicResource ThemeBorderLowBrush}" />
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static i18n:UiKeys.Processed}}" />
+                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Processed}}" />
                             <TextBlock Grid.Column="1" Classes="stat-value" Text="{Binding ProcessedCount}" />
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static i18n:UiKeys.Skipped}}" />
+                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Skipped}}" />
                             <TextBlock Grid.Column="1" Classes="stat-value" Text="{Binding SkippedCount}" />
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static i18n:UiKeys.Failed}}" />
+                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Failed}}" />
                             <TextBlock Grid.Column="1" Classes="stat-value" Text="{Binding FailedCount}" />
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static i18n:UiKeys.Errors}}" />
+                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Errors}}" />
                             <TextBlock Grid.Column="1" Classes="stat-value" Text="{Binding ErrorCount}" />
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static i18n:UiKeys.Warnings}}" />
+                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Warnings}}" />
                             <TextBlock Grid.Column="1" Classes="stat-value" Text="{Binding WarningCount}" />
                         </Grid>
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}">
-                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.ScanStatistics}}" FontWeight="SemiBold" />
+                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanStatistics}}" FontWeight="SemiBold" />
                         <Border Height="1" Margin="{DynamicResource SkyGapBottomXxs}" Background="{DynamicResource ThemeBorderLowBrush}" />
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static i18n:UiKeys.Discovered}}" />
+                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Discovered}}" />
                             <TextBlock Grid.Column="1" Classes="stat-value" Text="{Binding ScanDiscoveredCount}" />
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static i18n:UiKeys.Skipped}}" />
+                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Skipped}}" />
                             <TextBlock Grid.Column="1" Classes="stat-value" Text="{Binding ScanSkippedCount}" />
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static i18n:UiKeys.Failed}}" />
+                            <TextBlock Classes="stat-label" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Failed}}" />
                             <TextBlock Grid.Column="1" Classes="stat-value" Text="{Binding ScanFailedCount}" />
                         </Grid>
                     </StackPanel>
@@ -100,7 +101,7 @@
                             Width="{DynamicResource SkyAddingThumbnailWidth}"
                             Spacing="{DynamicResource SkySpaceXs}"
                             IsVisible="{Binding HasLatestThumbnail}">
-                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.LatestThumbnail}}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.LatestThumbnail}}" FontWeight="SemiBold" TextWrapping="Wrap" />
                     <Border Height="{DynamicResource SkyAddingThumbnailHeight}"
                             BorderBrush="{DynamicResource ThemeBorderLowBrush}"
                             BorderThickness="1"
@@ -132,7 +133,7 @@
 
             <progress:OperationLogViewer x:Name="OperationLog"
                                          Grid.Row="2"
-                                         Header="{i18n:Translate {x:Static i18n:UiKeys.ErrorLog}}"
+                                         Header="{i18n:Translate {x:Static appLoc:AppUiKeys.ErrorLog}}"
                                          ItemsSource="{Binding LogEntries}"
                                          CopyTextProvider="{Binding CopyLogTextProvider}"
                                          ClearCommand="{Binding ClearLogCommand}">
@@ -151,7 +152,7 @@
         <Grid Grid.Row="1"
               ColumnDefinitions="*,Auto,Auto"
               ColumnSpacing="{DynamicResource SkySpaceMd}">
-            <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.PleaseWait}}"
+            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PleaseWait}}"
                        IsVisible="{Binding !IsCloseMode}"
                        VerticalAlignment="Center"
                        Foreground="{DynamicResource ThemeForegroundLowBrush}" />
@@ -159,7 +160,7 @@
                         Orientation="Horizontal"
                         Spacing="{DynamicResource SkySpaceXs}"
                         VerticalAlignment="Center">
-                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.AnalysisTime}}"
+                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.AnalysisTime}}"
                            VerticalAlignment="Center" />
                 <TextBlock Text="{Binding AnalysisTimeText}"
                            VerticalAlignment="Center"

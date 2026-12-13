@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -96,10 +97,10 @@ public sealed class OptionsPluginsPageLayoutTests
         // Each section names the work it is waiting for instead of sharing one generic sentence.
         Assert.Contains(page.Descendants(),
             element => (string?)element.Attribute("Text") ==
-                       "{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}");
+                       "{i18n:Translate {x:Static appLoc:AppUiKeys.PluginScanInProgress}}");
         Assert.Contains(page.Descendants(),
             element => (string?)element.Attribute("Text") ==
-                       "{i18n:Translate {x:Static i18n:UiKeys.PluginMarketplaceListLoading}}");
+                       "{i18n:Translate {x:Static appLoc:AppUiKeys.PluginMarketplaceListLoading}}");
     }
 
     [Fact]
@@ -108,7 +109,7 @@ public sealed class OptionsPluginsPageLayoutTests
         var page = GetPluginsPage();
 
         var failure = Assert.Single(page.Descendants(), element =>
-            (string?)element.Attribute("Text") == "{i18n:Translate {x:Static i18n:UiKeys.PluginScanFailed}}");
+            (string?)element.Attribute("Text") == "{i18n:Translate {x:Static appLoc:AppUiKeys.PluginScanFailed}}");
 
         var status = Assert.Single(page.Elements(), element => (string?)element.Attribute("Grid.Row") == "1");
         Assert.Same(status, failure.Parent);
@@ -143,13 +144,13 @@ public sealed class OptionsPluginsPageLayoutTests
         var page = GetPluginsPage();
 
         var installedEmpty = Assert.Single(page.Descendants(), element =>
-            (string?)element.Attribute("Text") == "{i18n:Translate {x:Static i18n:TextKeys.PluginFilterNoMatches}}");
+            (string?)element.Attribute("Text") == "{i18n:Translate {x:Static appLoc:TextKeys.PluginFilterNoMatches}}");
         Assert.Equal("{Binding ShowInstalledPluginsEmptyState}", (string?)installedEmpty.Attribute("IsVisible"));
         Assert.Empty(installedEmpty.Elements());
 
         var marketplaceFilterEmpty = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("Text") ==
-            "{i18n:Translate {x:Static i18n:TextKeys.PluginMarketplaceFilterNoMatches}}");
+            "{i18n:Translate {x:Static appLoc:TextKeys.PluginMarketplaceFilterNoMatches}}");
         Assert.Equal("{Binding ShowMarketplacePaneFilterEmptyState}",
             (string?)marketplaceFilterEmpty.Attribute("IsVisible"));
 
@@ -206,8 +207,8 @@ public sealed class OptionsPluginsPageLayoutTests
             var headers = tabs.Elements().Where(element => element.Name.LocalName == "TabItem")
                 .Select(element => (string?)element.Attribute("Header")).ToArray();
             Assert.Equal(2, headers.Length);
-            Assert.Contains(headers, header => header?.Contains("UiKeys.PluginTabOverview") == true);
-            Assert.Contains(headers, header => header?.Contains("UiKeys.PluginTabAdditionalInfo") == true);
+            Assert.Contains(headers, header => header?.Contains("AppUiKeys.PluginTabOverview") == true);
+            Assert.Contains(headers, header => header?.Contains("AppUiKeys.PluginTabAdditionalInfo") == true);
         }
     }
 
@@ -215,7 +216,7 @@ public sealed class OptionsPluginsPageLayoutTests
     public void PluginsPage_ReservesTheSameIconSlotOnEveryRowAndDetailHeader()
     {
         var page = GetPluginsPage();
-        const string detailsSlot = "{DynamicResource SkyPluginDetailsIconSize}";
+        const string detailsSlot = "{DynamicResource SkyDetailsHeaderIconSize}";
 
         var slots = page.Descendants().OfType<XElement>()
             .Where(element => element.Name.LocalName == "Panel" &&
@@ -241,8 +242,8 @@ public sealed class OptionsPluginsPageLayoutTests
 
             if ((string?)slot.Attribute("Width") == detailsSlot)
             {
-                Assert.Equal("{DynamicResource SkyPluginDetailsGlyphSize}", (string?)glyph.Attribute("Width"));
-                Assert.Equal("{DynamicResource SkyPluginDetailsGlyphSize}", (string?)glyph.Attribute("Height"));
+                Assert.Equal("{DynamicResource SkyDetailsHeaderGlyphSize}", (string?)glyph.Attribute("Width"));
+                Assert.Equal("{DynamicResource SkyDetailsHeaderGlyphSize}", (string?)glyph.Attribute("Height"));
             }
 
             if (ContainsPluginBitmap(slot))

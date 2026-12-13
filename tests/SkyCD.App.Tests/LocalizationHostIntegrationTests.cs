@@ -38,6 +38,20 @@ public sealed class LocalizationHostIntegrationTests
     }
 
     [Fact]
+    public void EmbeddedHostCatalogSuppliesAppStringsWithoutInstalledLanguagePacks()
+    {
+        var service = new LocalizationService(languageDirectory: string.Empty);
+        var english = CultureInfo.GetCultureInfo("en");
+
+        Assert.Equal(AppUiKeys.CatalogPasswordTitle, service.Get(AppUiKeys.CatalogPasswordTitle, english));
+
+        service.RegisterEmbeddedCoreCatalog(typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
+
+        Assert.Equal("Catalog password", service.Get(AppUiKeys.CatalogPasswordTitle, english));
+        Assert.Equal("Cancel", service.Get(UiKeys.Cancel, english));
+    }
+
+    [Fact]
     public void ConstructorLookupFollowsPluginRegistrationAndLanguageChanges()
     {
         var service = new LocalizationService();

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;

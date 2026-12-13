@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -70,17 +71,17 @@ public partial class MainWindow
             return initialPassword;
         }
 
-        var prompt = initialPassword is null ? UiKeys.CatalogPasswordPrompt : UiKeys.CatalogPasswordRetry;
+        var prompt = initialPassword is null ? AppUiKeys.CatalogPasswordPrompt : AppUiKeys.CatalogPasswordRetry;
         while (true)
         {
-            var password = await new CatalogPasswordWindow(UiKeys.CatalogPasswordTitle, prompt, UiKeys.CatalogPasswordUnlock)
+            var password = await new CatalogPasswordWindow(AppUiKeys.CatalogPasswordTitle, prompt, AppUiKeys.CatalogPasswordUnlock)
                 .ShowDialog<string?>(this);
             if (password is null || await Task.Run(() => CatalogPropertyProtection.CanUnlock(properties, password)))
             {
                 return password;
             }
 
-            prompt = UiKeys.CatalogPasswordRetry;
+            prompt = AppUiKeys.CatalogPasswordRetry;
         }
     }
 
@@ -91,8 +92,8 @@ public partial class MainWindow
             return true;
         }
 
-        var password = await new CatalogPasswordWindow(UiKeys.CatalogPasswordTitle,
-            UiKeys.CatalogPasswordSetPrompt, UiKeys.Save).ShowDialog<string?>(owner ?? this);
+        var password = await new CatalogPasswordWindow(AppUiKeys.CatalogPasswordTitle,
+            AppUiKeys.CatalogPasswordSetPrompt, UiKeys.Save).ShowDialog<string?>(owner ?? this);
         if (password is null)
         {
             return false;

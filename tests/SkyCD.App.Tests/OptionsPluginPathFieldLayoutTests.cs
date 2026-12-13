@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -35,7 +36,7 @@ public sealed class OptionsPluginPathFieldLayoutTests
         var busy = Assert.Single(GetFieldColumn().Elements(Avalonia + "StackPanel"),
             stack => stack.Descendants(Avalonia + "TextBlock").Any(textBlock =>
                 (string?)textBlock.Attribute("Text") ==
-                "{i18n:Translate {x:Static i18n:UiKeys.PluginScanInProgress}}"));
+                "{i18n:Translate {x:Static appLoc:AppUiKeys.PluginScanInProgress}}"));
 
         Assert.Equal("Horizontal", (string?)busy.Attribute("Orientation"));
         Assert.Equal("{Binding IsPluginPathScanning}", (string?)busy.Attribute("IsVisible"));

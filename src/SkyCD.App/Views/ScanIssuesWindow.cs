@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -19,7 +20,7 @@ public sealed class ScanIssuesWindow : Window
         ArgumentNullException.ThrowIfNull(issues);
 
         var localization = LocalizationService.Current;
-        Title = localization.Get(UiKeys.ScanIssues);
+        Title = localization.Get(AppUiKeys.ScanIssues);
         Width = 720;
         Height = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -39,19 +40,19 @@ public sealed class ScanIssuesWindow : Window
             IsCancel = true
         };
         ok.Click += (_, _) => Close();
-        var save = new Button { Content = localization.Get(UiKeys.ScanIssuesSaveAsText) };
+        var save = new Button { Content = localization.Get(AppUiKeys.ScanIssuesSaveAsText) };
         save.Click += async (_, _) =>
         {
             try
             {
                 var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
                 {
-                    Title = localization.Get(UiKeys.ScanIssuesSaveAsText),
+                    Title = localization.Get(AppUiKeys.ScanIssuesSaveAsText),
                     SuggestedFileName = "scan-issues.txt",
                     DefaultExtension = "txt",
                     FileTypeChoices =
                     [
-                        new FilePickerFileType(localization.Get(UiKeys.ScanIssuesSaveAsText))
+                        new FilePickerFileType(localization.Get(AppUiKeys.ScanIssuesSaveAsText))
                         {
                             Patterns = ["*.txt"]
                         }
@@ -70,11 +71,11 @@ public sealed class ScanIssuesWindow : Window
                     await writer.WriteLineAsync(line);
                 }
 
-                status.Text = localization.Get(UiKeys.ScanIssuesSaved);
+                status.Text = localization.Get(AppUiKeys.ScanIssuesSaved);
             }
             catch (Exception)
             {
-                status.Text = localization.Get(UiKeys.ScanIssuesSaveFailed);
+                status.Text = localization.Get(AppUiKeys.ScanIssuesSaveFailed);
             }
         };
 
@@ -91,12 +92,12 @@ public sealed class ScanIssuesWindow : Window
                     {
                         new TextBlock
                         {
-                            Text = localization.Get(UiKeys.ScanIssues),
+                            Text = localization.Get(AppUiKeys.ScanIssues),
                             FontSize = 20
                         },
                         new TextBlock
                         {
-                            Text = localization.Get(UiKeys.ScanIssuesIntro),
+                            Text = localization.Get(AppUiKeys.ScanIssuesIntro),
                             TextWrapping = Avalonia.Media.TextWrapping.Wrap
                         },
                         list
@@ -118,8 +119,8 @@ public sealed class ScanIssuesWindow : Window
     {
         var localization = LocalizationService.Current;
         var severity = localization.Get(issue.Severity == ScanIssueSeverity.Warning
-            ? UiKeys.ScanIssueWarning
-            : UiKeys.ScanIssueError);
+            ? AppUiKeys.ScanIssueWarning
+            : AppUiKeys.ScanIssueError);
         return string.IsNullOrWhiteSpace(issue.ItemPath)
             ? $"[{severity}] {issue.Message}"
             : $"[{severity}] {issue.ItemPath} — {issue.Message}";

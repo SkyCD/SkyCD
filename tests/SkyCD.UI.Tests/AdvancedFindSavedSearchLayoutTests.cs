@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System.Globalization;
 using System.Linq;
 using Avalonia;
@@ -134,7 +135,7 @@ public sealed class AdvancedFindSavedSearchLayoutTests
                 Assert.True(viewport.Bounds.Width >= layout.Width,
                     $"The placeholder needs {layout.Width}px but the field has {viewport.Bounds.Width}px.");
 
-                var actionLabels = new[] { UiKeys.SaveSearch, UiKeys.LoadSearch, UiKeys.UpdateSearch, UiKeys.OpenResult, UiKeys.Close };
+                var actionLabels = new[] { AppUiKeys.SaveSearch, AppUiKeys.LoadSearch, AppUiKeys.UpdateSearch, AppUiKeys.OpenResult, UiKeys.Close };
                 var buttons = window.GetVisualDescendants().OfType<Button>().ToArray();
                 foreach (var label in actionLabels)
                 {

@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Globalization;
 using Avalonia.Data.Converters;
@@ -17,12 +18,12 @@ public sealed class AdvancedCatalogFieldConverter : IValueConverter
         AdvancedCatalogField.DocumentType => LocalizationService.Current.Get(TextKeys.AdvancedFieldDocumentType),
         AdvancedCatalogField.SizeBytes => LocalizationService.Current.Get(TextKeys.AdvancedFieldSizeBytes),
         AdvancedFindSortKey.Size => LocalizationService.Current.Get(TextKeys.Size),
-        AdvancedFindSortKey.Type => LocalizationService.Current.Get(UiKeys.Type),
-        AdvancedCatalogField.Status or AdvancedFindSortKey.Status => LocalizationService.Current.Get(UiKeys.Status),
+        AdvancedFindSortKey.Type => LocalizationService.Current.Get(AppUiKeys.Type),
+        AdvancedCatalogField.Status or AdvancedFindSortKey.Status => LocalizationService.Current.Get(AppUiKeys.Status),
         AdvancedCatalogField.CustomProperty => LocalizationService.Current.Get(TextKeys.AdvancedFieldCustomProperty),
         AdvancedCatalogField.Metadata => LocalizationService.Current.Get(TextKeys.AdvancedFieldMetadata),
-        AdvancedCatalogField.Location => LocalizationService.Current.Get(UiKeys.Location),
-        AdvancedCatalogField.QuickFind => LocalizationService.Current.Get(UiKeys.QuickFind),
+        AdvancedCatalogField.Location => LocalizationService.Current.Get(AppUiKeys.Location),
+        AdvancedCatalogField.QuickFind => LocalizationService.Current.Get(AppUiKeys.QuickFind),
         AdvancedCatalogField.Contributed => LocalizationService.Current.Get(TextKeys.AdvancedFilterPluginField),
         _ => value?.ToString()
     };

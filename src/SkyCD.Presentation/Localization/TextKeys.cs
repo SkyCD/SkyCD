@@ -1,4 +1,4 @@
-namespace SkyCD.UI.Localization;
+namespace SkyCD.Presentation.Localization;
 
 public static class TextKeys
 {

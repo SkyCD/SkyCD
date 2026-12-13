@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
@@ -106,7 +107,7 @@ public class AddingProgressDialogViewModelTests
         Assert.Equal(100d, vm.OverallProgressValue);
         Assert.Equal("100%", vm.OverallProgressText);
         Assert.Empty(vm.CurrentItemText);
-        var finished = LocalizationService.Current.Get(UiKeys.Finished);
+        var finished = LocalizationService.Current.Get(AppUiKeys.Finished);
         Assert.Equal(finished, vm.CurrentStageName);
         Assert.Equal(finished, vm.LogEntries[^1].Message);
     }
@@ -410,7 +411,7 @@ public class AddingProgressDialogViewModelTests
     {
         var vm = new AddingProgressDialogViewModel { SourceKind = AddingProgressSourceKind.Internet };
 
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.FromInternet), vm.SourceLabel);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.FromInternet), vm.SourceLabel);
         Assert.True(vm.IsInternetSource);
         Assert.False(vm.IsMediaSource);
         Assert.False(vm.IsFolderSource);

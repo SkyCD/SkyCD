@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -94,7 +95,7 @@ public partial class MainWindow
         if (vm.IsDirtyDocument)
         {
             e.Cancel = true;
-            var decision = await catalogFiles.ShowUnsavedChangesPromptAsync(UiKeys.SaveCatalogConfirmation);
+            var decision = await catalogFiles.ShowUnsavedChangesPromptAsync(AppUiKeys.SaveCatalogConfirmation);
             if (decision == UnsavedChangesDecision.Cancel)
             {
                 return;

@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -69,7 +70,7 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
 
     public bool HasScopeRoot => ScopeRootId is not null;
     public string ScopeRootLabel => ScopeRootId == string.Empty
-        ? LocalizationService.Current.Get(UiKeys.CatalogRoot)
+        ? LocalizationService.Current.Get(AppUiKeys.CatalogRoot)
         : this.documents.FirstOrDefault(entry => entry.Id == ScopeRootId)?.Name
         ?? ScopeRootId
         ?? string.Empty;

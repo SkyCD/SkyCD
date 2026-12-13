@@ -139,6 +139,9 @@ public partial class BrowserItemsView : UserControl
     /// <summary>Raised when focus leaving the editor ends the active inline rename edit.</summary>
     public event EventHandler? RenameAbandoned;
 
+    /// <summary>Creates an optional binding for the secondary label in tile view.</summary>
+    public Func<BindingBase>? TileTypeBindingFactory { get; set; }
+
     public BrowserItemsView()
     {
         AvaloniaXamlLoader.Load(this);
@@ -655,7 +658,7 @@ public partial class BrowserItemsView : UserControl
                 Opacity = 0.75,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
-            type.Bind(TextBlock.TextProperty, SkyCD.UI.Localization.DisplayTypeBinding.Create());
+            type.Bind(TextBlock.TextProperty, TileTypeBindingFactory?.Invoke() ?? new Binding("DisplayType"));
             details.Children.Add(type);
 
             var size = new TextBlock
@@ -1081,13 +1084,9 @@ public partial class BrowserItemsView : UserControl
         {
             valueCell.Text = selector(item) ?? string.Empty;
         }
-        else if (column.ValuePath == "DisplayType")
-        {
-            valueCell.Bind(TextBlock.TextProperty, SkyCD.UI.Localization.DisplayTypeBinding.Create());
-        }
         else
         {
-            valueCell.Bind(TextBlock.TextProperty, new Binding(column.ValuePath));
+            valueCell.Bind(TextBlock.TextProperty, column.ValueBindingFactory?.Invoke() ?? new Binding(column.ValuePath));
         }
 
         return valueCell;

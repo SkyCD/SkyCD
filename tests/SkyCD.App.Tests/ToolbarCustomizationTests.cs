@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -169,7 +170,7 @@ public class ToolbarCustomizationTests
     public void ToolsMenu_DoesNotOfferCustomizeToolbarEntry()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var customizeLabel = LocalizationService.Current.Get(UiKeys.CustomizeToolbar);
+        var customizeLabel = LocalizationService.Current.Get(AppUiKeys.CustomizeToolbar);
 
         Assert.DoesNotContain(vm.ToolsMenuItems, item => item.Header == customizeLabel);
         Assert.False(vm.ToolsMenuItems[0].Header == "-");
@@ -182,7 +183,7 @@ public class ToolbarCustomizationTests
     public void OptionsDialog_ShowsToolbarCategoryAndPage()
     {
         var options = new OptionsDialogViewModel(["English"]);
-        var toolbarCategory = LocalizationService.Current.Get(UiKeys.Toolbar);
+        var toolbarCategory = LocalizationService.Current.Get(AppUiKeys.Toolbar);
 
         Assert.Contains(options.SettingCategories, category => category.Title == toolbarCategory);
         Assert.False(options.ShowToolbarSection);
@@ -199,7 +200,7 @@ public class ToolbarCustomizationTests
     public void OptionsDialog_SearchFindsToolbarCategory()
     {
         var options = new OptionsDialogViewModel(["English"]);
-        var toolbarCategory = LocalizationService.Current.Get(UiKeys.Toolbar);
+        var toolbarCategory = LocalizationService.Current.Get(AppUiKeys.Toolbar);
 
         options.SettingsSearchText = "toolbar";
 
@@ -308,7 +309,7 @@ public class ToolbarCustomizationTests
         var separator = Assert.Single(dialog.SelectedItems);
 
         Assert.True(separator.IsSeparator);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.Separator), separator.Label);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.Separator), separator.Label);
     }
 
     private static ToolbarCommandDescriptor CreateDescriptor(string label) => new()
@@ -352,7 +353,7 @@ public class ToolbarCustomizationTests
         await dialog.RemoveCommand.ExecuteAsync(entry);
 
         var confirmation = Assert.Single(confirmations);
-        Assert.Equal(LocalizationService.Current.Get(UiKeys.Remove), confirmation.Title);
+        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.Remove), confirmation.Title);
         Assert.Equal(
             LocalizationService.Current.Format(TextKeys.RemoveToolbarEntryConfirm, entry.Label),
             confirmation.Question);

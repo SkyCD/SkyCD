@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -38,7 +39,7 @@ public class MainWindowDropTests
         Assert.Equal("Center", (string?)hint.Attribute("HorizontalAlignment"));
         Assert.Equal("Top", (string?)hint.Attribute("VerticalAlignment"));
         // Root is the only implicit parent, so the chip says where an empty-space drop lands.
-        Assert.Contains("UiKeys.DropToAddToLibrary", hint.ToString(), StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.DropToAddToLibrary", hint.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,7 +1,6 @@
 using System;
 using Avalonia.Collections;
 using Avalonia.Controls;
-using Avalonia.Platform;
 
 namespace SkyCD.UI.Controls.Wizards;
 
@@ -27,7 +26,6 @@ public class WizardWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         CanMinimize = false;
-        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://SkyCD.UI/Assets/skycd.ico")));
         Content = Wizard;
     }
 

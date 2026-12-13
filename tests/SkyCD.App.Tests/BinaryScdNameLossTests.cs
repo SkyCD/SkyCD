@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Catalog;
 using System;
 using System.Globalization;
@@ -73,6 +74,6 @@ public sealed class BinaryScdNameLossTests
     [InlineData("en", "Entry names changed by Windows-1252 encoding")]
     [InlineData("lt", "Įrašų pavadinimai, kuriuos pakeis „Windows-1252“ koduotė")]
     public void BinaryNameLossLabelIsTranslated(string culture, string expected) =>
-        Assert.Equal(expected, LocalizationService.Current.Get(UiKeys.DataLossFieldWindows1252Names,
+        Assert.Equal(expected, LocalizationService.Current.Get(AppUiKeys.DataLossFieldWindows1252Names,
             CultureInfo.GetCultureInfo(culture)));
 }

@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -108,7 +109,7 @@ public sealed class AboutWindowLayoutTests
     private static XElement SystemInfoTab()
     {
         return XDocument.Parse(ReadAboutWindow()).Descendants(Avalonia + "TabItem")
-            .Single(tab => ((string?)tab.Attribute("Header"))?.Contains("UiKeys.SystemInfo", StringComparison.Ordinal) == true);
+            .Single(tab => ((string?)tab.Attribute("Header"))?.Contains("AppUiKeys.SystemInfo", StringComparison.Ordinal) == true);
     }
 
     private static int Occurrences(string text, string token) =>

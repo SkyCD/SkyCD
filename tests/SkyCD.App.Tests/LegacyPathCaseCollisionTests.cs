@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Catalog;
 using System;
 using System.Globalization;
@@ -455,6 +456,6 @@ public sealed class LegacyPathCaseCollisionTests
     [InlineData("en", CaseLoss)]
     [InlineData("lt", "Atveriant sujungiami keliai, kurie skiriasi didžiosiomis ir mažosiomis raidėmis")]
     public void LegacyCaseCollisionLabelIsTranslated(string culture, string expected) =>
-        Assert.Equal(expected, LocalizationService.Current.Get(UiKeys.DataLossFieldLegacyPathCaseCollision,
+        Assert.Equal(expected, LocalizationService.Current.Get(AppUiKeys.DataLossFieldLegacyPathCaseCollision,
             CultureInfo.GetCultureInfo(culture)));
 }

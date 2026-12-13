@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -51,7 +52,7 @@ public sealed class OptionsPluginListLoadingTests
             Assert.False(vm.ShowMarketplacePluginSection);
 
             // The Plugins → Settings page owns a second copy of this line; only the list page may show it here.
-            var scanText = LocalizationService.Current.Get(UiKeys.PluginScanInProgress);
+            var scanText = LocalizationService.Current.Get(AppUiKeys.PluginScanInProgress);
             var status = Assert.Single(
                 window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Text == scanText),
                 text => text.IsEffectivelyVisible);

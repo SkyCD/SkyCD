@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox;assembly=SkyCD.UI"
@@ -8,15 +9,15 @@
         Width="720" Height="480" MinWidth="520" MinHeight="320"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Icon="/Assets/skycd.ico"
-        Title="{i18n:Translate {x:Static i18n:UiKeys.FindCatalog}}">
+        Title="{i18n:Translate {x:Static appLoc:AppUiKeys.FindCatalog}}">
     <Grid Margin="{DynamicResource SkyInsetMd}" RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource SkySpaceSm}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
             <search:SearchTextBox Name="QueryTextBox"
-                                   PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.FindCatalogHint}}"
-                                   AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.FindCatalogHint}}"
+                                   PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.FindCatalogHint}}"
+                                   AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.FindCatalogHint}}"
                                    Text="{Binding Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <Button Grid.Column="1" MinWidth="90"
-                    Content="{i18n:Translate {x:Static i18n:UiKeys.Find}}"
+                    Content="{i18n:Translate {x:Static appLoc:AppUiKeys.Find}}"
                     Command="{Binding SearchCommand}" IsDefault="True" />
         </Grid>
         <ListBox Grid.Row="1" ItemsSource="{Binding Results}"
@@ -38,7 +39,7 @@
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
             <TextBlock VerticalAlignment="Center" Text="{Binding StatusText}" />
             <Button Grid.Column="1" MinWidth="90"
-                    Content="{i18n:Translate {x:Static i18n:UiKeys.OpenResult}}"
+                    Content="{i18n:Translate {x:Static appLoc:AppUiKeys.OpenResult}}"
                     Command="{Binding NavigateToResultCommand}" CommandParameter="{Binding SelectedResult}" />
             <Button Grid.Column="2" MinWidth="90" IsCancel="True"
                     Content="{i18n:Translate {x:Static i18n:UiKeys.Close}}" Click="OnCloseClicked" />

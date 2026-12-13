@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -50,10 +51,10 @@ public sealed partial class SourcePathsDialogViewModel : ObservableObject
 
     public ObservableCollection<SourcePathRowViewModel> Paths { get; } = [];
 
-    public string Title => LocalizationService.Current.Format(UiKeys.AdditionalSourcePathsTitle, VolumeName);
+    public string Title => LocalizationService.Current.Format(AppUiKeys.AdditionalSourcePathsTitle, VolumeName);
 
     public string OriginalSourceDisplay => string.IsNullOrWhiteSpace(OriginalSourcePath)
-        ? LocalizationService.Current.Get(UiKeys.OriginalSourcePathUnknown)
+        ? LocalizationService.Current.Get(AppUiKeys.OriginalSourcePathUnknown)
         : OriginalSourcePath;
 
     [ObservableProperty] private string? validationMessage;
@@ -77,7 +78,7 @@ public sealed partial class SourcePathsDialogViewModel : ObservableObject
 
             if (!OriginalLocationService.IsLocalFullPath(trimmed))
             {
-                ValidationMessage = LocalizationService.Current.Format(UiKeys.SourcePathMustBeAbsolute, trimmed);
+                ValidationMessage = LocalizationService.Current.Format(AppUiKeys.SourcePathMustBeAbsolute, trimmed);
                 paths = [];
                 return false;
             }

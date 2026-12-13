@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -49,8 +50,8 @@ public partial class ScanExclusionRuleItemViewModel : ObservableObject
     private void RefreshLocalization()
     {
         EntryTypeOptions.Clear();
-        EntryTypeOptions.Add(LocalizationService.Current.Get(UiKeys.EntryTypeFile));
-        EntryTypeOptions.Add(LocalizationService.Current.Get(UiKeys.EntryTypeFolder));
-        EntryTypeOptions.Add(LocalizationService.Current.Get(UiKeys.EntryTypeBoth));
+        EntryTypeOptions.Add(LocalizationService.Current.Get(AppUiKeys.EntryTypeFile));
+        EntryTypeOptions.Add(LocalizationService.Current.Get(AppUiKeys.EntryTypeFolder));
+        EntryTypeOptions.Add(LocalizationService.Current.Get(AppUiKeys.EntryTypeBoth));
     }
 }

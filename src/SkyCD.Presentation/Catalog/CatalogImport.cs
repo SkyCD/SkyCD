@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -351,11 +352,11 @@ internal static class CatalogImport
             }
             catch (InvalidHistoricalAscdPathException exception)
             {
-                throw new UnrepresentableNativeJsonPathException(exception.EntryPath, UiKeys.NativeJsonInvalidPath);
+                throw new UnrepresentableNativeJsonPathException(exception.EntryPath, AppUiKeys.NativeJsonInvalidPath);
             }
             catch (InvalidHistoricalAscdParentException exception)
             {
-                throw new UnrepresentableNativeJsonPathException(exception.EntryId, UiKeys.NativeJsonInvalidParent);
+                throw new UnrepresentableNativeJsonPathException(exception.EntryId, AppUiKeys.NativeJsonInvalidParent);
             }
         }
 
@@ -925,7 +926,7 @@ internal static class CatalogImport
                     ((i < parts.Length - 1 && existingNode.Type == CatalogDocumentType.File) ||
                      (isOwnedTerminal && isFile && existingNode.Type != CatalogDocumentType.File)))
                 {
-                    throw new UnrepresentableNativeJsonPathException(pathEntry.Path, UiKeys.NativeJsonFilePathConflict);
+                    throw new UnrepresentableNativeJsonPathException(pathEntry.Path, AppUiKeys.NativeJsonFilePathConflict);
                 }
 
                 if (!isOwnedTerminal && entries.ContainsKey(id))

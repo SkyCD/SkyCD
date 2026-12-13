@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -49,7 +50,7 @@ public partial class OptionsDialogViewModel
     private Task<bool> ConfirmRemoveAsync(string question) =>
         deleteConfirmation is null
             ? Task.FromResult(true)
-            : deleteConfirmation(LocalizationService.Current.Get(UiKeys.Remove), question);
+            : deleteConfirmation(LocalizationService.Current.Get(AppUiKeys.Remove), question);
 
     public void SetToolbarCustomization(IReadOnlyList<ToolbarCustomizationTarget> targets, string selectedId)
     {

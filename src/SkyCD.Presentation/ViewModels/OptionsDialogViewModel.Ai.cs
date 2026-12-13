@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -87,7 +88,7 @@ public partial class OptionsDialogViewModel
     {
         var candidate = new AiScanExclusionItemViewModel
         {
-            MimeType = LocalizationService.Current.Get(UiKeys.NewMimeType)
+            MimeType = LocalizationService.Current.Get(AppUiKeys.NewMimeType)
         };
         AiScanExclusions.Add(candidate);
         SelectedAiScanExclusion = candidate;

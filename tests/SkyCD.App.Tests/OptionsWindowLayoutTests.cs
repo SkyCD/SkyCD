@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -100,8 +101,8 @@ public class OptionsWindowLayoutTests
         var header = Assert.Single(table.Elements(Grids + "SkyGrid.Header"));
         var headings = header.Descendants(Avalonia + "TextBlock").ToArray();
         Assert.Equal(2, headings.Length);
-        Assert.Contains(headings, text => text.ToString().Contains("UiKeys.PropertyName", StringComparison.Ordinal));
-        Assert.Contains(headings, text => text.ToString().Contains("UiKeys.DefaultValue", StringComparison.Ordinal));
+        Assert.Contains(headings, text => text.ToString().Contains("AppUiKeys.PropertyName", StringComparison.Ordinal));
+        Assert.Contains(headings, text => text.ToString().Contains("AppUiKeys.DefaultValue", StringComparison.Ordinal));
 
         var template = Assert.Single(table.Descendants(Avalonia + "DataTemplate"));
         var textBoxes = template.Descendants(Avalonia + "TextBox").ToArray();
@@ -169,7 +170,7 @@ public class OptionsWindowLayoutTests
     {
         var section = GetToolbarSection();
         Assert.Equal("Auto,*", (string?)section.Attribute("RowDefinitions"));
-        Assert.Contains("UiKeys.CustomizeToolbarHint", section.ToString(), StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.CustomizeToolbarHint", section.ToString(), StringComparison.Ordinal);
 
         var commands = section.Descendants(Avalonia + "Button")
             .Select(button => button.Attribute("Command")?.Value ?? string.Empty)
@@ -197,7 +198,7 @@ public class OptionsWindowLayoutTests
         var toolbarButton = Assert.Single(GetToolbarSection().Descendants(Avalonia + "Button"),
             button => (string?)button.Attribute("Command") == "{Binding " + toolbarCommand + "}");
 
-        var expected = "{i18n:Translate {x:Static i18n:UiKeys." + labelKey + "}}";
+        var expected = "{i18n:Translate {x:Static appLoc:AppUiKeys." + labelKey + "}}";
         Assert.Equal(expected, (string?)detailsButton.Attribute("ToolTip.Tip"));
         Assert.Equal(expected, (string?)detailsButton.Attribute("AutomationProperties.Name"));
         Assert.Equal(expected, (string?)toolbarButton.Attribute("ToolTip.Tip"));
@@ -262,7 +263,7 @@ public class OptionsWindowLayoutTests
     {
         foreach (var culture in new[] { "en", "lt" })
         {
-            var yaml = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{culture}-UI.yaml");
+            var yaml = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{culture}-UI.yaml");
 
             Assert.Contains("toolbars:", yaml, StringComparison.Ordinal);
         }
@@ -323,22 +324,22 @@ public class OptionsWindowLayoutTests
 
         var settings = Assert.Single(viewer.Elements(Avalonia + "StackPanel"));
         var settingsMarkup = settings.ToString();
-        Assert.Contains("UiKeys.ScanSettings", settingsMarkup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.IncludeExtendedInfo", settingsMarkup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.IncludeMetadata", settingsMarkup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.ShowScanErrorsAfterScan", settingsMarkup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.SaveScanErrorsToComments", settingsMarkup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", settingsMarkup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.HiddenSystemEntries", settingsMarkup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.ScanSettings", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.IncludeExtendedInfo", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.IncludeMetadata", settingsMarkup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.ShowScanErrorsAfterScan", settingsMarkup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.SaveScanErrorsToComments", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.SkipSymbolicLinks", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.HiddenSystemEntries", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.ScanCompletionHeader", settingsMarkup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.EjectMediaAfterScan", settingsMarkup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.ActivateMainWindowAfterScan", settingsMarkup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.PlaySoundAfterScan", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.EjectMediaAfterScan", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.ActivateMainWindowAfterScan", settingsMarkup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.PlaySoundAfterScan", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("ResetScanExclusionRulesCommand", settingsMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("ScanConcurrency", settingsMarkup, StringComparison.Ordinal);
 
         Assert.DoesNotContain(section.Elements(Avalonia + "StackPanel"),
-            panel => panel.ToString().Contains("UiKeys.ScanSettings", StringComparison.Ordinal));
+            panel => panel.ToString().Contains("AppUiKeys.ScanSettings", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -356,18 +357,18 @@ public class OptionsWindowLayoutTests
 
         var form = Assert.Single(viewer.Elements(Avalonia + "StackPanel"));
         var markup = form.ToString();
-        Assert.Contains("UiKeys.ExclusionByAttributes", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.HiddenSystemEntries", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.ExclusionByAttributes", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.HiddenSystemEntries", markup, StringComparison.Ordinal);
         var policy = Assert.Single(form.Descendants(XName.Get("LabeledSelect", "using:SkyCD.UI.Controls.Inputs")));
         Assert.Equal("True", (string?)policy.Attribute("Clearable"));
         Assert.Equal("{Binding SelectedHiddenSystemPolicyIndex}", (string?)policy.Attribute("SelectedIndex"));
-        Assert.Contains("UiKeys.HiddenSystemPolicyPlaceholder", (string?)policy.Attribute("PlaceholderText"), StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.HiddenSystemPolicyPlaceholder", (string?)policy.Attribute("PlaceholderText"), StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.HiddenSystemPolicyInclude", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.SkipRecycleBins", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.SkipWellKnownSystemFolders", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.SkipEmptyFolders", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.SkipOnlineOnlyCloudFiles", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.SkipRecycleBins", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.SkipWellKnownSystemFolders", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.SkipEmptyFolders", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.SkipOnlineOnlyCloudFiles", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("ScanExclusionRules", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("IncludeExtendedInfo", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("ShowScanErrorsAfterScan", markup, StringComparison.Ordinal);
@@ -390,13 +391,13 @@ public class OptionsWindowLayoutTests
 
         var stack = Assert.Single(viewer.Elements(Avalonia + "StackPanel"));
         var markup = stack.ToString();
-        Assert.Contains("UiKeys.ScanConcurrencyMode", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.ScanConcurrencyManualWorkers", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.ScanConcurrencyCpuShare", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.ScanConcurrencyLoadShrink", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.ScanConcurrencyLoadSuspend", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.ScanConcurrencyHint", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.ScanConcurrencyMode", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.ScanConcurrencyManualWorkers", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.ScanConcurrencyCpuShare", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.ScanConcurrencyLoadShrink", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.ScanConcurrencyLoadSuspend", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.ScanConcurrencyHint", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("ShowScanErrorsAfterScan", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("ResetScanExclusionRulesCommand", markup, StringComparison.Ordinal);
         Assert.Equal(5, stack.Elements().Count(element => element.Name.LocalName == "Grid"));
@@ -413,12 +414,12 @@ public class OptionsWindowLayoutTests
         var toolbar = Assert.Single(section.Elements(Avalonia + "Grid"),
             grid => grid.Attribute("Grid.Row") is null);
         var toolbarMarkup = toolbar.ToString();
-        Assert.Contains("UiKeys.ExclusionRules", toolbarMarkup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.ExclusionRules", toolbarMarkup, StringComparison.Ordinal);
         Assert.Contains("ResetScanExclusionRulesCommand", toolbarMarkup, StringComparison.Ordinal);
         Assert.Contains("AddScanExclusionRuleCommand", toolbarMarkup, StringComparison.Ordinal);
         Assert.DoesNotContain("RemoveScanExclusionRuleCommand", toolbarMarkup, StringComparison.Ordinal);
         AssertRowAction(section, "RemoveScanExclusionRuleCommand");
-        Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", section.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.SkipSymbolicLinks", section.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("UiKeys.ScanCompletionHeader", section.ToString(), StringComparison.Ordinal);
 
         var rules = Assert.Single(section.Elements(Grids + "SkyGrid"));
@@ -444,11 +445,11 @@ public class OptionsWindowLayoutTests
 
         var markup = Assert.Single(viewer.Elements(Avalonia + "StackPanel")).ToString();
         Assert.DoesNotContain("UiKeys.ScanCompletionHeader", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.EjectMediaAfterScan", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.ActivateMainWindowAfterScan", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.PlaySoundAfterScan", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.EjectMediaAfterScan", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.ActivateMainWindowAfterScan", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.PlaySoundAfterScan", markup, StringComparison.Ordinal);
         Assert.Contains("MediaEjectionSupportHint", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("ResetScanExclusionRulesCommand", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("ScanExclusionRules", markup, StringComparison.Ordinal);
     }
@@ -468,12 +469,12 @@ public class OptionsWindowLayoutTests
         Assert.Equal("Disabled", (string?)viewer.Attribute("HorizontalScrollBarVisibility"));
 
         var markup = Assert.Single(viewer.Elements(Avalonia + "StackPanel")).ToString();
-        Assert.DoesNotContain("UiKeys.ScanNewItemPage", markup, StringComparison.Ordinal);
-        Assert.Contains("UiKeys.IncludeMetadata", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.IncludeExtendedInfo", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.ShowScanErrorsAfterScan", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.EjectMediaAfterScan", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.ScanNewItemPage", markup, StringComparison.Ordinal);
+        Assert.Contains("AppUiKeys.IncludeMetadata", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.IncludeExtendedInfo", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.ShowScanErrorsAfterScan", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.SkipSymbolicLinks", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.EjectMediaAfterScan", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("ResetScanExclusionRulesCommand", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("ScanExclusionRules", markup, StringComparison.Ordinal);
     }
@@ -543,7 +544,7 @@ public class OptionsWindowLayoutTests
             element => element.Name.LocalName == "SearchTextBox");
         Assert.Equal("{Binding CollectionsPage.MemberFilterText}", (string?)memberFilter.Attribute("Text"));
         Assert.Contains(section.Descendants(Avalonia + "TextBlock"),
-            block => (string?)block.Attribute("Text") == "{i18n:Translate {x:Static i18n:UiKeys.NoCollections}}");
+            block => (string?)block.Attribute("Text") == "{i18n:Translate {x:Static appLoc:AppUiKeys.NoCollections}}");
     }
 
     [Fact]

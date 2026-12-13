@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -84,7 +85,7 @@ public partial class MainWindow
                 {
                     if (canDrop && !LinuxDirectSaveDrag.IsValidName(file.Name))
                     {
-                        throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
+                        throw new IOException(LocalizationService.Current.Get(AppUiKeys.InternetFileInvalidName));
                     }
 
                     e.Pointer.Capture(null);
@@ -99,7 +100,7 @@ public partial class MainWindow
                 {
                     if (!WindowsVirtualFileDrag.IsValidName(file.Name))
                     {
-                        throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
+                        throw new IOException(LocalizationService.Current.Get(AppUiKeys.InternetFileInvalidName));
                     }
 
                     e.Pointer.Capture(null);
@@ -112,7 +113,7 @@ public partial class MainWindow
                 {
                     if (!MacFilePromiseDrag.IsValidName(file.Name))
                     {
-                        throw new IOException(LocalizationService.Current.Get(UiKeys.InternetFileInvalidName));
+                        throw new IOException(LocalizationService.Current.Get(AppUiKeys.InternetFileInvalidName));
                     }
 
                     e.Pointer.Capture(null);
@@ -123,7 +124,7 @@ public partial class MainWindow
                 {
                     // Start a native feedback-only drag on desktops with no file-promise protocol.
                     await DragDrop.DoDragDropAsync(drag.Press, new DataTransfer(), DragDropEffects.None);
-                    throw new PlatformNotSupportedException(LocalizationService.Current.Get(UiKeys.InternetFileDragUnavailable));
+                    throw new PlatformNotSupportedException(LocalizationService.Current.Get(AppUiKeys.InternetFileDragUnavailable));
                 }
             }
             finally

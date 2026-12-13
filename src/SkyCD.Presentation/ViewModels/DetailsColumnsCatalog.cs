@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using SkyCD.Documents;
 using SkyCD.UI.Controls.Lists;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -46,6 +47,7 @@ public static class DetailsColumnsCatalog
             Id = TypeId,
             HeaderKey = TextKeys.Type2,
             ValuePath = "DisplayType",
+            ValueBindingFactory = DisplayTypeBinding.Create,
             Width = new GridLength(120, GridUnitType.Pixel),
             IsVisibleByDefault = false
         },

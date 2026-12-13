@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Presentation.Plugins;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;

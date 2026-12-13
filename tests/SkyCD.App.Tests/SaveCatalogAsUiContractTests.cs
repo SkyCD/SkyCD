@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using SkyCD.App.Views;
@@ -38,8 +39,8 @@ public class SaveCatalogAsUiContractTests
             new(FileFormatDataLossCategories.Entries, "propertyNameOlderReaderCompatibilityUnchecked", 3)
         ]));
 
-        Assert.Equal(localization.Get(UiKeys.SaveWarningTitle), request.Title);
-        Assert.Equal(localization.Format(UiKeys.FormatWarningIntro, format), request.Question);
+        Assert.Equal(localization.Get(AppUiKeys.SaveWarningTitle), request.Title);
+        Assert.Equal(localization.Format(AppUiKeys.FormatWarningIntro, format), request.Question);
         Assert.Equal(QuestionButtons.SaveAnywayCancel, request.Buttons);
         Assert.NotNull(request.Details);
         Assert.Equal(2, request.Details.Count);

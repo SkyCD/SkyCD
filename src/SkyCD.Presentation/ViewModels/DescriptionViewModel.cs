@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Globalization;
 using System.Threading;
@@ -69,28 +70,28 @@ public sealed partial class DescriptionViewModel : ObservableObject
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorText);
 
     public string GenerateButtonText => Details.HasText
-        ? LocalizationService.Current.Get(UiKeys.Regenerate)
-        : LocalizationService.Current.Get(UiKeys.Generate);
+        ? LocalizationService.Current.Get(AppUiKeys.Regenerate)
+        : LocalizationService.Current.Get(AppUiKeys.Generate);
 
     /// <summary>Author or provenance line shown under the value.</summary>
     public string SourceText => catalogDescription is not null
-        ? LocalizationService.Current.Get(UiKeys.DescriptionCatalogSource)
+        ? LocalizationService.Current.Get(AppUiKeys.DescriptionCatalogSource)
         : Details.HasText ? ProvenanceText : string.Empty;
 
     public string StateText => catalogDescription is not null
         ? string.Empty
         : Details.State switch
         {
-            AiDescriptionState.Current => LocalizationService.Current.Get(UiKeys.AiDescriptionCurrent),
-            AiDescriptionState.Stale => LocalizationService.Current.Get(UiKeys.AiDescriptionStale),
+            AiDescriptionState.Current => LocalizationService.Current.Get(AppUiKeys.AiDescriptionCurrent),
+            AiDescriptionState.Stale => LocalizationService.Current.Get(AppUiKeys.AiDescriptionStale),
             AiDescriptionState.Failed => LocalizationService.Current.Format(
                 TextKeys.AiDescriptionFailedState,
                 Details.FailureReason ?? LocalizationService.Current.Get(TextKeys.Unknown)),
-            _ => LocalizationService.Current.Get(UiKeys.DescriptionEmpty)
+            _ => LocalizationService.Current.Get(AppUiKeys.DescriptionEmpty)
         };
 
     public string ProviderText => !Provider.IsPluginAvailable
-        ? LocalizationService.Current.Get(UiKeys.AiDescriptionUnavailable)
+        ? LocalizationService.Current.Get(AppUiKeys.AiDescriptionUnavailable)
         : !Provider.IsEnabled
             ? LocalizationService.Current.Format(TextKeys.AiDescriptionDisabled,
                 Provider.UnavailableReason ?? LocalizationService.Current.Get(TextKeys.Unknown))
@@ -210,22 +211,22 @@ public sealed partial class DescriptionViewModel : ObservableObject
 
     private static string DestinationText(string? destination) => destination switch
     {
-        "local-inference" => LocalizationService.Current.Get(UiKeys.DestinationLocalInference),
-        "cloud" => LocalizationService.Current.Get(UiKeys.DestinationCloud),
-        _ => LocalizationService.Current.Get(UiKeys.DestinationUnknown)
+        "local-inference" => LocalizationService.Current.Get(AppUiKeys.DestinationLocalInference),
+        "cloud" => LocalizationService.Current.Get(AppUiKeys.DestinationCloud),
+        _ => LocalizationService.Current.Get(AppUiKeys.DestinationUnknown)
     };
 
     private static string DescribeContext(
         SkyCD.SDK.Capabilities.Media.DescriptionContextOptions options)
     {
         var parts = new System.Collections.Generic.List<string>();
-        if (options.Filename) parts.Add(LocalizationService.Current.Get(UiKeys.ContextFilename));
-        if (options.Metadata) parts.Add(LocalizationService.Current.Get(UiKeys.ContextMetadata));
-        if (options.Text) parts.Add(LocalizationService.Current.Get(UiKeys.ContextText));
-        if (options.Images) parts.Add(LocalizationService.Current.Get(UiKeys.ContextImages));
-        if (options.Audio) parts.Add(LocalizationService.Current.Get(UiKeys.ContextAudio));
+        if (options.Filename) parts.Add(LocalizationService.Current.Get(AppUiKeys.ContextFilename));
+        if (options.Metadata) parts.Add(LocalizationService.Current.Get(AppUiKeys.ContextMetadata));
+        if (options.Text) parts.Add(LocalizationService.Current.Get(AppUiKeys.ContextText));
+        if (options.Images) parts.Add(LocalizationService.Current.Get(AppUiKeys.ContextImages));
+        if (options.Audio) parts.Add(LocalizationService.Current.Get(AppUiKeys.ContextAudio));
         return parts.Count == 0
-            ? LocalizationService.Current.Get(UiKeys.ContextNone)
+            ? LocalizationService.Current.Get(AppUiKeys.ContextNone)
             : string.Join(", ", parts);
     }
 }

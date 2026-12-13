@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:ct="clr-namespace:SkyCD.UI.Controls.Toolbars;assembly=SkyCD.UI"
@@ -52,27 +53,27 @@
 
     <DockPanel LastChildFill="True">
         <Menu DockPanel.Dock="Top" IsEnabled="{Binding IsCatalogInteractionEnabled}">
-            <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.FileMenu}}"
+            <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.FileMenu}}"
                       ItemsSource="{Binding FileMenuItems}"
                       views:CommandStatusHint.Enabled="True"
                       views:CommandStatusHint.Description="{Binding TopMenuItems[0].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
-            <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.EditMenu}}"
+            <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.EditMenu}}"
                       ItemsSource="{Binding EditMenuItems}"
                       views:CommandStatusHint.Enabled="True"
                       views:CommandStatusHint.Description="{Binding TopMenuItems[1].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
-            <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.ViewMenu}}"
+            <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.ViewMenu}}"
                       ItemsSource="{Binding ViewMenuItems}"
                       views:CommandStatusHint.Enabled="True"
                       views:CommandStatusHint.Description="{Binding TopMenuItems[2].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
-            <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.ToolsMenu}}"
+            <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.ToolsMenu}}"
                       ItemsSource="{Binding ToolsMenuItems}"
                       views:CommandStatusHint.Enabled="True"
                       views:CommandStatusHint.Description="{Binding TopMenuItems[3].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
-            <MenuItem Header="{i18n:Translate {x:Static i18n:UiKeys.HelpMenu}}"
+            <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.HelpMenu}}"
                       ItemsSource="{Binding HelpMenuItems}"
                       views:CommandStatusHint.Enabled="True"
                       views:CommandStatusHint.Description="{Binding TopMenuItems[4].Description}"
@@ -146,7 +147,7 @@
                                          IsVisible="{Binding IsRenaming}"
                                          VerticalAlignment="Center"
                                          ToolTip.Tip="{Binding RenameError}"
-                                         AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Rename}}"
+                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Rename}}"
                                          KeyDown="OnRenameEditorKeyDown"
                                          LostFocus="OnRenameEditorLostFocus" />
                                 <TextBlock Text="{Binding DecorationIndicator}" FontSize="{DynamicResource SkyFontCaption}" Opacity="0.8" VerticalAlignment="Center" />
@@ -170,10 +171,10 @@
                             IsVisible="{Binding IsQuickFilterOpen}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                         <search:SearchTextBox x:Name="QuickFindBox" Text="{Binding QuickFindQuery, Mode=TwoWay}"
-                                                 PlaceholderText="{i18n:Translate {x:Static i18n:UiKeys.QuickFind}}"
-                                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.QuickFind}}" />
+                                                 PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.QuickFind}}"
+                                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.QuickFind}}" />
                         <CheckBox Grid.Column="1" IsChecked="{Binding SearchWholeCatalog}"
-                                  Content="{i18n:Translate {x:Static i18n:UiKeys.WholeCatalog}}" />
+                                  Content="{i18n:Translate {x:Static appLoc:AppUiKeys.WholeCatalog}}" />
                     </Grid>
                 </StackPanel>
                 <Border DockPanel.Dock="Top"
@@ -216,10 +217,10 @@
                     <DockPanel IsVisible="{Binding ShowQuickFindResults}">
                         <Button DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="{DynamicResource SkyInsetSm}"
                                 Command="{Binding OpenQuickFindResultCommand}"
-                                Content="{i18n:Translate {x:Static i18n:UiKeys.OpenResult}}" />
+                                Content="{i18n:Translate {x:Static appLoc:AppUiKeys.OpenResult}}" />
                         <ListBox x:Name="QuickFindResultList" ItemsSource="{Binding QuickFindResults}"
                                  SelectedItem="{Binding SelectedQuickFindResult, Mode=TwoWay}"
-                                 AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.Results}}"
+                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Results}}"
                                  DoubleTapped="OnQuickFindResultDoubleTapped">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:CatalogFindResult">
@@ -259,7 +260,7 @@
                     BorderBrush="{DynamicResource ThemeAccentBrush}"
                     BorderThickness="2"
                     CornerRadius="{DynamicResource SkyCornerRadiusLarge}">
-                <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.DropToAddToLibrary}}"
+                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.DropToAddToLibrary}}"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
                            TextWrapping="Wrap"

@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -43,8 +44,8 @@ public class Issue161UiContractTests
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
 
         Assert.Contains("<TabControl", xaml, StringComparison.Ordinal);
-        Assert.Contains("Header=\"{i18n:Translate {x:Static i18n:UiKeys.General}}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Header=\"{i18n:Translate {x:Static i18n:UiKeys.Properties}}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.General}}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Properties}}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("<cp:PropertiesList", xaml, StringComparison.Ordinal);
     }
 
@@ -61,8 +62,8 @@ public class Issue161UiContractTests
         Assert.Contains("IReadOnlyDictionary<string, object?>", controlCode, StringComparison.Ordinal);
         Assert.DoesNotContain("<Button", controlXaml, StringComparison.Ordinal);
         Assert.Contains("Rows=\"{Binding InfoRows}\"", appXaml, StringComparison.Ordinal);
-        Assert.Contains("PropertyHeader=\"{i18n:Translate {x:Static i18n:UiKeys.Property}}\"", appXaml, StringComparison.Ordinal);
-        Assert.Contains("ValueHeader=\"{i18n:Translate {x:Static i18n:UiKeys.Value}}\"", appXaml, StringComparison.Ordinal);
+        Assert.Contains("PropertyHeader=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}\"", appXaml, StringComparison.Ordinal);
+        Assert.Contains("ValueHeader=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}\"", appXaml, StringComparison.Ordinal);
     }
 
     [Fact]

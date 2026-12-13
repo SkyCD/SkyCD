@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System.Globalization;
 using System.Linq;
 using SkyCD.Presentation.ViewModels;
@@ -8,8 +9,8 @@ namespace SkyCD.App.Tests;
 
 public class OptionsDialogUiGroupTests
 {
-    private static readonly string UiGroup = LocalizationService.Current.Get(UiKeys.UiGroup);
-    private static readonly string DetailsColumns = LocalizationService.Current.Get(UiKeys.DetailsColumns);
+    private static readonly string UiGroup = LocalizationService.Current.Get(AppUiKeys.UiGroup);
+    private static readonly string DetailsColumns = LocalizationService.Current.Get(AppUiKeys.DetailsColumns);
 
     [Theory]
     [InlineData("en", "User Interface (UI)", "Artificial Intelligence (AI)", "MCP Server", "MCP Tools",
@@ -22,11 +23,11 @@ public class OptionsDialogUiGroupTests
         var service = new LocalizationService();
         var culture = CultureInfo.GetCultureInfo(cultureCode);
 
-        Assert.Equal(uiGroup, service.Get(UiKeys.UiGroup, culture));
-        Assert.Equal(aiGroup, service.Get(UiKeys.AiGroup, culture));
+        Assert.Equal(uiGroup, service.Get(AppUiKeys.UiGroup, culture));
+        Assert.Equal(aiGroup, service.Get(AppUiKeys.AiGroup, culture));
         Assert.Equal(mcpPage, service.Get(TextKeys.MCP, culture));
-        Assert.Equal(mcpTools, service.Get(UiKeys.McpTools, culture));
-        Assert.Equal(mcpSettingsHeading, service.Get(UiKeys.McpServerSettings, culture));
+        Assert.Equal(mcpTools, service.Get(AppUiKeys.McpTools, culture));
+        Assert.Equal(mcpSettingsHeading, service.Get(AppUiKeys.McpServerSettings, culture));
     }
 
     [Fact]
@@ -68,7 +69,7 @@ public class OptionsDialogUiGroupTests
 
         Assert.True(vm.IsToolbarCategorySelected);
         Assert.True(vm.ShowToolbarSection);
-        Assert.Equal($"{UiGroup}  >  {LocalizationService.Current.Get(UiKeys.Toolbar)}", vm.CurrentCategoryPath);
+        Assert.Equal($"{UiGroup}  >  {LocalizationService.Current.Get(AppUiKeys.Toolbar)}", vm.CurrentCategoryPath);
     }
 
     [Fact]

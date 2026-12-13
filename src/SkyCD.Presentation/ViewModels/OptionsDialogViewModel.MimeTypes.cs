@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,11 +30,11 @@ public partial class OptionsDialogViewModel
     public void ValidateMimeExtensions() => SetMimeExtensionsValidation(ReadMimeExtensions());
 
     private void SetMimeTypeValidation(string? type) =>
-        MimeTypeValidationMessage = type is null ? LocalizationService.Current.Get(UiKeys.InvalidMimeType) : null;
+        MimeTypeValidationMessage = type is null ? LocalizationService.Current.Get(AppUiKeys.InvalidMimeType) : null;
 
     private void SetMimeExtensionsValidation(string?[] extensions) =>
         MimeExtensionsValidationMessage = extensions.Length == 0 || extensions.Any(extension => extension is null)
-            ? LocalizationService.Current.Get(UiKeys.InvalidMimeExtensions)
+            ? LocalizationService.Current.Get(AppUiKeys.InvalidMimeExtensions)
             : null;
 
     private string?[] ReadMimeExtensions() =>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

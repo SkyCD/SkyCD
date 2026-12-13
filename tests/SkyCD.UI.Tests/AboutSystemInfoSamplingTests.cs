@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System.Globalization;
 using System.Linq;
 using Avalonia.Automation.Peers;
@@ -33,8 +34,8 @@ public sealed class AboutSystemInfoSamplingTests
         {
             var meters = window.GetVisualDescendants().OfType<ProgressBar>().ToArray();
             Assert.Equal(2, meters.Length);
-            Assert.Equal(localization.Get(UiKeys.Cpu), ControlAutomationPeer.CreatePeerForElement(meters[0]).GetName());
-            Assert.Equal(localization.Get(UiKeys.Memory), ControlAutomationPeer.CreatePeerForElement(meters[1]).GetName());
+            Assert.Equal(localization.Get(AppUiKeys.Cpu), ControlAutomationPeer.CreatePeerForElement(meters[0]).GetName());
+            Assert.Equal(localization.Get(AppUiKeys.Memory), ControlAutomationPeer.CreatePeerForElement(meters[1]).GetName());
         }
         finally
         {

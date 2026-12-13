@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -35,7 +36,7 @@ public static class MediaMetadataValueFormatter
             }
         }
 
-        var translationKey = PreviewKeys.FieldPrefix + string.Join(
+        var translationKey = AppPreviewKeys.FieldPrefix + string.Join(
             '_',
             SplitWords(key).Select(static word => word.ToLowerInvariant()));
         var translated = LocalizationService.Current.Get(translationKey);

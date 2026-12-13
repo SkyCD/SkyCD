@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.UI.Controls.Selectors.MultiSelectDropdown;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;

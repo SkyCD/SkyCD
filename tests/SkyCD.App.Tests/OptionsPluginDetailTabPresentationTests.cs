@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -69,7 +70,7 @@ public sealed class OptionsPluginDetailTabPresentationTests
 
         var placeholder = Assert.Single(textBlocks,
             element => ((string?)element.Attribute("IsVisible")) == "{Binding ShowMarketplacePluginSummaryEmptyState}");
-        Assert.Contains("UiKeys.NoPluginDescription", (string?)placeholder.Attribute("Text"));
+        Assert.Contains("AppUiKeys.NoPluginDescription", (string?)placeholder.Attribute("Text"));
         Assert.Equal("caption", (string?)placeholder.Attribute("Classes"));
         Assert.Equal("{DynamicResource ThemeForegroundLowBrush}", (string?)placeholder.Attribute("Foreground"));
         Assert.Equal("Wrap", (string?)placeholder.Attribute("TextWrapping"));

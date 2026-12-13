@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -65,10 +66,10 @@ public class PropertiesWindowDescriptionRowTests
 
             var texts = RowTexts(list, viewModel.DescriptionHeader);
             Assert.Contains(description, texts);
-            Assert.Contains(LocalizationService.Current.Get(UiKeys.DescriptionCatalogSource), texts);
+            Assert.Contains(LocalizationService.Current.Get(AppUiKeys.DescriptionCatalogSource), texts);
 
             // Without a provider the row offers no AI generation, and Copy stays available for the stored text.
-            Assert.DoesNotContain(texts, text => text == LocalizationService.Current.Get(UiKeys.Generate));
+            Assert.DoesNotContain(texts, text => text == LocalizationService.Current.Get(AppUiKeys.Generate));
             Assert.Contains(window.GetVisualDescendants().OfType<Button>(),
                 button => button.IsEffectivelyVisible && Equals(button.Command, viewModel.Description!.CopyCommand));
 
@@ -215,7 +216,7 @@ public class PropertiesWindowDescriptionRowTests
 
         var tabs = Assert.Single(window.GetVisualDescendants().OfType<TabControl>());
         tabs.SelectedItem = tabs.Items.OfType<TabItem>()
-            .Single(tab => (string?)tab.Header == LocalizationService.Current.Get(UiKeys.Properties));
+            .Single(tab => (string?)tab.Header == LocalizationService.Current.Get(AppUiKeys.Properties));
         Dispatcher.UIThread.RunJobs();
 
         var list = window.FindControl<PropertiesList>("InfoPropertiesList")

@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.UI.Localization;
 using System;
@@ -199,55 +200,55 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             var pluginsGroup = LocalizationService.Current.Get(TextKeys.Plugins);
             // Presentation settings share one UI group. Its members stay contiguous so the sidebar
             // renders the whole group at the position of its first entry.
-            var uiGroup = LocalizationService.Current.Get(UiKeys.UiGroup);
+            var uiGroup = LocalizationService.Current.Get(AppUiKeys.UiGroup);
             List<OptionsSettingCategory> categories =
             [
-                new("plugins", LocalizationService.Current.Get(UiKeys.PluginCatalogPage), 0,
+                new("plugins", LocalizationService.Current.Get(AppUiKeys.PluginCatalogPage), 0,
                     Group: pluginsGroup),
                 new("language", LocalizationService.Current.Get(TextKeys.Language), 1),
                 new("statuses", LocalizationService.Current.Get(TextKeys.Statuses), 3),
-                new("custom-properties", LocalizationService.Current.Get(UiKeys.CustomProperties), 4)
+                new("custom-properties", LocalizationService.Current.Get(AppUiKeys.CustomProperties), 4)
             ];
 
             if (mimeTypeRegistry is not null)
             {
-                categories.Add(new(MimeTypesCategoryId, LocalizationService.Current.Get(UiKeys.MimeTypes)));
+                categories.Add(new(MimeTypesCategoryId, LocalizationService.Current.Get(AppUiKeys.MimeTypes)));
             }
 
             if (CollectionsPage is not null)
             {
-                categories.Add(new(CollectionsCategoryId, LocalizationService.Current.Get(UiKeys.Collections),
+                categories.Add(new(CollectionsCategoryId, LocalizationService.Current.Get(AppUiKeys.Collections),
                     CollectionsCategoryIndex));
             }
 
-            categories.Add(new(RequiredFieldsCategoryId, LocalizationService.Current.Get(UiKeys.FieldsByFileType)));
+            categories.Add(new(RequiredFieldsCategoryId, LocalizationService.Current.Get(AppUiKeys.FieldsByFileType)));
 
-            var scanGroup = LocalizationService.Current.Get(UiKeys.ScanExclusions);
+            var scanGroup = LocalizationService.Current.Get(AppUiKeys.ScanExclusions);
             categories.AddRange(
             [
-                new(ScanCategoryId, LocalizationService.Current.Get(UiKeys.ScanSettings), ScanCategoryIndex),
-                new(ScanExclusionsCategoryId, LocalizationService.Current.Get(UiKeys.ExclusionByAttributes),
+                new(ScanCategoryId, LocalizationService.Current.Get(AppUiKeys.ScanSettings), ScanCategoryIndex),
+                new(ScanExclusionsCategoryId, LocalizationService.Current.Get(AppUiKeys.ExclusionByAttributes),
                     ScanExclusionsCategoryIndex, Group: scanGroup),
-                new(ScanRulesCategoryId, LocalizationService.Current.Get(UiKeys.ExclusionByScanName),
+                new(ScanRulesCategoryId, LocalizationService.Current.Get(AppUiKeys.ExclusionByScanName),
                     ScanRulesCategoryIndex, Group: scanGroup),
-                new(ScanPerformanceCategoryId, LocalizationService.Current.Get(UiKeys.ScanConcurrencyHeader),
+                new(ScanPerformanceCategoryId, LocalizationService.Current.Get(AppUiKeys.ScanConcurrencyHeader),
                     ScanPerformanceCategoryIndex),
-                new(ScanCompletionCategoryId, LocalizationService.Current.Get(UiKeys.ScanCompletionPage),
-                    ScanCompletionCategoryIndex, Group: LocalizationService.Current.Get(UiKeys.EventsGroup)),
-                new(ScanNewItemCategoryId, LocalizationService.Current.Get(UiKeys.ScanNewItemPage),
-                    ScanNewItemCategoryIndex, Group: LocalizationService.Current.Get(UiKeys.EventsGroup)),
-                new("details-columns", LocalizationService.Current.Get(UiKeys.DetailsColumns), 7,
+                new(ScanCompletionCategoryId, LocalizationService.Current.Get(AppUiKeys.ScanCompletionPage),
+                    ScanCompletionCategoryIndex, Group: LocalizationService.Current.Get(AppUiKeys.EventsGroup)),
+                new(ScanNewItemCategoryId, LocalizationService.Current.Get(AppUiKeys.ScanNewItemPage),
+                    ScanNewItemCategoryIndex, Group: LocalizationService.Current.Get(AppUiKeys.EventsGroup)),
+                new("details-columns", LocalizationService.Current.Get(AppUiKeys.DetailsColumns), 7,
                     Group: uiGroup),
-                new(ToolbarCategoryId, LocalizationService.Current.Get(UiKeys.Toolbar), ToolbarCategoryIndex,
+                new(ToolbarCategoryId, LocalizationService.Current.Get(AppUiKeys.Toolbar), ToolbarCategoryIndex,
                     Group: uiGroup)
             ]);
 
             // Every AI surface shares one appended group. MCP keeps its historical built-in index but is
             // appended here so the group stays below the always-present pages.
-            var aiGroup = LocalizationService.Current.Get(UiKeys.AiGroup);
+            var aiGroup = LocalizationService.Current.Get(AppUiKeys.AiGroup);
             if (IsAiDescriptionAvailable)
             {
-                categories.Add(new("ai-description", LocalizationService.Current.Get(UiKeys.AiDescriptionShort),
+                categories.Add(new("ai-description", LocalizationService.Current.Get(AppUiKeys.AiDescriptionShort),
                     AiDescriptionCategoryIndex, Group: aiGroup));
             }
 
@@ -255,7 +256,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                 Group: aiGroup));
 
             // Tool exposure applies to the MCP server itself, so the page stays available without AI plugins.
-            categories.Add(new(McpToolsCategoryId, LocalizationService.Current.Get(UiKeys.McpTools),
+            categories.Add(new(McpToolsCategoryId, LocalizationService.Current.Get(AppUiKeys.McpTools),
                 McpToolsCategoryIndex, Group: aiGroup));
 
             // Every plugin page is a configuration page. Data-management pages (locations, detectors, AI
@@ -274,7 +275,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                     Group: NormalizeGroup(page.Group))));
 
             // The settings page lives in the Plugins group; keeping it last keeps the legacy index mapping intact.
-            categories.Add(new(PluginsSettingsCategoryId, LocalizationService.Current.Get(UiKeys.Settings),
+            categories.Add(new(PluginsSettingsCategoryId, LocalizationService.Current.Get(AppUiKeys.Settings),
                 Group: pluginsGroup));
             return categories;
         }
@@ -314,8 +315,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     public bool ShowPluginActionsSection =>
         IsPluginsCategorySelected &&
         MatchesSearch("actions", "refresh", "plugin actions",
-            LocalizationService.Current.Get(UiKeys.Actions),
-            LocalizationService.Current.Get(UiKeys.Refresh));
+            LocalizationService.Current.Get(AppUiKeys.Actions),
+            LocalizationService.Current.Get(AppUiKeys.Refresh));
 
     public bool ShowPluginInfoSection =>
         IsPluginsCategorySelected &&
@@ -436,9 +437,9 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         var name = row.Name.Trim();
         row.NameValidationMessage = string.IsNullOrEmpty(name) || CustomProperties.Any(other =>
             other != row && string.Equals(name, other.Name.Trim(), StringComparison.OrdinalIgnoreCase))
-            ? LocalizationService.Current.Get(UiKeys.InvalidPropertyNames)
+            ? LocalizationService.Current.Get(AppUiKeys.InvalidPropertyNames)
             : string.Equals(name, KnownPropertyKeys.Rating, StringComparison.OrdinalIgnoreCase)
-                ? LocalizationService.Current.Format(UiKeys.ReservedCustomPropertyName, KnownPropertyKeys.Rating)
+                ? LocalizationService.Current.Format(AppUiKeys.ReservedCustomPropertyName, KnownPropertyKeys.Rating)
                 : null;
     }
 
@@ -668,7 +669,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     public string SelectedPluginDescription =>
         HasPluginDescription
             ? SelectedPlugin!.Description
-            : LocalizationService.Current.Get(UiKeys.NoPluginDescription);
+            : LocalizationService.Current.Get(AppUiKeys.NoPluginDescription);
 
     public void SetDisabledPluginIds(IEnumerable<string>? pluginIds)
     {
@@ -862,7 +863,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         {
             return MatchesSearch(
                 LocalizationService.Current.Get(TextKeys.Plugins),
-                LocalizationService.Current.Get(UiKeys.PluginFilterInstalled),
+                LocalizationService.Current.Get(AppUiKeys.PluginFilterInstalled),
                 "plugin",
                 "installed");
         }
@@ -870,17 +871,17 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         if (category.Id == ToolbarCategoryId)
         {
             return MatchesSearch(
-                LocalizationService.Current.Get(UiKeys.CustomizeToolbar),
-                LocalizationService.Current.Get(UiKeys.CustomizeToolbarHint),
-                LocalizationService.Current.Get(UiKeys.ToolbarCommands),
-                LocalizationService.Current.Get(UiKeys.ToolbarButtons));
+                LocalizationService.Current.Get(AppUiKeys.CustomizeToolbar),
+                LocalizationService.Current.Get(AppUiKeys.CustomizeToolbarHint),
+                LocalizationService.Current.Get(AppUiKeys.ToolbarCommands),
+                LocalizationService.Current.Get(AppUiKeys.ToolbarButtons));
         }
 
         if (category.Id == McpToolsCategoryId)
         {
             return MatchesSearch(
-                LocalizationService.Current.Get(UiKeys.McpTools),
-                LocalizationService.Current.Get(UiKeys.McpServer),
+                LocalizationService.Current.Get(AppUiKeys.McpTools),
+                LocalizationService.Current.Get(AppUiKeys.McpServer),
                 "tools",
                 "exposed");
         }
@@ -889,11 +890,11 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     }
 
     private static bool IsExpandedAbbreviationGroup(string group) =>
-        string.Equals(group, LocalizationService.Current.Get(UiKeys.UiGroup), StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(group, LocalizationService.Current.Get(UiKeys.AiGroup), StringComparison.OrdinalIgnoreCase);
+        string.Equals(group, LocalizationService.Current.Get(AppUiKeys.UiGroup), StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(group, LocalizationService.Current.Get(AppUiKeys.AiGroup), StringComparison.OrdinalIgnoreCase);
 
     private static bool IsScanExclusionsGroup(string group) =>
-        string.Equals(group, LocalizationService.Current.Get(UiKeys.ScanExclusions), StringComparison.OrdinalIgnoreCase);
+        string.Equals(group, LocalizationService.Current.Get(AppUiKeys.ScanExclusions), StringComparison.OrdinalIgnoreCase);
 
     partial void OnSelectedSettingCategoryChanged(OptionsSettingCategory? oldValue, OptionsSettingCategory? newValue)
     {

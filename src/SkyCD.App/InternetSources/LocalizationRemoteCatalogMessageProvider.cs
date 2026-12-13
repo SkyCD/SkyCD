@@ -1,4 +1,5 @@
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.InternetSources;

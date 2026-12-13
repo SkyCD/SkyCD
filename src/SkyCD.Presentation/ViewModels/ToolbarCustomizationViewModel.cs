@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -120,7 +121,7 @@ public sealed partial class ToolbarCustomizationViewModel : ObservableObject
 
         // No ConfigureAwait(false): the removal below touches UI-bound state and must resume on the caller's context.
         if (deleteConfirmation is not null && !await deleteConfirmation(
-                LocalizationService.Current.Get(UiKeys.Remove),
+                LocalizationService.Current.Get(AppUiKeys.Remove),
                 LocalizationService.Current.Format(TextKeys.RemoveToolbarEntryConfirm, entry.Label)))
         {
             return;

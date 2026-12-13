@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -38,8 +39,8 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
         this.images = images;
         this.valueLocalizer = valueLocalizer ?? new PropertyValueLocalizer();
 
-        StatusText = LocalizationService.Current.Get(PreviewKeys.StateNoSelection);
-        StateMessage = LocalizationService.Current.Get(PreviewKeys.SelectItemToPreview);
+        StatusText = LocalizationService.Current.Get(AppPreviewKeys.StateNoSelection);
+        StateMessage = LocalizationService.Current.Get(AppPreviewKeys.SelectItemToPreview);
     }
 
     [ObservableProperty] private MediaPreviewState state = MediaPreviewState.NoSelection;
@@ -244,8 +245,8 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
             {
                 rows.Add(new MediaPreviewFieldRow(
                     MediaMetadataValueFormatter.ResolveLabel(view.Key, view.PluginId),
-                    LocalizationService.Current.Get(PreviewKeys.ValueNotAvailable),
-                    LocalizationService.Current.Get(PreviewKeys.FailedValueHint),
+                    LocalizationService.Current.Get(AppPreviewKeys.ValueNotAvailable),
+                    LocalizationService.Current.Get(AppPreviewKeys.FailedValueHint),
                     IsStale: false,
                     view.IsUserEdited,
                     IsFailed: true,
@@ -272,26 +273,26 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
         if (view.IsUserEdited)
         {
             return view.CapturedValue is null
-                ? LocalizationService.Current.Get(PreviewKeys.OriginUserEdited)
+                ? LocalizationService.Current.Get(AppPreviewKeys.OriginUserEdited)
                 : LocalizationService.Current.Format(
-                    PreviewKeys.CapturedValueHint,
+                    AppPreviewKeys.CapturedValueHint,
                     MediaMetadataValueFormatter.FormatProperty(view.Key, view.CapturedValue, view.Type, view.Unit, valueLocalizer));
         }
 
-        return view.IsFromStaleRecord ? LocalizationService.Current.Get(PreviewKeys.StaleValueHint) : null;
+        return view.IsFromStaleRecord ? LocalizationService.Current.Get(AppPreviewKeys.StaleValueHint) : null;
     }
 
     private static string ResolveStatusText(MediaPreviewState state) => LocalizationService.Current.Get(state switch
     {
         MediaPreviewState.Loading => PreviewKeys.StateLoading,
-        MediaPreviewState.Ready => PreviewKeys.StateReady,
-        MediaPreviewState.Stale => PreviewKeys.StateStale,
-        MediaPreviewState.Unsupported => PreviewKeys.StateUnsupported,
-        MediaPreviewState.Failed => PreviewKeys.StateFailed,
-        MediaPreviewState.MissingArtifact => PreviewKeys.StateMissingArtifact,
-        MediaPreviewState.TooLarge => PreviewKeys.StateTooLarge,
-        MediaPreviewState.NoSelection => PreviewKeys.StateNoSelection,
-        _ => PreviewKeys.StateUnavailable
+        MediaPreviewState.Ready => AppPreviewKeys.StateReady,
+        MediaPreviewState.Stale => AppPreviewKeys.StateStale,
+        MediaPreviewState.Unsupported => AppPreviewKeys.StateUnsupported,
+        MediaPreviewState.Failed => AppPreviewKeys.StateFailed,
+        MediaPreviewState.MissingArtifact => AppPreviewKeys.StateMissingArtifact,
+        MediaPreviewState.TooLarge => AppPreviewKeys.StateTooLarge,
+        MediaPreviewState.NoSelection => AppPreviewKeys.StateNoSelection,
+        _ => AppPreviewKeys.StateUnavailable
     });
 
     private static string? ResolveStateMessage(EntryPreviewSnapshot snapshot, IImage? image, string? text)
@@ -308,12 +309,12 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
 
         return snapshot.State switch
         {
-            MediaPreviewState.NoSelection => LocalizationService.Current.Get(PreviewKeys.SelectItemToPreview),
-            MediaPreviewState.Unsupported => LocalizationService.Current.Get(PreviewKeys.PreviewNotSupported),
-            MediaPreviewState.Failed => LocalizationService.Current.Get(PreviewKeys.PreviewFailed),
-            MediaPreviewState.MissingArtifact => LocalizationService.Current.Get(PreviewKeys.PreviewArtifactMissing),
-            MediaPreviewState.TooLarge => LocalizationService.Current.Get(PreviewKeys.PreviewTooLarge),
-            _ => LocalizationService.Current.Get(PreviewKeys.NoPreviewStored)
+            MediaPreviewState.NoSelection => LocalizationService.Current.Get(AppPreviewKeys.SelectItemToPreview),
+            MediaPreviewState.Unsupported => LocalizationService.Current.Get(AppPreviewKeys.PreviewNotSupported),
+            MediaPreviewState.Failed => LocalizationService.Current.Get(AppPreviewKeys.PreviewFailed),
+            MediaPreviewState.MissingArtifact => LocalizationService.Current.Get(AppPreviewKeys.PreviewArtifactMissing),
+            MediaPreviewState.TooLarge => LocalizationService.Current.Get(AppPreviewKeys.PreviewTooLarge),
+            _ => LocalizationService.Current.Get(AppPreviewKeys.NoPreviewStored)
         };
     }
 

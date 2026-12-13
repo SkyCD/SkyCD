@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -9,7 +10,7 @@
         mc:Ignorable="d" d:DesignWidth="560" d:DesignHeight="480"
         x:Class="SkyCD.App.Views.TagsWindow"
         x:DataType="vm:TagsDialogViewModel"
-        Title="{i18n:Translate {x:Static ui:UiKeys.ManageTags}}"
+        Title="{i18n:Translate {x:Static appLoc:AppUiKeys.ManageTags}}"
         Width="560" Height="480"
         WindowStartupLocation="CenterOwner">
     <DockPanel Margin="{DynamicResource SkyInsetMd}">
@@ -18,9 +19,9 @@
             <Button Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.Close}}" Command="{Binding ConfirmCommand}" IsCancel="True" />
         </StackPanel>
         <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}" RowDefinitions="Auto,*,Auto">
-            <TextBlock Grid.Row="0" Grid.Column="0" Text="{i18n:Translate {x:Static ui:UiKeys.Tags}}" FontWeight="Bold" Margin="{DynamicResource SkyGapBottomXs}" />
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Tags}}" FontWeight="Bold" Margin="{DynamicResource SkyGapBottomXs}" />
             <ListBox x:Name="PART_TagList" Grid.Row="1" Grid.Column="0" ItemsSource="{Binding Tags}" SelectedItem="{Binding SelectedTag, Mode=TwoWay}" MinHeight="180"
-                     AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.Tags}}">
+                     AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.Tags}}">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:TagAssignmentViewModel">
                         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
@@ -31,25 +32,25 @@
                 </ListBox.ItemTemplate>
             </ListBox>
             <StackPanel Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Spacing="{DynamicResource SkySpaceSm}">
-                <input:LabeledTextBox Label="{i18n:Translate {x:Static ui:UiKeys.NewTag}}"
-                                      Text="{Binding NewTagName, Mode=TwoWay}" AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.TagName}}" />
-                <Button HorizontalAlignment="Right" Classes="text-action" x:Name="PART_CreateButton" Content="{i18n:Translate {x:Static ui:UiKeys.NewTag}}" Command="{Binding CreateTagCommand}" />
+                <input:LabeledTextBox Label="{i18n:Translate {x:Static appLoc:AppUiKeys.NewTag}}"
+                                      Text="{Binding NewTagName, Mode=TwoWay}" AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.TagName}}" />
+                <Button HorizontalAlignment="Right" Classes="text-action" x:Name="PART_CreateButton" Content="{i18n:Translate {x:Static appLoc:AppUiKeys.NewTag}}" Command="{Binding CreateTagCommand}" />
                 <Separator Margin="{DynamicResource SkyGapYSm}" />
-                <input:LabeledTextBox Label="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}"
-                                      Text="{Binding RenameTo, Mode=TwoWay}" AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}" />
-                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.RenameTag}}" Command="{Binding RenameTagCommand}" />
+                <input:LabeledTextBox Label="{i18n:Translate {x:Static appLoc:AppUiKeys.RenameTag}}"
+                                      Text="{Binding RenameTo, Mode=TwoWay}" AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RenameTag}}" />
+                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static appLoc:AppUiKeys.RenameTag}}" Command="{Binding RenameTagCommand}" />
                 <Separator Margin="{DynamicResource SkyGapYSm}" />
-                <TextBlock Text="{i18n:Translate {x:Static ui:UiKeys.MergeInto}}" />
-                <input:LabeledSelect ItemsSource="{Binding Tags}" UseInput="True" AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.MergeTags}}" SelectedValue="{Binding MergeTarget, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.MergeInto}}" />
+                <input:LabeledSelect ItemsSource="{Binding Tags}" UseInput="True" AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.MergeTags}}" SelectedValue="{Binding MergeTarget, Mode=TwoWay}" HorizontalAlignment="Stretch"
                                      DisplayMemberBinding="{ReflectionBinding Name}" />
-                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.MergeTags}}" Command="{Binding MergeTagsCommand}" />
+                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static appLoc:AppUiKeys.MergeTags}}" Command="{Binding MergeTagsCommand}" />
                 <Separator Margin="{DynamicResource SkyGapYSm}" />
-                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.DeleteTag}}" Command="{Binding DeleteTagCommand}" />
+                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static appLoc:AppUiKeys.DeleteTag}}" Command="{Binding DeleteTagCommand}" />
             </StackPanel>
             <StackPanel Grid.Row="2" Grid.Column="0" Margin="{DynamicResource SkyGapTopSm}" Spacing="{DynamicResource SkySpaceSm}">
-                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.ShowItems}}" Command="{Binding ShowItemsCommand}" />
+                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static appLoc:AppUiKeys.ShowItems}}" Command="{Binding ShowItemsCommand}" />
                 <ListBox ItemsSource="{Binding FilterResults}" SelectedItem="{Binding SelectedResult, Mode=TwoWay}" MaxHeight="120"
-                         AutomationProperties.Name="{i18n:Translate {x:Static ui:UiKeys.AssignedItems}}">
+                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AssignedItems}}">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:CatalogFindResult">
                             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
@@ -59,7 +60,7 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static ui:UiKeys.OpenResult}}" Command="{Binding NavigateToSelectedCommand}" />
+                <Button HorizontalAlignment="Right" Classes="text-action" Content="{i18n:Translate {x:Static appLoc:AppUiKeys.OpenResult}}" Command="{Binding NavigateToSelectedCommand}" />
             </StackPanel>
         </Grid>
     </DockPanel>

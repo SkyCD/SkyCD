@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -30,7 +31,7 @@ public sealed class PluginErrorWindow : Window
             ?? "The plugin could not complete the operation.";
         if (duringStartup)
         {
-            message = LocalizationService.Current.Format(UiKeys.PluginStartupFailure, failure.PluginId,
+            message = LocalizationService.Current.Format(AppUiKeys.PluginStartupFailure, failure.PluginId,
                 failure.Operation == "media-settings" ? failure.Reason ?? message : message);
         }
 

@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -24,8 +25,8 @@ public sealed class AiDescriptionUiContractTests
     public void PropertiesWindow_ShowsUnifiedDescriptionAsARowInThePropertiesList()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
-        var propertiesTab = SectionOf(xaml, "<TabItem Header=\"{i18n:Translate {x:Static i18n:UiKeys.Properties}}\"");
-        var generalTab = SectionOf(xaml, "<TabItem Header=\"{i18n:Translate {x:Static i18n:UiKeys.General}}\"");
+        var propertiesTab = SectionOf(xaml, "<TabItem Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Properties}}\"");
+        var generalTab = SectionOf(xaml, "<TabItem Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.General}}\"");
 
         // The description row lives in the Properties list, not as a block under the comments editor.
         Assert.Contains("<cp:PropertiesList x:Name=\"InfoPropertiesList\"", propertiesTab, StringComparison.Ordinal);
@@ -41,7 +42,7 @@ public sealed class AiDescriptionUiContractTests
         Assert.Contains(".Description.CanCopy}", propertiesTab, StringComparison.Ordinal);
         Assert.Contains(".Description.CanShowClear}", propertiesTab, StringComparison.Ordinal);
         Assert.DoesNotContain("Description.AdoptCommand", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("UiKeys.AiDescription}}", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("AppUiKeys.AiDescription}}", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("RtfText=\"{Binding DescriptionText", xaml, StringComparison.Ordinal);
 
         // General keeps only the name, rating and comments; comments take the space the block used.
@@ -117,8 +118,8 @@ public sealed class AiDescriptionUiContractTests
 
         foreach (var language in new[] { "en", "lt" })
         {
-            var ui = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{language}-UI.yaml");
-            var text = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{language}-Text.yaml");
+            var ui = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-UI.yaml");
+            var text = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-Text.yaml");
 
             foreach (var key in new[]
                      {
@@ -146,7 +147,7 @@ public sealed class AiDescriptionUiContractTests
 
         foreach (var language in new[] { "en", "lt" })
         {
-            var ui = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{language}-UI.yaml");
+            var ui = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-UI.yaml");
             Assert.Contains("ai_provider_category:", ui, StringComparison.Ordinal);
         }
     }
@@ -156,9 +157,9 @@ public sealed class AiDescriptionUiContractTests
     {
         foreach (var language in new[] { "en", "lt" })
         {
-            var ui = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{language}-UI.yaml");
-            var text = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{language}-Text.yaml");
-            var metadata = ReadRepoFile("src", "SkyCD.UI", "Translations", $"{language}-Metadata.yaml");
+            var ui = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-UI.yaml");
+            var text = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-Text.yaml");
+            var metadata = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-Metadata.yaml");
 
             foreach (var key in new[]
                      {
@@ -236,7 +237,7 @@ public sealed class AiDescriptionUiContractTests
     }
 
     private static string DescriptionCatalogSourceText =>
-        SkyCD.UI.Localization.LocalizationService.Current.Get(SkyCD.UI.Localization.UiKeys.DescriptionCatalogSource);
+        SkyCD.UI.Localization.LocalizationService.Current.Get(SkyCD.Presentation.Localization.AppUiKeys.DescriptionCatalogSource);
 
     private sealed class DescriptionStack : IDisposable
     {

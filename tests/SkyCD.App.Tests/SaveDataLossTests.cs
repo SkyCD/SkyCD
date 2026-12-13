@@ -1,3 +1,5 @@
+using SkyCD.App.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
@@ -244,18 +246,18 @@ public sealed class SaveDataLossTests
     {
         var keys = new[]
         {
-            UiKeys.SaveDataLoss, UiKeys.SaveDataLossIntro, UiKeys.SaveDataLossSaveAnyway,
-            UiKeys.SaveDataLossDoNotSave, UiKeys.DataLossItemLine, UiKeys.DataLossItemLineWithSample,
-            UiKeys.DataLossCategoryEntries, UiKeys.DataLossCategoryCollections, UiKeys.DataLossCategoryStatuses,
-            UiKeys.DataLossCategoryTags,
-            UiKeys.DataLossTagDefinitions,
-            UiKeys.DataLossCategoryLoans, UiKeys.DataLossCategoryBorrowers, UiKeys.DataLossCategoryScanExclusions,
-            UiKeys.DataLossCategoryAiScanExclusions, UiKeys.DataLossFieldId, UiKeys.DataLossFieldParentId,
-            UiKeys.DataLossFieldKind, UiKeys.DataLossFieldSize, UiKeys.DataLossFieldStatus,
-            UiKeys.DataLossFieldContentsState,
-            UiKeys.DataLossFieldProperties, UiKeys.DataLossFieldProperty, UiKeys.DataLossVirtualCollections,
-            UiKeys.DataLossStatusDefinitions, UiKeys.DataLossScanRules, UiKeys.DataLossAiExclusions,
-            UiKeys.DataLossActiveLoans, UiKeys.DataLossContacts
+            AppUiKeys.SaveDataLoss, AppUiKeys.SaveDataLossIntro, UiKeys.SaveDataLossSaveAnyway,
+            UiKeys.SaveDataLossDoNotSave, AppUiKeys.DataLossItemLine, AppUiKeys.DataLossItemLineWithSample,
+            AppUiKeys.DataLossCategoryEntries, AppUiKeys.DataLossCategoryCollections, AppUiKeys.DataLossCategoryStatuses,
+            AppUiKeys.DataLossCategoryTags,
+            AppUiKeys.DataLossTagDefinitions,
+            AppUiKeys.DataLossCategoryLoans, AppUiKeys.DataLossCategoryBorrowers, AppUiKeys.DataLossCategoryScanExclusions,
+            AppUiKeys.DataLossCategoryAiScanExclusions, AppUiKeys.DataLossFieldId, AppUiKeys.DataLossFieldParentId,
+            AppUiKeys.DataLossFieldKind, AppUiKeys.DataLossFieldSize, AppUiKeys.DataLossFieldStatus,
+            AppUiKeys.DataLossFieldContentsState,
+            AppUiKeys.DataLossFieldProperties, AppUiKeys.DataLossFieldProperty, AppUiKeys.DataLossVirtualCollections,
+            AppUiKeys.DataLossStatusDefinitions, AppUiKeys.DataLossScanRules, AppUiKeys.DataLossAiExclusions,
+            AppUiKeys.DataLossActiveLoans, AppUiKeys.DataLossContacts
         };
         Assert.All(keys, key => Assert.NotEqual(key, LocalizationService.Current.Get(key)));
 
@@ -274,7 +276,7 @@ public sealed class SaveDataLossTests
         ]);
 
         Assert.Equal(10, lines.Count);
-        Assert.Contains(lines, line => line.Contains(LocalizationService.Current.Get(UiKeys.DataLossFieldContentsState),
+        Assert.Contains(lines, line => line.Contains(LocalizationService.Current.Get(AppUiKeys.DataLossFieldContentsState),
             StringComparison.Ordinal));
         Assert.Contains(lines, line => line.Contains("custom-property", StringComparison.Ordinal));
         Assert.Contains(lines, line => line.Contains("One, Two", StringComparison.Ordinal));

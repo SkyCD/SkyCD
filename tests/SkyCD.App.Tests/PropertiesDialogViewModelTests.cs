@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -519,7 +520,7 @@ public class PropertiesDialogViewModelTests
     {
         var culture = CultureInfo.GetCultureInfo(cultureName);
         var vm = CreateWithCulture("503206458", culture, "Size");
-        var unit = LocalizationService.Current.Get(PreviewKeys.BytesUnit, culture);
+        var unit = LocalizationService.Current.Get(AppPreviewKeys.BytesUnit, culture);
 
         Assert.EndsWith($" ({503206458L.ToString("N0", culture)} {unit})", Assert.IsType<string>(vm.InfoProperties["Size"]), StringComparison.Ordinal);
     }

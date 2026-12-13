@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
@@ -18,7 +19,7 @@
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         Icon="/Assets/skycd.ico"
-        Title="{i18n:Translate {x:Static i18n:UiKeys.Properties}}">
+        Title="{i18n:Translate {x:Static appLoc:AppUiKeys.Properties}}">
 
     <Window.Resources>
         <converters:CatalogIconConverter x:Key="IconConverter" />
@@ -56,7 +57,7 @@
 
     <Grid RowDefinitions="*,Auto" Margin="0">
         <TabControl x:Name="Tabs" Margin="{DynamicResource SkyTabCardMargin}" SelectedIndex="0" TabStripPlacement="Top">
-            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.General}}">
+            <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.General}}">
                 <Grid RowDefinitions="Auto,*">
                     <Grid ColumnDefinitions="Auto,8,*" RowDefinitions="Auto,Auto,Auto" Margin="{DynamicResource SkyGapBottomSm}">
                         <Border Grid.RowSpan="2"
@@ -95,7 +96,7 @@
                                                       VerticalAlignment="Center"
                                                       RatingName="{i18n:Translate {x:Static i18n:UiKeys.RatingName}}"
                                                       Value="{Binding Rating, Mode=TwoWay}"
-                                                      ToolTip.Tip="{i18n:Translate {x:Static i18n:UiKeys.RatingKeyboardHint}}" />
+                                                      ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RatingKeyboardHint}}" />
                         </Grid>
                     </Grid>
 
@@ -109,12 +110,12 @@
                     </Grid>
                 </Grid>
             </TabItem>
-            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.Properties}}" IsVisible="{Binding HasInfoTab}">
+            <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.Properties}}" IsVisible="{Binding HasInfoTab}">
                 <cp:PropertiesList x:Name="InfoPropertiesList"
                                    Rows="{Binding InfoRows}"
                                    KeyDown="OnInfoPropertiesKeyDown"
-                                   PropertyHeader="{i18n:Translate {x:Static i18n:UiKeys.Property}}"
-                                   ValueHeader="{i18n:Translate {x:Static i18n:UiKeys.Value}}">
+                                   PropertyHeader="{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}"
+                                   ValueHeader="{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}">
                     <!-- The description row shows the unified value with its source annotation and AI actions. -->
                     <cp:PropertiesList.ValueCellTemplate>
                         <DataTemplate x:DataType="cp:PropertiesRow">
@@ -150,7 +151,7 @@
                                                 IsVisible="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanShowGenerate}"
                                                 IsEnabled="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanGenerate}"
                                                 Padding="{DynamicResource SkyControlPaddingTight}" />
-                                        <Button Content="{i18n:Translate {x:Static i18n:UiKeys.CopyDescription}}"
+                                        <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.CopyDescription}}"
                                                 Command="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CopyCommand}"
                                                 IsEnabled="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanCopy}"
                                                 Padding="{DynamicResource SkyControlPaddingTight}" />
@@ -171,7 +172,7 @@
                     </cp:PropertiesList.ValueCellTemplate>
                 </cp:PropertiesList>
             </TabItem>
-            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.Tags}}" IsVisible="{Binding HasTagsTab}">
+            <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.Tags}}" IsVisible="{Binding HasTagsTab}">
                 <ScrollViewer>
                     <ItemsControl ItemsSource="{Binding TagAssignments}">
                         <ItemsControl.ItemTemplate>
@@ -182,13 +183,13 @@
                     </ItemsControl>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.CustomProperties}}" IsVisible="{Binding HasCustomProperties}">
+            <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.CustomProperties}}" IsVisible="{Binding HasCustomProperties}">
                 <cp:PropertiesList x:Name="CustomPropertiesList"
                                    Rows="{Binding CustomProperties}"
                                    RowIsTabStop="False"
                                    EditValueInPlace="True"
-                                   PropertyHeader="{i18n:Translate {x:Static i18n:UiKeys.Property}}"
-                                   ValueHeader="{i18n:Translate {x:Static i18n:UiKeys.Value}}">
+                                   PropertyHeader="{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}"
+                                   ValueHeader="{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}">
                     <!-- Tab navigation cannot reach unrealized rows. -->
                     <cp:PropertiesList.RowsPanel>
                         <ItemsPanelTemplate>
@@ -219,18 +220,18 @@
                     </cp:PropertiesList.ValueCellTemplate>
                 </cp:PropertiesList>
             </TabItem>
-            <TabItem Header="{i18n:Translate {x:Static i18n:UiKeys.SourceRefresh}}" IsVisible="{Binding HasInternetSourceSettings}">
+            <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.SourceRefresh}}" IsVisible="{Binding HasInternetSourceSettings}">
                 <StackPanel Spacing="{DynamicResource SkySpaceXs}">
-                    <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
+                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.InternetSourceSyncEvery}}" />
                     <input:SkyNumericUpDown Value="{Binding InternetSourceSyncMinutes}"
                                             Minimum="1" Maximum="{x:Static scanning:InternetSourceRefreshSettings.MaximumIntervalMinutes}"
                                             Increment="1"
-                                            AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.InternetSourceSyncEvery}}" />
+                                            AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.InternetSourceSyncEvery}}" />
                     <TextBlock Text="{Binding InternetSourceSyncError}" TextWrapping="Wrap"
                                Foreground="{DynamicResource SkyErrorForeground}" />
                 </StackPanel>
             </TabItem>
-            <TabItem Header="{i18n:Translate {x:Static i18n:PreviewKeys.PreviewPane}}" IsVisible="{Binding Preview.HasPreview, FallbackValue=False}">
+            <TabItem Header="{i18n:Translate {x:Static appLoc:AppPreviewKeys.PreviewPane}}" IsVisible="{Binding Preview.HasPreview, FallbackValue=False}">
                 <pv:MediaPreviewPane State="{Binding Preview.State}"
                                      EntryName="{Binding Preview.EntryName}"
                                      StatusText="{Binding Preview.StatusText}"

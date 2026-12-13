@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -156,12 +157,12 @@ public partial class OptionsDialogViewModel
         }
         else if (!TryNormalizeRepositoryUrl(entry.Url.Trim(), out var uri))
         {
-            entry.Error = LocalizationService.Current.Get(UiKeys.PluginRepositoryInvalidUrl);
+            entry.Error = LocalizationService.Current.Get(AppUiKeys.PluginRepositoryInvalidUrl);
         }
         else
         {
             entry.Error = PluginCatalogOptions.IsBuiltInCatalogEndpoint(uri)
-                ? LocalizationService.Current.Get(UiKeys.PluginRepositoryBuiltInUrl)
+                ? LocalizationService.Current.Get(AppUiKeys.PluginRepositoryBuiltInUrl)
                 : string.Empty;
         }
     }

@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -127,7 +128,7 @@ public sealed class CollectionMenuStartupTests : IDisposable
         SelectFolder(viewModel);
         Select(viewModel, "file-a");
 
-        var baseName = LocalizationService.Current.Get(UiKeys.NewCollection);
+        var baseName = LocalizationService.Current.Get(AppUiKeys.NewCollection);
         var reserved = CreateCollection(stack, $"{baseName.ToUpperInvariant()} 2");
         for (var attempt = 0; attempt < 2; attempt++)
         {

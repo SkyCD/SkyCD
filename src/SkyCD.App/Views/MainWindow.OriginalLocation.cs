@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Presentation.ViewModels;
@@ -17,14 +18,14 @@ public partial class MainWindow
         var localization = LocalizationService.Current;
         var dialogVm = e.Dialog;
         var question = dialogVm.AttemptedPaths.Count > 0
-            ? localization.Format(UiKeys.OpenFromOriginalLocationNotFound, dialogVm.ItemName)
-            : localization.Format(UiKeys.OpenFromOriginalLocationNoSource, dialogVm.ItemName);
+            ? localization.Format(AppUiKeys.OpenFromOriginalLocationNotFound, dialogVm.ItemName)
+            : localization.Format(AppUiKeys.OpenFromOriginalLocationNoSource, dialogVm.ItemName);
         var details = dialogVm.AttemptedPaths
-            .Select(path => localization.Format(UiKeys.OpenFromOriginalLocationSourcePath, path))
+            .Select(path => localization.Format(AppUiKeys.OpenFromOriginalLocationSourcePath, path))
             .ToList();
 
         var answer = await QuestionDialog.AskAsync(
-            localization.Get(UiKeys.OpenFromOriginalLocation), question, QuestionButtons.YesNo, details, QuestionIcon.Warning);
+            localization.Get(AppUiKeys.OpenFromOriginalLocation), question, QuestionButtons.YesNo, details, QuestionIcon.Warning);
         if (answer != QuestionResult.Yes)
         {
             e.Complete(false, []);

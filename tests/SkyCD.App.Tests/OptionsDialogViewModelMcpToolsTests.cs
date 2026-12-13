@@ -1,3 +1,4 @@
+using SkyCD.Presentation.Localization;
 using System.Linq;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
@@ -7,7 +8,7 @@ namespace SkyCD.App.Tests;
 
 public sealed class OptionsDialogViewModelMcpToolsTests
 {
-    private static readonly string AiGroup = LocalizationService.Current.Get(UiKeys.AiGroup);
+    private static readonly string AiGroup = LocalizationService.Current.Get(AppUiKeys.AiGroup);
 
     private static readonly (string Name, string CommandPath, string? Description)[] DiscoveredTools =
     [
@@ -106,7 +107,7 @@ public sealed class OptionsDialogViewModelMcpToolsTests
 
         vm.McpTools.Single(tool => tool.Name == "skycd.open").IsExposed = false;
 
-        Assert.Equal(LocalizationService.Current.Format(UiKeys.McpExposedCount, 2, 3), vm.McpExposedSummary);
+        Assert.Equal(LocalizationService.Current.Format(AppUiKeys.McpExposedCount, 2, 3), vm.McpExposedSummary);
         Assert.Equal(["skycd.fileformats.list", "skycd.plugins.list"], vm.GetExposedMcpTools());
     }
 
@@ -137,7 +138,7 @@ public sealed class OptionsDialogViewModelMcpToolsTests
         var vm = new OptionsDialogViewModel(["English"]);
         vm.SetMcpTools(DiscoveredTools, ["skycd.open"]);
 
-        Assert.Equal(LocalizationService.Current.Format(UiKeys.McpExposedCount, 1, 3), vm.McpExposedSummary);
+        Assert.Equal(LocalizationService.Current.Format(AppUiKeys.McpExposedCount, 1, 3), vm.McpExposedSummary);
         Assert.Contains(" of ", vm.McpExposedSummary);
     }
 
