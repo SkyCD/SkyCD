@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
+using Humanizer;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Search.Exceptions;
@@ -730,10 +731,10 @@ public static class AdvancedCatalogSearchService
     private static long? TryByteScale(string? unit) => unit?.Trim().ToUpperInvariant() switch
     {
         null or "" or "B" => 1,
-        "KB" => 1024,
-        "MB" => 1024 * 1024,
-        "GB" => 1024 * 1024 * 1024,
-        "TB" => 1024L * 1024 * 1024 * 1024,
+        "KB" => (long)1.Kilobytes().Bytes,
+        "MB" => (long)1.Megabytes().Bytes,
+        "GB" => (long)1.Gigabytes().Bytes,
+        "TB" => (long)1.Terabytes().Bytes,
         _ => null
     };
 
