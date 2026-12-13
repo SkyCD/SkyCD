@@ -34,7 +34,7 @@ public class MainWindowToolbarDividerTests
     [Fact]
     public void ClassicToolbar_DoesNotPaintItsOwnEdgeLine()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.UI", "Controls", "Toolbars", "ClassicToolbar.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbar.axaml");
 
         Assert.DoesNotContain("BorderThickness", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("BorderBrush", xaml, StringComparison.Ordinal);

@@ -1,6 +1,6 @@
 <wizards:WizardPage xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:i18n="clr-namespace:SkyCD.UI.Localization"
+                    xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
                     xmlns:wizards="clr-namespace:SkyCD.UI.Controls.Wizards"
                     x:Class="SkyCD.UI.Controls.Wizards.WizardProgressPage"
                     ShowBackButton="False"

@@ -9,7 +9,7 @@ Code:
 
 - `src/SkyCD.Presentation/MediaCache/` — resolution, bounds, decode cache, thumbnail source, search fields
 - `src/SkyCD.Presentation/ViewModels/EntryPreviewViewModel.cs` — selection-driven display state
-- `src/SkyCD.UI/Controls/Preview/` — the generic pane, the async thumbnail control, localized names
+- `src/SkyCD.UI.Components/Controls/Preview/` — the generic pane, the async thumbnail control, localized names
 - `src/SkyCD.App/Views/MainWindow.axaml` — the pane under the browser, plus the View menu toggle
 
 ## What the surface shows

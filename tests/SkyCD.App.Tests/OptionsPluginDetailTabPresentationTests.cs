@@ -78,7 +78,7 @@ public sealed class OptionsPluginDetailTabPresentationTests
 
     private static void AssertSharedInsetTheme()
     {
-        var styles = ReadRepoFile("src", "SkyCD.UI", "Styles", "TabControlStyles.axaml");
+        var styles = ReadRepoFile("src", "SkyCD.UI.Components", "Styles", "TabControlStyles.axaml");
         var document = XDocument.Parse(styles);
 
         var cardTheme = Assert.Single(document.Descendants(),

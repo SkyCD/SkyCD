@@ -10,7 +10,7 @@ namespace SkyCD.App.Tests;
 public class OptionsWindowLayoutTests
 {
     private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
-    private static readonly XNamespace Grids = "clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI";
+    private static readonly XNamespace Grids = "clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI.Components";
     private static readonly XNamespace Xaml2006 = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     [Fact]

@@ -3,27 +3,19 @@
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
-        <!-- Dialogs take their request in the constructor, so the compiled XAML has no runtime-loader entry point. -->
-        <NoWarn>$(NoWarn);AVLN3001</NoWarn>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.1.6"/>
         <PackageReference Include="Avalonia.Skia" Version="12.1.6"/>
-        <PackageReference Include="Avalonia.Themes.Simple" Version="12.1.6"/>
         <PackageReference Include="SkyCD.UI.Imaging" Version="0.1.2"/>
-        <PackageReference Include="SkyCD.Lookup.Twemoji" Version="0.1.0"/>
         <PackageReference Include="YamlDotNet" Version="18.1.0"/>
         <PackageReference Include="SmartFormat" Version="3.6.2"/>
         <PackageReference Include="I18Next.Net" Version="2.0.0"/>
         <PackageReference Include="I18Next.Net.Yaml" Version="2.0.0"/>
-        <!-- Issue #1184: the shared search field draws the same Lucide glyph the app already uses. -->
-        <PackageReference Include="IconPacks.Avalonia" Version="2.0.0"/>
-        <PackageReference Include="IconPacks.Avalonia.Lucide" Version="2.0.0"/>
         <PackageReference Include="SkyCD.Resource.Icons.Lobe" Version="6.21.0"/>
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
-        <ProjectReference Include="..\SkyCD.Formatting\SkyCD.Formatting.csproj"/>
         <EmbeddedResource Include="Translations\*.yaml"/>
     </ItemGroup>
 </Project>

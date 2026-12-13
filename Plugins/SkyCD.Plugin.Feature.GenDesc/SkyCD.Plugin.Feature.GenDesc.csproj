@@ -10,7 +10,7 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
-        <ProjectReference Include="../../src/SkyCD.UI/SkyCD.UI.csproj" />
+        <ProjectReference Include="../../src/SkyCD.UI.Components/SkyCD.UI.Components.csproj" />
         <PackageReference Include="SkyCD.Plugin.Feature.Translation.Contracts" Version="[0.2.0]" />
     </ItemGroup>
     <ItemGroup>

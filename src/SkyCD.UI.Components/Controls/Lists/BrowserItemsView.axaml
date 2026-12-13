@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:cl="clr-namespace:SkyCD.UI.Controls.Lists;assembly=SkyCD.UI"
+             xmlns:cl="clr-namespace:SkyCD.UI.Controls.Lists;assembly=SkyCD.UI.Components"
              x:Class="SkyCD.UI.Controls.Lists.BrowserItemsView"
              x:Name="Root">
     <UserControl.Styles>

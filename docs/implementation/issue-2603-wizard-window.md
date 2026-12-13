@@ -14,7 +14,7 @@ reusable control — embed it in any window or plugin surface — and `WizardWin
 dialog around it:
 
 ```xml
-<wizards:WizardWindow xmlns:wizards="clr-namespace:SkyCD.UI.Controls.Wizards;assembly=SkyCD.UI"
+<wizards:WizardWindow xmlns:wizards="clr-namespace:SkyCD.UI.Controls.Wizards;assembly=SkyCD.UI.Components"
                       Title="Sample wizard">
     <wizards:WizardPage Step="intro" Image="/Assets/Wizard/Welcome.png">
         <wizards:WizardPage.Header>

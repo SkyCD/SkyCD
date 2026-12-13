@@ -1,10 +1,10 @@
 # Design tokens for spacing and typography (issue #898)
 
 A single token scale replaces ad-hoc `FontSize`, `Spacing` and control-metric literals in XAML.
-The reusable [SkyCdTheme](../../src/SkyCD.UI/Styles/SkyCdTheme.axaml) bundles the
+The reusable [SkyCdTheme](../../src/SkyCD.UI.Components/Styles/SkyCdTheme.axaml) bundles the
 [design tokens](../../src/SkyCD.UI/Styles/DesignTokens.axaml) and
-[global styles](../../src/SkyCD.UI/Styles/GlobalStyles.axaml). An Avalonia host
-can reference `SkyCD.UI` and add `<ui:SkyCdTheme />` to `Application.Styles`
+[global styles](../../src/SkyCD.UI.Components/Styles/GlobalStyles.axaml). An Avalonia host
+can reference `SkyCD.UI.Components` and add `<ui:SkyCdTheme />` to `Application.Styles`
 with `xmlns:ui="using:SkyCD.UI.Styles"`. The theme includes Avalonia's Simple
 theme.
 

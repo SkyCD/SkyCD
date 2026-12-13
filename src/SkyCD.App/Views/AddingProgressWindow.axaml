@@ -3,7 +3,7 @@
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
-        xmlns:progress="clr-namespace:SkyCD.UI.Controls.Progress;assembly=SkyCD.UI"
+        xmlns:progress="clr-namespace:SkyCD.UI.Controls.Progress;assembly=SkyCD.UI.Components"
         xmlns:ops="clr-namespace:SkyCD.Presentation.Operations;assembly=SkyCD.Presentation"
         x:Class="SkyCD.App.Views.AddingProgressWindow"
         x:DataType="vm:AddingProgressDialogViewModel"

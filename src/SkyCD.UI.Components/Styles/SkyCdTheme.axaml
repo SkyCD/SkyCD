@@ -21,8 +21,8 @@
         </ResourceDictionary>
     </Styles.Resources>
     <SimpleTheme />
-    <StyleInclude Source="avares://SkyCD.UI/Styles/GlobalStyles.axaml" />
-    <StyleInclude Source="avares://SkyCD.UI/Styles/TabControlStyles.axaml" />
-    <StyleInclude Source="avares://SkyCD.UI/Styles/IconStyles.axaml" />
-    <StyleInclude Source="avares://SkyCD.UI/Styles/ButtonStyles.axaml" />
+    <StyleInclude Source="avares://SkyCD.UI.Components/Styles/GlobalStyles.axaml" />
+    <StyleInclude Source="avares://SkyCD.UI.Components/Styles/TabControlStyles.axaml" />
+    <StyleInclude Source="avares://SkyCD.UI.Components/Styles/IconStyles.axaml" />
+    <StyleInclude Source="avares://SkyCD.UI.Components/Styles/ButtonStyles.axaml" />
 </Styles>

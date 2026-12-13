@@ -40,7 +40,7 @@ public sealed class DesignTokenUsageTests
     {
         var app = ReadRepoFile("src", "SkyCD.App", "App.axaml");
 
-        var theme = ReadRepoFile("src", "SkyCD.UI", "Styles", "SkyCdTheme.axaml");
+        var theme = ReadRepoFile("src", "SkyCD.UI.Components", "Styles", "SkyCdTheme.axaml");
 
         Assert.Contains("<ui:SkyCdTheme />", app, StringComparison.Ordinal);
         Assert.Contains("Styles/DesignTokens.axaml", theme, StringComparison.Ordinal);
@@ -52,6 +52,7 @@ public sealed class DesignTokenUsageTests
     {
         var files = EnumerateXaml("src", "SkyCD.App")
             .Concat(EnumerateXaml("src", "SkyCD.UI"))
+            .Concat(EnumerateXaml("src", "SkyCD.UI.Components"))
             .Concat(EnumerateXaml("Plugins"))
             .Where(path => !path.EndsWith("DesignTokens.axaml", StringComparison.OrdinalIgnoreCase));
 
@@ -112,6 +113,7 @@ public sealed class DesignTokenUsageTests
     private static IEnumerable<string> AllXaml() =>
         EnumerateXaml("src", "SkyCD.App")
             .Concat(EnumerateXaml("src", "SkyCD.UI"))
+            .Concat(EnumerateXaml("src", "SkyCD.UI.Components"))
             .Concat(EnumerateXaml("Plugins"));
 
     private static IEnumerable<string> EnumerateXaml(params string[] parts) =>

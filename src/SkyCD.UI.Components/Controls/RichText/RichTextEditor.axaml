@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:i18n="clr-namespace:SkyCD.UI.Localization"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
              x:Class="SkyCD.UI.Controls.RichText.RichTextEditor"
              x:Name="Root"
              Focusable="True">

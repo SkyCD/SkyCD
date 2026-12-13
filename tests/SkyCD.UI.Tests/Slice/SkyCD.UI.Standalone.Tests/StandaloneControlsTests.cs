@@ -35,6 +35,8 @@ public sealed class StandaloneControlsTests
     [AvaloniaFact]
     public void LibraryThemeSupportsControlsWithoutDesktopAssets()
     {
+        Assert.Equal("SkyCD.UI.Components", typeof(RichTextEditor).Assembly.GetName().Name);
+        Assert.Equal("SkyCD.UI.Components", typeof(SkyCdTheme).Assembly.GetName().Name);
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.App.dll")));
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.Presentation.dll")));
         Assert.False(AssetLoader.Exists(new Uri("avares://SkyCD.UI/Assets/skycd.ico")));

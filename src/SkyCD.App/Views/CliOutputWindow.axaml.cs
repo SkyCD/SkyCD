@@ -57,9 +57,10 @@ public partial class CliOutputWindow : Window
                 Source = new Uri(uiUri, "Styles/DesignTokens.axaml")
             });
             Styles.Add(new SimpleTheme());
-            Styles.Add(new StyleInclude(uiUri)
+            var componentsUri = new Uri("avares://SkyCD.UI.Components/");
+            Styles.Add(new StyleInclude(componentsUri)
             {
-                Source = new Uri(uiUri, "Styles/ButtonStyles.axaml")
+                Source = new Uri(componentsUri, "Styles/ButtonStyles.axaml")
             });
         }
 
