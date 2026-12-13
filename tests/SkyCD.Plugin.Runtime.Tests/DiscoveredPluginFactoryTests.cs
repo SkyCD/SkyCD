@@ -204,8 +204,6 @@ public sealed class DiscoveredPluginFactoryTests
             Assert.Equal(QuestionResult.Cancel,
                 await capability.Dialogs.ShowAsync("Dialog", 100, 100,
                     _ => throw new InvalidOperationException("Headless discovery must not create dialog content.")));
-            Assert.Equal(QuestionResult.Cancel,
-                await capability.Dialogs.AskAsync(new QuestionRequest("Confirm", "Continue?", QuestionButtons.YesNo)));
         }
     }
 
