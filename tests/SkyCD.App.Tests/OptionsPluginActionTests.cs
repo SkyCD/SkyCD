@@ -143,24 +143,28 @@ public sealed class OptionsPluginActionTests
         var refreshes = 0;
         vm.RefreshPluginsRequested += (_, _) => refreshes++;
 
-        vm.RequestPluginUninstallCommand.Execute(null);
+        var answer = new TaskCompletionSource<bool>();
+        string? prompt = null;
+        vm.ConfirmPluginUninstallAsync = message =>
+        {
+            prompt = message;
+            return answer.Task;
+        };
+        var request = vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
-        Assert.True(vm.HasPluginUninstallConfirmation);
-        Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallConfirmation, "Demo"),
-            vm.PluginUninstallConfirmationPrompt);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallConfirmation, "Demo"), prompt);
         Assert.Empty(uninstaller.Calls);
         Assert.Single(vm.Plugins);
 
-        vm.CancelPluginUninstallCommand.Execute(null);
-        Assert.False(vm.HasPluginUninstallConfirmation);
+        answer.SetResult(false);
+        await request;
         Assert.Empty(uninstaller.Calls);
 
-        vm.RequestPluginUninstallCommand.Execute(null);
+        vm.ConfirmPluginUninstallAsync = _ => Task.FromResult(true);
         uninstaller.Result = PluginInstallResult.Success(PluginInstallState.NotInstalled(PluginId));
-        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
         Assert.Equal([PluginId], uninstaller.Calls);
-        Assert.False(vm.HasPluginUninstallConfirmation);
         Assert.Empty(vm.Plugins);
         Assert.Empty(vm.FilteredPlugins);
         Assert.Null(vm.SelectedPlugin);
@@ -180,12 +184,11 @@ public sealed class OptionsPluginActionTests
         var refreshes = 0;
         vm.RefreshPluginsRequested += (_, _) => refreshes++;
 
-        vm.RequestPluginUninstallCommand.Execute(null);
         uninstaller.Result = PluginInstallResult.Failure(
             PluginInstallFailureReason.NotCatalogOwned,
             "not catalog owned",
             ActiveState(PluginId, "1.0.0"));
-        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
         var plugin = Assert.Single(vm.Plugins);
         Assert.False(plugin.IsEnabled);
@@ -213,9 +216,8 @@ public sealed class OptionsPluginActionTests
             vm.SetPluginUninstaller(uninstaller);
             vm.SetPlugins([Plugin("Demo")]);
 
-            vm.RequestPluginUninstallCommand.Execute(null);
             uninstaller.Result = PluginInstallResult.Failure(reason, "refused", ActiveState(PluginId, "1.0.0"));
-            await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+            await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
             Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallFailed, "Demo",
                 LocalizationService.Current.Get(key)), vm.PluginActionAlertMessage);
@@ -239,8 +241,7 @@ public sealed class OptionsPluginActionTests
         Assert.Empty(vm.FilteredMarketplacePlugins);
         var item = Assert.IsType<MarketplacePluginItem>(vm.SelectedInstalledMarketplacePackage);
 
-        vm.RequestPluginUninstallCommand.Execute(null);
-        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
         Assert.Equal([PluginId], uninstaller.Calls);
         Assert.Empty(vm.Plugins);
@@ -256,25 +257,34 @@ public sealed class OptionsPluginActionTests
         using var vm = CreateViewModel();
         vm.SetPlugins([Plugin("Demo")]);
 
-        vm.RequestPluginUninstallCommand.Execute(null);
+        var wasPrompted = false;
+        vm.ConfirmPluginUninstallAsync = _ =>
+        {
+            wasPrompted = true;
+            return Task.FromResult(false);
+        };
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
-        Assert.False(vm.HasPluginUninstallConfirmation);
-        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+        Assert.False(wasPrompted);
         Assert.Single(vm.Plugins);
     }
 
     [Fact]
-    public void ChangingSelection_DismissesAnOpenUninstallConfirmation()
+    public async Task ChangingSelectionWhileConfirming_SkipsUninstall()
     {
         using var vm = CreateViewModel();
-        vm.SetPluginUninstaller(new FakeUninstaller());
+        var uninstaller = new FakeUninstaller();
+        vm.SetPluginUninstaller(uninstaller);
         vm.SetPlugins([Plugin("Demo"), new OptionsPluginItem("Other", "IFileFormatPluginCapability", "other v1", id: "other")]);
-        vm.RequestPluginUninstallCommand.Execute(null);
-        Assert.True(vm.HasPluginUninstallConfirmation);
+        var answer = new TaskCompletionSource<bool>();
+        vm.ConfirmPluginUninstallAsync = _ => answer.Task;
+        var request = vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
         vm.SelectedPlugin = vm.Plugins[1];
+        answer.SetResult(true);
+        await request;
 
-        Assert.False(vm.HasPluginUninstallConfirmation);
+        Assert.Empty(uninstaller.Calls);
     }
 
     [Fact]
@@ -289,11 +299,8 @@ public sealed class OptionsPluginActionTests
             IsHostIncompatible = true
         }]);
 
-        vm.RequestPluginUninstallCommand.Execute(null);
-
-        Assert.True(vm.HasPluginUninstallConfirmation);
         uninstaller.Result = PluginInstallResult.Success(PluginInstallState.NotInstalled(PluginId));
-        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
         Assert.Equal([PluginId], uninstaller.Calls);
         Assert.Empty(vm.Plugins);
@@ -312,16 +319,15 @@ public sealed class OptionsPluginActionTests
         }]);
         Assert.False(vm.SelectedPlugin!.IsEnabled);
 
-        vm.RequestPluginUninstallCommand.Execute(null);
         uninstaller.Result = PluginInstallResult.Success(PluginInstallState.NotInstalled(PluginId));
-        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
         Assert.Equal([PluginId], uninstaller.Calls);
         Assert.Empty(vm.Plugins);
     }
 
     [Fact]
-    public void ExternallyInstalledPlugin_ExplainsRemovalInsteadOfOfferingUninstall()
+    public async Task ExternallyInstalledPlugin_ExplainsRemovalInsteadOfOfferingUninstall()
     {
         using var vm = CreateViewModel();
         vm.SetPluginUninstaller(new FakeUninstaller());
@@ -332,9 +338,15 @@ public sealed class OptionsPluginActionTests
         Assert.Equal(LocalizationService.Current.Get(TextKeys.PluginUninstallNotManaged),
             vm.PluginUninstallUnavailableMessage);
 
-        vm.RequestPluginUninstallCommand.Execute(null);
+        var wasPrompted = false;
+        vm.ConfirmPluginUninstallAsync = _ =>
+        {
+            wasPrompted = true;
+            return Task.FromResult(false);
+        };
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
-        Assert.False(vm.HasPluginUninstallConfirmation);
+        Assert.False(wasPrompted);
     }
 
     [Fact]
@@ -366,15 +378,15 @@ public sealed class OptionsPluginActionTests
         vm.SetExternalPluginRemoval(removal);
         vm.SetPlugins([ExternalPlugin(folder)]);
 
-        vm.RequestPluginUninstallCommand.Execute(null);
+        string? prompt = null;
+        vm.ConfirmPluginUninstallAsync = message =>
+        {
+            prompt = message;
+            return Task.FromResult(true);
+        };
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
-        Assert.True(vm.HasPluginUninstallConfirmation);
-        Assert.Equal(
-            LocalizationService.Current.Format(TextKeys.PluginUninstallExternalConfirmation, "Demo"),
-            vm.PluginUninstallConfirmationPrompt);
-
-        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
-
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallExternalConfirmation, "Demo"), prompt);
         Assert.Equal([PluginId], removal.Calls);
         Assert.Empty(vm.Plugins);
         Assert.False(vm.HasPluginActionAlert);
@@ -392,8 +404,7 @@ public sealed class OptionsPluginActionTests
         vm.SetExternalPluginRemoval(removal);
         vm.SetPlugins([ExternalPlugin(folder)]);
 
-        vm.RequestPluginUninstallCommand.Execute(null);
-        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
         Assert.Single(vm.Plugins);
         Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallExternalFilesKept, "Demo",
@@ -411,8 +422,7 @@ public sealed class OptionsPluginActionTests
         vm.SetExternalPluginRemoval(removal);
         vm.SetPlugins([ExternalPlugin()]);
 
-        vm.RequestPluginUninstallCommand.Execute(null);
-        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
         Assert.Empty(vm.Plugins);
         Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallExternalFilesAlreadyGone,
@@ -431,8 +441,7 @@ public sealed class OptionsPluginActionTests
         vm.SetExternalPluginRemoval(removal);
         vm.SetPlugins([ExternalPlugin()]);
 
-        vm.RequestPluginUninstallCommand.Execute(null);
-        await vm.ConfirmPluginUninstallCommand.ExecuteAsync(null);
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
         Assert.Single(vm.Plugins);
         Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallFailed, "Demo",
@@ -453,7 +462,7 @@ public sealed class OptionsPluginActionTests
     }
 
     [Fact]
-    public void EnabledDependent_BlocksUninstallingItsDependency()
+    public async Task EnabledDependent_BlocksUninstallingItsDependency()
     {
         using var vm = CreateViewModel();
         vm.SetPluginUninstaller(new FakeUninstaller());
@@ -466,9 +475,15 @@ public sealed class OptionsPluginActionTests
         vm.SetPlugins([dependency, dependent]);
         vm.SelectedPlugin = dependency;
 
-        vm.RequestPluginUninstallCommand.Execute(null);
+        var wasPrompted = false;
+        vm.ConfirmPluginUninstallAsync = _ =>
+        {
+            wasPrompted = true;
+            return Task.FromResult(false);
+        };
+        await vm.RequestPluginUninstallCommand.ExecuteAsync(null);
 
-        Assert.False(vm.HasPluginUninstallConfirmation);
+        Assert.False(wasPrompted);
         Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallDependencyInUse,
             dependency.Name, dependent.Name), vm.PluginActionAlertMessage);
     }
@@ -505,7 +520,10 @@ public sealed class OptionsPluginActionTests
 
     private static OptionsDialogViewModel CreateViewModel(FakeMarketplaceService? service = null)
     {
-        var vm = new OptionsDialogViewModel(["English"]);
+        var vm = new OptionsDialogViewModel(["English"])
+        {
+            ConfirmPluginUninstallAsync = _ => Task.FromResult(true)
+        };
         if (service is not null)
         {
             vm.SetPluginMarketplace(service);

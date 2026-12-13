@@ -537,24 +537,6 @@
                                             Command="{Binding OpenSelectedPluginFolderCommand}"
                                             IsVisible="{Binding HasSelectedPluginFolder}" />
                                 </StackPanel>
-                                <Border IsVisible="{Binding HasPluginUninstallConfirmation}"
-                                        BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="{DynamicResource SkyCornerRadius}"
-                                        Padding="{DynamicResource SkyInsetSm}">
-                                    <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                        <TextBlock Text="{Binding PluginUninstallConfirmationPrompt}"
-                                                   FontWeight="SemiBold"
-                                                   TextWrapping="Wrap" />
-                                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                                            <Button Content="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallAction}}"
-                                                    MinWidth="90"
-                                                    Command="{Binding ConfirmPluginUninstallCommand}" />
-                                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
-                                                    Command="{Binding CancelPluginUninstallCommand}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
                                 <TextBlock Text="{Binding PluginActionAlertMessage}"
                                            IsVisible="{Binding HasPluginActionAlert}"
                                            Classes="caption"
@@ -726,24 +708,6 @@
                                                            SecondaryContent="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallAction}}"
                                                            SecondaryCommand="{Binding RequestMarketplacePluginUninstallCommand}"
                                                            SecondaryToolTip="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallActionToolTip}}" />
-                                <Border IsVisible="{Binding HasPluginUninstallConfirmation}"
-                                        BorderBrush="{DynamicResource ThemeBorderLowBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="{DynamicResource SkyCornerRadius}"
-                                        Padding="{DynamicResource SkyInsetSm}">
-                                    <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                        <TextBlock Text="{Binding PluginUninstallConfirmationPrompt}"
-                                                   FontWeight="SemiBold"
-                                                   TextWrapping="Wrap" />
-                                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                                            <Button Content="{i18n:Translate {x:Static i18n:TextKeys.PluginUninstallAction}}"
-                                                    MinWidth="90"
-                                                    Command="{Binding ConfirmPluginUninstallCommand}" />
-                                            <Button Classes="text-action" Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
-                                                    Command="{Binding CancelPluginUninstallCommand}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
                                 <TextBlock Text="{Binding PluginActionAlertMessage}"
                                            IsVisible="{Binding HasPluginActionAlert}"
                                            Classes="caption"

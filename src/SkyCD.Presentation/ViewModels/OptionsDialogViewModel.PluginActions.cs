@@ -24,28 +24,18 @@ public partial class OptionsDialogViewModel
     private IExternalPluginRemovalService? externalPluginRemoval;
     private Action<string>? pluginFolderOpener;
     private OptionsPluginItem? pluginActionSource;
-    private string? pendingUninstallPluginId;
-    private string pendingUninstallPluginName = string.Empty;
-    private bool pendingUninstallIsCatalogOwned;
+    public Func<string, Task<bool>>? ConfirmPluginUninstallAsync { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPluginActionAlert))]
     private string pluginActionAlertMessage = string.Empty;
 
-    [ObservableProperty] private bool isPluginUninstallConfirmationVisible;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRunSelectedPluginPrimaryAction))]
     [NotifyPropertyChangedFor(nameof(CanUninstallSelectedPlugin))]
     private bool isPluginActionBusy;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPluginUninstallConfirmation))]
-    private string pluginUninstallConfirmationPrompt = string.Empty;
-
     public bool HasPluginActionAlert => !string.IsNullOrWhiteSpace(PluginActionAlertMessage);
-
-    public bool HasPluginUninstallConfirmation =>
-        IsPluginUninstallConfirmationVisible && !string.IsNullOrWhiteSpace(PluginUninstallConfirmationPrompt);
 
     public bool CanRunSelectedPluginPrimaryAction =>
         !IsPluginActionBusy && (SelectedPlugin is { IsAvailable: true } || CanRevealPluginUninstallExplanation);
@@ -143,7 +133,7 @@ public partial class OptionsDialogViewModel
     }
 
     [RelayCommand]
-    private void RequestPluginUninstall()
+    private async Task RequestPluginUninstallAsync()
     {
         if (IsPluginActionBusy || !CanUninstallSelectedPlugin || SelectedPlugin is not { } plugin)
         {
@@ -155,7 +145,7 @@ public partial class OptionsDialogViewModel
             return;
         }
 
-        BeginPluginUninstall(plugin.Id, plugin.Name, plugin.CanBeUninstalled);
+        await ConfirmAndUninstallPluginAsync(plugin.Id, plugin.Name, plugin.CanBeUninstalled);
     }
 
     /// <summary>Mirrors the disable safeguard: an enabled dependent would lose its dependency.</summary>
@@ -173,16 +163,13 @@ public partial class OptionsDialogViewModel
     }
 
     [RelayCommand]
-    private void RequestMarketplacePluginUninstall()
+    private async Task RequestMarketplacePluginUninstallAsync()
     {
         if (SelectedMarketplacePlugin is { CanUninstall: true, InstalledPluginId: { } pluginId } item)
         {
-            BeginPluginUninstall(pluginId, item.Title, isCatalogOwned: true);
+            await ConfirmAndUninstallPluginAsync(pluginId, item.Title, isCatalogOwned: true);
         }
     }
-
-    [RelayCommand]
-    private void CancelPluginUninstall() => ClearPluginUninstallConfirmation();
 
     [RelayCommand(CanExecute = nameof(CanOpenSelectedPluginFolder))]
     private void OpenSelectedPluginFolder()
@@ -197,32 +184,30 @@ public partial class OptionsDialogViewModel
         SelectedPlugin?.PluginFolder is { Length: > 0 } folder && Directory.Exists(folder);
 
     /// <summary>Deletes the plugin only after the user confirmed the destructive consequence.</summary>
-    [RelayCommand]
-    private async Task ConfirmPluginUninstallAsync()
+    private async Task ConfirmAndUninstallPluginAsync(string pluginId, string displayName, bool isCatalogOwned)
     {
-        if (pendingUninstallPluginId is not { } pluginId)
-        {
-            ClearPluginUninstallConfirmation();
-            return;
-        }
-
-        var displayName = pendingUninstallPluginName;
-        var isCatalogOwned = pendingUninstallIsCatalogOwned;
-        ClearPluginUninstallConfirmation();
-        if (!isCatalogOwned && externalPluginRemoval is null)
+        if (IsPluginActionBusy || ConfirmPluginUninstallAsync is not { } confirm ||
+            (externalPluginRemoval is null && (!isCatalogOwned || pluginUninstaller is null)))
         {
             return;
         }
 
-        if (pluginUninstaller is null && externalPluginRemoval is null)
-        {
-            return;
-        }
-
+        var installedSelection = SelectedPlugin;
+        var marketplaceSelection = SelectedMarketplacePlugin;
+        var prompt = LocalizationService.Current.Format(
+            isCatalogOwned ? TextKeys.PluginUninstallConfirmation : TextKeys.PluginUninstallExternalConfirmation,
+            displayName);
         IsPluginActionBusy = true;
         PluginActionAlertMessage = string.Empty;
         try
         {
+            if (!await confirm(prompt) || ConfirmPluginUninstallAsync != confirm ||
+                !ReferenceEquals(SelectedPlugin, installedSelection) ||
+                !ReferenceEquals(SelectedMarketplacePlugin, marketplaceSelection))
+            {
+                return;
+            }
+
             // Deletion is not cancellable halfway: a cancelled recursive delete would leave partial files.
             if (isCatalogOwned && pluginUninstaller is { } uninstaller)
             {
@@ -332,37 +317,6 @@ public partial class OptionsDialogViewModel
         RefreshPluginsRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    private void BeginPluginUninstall(string pluginId, string displayName, bool isCatalogOwned)
-    {
-        if (pluginUninstaller is null && externalPluginRemoval is null)
-        {
-            return;
-        }
-
-        pendingUninstallPluginId = pluginId;
-        pendingUninstallPluginName = displayName;
-        pendingUninstallIsCatalogOwned = isCatalogOwned;
-        PluginActionAlertMessage = string.Empty;
-        PluginUninstallConfirmationPrompt = LocalizationService.Current.Format(
-            isCatalogOwned ? TextKeys.PluginUninstallConfirmation : TextKeys.PluginUninstallExternalConfirmation,
-            displayName);
-        IsPluginUninstallConfirmationVisible = true;
-    }
-
-    private void ClearPluginUninstallConfirmation()
-    {
-        if (pendingUninstallPluginId is null && !IsPluginUninstallConfirmationVisible)
-        {
-            return;
-        }
-
-        pendingUninstallPluginId = null;
-        pendingUninstallPluginName = string.Empty;
-        pendingUninstallIsCatalogOwned = false;
-        PluginUninstallConfirmationPrompt = string.Empty;
-        IsPluginUninstallConfirmationVisible = false;
-    }
-
     private static string DescribeUninstallFailure(PluginInstallFailureReason reason) => reason switch
     {
         PluginInstallFailureReason.InvalidPluginId => LocalizationService.Current.Get(TextKeys.PluginUninstallInvalidId),
@@ -397,7 +351,7 @@ public partial class OptionsDialogViewModel
 
     /// <summary>
     /// Watches the selected plugin so the primary label follows Enable/Disable without extra hooks in the
-    /// discovered-plugin pages, and drops an open uninstall confirmation when the selection changes.
+    /// discovered-plugin pages.
     /// </summary>
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
@@ -416,14 +370,6 @@ public partial class OptionsDialogViewModel
             }
 
             NotifyPluginActionChanged();
-            ClearPluginUninstallConfirmation();
-        }
-        else if (e.PropertyName == nameof(SelectedMarketplacePlugin))
-        {
-            ClearPluginUninstallConfirmation();
         }
     }
-
-    partial void OnIsPluginUninstallConfirmationVisibleChanged(bool value) =>
-        OnPropertyChanged(nameof(HasPluginUninstallConfirmation));
 }

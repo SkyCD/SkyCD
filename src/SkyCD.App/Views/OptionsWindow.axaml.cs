@@ -142,6 +142,7 @@ public partial class OptionsWindow : Window
             vm.PluginEnableRejected += OnPluginEnableRejected;
             vm.MarketplaceInstallFailed += OnMarketplaceInstallFailed;
             vm.ConfirmMarketplaceInstallAsync = ConfirmMarketplaceInstallAsync;
+            vm.ConfirmPluginUninstallAsync = ConfirmPluginUninstallAsync;
             vm.CollectionsPage?.WatchCatalogChanges(action => Dispatcher.UIThread.Post(action));
             vm.SetSettingLabelSearch(MatchesSettingLabel);
         }
@@ -154,6 +155,7 @@ public partial class OptionsWindow : Window
             vm.PropertyChanged -= OnViewModelPropertyChanged;
             vm.PluginEnableRejected -= OnPluginEnableRejected;
             vm.MarketplaceInstallFailed -= OnMarketplaceInstallFailed;
+            vm.ConfirmPluginUninstallAsync = null;
             observedViewModel = null;
         }
     }
@@ -255,6 +257,14 @@ public partial class OptionsWindow : Window
             QuestionButtons.OkCancel,
             Details: [item.SourceLabel, localization.Get(TextKeys.PluginRunsCodeNotice)]);
         var dialog = new QuestionDialog(request, item.PrimaryActionLabel);
+        return await dialog.ShowDialog<QuestionResult?>(this) == QuestionResult.Ok;
+    }
+
+    private async Task<bool> ConfirmPluginUninstallAsync(string prompt)
+    {
+        var localization = LocalizationService.Current;
+        var request = new QuestionRequest(localization.Get(UiKeys.Plugins), prompt, QuestionButtons.OkCancel);
+        var dialog = new QuestionDialog(request, localization.Get(TextKeys.PluginUninstallAction));
         return await dialog.ShowDialog<QuestionResult?>(this) == QuestionResult.Ok;
     }
 
