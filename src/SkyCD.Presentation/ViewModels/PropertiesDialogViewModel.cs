@@ -17,6 +17,7 @@ using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
+using SkyCD.Text.Formatting;
 using SkyCD.UI.Controls.Properties;
 using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;

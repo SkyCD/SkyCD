@@ -6,6 +6,7 @@ using System.Reflection;
 using SkyCD.Formatting;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.Text.Formatting;
 using SkyCD.UI.Localization;
 using Xunit;
 

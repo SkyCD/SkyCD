@@ -6,7 +6,7 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\SkyCD.Couchbase\SkyCD.Couchbase.csproj"/>
-        <ProjectReference Include="..\SkyCD.Formatting\SkyCD.Formatting.csproj"/>
+        <PackageReference Include="SkyCD.Text.Formatting" Version="[1.0.0]" />
         <PackageReference Include="SkyCD.UI.Components" Version="[$(SkyCdUiComponentsVersion)]" />
     </ItemGroup>
     <ItemGroup>

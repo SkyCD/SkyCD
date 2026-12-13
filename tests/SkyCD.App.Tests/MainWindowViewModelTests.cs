@@ -1196,7 +1196,7 @@ public class MainWindowViewModelTests
 
         vm.SelectedTreeNode = vm.TreeNodes.Single();
         var movies = Assert.Single(vm.BrowserItems, item => item.Id == "movies");
-        Assert.Equal(SkyCD.Formatting.SizeFormatting.FormatBytes(9400000000L, "0.##"), movies.DisplaySize);
+        Assert.Equal(SkyCD.Text.Formatting.SizeFormatting.FormatBytes(9400000000L, "0.##"), movies.DisplaySize);
     }
 
     [Fact]
