@@ -12,15 +12,6 @@
           "xunit.v3.extensibility.core": "3.2.2"
         }
       },
-      "Avalonia.Themes.Simple": {
-        "type": "Direct",
-        "requested": "[12.1.6, )",
-        "resolved": "12.1.6",
-        "contentHash": "XnPFvmXME+LpOKlUNUqRGLOEe0CpFr1wa4F1XBs0oV5tO0Y+uNGRlTTqoa2X1TkSxd7jsJ2WeR6uNiBkADnfRg==",
-        "dependencies": {
-          "Avalonia": "12.1.6"
-        }
-      },
       "coverlet.collector": {
         "type": "Direct",
         "requested": "[10.1.0, )",
@@ -36,12 +27,6 @@
           "Microsoft.CodeCoverage": "18.11.0",
           "Microsoft.TestPlatform.TestHost": "18.11.0"
         }
-      },
-      "SkyCD.Plugin.Feature.Translation.Contracts": {
-        "type": "Direct",
-        "requested": "[0.2.0, 0.2.0]",
-        "resolved": "0.2.0",
-        "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
       },
       "SkyCD.SDK": {
         "type": "Direct",
@@ -114,14 +99,6 @@
         "type": "Transitive",
         "resolved": "11.3.2",
         "contentHash": "qHDToxto1e3hci5YqbG9n0Ty8mlp3zBUN5wT66wKqaDVzXyQ0do3EnRILd4Ke9jpvsktaPpgE0YjEk7hornryQ=="
-      },
-      "Avalonia.Controls.WebView": {
-        "type": "Transitive",
-        "resolved": "12.1.2",
-        "contentHash": "vMP8KLA0avtchWxqP/NAhU6MyTbJcExPGvkj8sW73cn7XvcCSW68XOWG6OEv/G34MAQIBlLChxbhKPJ1C6LWPw==",
-        "dependencies": {
-          "Avalonia": "12.0.0"
-        }
       },
       "Avalonia.Desktop": {
         "type": "Transitive",
@@ -207,6 +184,14 @@
           "SkiaSharp": "3.119.4",
           "SkiaSharp.NativeAssets.Linux": "3.119.4",
           "SkiaSharp.NativeAssets.WebAssembly": "3.119.4"
+        }
+      },
+      "Avalonia.Themes.Simple": {
+        "type": "Transitive",
+        "resolved": "12.1.6",
+        "contentHash": "XnPFvmXME+LpOKlUNUqRGLOEe0CpFr1wa4F1XBs0oV5tO0Y+uNGRlTTqoa2X1TkSxd7jsJ2WeR6uNiBkADnfRg==",
+        "dependencies": {
+          "Avalonia": "12.1.6"
         }
       },
       "Avalonia.Win32": {
@@ -1225,6 +1210,11 @@
           "IconifyBundle.Twemoji": "0.3.1"
         }
       },
+      "SkyCD.Plugin.Feature.Translation.Contracts": {
+        "type": "Transitive",
+        "resolved": "0.2.0",
+        "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
+      },
       "SkyCD.Resource.Icons.LlmBackends": {
         "type": "Transitive",
         "resolved": "0.2.0",
@@ -1604,7 +1594,6 @@
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.1.6, )",
-          "Avalonia.Controls.WebView": "[12.1.2, )",
           "Avalonia.Desktop": "[12.1.6, )",
           "Avalonia.Fonts.Inter": "[12.1.6, )",
           "Avalonia.Themes.Simple": "[12.1.6, )",
@@ -1639,8 +1628,7 @@
           "CommandDotNet": "[8.1.1, )",
           "Couchbase.Lite": "[4.1.3, )",
           "DryIoc.dll": "[5.4.3, )",
-          "Microsoft.Extensions.Logging": "[11.0.0, )",
-          "Microsoft.Extensions.Logging.Console": "[11.0.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
           "SkyCD.Core": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
@@ -1658,6 +1646,7 @@
           "NuGet.Packaging": "[8.0.0, )",
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.IO.FileSystem": "[1.1.0, 1.1.0]",
+          "SkyCD.Logging": "[0.1.0-alpha.1, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "System.Security.Cryptography.Pkcs": "[10.0.15, )",
           "System.Security.Cryptography.ProtectedData": "[11.0.0, )",
@@ -1703,7 +1692,6 @@
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.1.6, )",
-          "Avalonia.Desktop": "[12.1.6, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Couchbase.Lite": "[4.1.3, )",
           "SkyCD.Couchbase": "[1.0.0, )",
@@ -1735,15 +1723,10 @@
           "Avalonia": "[12.1.6, )",
           "Couchbase.Lite": "[4.1.3, )",
           "DryIoc.dll": "[5.4.3, )",
-          "Microsoft.Extensions.Logging": "[11.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "Microsoft.Extensions.Logging.Console": "[11.0.0, )",
-          "Microsoft.Extensions.Logging.Debug": "[11.0.0, )",
-          "Microsoft.Extensions.Logging.EventLog": "[11.0.0, )",
           "NuGet.Versioning": "[8.0.0, )",
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.Logging": "[0.1.0-alpha.1, )",
           "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.70, 3.0.0-alpha.70]",
