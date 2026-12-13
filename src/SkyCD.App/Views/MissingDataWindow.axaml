@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Components"
         xmlns:progress="clr-namespace:SkyCD.UI.Controls.Progress;assembly=SkyCD.UI.Components"
         x:Class="SkyCD.App.Views.MissingDataWindow"
         Width="620" Height="440" MinWidth="480" MinHeight="360"

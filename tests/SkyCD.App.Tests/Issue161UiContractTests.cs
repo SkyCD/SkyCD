@@ -20,11 +20,11 @@ public class Issue161UiContractTests
     [Fact]
     public void SharedClassicToolbar_UsesItemsCollection()
     {
-        var controlXaml = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbar.axaml");
-        var controlCode = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbar.axaml.cs");
-        var itemInterface = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Toolbars", "IClassicToolbarItem.cs");
-        var buttonType = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbarButton.cs");
-        var separatorType = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbarSeparator.cs");
+        var controlXaml = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbar.axaml");
+        var controlCode = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbar.axaml.cs");
+        var itemInterface = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Toolbars", "IClassicToolbarItem.cs");
+        var buttonType = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbarButton.cs");
+        var separatorType = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbarSeparator.cs");
         var appXaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
         var appCode = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.Toolbar.cs");
 
@@ -52,8 +52,8 @@ public class Issue161UiContractTests
     [Fact]
     public void SharedPropertiesList_SupportsDictionaryDataAndProjectedRows()
     {
-        var controlXaml = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml");
-        var controlCode = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml.cs");
+        var controlXaml = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml");
+        var controlCode = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml.cs");
         var appXaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
 
         Assert.Contains("ItemsSource=\"{Binding Rows, ElementName=Root}\"", controlXaml,
@@ -71,9 +71,9 @@ public class Issue161UiContractTests
     {
         var files = new[]
         {
-            ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbar.axaml"),
-            ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml"),
-            ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Lists", "DetailsListView.axaml")
+            ComponentSource.Read("SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbar.axaml"),
+            ComponentSource.Read("SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml"),
+            ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "DetailsListView.axaml")
         };
 
         foreach (var xaml in files)
@@ -85,9 +85,9 @@ public class Issue161UiContractTests
     [Fact]
     public void SharedDetailsListView_IsGenericAndTemplateDriven()
     {
-        var controlXaml = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Lists", "DetailsListView.axaml");
-        var controlCode = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Lists", "DetailsListView.axaml.cs");
-        var browserItemsViewXaml = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Lists", "BrowserItemsView.axaml");
+        var controlXaml = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "DetailsListView.axaml");
+        var controlCode = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "DetailsListView.axaml.cs");
+        var browserItemsViewXaml = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "BrowserItemsView.axaml");
 
         Assert.Contains("HeaderContent", controlXaml, StringComparison.Ordinal);
         Assert.Contains("RowTemplate", controlXaml, StringComparison.Ordinal);

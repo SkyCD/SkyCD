@@ -1,0 +1,10 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:components="clr-namespace:SkyCD.UI.Styles;assembly=SkyCD.UI.Components"
+        x:Class="SkyCD.UI.Styles.SkyCdTheme">
+    <SimpleTheme />
+    <StyleInclude Source="avares://SkyCD.UI/Styles/GlobalStyles.axaml" />
+    <components:SkyCdComponentStyles />
+    <StyleInclude Source="avares://SkyCD.UI/Styles/TabControlStyles.axaml" />
+    <StyleInclude Source="avares://SkyCD.UI/Styles/IconStyles.axaml" />
+</Styles>

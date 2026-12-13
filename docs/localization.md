@@ -48,7 +48,7 @@ works inside one namespace uses a scope instead, so the domain is selected once:
 references typed key constants:
 
 ```xml
-<Button xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+<Button xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Components"
         Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
 ```
 

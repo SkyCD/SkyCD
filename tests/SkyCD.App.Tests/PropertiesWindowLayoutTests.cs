@@ -63,7 +63,7 @@ public class PropertiesWindowLayoutTests
     public void CustomProperties_UsesSharedTableAndEditableValueTemplate()
     {
         var window = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
-        var table = ReadRepoFile("src", "SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml");
+        var table = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml");
 
         Assert.Contains("Rows=\"{Binding CustomProperties}\"", window, StringComparison.Ordinal);
         Assert.Contains("IsVisible=\"{Binding HasCustomProperties}\"", window, StringComparison.Ordinal);

@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Components"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
         xmlns:pv="clr-namespace:SkyCD.UI.Controls.Preview;assembly=SkyCD.UI.Components"
         xmlns:cp="clr-namespace:SkyCD.UI.Controls.Properties;assembly=SkyCD.UI.Components"
@@ -77,7 +77,7 @@
                                     Grid.RowSpan="2"
                                     Grid.Column="2"
                                     Spacing="{DynamicResource SkySpaceXxs}">
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}"
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static appLoc:AppUiKeys.NameLabel}}"
                                                   Text="{Binding Name}" />
                         </StackPanel>
 
@@ -102,10 +102,10 @@
 
                     <!-- The description lives in the Properties list; the comments editor takes the rest of the tab. -->
                     <Grid Grid.Row="1" RowDefinitions="Auto,*">
-                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CommentsLabel}}" VerticalAlignment="Top" />
+                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.CommentsLabel}}" VerticalAlignment="Top" />
                         <rt:RichTextEditor Grid.Row="1"
                                            Margin="{DynamicResource SkyGapTopXs}"
-                                           AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CommentsLabel}}"
+                                           AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.CommentsLabel}}"
                                            RtfText="{Binding Comments, Mode=TwoWay}" />
                     </Grid>
                 </Grid>

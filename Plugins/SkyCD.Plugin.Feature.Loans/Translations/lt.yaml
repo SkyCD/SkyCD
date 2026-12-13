@@ -50,6 +50,8 @@ dialog:
     badge: "Paskolinta"
     overdue_badge: "Vėluoja"
   contact:
+    name: "Pavadinimas:"
+    comments: "Komentarai:"
     lent_items: "Paskolinti elementai"
     details: "Informacija"
     display_name: "Rodomas vardas"

@@ -13,7 +13,7 @@ public sealed class ErrorForegroundContrastTests
     [InlineData("Dark", "#282828")]
     public void ValidationErrorForeground_MeetsNormalTextContrastInEachTheme(string theme, string background)
     {
-        var tokensPath = Path.Combine(FindRepoRoot(), "src", "SkyCD.UI", "Styles", "DesignTokens.axaml");
+        var tokensPath = ComponentSource.PathFor("SkyCD.UI.Components", "Styles", "DesignTokens.axaml");
         var document = XDocument.Load(tokensPath);
         XNamespace avalonia = "https://github.com/avaloniaui";
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -53,21 +53,5 @@ public sealed class ErrorForegroundContrastTests
             channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
 
         return (0.2126 * Linearize(red)) + (0.7152 * Linearize(green)) + (0.0722 * Linearize(blue));
-    }
-
-    private static string FindRepoRoot()
-    {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current is not null)
-        {
-            if (File.Exists(Path.Combine(current.FullName, "SkyCD.slnx")))
-            {
-                return current.FullName;
-            }
-
-            current = current.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Repository root with SkyCD.slnx was not found.");
     }
 }

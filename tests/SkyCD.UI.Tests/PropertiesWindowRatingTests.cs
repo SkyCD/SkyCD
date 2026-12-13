@@ -17,6 +17,7 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
+using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Rating;
 using SkyCD.UI.Localization;
@@ -256,8 +257,8 @@ public class PropertiesWindowRatingTests
             var comments = Assert.Single(fields, textBox => textBox.Name == "EditorTextBox");
             var name = Assert.Single(fields, textBox => !ReferenceEquals(textBox, comments));
 
-            Assert.Equal(LocalizationService.Current.Get(UiKeys.NameLabel), AutomationProperties.GetName(name));
-            Assert.Equal(LocalizationService.Current.Get(UiKeys.CommentsLabel), AutomationProperties.GetName(comments));
+            Assert.Equal(LocalizationService.Current.Get(AppUiKeys.NameLabel), AutomationProperties.GetName(name));
+            Assert.Equal(LocalizationService.Current.Get(AppUiKeys.CommentsLabel), AutomationProperties.GetName(comments));
         }
         finally
         {
@@ -339,7 +340,7 @@ public class PropertiesWindowRatingTests
             var ratingRow = window.FindControl<Grid>("RatingRow")!;
             var ratingLabel = window.FindControl<TextBlock>("RatingLabel")!;
             var commentsLabel = window.GetVisualDescendants().OfType<TextBlock>()
-                .Single(text => text.Text == LocalizationService.Current.Get(UiKeys.CommentsLabel));
+                .Single(text => text.Text == LocalizationService.Current.Get(AppUiKeys.CommentsLabel));
 
             // Label and stars are siblings in one row: label in the first column, stars fill the rest.
             Assert.Same(ratingRow, ratingLabel.GetVisualParent());

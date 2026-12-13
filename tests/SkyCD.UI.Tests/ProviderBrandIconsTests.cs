@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
 using SkyCD.UI.Icons;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -16,6 +17,16 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class ProviderBrandIconsTests
 {
+    [Fact]
+    public void ProviderArtworkStaysInTheHostUiAssembly()
+    {
+        var hostAssembly = typeof(ProviderBrandIcon).Assembly;
+        var componentsAssembly = typeof(LocalizationService).Assembly;
+
+        Assert.Null(componentsAssembly.GetType(typeof(ProviderBrandIcon).FullName!));
+        Assert.Contains(typeof(LocalizationService), hostAssembly.GetForwardedTypes());
+    }
+
     [AvaloniaTheory]
     [InlineData("googlecloud")]
     [InlineData("deepl")]

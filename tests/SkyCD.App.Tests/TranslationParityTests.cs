@@ -13,7 +13,7 @@ namespace SkyCD.App.Tests;
 /// <summary>
 /// Issue #1130: only the English catalog was verified, so Lithuanian lost keys silently and the
 /// fallback rendered English text. These tests compare every shipped catalog pair and every
-/// TextKeys/UiKeys constant against both cultures, file-based like <see cref="DesignTokenUsageTests"/>.
+/// TextKeys/UiKeys constant against both cultures.
 /// </summary>
 public sealed class TranslationParityTests
 {
@@ -25,32 +25,29 @@ public sealed class TranslationParityTests
     public void LithuanianCatalog_HasTheSameKeysAsEnglishCatalog()
     {
         var violations = new List<string>();
-        foreach (var englishFile in TranslationFiles("en"))
+        var englishFiles = TranslationFiles("en");
+        var lithuanianFiles = TranslationFiles("lt");
+        foreach (var (name, english) in englishFiles)
         {
-            var suffix = Path.GetFileName(englishFile)[2..];
-            var lithuanianFile = Path.Combine(Path.GetDirectoryName(englishFile)!, "lt" + suffix);
-            if (!File.Exists(lithuanianFile))
+            if (!lithuanianFiles.TryGetValue(name, out var lithuanian))
             {
-                violations.Add($"{Relative(englishFile)}: no Lithuanian counterpart");
+                violations.Add($"{name}: no Lithuanian counterpart");
                 continue;
             }
 
-            var english = ReadEntries(englishFile);
-            var lithuanian = ReadEntries(lithuanianFile);
             violations.AddRange(english.Keys
                 .Where(key => !lithuanian.ContainsKey(key))
-                .Select(key => $"{Relative(englishFile)}: '{key}' is missing from {Path.GetFileName(lithuanianFile)}"));
+                .Select(key => $"{name}: '{key}' is missing from Lithuanian"));
             violations.AddRange(lithuanian.Keys
                 .Where(key => !english.ContainsKey(key))
-                .Select(key => $"{Relative(lithuanianFile)}: '{key}' exists only in Lithuanian and is never shown"));
+                .Select(key => $"{name}: '{key}' exists only in Lithuanian and is never shown"));
             violations.AddRange(lithuanian
                 .Where(pair => string.IsNullOrWhiteSpace(pair.Value))
-                .Select(pair => $"{Relative(lithuanianFile)}: '{pair.Key}' has no Lithuanian text"));
+                .Select(pair => $"{name}: '{pair.Key}' has no Lithuanian text"));
         }
 
-        violations.AddRange(TranslationFiles("lt")
-            .Where(file => !File.Exists(Path.Combine(Path.GetDirectoryName(file)!, "en" + Path.GetFileName(file)[2..])))
-            .Select(file => $"{Relative(file)}: no English counterpart"));
+        violations.AddRange(lithuanianFiles.Keys.Except(englishFiles.Keys, StringComparer.Ordinal)
+            .Select(name => $"{name}: no English counterpart"));
         Assert.Empty(violations);
     }
 
@@ -85,15 +82,15 @@ public sealed class TranslationParityTests
 
     private static Dictionary<string, string> AllEntries(string culture) =>
         TranslationFiles(culture)
-            .Where(file => !file.EndsWith("-Controls.yaml", StringComparison.Ordinal))
-            .SelectMany(ReadEntries)
+            .Where(file => !file.Key.EndsWith("-Controls.yaml", StringComparison.Ordinal))
+            .SelectMany(file => file.Value)
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
 
-    private static Dictionary<string, string> ReadEntries(string path)
+    private static Dictionary<string, string> ReadEntries(IEnumerable<string> lines)
     {
         var entries = new Dictionary<string, string>(StringComparer.Ordinal);
         var parents = new List<(int Indent, string Key)>();
-        foreach (var line in File.ReadAllLines(path))
+        foreach (var line in lines)
         {
             if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#'))
             {
@@ -131,16 +128,30 @@ public sealed class TranslationParityTests
         return entries;
     }
 
-    private static IEnumerable<string> TranslationFiles(string culture)
+    private static Dictionary<string, Dictionary<string, string>> TranslationFiles(string culture)
     {
         var source = Path.Combine(FindRepoRoot(), "src");
-        return new[] { "SkyCD.UI", "SkyCD.Presentation", "SkyCD.App" }
-            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(source, project, "Translations"), culture + "-*.yaml"))
-            .OrderBy(path => path, StringComparer.Ordinal);
-    }
+        var catalogs = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        foreach (var project in new[] { "SkyCD.Presentation", "SkyCD.App" })
+        {
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(source, project, "Translations"), culture + "-*.yaml"))
+            {
+                catalogs.Add(project + Path.GetFileName(file)[2..], ReadEntries(File.ReadLines(file)));
+            }
+        }
 
-    private static string Relative(string fullPath) =>
-        Path.GetRelativePath(FindRepoRoot(), fullPath).Replace('\\', '/');
+        var assembly = typeof(UiKeys).Assembly;
+        var prefix = "SkyCD.UI.Translations." + culture;
+        foreach (var name in assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix + "-", StringComparison.Ordinal)))
+        {
+            using var stream = assembly.GetManifestResourceStream(name)!;
+            using var reader = new StreamReader(stream);
+            catalogs.Add("SkyCD.UI" + name[prefix.Length..], ReadEntries(reader.ReadToEnd().Split('\n')));
+        }
+
+        Assert.Contains("SkyCD.UI-Controls.yaml", catalogs.Keys);
+        return catalogs;
+    }
 
     private static string FindRepoRoot()
     {

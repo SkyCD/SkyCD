@@ -16,7 +16,6 @@
         <Project Path="src/SkyCD.Plugin.Runtime/SkyCD.Plugin.Runtime.csproj"/>
         <Project Path="src/SkyCD.Presentation/SkyCD.Presentation.csproj"/>
         <Project Path="src/SkyCD.UI/SkyCD.UI.csproj"/>
-        <Project Path="src/SkyCD.UI.Components/SkyCD.UI.Components.csproj"/>
     </Folder>
     <Folder Name="/tests/">
         <Project Path="tests/SkyCD.Plugin.Release.Tests/SkyCD.Plugin.Release.Tests.csproj"/>

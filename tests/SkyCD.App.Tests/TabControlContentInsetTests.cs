@@ -19,7 +19,7 @@ public sealed class TabControlContentInsetTests
     [Fact]
     public void CardTabTheme_DeclaresTheSharedContentInset()
     {
-        var styles = XDocument.Parse(ReadRepoFile("src", "SkyCD.UI.Components", "Styles", "TabControlStyles.axaml"));
+        var styles = XDocument.Parse(ReadRepoFile("src", "SkyCD.UI", "Styles", "TabControlStyles.axaml"));
         var theme = Assert.Single(styles.Descendants(Avalonia + "ControlTheme"),
             element => (string?)element.Attribute(Xaml2006 + "Key") == "CardTabControlTheme");
 
@@ -36,7 +36,7 @@ public sealed class TabControlContentInsetTests
 
         Assert.Contains("<ui:SkyCdTheme />", app, StringComparison.Ordinal);
         Assert.Contains("Styles/TabControlStyles.axaml",
-            ReadRepoFile("src", "SkyCD.UI.Components", "Styles", "SkyCdTheme.axaml"), StringComparison.Ordinal);
+            ReadRepoFile("src", "SkyCD.UI", "Styles", "SkyCdTheme.axaml"), StringComparison.Ordinal);
     }
 
     [Theory]

@@ -5,6 +5,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml.Styling;
 using SkyCD.UI.Styles;
 using SkyCD.App.Icons;
+using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
 using SkyCD.Presentation.ViewModels;
 
 [assembly: AvaloniaTestApplication(typeof(SkyCD.UI.Tests.TestAppBuilder))]
@@ -25,6 +27,8 @@ public static class TestAppBuilder
             // The desktop host registers pack keys before any icon picker opens. The headless
             // host has to do the same, or the status picker searches an empty catalog.
             StatusIconCatalog.RegisterKeys(StatusIconResolver.GetAllKeys());
+            LocalizationService.Current.RegisterEmbeddedCoreCatalog(
+                typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
 
             Styles.Add(new SkyCdTheme());
             foreach (var style in new[] { "TreeViewStyles", "MenuStyles" })

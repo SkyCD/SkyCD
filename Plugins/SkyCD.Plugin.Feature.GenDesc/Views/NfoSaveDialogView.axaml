@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Components"
              xmlns:l="clr-namespace:SkyCD.Plugin.Feature.GenDesc.Localization"
              xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.GenDesc.ViewModels"
              x:Class="SkyCD.Plugin.Feature.GenDesc.Views.NfoSaveDialogView"

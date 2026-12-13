@@ -40,10 +40,12 @@ public sealed class DesignTokenUsageTests
     {
         var app = ReadRepoFile("src", "SkyCD.App", "App.axaml");
 
-        var theme = ReadRepoFile("src", "SkyCD.UI.Components", "Styles", "SkyCdTheme.axaml");
+        var theme = ReadRepoFile("src", "SkyCD.UI", "Styles", "SkyCdTheme.axaml");
 
         Assert.Contains("<ui:SkyCdTheme />", app, StringComparison.Ordinal);
-        Assert.Contains("Styles/DesignTokens.axaml", theme, StringComparison.Ordinal);
+        Assert.Contains("<components:SkyCdComponentStyles />", theme, StringComparison.Ordinal);
+        Assert.Contains("Styles/DesignTokens.axaml",
+            ComponentSource.Read("SkyCD.UI.Components", "Styles", "SkyCdComponentStyles.axaml"), StringComparison.Ordinal);
         Assert.Contains("Styles/GlobalStyles.axaml", theme, StringComparison.Ordinal);
     }
 
@@ -52,7 +54,7 @@ public sealed class DesignTokenUsageTests
     {
         var files = EnumerateXaml("src", "SkyCD.App")
             .Concat(EnumerateXaml("src", "SkyCD.UI"))
-            .Concat(EnumerateXaml("src", "SkyCD.UI.Components"))
+            .Concat(ComponentSource.XamlFiles())
             .Concat(EnumerateXaml("Plugins"))
             .Where(path => !path.EndsWith("DesignTokens.axaml", StringComparison.OrdinalIgnoreCase));
 
@@ -87,7 +89,7 @@ public sealed class DesignTokenUsageTests
     [Fact]
     public void EveryReferencedTokenIsDefined()
     {
-        var defined = TokenDefinition.Matches(ReadRepoFile("src", "SkyCD.UI", "Styles", "DesignTokens.axaml"))
+        var defined = TokenDefinition.Matches(ComponentSource.Read("SkyCD.UI.Components", "Styles", "DesignTokens.axaml"))
             .Select(match => match.Groups[1].Value)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -113,7 +115,7 @@ public sealed class DesignTokenUsageTests
     private static IEnumerable<string> AllXaml() =>
         EnumerateXaml("src", "SkyCD.App")
             .Concat(EnumerateXaml("src", "SkyCD.UI"))
-            .Concat(EnumerateXaml("src", "SkyCD.UI.Components"))
+            .Concat(ComponentSource.XamlFiles())
             .Concat(EnumerateXaml("Plugins"));
 
     private static IEnumerable<string> EnumerateXaml(params string[] parts) =>

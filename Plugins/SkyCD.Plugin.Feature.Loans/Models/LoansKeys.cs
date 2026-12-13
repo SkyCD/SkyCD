@@ -55,6 +55,8 @@ public static class LoansKeys
     public const string Contacts = "window.contacts.label";
     public const string ContactDetails = "dialog.contact.details";
     public const string ContactDisplayName = "dialog.contact.display_name";
+    public const string ContactName = "dialog.contact.name";
+    public const string ContactComments = "dialog.contact.comments";
     public const string ContactPhone = "dialog.contact.phone";
     public const string ContactFax = "dialog.contact.fax";
     public const string ContactEmail = "dialog.contact.email";

@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Components"
         xmlns:loans="clr-namespace:SkyCD.Plugin.Feature.Loans.Models"
         xmlns:local="clr-namespace:SkyCD.Plugin.Feature.Loans.Views"
         x:Class="SkyCD.Plugin.Feature.Loans.Views.LoansWindow"

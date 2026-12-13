@@ -50,6 +50,8 @@ dialog:
     badge: "Lent"
     overdue_badge: "Overdue"
   contact:
+    name: "Name:"
+    comments: "Comments:"
     lent_items: "Lent items"
     details: "Details"
     display_name: "Display name"
