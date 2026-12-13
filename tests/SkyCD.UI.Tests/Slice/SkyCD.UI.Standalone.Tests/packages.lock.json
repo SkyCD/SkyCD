@@ -33,9 +33,9 @@
       },
       "SkyCD.UI.Components": {
         "type": "Direct",
-        "requested": "[0.1.0-alpha.9, 0.1.0-alpha.9]",
-        "resolved": "0.1.0-alpha.9",
-        "contentHash": "iv5Wva+r0bd2PnKkyKuFxQzjLGH2W6ZMm0NV6d5GPUsMXj3bfNCtiuQQ9VkvW7jPsZODZNaj+LkXKpSZ6idfPg==",
+        "requested": "[0.1.0-alpha.10, 0.1.0-alpha.10]",
+        "resolved": "0.1.0-alpha.10",
+        "contentHash": "s/ejedlYMf7zeKYHRb43cEK4KTiDNA6EfKX7DcUD89oceXU97igkYCxrfxoiR4GQFN3NlGQpz1gAlCrfCJlEsA==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
@@ -44,7 +44,8 @@
           "SkyCD.Lookup.Twemoji": "0.1.0",
           "SkyCD.SDK": "[3.0.0-alpha.70]",
           "SkyCD.UI.Imaging": "0.1.2",
-          "SkyCD.UI.Localization": "[0.1.0-alpha.4]"
+          "SkyCD.UI.Localization": "[0.1.0-alpha.4]",
+          "SkyCD.UI.Sounds": "[0.1.0]"
         }
       },
       "xunit.runner.visualstudio": {
@@ -768,6 +769,11 @@
           "SmartFormat": "3.6.2",
           "YamlDotNet": "18.1.0"
         }
+      },
+      "SkyCD.UI.Sounds": {
+        "type": "Transitive",
+        "resolved": "0.1.0",
+        "contentHash": "2e57gX/A9b288FMS8H+cCkqUMX1GBWDC/TYYF32/YBPVNBXPQAR0TwbQBwBJSlowBxS8EcjRVfZLsbTjg9n9GA=="
       },
       "SmartFormat": {
         "type": "Transitive",

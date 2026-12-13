@@ -207,6 +207,12 @@
           "Svg.Controls.Skia.Avalonia": "12.0.0.13"
         }
       },
+      "SkyCD.UI.Sounds": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "2e57gX/A9b288FMS8H+cCkqUMX1GBWDC/TYYF32/YBPVNBXPQAR0TwbQBwBJSlowBxS8EcjRVfZLsbTjg9n9GA=="
+      },
       "Ace4896.DBus.Services.Secrets": {
         "type": "Transitive",
         "resolved": "1.6.0",
@@ -1146,8 +1152,8 @@
       },
       "SkyCD.UI.Components": {
         "type": "Transitive",
-        "resolved": "0.1.0-alpha.9",
-        "contentHash": "iv5Wva+r0bd2PnKkyKuFxQzjLGH2W6ZMm0NV6d5GPUsMXj3bfNCtiuQQ9VkvW7jPsZODZNaj+LkXKpSZ6idfPg==",
+        "resolved": "0.1.0-alpha.10",
+        "contentHash": "s/ejedlYMf7zeKYHRb43cEK4KTiDNA6EfKX7DcUD89oceXU97igkYCxrfxoiR4GQFN3NlGQpz1gAlCrfCJlEsA==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
@@ -1156,7 +1162,8 @@
           "SkyCD.Lookup.Twemoji": "0.1.0",
           "SkyCD.SDK": "[3.0.0-alpha.70]",
           "SkyCD.UI.Imaging": "0.1.2",
-          "SkyCD.UI.Localization": "[0.1.0-alpha.4]"
+          "SkyCD.UI.Localization": "[0.1.0-alpha.4]",
+          "SkyCD.UI.Sounds": "[0.1.0]"
         }
       },
       "SkyCD.UI.Localization": {
@@ -1465,7 +1472,7 @@
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]",
-          "SkyCD.UI.Components": "[0.1.0-alpha.9, 0.1.0-alpha.9]"
+          "SkyCD.UI.Components": "[0.1.0-alpha.10, 0.1.0-alpha.10]"
         }
       },
       "skycd.formatting": {
@@ -1496,7 +1503,7 @@
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.70, 3.0.0-alpha.70]",
           "SkyCD.Text.Encodings": "[1.0.0, )",
-          "SkyCD.UI.Components": "[0.1.0-alpha.9, 0.1.0-alpha.9]",
+          "SkyCD.UI.Components": "[0.1.0-alpha.10, 0.1.0-alpha.10]",
           "vCardLib.dll": "[6.3.2, )"
         }
       },
@@ -1556,7 +1563,7 @@
         "dependencies": {
           "Avalonia.Themes.Simple": "[12.1.6, )",
           "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
-          "SkyCD.UI.Components": "[0.1.0-alpha.9, 0.1.0-alpha.9]",
+          "SkyCD.UI.Components": "[0.1.0-alpha.10, 0.1.0-alpha.10]",
           "SkyCD.UI.Imaging": "[0.1.2, )"
         }
       }
