@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:componentText="using:SkyCD.UI.Components.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:views="using:SkyCD.App.Views"
         x:Class="SkyCD.App.Views.CliOutputWindow"
         Title="SkyCD command output"
@@ -43,7 +44,7 @@
                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                  AutomationProperties.Name="Command output" />
         <Button Grid.Row="2" Classes="text-action" HorizontalAlignment="Right"
-                Content="{i18n:Translate {x:Static i18n:UiKeys.Close}}"
+                Content="{i18n:Translate {x:Static componentText:UiKeys.Close}}"
                 IsCancel="True" Click="OnCloseClicked" />
     </Grid>
 </Window>

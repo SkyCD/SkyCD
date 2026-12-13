@@ -1,6 +1,6 @@
 <wizards:WizardWindow xmlns="https://github.com/avaloniaui"
                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                      xmlns:wizards="clr-namespace:SkyCD.UI.Controls.Wizards;assembly=SkyCD.UI"
+                      xmlns:wizards="clr-namespace:SkyCD.UI.Controls.Wizards;assembly=SkyCD.UI.Components"
                       x:Class="SkyCD.UI.Tests.Fixtures.SampleWizardWindow"
                       Title="Sample wizard">
     <wizards:WizardPage Step="intro">

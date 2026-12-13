@@ -1,9 +1,10 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:componentText="using:SkyCD.UI.Components.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
-        xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox;assembly=SkyCD.UI"
+        xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox;assembly=SkyCD.UI.Components"
         x:Class="SkyCD.App.Views.AboutWindow"
         x:DataType="vm:AboutDialogViewModel"
         Width="1040"
@@ -332,7 +333,7 @@
 
             <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="CloseButton" Width="80" Command="{Binding ConfirmCommand}" IsCancel="True"
-                        Content="{i18n:Translate {x:Static i18n:UiKeys.Close}}" />
+                        Content="{i18n:Translate {x:Static componentText:UiKeys.Close}}" />
             </StackPanel>
         </Grid>
     </DockPanel>

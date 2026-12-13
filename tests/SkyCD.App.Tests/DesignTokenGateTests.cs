@@ -238,7 +238,7 @@ public sealed class DesignTokenGateTests
     /// </summary>
     private static void WriteRepository(TestWorkspace workspace, string xaml)
     {
-        var tokens = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SkyCD.UI", "Styles", "DesignTokens.axaml"));
+        var tokens = File.ReadAllText(ComponentSource.PathFor("SkyCD.UI.Components", "Styles", "DesignTokens.axaml"));
         workspace.CreateFile(Path.Combine("src", "SkyCD.UI", "Styles", "DesignTokens.axaml"), tokens);
         workspace.CreateFile(Path.Combine("src", "Fixtures", "Views", "Insets.axaml"), xaml);
     }

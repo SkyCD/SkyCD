@@ -51,7 +51,7 @@ public partial class CliOutputWindow : Window
     {
         public override void Initialize()
         {
-            var uiUri = new Uri("avares://SkyCD.UI/");
+            var uiUri = new Uri("avares://SkyCD.UI.Components/");
             Resources.MergedDictionaries.Add(new ResourceInclude(uiUri)
             {
                 Source = new Uri(uiUri, "Styles/DesignTokens.axaml")

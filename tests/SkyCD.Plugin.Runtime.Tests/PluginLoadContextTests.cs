@@ -311,6 +311,9 @@ public sealed class PluginLoadContextTests : IDisposable
     }
 
     [Theory]
+    [InlineData("SkyCD.UI")]
+    [InlineData("SkyCD.UI.Components")]
+    [InlineData("SkyCD.UI.Localization")]
     [InlineData("IconPacks.Avalonia")]
     [InlineData("IconPacks.Avalonia.Core")]
     [InlineData("IconPacks.Avalonia.Lucide")]

@@ -1,4 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:componentText="using:SkyCD.UI.Components.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="using:SkyCD.UI.Localization"
@@ -11,6 +12,6 @@
         <ProgressBar IsIndeterminate="True"
                      AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.InternetFileDownloading}}" />
         <Button x:Name="CancelDownloadButton" HorizontalAlignment="Right" IsCancel="True"
-                Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}" />
+                Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}" />
     </StackPanel>
 </Window>

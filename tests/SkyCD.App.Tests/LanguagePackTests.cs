@@ -11,6 +11,7 @@ using SkyCD.Couchbase.Mapping;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -30,7 +31,7 @@ public sealed class LanguagePackTests : IDisposable
     public void Discovery_LoadsMetadataAndTranslationsFromDisk()
     {
         WritePack("fr", "_name: Français\n_flag: 🇫🇷\ncommon.cancel: Annuler");
-        var service = new LocalizationService(directory);
+        var service = CreateLocalizer(directory);
 
         var french = Assert.Single(service.GetAvailableLanguages(), language => language.CultureCode == "fr");
         Assert.Equal("Français", french.DisplayName);
@@ -46,7 +47,7 @@ public sealed class LanguagePackTests : IDisposable
     public void AppPack_ProvidesPluginDisclosureTooltips(
         string cultureName, string installedExpand, string installedCollapse, string marketplaceExpand, string marketplaceCollapse)
     {
-        var service = new LocalizationService();
+        var service = CreateLocalizer();
         var culture = CultureInfo.GetCultureInfo(cultureName);
 
         Assert.Equal(installedExpand, service.Get("core.window.plugins.installed_expand.tooltip", culture));
@@ -61,7 +62,7 @@ public sealed class LanguagePackTests : IDisposable
         WritePack("fr", "common.cancel: [invalid");
         WritePack("de", "_name: Deutsch");
         WritePack("lt", "common.cancel: first\ncommon.cancel: duplicate");
-        var service = new LocalizationService(directory);
+        var service = CreateLocalizer(directory);
 
         Assert.Equal("en", Assert.Single(service.GetAvailableLanguages()).CultureCode);
         service.SetLanguage("fr");
@@ -74,7 +75,7 @@ public sealed class LanguagePackTests : IDisposable
     {
         WritePack("pl", "_name: Polski\ncommon.cancel: Anuluj");
         WritePack("zh-Hans", "_name: 简体中文\ncommon.cancel: 取消");
-        var service = new LocalizationService(directory);
+        var service = CreateLocalizer(directory);
 
         var languages = service.GetAvailableLanguages();
         Assert.Equal("🇵🇱", languages.Single(language => language.CultureCode == "pl").Flag);
@@ -85,7 +86,7 @@ public sealed class LanguagePackTests : IDisposable
     public void AddedLanguage_ResolvesItsOwnFlagArtwork()
     {
         WritePack("pl", "_name: Polski\ncommon.cancel: Anuluj");
-        var service = new LocalizationService(directory);
+        var service = CreateLocalizer(directory);
         var polish = service.GetAvailableLanguages().Single(language => language.CultureCode == "pl");
         var options = new OptionsDialogViewModel(service);
 
@@ -97,7 +98,7 @@ public sealed class LanguagePackTests : IDisposable
     [Fact]
     public void MissingDirectory_FallsBackFromPersistedLanguage()
     {
-        var service = new LocalizationService(directory);
+        var service = CreateLocalizer(directory);
         service.SetLanguage("Lithuanian");
         Assert.Equal("en", service.CurrentCulture.Name);
         Assert.Equal("en", Assert.Single(service.GetAvailableLanguages()).CultureCode);
@@ -110,7 +111,7 @@ public sealed class LanguagePackTests : IDisposable
         var userDirectory = Path.Combine(directory, "user");
         Directory.CreateDirectory(Path.Combine(userDirectory, "fr"));
         File.WriteAllText(Path.Combine(userDirectory, "fr", "custom.yaml"), "common.cancel: Retour");
-        var service = new LocalizationService(directory, userDirectory);
+        var service = CreateLocalizer(directory, userDirectory);
         service.SetLanguage("fr");
 
         Assert.Equal("Retour", service.Get(UiKeys.Cancel));
@@ -126,7 +127,7 @@ public sealed class LanguagePackTests : IDisposable
         Directory.CreateDirectory(Path.Combine(userDirectory, "en"));
         File.WriteAllText(Path.Combine(userDirectory, "en", "override.yaml"),
             $"window.general.rating_star: '{invalidTemplate}'\ncommon.cancel: Back");
-        var service = new LocalizationService(directory, userDirectory);
+        var service = CreateLocalizer(directory, userDirectory);
         service.SetLanguage("en");
         using var output = new StringWriter();
         using var listener = new TextWriterTraceListener(output);
@@ -149,7 +150,7 @@ public sealed class LanguagePackTests : IDisposable
     {
         WritePack("fr", "window.general.rating_star: '{0} étoiles'\nui.UserOnly: '{0'");
         WritePack("fr-CA", "window.general.rating_star: '{0'");
-        var service = new LocalizationService(directory);
+        var service = CreateLocalizer(directory);
         service.SetLanguage("fr-CA");
 
         Assert.Equal("2 étoiles", service.Format(UiKeys.RatingStar, 2));
@@ -159,7 +160,7 @@ public sealed class LanguagePackTests : IDisposable
     [Fact]
     public void ShippedKeyConstants_ResolveInEnglishCatalog()
     {
-        var service = new LocalizationService();
+        var service = CreateLocalizer();
         service.SetCulture(CultureInfo.GetCultureInfo("en"));
 
         foreach (var type in new[] { typeof(UiKeys), typeof(AppUiKeys), typeof(TextKeys) })
@@ -181,7 +182,7 @@ public sealed class LanguagePackTests : IDisposable
     {
         var english = CultureInfo.GetCultureInfo("en");
         var lithuanian = CultureInfo.GetCultureInfo("lt");
-        var service = new LocalizationService();
+        var service = CreateLocalizer();
 
         var keys = new[] { TextKeys.PluginFilterNoMatches, TextKeys.PluginMarketplaceFilterNoMatches };
         foreach (var key in keys)
@@ -204,7 +205,7 @@ public sealed class LanguagePackTests : IDisposable
     public void PluginLoadingStateKeys_ResolveToAProgressSentence(string cultureCode)
     {
         var culture = CultureInfo.GetCultureInfo(cultureCode);
-        var service = new LocalizationService();
+        var service = CreateLocalizer();
 
         var loading = service.Get(AppUiKeys.PluginMarketplaceListLoading, culture);
         Assert.NotEqual(AppUiKeys.PluginMarketplaceListLoading, loading);
@@ -220,7 +221,7 @@ public sealed class LanguagePackTests : IDisposable
     public void Options_AppliesImmediatelyAndRevertsOnlyOnCancel(bool accepted, string expectedCulture)
     {
         WritePack("fr", "common.cancel: Annuler");
-        var service = new LocalizationService(directory);
+        var service = CreateLocalizer(directory);
         service.SetLanguage("en");
         var options = new OptionsDialogViewModel(service);
 
@@ -245,7 +246,7 @@ public sealed class LanguagePackTests : IDisposable
         using var reader = new Database("options", configuration);
         using var savedDocument = reader.GetDefaultCollection().GetDocument(AppOptionsDocument.DocumentId);
         var restoredSettings = savedDocument!.FromDocument<AppOptionsDocument>();
-        var restarted = new LocalizationService(directory);
+        var restarted = CreateLocalizer(directory);
         restarted.SetLanguage(restoredSettings!.Language);
         Assert.Equal(expectedCulture, restarted.CurrentCulture.Name);
     }
@@ -288,5 +289,12 @@ public sealed class LanguagePackTests : IDisposable
         CultureInfo.CurrentUICulture = uiCulture;
         CultureInfo.DefaultThreadCurrentCulture = defaultCulture;
         CultureInfo.DefaultThreadCurrentUICulture = defaultUiCulture;
+    }
+
+    private static LocalizationService CreateLocalizer(string? languageDirectory = null, string? userDirectory = null)
+    {
+        var service = new LocalizationService(languageDirectory, userDirectory);
+        ComponentTranslations.Register(service);
+        return service;
     }
 }

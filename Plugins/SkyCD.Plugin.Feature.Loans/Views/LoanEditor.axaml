@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:input="using:SkyCD.UI.Controls.Inputs"
-             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+             xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
              xmlns:loans="clr-namespace:SkyCD.Plugin.Feature.Loans.Models"
              xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.Loans.Views"
              x:Class="SkyCD.Plugin.Feature.Loans.Views.LoanEditor"

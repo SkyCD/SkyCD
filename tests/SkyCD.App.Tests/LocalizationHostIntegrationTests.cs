@@ -11,6 +11,7 @@ using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Localization;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.Presentation.Localization;
 using Xunit;
@@ -41,6 +42,7 @@ public sealed class LocalizationHostIntegrationTests
     public void EmbeddedHostCatalogSuppliesAppStringsWithoutInstalledLanguagePacks()
     {
         var service = new LocalizationService(languageDirectory: string.Empty);
+        ComponentTranslations.Register(service);
         var english = CultureInfo.GetCultureInfo("en");
 
         Assert.Equal(AppUiKeys.CatalogPasswordTitle, service.Get(AppUiKeys.CatalogPasswordTitle, english));

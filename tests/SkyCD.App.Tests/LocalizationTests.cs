@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Avalonia.Data;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -24,9 +25,10 @@ public class LocalizationTests : IDisposable
     }
 
     [Fact]
-    public void Constructor_LoadsEmbeddedCoreCatalog()
+    public void ComponentRegistration_LoadsEmbeddedCoreCatalog()
     {
         var service = new LocalizationService();
+        ComponentTranslations.Register(service);
 
         Assert.Equal("Cancel", service.Get(UiKeys.Cancel, CultureInfo.GetCultureInfo("en")));
     }

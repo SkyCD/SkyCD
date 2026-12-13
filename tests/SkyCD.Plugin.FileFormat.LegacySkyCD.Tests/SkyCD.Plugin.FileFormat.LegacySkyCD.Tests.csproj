@@ -16,7 +16,7 @@
         <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.4]"/>
         <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.7]"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
-        <ProjectReference Include="..\..\src\SkyCD.UI\SkyCD.UI.csproj"/>
+        <PackageReference Include="SkyCD.UI.Components" Version="[$(SkyCdUiComponentsVersion)]" />
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
     </ItemGroup>
     <ItemGroup>

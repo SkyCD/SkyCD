@@ -9,6 +9,7 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.UI.Controls.Wizards;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Tests.Fixtures;
 using Xunit;

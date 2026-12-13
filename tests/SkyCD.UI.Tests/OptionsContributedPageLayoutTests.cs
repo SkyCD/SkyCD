@@ -176,7 +176,7 @@ public sealed class OptionsContributedPageLayoutTests
             Assert.All(fields, field =>
                 Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(field).GetName())));
             var nameField = Assert.Single(fields, field => field.Text == contactName);
-            Assert.Equal(LocalizationService.Current.Get(UiKeys.NameLabel),
+            Assert.Equal(LoansKeys.Text.Get(LoansKeys.ContactName),
                 ControlAutomationPeer.CreatePeerForElement(nameField).GetName());
 
             contacts.ContactDisplayName = "Original display name";

@@ -2,7 +2,7 @@
         xmlns:converters="using:Avalonia.Data.Converters"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:loans="clr-namespace:SkyCD.Plugin.Feature.Loans.Models"
         xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.Loans.Views"
         x:Class="SkyCD.Plugin.Feature.Loans.Views.ContactsView"
@@ -55,7 +55,7 @@
                 <TabItem Header="{i18n:Translate {x:Static loans:LoansKeys.ContactDetails}, Namespace={x:Static loans:LoansKeys.Namespace}}">
                     <ScrollViewer Margin="{DynamicResource SkyInsetSm}">
                         <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}"
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactName}, Namespace={x:Static loans:LoansKeys.Namespace}}"
                                                   Tooltip="{Binding ContactNameValidationMessage}"
                                                   State="{Binding $self.Tooltip, Converter={x:Static input:LabeledTextBox.ErrorStateFromTooltip}}"
                                                   Text="{Binding ContactName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -83,7 +83,7 @@
                                 <input:LabeledTextBox Grid.Column="1" Label="{i18n:Translate {x:Static loans:LoansKeys.ContactPosition}, Namespace={x:Static loans:LoansKeys.Namespace}}"
                                                       Text="{Binding ContactPosition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </Grid>
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.CommentsLabel}}"
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static loans:LoansKeys.ContactComments}, Namespace={x:Static loans:LoansKeys.Namespace}}"
                                                   Text="{Binding ContactComments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                   AcceptsReturn="True" TextWrapping="Wrap" />
                         </StackPanel>

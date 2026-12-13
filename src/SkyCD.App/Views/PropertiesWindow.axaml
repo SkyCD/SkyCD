@@ -1,13 +1,14 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:componentText="using:SkyCD.UI.Components.Localization"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
-        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI"
+        xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
-        xmlns:pv="clr-namespace:SkyCD.UI.Controls.Preview;assembly=SkyCD.UI"
-        xmlns:cp="clr-namespace:SkyCD.UI.Controls.Properties;assembly=SkyCD.UI"
-        xmlns:rt="clr-namespace:SkyCD.UI.Controls.RichText;assembly=SkyCD.UI"
-        xmlns:rating="clr-namespace:SkyCD.UI.Controls.Rating;assembly=SkyCD.UI"
+        xmlns:pv="clr-namespace:SkyCD.UI.Controls.Preview;assembly=SkyCD.UI.Components"
+        xmlns:cp="clr-namespace:SkyCD.UI.Controls.Properties;assembly=SkyCD.UI.Components"
+        xmlns:rt="clr-namespace:SkyCD.UI.Controls.RichText;assembly=SkyCD.UI.Components"
+        xmlns:rating="clr-namespace:SkyCD.UI.Controls.Rating;assembly=SkyCD.UI.Components"
         xmlns:converters="clr-namespace:SkyCD.App.Converters"
         xmlns:scanning="clr-namespace:SkyCD.Presentation.Scanning;assembly=SkyCD.Presentation"
         x:Class="SkyCD.App.Views.PropertiesWindow"
@@ -77,7 +78,7 @@
                                     Grid.RowSpan="2"
                                     Grid.Column="2"
                                     Spacing="{DynamicResource SkySpaceXxs}">
-                            <input:LabeledTextBox Label="{i18n:Translate {x:Static i18n:UiKeys.NameLabel}}"
+                            <input:LabeledTextBox Label="{i18n:Translate {x:Static appLoc:AppUiKeys.NameLabel}}"
                                                   Text="{Binding Name}" />
                         </StackPanel>
 
@@ -87,14 +88,14 @@
                               ColumnDefinitions="Auto,*"
                               Margin="{DynamicResource SkyGapTopMd}">
                             <TextBlock x:Name="RatingLabel"
-                                       Text="{i18n:Translate {x:Static i18n:UiKeys.RatingName}}"
+                                       Text="{i18n:Translate {x:Static componentText:UiKeys.RatingName}}"
                                        VerticalAlignment="Center" />
                             <rating:StarRatingControl Grid.Column="1"
                                                       Classes="star-rating"
                                                       StarSize="{DynamicResource SkySpaceXl}"
                                                       HorizontalAlignment="Right"
                                                       VerticalAlignment="Center"
-                                                      RatingName="{i18n:Translate {x:Static i18n:UiKeys.RatingName}}"
+                                                      RatingName="{i18n:Translate {x:Static componentText:UiKeys.RatingName}}"
                                                       Value="{Binding Rating, Mode=TwoWay}"
                                                       ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RatingKeyboardHint}}" />
                         </Grid>
@@ -102,10 +103,10 @@
 
                     <!-- The description lives in the Properties list; the comments editor takes the rest of the tab. -->
                     <Grid Grid.Row="1" RowDefinitions="Auto,*">
-                        <TextBlock Text="{i18n:Translate {x:Static i18n:UiKeys.CommentsLabel}}" VerticalAlignment="Top" />
+                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.CommentsLabel}}" VerticalAlignment="Top" />
                         <rt:RichTextEditor Grid.Row="1"
                                            Margin="{DynamicResource SkyGapTopXs}"
-                                           AutomationProperties.Name="{i18n:Translate {x:Static i18n:UiKeys.CommentsLabel}}"
+                                           AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.CommentsLabel}}"
                                            RtfText="{Binding Comments, Mode=TwoWay}" />
                     </Grid>
                 </Grid>
@@ -155,7 +156,7 @@
                                                 Command="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CopyCommand}"
                                                 IsEnabled="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanCopy}"
                                                 Padding="{DynamicResource SkyControlPaddingTight}" />
-                                        <Button Content="{i18n:Translate {x:Static i18n:UiKeys.Clear}}"
+                                        <Button Content="{i18n:Translate {x:Static componentText:UiKeys.Clear}}"
                                                 Command="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.ClearCommand}"
                                                 IsVisible="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanShowClear}"
                                                 IsEnabled="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanClear}"
@@ -248,13 +249,13 @@
               ColumnDefinitions="Auto,Auto"
               ColumnSpacing="{DynamicResource SkySpaceSm}">
             <Button Grid.Column="0"
-                    Content="{i18n:Translate {x:Static i18n:UiKeys.Ok}}"
+                    Content="{i18n:Translate {x:Static componentText:UiKeys.Ok}}"
                     MinWidth="74"
                     Padding="{DynamicResource SkyControlPadding}"
                     IsDefault="True"
                     Command="{Binding ConfirmCommand}" />
             <Button Grid.Column="1"
-                    Content="{i18n:Translate {x:Static i18n:UiKeys.Cancel}}"
+                    Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}"
                     MinWidth="74"
                     Padding="{DynamicResource SkyControlPadding}"
                     IsCancel="True"

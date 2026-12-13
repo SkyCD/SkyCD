@@ -296,6 +296,8 @@ public static class AppUiKeys
     public const string UnsavedChanges = "core.window.general.unsaved_changes";
     public const string SaveCatalogConfirmation = "core.window.general.save_catalog_confirmation";
     public const string SaveCollectionConfirmation = "core.window.general.save_collection_confirmation";
+    public const string NameLabel = "core.window.general.name_label";
+    public const string CommentsLabel = "core.window.general.comments_label";
     public const string SaveDataLoss = "core.window.general.save_data_loss";
     public const string SaveWarningTitle = "core.window.general.save_warning_title";
     public const string FormatWarningIntro = "core.window.general.format_warning_intro";

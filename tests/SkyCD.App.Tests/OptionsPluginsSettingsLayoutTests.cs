@@ -40,7 +40,7 @@ public sealed class OptionsPluginsSettingsLayoutTests
     public void RepositorySection_UsesSharedGridWithInlineUrlAndStatusCells()
     {
         var section = GetSettingsSection();
-        XNamespace grids = "clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI";
+        XNamespace grids = "clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI.Components";
         var table = Assert.Single(section.Descendants(grids + "SkyGrid"));
         Assert.Equal("{Binding PluginRepositories}", (string?)table.Attribute("ItemsSource"));
 

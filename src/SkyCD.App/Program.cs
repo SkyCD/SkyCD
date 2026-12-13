@@ -11,6 +11,7 @@ using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App;
@@ -26,6 +27,7 @@ sealed class Program
             return;
         }
 
+        ComponentTranslations.Register(LocalizationService.Current);
         LocalizationService.Current.RegisterEmbeddedCoreCatalog(
             typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
         if (Environment.GetEnvironmentVariable("SKYCD_I18N_DIRECTORY") is { Length: > 0 } userLanguageDirectory)

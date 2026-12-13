@@ -31,6 +31,17 @@ param(
 $ErrorActionPreference = "Stop"
 
 $tokenFile = Join-Path $RepositoryRoot "src/SkyCD.UI/Styles/DesignTokens.axaml"
+if (-not (Test-Path -LiteralPath $tokenFile)) {
+    $propsFile = Join-Path $RepositoryRoot "Directory.Build.props"
+    if (Test-Path -LiteralPath $propsFile) {
+        $props = [xml](Get-Content -LiteralPath $propsFile -Raw)
+        $version = $props.SelectSingleNode("/Project/PropertyGroup/SkyCdUiComponentsVersion")
+        if ($version) {
+            $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $HOME ".nuget/packages" }
+            $tokenFile = Join-Path $packages "skycd.ui.components/$($version.InnerText)/source/SkyCD.UI.Components/Styles/DesignTokens.axaml"
+        }
+    }
+}
 $literalPattern = '(FontSize|Spacing|RowSpacing|ColumnSpacing)="[0-9.]+"'
 $insetPattern = '(?:(?:[A-Za-z]+)\.)?(?:Margin|Padding)="(?<inset>[^"]*)"'
 $insetSetterPattern = 'Property="(?:(?:[A-Za-z]+)\.)?(?:Margin|Padding)" Value="(?<inset>[^"]*)"'
@@ -63,9 +74,9 @@ function Test-LiteralInset([string]$value) {
 }
 
 if (-not (Test-Path -LiteralPath $tokenFile)) {
-    Add-Violation "src/SkyCD.UI/Styles/DesignTokens.axaml is missing."
+    Add-Violation "DesignTokens.axaml is missing. Restore SkyCD.slnx to install the component package."
     Write-Host "Design token violations:" -ForegroundColor Red
-    Write-Host "  - src/SkyCD.UI/Styles/DesignTokens.axaml is missing." -ForegroundColor Red
+    Write-Host "  - $($violations[0])" -ForegroundColor Red
     exit 1
 }
 

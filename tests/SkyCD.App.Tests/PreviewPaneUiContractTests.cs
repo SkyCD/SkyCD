@@ -19,7 +19,7 @@ public sealed class PreviewPaneUiContractTests
         Assert.DoesNotContain("MediaPreviewPane", xaml, StringComparison.Ordinal);
         xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
 
-        Assert.Contains("xmlns:pv=\"clr-namespace:SkyCD.UI.Controls.Preview;assembly=SkyCD.UI\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("xmlns:pv=\"clr-namespace:SkyCD.UI.Controls.Preview;assembly=SkyCD.UI.Components\"", xaml, StringComparison.Ordinal);
         Assert.Contains("<pv:MediaPreviewPane", xaml, StringComparison.Ordinal);
         Assert.Contains("IsVisible=\"{Binding Preview.HasPreview, FallbackValue=False}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("State=\"{Binding Preview.State}\"", xaml, StringComparison.Ordinal);

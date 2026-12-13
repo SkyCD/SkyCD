@@ -14,6 +14,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Progress;
+using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 
