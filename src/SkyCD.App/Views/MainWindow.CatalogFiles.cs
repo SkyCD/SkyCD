@@ -34,6 +34,7 @@ using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.UI.Controls.Lists;
 
 namespace SkyCD.App.Views;
 
@@ -676,7 +677,7 @@ public partial class MainWindow
                     ServiceProvider.Resolve<IMediaTargetMetadataProvider>(),
                     ServiceProvider.Resolve<IndexWorkItemSequence>());
                 var options = window.LoadAppOptions();
-                reloadedViewModel.ApplySessionState(options.Browser.ViewMode, options.Browser.SortMode, options.IsStatusBarVisible,
+                reloadedViewModel.ApplySessionState((BrowserViewMode)options.Browser.ViewMode, options.Browser.SortMode, options.IsStatusBarVisible,
                     options.Browser.SortDescending);
                 reloadedViewModel.ApplyDetailsColumnSettings(options.Browser.DetailsColumns);
                 reloadedViewModel.CurrentCatalogPath = localPath;

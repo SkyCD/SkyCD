@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
+using SkyCD.UI.Controls.Lists;
 
 namespace SkyCD.App.Views;
 
@@ -30,7 +31,7 @@ public partial class MainWindow
         }
 
         vm.ApplySessionState(
-            options.Browser.ViewMode,
+            (BrowserViewMode)options.Browser.ViewMode,
             options.Browser.SortMode,
             options.IsStatusBarVisible,
             options.Browser.SortDescending);

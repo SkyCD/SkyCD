@@ -60,6 +60,23 @@
           "Humanizer.Core": "3.0.10"
         }
       },
+      "SkyCD.UI.Components": {
+        "type": "Direct",
+        "requested": "[0.1.0-alpha.11, 0.1.0-alpha.11]",
+        "resolved": "0.1.0-alpha.11",
+        "contentHash": "We7dschWh8giLzUxrCArvXkKU/QOSzEnAgy/Wh/SsW8SjDwv/S5JXMm4Hc2b6FgNk+ai0Y5+Y+baxWS27sHMKA==",
+        "dependencies": {
+          "Avalonia": "12.1.6",
+          "Avalonia.Skia": "12.1.6",
+          "IconPacks.Avalonia": "2.0.0",
+          "IconPacks.Avalonia.Lucide": "2.0.0",
+          "SkyCD.Lookup.Twemoji": "0.1.0",
+          "SkyCD.SDK": "[3.0.0-alpha.70]",
+          "SkyCD.UI.Imaging": "0.1.2",
+          "SkyCD.UI.Localization": "[0.1.0-alpha.4]",
+          "SkyCD.UI.Sounds": "[0.1.0]"
+        }
+      },
       "SkyCD.UI.Imaging": {
         "type": "Direct",
         "requested": "[0.1.2, )",
@@ -906,22 +923,6 @@
         "resolved": "6.21.0",
         "contentHash": "pm6ZCu1sBCo86G/BkxygdN7ZbmJatimVGi3lFdXVFx26o0XyJVr4N8MCaSsqwaeX8v4kDwhoh2ig0o588bAYIQ=="
       },
-      "SkyCD.UI.Components": {
-        "type": "Transitive",
-        "resolved": "0.1.0-alpha.11",
-        "contentHash": "We7dschWh8giLzUxrCArvXkKU/QOSzEnAgy/Wh/SsW8SjDwv/S5JXMm4Hc2b6FgNk+ai0Y5+Y+baxWS27sHMKA==",
-        "dependencies": {
-          "Avalonia": "12.1.6",
-          "Avalonia.Skia": "12.1.6",
-          "IconPacks.Avalonia": "2.0.0",
-          "IconPacks.Avalonia.Lucide": "2.0.0",
-          "SkyCD.Lookup.Twemoji": "0.1.0",
-          "SkyCD.SDK": "[3.0.0-alpha.70]",
-          "SkyCD.UI.Imaging": "0.1.2",
-          "SkyCD.UI.Localization": "[0.1.0-alpha.4]",
-          "SkyCD.UI.Sounds": "[0.1.0]"
-        }
-      },
       "SkyCD.UI.Localization": {
         "type": "Transitive",
         "resolved": "0.1.0-alpha.4",
@@ -1112,8 +1113,8 @@
           "Couchbase.Lite": "[4.1.3, )",
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Couchbase": "[1.0.0, )",
-          "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]",
-          "SkyCD.UI.Components": "[0.1.0-alpha.11, 0.1.0-alpha.11]"
+          "SkyCD.SDK": "[3.0.0-alpha.70, 3.0.0-alpha.70]",
+          "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]"
         }
       },
       "skycd.formatting": {

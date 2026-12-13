@@ -21,6 +21,7 @@ using IconPacks.Avalonia.Lucide;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
+using SkyCD.Documents.Enum;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.UI.Controls.Properties;
@@ -525,6 +526,9 @@ public class ControlsContractTests
         Assert.Equal(2, (int)BrowserViewMode.LargeIcons);
         Assert.Equal(3, (int)BrowserViewMode.List);
         Assert.Equal(4, (int)BrowserViewMode.Details);
+        Assert.Equal(
+            System.Enum.GetValues<BrowserViewMode>().Select(mode => (mode.ToString(), (int)mode)),
+            System.Enum.GetValues<SavedBrowserViewMode>().Select(mode => (mode.ToString(), (int)mode)));
     }
 
     [AvaloniaFact]

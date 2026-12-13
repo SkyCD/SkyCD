@@ -1,11 +1,11 @@
 using System.Collections.Generic;
-using SkyCD.UI.Controls.Lists;
+using SkyCD.Documents.Enum;
 
 namespace SkyCD.Documents;
 
 public sealed class BrowserOptionsDocument
 {
-    public BrowserViewMode ViewMode { get; set; } = BrowserViewMode.Details;
+    public SavedBrowserViewMode ViewMode { get; set; } = SavedBrowserViewMode.Details;
 
     public string SortMode { get; set; } = "Name";
 

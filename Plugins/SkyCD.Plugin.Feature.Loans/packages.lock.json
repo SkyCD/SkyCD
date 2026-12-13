@@ -1115,8 +1115,8 @@
           "Couchbase.Lite": "[4.1.3, )",
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Couchbase": "[1.0.0, )",
-          "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]",
-          "SkyCD.UI.Components": "[0.1.0-alpha.11, 0.1.0-alpha.11]"
+          "SkyCD.SDK": "[3.0.0-alpha.70, 3.0.0-alpha.70]",
+          "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]"
         }
       },
       "skycd.formatting": {
@@ -1167,6 +1167,7 @@
           "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]",
           "SkyCD.UI": "[1.0.0, )",
+          "SkyCD.UI.Components": "[0.1.0-alpha.11, 0.1.0-alpha.11]",
           "SkyCD.UI.Imaging": "[0.1.2, )",
           "YamlDotNet": "[18.1.0, )"
         }
