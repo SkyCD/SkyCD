@@ -117,7 +117,12 @@ public sealed class LoansPlugin :
 
         return Task.FromResult(new PluginConfigurationPage(
             () => Service() is { } service
-                ? new ContactsView { DataContext = new ContactsDialogViewModel(service, Invalidate, dialogs) }
+                ? new ContactsView
+                {
+                    DataContext = new ContactsDialogViewModel(service, Invalidate,
+                        async (title, question) => await CatalogQuestionDialog.AskAsync(title, question,
+                            icon: QuestionIcon.Question) == QuestionResult.Yes)
+                }
                 : new ConfigurationMessageView { Text = text.Get(LoansKeys.ContactsRequireCatalog) },
             token =>
             {

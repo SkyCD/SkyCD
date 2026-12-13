@@ -29,7 +29,7 @@ public sealed class ContactDeleteConfirmationTests
             var service = CatalogLoanService.Open(OpenCatalog(database));
             service.CreateContact(new BorrowerDocument { Id = "alice", Name = "Alice" });
             var dialogs = new RecordingDialogApi(QuestionResult.Yes);
-            var viewModel = new ContactsDialogViewModel(service, null, dialogs);
+            var viewModel = new ContactsDialogViewModel(service, null, dialogs.ConfirmAsync);
             viewModel.SelectedContact = viewModel.Contacts.Single(item => item.Id == "alice");
 
             await viewModel.DeleteContactCommand.ExecuteAsync(null);
@@ -69,7 +69,7 @@ public sealed class ContactDeleteConfirmationTests
             service.CreateContact(new BorrowerDocument { Id = "alice", Name = "Alice" });
             service.CreateContact(new BorrowerDocument { Id = "bob", Name = "Bob" });
             var dialogs = new RecordingDialogApi(answer);
-            var viewModel = new ContactsDialogViewModel(service, null, dialogs);
+            var viewModel = new ContactsDialogViewModel(service, null, dialogs.ConfirmAsync);
             viewModel.SelectedContact = viewModel.Contacts.Single(item => item.Id == "alice");
 
             await viewModel.DeleteContactCommand.ExecuteAsync(null);
@@ -125,7 +125,7 @@ public sealed class ContactDeleteConfirmationTests
             using var database = OpenDatabase(workspace.Root);
             var service = CatalogLoanService.Open(OpenCatalog(database));
             var dialogs = new RecordingDialogApi(QuestionResult.Yes);
-            var viewModel = new ContactsDialogViewModel(service, null, dialogs);
+            var viewModel = new ContactsDialogViewModel(service, null, dialogs.ConfirmAsync);
             viewModel.AddContactCommand.Execute(null);
             Assert.Single(viewModel.Contacts);
 
@@ -153,18 +153,14 @@ public sealed class ContactDeleteConfirmationTests
         return repository;
     }
 
-    private sealed class RecordingDialogApi(QuestionResult answer) : IHostDialogService
+    private sealed class RecordingDialogApi(QuestionResult answer)
     {
-        public List<QuestionRequest> Questions { get; } = new();
+        public List<(string Title, string Question)> Questions { get; } = new();
 
-        public Task<QuestionResult> AskAsync(QuestionRequest request)
+        public Task<bool> ConfirmAsync(string title, string question)
         {
-            Questions.Add(request);
-            return Task.FromResult(answer);
+            Questions.Add((title, question));
+            return Task.FromResult(answer == QuestionResult.Yes);
         }
-
-        public Task<QuestionResult> ShowAsync(string title, int width, int height,
-            Func<Action<QuestionResult>, object> createContent) =>
-            Task.FromResult(QuestionResult.Cancel);
     }
 }
