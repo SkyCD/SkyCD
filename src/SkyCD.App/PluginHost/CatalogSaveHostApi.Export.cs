@@ -134,6 +134,10 @@ public sealed partial class CatalogSaveHostApi
                         IsLegacyWrittenEntrySizeLoss(item.Name));
                 }
 
+                // Keep the diagnostics computed from the actual standalone part rows.
+                losses.RemoveAll(item => item.Category == FileFormatDataLossCategories.Entries &&
+                    item.Name is LegacyCaseLossNames.FileFolderConflict or LegacyCaseLossNames.NormalizedPathCollision or
+                        LegacyCaseLossNames.BlankAncestor or LegacyCaseLossNames.PathCaseCollision or LegacyCaseLossNames.SizeShapedPath);
                 losses.AddRange(assessed.Losses);
             }
 

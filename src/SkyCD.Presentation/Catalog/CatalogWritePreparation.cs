@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.FileFormats;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Locations;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -42,25 +41,31 @@ internal static class CatalogWritePreparation
         List<Dictionary<string, object?>> rows, IReadOnlyList<FileFormatDataLossItem> lossScopeItems,
         IReadOnlyList<FileFormatDataLossItem> collisionLoss, CancellationToken cancellationToken)
     {
-        var records = documents.Select(document => CatalogRecordProjection.Read(document));
+        var records = documents.Select((document, index) => CatalogRecordProjection.Read(document) with
+        {
+            Path = rows[index].GetValueOrDefault("path") as string
+        });
         var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
             records.ToAsyncEnumerable(), lossScopeItems, cancellationToken).ConfigureAwait(false);
-        var loss = reportedLoss
-            .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents))
-            .Concat(collisionLoss).ToList();
+        var loss = reportedLoss.Concat(collisionLoss).ToList();
+        var legacyLoss = LegacyAscdPropertyLoss.Assess(formatId, documents).ToList();
         if (LegacyPathCaseCollisions.SupportsFormat(formatId))
         {
             var caseCollisions = new LegacyPathCaseCollisions();
             caseCollisions.AddPart(rows, formatId, cancellationToken);
-            loss.AddRange(caseCollisions.CreateLossItems());
+            legacyLoss.AddRange(caseCollisions.CreateLossItems());
             var sizeNames = new LegacySizeNameLoss();
             sizeNames.AddPart(rows, formatId, cancellationToken);
             if (sizeNames.CreateLossItem() is { } sizeLoss)
             {
-                loss.Add(sizeLoss);
+                legacyLoss.Add(sizeLoss);
             }
         }
 
+        // Older installed writers rely on the host's assessment. Use their fallback only
+        // for diagnostics that the selected writer did not already report.
+        loss.AddRange(legacyLoss.Where(fallback => !reportedLoss.Any(item =>
+            item.Category == fallback.Category && item.Name.Equals(fallback.Name, StringComparison.OrdinalIgnoreCase))));
         return loss;
     }
 
@@ -91,15 +96,6 @@ internal static class CatalogWritePreparation
     internal static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
-        // Validate the exceptional URL segment before the provider converts typed errors
-        // into text. This also covers byte-cap measurement and saves without confirmation.
-        if (LegacyPathCaseCollisions.SupportsFormat(formatId) &&
-            rows.Any(row => row["name"] is "." or ".."))
-        {
-            LegacyRowPaths.Build(rows,
-                textFormat: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
-        }
-
         var preparedRows = LegacyAscdPropertyLoss.PrepareRows(formatId, rows);
         if ((!IsNativeJson(formatId) && !IsAscd(formatId)) ||
             (tagDefinitions is not { Count: > 0 } && locationDefinitions is null))
