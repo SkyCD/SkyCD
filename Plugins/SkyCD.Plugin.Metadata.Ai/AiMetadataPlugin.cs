@@ -41,7 +41,7 @@ public sealed partial class AiMetadataPlugin : IDescriptionGeneratorCapability, 
                 "Select a configured AI service in AI Media Descriptions.");
         }
 
-        return new(true, service.Name, PluginVersion, service.Model, service.ProcessingDestination,
+        return new(true, service.Name, PluginVersion, service.Model, service.ProcessingLocation,
             ContextFor(current, service));
     }
 
@@ -100,7 +100,7 @@ public sealed partial class AiMetadataPlugin : IDescriptionGeneratorCapability, 
         var promptVersion = "1:" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new { current.Prompt, current.Language, options, service.Id, service.Model })));
         return new(text[..Math.Min(text.Length, 2000)], service.Name, service.Model, PluginVersion, promptVersion,
-            current.Language, origin, service.ProcessingDestination, DateTimeOffset.UtcNow);
+            current.Language, origin, service.ProcessingLocation, DateTimeOffset.UtcNow);
     }
 
     private sealed record DescriptionText(string Source, string Data);

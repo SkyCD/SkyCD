@@ -2,6 +2,8 @@ window:
   options:
     title: AI Media Descriptions
     service: AI service
+    location: Location
+    location_hint: Location indicates where the service processes the prompts and attachments you send.
     no_service: No service selected
     language: Output language
     prompt: Description instructions

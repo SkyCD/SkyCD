@@ -30,6 +30,7 @@ public sealed partial class DescriptionSettingsView : UserControl
         MetadataOnly.IsChecked = settings.AllowMetadataOnly;
 
         ServiceLabel.Text = translate("window.options.service");
+        LocationHint.Text = translate("window.options.location_hint");
         LanguageLabel.Text = translate("window.options.language");
         PromptLabel.Text = translate("window.options.prompt");
         SourcesLabel.Text = translate("window.options.sources");

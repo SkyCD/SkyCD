@@ -64,7 +64,7 @@ internal sealed class PluginAIServices(Func<IReadOnlyCollection<DiscoveredPlugin
         public bool? IsThinking => service.IsThinking;
         public long ContextWindow => service.ContextWindow;
         public byte[] Icon => service.Icon;
-        public string ProcessingDestination => service.ProcessingDestination;
+        public string ProcessingLocation => service.ProcessingLocation;
         public IReadOnlyList<string> AttachmentMediaTypes => service.AttachmentMediaTypes;
 
         public Task<AIResponse> AskAsync(string text, string? instructions = null, AttachedFile[]? files = null,

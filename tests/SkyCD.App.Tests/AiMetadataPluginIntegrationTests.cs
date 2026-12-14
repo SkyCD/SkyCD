@@ -92,7 +92,7 @@ public sealed class AiMetadataPluginIntegrationTests
         public bool? IsThinking => null;
         public long ContextWindow => 0;
         public byte[] Icon => [];
-        public string ProcessingDestination => "local-inference";
+        public string ProcessingLocation => "local-inference";
         public IReadOnlyList<string> AttachmentMediaTypes => [];
 
         public Task<AIResponse> AskAsync(string text, string? instructions = null, AttachedFile[]? files = null,

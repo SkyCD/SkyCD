@@ -60,7 +60,7 @@ public sealed class PluginAIServicesTests
         public bool? IsThinking { get; init; }
         public long ContextWindow { get; init; }
         public byte[] Icon => [];
-        public string ProcessingDestination => "Local server";
+        public string ProcessingLocation => "Local server";
         public IReadOnlyList<string> AttachmentMediaTypes => ["image/png"];
 
         public AttachedFile[]? Files { get; private set; }

@@ -2,6 +2,8 @@ window:
   options:
     title: DI medijos aprašai
     service: DI paslauga
+    location: Vieta
+    location_hint: Vieta nurodo, kur paslauga apdoroja jūsų siunčiamas užklausas ir priedus.
     no_service: Paslauga nepasirinkta
     language: Atsakymo kalba
     prompt: Aprašo rengimo instrukcijos

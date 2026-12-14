@@ -7,7 +7,7 @@ to use an Agent Client Protocol agent, or the
 
 Configure and save the agent or endpoint in Options. In **AI Media Descriptions**, select the service,
 set the output language and instructions, and choose which kinds of cached context it may receive.
-The selector identifies the processing destination for each service. Choose **No service selected**
+The selector shows each service’s Location, where it processes the prompts and attachments you send. Choose **No service selected**
 to disable generation.
 
 Use **Generate** from the entry's Properties dialog. Generation uses the permitted cached context,

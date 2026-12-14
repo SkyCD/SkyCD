@@ -4,6 +4,7 @@
     <StackPanel Spacing="{DynamicResource SkySpaceSm}">
         <TextBlock Name="ServiceLabel" Classes="caption"/>
         <ComboBox Name="Service" HorizontalAlignment="Stretch"/>
+        <TextBlock Name="LocationHint" Classes="caption" TextWrapping="Wrap"/>
         <TextBlock Name="LanguageLabel" Classes="caption"/>
         <TextBox Name="Language"/>
         <TextBlock Name="PromptLabel" Classes="caption"/>

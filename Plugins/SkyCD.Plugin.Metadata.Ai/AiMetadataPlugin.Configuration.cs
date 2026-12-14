@@ -37,7 +37,7 @@ public sealed partial class AiMetadataPlugin : IPluginConfigurationCapability
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
         var available = services.AvailableAIServiceProviders
-            .Select(service => new ServiceChoice(service.Id, $"{service.Name} ({service.ProcessingDestination})"))
+            .Select(service => new ServiceChoice(service.Id, $"{service.Name} ({Translate("window.options.location")} · {service.ProcessingLocation})"))
             .Prepend(new ServiceChoice(string.Empty, Translate("window.options.no_service")))
             .ToArray();
         var draft = new Dictionary<string, string?>(request.CurrentSettings, StringComparer.OrdinalIgnoreCase);
