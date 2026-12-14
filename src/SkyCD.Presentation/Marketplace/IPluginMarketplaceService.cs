@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,6 +13,16 @@ namespace SkyCD.Presentation.Marketplace;
 /// </summary>
 public interface IPluginMarketplaceService
 {
+    /// <summary>Publishes available rows before the optional artwork finishes loading.</summary>
+    Task<PluginCatalogSnapshot> LoadAsync(bool forceRefresh, Action<PluginCatalogSnapshot?> showSnapshot,
+        CancellationToken cancellationToken, CancellationToken networkCancellation)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        networkCancellation.ThrowIfCancellationRequested();
+        showSnapshot(null);
+        return LoadAsync(forceRefresh, networkCancellation);
+    }
+
     /// <summary>Resolves the catalog, reusing the last known good state for sources that fail.</summary>
     Task<PluginCatalogSnapshot> LoadAsync(bool forceRefresh, CancellationToken cancellationToken);
 

@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace SkyCD.Plugin.Runtime.Marketplace.Transport;
 
 /// <summary>Cached source list of the catalog document plus the endpoint that produced it.</summary>
-public sealed record PluginCatalogCacheEntry(Uri Endpoint, IReadOnlyList<string> SourceUrls, DateTimeOffset FetchedAt);
+public sealed record PluginCatalogCacheEntry(Uri Endpoint, IReadOnlyList<string> SourceUrls, DateTimeOffset FetchedAt,
+    string? EnvironmentKey = null);
 
 /// <summary>Cached state of one publisher manifest.</summary>
 /// <param name="ManifestUri">Manifest URL.</param>
@@ -13,13 +14,17 @@ public sealed record PluginCatalogCacheEntry(Uri Endpoint, IReadOnlyList<string>
 /// <param name="Publisher">Publisher name.</param>
 /// <param name="ProjectUrl">Publisher URL.</param>
 /// <param name="PackageIds">Package IDs in manifest order, so last known good results keep their order.</param>
+/// <param name="FetchedAt">When the manifest and its feed were checked.</param>
+/// <param name="EnvironmentKey">Host version, runtime and prerelease policy used for compatibility.</param>
 public sealed record PublisherManifestCacheEntry(
     Uri ManifestUri,
     string DocumentVersion,
     IReadOnlyList<CachedManifestRelease> Releases,
     string? Publisher,
     Uri? ProjectUrl,
-    IReadOnlyList<string> PackageIds);
+    IReadOnlyList<string> PackageIds,
+    DateTimeOffset FetchedAt = default,
+    string? EnvironmentKey = null);
 
 /// <summary>A manifest release as cached, still bound to nothing but its manifest.</summary>
 /// <param name="PackageId">Package ID as the manifest writes it.</param>
@@ -32,9 +37,10 @@ public sealed record PublisherManifestCacheEntry(
 /// <param name="License">Package license.</param>
 /// <param name="ProjectUrl">Package project URL text.</param>
 /// <param name="FeedText">Feed URL text declared by the manifest.</param>
-/// <param name="Compatibility">Verdict that does not depend on the feed. An eligible release is stored as
-/// compatible; feed availability is never cached because it changes without a manifest edit.</param>
+/// <param name="Compatibility">Verdict from the host and feed at the time of resolution.</param>
 /// <param name="Icon">Package icon key declared by the manifest, when any.</param>
+/// <param name="PackageContentBaseUri">Package base address reported by the feed.</param>
+/// <param name="RegisteredPackageContentUri">Content URI reported by the registration endpoint.</param>
 public sealed record CachedManifestRelease(
     string PackageId,
     string Version,
@@ -47,7 +53,9 @@ public sealed record CachedManifestRelease(
     string? ProjectUrl,
     string FeedText,
     CachedManifestReleaseCompatibility Compatibility,
-    string? Icon = null);
+    string? Icon = null,
+    Uri? PackageContentBaseUri = null,
+    Uri? RegisteredPackageContentUri = null);
 
 /// <summary>Eligibility verdict stored with a cached release.</summary>
 /// <param name="Status">Compatible or incompatible.</param>

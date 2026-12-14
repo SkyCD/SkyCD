@@ -89,7 +89,7 @@ public partial class OptionsDialogViewModel
         marketplaceHasBrowseItems && FilteredMarketplacePlugins.Count == 0;
 
     public bool ShowMarketplacePaneList =>
-        IsMarketplaceSectionExpanded && !IsMarketplaceOffline && FilteredMarketplacePlugins.Count > 0;
+        IsMarketplaceSectionExpanded && FilteredMarketplacePlugins.Count > 0;
 
     public bool HasAvailableMarketplaceUpdates =>
         allMarketplaceItems.Any(static item => item.UpdateAvailable);

@@ -1,8 +1,8 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
@@ -17,13 +17,22 @@ public sealed class MarketplacePluginArtwork : IDisposable
 {
     private readonly HttpsPluginSourceFetcher fetcher = HttpsPluginSourceFetcher.CreateDefault(
         new PluginCatalogOptions { RequestTimeout = TimeSpan.FromSeconds(4) });
-    private readonly ConditionalWeakTable<PluginCatalogSnapshot, PluginCatalogSnapshot> loadedSnapshots = new();
+    private readonly object cacheGate = new();
+    private DateTimeOffset cachedAt;
+    private ConcurrentDictionary<Uri, byte[]> cachedIcons = new();
 
     public async Task<PluginCatalogSnapshot> LoadAsync(PluginCatalogSnapshot snapshot, CancellationToken cancellationToken)
     {
-        if (loadedSnapshots.TryGetValue(snapshot, out var loaded))
+        ConcurrentDictionary<Uri, byte[]> icons;
+        lock (cacheGate)
         {
-            return loaded;
+            if (cachedAt != snapshot.ResolvedAt)
+            {
+                cachedAt = snapshot.ResolvedAt;
+                cachedIcons = new ConcurrentDictionary<Uri, byte[]>();
+            }
+
+            icons = cachedIcons;
         }
 
         var packages = snapshot.Packages.ToArray();
@@ -39,6 +48,16 @@ public sealed class MarketplacePluginArtwork : IDisposable
                 return;
             }
 
+            if (icons.TryGetValue(uri, out var icon))
+            {
+                if (icon.Length > 0)
+                {
+                    packages[index] = package with { IconPng = icon };
+                }
+
+                return;
+            }
+
             try
             {
                 var bytes = await fetcher.GetBytesAsync(uri, PluginIconResolver.MaxIconBytes,
@@ -51,7 +70,9 @@ public sealed class MarketplacePluginArtwork : IDisposable
                     BinaryPrimitives.ReadUInt32BigEndian(frame.Png.AsSpan(16, 4)) == frame.Size &&
                     BinaryPrimitives.ReadUInt32BigEndian(frame.Png.AsSpan(20, 4)) == frame.Size)
                 {
+                    icons.TryAdd(uri, frame.Png);
                     packages[index] = package with { IconPng = frame.Png };
+                    return;
                 }
             }
             catch (Exception exception) when (exception is PluginSourceUnavailableException or
@@ -59,9 +80,11 @@ public sealed class MarketplacePluginArtwork : IDisposable
             {
                 // Artwork is optional even when the publisher URL is unavailable.
             }
+
+            icons.TryAdd(uri, []);
         }).ConfigureAwait(false);
 
-        return loadedSnapshots.GetValue(snapshot, _ => snapshot with { Packages = packages });
+        return snapshot with { Packages = packages };
     }
 
     internal static Uri? GetIconUri(MarketplacePackage package)
