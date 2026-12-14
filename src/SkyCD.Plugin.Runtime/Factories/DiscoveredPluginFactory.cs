@@ -39,7 +39,7 @@ public sealed class DiscoveredPluginFactory
     [
         new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
         new(typeof(IPluginTemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
-        new(typeof(IRuntimeService), (factory, plugin) =>
+        new(typeof(IRuntimeManager), (factory, plugin) =>
             BindPluginService(factory.resolveRuntimeService, plugin.Id)),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
@@ -115,7 +115,7 @@ public sealed class DiscoveredPluginFactory
         return () => service.Value;
     }
 
-    private readonly Func<string, IRuntimeService> resolveRuntimeService;
+    private readonly Func<string, IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
@@ -147,7 +147,7 @@ public sealed class DiscoveredPluginFactory
         UserConfigurationServiceResolver? resolveUserConfigurationService = null,
         Func<PluginCatalogServiceResolver?>? resolveCatalogServiceProvider = null,
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
-        Func<string, IRuntimeService>? resolveRuntimeService = null)
+        Func<string, IRuntimeManager>? resolveRuntimeService = null)
     {
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);

@@ -45,13 +45,37 @@ public sealed class ExternalRuntimeServiceTests
         Assert.Equal(executable, installations[1]);
         var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
         Assert.Equal(new Version(91, 0, 0), status.Local?.Version);
-        Assert.True(File.Exists(await service.ResolvePackageManagerPathAsync(RuntimeKind.NodeJs, executable)));
+        var command = Assert.IsType<RuntimeLaunchCommand>(
+            await service.ResolvePackageManagerCommandAsync(RuntimeKind.NodeJs, executable));
+        Assert.Equal(executable, command.ExecutablePath);
+        Assert.True(File.Exists(Assert.Single(command.PrefixArguments)));
         await service.InstallOrUpdateAsync(RuntimeKind.NodeJs, CancellationToken.None);
         Assert.Equal(1, feed.ArchiveRequests);
 
         await service.RemoveAsync(RuntimeKind.NodeJs, CancellationToken.None);
         Assert.False(File.Exists(executable));
         Assert.Null((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).Local);
+    }
+
+    [Fact]
+    public async Task ResolvesUvCommandForSelectedPython()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var workspace = new TestWorkspace();
+        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
+        var system = workspace.CreateDirectory("system");
+        var python = Path.Combine(system, "python3");
+        var uv = Path.Combine(system, "uv");
+        WriteExecutable(python, "python:3.14.0");
+        WriteExecutable(uv, "uv 0.13.0");
+        var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http,
+            systemDirectories: () => [system], isNativeExecutable: _ => true);
+
+        Assert.Equal(python, await service.ResolvePathAsync(RuntimeKind.Python));
+        var command = Assert.IsType<RuntimeLaunchCommand>(
+            await service.ResolvePackageManagerCommandAsync(RuntimeKind.Python, python));
+        Assert.Equal(uv, command.ExecutablePath);
+        Assert.Equal("--no-config", Assert.Single(command.PrefixArguments));
     }
 
     [Fact]

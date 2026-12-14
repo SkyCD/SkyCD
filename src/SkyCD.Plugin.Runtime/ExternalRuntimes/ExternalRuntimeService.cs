@@ -14,7 +14,7 @@ using SkyCD.Plugin.Runtime.Documents;
 
 namespace SkyCD.Plugin.Runtime.ExternalRuntimes;
 
-public sealed class ExternalRuntimeService : IRuntimeService
+public sealed class ExternalRuntimeService : IRuntimeManager
 {
     private static readonly HttpClient Http = new() { MaxResponseContentBufferSize = 8 * 1024 * 1024 };
     private static readonly string DefaultRoot = Path.Combine(
@@ -56,32 +56,37 @@ public sealed class ExternalRuntimeService : IRuntimeService
         CancellationToken cancellationToken = default) =>
         ResolveForPluginAsync(null, kind, minimumVersion, cancellationToken);
 
-    public Task<string?> ResolvePackageManagerPathAsync(RuntimeKind kind, string runtimePath,
+    public Task<RuntimeLaunchCommand?> ResolvePackageManagerCommandAsync(RuntimeKind kind, string runtimePath,
         CancellationToken cancellationToken = default) => WithLockAsync(async () =>
     {
         if (!Path.IsPathFullyQualified(runtimePath)) return null;
         var local = ReadManaged(kind).FirstOrDefault(item => SystemPathComparer.Equals(item.ExecutablePath, runtimePath));
-        if (local is not null) return local.PackageManagerPath;
+        if (local is not null) return PackageManagerCommand(kind, local);
         await foreach (var system in FindSystemInstallationsAsync(kind,
                            version => kind != RuntimeKind.Python || version.Major >= 3, cancellationToken))
         {
-            if (SameSystemPath(system.ExecutablePath, runtimePath)) return system.PackageManagerPath;
+            if (SameSystemPath(system.ExecutablePath, runtimePath)) return PackageManagerCommand(kind, system);
         }
 
         return null;
     }, cancellationToken);
 
-    public IRuntimeService ForPlugin(string pluginId) => new PluginRuntimeService(this, pluginId);
+    private static RuntimeLaunchCommand PackageManagerCommand(RuntimeKind kind, RuntimeInstallation installation) =>
+        kind == RuntimeKind.NodeJs
+            ? new RuntimeLaunchCommand(installation.ExecutablePath, [installation.PackageManagerPath])
+            : new RuntimeLaunchCommand(installation.PackageManagerPath, ["--no-config"]);
 
-    private sealed class PluginRuntimeService(ExternalRuntimeService service, string pluginId) : IRuntimeService
+    public IRuntimeManager ForPlugin(string pluginId) => new PluginRuntimeService(this, pluginId);
+
+    private sealed class PluginRuntimeService(ExternalRuntimeService service, string pluginId) : IRuntimeManager
     {
         public Task<string?> ResolvePathAsync(RuntimeKind kind, Version? minimumVersion = null,
             CancellationToken cancellationToken = default) =>
             service.ResolveForPluginAsync(pluginId, kind, minimumVersion, cancellationToken);
 
-        public Task<string?> ResolvePackageManagerPathAsync(RuntimeKind kind, string runtimePath,
+        public Task<RuntimeLaunchCommand?> ResolvePackageManagerCommandAsync(RuntimeKind kind, string runtimePath,
             CancellationToken cancellationToken = default) =>
-            service.ResolvePackageManagerPathAsync(kind, runtimePath, cancellationToken);
+            service.ResolvePackageManagerCommandAsync(kind, runtimePath, cancellationToken);
     }
 
     private Task<string?> ResolveForPluginAsync(string? pluginId, RuntimeKind kind, Version? minimum,
