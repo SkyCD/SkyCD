@@ -49,7 +49,8 @@ public static class FileIconResolver
 
                 if (icon.Format == IconFileFormat.Tiff)
                 {
-                    var png = PngTranscoder.TryConvert(icon.Data, maximumPixels: 16 * 1024 * 1024);
+                    var png = SkyCD.Media.Imaging.Convert.TryConvert(
+                        icon.Data, ImageFormat.Tiff, ImageFormat.Png, maximumPixels: 16 * 1024 * 1024);
                     if (png is null)
                     {
                         return LoadFallback(extension, pixelSize);
