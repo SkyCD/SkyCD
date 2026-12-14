@@ -2,12 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using DBus.Services.Secrets;
-using SkyCD.SDK.OAuth;
 
-namespace SkyCD.Core.OAuth;
+namespace SkyCD.Core.Security;
 
 /// <summary>Namespace keys in an unlocked, persistent Secret Service default collection.</summary>
-internal sealed class LinuxOAuthKeyStore : IOAuthKeyStore
+internal sealed class LinuxLocalKeyStore : ILocalKeyStore
 {
     // This client owns a D-Bus session for the host process lifetime, never a cached storage key.
     private Task<SecretService>? _service;
@@ -18,7 +17,7 @@ internal sealed class LinuxOAuthKeyStore : IOAuthKeyStore
         if (items.Length == 0)
             return null;
         if (items.Length != 1 || await items[0].IsLockedAsync())
-            throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+            throw new SecureStorageUnavailableException();
         return await items[0].GetSecretAsync();
     });
 
@@ -26,10 +25,10 @@ internal sealed class LinuxOAuthKeyStore : IOAuthKeyStore
     {
         var existing = await collection.SearchItemsAsync(Attributes(keyId));
         if (existing.Length != 0)
-            throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
-        if (await collection.CreateItemAsync("SkyCD OAuth encryption key", Attributes(keyId), key,
+            throw new SecureStorageUnavailableException();
+        if (await collection.CreateItemAsync("SkyCD catalog password encryption key", Attributes(keyId), key,
                 "application/octet-stream", false) is null)
-            throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+            throw new SecureStorageUnavailableException();
         return null;
     });
 
@@ -43,7 +42,7 @@ internal sealed class LinuxOAuthKeyStore : IOAuthKeyStore
     private T Run<T>(Func<Collection, Task<T>> action)
     {
         if (!OperatingSystem.IsLinux())
-            throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+            throw new SecureStorageUnavailableException();
         try
         {
             // The protector is synchronous; never capture an Avalonia synchronization context.
@@ -53,10 +52,10 @@ internal sealed class LinuxOAuthKeyStore : IOAuthKeyStore
                 var service = await _service;
                 var collection = await service.GetDefaultCollectionAsync();
                 if (collection is null || await collection.IsLockedAsync())
-                    throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+                    throw new SecureStorageUnavailableException();
                 var sessionCollection = await service.GetCollectionByAliasAsync("session");
                 if (sessionCollection is not null && collection.CollectionPath == sessionCollection.CollectionPath)
-                    throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+                    throw new SecureStorageUnavailableException();
                 return await action(collection);
             }).GetAwaiter().GetResult();
         }
@@ -65,10 +64,11 @@ internal sealed class LinuxOAuthKeyStore : IOAuthKeyStore
             // Failed connections may be retried after the desktop/keyring becomes available.
             if (_service?.IsFaulted == true)
                 _service = null;
-            throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+            throw new SecureStorageUnavailableException();
         }
     }
 
+    // Keep the original keyring identifiers so saved catalog passwords can still be decrypted.
     private static Dictionary<string, string> Attributes(string keyId) => new()
     {
         ["application"] = "org.skycd.oauth.keys.v1",

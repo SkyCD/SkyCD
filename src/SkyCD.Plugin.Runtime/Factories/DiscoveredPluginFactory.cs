@@ -18,7 +18,6 @@ using SkyCD.SDK.Services;
 using SkyCD.SDK.Attributes;
 using SkyCD.Plugin.Runtime.Logging;
 using PluginLogger = SkyCD.SDK.Capabilities.Logging.ILogger;
-using SkyCD.SDK.OAuth;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -43,7 +42,6 @@ public sealed class DiscoveredPluginFactory
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
-        new(typeof(IOAuthService), (factory, id) => BindPluginService(factory.resolveOAuthService, id.Id)),
         new(typeof(IPluginDatabaseService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
         new(typeof(ITranslationProvider), (factory, plugin) =>
             BindPluginService(factory.ResolveTranslations,
@@ -118,7 +116,6 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
-    private readonly Func<string, IOAuthService>? resolveOAuthService;
     private readonly Func<string, IPluginDatabaseService>? resolveDataStorage;
     private readonly PluginTranslationResolver? resolveTranslations;
     private readonly Func<string, ICatalogService>? resolveCatalogService;
@@ -136,7 +133,6 @@ public sealed class DiscoveredPluginFactory
         Func<IPluginIconResolver>? resolveIconResolver = null,
         Version? hostVersion = null,
         INetworkAvailability? networkAvailability = null,
-        Func<string, IOAuthService>? resolveOAuthService = null,
         Func<IHttpClient>? resolveHttpClient = null,
         Func<string, IPluginDatabaseService>? resolveDataStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
@@ -150,7 +146,6 @@ public sealed class DiscoveredPluginFactory
     {
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
-        this.resolveOAuthService = resolveOAuthService;
         this.resolveDataStorage = resolveDataStorage;
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;

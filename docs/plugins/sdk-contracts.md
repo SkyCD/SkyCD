@@ -14,7 +14,7 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogService`, `IHostCommandApi`, `IPluginDatabaseService`, `IOAuthService`);
+  (`ICatalogService`, `IHostCommandApi`, `IPluginDatabaseService`);
   plugin translations use constructor-injected `ITranslationRegistry`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
@@ -122,10 +122,6 @@ envelope so the catalog can be unlocked later.
   - Connects a provider account through `ConnectAsync(CancellationToken)` and returns
     `AccountConnectionResult` with success, an optional account identifier, and an optional error.
   - Credentials stay with the connector and must never be returned in the result.
-- `IOAuthClient` (`OAuth`)
-  - Receives a plugin-scoped `IOAuthService` through `InitializeOAuth` before host service registration.
-  - Provides browser login, secure local sessions, multiple account slots and automatic token refresh.
-  - See [OAuth foundation](oauth.md) for provider configuration, storage support and lifecycle details.
 - `IMetadataGatherer` (`Capabilities.Media`)
   - `Scopes` declares participation in file scans, media-root scans, explicit lookup, or
     more than one of those operations. File and root gatherers supply the matching descriptor.
@@ -321,7 +317,7 @@ verifies the ICO and its sizes.
 ## Runtime Discovery
 - Runtime scans assemblies for concrete capability classes with exactly one public constructor.
   It can be parameterless or accept services by their SDK contract types. Supported services include
-  `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, `IOAuthService`, and `IPluginDatabaseService`.
+  `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, and `IPluginDatabaseService`.
   Keep helper constructors non-public. In headless hosts, the dialog service declines to open windows
   and returns Cancel for confirmation requests.
 - For custom modal content, use the close callback passed to the `createContent` argument of `ShowAsync`.
