@@ -31,6 +31,7 @@ public partial class OptionsDialogViewModel
     private CancellationTokenSource? marketplaceLifetime;
     private IReadOnlyList<MarketplacePluginItem> allMarketplaceItems = [];
     private bool marketplaceLoaded;
+    private bool marketplaceLoadInProgress;
     private bool marketplaceCatalogIsEmpty;
     private bool marketplaceNeedsRefresh;
     private bool marketplaceReloadPending;
@@ -66,7 +67,7 @@ public partial class OptionsDialogViewModel
 
         if (!IsMarketplaceOffline && (ShowPluginsSettingsSection || ShowPluginListSection))
         {
-            if (IsMarketplaceLoading)
+            if (marketplaceLoadInProgress)
             {
                 marketplaceReloadPending = true;
             }
@@ -147,7 +148,7 @@ public partial class OptionsDialogViewModel
     private async Task ShowInstalledPluginsAsync()
     {
         IsMarketplaceBrowseSelected = false;
-        if (!marketplaceLoaded && !IsMarketplaceLoading)
+        if (!marketplaceLoaded && !marketplaceLoadInProgress)
         {
             await LoadMarketplaceAsync(forceRefresh: false);
         }
@@ -166,7 +167,7 @@ public partial class OptionsDialogViewModel
     private async Task ShowMarketplacePluginsAsync()
     {
         IsMarketplaceBrowseSelected = true;
-        if (!marketplaceLoaded && !IsMarketplaceLoading)
+        if (!marketplaceLoaded && !marketplaceLoadInProgress)
         {
             await LoadMarketplaceAsync(forceRefresh: false);
         }
@@ -458,22 +459,33 @@ public partial class OptionsDialogViewModel
     /// <summary>Loads the catalog once, or force-refreshes it; a failure keeps the installed list untouched.</summary>
     public async Task LoadMarketplaceAsync(bool forceRefresh, CancellationToken cancellationToken = default)
     {
-        if (marketplaceService is null || !CanUseMarketplaceNetwork() || IsMarketplaceLoading)
+        if (marketplaceService is null || marketplaceLoadInProgress)
         {
             return;
         }
 
         forceRefresh |= marketplaceNeedsRefresh;
         marketplaceNeedsRefresh = false;
-        IsMarketplaceLoading = true;
+        marketplaceLoadInProgress = true;
         MarketplaceStatusMessage = string.Empty;
         marketplaceCatalogIsEmpty = false;
         using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken, marketplaceLifetime?.Token ?? default, marketplaceConnectionLost);
-        var token = linkedCancellation.Token;
+            cancellationToken, marketplaceLifetime?.Token ?? default);
+        using var onlineCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            linkedCancellation.Token, marketplaceConnectionLost);
+        var token = onlineCancellation.Token;
         try
         {
-            var snapshot = await marketplaceService.LoadAsync(forceRefresh, token);
+            var snapshot = await marketplaceService.LoadAsync(forceRefresh, cached =>
+            {
+                if (cached is not null)
+                {
+                    ApplyCatalogSnapshot(cached);
+                    marketplaceLoaded = true;
+                }
+
+                IsMarketplaceLoading = CanUseMarketplaceNetwork() && cached is null && allMarketplaceItems.Count == 0;
+            }, linkedCancellation.Token, token);
             token.ThrowIfCancellationRequested();
             ApplyCatalogSnapshot(snapshot);
             marketplaceLoaded = true;
@@ -488,6 +500,7 @@ public partial class OptionsDialogViewModel
         }
         finally
         {
+            marketplaceLoadInProgress = false;
             IsMarketplaceLoading = false;
             OnPropertyChanged(nameof(ShowMarketplaceEmptyState));
             OnPropertyChanged(nameof(ShowMarketplacePaneEmptyState));
@@ -508,7 +521,7 @@ public partial class OptionsDialogViewModel
     private void EnsureMarketplaceSnapshot()
     {
         if ((!ShowPluginsSettingsSection && !ShowPluginListSection) ||
-            marketplaceLoaded || IsMarketplaceLoading || marketplaceService is null)
+            marketplaceLoaded || marketplaceLoadInProgress || marketplaceService is null)
         {
             return;
         }

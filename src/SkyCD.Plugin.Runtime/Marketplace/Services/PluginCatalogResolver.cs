@@ -45,6 +45,7 @@ internal sealed class PluginCatalogResolver
             cancellationToken).ConfigureAwait(false));
         var manifests = await ResolveManifestsAsync(catalog.Sources, fallbackAllowed: false, diagnostics,
             cancellationToken).ConfigureAwait(false);
+        await SaveCatalogAsync(catalog, cancellationToken).ConfigureAwait(false);
         return Complete(catalog, manifests, diagnostics);
     }
 
@@ -59,8 +60,59 @@ internal sealed class PluginCatalogResolver
             cancellationToken).ConfigureAwait(false));
         var manifests = await ResolveManifestsAsync(catalog.Sources, fallbackAllowed: true, diagnostics,
             cancellationToken).ConfigureAwait(false);
+        await SaveCatalogAsync(catalog, cancellationToken).ConfigureAwait(false);
         return Complete(catalog, manifests, diagnostics);
     }
+
+    public async Task<PluginCatalogResult?> ReadCachedAsync(CancellationToken cancellationToken)
+    {
+        var entry = await cache.GetCatalogAsync(cancellationToken).ConfigureAwait(false);
+        if (entry is null || !options.CatalogEndpoints.Contains(entry.Endpoint))
+        {
+            return null;
+        }
+
+        var diagnostics = new List<string>();
+        var (sources, _) = BuildSources(entry.SourceUrls, diagnostics);
+        var catalog = AppendRepositorySources(new CatalogResolution(sources, PluginCatalogStatus.Loaded,
+            entry.Endpoint, 0));
+        var expiresAt = entry.FetchedAt + options.CacheLifetime;
+        var fresh = expiresAt > clock.GetUtcNow() && entry.EnvironmentKey == EnvironmentKey;
+        if (!fresh)
+        {
+            expiresAt = DateTimeOffset.MinValue;
+        }
+
+        var manifests = new List<PluginSourceSnapshot>(catalog.Sources.Count);
+
+        foreach (var source in catalog.Sources)
+        {
+            var manifest = await cache.GetManifestAsync(source.ManifestUri, cancellationToken).ConfigureAwait(false);
+            var usable = fresh && manifest is not null && manifest.FetchedAt >= entry.FetchedAt &&
+                         manifest.EnvironmentKey == EnvironmentKey;
+            manifests.Add(manifest is null
+                ? source with
+                {
+                    Status = PluginSourceStatus.Offline,
+                    Detail = PluginSourceStatusDetail.Create(PluginSourceStatus.Offline, 0)
+                }
+                : BuildCachedSource(source, manifest, usable ? PluginSourceStatus.Loaded : PluginSourceStatus.Offline));
+        }
+
+        var result = Complete(catalog, manifests, diagnostics);
+        return result with { Snapshot = result.Snapshot with { ResolvedAt = entry.FetchedAt, ExpiresAt = expiresAt } };
+    }
+
+    private async Task SaveCatalogAsync(CatalogResolution catalog, CancellationToken cancellationToken)
+    {
+        if (catalog is { FetchedAt: { } fetchedAt, Endpoint: { } endpoint, CacheUrls: { } urls })
+        {
+            await cache.SetCatalogAsync(new PluginCatalogCacheEntry(endpoint, urls, fetchedAt, EnvironmentKey),
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private string EnvironmentKey => $"{options.HostVersion}/{options.RuntimeIdentifier}/{options.IncludePrerelease}";
 
     private PluginCatalogResult Complete(CatalogResolution catalog, IReadOnlyList<PluginSourceSnapshot> manifests,
         List<string> diagnostics)
@@ -71,11 +123,11 @@ internal sealed class PluginCatalogResolver
             .ThenBy(static package => package.SourceUri.AbsoluteUri, StringComparer.Ordinal)
             .ToArray();
 
-        var now = clock.GetUtcNow();
+        var resolvedAt = catalog.FetchedAt ?? clock.GetUtcNow();
         var snapshot = new PluginCatalogSnapshot
         {
-            ResolvedAt = now,
-            ExpiresAt = now + options.CacheLifetime,
+            ResolvedAt = resolvedAt,
+            ExpiresAt = resolvedAt + options.CacheLifetime,
             CatalogEndpoint = catalog.Endpoint,
             CatalogStatus = catalog.Status,
             CatalogDetail = PluginSourceStatusDetail.ForCatalog(catalog.Status),
@@ -182,10 +234,7 @@ internal sealed class PluginCatalogResolver
 
             var (sources, valid) = BuildSources(entries, diagnostics);
 
-            await cache.SetCatalogAsync(new PluginCatalogCacheEntry(endpoint, valid, clock.GetUtcNow()),
-                cancellationToken).ConfigureAwait(false);
-
-            return new CatalogResolution(sources, PluginCatalogStatus.Loaded, endpoint, 1);
+            return new CatalogResolution(sources, PluginCatalogStatus.Loaded, endpoint, 1, clock.GetUtcNow(), valid);
         }
 
         if (cached is null)
@@ -375,7 +424,8 @@ internal sealed class PluginCatalogResolver
             releases,
             manifest.Publisher,
             publisherUrl,
-            manifest.Packages.Select(static package => package.Id).ToArray());
+            manifest.Packages.Select(static package => package.Id).ToArray(),
+            clock.GetUtcNow(), EnvironmentKey);
         await cache.SetManifestAsync(entry, cancellationToken).ConfigureAwait(false);
 
         return source with
@@ -421,7 +471,9 @@ internal sealed class PluginCatalogResolver
                 package.ProjectUrl,
                 feed?.AbsoluteUri ?? string.Empty,
                 new CachedManifestReleaseCompatibility(report.Status, report.Reason, report.Message),
-                package.Icon));
+                package.Icon,
+                versions.BaseAddress,
+                versions.Registration?.GetValueOrDefault(release.Version.Normalized)));
 
             releases.Add(new MarketplaceRelease
             {
@@ -523,19 +575,26 @@ internal sealed class PluginCatalogResolver
             return source with { Status = status, Detail = detail };
         }
 
+        return BuildCachedSource(source, entry, status);
+    }
+
+    private static PluginSourceSnapshot BuildCachedSource(PluginSourceSnapshot source,
+        PublisherManifestCacheEntry entry, PluginSourceStatus status)
+    {
+        var fresh = status == PluginSourceStatus.Loaded;
         var packages = entry.PackageIds
             .Select(id => entry.Releases
                 .Where(release => string.Equals(release.PackageId, id, StringComparison.Ordinal))
                 .ToArray())
             .Where(static releases => releases.Length > 0)
-            .Select(releases => BuildPackageFromCache(source.ManifestUri, entry.Publisher, releases))
+            .Select(releases => BuildPackageFromCache(source.ManifestUri, entry.Publisher, releases, fresh))
             .ToArray();
 
         return source with
         {
             Status = status,
-            Detail = detail,
-            IsStale = true,
+            Detail = PluginSourceStatusDetail.Create(status, 0),
+            IsStale = !fresh,
             Publisher = entry.Publisher,
             ProjectUrl = entry.ProjectUrl,
             Packages = packages
@@ -543,12 +602,10 @@ internal sealed class PluginCatalogResolver
     }
 
     /// <summary>
-    /// Rebuilds a package from the cache. Cached verdicts never include feed availability, so an eligible
-    /// release is re-marked unknown: it has not been confirmed against the feed this time and therefore must
-    /// not be selected automatically.
+    /// Rebuilds a package from the cache. Expired feed verdicts cannot be used to select releases.
     /// </summary>
     private static MarketplacePackage BuildPackageFromCache(Uri manifestUri, string? publisher,
-        IReadOnlyList<CachedManifestRelease> releases)
+        IReadOnlyList<CachedManifestRelease> releases, bool fresh)
     {
         var first = releases[0];
         Uri? feed = null;
@@ -567,7 +624,7 @@ internal sealed class PluginCatalogResolver
 
             var report = PluginCompatibilityReport.FromCache(release.Compatibility.Status, release.Compatibility.Reason,
                 release.Compatibility.Message);
-            if (report.IsCompatible)
+            if (!fresh && report.IsCompatible)
             {
                 report = PluginCompatibilityReport.Unknown("the source is offline; availability was not confirmed.");
             }
@@ -576,6 +633,8 @@ internal sealed class PluginCatalogResolver
             {
                 SourceUri = manifestUri,
                 FeedUri = feed ?? Placeholder,
+                PackageContentBaseUri = fresh ? release.PackageContentBaseUri : null,
+                RegisteredPackageContentUri = fresh ? release.RegisteredPackageContentUri : null,
                 PackageId = release.PackageId,
                 Version = version!,
                 MinHostVersion = release.MinHostVersion,
@@ -601,7 +660,7 @@ internal sealed class PluginCatalogResolver
             Icon = first.Icon,
             FeedUri = feed,
             Releases = ordered,
-            BestRelease = null
+            BestRelease = ordered.FirstOrDefault(static release => release.IsEligible)
         };
     }
 
@@ -611,7 +670,9 @@ internal sealed class PluginCatalogResolver
         IReadOnlyList<PluginSourceSnapshot> Sources,
         PluginCatalogStatus Status,
         Uri? Endpoint,
-        int Generation);
+        int Generation,
+        DateTimeOffset? FetchedAt = null,
+        IReadOnlyList<string>? CacheUrls = null);
 
     private sealed record FeedVersions(string? Feed, Uri? BaseAddress, HashSet<string> Versions,
         FeedAvailability? State, IReadOnlyDictionary<string, Uri>? Registration = null)

@@ -10,6 +10,8 @@ namespace SkyCD.Plugin.Runtime.Marketplace.Transport;
 /// </summary>
 public interface IPluginCatalogCache
 {
+    bool PersistsAcrossSessions => false;
+
     Task<PluginCatalogCacheEntry?> GetCatalogAsync(CancellationToken cancellationToken);
 
     Task SetCatalogAsync(PluginCatalogCacheEntry entry, CancellationToken cancellationToken);

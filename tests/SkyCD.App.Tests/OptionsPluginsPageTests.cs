@@ -18,7 +18,7 @@ namespace SkyCD.App.Tests;
 public sealed class OptionsPluginsPageTests
 {
     [Fact]
-    public async Task MarketplaceOfflineStateStopsLoadingAndRestoresTheListOnReconnect()
+    public async Task MarketplaceOfflineStateKeepsRowsVisibleAndRestoresActionsOnReconnect()
     {
         var service = new FakeMarketplaceService { Snapshot = SnapshotAt(Package("acme.xml", "1.0.0")) };
         using var vm = CreateViewModel(service);
@@ -36,7 +36,7 @@ public sealed class OptionsPluginsPageTests
             return service.Snapshot;
         };
         var interrupted = vm.LoadMarketplaceAsync(forceRefresh: true);
-        Assert.True(vm.IsMarketplaceLoading);
+        Assert.False(vm.IsMarketplaceLoading);
 
         connection.Cancel();
         await interrupted.WaitAsync(TimeSpan.FromSeconds(10));
@@ -44,7 +44,7 @@ public sealed class OptionsPluginsPageTests
         await vm.LoadMarketplaceAsync(forceRefresh: true);
         Assert.True(vm.IsMarketplaceOffline);
         Assert.False(vm.IsMarketplaceLoading);
-        Assert.False(vm.ShowMarketplacePaneList);
+        Assert.True(vm.ShowMarketplacePaneList);
         Assert.False(vm.RefreshMarketplaceCommand.CanExecute(null));
         Assert.False(vm.RequestMarketplaceInstallCommand.CanExecute(item));
         Assert.Single(vm.FilteredPlugins);

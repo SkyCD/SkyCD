@@ -20,6 +20,27 @@ namespace SkyCD.UI.Tests;
 
 public sealed class PluginMarketplaceOptionsTests
 {
+    [AvaloniaFact]
+    public async Task CachedRowsStayVisibleWithoutLoadingIndicatorDuringRefresh()
+    {
+        var refresh = new TaskCompletionSource<PluginCatalogSnapshot>();
+        var service = new FakeMarketplaceService
+        {
+            CachedSnapshot = SnapshotAt(Package("acme.cached", "1.0.0")),
+            PendingRefresh = refresh.Task
+        };
+        using var vm = CreateViewModel(service);
+        var load = vm.LoadMarketplaceAsync(forceRefresh: false);
+        vm.IsMarketplaceSectionExpanded = true;
+
+        Assert.False(vm.IsMarketplaceLoading);
+        Assert.True(vm.ShowMarketplacePaneList);
+        Assert.Equal("acme.cached", Assert.Single(vm.FilteredMarketplacePlugins).PackageId);
+        refresh.SetResult(SnapshotAt(Package("acme.refreshed", "2.0.0")));
+        await load;
+        Assert.Equal("acme.refreshed", Assert.Single(vm.FilteredMarketplacePlugins).PackageId);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -508,6 +529,18 @@ public sealed class PluginMarketplaceOptionsTests
             CatalogStatus = PluginCatalogStatus.Loaded,
             CatalogDetail = PluginSourceStatusDetail.ForCatalog(PluginCatalogStatus.Loaded)
         };
+
+        public PluginCatalogSnapshot? CachedSnapshot { get; set; }
+        public Task<PluginCatalogSnapshot>? PendingRefresh { get; set; }
+
+        public Task<PluginCatalogSnapshot> LoadAsync(bool forceRefresh, Action<PluginCatalogSnapshot?> showSnapshot,
+            CancellationToken cancellationToken, CancellationToken networkCancellation)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            networkCancellation.ThrowIfCancellationRequested();
+            showSnapshot(CachedSnapshot);
+            return PendingRefresh ?? LoadAsync(forceRefresh, networkCancellation);
+        }
 
         public Exception? LoadFailure { get; set; }
 

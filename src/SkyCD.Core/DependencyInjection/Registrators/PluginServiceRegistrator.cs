@@ -11,8 +11,10 @@ using SkyCD.Core.Versioning;
 using SkyCD.Core.Storage;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
+using SkyCD.Plugin.Runtime.Marketplace.Documents;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Plugin.Runtime.Marketplace.Services;
+using SkyCD.Plugin.Runtime.Marketplace.Transport;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.SDK.Capabilities;
@@ -113,9 +115,15 @@ public sealed class PluginServiceRegistrator
 
         registrator.Register<PluginRepositorySourceStore>(Reuse.Singleton,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<CouchbasePluginCatalogCache>(static resolver =>
+        {
+            var repositories = resolver.Resolve<RepositoryManager>();
+            return new CouchbasePluginCatalogCache(repositories.For<MarketplaceCatalogDocument>(),
+                repositories.For<MarketplaceManifestDocument>());
+        }, Reuse.Singleton);
         registrator.RegisterDelegate<PluginCatalog>(static resolver => new PluginCatalog(
                 new PluginCatalogOptions { HostVersion = resolver.Resolve<HostVersionProvider>().Current },
-                resolver.Resolve<PluginRepositorySourceStore>()),
+                resolver.Resolve<CouchbasePluginCatalogCache>(), resolver.Resolve<PluginRepositorySourceStore>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.Register<PluginManager>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);

@@ -14,13 +14,12 @@ namespace SkyCD.Plugin.Runtime.Marketplace.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Explicit refresh: <see cref="RefreshAsync"/> always goes to the network. Concurrent refreshes are
-/// serialized, so a burst of callers never multiplies the requests a source sees.
+/// Explicit refresh: <see cref="RefreshAsync"/> bypasses freshness. Document-backed callers share
+/// a refresh in progress.
 /// </para>
 /// <para>
-/// Cached read: <see cref="GetCatalogAsync"/> returns the last published result, so every caller sees the
-/// same immutable snapshot and can rebind UI without reasoning about concurrent mutation. When the snapshot
-/// expires (<see cref="PluginCatalogOptions.CacheLifetime"/>) the next read refreshes instead.
+/// Cached read: <see cref="GetCatalogAsync"/> returns the last result until it expires
+/// (<see cref="PluginCatalogOptions.CacheLifetime"/>). The desktop rebuilds it from stored documents.
 /// </para>
 /// <para>
 /// Last known good: when the catalog document cannot be read, the last source list is reused; when one
@@ -31,10 +30,13 @@ namespace SkyCD.Plugin.Runtime.Marketplace.Services;
 public sealed class PluginCatalog : IDisposable
 {
     private readonly PluginCatalogResolver resolver;
+    private readonly bool useDocumentCache;
     private readonly PluginRepositorySourceStore repositorySources;
     private readonly SemaphoreSlim refreshGate = new(1, 1);
     private readonly TimeProvider clock;
     private readonly object stateGate = new();
+    private readonly CancellationTokenSource lifetime = new();
+    private Task<PluginCatalogResult>? documentRefresh;
     private PluginCatalogResult? current;
     private bool isDisposed;
 
@@ -59,12 +61,19 @@ public sealed class PluginCatalog : IDisposable
     {
     }
 
+    public PluginCatalog(PluginCatalogOptions options, IPluginCatalogCache cache,
+        PluginRepositorySourceStore repositorySources)
+        : this(options, cache, HttpsPluginSourceFetcher.CreateDefault(options), null, repositorySources)
+    {
+    }
+
     /// <summary>Creates a catalog with explicit boundaries; <paramref name="fetcher"/> is disposed with the service.</summary>
     public PluginCatalog(PluginCatalogOptions options, IPluginCatalogCache cache, IPluginSourceFetcher fetcher,
         TimeProvider? clock = null, PluginRepositorySourceStore? repositorySources = null)
     {
         Options = options ?? throw new ArgumentNullException(nameof(options));
         ArgumentNullException.ThrowIfNull(cache);
+        useDocumentCache = cache.PersistsAcrossSessions;
         ArgumentNullException.ThrowIfNull(fetcher);
         this.clock = clock ?? TimeProvider.System;
         this.repositorySources = repositorySources ?? new PluginRepositorySourceStore();
@@ -113,20 +122,55 @@ public sealed class PluginCatalog : IDisposable
     /// snapshot expired. With no network the result still describes the offline state.</summary>
     public async Task<PluginCatalogResult> GetCatalogAsync(CancellationToken cancellationToken = default)
     {
-        PluginCatalogResult? cached;
+        var cached = await ReadCachedAsync(cancellationToken).ConfigureAwait(false);
+        if (IsFresh(cached))
+        {
+            return cached!;
+        }
+
+        return useDocumentCache
+            ? await JoinDocumentRefreshAsync(forceRefresh: false, cancellationToken).ConfigureAwait(false)
+            : await RefreshCoreAsync(forceRefresh: false, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<PluginCatalogResult> RefreshCoreAsync(bool forceRefresh, CancellationToken cancellationToken)
+    {
+        await refreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(isDisposed, this);
+            if (!forceRefresh)
+            {
+                var cached = await ReadCachedAsync(cancellationToken).ConfigureAwait(false);
+                if (IsFresh(cached))
+                {
+                    return cached!;
+                }
+            }
+
+            return await ResolveAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            refreshGate.Release();
+        }
+    }
+
+    public Task<PluginCatalogResult?> ReadCachedAsync(CancellationToken cancellationToken = default)
+    {
+        if (useDocumentCache)
+        {
+            return Task.Run(() => resolver.ReadCachedAsync(cancellationToken), cancellationToken);
+        }
+
         lock (stateGate)
         {
-            cached = current;
+            return Task.FromResult(current);
         }
-
-        var now = clock.GetUtcNow();
-        if (cached is not null && now < cached.Snapshot.ExpiresAt)
-        {
-            return cached;
-        }
-
-        return await RefreshAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    public bool IsFresh(PluginCatalogResult? result) =>
+        result is not null && clock.GetUtcNow() < result.Snapshot.ExpiresAt;
 
     /// <summary>
     /// Resolves from the network and records successful results without using cached fallbacks.
@@ -139,11 +183,7 @@ public sealed class PluginCatalog : IDisposable
         {
             ObjectDisposedException.ThrowIf(isDisposed, this);
             var result = await resolver.BootstrapAsync(cancellationToken).ConfigureAwait(false);
-            lock (stateGate)
-            {
-                current = result;
-            }
-
+            PublishInMemory(result);
             return result;
         }
         finally
@@ -157,26 +197,60 @@ public sealed class PluginCatalog : IDisposable
     /// known good result. Concurrent calls are serialized; a caller cancelled while waiting does not cancel
     /// the running refresh.
     /// </summary>
-    public async Task<PluginCatalogResult> RefreshAsync(CancellationToken cancellationToken = default)
+    public Task<PluginCatalogResult> RefreshAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
         cancellationToken.ThrowIfCancellationRequested();
 
-        await refreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        return useDocumentCache
+            ? JoinDocumentRefreshAsync(forceRefresh: true, cancellationToken)
+            : RefreshCoreAsync(forceRefresh: true, cancellationToken);
+    }
+
+    private Task<PluginCatalogResult> JoinDocumentRefreshAsync(bool forceRefresh, CancellationToken cancellationToken)
+    {
+        lock (stateGate)
         {
             ObjectDisposedException.ThrowIf(isDisposed, this);
-            var result = await resolver.ResolveAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (documentRefresh is not { IsCompleted: false })
+            {
+                var token = lifetime.Token;
+                documentRefresh = Task.Run(async () =>
+                {
+                    try
+                    {
+                        return await RefreshCoreAsync(forceRefresh, token).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        lock (stateGate)
+                        {
+                            documentRefresh = null;
+                        }
+                    }
+                });
+            }
+
+            return documentRefresh.WaitAsync(cancellationToken);
+        }
+    }
+
+    private async Task<PluginCatalogResult> ResolveAsync(CancellationToken cancellationToken)
+    {
+        var result = await resolver.ResolveAsync(cancellationToken).ConfigureAwait(false);
+        PublishInMemory(result);
+        return result;
+    }
+
+    private void PublishInMemory(PluginCatalogResult result)
+    {
+        if (!useDocumentCache)
+        {
             lock (stateGate)
             {
                 current = result;
             }
-
-            return result;
-        }
-        finally
-        {
-            refreshGate.Release();
         }
     }
 
@@ -204,13 +278,18 @@ public sealed class PluginCatalog : IDisposable
 
     public void Dispose()
     {
-        if (isDisposed)
+        lock (stateGate)
         {
-            return;
+            if (isDisposed)
+            {
+                return;
+            }
+
+            isDisposed = true;
         }
 
-        isDisposed = true;
-        refreshGate.Dispose();
+        lifetime.Cancel();
+        lifetime.Dispose();
         (resolver.Fetcher as IDisposable)?.Dispose();
     }
 }

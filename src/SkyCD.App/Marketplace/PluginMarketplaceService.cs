@@ -20,12 +20,32 @@ public sealed class PluginMarketplaceService(
 {
     private readonly MarketplacePluginArtwork artwork = new();
 
-    public async Task<PluginCatalogSnapshot> LoadAsync(bool forceRefresh, CancellationToken cancellationToken)
+    public Task<PluginCatalogSnapshot> LoadAsync(bool forceRefresh, CancellationToken cancellationToken) =>
+        LoadAsync(forceRefresh, static _ => { }, cancellationToken, cancellationToken);
+
+    public async Task<PluginCatalogSnapshot> LoadAsync(bool forceRefresh, Action<PluginCatalogSnapshot?> showSnapshot,
+        CancellationToken cancellationToken, CancellationToken networkCancellation)
     {
-        var result = forceRefresh
-            ? await catalog.RefreshAsync(cancellationToken).ConfigureAwait(false)
-            : await catalog.GetCatalogAsync(cancellationToken).ConfigureAwait(false);
-        return await artwork.LoadAsync(result.Snapshot, cancellationToken).ConfigureAwait(false);
+        var cached = await catalog.ReadCachedAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        showSnapshot(cached?.Snapshot);
+        networkCancellation.ThrowIfCancellationRequested();
+
+        PluginCatalogResult result;
+        if (!forceRefresh && cached is not null && catalog.IsFresh(cached))
+        {
+            result = cached;
+        }
+        else
+        {
+            result = forceRefresh
+                ? await catalog.RefreshAsync(networkCancellation)
+                : await catalog.GetCatalogAsync(networkCancellation);
+            networkCancellation.ThrowIfCancellationRequested();
+            showSnapshot(result.Snapshot);
+        }
+
+        return await artwork.LoadAsync(result.Snapshot, networkCancellation).ConfigureAwait(false);
     }
 
     /// <summary>Applies the saved repository list and invalidates the published snapshot when it changed.</summary>
