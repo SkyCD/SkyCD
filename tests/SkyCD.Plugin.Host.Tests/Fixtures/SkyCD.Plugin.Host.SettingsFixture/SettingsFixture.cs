@@ -3,7 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Lifecycle;
+using SkyCD.SDK.Attributes;
 
 [assembly: PluginId(SkyCD.Plugin.Host.SettingsFixture.FixtureConfigurationCapability.Id)]
 

@@ -1,5 +1,5 @@
 using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Lifecycle;
+using SkyCD.SDK.Attributes;
 using SkyCD.SDK.OAuth;
 
 [assembly: PluginId("tests.runtime.oauth")]

@@ -1,6 +1,6 @@
 using System.Reflection;
 using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Lifecycle;
+using SkyCD.SDK.Attributes;
 
 [assembly: AssemblyVersion("2.5.0.0")]
 [assembly: PluginId("tests.runtime.identity-twin")]
