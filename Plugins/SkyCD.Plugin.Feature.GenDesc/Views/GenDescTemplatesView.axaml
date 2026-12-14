@@ -4,7 +4,6 @@
              xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
              xmlns:search="clr-namespace:SkyCD.UI.Controls.SearchTextBox;assembly=SkyCD.UI.Components"
              xmlns:l="clr-namespace:SkyCD.Plugin.Feature.GenDesc.Localization"
-             xmlns:iconPacks="https://github.com/MahApps/IconPacks.Avalonia"
              xmlns:lucide="clr-namespace:IconPacks.Avalonia.Lucide;assembly=IconPacks.Avalonia.Lucide"
              xmlns:vm="clr-namespace:SkyCD.Plugin.Feature.GenDesc.ViewModels"
              xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
@@ -72,14 +71,14 @@
                     <TreeView.ItemTemplate>
                         <TreeDataTemplate x:DataType="vm:GenDescTemplateTreeNode" ItemsSource="{Binding Children}">
                             <Grid ColumnDefinitions="Auto,Auto,*,Auto" ToolTip.Tip="{Binding Title}">
-                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Folder}"
-                                                           IsVisible="{Binding IsCategory}"
-                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
-                                                           Margin="{DynamicResource SkyGapRightSm}" VerticalAlignment="Center" />
-                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.FileCode}"
-                                                           IsVisible="{Binding IsTemplate}"
-                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
-                                                           Margin="{DynamicResource SkyGapRightSm}" VerticalAlignment="Center" />
+                                <lucide:PackIconLucide Kind="{x:Static lucide:PackIconLucideKind.Folder}"
+                                                      IsVisible="{Binding IsCategory}"
+                                                      Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
+                                                      Margin="{DynamicResource SkyGapRightSm}" VerticalAlignment="Center" />
+                                <lucide:PackIconLucide Kind="{x:Static lucide:PackIconLucideKind.FileCode}"
+                                                      IsVisible="{Binding IsTemplate}"
+                                                      Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
+                                                      Margin="{DynamicResource SkyGapRightSm}" VerticalAlignment="Center" />
                                 <ContentControl Grid.Column="1" Content="{Binding LanguageFlag}"
                                                 ContentTemplate="{DynamicResource GenDescLanguageFlagTemplate}"
                                                 IsVisible="{Binding LanguageFlag, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"

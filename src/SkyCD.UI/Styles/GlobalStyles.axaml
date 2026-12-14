@@ -31,6 +31,13 @@
         <Setter Property="FontFamily" Value="{DynamicResource SkyFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource SkyFontSecondary}" />
     </Style>
+    <Style Selector=":is(Control).invalid">
+        <Setter Property="ToolTip.Placement" Value="Top" />
+        <Setter Property="ToolTip.VerticalOffset" Value="0" />
+    </Style>
+    <Style Selector=":is(Control).invalid:focus-within">
+        <Setter Property="ToolTip.IsOpen" Value="True" />
+    </Style>
     <Style Selector="CheckBox">
         <Setter Property="FontFamily" Value="{DynamicResource SkyFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource SkyFontSecondary}" />

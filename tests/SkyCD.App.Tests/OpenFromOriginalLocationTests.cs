@@ -288,10 +288,18 @@ public class SourcePathsDialogViewModelTests
     {
         var dialog = new SourcePathsDialogViewModel("song.mp3", "Disc", VolumeRoot, [], []);
         dialog.Paths[0].Path = "relative/path";
+        dialog.Paths[1].Path = Alternate;
+        dialog.Paths[2].Path = "another/relative/path";
 
         Assert.False(dialog.TryCollectPaths(out var paths));
         Assert.Empty(paths);
-        Assert.False(string.IsNullOrWhiteSpace(dialog.ValidationMessage));
+        Assert.Contains("relative/path", dialog.Paths[0].ValidationMessage);
+        Assert.Null(dialog.Paths[1].ValidationMessage);
+        Assert.Contains("another/relative/path", dialog.Paths[2].ValidationMessage);
+
+        dialog.Paths[0].Path = string.Empty;
+        Assert.Null(dialog.Paths[0].ValidationMessage);
+        Assert.NotNull(dialog.Paths[2].ValidationMessage);
     }
 
     [Fact]
@@ -304,7 +312,7 @@ public class SourcePathsDialogViewModelTests
 
         Assert.True(dialog.TryCollectPaths(out var paths));
         Assert.Equal(new[] { Alternate }, paths);
-        Assert.Null(dialog.ValidationMessage);
+        Assert.All(dialog.Paths, row => Assert.Null(row.ValidationMessage));
     }
 
     [Fact]
