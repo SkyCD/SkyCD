@@ -13,7 +13,6 @@ using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Icons;
-using PortableExtensionIconProvider = SkyCD.Files.IconResolver.PortableExtensionIconProvider;
 using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Services;
@@ -176,9 +175,8 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             }
 
             using var expected = FileIconResolver.ResolveWindowsPath(application, 32);
-            var actual = FileIconResolver.ResolveExtension(extension, 32);
+            var actual = Assert.IsType<Bitmap>(FileIconResolver.ResolveExtension(extension, 32));
             Assert.NotNull(expected);
-            Assert.NotNull(actual);
             using var expectedPng = new MemoryStream();
             using var actualPng = new MemoryStream();
             expected.Save(expectedPng, PngBitmapEncoderOptions.Default);

@@ -7,7 +7,6 @@ using SkyCD.App.Converters;
 using SkyCD.Icons;
 using LinuxDesktopAssociation = SkyCD.Files.IconResolver.LinuxDesktopAssociation;
 using LinuxFreeDesktopIconProvider = SkyCD.Files.IconResolver.LinuxFreeDesktopIconProvider;
-using PortableExtensionIconProvider = SkyCD.Files.IconResolver.PortableExtensionIconProvider;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -211,7 +210,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
             SearchDirectories = [iconsDir]
         };
 
-        using var bitmap = Decode(provider.ResolveExtensionIcon("pdf"));
+        using var bitmap = Decode(provider.ResolveExtensionIcon("pdf")?.Data.ToArray());
         Assert.NotNull(bitmap);
         Assert.Equal(1, bitmap.PixelSize.Width);
         Assert.Equal(1, bitmap.PixelSize.Height);
@@ -265,13 +264,13 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
                 : []
         };
 
-        using var associated = Decode(provider.ResolveExtensionIcon(".RAR"));
+        using var associated = Decode(provider.ResolveExtensionIcon(".RAR")?.Data.ToArray());
         Assert.Equal(2, associated?.PixelSize.Width);
 
         File.Delete(applicationIcon);
         provider.ClearMimeCache();
 
-        using var fallback = Decode(provider.ResolveExtensionIcon(".RAR"));
+        using var fallback = Decode(provider.ResolveExtensionIcon(".RAR")?.Data.ToArray());
         Assert.Equal(1, fallback?.PixelSize.Width);
     }
 

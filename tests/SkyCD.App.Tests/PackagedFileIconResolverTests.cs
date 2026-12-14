@@ -12,13 +12,12 @@ namespace SkyCD.App.Tests;
 public sealed class PackagedFileIconResolverTests
 {
     [Fact]
-    public void ResolveExtension_ReturnsDecodablePngForUnassociatedFileType()
+    public void HostFallback_ReturnsDecodablePngForUnassociatedFileType()
     {
-        var png = Resolver.ResolveExtension(".skycd-icon-test", 24);
+        var png = SkyCD.Icons.PortableExtensionIconProvider.Instance.ResolveExtensionIcon(".skycd-icon-test", 24);
         Assert.NotNull(png);
-        Assert.Equal(IconFileFormat.Png, png.Format);
 
-        using var bitmap = SKBitmap.Decode(png.Data.ToArray());
+        using var bitmap = SKBitmap.Decode(png);
         Assert.NotNull(bitmap);
         Assert.Equal(24, bitmap.Width);
         Assert.Equal(24, bitmap.Height);

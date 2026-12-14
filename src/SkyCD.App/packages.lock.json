@@ -341,14 +341,6 @@
         "resolved": "3.4.3",
         "contentHash": "80D4x7uH5LXSJMhWonc1LG6oDKi/5Ijzsexpx0SHGS4hceeXkZAMzLD3NUKAu72DOL99U1Q+CK1xi+Vx1hCA0w=="
       },
-      "GirCore.GdkPixbuf-2.0": {
-        "type": "Transitive",
-        "resolved": "0.8.1",
-        "contentHash": "Ez5HUcV3vjgqOAxFzo4b7YjbBTSIEFafeUDmzs4GlzjyT1ST6G3R/5lqWduNk2guCWHefa6/GkgThPirL/X6Fg==",
-        "dependencies": {
-          "GirCore.Gio-2.0": "0.8.1"
-        }
-      },
       "GirCore.GLib-2.0": {
         "type": "Transitive",
         "resolved": "0.8.1",
@@ -1096,12 +1088,9 @@
       "SkyCD.Files.IconResolver": {
         "type": "Transitive",
         "resolved": "0.1.0",
-        "contentHash": "8Ho41WDs7PFBHvCq4R1hN/7/NQzLyn+ayyFReOn1i3vpKQvJr8AKbzDEAGptg033dH4XLFSPqOdROU0zDYYDdQ==",
+        "contentHash": "Jv+1pYPBwtHuW5kKGhJuFpuV8zmBR98TFcwDYcqJr2gKYCrINJSBs+D/wB2p0RimuL/r5ng+JuuNRiILnTscGg==",
         "dependencies": {
-          "GirCore.GdkPixbuf-2.0": "0.8.1",
           "GirCore.Gio-2.0": "0.8.1",
-          "SkiaSharp": "3.119.4",
-          "SkiaSharp.NativeAssets.Linux": "3.119.4",
           "Vanara.PInvoke.Shell32": "5.0.8"
         }
       },
@@ -1120,6 +1109,15 @@
           "Microsoft.Extensions.Logging.Debug": "11.0.0",
           "Microsoft.Extensions.Logging.EventLog": "11.0.0",
           "System.Text.Json": "11.0.1"
+        }
+      },
+      "SkyCD.Media.Imaging": {
+        "type": "Transitive",
+        "resolved": "0.1.1",
+        "contentHash": "/pm3Maok14St2G60wjvDJePzGpT94SyXWrm2lJZ0NV3JmVTXxVpBTBIWzEfOawgVzWQnerPc5svHTYrTkuoKgA==",
+        "dependencies": {
+          "SkiaSharp": "3.119.4",
+          "SkiaSharp.NativeAssets.Linux": "3.119.4"
         }
       },
       "SkyCD.Plugin.Feature.Translation.Contracts": {
@@ -1489,6 +1487,7 @@
         "dependencies": {
           "Avalonia": "[12.1.6, )",
           "SkyCD.Files.IconResolver": "[0.1.0, 0.1.0]",
+          "SkyCD.Media.Imaging": "[0.1.1, 0.1.1]",
           "SkyCD.UI.Imaging": "[0.1.2, )"
         }
       },
