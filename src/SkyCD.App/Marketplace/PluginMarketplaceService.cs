@@ -5,6 +5,9 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Plugin.Runtime.Marketplace.Services;
+using SkyCD.Plugin.Runtime.Marketplace.Transport;
+using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
 using SkyCD.Presentation.Marketplace;
 
 namespace SkyCD.App.Marketplace;
@@ -15,6 +18,7 @@ namespace SkyCD.App.Marketplace;
 /// </summary>
 public sealed class PluginMarketplaceService(
     PluginCatalog catalog,
+    CouchbasePluginCatalogCache cache,
     IPluginPackageInstaller installer,
     IPluginInstallStateSource installStates) : IPluginMarketplaceService, IDisposable
 {
@@ -47,6 +51,9 @@ public sealed class PluginMarketplaceService(
 
         return await artwork.LoadAsync(result.Snapshot, networkCancellation).ConfigureAwait(false);
     }
+
+    public IReadOnlySet<(Uri SourceUri, string PackageId)> SearchPackages(string term) =>
+        cache.SearchPackages(term, LocalizationService.Current.Get(TextKeys.PluginUnknownPublisher));
 
     /// <summary>Applies the saved repository list and invalidates the published snapshot when it changed.</summary>
     public Task ApplyRepositorySourcesAsync(IReadOnlyList<Uri> sources, CancellationToken cancellationToken = default) =>

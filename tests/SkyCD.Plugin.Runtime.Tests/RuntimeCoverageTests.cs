@@ -128,6 +128,22 @@ public sealed class RuntimeCoverageTests
     }
 
     [Fact]
+    public void PluginRepository_SearchesStoredNamesBySubstring()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.CreateDirectory("plugin-search"));
+        var repository = new RepositoryManager(database).For<PluginDocument>();
+        repository.Save("one", new PluginDocument { Id = "one", Name = "Éditeur Audio" });
+        repository.Save("audio-id", new PluginDocument { Id = "audio-id", Name = "Video Player", IsAvailable = false });
+
+        Assert.Equal("one", Assert.Single(PluginRepository.SearchIdsByName(repository, "DITEUR AU")));
+        Assert.Equal("audio-id", Assert.Single(PluginRepository.SearchIdsByName(repository, "eo PLAY")));
+        Assert.Empty(PluginRepository.SearchIdsByName(repository, "audio-id"));
+        Assert.Empty(PluginRepository.SearchIdsByName(repository, "%"));
+    }
+
+    [Fact]
     public void PluginRepository_UpsertPreservesEnabledAndMarksMissingUnavailable()
     {
         using var workspace = new TestWorkspace();

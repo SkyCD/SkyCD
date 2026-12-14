@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using SkyCD.Couchbase;
 using SkyCD.Plugin.Runtime.Marketplace.Documents;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Plugin.Runtime.Marketplace.Repositories;
 using SkyCD.Plugin.Runtime.Marketplace.Services;
 using SkyCD.Plugin.Runtime.Marketplace.Transport;
 using SkyCD.TestSupport;
@@ -12,6 +13,44 @@ namespace SkyCD.Plugin.Runtime.Tests.Marketplace;
 
 public sealed class CouchbasePluginCatalogCacheTests
 {
+    [Fact]
+    public async Task SearchesManifestFieldsAndKeepsSourceIdentityForDuplicatePackages()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.CreateDirectory("search"));
+        var repositories = new RepositoryManager(database);
+        var manifests = repositories.For<MarketplaceManifestDocument>();
+        var packages = (MarketplacePackageSearchRepository)repositories.For<MarketplacePackageSearchDocument>();
+        var cache = new CouchbasePluginCatalogCache(repositories.For<MarketplaceCatalogDocument>(), manifests, packages);
+        var source = new Uri(PluginCatalogFixture.SourceAUri);
+        var otherSource = new Uri(PluginCatalogFixture.SourceBUri);
+        var release = new CachedManifestRelease("SkyCD.Plugin.Example", "1.0.0", new Version(3, 0), null, [],
+            "Éditeur Audio", null, null, null, PluginCatalogFixture.FeedA,
+            new CachedManifestReleaseCompatibility(PluginCompatibilityStatus.Compatible,
+                PluginReleaseIncompatibility.None, "Compatible"));
+        await cache.SetManifestAsync(new PublisherManifestCacheEntry(source, "first", [release, release],
+            "Acme Publishing", null, [release.PackageId]), default);
+        await cache.SetManifestAsync(new PublisherManifestCacheEntry(otherSource, "second",
+            [release with { DisplayName = "Video Player" }], null, null, [release.PackageId]), default);
+
+        var document = Assert.Single(manifests.GetAll(), item => item.Publisher == "Acme Publishing");
+        document.HasPackageSearchDocuments = false;
+        packages.Delete(Assert.Single(packages.GetDocumentIds(document.Id)));
+        manifests.Save(document.Id, document);
+        Assert.NotNull(await cache.GetManifestAsync(source, default));
+
+        Assert.Equal((source, release.PackageId), Assert.Single(cache.SearchPackages("édiTEUR", "Unknown Publisher")));
+        Assert.Equal((source, release.PackageId), Assert.Single(cache.SearchPackages("me publi", "Unknown Publisher")));
+        Assert.Equal((source, release.PackageId), Assert.Single(cache.SearchPackages("lisher-a.test", "Unknown Publisher")));
+        Assert.Equal((otherSource, release.PackageId), Assert.Single(cache.SearchPackages("known pub", "Unknown Publisher")));
+        Assert.Equal(2, cache.SearchPackages("plugin.ex", "Unknown Publisher").Count);
+        Assert.Empty(cache.SearchPackages("%", "Unknown Publisher"));
+
+        await cache.RemoveManifestAsync(source, default);
+        Assert.Empty(cache.SearchPackages("audio", "Unknown Publisher"));
+    }
+
     [Fact]
     public async Task ReopenedCatalogUsesFreshDocumentsWithoutFetchingAndKeepsExpiredRowsOffline()
     {
@@ -62,7 +101,8 @@ public sealed class CouchbasePluginCatalogCacheTests
             database.Connect("default", directory);
             var repositories = new RepositoryManager(database);
             var cache = new CouchbasePluginCatalogCache(repositories.For<MarketplaceCatalogDocument>(),
-                repositories.For<MarketplaceManifestDocument>());
+                repositories.For<MarketplaceManifestDocument>(),
+                (MarketplacePackageSearchRepository)repositories.For<MarketplacePackageSearchDocument>());
             return new PluginCatalog(options, cache, new HttpsPluginSourceFetcher(source, options.RequestTimeout), clock);
         }
     }

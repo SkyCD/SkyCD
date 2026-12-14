@@ -13,6 +13,7 @@ using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
 using SkyCD.Plugin.Runtime.Marketplace.Documents;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Plugin.Runtime.Marketplace.Repositories;
 using SkyCD.Plugin.Runtime.Marketplace.Services;
 using SkyCD.Plugin.Runtime.Marketplace.Transport;
 using SkyCD.Couchbase;
@@ -119,7 +120,8 @@ public sealed class PluginServiceRegistrator
         {
             var repositories = resolver.Resolve<RepositoryManager>();
             return new CouchbasePluginCatalogCache(repositories.For<MarketplaceCatalogDocument>(),
-                repositories.For<MarketplaceManifestDocument>());
+                repositories.For<MarketplaceManifestDocument>(),
+                (MarketplacePackageSearchRepository)repositories.For<MarketplacePackageSearchDocument>());
         }, Reuse.Singleton);
         registrator.RegisterDelegate<PluginCatalog>(static resolver => new PluginCatalog(
                 new PluginCatalogOptions { HostVersion = resolver.Resolve<HostVersionProvider>().Current },
