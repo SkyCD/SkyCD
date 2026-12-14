@@ -1001,9 +1001,6 @@
                                 <sg:SkyGrid Grid.Row="2"
                                             ItemsSource="{Binding PluginRepositories}"
                                             SelectedItem="{Binding SelectedPluginRepository}">
-                                    <sg:SkyGrid.Styles>
-                                        <StyleInclude Source="avares://SkyCD.App/Styles/GridValidationStyles.axaml" />
-                                    </sg:SkyGrid.Styles>
                                     <sg:SkyGrid.Header>
                                         <Grid UseLayoutRounding="False">
                                             <Grid.ColumnDefinitions>
@@ -1303,9 +1300,6 @@
                         </StackPanel>
                         <sg:SkyGrid Grid.Row="2" ItemsSource="{Binding RequiredFieldRows}"
                                     SelectedItem="{Binding SelectedRequiredFieldRow}" AutoScrollToSelectedItem="True">
-                            <sg:SkyGrid.Styles>
-                                <StyleInclude Source="avares://SkyCD.App/Styles/GridValidationStyles.axaml" />
-                            </sg:SkyGrid.Styles>
                             <sg:SkyGrid.Header>
                                 <Grid UseLayoutRounding="False">
                                     <Grid.ColumnDefinitions>
@@ -1390,9 +1384,6 @@
                         <sg:SkyGrid Grid.Row="1"
                                     ItemsSource="{Binding CustomProperties}"
                                     SelectedItem="{Binding SelectedCustomProperty}">
-                            <sg:SkyGrid.Styles>
-                                <StyleInclude Source="avares://SkyCD.App/Styles/GridValidationStyles.axaml" />
-                            </sg:SkyGrid.Styles>
                             <sg:SkyGrid.Header>
                                 <Grid UseLayoutRounding="False">
                                     <Grid.ColumnDefinitions>
@@ -1870,9 +1861,6 @@
                         <sg:SkyGrid Grid.Row="1" x:Name="ScanExclusionRulesList"
                                     ItemsSource="{Binding ScanExclusionRules}"
                                     SelectedItem="{Binding SelectedScanExclusionRule}">
-                            <sg:SkyGrid.Styles>
-                                <StyleInclude Source="avares://SkyCD.App/Styles/GridValidationStyles.axaml" />
-                            </sg:SkyGrid.Styles>
                             <sg:SkyGrid.Header>
                                 <Grid UseLayoutRounding="False">
                                     <Grid.ColumnDefinitions>
@@ -2377,9 +2365,6 @@
 
                             <sg:SkyGrid Grid.Row="1" ItemsSource="{Binding AiScanExclusions}"
                                         SelectedItem="{Binding SelectedAiScanExclusion}">
-                                <sg:SkyGrid.Styles>
-                                    <StyleInclude Source="avares://SkyCD.App/Styles/GridValidationStyles.axaml" />
-                                </sg:SkyGrid.Styles>
                                 <sg:SkyGrid.Header>
                                     <Grid UseLayoutRounding="False">
                                         <Grid.ColumnDefinitions>
