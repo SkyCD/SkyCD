@@ -53,7 +53,7 @@ public sealed class PluginAIServicesTests
         public string Id => "shared/model";
         public string Name => "Model";
         public string Model => "model";
-        public AIReasoning Reasoning => AIReasoning.Default;
+        public AIReasoningLevel Reasoning => AIReasoningLevel.None;
         public byte[] Icon => [];
         public string ProcessingDestination => "Local server";
         public IReadOnlyList<string> AttachmentMediaTypes => ["image/png"];

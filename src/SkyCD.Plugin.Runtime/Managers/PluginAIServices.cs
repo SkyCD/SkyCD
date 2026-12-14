@@ -60,7 +60,7 @@ internal sealed class PluginAIServices(Func<IReadOnlyCollection<DiscoveredPlugin
         public string Id => id;
         public string Name => service.Name;
         public string Model => service.Model;
-        public AIReasoning Reasoning => service.Reasoning;
+        public AIReasoningLevel Reasoning => service.Reasoning;
         public byte[] Icon => service.Icon;
         public string ProcessingDestination => service.ProcessingDestination;
         public IReadOnlyList<string> AttachmentMediaTypes => service.AttachmentMediaTypes;

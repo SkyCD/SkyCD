@@ -80,7 +80,7 @@ public sealed class AiMetadataPluginIntegrationTests
         public string Id => "test/model";
         public string Name => "Test service";
         public string Model => "test";
-        public AIReasoning Reasoning => AIReasoning.Default;
+        public AIReasoningLevel Reasoning => AIReasoningLevel.None;
         public byte[] Icon => [];
         public string ProcessingDestination => "local-inference";
         public IReadOnlyList<string> AttachmentMediaTypes => [];
