@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
@@ -58,7 +59,7 @@ public sealed class ExternalRuntimeServiceTests
     }
 
     [Fact]
-    public async Task ResolvesUvPathAndArgumentsForSelectedPython()
+    public async Task ResolvesAndRunsUvWithHostRuntimeDefaults()
     {
         if (!OperatingSystem.IsLinux()) return;
         using var workspace = new TestWorkspace();
@@ -68,6 +69,12 @@ public sealed class ExternalRuntimeServiceTests
         var uv = Path.Combine(system, "uv");
         WriteExecutable(python, "python:3.14.0");
         WriteExecutable(uv, "uv 0.13.0");
+        File.AppendAllText(uv, """
+            if [ "$1" != "--version" ]; then
+              printf '%s\n' "$@" "$UV_PYTHON" "$UV_PYTHON_DOWNLOADS" "$UV_TOOL_DIR" > invocation.txt
+              exit 7
+            fi
+            """);
         var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http,
             systemDirectories: () => [system], isNativeExecutable: _ => true);
 
@@ -76,6 +83,104 @@ public sealed class ExternalRuntimeServiceTests
         var args = await service.ResolveManagerArgsAsync(RuntimeKind.Python, python);
         Assert.NotNull(args);
         Assert.Equal("--no-config", Assert.Single(args));
+
+        var launch = Assert.IsType<RuntimeManagerLaunch>(
+            await service.ResolveManagerLaunchAsync(RuntimeKind.Python, python));
+        Assert.Equal(uv, launch.ExecutablePath);
+        Assert.Equal("--no-config", Assert.Single(launch.PrefixArguments));
+        Assert.Equal(python, launch.Environment["UV_PYTHON"]);
+        Assert.Null(launch.Environment["UV_MANAGED_PYTHON"]);
+
+        var workingDirectory = workspace.CreateDirectory("working directory");
+        var toolDirectory = Path.Combine(workingDirectory, "agent tools");
+        var environment = new Dictionary<string, string?>
+        {
+            ["UV_TOOL_DIR"] = toolDirectory,
+            ["UV_PYTHON_DOWNLOADS"] = "automatic"
+        };
+        var exitCode = await service.RunManagerAsync(RuntimeKind.Python, python,
+            ["tool", "install", "test agent"], workingDirectory, environment);
+        Assert.Equal(7, exitCode);
+        Assert.Equal(["--no-config", "tool", "install", "test agent", python, "never", toolDirectory],
+            File.ReadAllLines(Path.Combine(workingDirectory, "invocation.txt")));
+    }
+
+    [Fact]
+    public async Task RunsTheResolvedPythonDirectly()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var workspace = new TestWorkspace();
+        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
+        var system = workspace.CreateDirectory("system");
+        var python = Path.Combine(system, "python3");
+        WriteExecutable(python, "python:3.14.0");
+        File.AppendAllText(python, """
+            if [ "$1" != "-I" ]; then
+              printf '%s\n' "$@" "$ACP_TEST" "${PYTHONHOME-unset}" > runtime.txt
+              exit 9
+            fi
+            """);
+        WriteExecutable(Path.Combine(system, "uv"), "uv 0.13.0");
+        var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http,
+            systemDirectories: () => [system], isNativeExecutable: _ => true).ForPlugin("test");
+        var path = Assert.IsType<string>(await service.ResolveRuntimePathAsync(RuntimeKind.Python));
+        var directory = workspace.CreateDirectory("working directory");
+
+        var exitCode = await service.RunRuntimeAsync(RuntimeKind.Python, path, ["script.py", "two words"], directory,
+            new Dictionary<string, string?> { ["ACP_TEST"] = "passed", ["PYTHONHOME"] = "ignored" });
+
+        Assert.Equal(9, exitCode);
+        Assert.Equal(["script.py", "two words", "passed", "unset"], File.ReadAllLines(Path.Combine(directory, "runtime.txt")));
+        Assert.Null(await service.RunRuntimeAsync(RuntimeKind.Python, Path.Combine(system, "other"), [], directory));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task SupervisesRuntimeUntilCleanExitOrPluginRelease(bool crashes, int expectedStarts)
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var workspace = new TestWorkspace();
+        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
+        var system = workspace.CreateDirectory("system");
+        var python = Path.Combine(system, "python3");
+        WriteExecutable(python, "python:3.14.0");
+        File.AppendAllText(python, """
+            if [ "$1" != "-I" ]; then
+              echo started >> starts.txt
+              if [ "$ACP_CRASH" = "yes" ]; then
+                if [ -f crashed ]; then
+                  echo ready > ready.txt
+                  sleep 30
+                else
+                  touch crashed
+                  exit 7
+                fi
+              fi
+            fi
+            """);
+        WriteExecutable(Path.Combine(system, "uv"), "uv 0.13.0");
+        var runtime = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http,
+            systemDirectories: () => [system], isNativeExecutable: _ => true);
+        var manager = runtime.ForPlugin("supervised");
+        var path = Assert.IsType<string>(await manager.ResolveRuntimePathAsync(RuntimeKind.Python));
+        var directory = workspace.CreateDirectory("working directory");
+        var environment = new Dictionary<string, string?> { ["ACP_CRASH"] = crashes ? "yes" : "no" };
+
+        var running = await manager.StartRuntimeServiceAsync(RuntimeKind.Python, path, ["service.py"], directory, environment);
+        Assert.NotNull(running);
+        await using var handle = running;
+        if (crashes)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            while (!File.Exists(Path.Combine(directory, "ready.txt")))
+                await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+            Assert.False(handle.Completion.IsCompleted);
+            await runtime.ReleasePluginAsync("supervised");
+        }
+
+        await handle.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(expectedStarts, File.ReadAllLines(Path.Combine(directory, "starts.txt")).Length);
     }
 
     [Fact]
