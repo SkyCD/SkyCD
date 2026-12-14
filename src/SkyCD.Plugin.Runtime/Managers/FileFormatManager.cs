@@ -94,7 +94,6 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         fileFormatProviders.OfType<IFileWriter>().Where(static writer => writer is not IFileExporter)
             .Select(static writer => writer.SupportedFormat)
             .OrderByDescending(static format => format.Priority)
-            .ThenByDescending(static format => format.FormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
             .ThenBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -377,6 +376,12 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
 
         return byExtension is null ? throw new UnsupportedFileFormatException(path) : byExtension.FormatId;
     }
+
+    public IAsyncEnumerable<CatalogRecord> PrepareRecordsForWrite(string formatId, string fileName,
+        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+        GetWriterForFormat(formatId, fileName) is IFileWriterPreparation preparation
+            ? preparation.PrepareRecordsForWriteAsync(records, cancellationToken)
+            : records;
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
         string formatId, string fileName, IAsyncEnumerable<CatalogRecord> records,

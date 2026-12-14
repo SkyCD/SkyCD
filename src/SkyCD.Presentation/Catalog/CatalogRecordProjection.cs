@@ -1,8 +1,10 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text.Json;
+using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Collections;
@@ -84,6 +86,28 @@ internal static class CatalogRecordProjection
             Status = document.Status,
             UnresolvedStatusName = document.UnresolvedAscdStatus,
             SourceType = document.Properties.GetValueOrDefault(SourceTypeProperty) as string,
-            Properties = new ReadOnlyDictionary<string, object?>(properties)
+            Properties = new ReadOnlyDictionary<string, object?>(properties.ToDictionary(property => property.Key,
+                property => NormalizeStorageContainers(property.Value, depth: 0), properties.Comparer))
         };
+
+    private static object? NormalizeStorageContainers(object? value, int depth)
+    {
+        if (depth >= 64)
+        {
+            return value;
+        }
+
+        return value switch
+        {
+            IDictionaryObject dictionary => dictionary.Keys.ToDictionary(key => key,
+                key => NormalizeStorageContainers(dictionary.GetValue(key), depth + 1), StringComparer.Ordinal),
+            ArrayObject array => Enumerable.Range(0, array.Count)
+                .Select(index => NormalizeStorageContainers(array.GetValue(index), depth + 1)).ToList(),
+            IDictionary<string, object?> dictionary => dictionary.ToDictionary(property => property.Key,
+                property => NormalizeStorageContainers(property.Value, depth + 1), StringComparer.Ordinal),
+            Array array when array.Rank != 1 || array.GetLowerBound(0) != 0 => array,
+            IList list => list.Cast<object?>().Select(item => NormalizeStorageContainers(item, depth + 1)).ToList(),
+            _ => value
+        };
+    }
 }

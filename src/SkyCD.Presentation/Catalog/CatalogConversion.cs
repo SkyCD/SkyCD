@@ -49,14 +49,17 @@ internal sealed class CatalogConversion(FileFormatManager formats)
             var tags = ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered();
             var locations = ((LocationDocumentRepository)repositories.For<LocationDocument>()).GetOrdered();
             var catalogScope = CatalogScopeDataService.Collect([], [], tags, [], locations, []);
-            var lossScope = CatalogWritePreparation.GetLossScopeItems(destinationFormat, catalogScope, tags, locations);
+            var writer = formats.GetWriterForFormat(destinationFormat, Path.GetFileName(destination));
+            var lossScope = CatalogWritePreparation.GetLossScopeItems(writer, catalogScope, tags, locations);
             var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(formats, destinationFormat, destination);
-            var rows = CatalogWritePreparation.BuildRows(destinationFormat, documents, preserveExactProperties, forExport: true);
+            var rows = CatalogWritePreparation.BuildRows(documents, preserveExactProperties, forExport: true);
             var loss = await CatalogWritePreparation.AssessAsync(formats, destinationFormat, destination, documents, rows, lossScope,
                 CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties), cancellationToken);
-            var output = CatalogWritePreparation.BuildOutput(destinationFormat, documents, rows,
+            var output = CatalogWritePreparation.BuildOutput(writer, documents, rows,
                 tags, locations.Count > 0 ? locations : null);
-            await formats.WriteCatalogFileAsync(destinationFormat, destination, output.Records.ToAsyncEnumerable(),
+            var prepared = formats.PrepareRecordsForWrite(destinationFormat, Path.GetFileName(destination),
+                output.Records.ToAsyncEnumerable(), cancellationToken);
+            await formats.WriteCatalogFileAsync(destinationFormat, destination, prepared,
                 sourceMetadata?.Merge(destinationFormat, output.Metadata) ?? output.Metadata, overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
 
             return (sourceFormat, destinationFormat, [.. unrestoredScope, .. loss]);

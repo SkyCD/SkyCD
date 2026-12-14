@@ -164,7 +164,7 @@ public sealed partial class CatalogSaveHostApi
             var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(scope.Formats, formatId, fileName);
             var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries, sourceIndex, preserveExactProperties);
             var locations = scope.Locations;
-            var output = CatalogWritePreparation.BuildOutput(formatId, documents, rows,
+            var output = CatalogWritePreparation.BuildOutput(scope.Formats.GetWriterForFormat(formatId, fileName), documents, rows,
                 scope.Tags, locations.Count > 0 ? locations : null);
             var path = Path.GetFullPath(destination);
             var stagingPath = Path.Combine(Path.GetDirectoryName(path)!, $".skycd-part-{Guid.NewGuid():N}");
@@ -173,8 +173,10 @@ public sealed partial class CatalogSaveHostApi
             try
             {
                 var stagePath = Path.Combine(staging.FullName, Path.GetFileName(fileName));
+                var records = scope.Formats.PrepareRecordsForWrite(formatId, fileName,
+                    output.Records.ToAsyncEnumerable(), cancellationToken);
                 var length = await scope.Formats.WriteCatalogPartAsync(formatId, stagePath,
-                    output.Records.ToAsyncEnumerable(), output.Metadata, password, cancellationToken).ConfigureAwait(false);
+                    records, output.Metadata, password, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 File.Move(stagePath, path, overwrite: false);
                 return length;

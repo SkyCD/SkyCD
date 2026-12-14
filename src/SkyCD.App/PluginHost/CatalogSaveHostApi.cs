@@ -52,12 +52,9 @@ public sealed partial class CatalogSaveHostApi(
         var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(manager, formatId, fileName);
         var records = documents.Select(document => CatalogRecordProjection.Read(document));
         var reportedLoss = await manager.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(),
-            CatalogWritePreparation.GetLossScopeItems(formatId, scope, scope.Tags, scope.Locations),
+            CatalogWritePreparation.GetLossScopeItems(manager.GetWriterForFormat(formatId, fileName), scope, scope.Tags, scope.Locations),
             cancellationToken).ConfigureAwait(false);
-        var ascdFallback = LegacyAscdPropertyLoss.Assess(formatId, documents).Where(fallback =>
-            !reportedLoss.Any(item => item.Category == fallback.Category &&
-                item.Name.Equals(fallback.Name, StringComparison.OrdinalIgnoreCase)));
-        return [.. reportedLoss, .. ascdFallback, .. CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties)];
+        return [.. reportedLoss, .. CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties)];
     }
 
     private (bool HasExactSizes, IReadOnlyList<FileFormatDataLossItem> Losses)? AssessPlannedPartLossesWithExactSizes(string formatId,
