@@ -50,7 +50,6 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         CatalogFormatMetadata? sourceMetadata = null)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
-        var writer = formats.GetWriterForFormat(formatId, Path.GetFileName(path));
         if (confirmLoss is null)
         {
             if (sourceMetadata?.GetLoss(formatId).Count > 0)
@@ -59,7 +58,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
 
             var records = documents.Select(document => CatalogRecordProjection.Read(document)).ToAsyncEnumerable();
-            var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), records, [],
+            var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), records, catalogScopeItems,
                 cancellationToken);
             if (CatalogDataLossText.HasCompatibilityAdvisory(reportedLoss))
             {
@@ -71,9 +70,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
 
         if (confirmLoss is not null)
         {
-            var lossScopeItems = CatalogWritePreparation.GetLossScopeItems(writer, catalogScopeItems,
-                tagDefinitions, locationDefinitions);
-            var loss = await CatalogWritePreparation.AssessAsync(formats, formatId, path, documents, rows, lossScopeItems,
+            var loss = await CatalogWritePreparation.AssessAsync(formats, formatId, path, documents, rows, catalogScopeItems,
                 cancellationToken);
             loss = loss.Concat(sourceMetadata?.GetLoss(formatId) ?? []).ToArray();
 

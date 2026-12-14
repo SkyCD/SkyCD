@@ -68,24 +68,6 @@ internal static class CatalogWritePreparation
         return loss;
     }
 
-    internal static IReadOnlyList<FileFormatDataLossItem> GetLossScopeItems(
-        IFileWriter writer, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
-    {
-        // The published JSON writer predates catalog-scope assessment.
-        if (!IsNativeJson(writer))
-        {
-            return catalogScopeItems;
-        }
-
-        var metadata = BuildMetadata(tagDefinitions, locationDefinitions);
-        return catalogScopeItems.Where(item =>
-            !(item.Category == CatalogScopeDataService.TagDefinitionsCategory &&
-                item.Name == CatalogScopeDataService.TagDefinitionsName && metadata.ContainsKey(item.Name)) &&
-            !(item.Category == CatalogScopeDataService.LocationDefinitionsCategory &&
-                item.Name == CatalogScopeDataService.LocationDefinitionsName && metadata.ContainsKey(item.Name))).ToArray();
-    }
-
     private static Dictionary<string, object?> BuildMetadata(
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
     {
@@ -134,7 +116,4 @@ internal static class CatalogWritePreparation
         var metadata = BuildMetadata(tagDefinitions, locationDefinitions);
         return new CatalogFileOutput(records, metadata.Count == 0 ? null : metadata);
     }
-
-    private static bool IsNativeJson(IFileWriter writer) =>
-        string.Equals(writer.SupportedFormat.FormatId, "skycd-json", StringComparison.OrdinalIgnoreCase);
 }

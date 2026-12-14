@@ -50,9 +50,7 @@ public sealed partial class CatalogSaveHostApi(
     {
         var manager = scope.Formats;
         var records = documents.Select(document => CatalogRecordProjection.Read(document));
-        return manager.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(),
-            CatalogWritePreparation.GetLossScopeItems(manager.GetWriterForFormat(formatId, fileName), scope, scope.Tags, scope.Locations),
-            cancellationToken);
+        return manager.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(), scope, cancellationToken);
     }
 
     private (bool HasExactSizes, IReadOnlyList<FileFormatDataLossItem> Losses)? AssessPlannedPartLossesWithExactSizes(string formatId,
