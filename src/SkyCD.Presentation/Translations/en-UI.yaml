@@ -579,6 +579,16 @@ window:
     operator: "Operator"
     key: "Key"
   options:
+    runtimes:
+      title: "Runtimes"
+      local: "SkyCD local copy"
+      system: "System installation"
+      used_by: "Required by {0}"
+      not_installed: "(not installed)"
+      installing: "Installing…"
+      update: "Update local copy"
+      remove: "Remove"
+      busy: "Working…"
     catalog_password:
       button: "Change catalog password"
     title: "Options"
@@ -615,6 +625,11 @@ common:
   browse: "Browse..."
   save: "Save"
 message:
+  options:
+    runtimes:
+      selection_requires_install: "Install the selected local copy before saving."
+      install_failed: "Could not install {0}. {1}"
+      remove_prompt: "Remove the SkyCD-managed installation of {0}? Plugins using it may need to set up their environment again."
   plugin_error:
     startup_failure: "{0} failed during startup. {1}"
   catalog_password:

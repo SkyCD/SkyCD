@@ -1,6 +1,9 @@
 common:
   select: "Select..."
 column:
+  runtimes:
+    installation: "Installation"
+    version: "Version"
   entry_type:
     file: "File"
     media: "Media"

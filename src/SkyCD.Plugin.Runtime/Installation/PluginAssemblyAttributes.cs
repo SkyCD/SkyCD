@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using SkyCD.Plugin.Runtime.ExternalRuntimes;
+using SkyCD.SDK.Services;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 
@@ -19,6 +22,9 @@ public sealed record PluginAssemblyAttributes(
     string? MinHostVersion,
     string? MaxHostVersion)
 {
+    public IReadOnlyList<RuntimeRequirement> RuntimeRequirements { get; init; } = [];
+
+    private const string RuntimeAttributeName = "SkyCD.SDK.Attributes.RequiresRuntimeAttribute";
     private const string LifecycleNamespace = "SkyCD.SDK.Lifecycle";
     private const string PluginIdAttributeName = LifecycleNamespace + ".PluginIdAttribute";
     private const string MinHostVersionAttributeName = LifecycleNamespace + ".MinHostVersionAttribute";
@@ -68,12 +74,19 @@ public sealed record PluginAssemblyAttributes(
         string? minHostVersion = null;
         string? maxHostVersion = null;
 
+        var requirements = new List<RuntimeRequirement>();
         foreach (var handle in definition.GetCustomAttributes())
         {
             var attribute = reader.GetCustomAttribute(handle);
             var attributeName = ResolveAttributeTypeName(reader, attribute);
             if (attributeName is null)
             {
+                continue;
+            }
+
+            if (attributeName == RuntimeAttributeName)
+            {
+                requirements.Add(ReadRuntimeRequirement(reader, attribute));
                 continue;
             }
 
@@ -98,7 +111,32 @@ public sealed record PluginAssemblyAttributes(
             }
         }
 
-        return new PluginAssemblyAttributes(assemblyName, assemblyVersion, pluginId, minHostVersion, maxHostVersion);
+        return new PluginAssemblyAttributes(assemblyName, assemblyVersion, pluginId, minHostVersion, maxHostVersion)
+        {
+            RuntimeRequirements = requirements.Count > 0 ? requirements : []
+        };
+    }
+
+    private static RuntimeRequirement ReadRuntimeRequirement(MetadataReader reader, CustomAttribute attribute)
+    {
+        var blob = reader.GetBlobReader(attribute.Value);
+        if (blob.ReadUInt16() != 1)
+            throw new BadImageFormatException("Invalid runtime requirement attribute.");
+
+        var kind = (RuntimeKind)blob.ReadInt32();
+        if (!Enum.IsDefined(kind))
+            throw new BadImageFormatException("Unknown runtime requirement.");
+
+        return new RuntimeRequirement(kind, ReadVersion(ref blob));
+    }
+
+    private static Version? ReadVersion(ref BlobReader blob)
+    {
+        var value = blob.ReadSerializedString();
+        if (value is null) return null;
+        return Version.TryParse(value, out var version)
+            ? version
+            : throw new BadImageFormatException("Invalid minimum runtime version.");
     }
 
     private static string? ResolveAttributeTypeName(MetadataReader reader, CustomAttribute attribute)

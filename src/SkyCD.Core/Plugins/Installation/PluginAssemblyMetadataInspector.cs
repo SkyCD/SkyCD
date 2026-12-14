@@ -28,6 +28,7 @@ internal static class PluginAssemblyMetadataInspector
         {
             PluginId = attributes.PluginId ?? attributes.AssemblyName,
             AssemblyName = attributes.AssemblyName,
+            RuntimeRequirements = attributes.RuntimeRequirements,
             AssemblyVersion = normalizedVersion,
             MinHostVersion = attributes.MinHostVersion,
             MaxHostVersion = attributes.MaxHostVersion,

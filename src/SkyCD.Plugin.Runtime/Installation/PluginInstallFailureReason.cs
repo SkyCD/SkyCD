@@ -44,5 +44,7 @@ public enum PluginInstallFailureReason
     UnsafeInstallPath,
 
     /// <summary>The folder was not installed by the catalog, so it is never deleted.</summary>
-    NotCatalogOwned
+    NotCatalogOwned,
+    /// <summary>A required external runtime could not be provisioned.</summary>
+    RuntimeUnavailable
 }

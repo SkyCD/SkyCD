@@ -404,7 +404,8 @@ public partial class App : Avalonia.Application
             registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
                 (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),
                 resolver.Resolve<HostVersionProvider>(),
-                resolver.Resolve<ILogger<PluginInstallService>>()), Reuse.Singleton);
+                resolver.Resolve<ILogger<PluginInstallService>>(),
+                resolver.Resolve<SkyCD.Plugin.Runtime.ExternalRuntimes.ExternalRuntimeService>()), Reuse.Singleton);
             registrator.RegisterDelegate<IPluginPackageInstaller>(
                 static resolver => resolver.Resolve<ConfiguredPluginInstaller>(), Reuse.Singleton,
                 ifAlreadyRegistered: IfAlreadyRegistered.Replace);

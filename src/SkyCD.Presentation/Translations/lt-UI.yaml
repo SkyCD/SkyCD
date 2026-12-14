@@ -587,6 +587,16 @@ window:
     operator: "Operatorius"
     key: "Raktas"
   options:
+    runtimes:
+      title: "Vykdymo aplinkos"
+      local: "Vietinė „SkyCD“ kopija"
+      system: "Sistemos diegimas"
+      used_by: "Reikia papildiniams {0}"
+      not_installed: "(neįdiegta)"
+      installing: "Diegiama…"
+      update: "Atnaujinti vietinę kopiją"
+      remove: "Pašalinti"
+      busy: "Vykdoma…"
     catalog_password:
       button: "Keisti katalogo slaptažodį"
     title: "Parinktys"
@@ -615,6 +625,11 @@ window:
     issues_save_as_text: "Išsaugoti tekstu…"
     issues_saved: "Nuskaitymo problemos išsaugotos."
 message:
+  options:
+    runtimes:
+      selection_requires_install: "Prieš išsaugodami įdiekite pasirinktą vietinę kopiją."
+      install_failed: "Nepavyko įdiegti {0}. {1}"
+      remove_prompt: "Pašalinti „SkyCD“ valdomą {0} diegimą? Jį naudojantiems papildiniams gali reikėti iš naujo paruošti aplinką."
   plugin_error:
     startup_failure: "Paleidžiant programą įvyko papildinio {0} klaida. {1}"
   catalog_password:
