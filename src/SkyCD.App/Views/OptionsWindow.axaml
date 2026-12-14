@@ -189,18 +189,22 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RuntimeRowViewModel">
-                                    <StackPanel Spacing="{DynamicResource SkySpaceXs}">
-                                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceSm}">
-                                            <iconPacks:PackIconControl IsVisible="{Binding IsNode}" VerticalAlignment="Center"
-                                                                       Kind="{x:Static awesome:PackIconFontAwesome6Kind.NodeJsBrands}"
-                                                                       Foreground="{DynamicResource ThemeAccentBrush}"
-                                                                       Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
-                                            <iconPacks:PackIconControl IsVisible="{Binding !IsNode}" VerticalAlignment="Center"
-                                                                       Kind="{x:Static awesome:PackIconFontAwesome6Kind.PythonBrands}"
-                                                                       Foreground="{DynamicResource ThemeAccentBrush}"
-                                                                       Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
-                                            <TextBlock Classes="h1" Text="{Binding Name}" />
-                                        </StackPanel>
+                                    <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceXs}">
+                                            <Panel Width="{DynamicResource SkySpaceXl}">
+                                                <iconPacks:PackIconControl IsVisible="{Binding IsNode}"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                           Kind="{x:Static awesome:PackIconFontAwesome6Kind.NodeJsBrands}"
+                                                                           Foreground="{DynamicResource ThemeAccentBrush}"
+                                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
+                                                <iconPacks:PackIconControl IsVisible="{Binding !IsNode}"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                           Kind="{x:Static awesome:PackIconFontAwesome6Kind.PythonBrands}"
+                                                                           Foreground="{DynamicResource ThemeAccentBrush}"
+                                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
+                                            </Panel>
+                                            <TextBlock Grid.Column="1" Classes="h1" Text="{Binding Name}" VerticalAlignment="Center" />
+                                        </Grid>
                                         <sg:SkyGrid ItemsSource="{Binding Installations}"
                                                     Height="{StaticResource RuntimeGridHeight}"
                                                     ScrollViewer.AllowAutoHide="False">
