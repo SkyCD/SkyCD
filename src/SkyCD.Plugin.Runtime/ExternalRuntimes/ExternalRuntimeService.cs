@@ -56,25 +56,35 @@ public sealed class ExternalRuntimeService : IRuntimeManager
         CancellationToken cancellationToken = default) =>
         ResolveForPluginAsync(null, kind, minimumVersion, cancellationToken);
 
-    public Task<RuntimeLaunchCommand?> ResolvePackageManagerCommandAsync(RuntimeKind kind, string runtimePath,
-        CancellationToken cancellationToken = default) => WithLockAsync(async () =>
+    public async Task<string?> ResolveManagerPathAsync(RuntimeKind kind, string runtimePath,
+        CancellationToken cancellationToken = default)
+    {
+        var installation = await FindInstallationAsync(kind, runtimePath, cancellationToken);
+        return kind == RuntimeKind.NodeJs ? installation?.ExecutablePath : installation?.PackageManagerPath;
+    }
+
+    public async Task<IReadOnlyList<string>?> ResolveManagerArgsAsync(RuntimeKind kind, string runtimePath,
+        CancellationToken cancellationToken = default)
+    {
+        var installation = await FindInstallationAsync(kind, runtimePath, cancellationToken);
+        return installation is null ? null
+            : kind == RuntimeKind.NodeJs ? [installation.PackageManagerPath] : ["--no-config"];
+    }
+
+    private Task<RuntimeInstallation?> FindInstallationAsync(RuntimeKind kind, string runtimePath,
+        CancellationToken cancellationToken) => WithLockAsync(async () =>
     {
         if (!Path.IsPathFullyQualified(runtimePath)) return null;
         var local = ReadManaged(kind).FirstOrDefault(item => SystemPathComparer.Equals(item.ExecutablePath, runtimePath));
-        if (local is not null) return PackageManagerCommand(kind, local);
+        if (local is not null) return local;
         await foreach (var system in FindSystemInstallationsAsync(kind,
                            version => kind != RuntimeKind.Python || version.Major >= 3, cancellationToken))
         {
-            if (SameSystemPath(system.ExecutablePath, runtimePath)) return PackageManagerCommand(kind, system);
+            if (SameSystemPath(system.ExecutablePath, runtimePath)) return system;
         }
 
         return null;
     }, cancellationToken);
-
-    private static RuntimeLaunchCommand PackageManagerCommand(RuntimeKind kind, RuntimeInstallation installation) =>
-        kind == RuntimeKind.NodeJs
-            ? new RuntimeLaunchCommand(installation.ExecutablePath, [installation.PackageManagerPath])
-            : new RuntimeLaunchCommand(installation.PackageManagerPath, ["--no-config"]);
 
     public IRuntimeManager ForPlugin(string pluginId) => new PluginRuntimeService(this, pluginId);
 
@@ -84,9 +94,13 @@ public sealed class ExternalRuntimeService : IRuntimeManager
             CancellationToken cancellationToken = default) =>
             service.ResolveForPluginAsync(pluginId, kind, minimumVersion, cancellationToken);
 
-        public Task<RuntimeLaunchCommand?> ResolvePackageManagerCommandAsync(RuntimeKind kind, string runtimePath,
+        public Task<string?> ResolveManagerPathAsync(RuntimeKind kind, string runtimePath,
             CancellationToken cancellationToken = default) =>
-            service.ResolvePackageManagerCommandAsync(kind, runtimePath, cancellationToken);
+            service.ResolveManagerPathAsync(kind, runtimePath, cancellationToken);
+
+        public Task<IReadOnlyList<string>?> ResolveManagerArgsAsync(RuntimeKind kind, string runtimePath,
+            CancellationToken cancellationToken = default) =>
+            service.ResolveManagerArgsAsync(kind, runtimePath, cancellationToken);
     }
 
     private Task<string?> ResolveForPluginAsync(string? pluginId, RuntimeKind kind, Version? minimum,
