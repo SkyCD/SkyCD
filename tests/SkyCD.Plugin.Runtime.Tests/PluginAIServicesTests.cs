@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.Ai;
+using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -54,7 +54,7 @@ public sealed class PluginAIServicesTests
         public string Name => "Model";
         public string Model => "model";
         public AIReasoning Reasoning => AIReasoning.Default;
-        public AIServiceIcon? Icon => null;
+        public byte[] Icon => [];
         public string ProcessingDestination => "Local server";
         public IReadOnlyList<string> AttachmentMediaTypes => ["image/png"];
 

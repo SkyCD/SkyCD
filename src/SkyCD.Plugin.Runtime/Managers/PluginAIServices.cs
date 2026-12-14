@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Runtime.Discovery;
-using SkyCD.SDK.Capabilities.Ai;
+using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
@@ -61,7 +61,7 @@ internal sealed class PluginAIServices(Func<IReadOnlyCollection<DiscoveredPlugin
         public string Name => service.Name;
         public string Model => service.Model;
         public AIReasoning Reasoning => service.Reasoning;
-        public AIServiceIcon? Icon => service.Icon;
+        public byte[] Icon => service.Icon;
         public string ProcessingDestination => service.ProcessingDestination;
         public IReadOnlyList<string> AttachmentMediaTypes => service.AttachmentMediaTypes;
 

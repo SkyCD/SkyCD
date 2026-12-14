@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Ai;
+using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;

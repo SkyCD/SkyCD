@@ -15,7 +15,7 @@ using SkyCD.Plugin.Metadata.Ai;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Ai;
+using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -81,7 +81,7 @@ public sealed class AiMetadataPluginIntegrationTests
         public string Name => "Test service";
         public string Model => "test";
         public AIReasoning Reasoning => AIReasoning.Default;
-        public AIServiceIcon? Icon => null;
+        public byte[] Icon => [];
         public string ProcessingDestination => "local-inference";
         public IReadOnlyList<string> AttachmentMediaTypes => [];
 

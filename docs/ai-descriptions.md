@@ -17,7 +17,7 @@ only the submitted bytes or text. The catalog saves the result only while its so
 Stored descriptions remain readable after a provider is removed, and **Clear** removes only the AI text.
 
 Translation and AI Content Filtering use the same configured services and have their own service
-selectors and instructions. In the SDK, the service contract lives in `SkyCD.SDK.Capabilities.Ai`.
+selectors and instructions. In the SDK, the service contract lives in `SkyCD.SDK.Capabilities.ArtificialIntelligence`.
 Providers advertise configured services through `IArtifactIntelligentServicesProvider`. Consumers
 receive the host's collection through `IAIServiceConsumer` and call `IAIService.AskAsync`.
 

@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.Metadata.Ai.Exceptions;
 using SkyCD.Plugin.Metadata.Ai.Models;
 using SkyCD.Plugin.Metadata.Ai.Sources;
-using SkyCD.SDK.Capabilities.Ai;
+using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
 
