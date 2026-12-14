@@ -52,7 +52,7 @@ public sealed class ExternalRuntimeService : IRuntimeManager
 
     private sealed record InstalledRuntime(Version Version, string[] Paths, DateTimeOffset Installed);
 
-    public Task<string?> ResolvePathAsync(RuntimeKind kind, Version? minimumVersion = null,
+    public Task<string?> ResolveRuntimePathAsync(RuntimeKind kind, Version? minimumVersion = null,
         CancellationToken cancellationToken = default) =>
         ResolveForPluginAsync(null, kind, minimumVersion, cancellationToken);
 
@@ -90,7 +90,7 @@ public sealed class ExternalRuntimeService : IRuntimeManager
 
     private sealed class PluginRuntimeService(ExternalRuntimeService service, string pluginId) : IRuntimeManager
     {
-        public Task<string?> ResolvePathAsync(RuntimeKind kind, Version? minimumVersion = null,
+        public Task<string?> ResolveRuntimePathAsync(RuntimeKind kind, Version? minimumVersion = null,
             CancellationToken cancellationToken = default) =>
             service.ResolveForPluginAsync(pluginId, kind, minimumVersion, cancellationToken);
 
