@@ -472,6 +472,10 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             Assert.Equal("license key", CatalogPropertyProtection.Read("live_secret", stored.Properties["live_secret"]));
             var read = Assert.Single(await service.ReadDocumentsAsync().ToArrayAsync(), record => record.Id == stored.Id);
             Assert.False(read.Properties.ContainsKey("live_secret"));
+            var lookup = Assert.IsType<CatalogRecord>(service.GetDocument(stored.Id));
+            Assert.Equal(read.ParentId, lookup.ParentId);
+            Assert.False(lookup.Properties.ContainsKey("live_secret"));
+            Assert.Null(service.GetDocument("missing-record"));
         }
         finally
         {

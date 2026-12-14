@@ -2,6 +2,7 @@ using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -71,7 +72,7 @@ public sealed class MediaMetadataService
 
         using var download = inspection is { } source
             ? await TemporaryMetadataSource.DownloadAsync(source.Record.Name, (stream, token) =>
-                source.Provider.CopyForInspectionAsync(source.Record, source.MimeType, stream,
+                source.Provider.CopyForInspectionAsync(source.Record, stream,
                     () => ReportDownloadProgress(AppUiKeys.DownloadingForInspection), token), cancellationToken)
                 .ConfigureAwait(false)
             : null;
@@ -186,18 +187,29 @@ public sealed class MediaMetadataService
 
     internal bool CanInspect(CatalogDocument entry) => ResolveInspection(entry) is not null;
 
-    private (ICatalogFileSource Provider, CatalogRecord Record, string MimeType)? ResolveInspection(CatalogDocument entry)
+    private (ICatalogFileSource Provider, CatalogRecord Record)? ResolveInspection(CatalogDocument entry)
     {
         if (fileSources.Count == 0 || entry.Type != CatalogDocumentType.File ||
-            FileMimeTypeResolver.FromExtension(Path.GetExtension(entry.Name)) is not { } expected ||
-            WellKnownAiScanExclusions.ExecutableMimeTypes.Contains(expected, StringComparer.OrdinalIgnoreCase))
+            FileMimeTypeResolver.Resolve(entry) is not { } expected || MediaMimeType.IsGeneric(expected) ||
+            WellKnownAiScanExclusions.ExecutableMimeTypes.Contains(expected, StringComparer.OrdinalIgnoreCase) ||
+            WellKnownAiScanExclusions.ExecutableMimeTypes.Contains(
+                FileMimeTypeResolver.FromExtension(Path.GetExtension(entry.Name)), StringComparer.OrdinalIgnoreCase))
         {
             return null;
         }
 
         var record = CatalogRecordProjection.Read(entry, secretNames: secretNames);
-        var provider = fileSources.FirstOrDefault(source => source.CanInspect(record, expected));
-        return provider is null ? null : (provider, record, expected);
+        if (!Equals(record.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType), expected))
+        {
+            var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal)
+            {
+                [KnownPropertyKeys.MimeType] = expected
+            };
+            record = record with { Properties = new ReadOnlyDictionary<string, object?>(properties) };
+        }
+
+        var provider = fileSources.FirstOrDefault(source => source.CanInspect(record));
+        return provider is null ? null : (provider, record);
     }
 
     /// <summary>

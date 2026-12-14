@@ -245,19 +245,19 @@ public sealed class MediaThumbnailProgressTests : IDisposable
 
     private sealed class ManualFileSource : ICatalogFileSource
     {
-        public bool CanCopyFile(CatalogRecord file, CatalogRecord parent) => false;
+        public bool CanCopyFile(CatalogRecord file) => false;
 
-        public Task CopyFileAsync(CatalogRecord file, CatalogRecord parent, Stream destination,
+        public Task CopyFileAsync(CatalogRecord file, Stream destination,
             CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public bool CanInspect(CatalogRecord file, string expectedMimeType) => expectedMimeType == "application/pdf";
+        public bool CanInspect(CatalogRecord file) => Equals(file.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType), "application/pdf");
 
-        public async Task<string?> CopyForInspectionAsync(CatalogRecord file, string expectedMimeType,
+        public async Task<string?> CopyForInspectionAsync(CatalogRecord file,
             Stream destination, Action downloading, CancellationToken cancellationToken)
         {
             downloading();
             await destination.WriteAsync(new byte[64], cancellationToken);
-            return expectedMimeType;
+            return (string?)file.Properties[KnownPropertyKeys.MimeType];
         }
     }
 

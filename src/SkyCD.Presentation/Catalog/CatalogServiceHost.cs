@@ -302,6 +302,8 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     {
         public string? OpenedCatalogPath => host.OpenedCatalogPath;
 
+        public CatalogRecord? GetDocument(string id) => host.snapshots.GetDocument(id);
+
         public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
             host.snapshots.Read(cancellationToken);
 

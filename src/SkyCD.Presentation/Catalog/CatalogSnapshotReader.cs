@@ -54,6 +54,20 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         return Enumerate(snapshot, cancellationToken);
     }
 
+    internal CatalogRecord? GetDocument(string id)
+    {
+        var repository = catalog.Repository;
+        if (repository is null)
+        {
+            return null;
+        }
+
+        return DatabaseGate.Run<CatalogRecord?>(repository.Collection.Database, () =>
+            ReferenceEquals(catalog.Repository, repository) && repository.Get(id) is { } document
+                ? CatalogRecordProjection.Read(document, secretNames: resolveSecretNames?.Invoke(), copyPropertyValues: true)
+                : null);
+    }
+
     private static CatalogDocument CopyDocument(CatalogDocument document) =>
         document.WithProperties(new PropertiesCollection(document.Properties.ToDictionary(
             property => property.Key, property => property.Value is Blob ? property.Value : CatalogRecordProjection.CopyPropertyValue(property.Value),

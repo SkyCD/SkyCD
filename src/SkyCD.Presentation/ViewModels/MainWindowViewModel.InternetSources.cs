@@ -45,11 +45,10 @@ public partial class MainWindowViewModel
         }
 
         var fileRecord = CatalogRecordProjection.Read(document, secretNames: catalogFileSecretNames);
-        var parentRecord = CatalogRecordProjection.Read(parent, secretNames: catalogFileSecretNames);
-        var provider = catalogFileSources.FirstOrDefault(source => source.CanCopyFile(fileRecord, parentRecord));
+        var provider = catalogFileSources.FirstOrDefault(source => source.CanCopyFile(fileRecord));
         return provider is null ? null : new InternetSourceFile(document.Name, document.Size, parent)
         {
-            CopyLegacyFileAsync = (target, token) => provider.CopyFileAsync(fileRecord, parentRecord, target, token)
+            CopyLegacyFileAsync = (target, token) => provider.CopyFileAsync(fileRecord, target, token)
         };
     }
 
