@@ -1,6 +1,4 @@
 using System;
-using System.IO;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -9,9 +7,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.InternetSources;
 
@@ -21,12 +17,6 @@ public sealed class InternetSourceRefreshService(
     ILogger<InternetSourceRefreshService> logger,
     Func<CatalogServiceHost?> resolveCatalogService) : IAppBackgroundService
 {
-    private static readonly HttpClient AssetClient = new(new HttpClientHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-    });
-
     private readonly CancellationTokenSource lifetime = new();
     private Task? schedule;
 
@@ -97,16 +87,5 @@ public sealed class InternetSourceRefreshService(
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
         }
-    }
-
-    internal static async Task CopyInternetSourceFileAsync(
-        InternetSourceFile file, Stream destination, CancellationToken cancellationToken)
-    {
-        var uri = InternetSourceFile.GetMagixDownloadUri(file.Address)
-            ?? throw new RemoteSchemeNotSupportedException("https");
-        using var response = await AssetClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        await response.Content.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
     }
 }

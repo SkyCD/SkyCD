@@ -1,10 +1,9 @@
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
-using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
@@ -171,21 +170,20 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     }
 
     [Fact]
-    public async Task CollectAsync_CachesMagixPdfPreviewFromGatheredProperties()
+    public async Task CollectAsync_CachesPdfPreviewFromPluginFileSource()
     {
-        using var client = new HttpClient(new ManualDownloadHandler());
         using var store = new InMemoryMediaCacheStore();
         var service = new MediaMetadataService(new MediaExtensionManager([
             new MediaProvider("plugin.pdf.preview", "1.0.0", new PreviewCapability
             {
                 Extension = ".pdf"
             })
-        ]), store, timeProvider: null, workItems: null, remoteClient: client);
+        ]), store, fileSources: [new ManualFileSource()]);
         var manual = new CatalogDocument
         {
             Id = "manual",
             Name = "manual.pdf",
-            Properties = { ["AccountProvider"] = "magix", ["URL"] = "https://cdn.magix.com/manual.pdf" }
+            Type = CatalogDocumentType.File
         };
 
         var outcome = await service.CollectAsync(manual, [manual]);
@@ -245,13 +243,21 @@ public sealed class MediaThumbnailProgressTests : IDisposable
                     (KnownPropertyKeys.Thumbnail, ThumbnailBytes)));
     }
 
-    private sealed class ManualDownloadHandler : HttpMessageHandler
+    private sealed class ManualFileSource : ICatalogFileSource
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public bool CanCopyFile(CatalogRecord file, CatalogRecord parent) => false;
+
+        public Task CopyFileAsync(CatalogRecord file, CatalogRecord parent, Stream destination,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public bool CanInspect(CatalogRecord file, string expectedMimeType) => expectedMimeType == "application/pdf";
+
+        public async Task<string?> CopyForInspectionAsync(CatalogRecord file, string expectedMimeType,
+            Stream destination, Action downloading, CancellationToken cancellationToken)
         {
-            var content = new ByteArrayContent(request.Method == HttpMethod.Head ? [] : new byte[64]);
-            content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+            downloading();
+            await destination.WriteAsync(new byte[64], cancellationToken);
+            return expectedMimeType;
         }
     }
 

@@ -127,6 +127,21 @@ public class MenuExtensionManagerTests
         }
     }
 
+    [Fact]
+    public async Task ExecuteAsync_InteractiveCommandUsesCallerCancellationWithoutTheDefaultTimeout()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var manager = new MenuExtensionManager([new HealthyMenu(completion.Task, isInteractive: true)]);
+
+        var execution = manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.Zero, cancellation.Token);
+
+        Assert.False(execution.IsCompleted);
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution.WaitAsync(TimeSpan.FromSeconds(5)));
+        completion.SetResult();
+    }
+
     private sealed class RecordingMenu(IReadOnlyCollection<MenuContribution> commands) : IMenuPluginCapability
     {
         public string? ExecutedId { get; private set; }
@@ -150,10 +165,10 @@ public class MenuExtensionManagerTests
             CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
-    private sealed class HealthyMenu(Task? execution = null) : IMenuPluginCapability
+    private sealed class HealthyMenu(Task? execution = null, bool isInteractive = false) : IMenuPluginCapability
     {
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
-            [new("healthy", "Healthy", "Tools", 5)];
+            [new("healthy", "Healthy", "Tools", 5) { IsInteractive = isInteractive }];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default) => execution ?? Task.CompletedTask;

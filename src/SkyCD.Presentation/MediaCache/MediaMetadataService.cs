@@ -5,11 +5,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Indexing;
@@ -27,22 +29,19 @@ public sealed class MediaMetadataService
     private readonly MediaExtractionScheduler scheduler;
     private readonly IndexWorkItemSequence? workItems;
     private readonly TimeProvider timeProvider;
-    private readonly HttpClient? remoteClient;
+    private readonly IReadOnlyList<ICatalogFileSource> fileSources;
+    private readonly IReadOnlySet<string>? secretNames;
 
     public MediaMetadataService(MediaExtensionManager manager, IMediaCacheStore store, TimeProvider? timeProvider = null,
-        IndexWorkItemSequence? workItems = null)
-        : this(manager, store, timeProvider, workItems, remoteClient: null)
-    {
-    }
-
-    internal MediaMetadataService(MediaExtensionManager manager, IMediaCacheStore store, TimeProvider? timeProvider,
-        IndexWorkItemSequence? workItems, HttpClient? remoteClient)
+        IndexWorkItemSequence? workItems = null, IReadOnlyList<ICatalogFileSource>? fileSources = null,
+        IReadOnlySet<string>? secretNames = null)
     {
         this.manager = manager ?? throw new ArgumentNullException(nameof(manager));
         scheduler = new MediaExtractionScheduler(manager, store, timeProvider);
         this.timeProvider = timeProvider ?? TimeProvider.System;
         this.workItems = workItems;
-        this.remoteClient = remoteClient;
+        this.fileSources = fileSources ?? [];
+        this.secretNames = secretNames;
     }
 
     /// <summary>
@@ -64,22 +63,24 @@ public sealed class MediaMetadataService
         ArgumentNullException.ThrowIfNull(catalog);
 
         var path = ReadString(entry.Properties, KnownPropertyKeys.FullName);
-        var inspectDownload = string.IsNullOrWhiteSpace(path) && MagixRemoteMetadataSource.CanRead(entry);
-        if (inspectDownload)
+        var inspection = string.IsNullOrWhiteSpace(path) ? ResolveInspection(entry) : null;
+        if (inspection is not null)
         {
             ReportDownloadProgress(AppUiKeys.CheckingDownloadType);
         }
 
-        using var download = inspectDownload
-            ? await MagixRemoteMetadataSource.DownloadAsync(entry, cancellationToken,
-                () => ReportDownloadProgress(AppUiKeys.DownloadingForInspection), remoteClient).ConfigureAwait(false)
+        using var download = inspection is { } source
+            ? await TemporaryMetadataSource.DownloadAsync(source.Record.Name, (stream, token) =>
+                source.Provider.CopyForInspectionAsync(source.Record, source.MimeType, stream,
+                    () => ReportDownloadProgress(AppUiKeys.DownloadingForInspection), token), cancellationToken)
+                .ConfigureAwait(false)
             : null;
         if (download is not null)
         {
             path = download.Path;
             ReportDownloadProgress(TextKeys.ReadingMediaMetadata);
         }
-        else if (inspectDownload)
+        else if (inspection is not null)
         {
             ReportDownloadProgress(AppUiKeys.DownloadUnavailableForInspection);
         }
@@ -181,6 +182,22 @@ public sealed class MediaMetadataService
         {
             Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc)).ToArray()
         };
+    }
+
+    internal bool CanInspect(CatalogDocument entry) => ResolveInspection(entry) is not null;
+
+    private (ICatalogFileSource Provider, CatalogRecord Record, string MimeType)? ResolveInspection(CatalogDocument entry)
+    {
+        if (fileSources.Count == 0 || entry.Type != CatalogDocumentType.File ||
+            FileMimeTypeResolver.FromExtension(Path.GetExtension(entry.Name)) is not { } expected ||
+            WellKnownAiScanExclusions.ExecutableMimeTypes.Contains(expected, StringComparer.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var record = CatalogRecordProjection.Read(entry, secretNames: secretNames);
+        var provider = fileSources.FirstOrDefault(source => source.CanInspect(record, expected));
+        return provider is null ? null : (provider, record, expected);
     }
 
     /// <summary>

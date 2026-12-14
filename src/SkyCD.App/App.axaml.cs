@@ -105,9 +105,7 @@ public partial class App : Avalonia.Application
                 var descriptionManager = ServiceProvider.Resolve<DescriptionExtensionManager>();
                 descriptionManager.SelectImplementation(options.AiDescriptionImplementation);
                 mainWindowViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
-                mainWindowViewModel.RefreshMediaServices(ServiceProvider.Resolve<MediaExtensionManager>(),
-                    ServiceProvider.Resolve<IMediaTargetMetadataProvider>(),
-                    ServiceProvider.Resolve<IndexWorkItemSequence>());
+                RefreshMediaServices(mainWindowViewModel);
                 mainWindowViewModel.RefreshDescriptionServices(descriptionManager,
                     ServiceProvider.Resolve<OnlineMetadataExtensionManager>());
                 mainWindowViewModel.RefreshContentFilterServices(
@@ -276,6 +274,14 @@ public partial class App : Avalonia.Application
         {
             PluginFailure.Publish(typeof(CatalogServiceHost), "catalog", exception);
         }
+    }
+
+    internal static void RefreshMediaServices(MainWindowViewModel viewModel)
+    {
+        var plugins = ServiceProvider.Resolve<PluginManager>();
+        viewModel.RefreshMediaServices(ServiceProvider.Resolve<MediaExtensionManager>(),
+            ServiceProvider.Resolve<IMediaTargetMetadataProvider>(), ServiceProvider.Resolve<IndexWorkItemSequence>(),
+            plugins.GetCapabilities<ICatalogFileSource>(), CatalogSaveHostApi.GetCatalogSecretPropertyNames(plugins));
     }
 
     internal static IReadOnlyCollection<(string PluginId, ILiveSource Source)> GetLiveSources(PluginManager manager) =>

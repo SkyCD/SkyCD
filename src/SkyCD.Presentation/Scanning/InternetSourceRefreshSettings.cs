@@ -25,22 +25,23 @@ public static class InternetSourceRefreshSettings
     internal const string LegacyAccountIdentifierKey = "AccountKey";
     private const string LegacyAccountConnectedKey = "AccountConnected";
     private const string LegacyAccountLastSyncKey = "AccountLastSync";
-    private const string MagixSessionKey = "skycd.magix_session";
     private const string LegacyEncryptedConnectionKey = "SkyCD.InternetSource.EncryptedConnection";
     public const int DefaultIntervalMinutes = 60;
     public const decimal MaximumIntervalMinutes = 10080;
 
     public static bool IsEncryptedConnectionKey(string key) =>
         key.Equals(EncryptedConnectionKey, StringComparison.OrdinalIgnoreCase) ||
-        key.Equals(LegacyEncryptedConnectionKey, StringComparison.OrdinalIgnoreCase) ||
-        key.Equals(MagixSessionKey, StringComparison.OrdinalIgnoreCase);
+        key.Equals(LegacyEncryptedConnectionKey, StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsCredentialStorageProperty(string key) =>
         IsEncryptedConnectionKey(key) ||
+        // Legacy plugin session fields stay hidden even when the plugin is absent.
+        (key.StartsWith("skycd.", StringComparison.OrdinalIgnoreCase) &&
+         key.EndsWith("_session", StringComparison.OrdinalIgnoreCase)) ||
         key.Equals(ProtectedCredentialReferenceKey, StringComparison.OrdinalIgnoreCase);
 
     public static bool TryReadEncryptedConnection(IReadOnlyDictionary<string, object?> properties, out object? value) =>
-        properties.TryGetValue(MagixSessionKey, out value) || properties.TryGetValue(EncryptedConnectionKey, out value) ||
+        properties.TryGetValue(EncryptedConnectionKey, out value) ||
         properties.TryGetValue(LegacyEncryptedConnectionKey, out value);
 
     public static object? ReadEncryptedConnection(IReadOnlyDictionary<string, object?> properties) =>

@@ -90,20 +90,9 @@ failures fail with exit code 3.
 ## MAGIX Service Center
 
 Install and enable [MAGIX Internet Source](https://github.com/SkyCD/SkyCD.Plugin.InternetSource.Magix)
-from the marketplace. In the desktop app, choose **Add to list → From Internet → MAGIX**.
-Set or unlock the catalog password when prompted, then complete sign-in in the isolated
-MAGIX browser window opened by the plugin.
-The browser closes when SkyCD has read the registered product names.
+from the Marketplace. Choose **Add to List → From Internet → MAGIX** and select a saved account or
+sign in with another one. The plugin protects the saved browser session with the catalog password.
 
-MAGIX uses the same remote scanner and Internet source refresh settings as FTP.
-MAGIX keeps and renews its sessions in plugin storage protected by the catalog
-password. Imported folders contain a source reference. When refresh requires a
-new login, the plugin opens its sign-in window during manual refresh.
-
-Installer entries retain their links and serial numbers. Manuals and other
-downloads are separate files. If the session expires, SkyCD keeps the last
-successful catalog contents and reports that sign-in is required. Reconnect
-to the same MAGIX account to resume refresh. A different account receives a
-separate source identity.
-
-The CLI file import providers continue to sync against local records.
+Select the imported folder and use **Tools → Refresh MAGIX products** to refresh it, or
+**Tools → Sign out of MAGIX** to clear that account's saved session. Signing out leaves the imported
+entries in the catalog.

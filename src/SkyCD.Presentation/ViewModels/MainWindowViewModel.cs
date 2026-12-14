@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Sources;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Localization;
 using SkyCD.Plugin.Runtime.Security;
@@ -247,10 +248,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private Func<string, string, Task<bool>>? deleteConfirmation;
 
     public void RefreshMediaServices(MediaExtensionManager updatedManager,
-        IMediaTargetMetadataProvider? mediaTargets = null, IndexWorkItemSequence? indexWorkItems = null)
+        IMediaTargetMetadataProvider? mediaTargets = null, IndexWorkItemSequence? indexWorkItems = null,
+        IReadOnlyList<ICatalogFileSource>? fileSources = null, IReadOnlySet<string>? secretNames = null)
     {
         ArgumentNullException.ThrowIfNull(updatedManager);
-        mediaMetadataService = new MediaMetadataService(updatedManager, mediaCacheStore, workItems: indexWorkItems);
+        catalogFileSources = fileSources ?? [];
+        catalogFileSecretNames = secretNames;
+        mediaMetadataService = new MediaMetadataService(updatedManager, mediaCacheStore, workItems: indexWorkItems,
+            fileSources: catalogFileSources, secretNames: secretNames);
         RequestCaptureMetadataExtraction();
         mediaTargetProvider = mediaTargets;
         InvalidateMediaCatalogEffects();
@@ -2530,7 +2535,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IReadOnlyList<CatalogDocument> files = service is null
             ? []
             : documents.Where(entry => (service.CanCollect && HasLocalSource(entry, byId)) ||
-                MagixRemoteMetadataSource.CanRead(entry)).ToArray();
+                service.CanInspect(entry)).ToArray();
         IReadOnlyList<AudioCdDiscRoot> discs = audioCdService is null
             ? []
             : AudioCdMetadataService.FindDiscRoots(documents);
@@ -5150,8 +5155,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         "motion-detector.capture",
         "skycd.loans.contacts",
-        "magix.source.refresh",
-        "magix.source.sign_out",
         SplitPluginCommandId
     };
 

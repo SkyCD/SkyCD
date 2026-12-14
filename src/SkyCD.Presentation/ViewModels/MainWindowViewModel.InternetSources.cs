@@ -1,3 +1,7 @@
+using System.Linq;
+using SkyCD.Documents.Enum;
+using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -12,6 +16,9 @@ namespace SkyCD.Presentation.ViewModels;
 
 public partial class MainWindowViewModel
 {
+    private IReadOnlyList<ICatalogFileSource> catalogFileSources = [];
+    private IReadOnlySet<string>? catalogFileSecretNames;
+
     public Func<Task<bool>>? UnlockCatalogPropertiesAsync { get; set; }
     public bool HasLockedCatalogProperties { get; set; }
 
@@ -26,8 +33,24 @@ public partial class MainWindowViewModel
             return null;
         }
 
-        var file = InternetSourceFile.Resolve(document, FindCatalogDocument);
-        return file?.LiveDocumentId is not null ? file with { CatalogGeneration = openCatalogState?.Generation } : file;
+        if (InternetSourceFile.Resolve(document, FindCatalogDocument) is { } live)
+        {
+            return live with { CatalogGeneration = openCatalogState?.Generation };
+        }
+
+        if (catalogFileSources.Count == 0 || document.Type != CatalogDocumentType.File ||
+            document.ParentId is not { } parentId || FindCatalogDocument(parentId) is not { } parent)
+        {
+            return null;
+        }
+
+        var fileRecord = CatalogRecordProjection.Read(document, secretNames: catalogFileSecretNames);
+        var parentRecord = CatalogRecordProjection.Read(parent, secretNames: catalogFileSecretNames);
+        var provider = catalogFileSources.FirstOrDefault(source => source.CanCopyFile(fileRecord, parentRecord));
+        return provider is null ? null : new InternetSourceFile(document.Name, document.Size, parent)
+        {
+            CopyLegacyFileAsync = (target, token) => provider.CopyFileAsync(fileRecord, parentRecord, target, token)
+        };
     }
 
     public bool CanAddToCatalogParent(string? id)

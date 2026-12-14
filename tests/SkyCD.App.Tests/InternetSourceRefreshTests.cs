@@ -164,44 +164,6 @@ public sealed class InternetSourceRefreshTests
         Assert.True(dialog.CanConfirm);
     }
 
-    [Theory]
-    [InlineData("https://downloads.magix.com/installer.exe", true)]
-    [InlineData("https://downloads.magix.com.attacker.invalid/installer.exe", false)]
-    [InlineData("https://user@downloads.magix.com/installer.exe", false)]
-    [InlineData("https://downloads.magix.com/installer.exe?token=secret", false)]
-    [InlineData("http://downloads.magix.com/installer.exe", false)]
-    public void InternetSourceFileOffersOnlyValidatedMagixAssets(string address, bool expected)
-    {
-        var root = new CatalogDocument
-        {
-            Id = "magix-account",
-            Type = CatalogDocumentType.Folder,
-            Properties = new PropertiesCollection
-            {
-                ["AccountProvider"] = "magix",
-                ["AccountKey"] = "account"
-            }
-        };
-        var file = new CatalogDocument
-        {
-            Id = "installer",
-            ParentId = root.Id,
-            Name = "Installer.exe",
-            Type = CatalogDocumentType.File,
-            Properties = new PropertiesCollection(root.Properties)
-            {
-                ["URL"] = address,
-            }
-        };
-
-        var download = InternetSourceFile.Resolve(file, id => id == root.Id ? root : null);
-        Assert.Equal(expected, download is not null);
-        if (download is not null)
-        {
-            Assert.Equal(address, download.Address);
-        }
-    }
-
     private static CatalogDocument MakeRemoteRoot() => new()
     {
         Id = "source-id",

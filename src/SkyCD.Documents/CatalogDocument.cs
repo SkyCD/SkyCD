@@ -239,16 +239,6 @@ public sealed class CatalogDocument
             if (!string.IsNullOrWhiteSpace(ext))
             {
                 var extension = ext.TrimStart('.').ToLowerInvariant();
-                if (Properties.TryGetValue("AccountProvider", out var provider) && Equals(provider, "magix"))
-                {
-                    return extension switch
-                    {
-                        "exe" => InstallerIconGlyph,
-                        "pdf" => PdfDocumentIconGlyph,
-                        _ => $"ext:{extension}"
-                    };
-                }
-
                 return $"ext:{extension}";
             }
         }

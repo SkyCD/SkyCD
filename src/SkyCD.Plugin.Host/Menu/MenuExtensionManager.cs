@@ -76,7 +76,7 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
             };
         }
 
-        using var timeoutCts = new CancellationTokenSource(timeout);
+        using var timeoutCts = new CancellationTokenSource(contribution.IsInteractive ? Timeout.InfiniteTimeSpan : timeout);
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
         try

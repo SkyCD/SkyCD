@@ -177,7 +177,7 @@ public partial class MainWindow
                 }
                 else
                 {
-                    await InternetSourceRefreshService.CopyInternetSourceFileAsync(file, target, cancellation.Token);
+                    await file.CopyLegacyFileAsync!(target, cancellation.Token);
                 }
                 bytes = target.Position;
             }
