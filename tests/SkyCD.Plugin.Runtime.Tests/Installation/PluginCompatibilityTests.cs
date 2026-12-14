@@ -100,7 +100,7 @@ public sealed class PluginCompatibilityTests
     [Fact]
     public void Reader_ReturnsNullPluginIdForNonPluginAssembly()
     {
-        var sdkPath = typeof(SkyCD.SDK.Lifecycle.PluginIdAttribute).Assembly.Location;
+        var sdkPath = typeof(SkyCD.SDK.Attributes.PluginIdAttribute).Assembly.Location;
         var attributes = PluginAssemblyAttributes.TryRead(sdkPath);
 
         Assert.NotNull(attributes);

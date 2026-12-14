@@ -25,10 +25,10 @@ public sealed record PluginAssemblyAttributes(
     public IReadOnlyList<RuntimeRequirement> RuntimeRequirements { get; init; } = [];
 
     private const string RuntimeAttributeName = "SkyCD.SDK.Attributes.RequiresRuntimeAttribute";
-    private const string LifecycleNamespace = "SkyCD.SDK.Lifecycle";
-    private const string PluginIdAttributeName = LifecycleNamespace + ".PluginIdAttribute";
-    private const string MinHostVersionAttributeName = LifecycleNamespace + ".MinHostVersionAttribute";
-    private const string MaxHostVersionAttributeName = LifecycleNamespace + ".MaxHostVersionAttribute";
+    private const string AttributeNamespace = "SkyCD.SDK.Attributes";
+    private const string PluginIdAttributeName = AttributeNamespace + ".PluginIdAttribute";
+    private const string MinHostVersionAttributeName = AttributeNamespace + ".MinHostVersionAttribute";
+    private const string MaxHostVersionAttributeName = AttributeNamespace + ".MaxHostVersionAttribute";
 
     /// <summary>The SDK assembly name; the scan skips it by name instead of by file name.</summary>
     public const string SdkAssemblyName = "SkyCD.SDK";
