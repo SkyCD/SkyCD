@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
@@ -24,6 +25,7 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Security;
+using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
@@ -40,6 +42,7 @@ public sealed class DiscoveredPluginFactory
         new(typeof(IRuntimeManager), (factory, plugin) =>
             BindPluginService(factory.resolveRuntimeService, plugin.Id)),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
+        new(typeof(IArtifactIntelligentServicesProvider), (factory, _) => () => factory.aiServices),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
         new(typeof(IPluginDatabaseService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
@@ -129,6 +132,11 @@ public sealed class DiscoveredPluginFactory
     private PluginLogger CreatePluginLogger(string pluginId) =>
         new HostPluginLogger(loggerFactory.CreateLogger($"SkyCD.Plugins.{pluginId}"));
 
+    private readonly PluginAIServices aiServices;
+    private volatile DiscoveredPlugin[] aiProviderPlugins = [];
+
+    internal void UpdateAIProviders(DiscoveredPlugin[] enabledPlugins) => aiProviderPlugins = enabledPlugins;
+
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
         Version? hostVersion = null,
@@ -149,6 +157,7 @@ public sealed class DiscoveredPluginFactory
         this.resolveDataStorage = resolveDataStorage;
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
+        aiServices = new PluginAIServices(() => aiProviderPlugins, this.loggerFactory.CreateLogger<PluginAIServices>());
         this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
         this.resolveFileFormatService = resolveFileFormatService;
         this.resolveCatalogServiceProvider = resolveCatalogServiceProvider;

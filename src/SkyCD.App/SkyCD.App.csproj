@@ -9,7 +9,7 @@
         <IconifyBundleMode>Disk</IconifyBundleMode>
         <Product>SkyCD</Product>
         <RepositoryUrl>https://github.com/SkyCD/SkyCD</RepositoryUrl>
-        <Version>3.0.2</Version>
+        <Version>3.0.3</Version>
         <NoWarn>$(NoWarn);AVLN3001</NoWarn>
     </PropertyGroup>
     <ItemGroup>
