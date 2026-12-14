@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
@@ -58,7 +59,7 @@ public sealed class ExternalRuntimeServiceTests
     }
 
     [Fact]
-    public async Task ResolvesUvPathAndArgumentsForSelectedPython()
+    public async Task ResolvesAndRunsUvWithHostRuntimeDefaults()
     {
         if (!OperatingSystem.IsLinux()) return;
         using var workspace = new TestWorkspace();
@@ -68,6 +69,12 @@ public sealed class ExternalRuntimeServiceTests
         var uv = Path.Combine(system, "uv");
         WriteExecutable(python, "python:3.14.0");
         WriteExecutable(uv, "uv 0.13.0");
+        File.AppendAllText(uv, """
+            if [ "$1" != "--version" ]; then
+              printf '%s\n' "$@" "$UV_PYTHON" "$UV_PYTHON_DOWNLOADS" "$UV_TOOL_DIR" > invocation.txt
+              exit 7
+            fi
+            """);
         var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http,
             systemDirectories: () => [system], isNativeExecutable: _ => true);
 
@@ -76,6 +83,26 @@ public sealed class ExternalRuntimeServiceTests
         var args = await service.ResolveManagerArgsAsync(RuntimeKind.Python, python);
         Assert.NotNull(args);
         Assert.Equal("--no-config", Assert.Single(args));
+
+        var launch = Assert.IsType<RuntimeManagerLaunch>(
+            await service.ResolveManagerLaunchAsync(RuntimeKind.Python, python));
+        Assert.Equal(uv, launch.ExecutablePath);
+        Assert.Equal("--no-config", Assert.Single(launch.PrefixArguments));
+        Assert.Equal(python, launch.Environment["UV_PYTHON"]);
+        Assert.Null(launch.Environment["UV_MANAGED_PYTHON"]);
+
+        var workingDirectory = workspace.CreateDirectory("working directory");
+        var toolDirectory = Path.Combine(workingDirectory, "agent tools");
+        var environment = new Dictionary<string, string?>
+        {
+            ["UV_TOOL_DIR"] = toolDirectory,
+            ["UV_PYTHON_DOWNLOADS"] = "automatic"
+        };
+        var exitCode = await service.RunManagerAsync(RuntimeKind.Python, python,
+            ["tool", "install", "test agent"], workingDirectory, environment);
+        Assert.Equal(7, exitCode);
+        Assert.Equal(["--no-config", "tool", "install", "test agent", python, "never", toolDirectory],
+            File.ReadAllLines(Path.Combine(workingDirectory, "invocation.txt")));
     }
 
     [Fact]

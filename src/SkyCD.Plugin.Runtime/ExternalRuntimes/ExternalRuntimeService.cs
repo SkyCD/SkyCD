@@ -57,18 +57,52 @@ public sealed class ExternalRuntimeService : IRuntimeManager
         ResolveForPluginAsync(null, kind, minimumVersion, cancellationToken);
 
     public async Task<string?> ResolveManagerPathAsync(RuntimeKind kind, string runtimePath,
-        CancellationToken cancellationToken = default)
-    {
-        var installation = await FindInstallationAsync(kind, runtimePath, cancellationToken);
-        return kind == RuntimeKind.NodeJs ? installation?.ExecutablePath : installation?.PackageManagerPath;
-    }
+        CancellationToken cancellationToken = default) =>
+        (await ResolveManagerLaunchAsync(kind, runtimePath, cancellationToken))?.ExecutablePath;
 
     public async Task<IReadOnlyList<string>?> ResolveManagerArgsAsync(RuntimeKind kind, string runtimePath,
+        CancellationToken cancellationToken = default) =>
+        (await ResolveManagerLaunchAsync(kind, runtimePath, cancellationToken))?.PrefixArguments;
+
+    public async Task<RuntimeManagerLaunch?> ResolveManagerLaunchAsync(RuntimeKind kind, string runtimePath,
         CancellationToken cancellationToken = default)
     {
         var installation = await FindInstallationAsync(kind, runtimePath, cancellationToken);
-        return installation is null ? null
-            : kind == RuntimeKind.NodeJs ? [installation.PackageManagerPath] : ["--no-config"];
+        if (installation is null) return null;
+
+        if (kind == RuntimeKind.NodeJs)
+        {
+            var directory = Path.GetDirectoryName(installation.ExecutablePath)!;
+            var searchPath = Environment.GetEnvironmentVariable("PATH");
+            return new RuntimeManagerLaunch(installation.ExecutablePath, [installation.PackageManagerPath],
+                new Dictionary<string, string?>
+                {
+                    ["PATH"] = string.IsNullOrEmpty(searchPath) ? directory : directory + Path.PathSeparator + searchPath,
+                    ["NODE_OPTIONS"] = null,
+                    ["NODE_PATH"] = null
+                });
+        }
+
+        return new RuntimeManagerLaunch(installation.PackageManagerPath, ["--no-config"],
+            new Dictionary<string, string?>
+            {
+                ["UV_PYTHON"] = installation.ExecutablePath,
+                ["UV_PYTHON_DOWNLOADS"] = "never",
+                ["UV_PYTHON_INSTALL_BIN"] = "false",
+                ["UV_PYTHON_NO_REGISTRY"] = "true",
+                ["UV_MANAGED_PYTHON"] = null,
+                ["UV_NO_MANAGED_PYTHON"] = null,
+                ["UV_CACHE_DIR"] = Path.Combine(KindRoot(kind), ".cache")
+            });
+    }
+
+    public async Task<int?> RunManagerAsync(RuntimeKind kind, string runtimePath, IReadOnlyList<string> arguments,
+        string workingDirectory, IReadOnlyDictionary<string, string?>? environment = null,
+        CancellationToken cancellationToken = default)
+    {
+        var launch = await ResolveManagerLaunchAsync(kind, runtimePath, cancellationToken);
+        return launch is null ? null : await RuntimeProcess.RunManagerAsync(launch, arguments, workingDirectory,
+            environment, cancellationToken);
     }
 
     private Task<RuntimeInstallation?> FindInstallationAsync(RuntimeKind kind, string runtimePath,
@@ -101,6 +135,15 @@ public sealed class ExternalRuntimeService : IRuntimeManager
         public Task<IReadOnlyList<string>?> ResolveManagerArgsAsync(RuntimeKind kind, string runtimePath,
             CancellationToken cancellationToken = default) =>
             service.ResolveManagerArgsAsync(kind, runtimePath, cancellationToken);
+
+        public Task<RuntimeManagerLaunch?> ResolveManagerLaunchAsync(RuntimeKind kind, string runtimePath,
+            CancellationToken cancellationToken = default) =>
+            service.ResolveManagerLaunchAsync(kind, runtimePath, cancellationToken);
+
+        public Task<int?> RunManagerAsync(RuntimeKind kind, string runtimePath, IReadOnlyList<string> arguments,
+            string workingDirectory, IReadOnlyDictionary<string, string?>? environment = null,
+            CancellationToken cancellationToken = default) =>
+            service.RunManagerAsync(kind, runtimePath, arguments, workingDirectory, environment, cancellationToken);
     }
 
     private Task<string?> ResolveForPluginAsync(string? pluginId, RuntimeKind kind, Version? minimum,
