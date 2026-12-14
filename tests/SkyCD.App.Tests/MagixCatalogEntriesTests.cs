@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.InternetSources;
 using SkyCD.Documents;
-using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
