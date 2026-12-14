@@ -13,8 +13,8 @@ public partial class OptionsDialogViewModel
 
     public IReadOnlyList<RuntimeRowViewModel> RuntimeRows { get; } =
     [
-        new(RuntimeKind.NodeJs, "Node.js + npm"),
-        new(RuntimeKind.Python, "Python + uv")
+        new(RuntimeKind.NodeJs, "Node.js"),
+        new(RuntimeKind.Python, "Python")
     ];
 
     public void SetRuntimeService(ExternalRuntimeService runtimeService)
