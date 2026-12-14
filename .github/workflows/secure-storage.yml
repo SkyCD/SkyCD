@@ -1,4 +1,4 @@
-name: Native OAuth storage
+name: Native secure storage
 
 on:
   pull_request:
@@ -6,7 +6,7 @@ on:
     paths:
       - 'src/SkyCD.Core/**'
       - 'tests/SkyCD.Plugin.Runtime.Tests/**'
-      - '.github/workflows/oauth-storage.yml'
+      - '.github/workflows/secure-storage.yml'
   workflow_dispatch:
 
 permissions:
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - name: Build OAuth tests
+      - name: Build secure storage tests
         run: dotnet build tests/SkyCD.Plugin.Runtime.Tests --configuration Release
       - name: Install Linux keyring
         if: runner.os == 'Linux'
@@ -47,13 +47,13 @@ jobs:
         run: |
           dbus-run-session -- bash -euo pipefail -c '
             printf "%s" "skycd-ephemeral-ci-keyring" | gnome-keyring-daemon --unlock --components=secrets
-            SKYCD_TEST_NATIVE_OAUTH=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~OAuthStorageTests
+            SKYCD_TEST_NATIVE_SECURE_STORAGE=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~LocalDataProtectionTests
           '
       - name: Linux unavailable session bus
         if: runner.os == 'Linux'
         env:
           DBUS_SESSION_BUS_ADDRESS: unix:path=/tmp/skycd-nonexistent-dbus-socket
-          SKYCD_TEST_UNAVAILABLE_OAUTH: '1'
+          SKYCD_TEST_UNAVAILABLE_SECURE_STORAGE: '1'
         run: dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~NativeKeyring_Unavailable
       # macOS CI is paused (SkyCD/SkyCD#2738).
       # - name: macOS encrypted keychain persistence and locked keychain
@@ -62,13 +62,13 @@ jobs:
         # run: |
           # set -euo pipefail
           # original=$(security default-keychain -d user | xargs)
-          # keychain="$RUNNER_TEMP/skycd-oauth.keychain-db"
+          # keychain="$RUNNER_TEMP/skycd-storage.keychain-db"
           # password=$(uuidgen)
           # trap 'security default-keychain -d user -s "$original"; security delete-keychain "$keychain"' EXIT
           # security create-keychain -p "$password" "$keychain"
           # security set-keychain-settings -lut 3600 "$keychain"
           # security unlock-keychain -p "$password" "$keychain"
           # security default-keychain -d user -s "$keychain"
-          # SKYCD_TEST_NATIVE_OAUTH=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~OAuthStorageTests --blame-hang-timeout 60s --logger 'console;verbosity=detailed'
+          # SKYCD_TEST_NATIVE_SECURE_STORAGE=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~LocalDataProtectionTests --blame-hang-timeout 60s --logger 'console;verbosity=detailed'
           # security lock-keychain "$keychain"
-          # SKYCD_TEST_UNAVAILABLE_OAUTH=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~NativeKeyring_Unavailable --blame-hang-timeout 60s --logger 'console;verbosity=detailed'
+          # SKYCD_TEST_UNAVAILABLE_SECURE_STORAGE=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~NativeKeyring_Unavailable --blame-hang-timeout 60s --logger 'console;verbosity=detailed'

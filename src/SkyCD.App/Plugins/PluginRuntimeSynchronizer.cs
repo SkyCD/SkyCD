@@ -53,9 +53,7 @@ public sealed class PluginRuntimeSynchronizer(
 
     /// <summary>Builds a discovery snapshot with the same folder fallback for startup and Options.</summary>
     internal PluginDiscovery BuildDiscovery(string? configuredPluginPath, CancellationToken cancellationToken = default) =>
-        pluginManager.BuildDiscovery(string.Join(Path.PathSeparator,
-                IncludeLegacyMarketplaceFolder(ResolveDiscoveryPath(configuredPluginPath)),
-                Path.Combine(AppContext.BaseDirectory, "BundledPlugins")),
+        pluginManager.BuildDiscovery(IncludeLegacyMarketplaceFolder(ResolveDiscoveryPath(configuredPluginPath)),
             hostVersionProvider.Current, cancellationToken);
 
     /// <summary>

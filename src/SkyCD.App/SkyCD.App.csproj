@@ -72,18 +72,7 @@
         <ProjectReference Include="..\SkyCD.Couchbase\SkyCD.Couchbase.csproj" />
         <ProjectReference Include="..\SkyCD.Formatting\SkyCD.Formatting.csproj" />
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Loans\SkyCD.Plugin.Feature.Loans.csproj" />
-        <ProjectReference Include="../../Plugins/SkyCD.Plugin.Metadata.Ai/SkyCD.Plugin.Metadata.Ai.csproj"
-                          ReferenceOutputAssembly="false" OutputItemType="BundledPlugin" />
     </ItemGroup>
-    <Target Name="CopyBundledPlugins" AfterTargets="Build">
-        <Copy SourceFiles="@(BundledPlugin)" DestinationFolder="$(OutDir)BundledPlugins" SkipUnchangedFiles="true" />
-    </Target>
-    <Target Name="PublishBundledPlugins" AfterTargets="ComputeFilesToPublish">
-        <ItemGroup>
-            <ResolvedFileToPublish Include="@(BundledPlugin)"
-                                   RelativePath="BundledPlugins/%(Filename)%(Extension)"
-                                   CopyToPublishDirectory="PreserveNewest"
-                                   ExcludeFromSingleFile="true" />
-        </ItemGroup>
-    </Target>
+    <ItemGroup>
+    </ItemGroup>
 </Project>

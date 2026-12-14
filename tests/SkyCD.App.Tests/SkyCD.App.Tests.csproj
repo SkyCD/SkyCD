@@ -15,9 +15,6 @@
         <Compile Include="$(SkyCDNativeAscdConformanceDirectory)/*.cs" Link="AscdConformance/%(Filename)%(Extension)" />
     </ItemGroup>
     <ItemGroup>
-        <ProjectReference Include="../../Plugins/SkyCD.Plugin.Metadata.Ai/SkyCD.Plugin.Metadata.Ai.csproj" />
-    </ItemGroup>
-    <ItemGroup>
         <PackageReference Include="coverlet.collector" Version="10.1.0" />
         <PackageReference Include="JustyBase.UCanAccess.File" Version="1.1.0" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />

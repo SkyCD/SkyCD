@@ -1,6 +1,6 @@
 # AI-generated media descriptions
 
-SkyCD includes `SkyCD.Plugin.Metadata.Ai`. It generates and saves media descriptions through a
+Install [AI Media Descriptions](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Ai) from the SkyCD Marketplace. It generates and saves media descriptions through a
 configured AI service. Install the [ACP AI Provider](https://github.com/SkyCD/SkyCD.Plugin.Ai.Description)
 to use an Agent Client Protocol agent, or the
 [OpenAI-compatible provider](https://github.com/SkyCD/SkyCD.Plugin.Ai.Provider) to use a direct endpoint.

@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Microsoft.Extensions.Logging;
-using SkyCD.Core.OAuth;
+using SkyCD.Core.Security;
 using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.ViewModels;
@@ -26,7 +26,7 @@ public partial class MainWindow
         var plaintext = Encoding.UTF8.GetBytes(password);
         try
         {
-            return Convert.ToBase64String(OAuthDataProtectorFactory.Create().Protect(plaintext, CatalogPasswordPurpose));
+            return Convert.ToBase64String(LocalDataProtectorFactory.Create().Protect(plaintext, CatalogPasswordPurpose));
         }
         finally
         {
@@ -44,7 +44,7 @@ public partial class MainWindow
 
         try
         {
-            var plaintext = OAuthDataProtectorFactory.Create().Unprotect(Convert.FromBase64String(saved),
+            var plaintext = LocalDataProtectorFactory.Create().Unprotect(Convert.FromBase64String(saved),
                 CatalogPasswordPurpose);
             try
             {
