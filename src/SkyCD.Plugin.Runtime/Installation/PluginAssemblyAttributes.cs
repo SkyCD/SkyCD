@@ -127,7 +127,7 @@ public sealed record PluginAssemblyAttributes(
         if (!Enum.IsDefined(kind))
             throw new BadImageFormatException("Unknown runtime requirement.");
 
-        return new RuntimeRequirement(kind, ReadVersion(ref blob), ReadVersion(ref blob));
+        return new RuntimeRequirement(kind, ReadVersion(ref blob));
     }
 
     private static Version? ReadVersion(ref BlobReader blob)
@@ -136,7 +136,7 @@ public sealed record PluginAssemblyAttributes(
         if (value is null) return null;
         return Version.TryParse(value, out var version)
             ? version
-            : throw new BadImageFormatException("Invalid runtime version bound.");
+            : throw new BadImageFormatException("Invalid minimum runtime version.");
     }
 
     private static string? ResolveAttributeTypeName(MetadataReader reader, CustomAttribute attribute)

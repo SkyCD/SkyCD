@@ -23,7 +23,7 @@ using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using Xunit;
 
-[assembly: RequiresRuntime(RuntimeKind.NodeJs, "91.0", "92.0")]
+[assembly: RequiresRuntime(RuntimeKind.NodeJs, "91.0")]
 
 namespace SkyCD.Plugin.Runtime.Tests.ExternalRuntimes;
 
@@ -38,18 +38,19 @@ public sealed class ExternalRuntimeServiceTests
         using var http = new HttpClient(feed);
         var service = new ExternalRuntimeService(workspace.Root, http);
         var installations = await Task.WhenAll(
-            service.ResolveAsync(RuntimeKind.NodeJs, new Version(91, 0), new Version(92, 0)),
-            service.ResolveAsync(RuntimeKind.NodeJs, new Version(91, 0), new Version(92, 0)));
+            service.ResolvePathAsync(RuntimeKind.NodeJs, new Version(91, 0)),
+            service.ResolvePathAsync(RuntimeKind.NodeJs, new Version(91, 0)));
 
-        var installation = installations[0];
-        Assert.Equal(installation.ExecutablePath, installations[1].ExecutablePath);
-        Assert.Equal(new Version(91, 0, 0), installation.Version);
-        Assert.True(File.Exists(Assert.Single(installation.PackageManagerArguments)));
+        var executable = Assert.IsType<string>(installations[0]);
+        Assert.Equal(executable, installations[1]);
+        var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
+        Assert.Equal(new Version(91, 0, 0), status.Local?.Version);
+        Assert.True(File.Exists(await service.ResolvePackageManagerPathAsync(RuntimeKind.NodeJs, executable)));
         await service.InstallOrUpdateAsync(RuntimeKind.NodeJs, CancellationToken.None);
         Assert.Equal(1, feed.ArchiveRequests);
 
         await service.RemoveAsync(RuntimeKind.NodeJs, CancellationToken.None);
-        Assert.False(File.Exists(installation.ExecutablePath));
+        Assert.False(File.Exists(executable));
         Assert.Null((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).Local);
     }
 
@@ -63,12 +64,12 @@ public sealed class ExternalRuntimeServiceTests
         var service = new ExternalRuntimeService(workspace.Root, http);
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            service.ResolveAsync(RuntimeKind.NodeJs, new Version(91, 0), new Version(92, 0)));
+            service.ResolvePathAsync(RuntimeKind.NodeJs, new Version(91, 0)));
         Assert.Empty(Directory.GetDirectories(Path.Combine(workspace.Root, "node")));
 
         feed.ChecksumMatches = true;
-        var installed = await service.ResolveAsync(RuntimeKind.NodeJs, new Version(91, 0), new Version(92, 0));
-        Assert.True(File.Exists(installed.ExecutablePath));
+        var installed = await service.ResolvePathAsync(RuntimeKind.NodeJs, new Version(91, 0));
+        Assert.True(File.Exists(installed));
     }
 
     [Fact]
@@ -76,7 +77,7 @@ public sealed class ExternalRuntimeServiceTests
     {
         var attributes = PluginAssemblyAttributes.TryRead(typeof(ExternalRuntimeServiceTests).Assembly.Location);
         var requirement = Assert.Single(attributes!.RuntimeRequirements);
-        Assert.Equal(new RuntimeRequirement(RuntimeKind.NodeJs, new Version(91, 0), new Version(92, 0)), requirement);
+        Assert.Equal(new RuntimeRequirement(RuntimeKind.NodeJs, new Version(91, 0)), requirement);
     }
 
     [Theory]
@@ -92,7 +93,7 @@ public sealed class ExternalRuntimeServiceTests
         using var http = new HttpClient(new NodeFeed(checksumMatches: true));
         var root = workspace.CreateDirectory("runtimes");
         var service = new ExternalRuntimeService(root, http, repository);
-        var requirement = new RuntimeRequirement(RuntimeKind.NodeJs, new Version(91, 0), new Version(92, 0));
+        var requirement = new RuntimeRequirement(RuntimeKind.NodeJs, new Version(91, 0));
         if (manuallyInstalled) await service.InstallOrUpdateAsync(RuntimeKind.NodeJs, CancellationToken.None);
         Assert.True(await service.ActivatePluginAsync("one", [requirement], () =>
             Directory.Exists(Path.Combine(root, "node")), result => result, CancellationToken.None));
@@ -136,7 +137,7 @@ public sealed class ExternalRuntimeServiceTests
         var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http, repository, () => [system], _ => true);
         var plugin = service.ForPlugin("test");
 
-        Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
+        Assert.Equal(node, await plugin.ResolvePathAsync(RuntimeKind.NodeJs));
         Assert.Null((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).Local);
         if (!validChecksum)
         {
@@ -145,20 +146,19 @@ public sealed class ExternalRuntimeServiceTests
             var failed = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
             Assert.Null(failed.Local);
             Assert.False(failed.PreferLocal);
-            Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
+            Assert.Equal(node, await plugin.ResolvePathAsync(RuntimeKind.NodeJs));
             return;
         }
 
         await service.SetPreferredSourceAsync(RuntimeKind.NodeJs, true, CancellationToken.None);
 
-        Assert.Equal(new Version(91, 0, 0), (await plugin.ResolveAsync(RuntimeKind.NodeJs)).Version);
-        Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs,
-            maximumVersionExclusive: new Version(91, 0))).ExecutablePath);
         var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
+        Assert.Equal(status.Local?.ExecutablePath, await plugin.ResolvePathAsync(RuntimeKind.NodeJs));
+        Assert.Equal(new Version(91, 0, 0), status.Local?.Version);
         Assert.Equal(new Version(10, 0, 0), Assert.Single(status.SystemInstallations).ManagerVersion);
         Assert.True(status.PreferLocal);
         await service.SetPreferredSourceAsync(RuntimeKind.NodeJs, false, CancellationToken.None);
-        Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
+        Assert.Equal(node, await plugin.ResolvePathAsync(RuntimeKind.NodeJs));
         await service.ReleasePluginAsync("test");
         Assert.NotNull((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).Local);
         Assert.Equal("test", Assert.Single(status.PluginIds));
@@ -238,7 +238,7 @@ public sealed class ExternalRuntimeServiceTests
     }
 
     [Fact]
-    public async Task ListsSystemVersionsAndUsesTheSelectedCompatibleCopy()
+    public async Task UsesLatestSystemVersionByDefaultAndRejectsSelectedCopyBelowMinimum()
     {
         if (!OperatingSystem.IsLinux()) return;
         using var workspace = new TestWorkspace();
@@ -266,19 +266,27 @@ public sealed class ExternalRuntimeServiceTests
         }
 
         var root = workspace.CreateDirectory("runtimes");
-        var service = new ExternalRuntimeService(root, http, repository, () => [newer, alias, older], _ => true);
+        var service = new ExternalRuntimeService(root, http, repository, () => [older, newer, alias], _ => true);
         var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
-        Assert.Equal([newerNode, olderNode], status.SystemInstallations.Select(system => system.Installation.ExecutablePath));
+        Assert.Equal([olderNode, newerNode], status.SystemInstallations.Select(system => system.Installation.ExecutablePath));
         Assert.Equal(newerNode, status.ActiveSystemPath);
 
         await service.SetPreferredSystemAsync(RuntimeKind.NodeJs, olderNode, CancellationToken.None);
-        service = new ExternalRuntimeService(root, http, repository, () => [newer, alias, older], _ => true);
+        service = new ExternalRuntimeService(root, http, repository, () => [older, newer, alias], _ => true);
         Assert.Equal(olderNode, (await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).ActiveSystemPath);
-        Assert.Equal(olderNode, (await service.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
-        Assert.Equal(newerNode, (await service.ResolveAsync(RuntimeKind.NodeJs, minimumVersion: new Version(24, 0))).ExecutablePath);
+        Assert.Equal(olderNode, await service.ResolvePathAsync(RuntimeKind.NodeJs));
+        Assert.Null(await service.ForPlugin("test").ResolvePathAsync(RuntimeKind.NodeJs, new Version(24, 0)));
+        var activated = false;
+        var error = await Assert.ThrowsAsync<RuntimeVersionTooOldException>(() =>
+            service.ActivatePluginAsync("test", [new RuntimeRequirement(RuntimeKind.NodeJs, new Version(24, 0))],
+                () => activated = true, result => result, CancellationToken.None));
+        Assert.False(activated);
+        Assert.Empty((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).PluginIds);
+        Assert.Contains("22.0.0", error.Message);
+        Assert.Contains("24.0", error.Message);
 
         File.Delete(olderNode);
-        Assert.Equal(newerNode, (await service.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
+        Assert.Equal(newerNode, await service.ResolvePathAsync(RuntimeKind.NodeJs));
         Assert.Equal(newerNode, (await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).ActiveSystemPath);
     }
 
@@ -305,7 +313,7 @@ public sealed class ExternalRuntimeServiceTests
             switch (Path.GetFileName(request.RequestUri!.AbsolutePath))
             {
                 case "index.json":
-                    content = new StringContent($$"""[{"version":"v91.0.0","lts":"fixture","files":["{{Platform}}"]}]""");
+                    content = new StringContent($$"""[{"version":"v92.0.0-rc.1","files":["{{Platform}}"]},{"version":"v91.0.0","lts":false,"files":["{{Platform}}"]}]""");
                     break;
                 case "SHASUMS256.txt":
                     var digest = ChecksumMatches ? Convert.ToHexString(SHA256.HashData(Archive)) : new string('0', 64);

@@ -700,7 +700,7 @@ public sealed class PluginInstallService(
                 store.TryDeleteStaging(pending.StagedPath);
                 throw;
             }
-            catch (Exception exception) when (exception is RuntimeUnavailableException or IOException or InvalidDataException or
+            catch (Exception exception) when (exception is RuntimeUnavailableException or RuntimeVersionTooOldException or IOException or InvalidDataException or
                 UnauthorizedAccessException or HttpRequestException or ArgumentException or
                 System.Text.Json.JsonException || exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
             {

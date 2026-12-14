@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
@@ -45,7 +44,6 @@ internal sealed class RuntimeDownloads(HttpClient http)
         {
             var version = release.GetProperty("version").GetString();
             if (version is null || !Version.TryParse(version.AsSpan(1), out var number) || !matches(number) ||
-                release.GetProperty("lts").ValueKind != JsonValueKind.String ||
                 !release.GetProperty("files").EnumerateArray().Any(file => file.GetString() == releaseFile))
                 continue;
 
@@ -69,7 +67,7 @@ internal sealed class RuntimeDownloads(HttpClient http)
         throw new RuntimeUnavailableException(RuntimeKind.NodeJs);
     }
 
-    internal async Task<string[]> InstallPythonAsync(string directory, Version? minimum, Version? maximum,
+    internal async Task<string[]> InstallPythonAsync(string directory, Version? minimum,
         CancellationToken cancellationToken)
     {
         var target = (OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), RuntimeInformation.ProcessArchitecture) switch
@@ -100,10 +98,7 @@ internal sealed class RuntimeDownloads(HttpClient http)
         var uv = zip ? "uv.exe" : Path.Combine($"uv-{target}", "uv");
         var executable = Path.Combine(directory, uv);
         var pythonRoot = Path.Combine(directory, "python");
-        var constraints = new List<string>();
-        if (minimum is not null) constraints.Add($">={minimum}");
-        if (maximum is not null) constraints.Add($"<{maximum}");
-        var request = constraints.Count > 0 ? string.Join(',', constraints) : "3";
+        var request = minimum is null ? "3" : $">={minimum}";
         if (await RuntimeProcess.RunAsync(executable,
                 ["--no-config", "python", "install", "--no-bin", request], cancellationToken, pythonRoot) is null)
             throw new RuntimeUnavailableException(RuntimeKind.Python);
