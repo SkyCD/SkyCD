@@ -1,11 +1,10 @@
 using System;
 using System.Security.Cryptography;
-using SkyCD.SDK.OAuth;
 
-namespace SkyCD.Core.OAuth;
+namespace SkyCD.Core.Security;
 
-/// <summary>AES-256-GCM session encryption with a namespace key held exclusively by the OS keyring.</summary>
-internal sealed class KeyringOAuthDataProtector(IOAuthKeyStore keys) : IOAuthDataProtector
+/// <summary>AES-256-GCM encryption with a namespace key held exclusively by the OS keyring.</summary>
+internal sealed class KeyringLocalDataProtector(ILocalKeyStore keys) : ILocalDataProtector
 {
     // Serializes first-key creation across protector instances within the supported single host process.
     private static readonly object Gate = new();
@@ -24,7 +23,7 @@ internal sealed class KeyringOAuthDataProtector(IOAuthKeyStore keys) : IOAuthDat
     public byte[] Unprotect(byte[] ciphertext, byte[] purpose)
     {
         if (ciphertext.Length < HeaderLength || ciphertext[0] != 1)
-            throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+            throw new SecureStorageUnavailableException();
         return WithKey(purpose, false, key =>
         {
             var result = new byte[ciphertext.Length - HeaderLength];
@@ -61,13 +60,13 @@ internal sealed class KeyringOAuthDataProtector(IOAuthKeyStore keys) : IOAuthDat
                 }
             }
             if (key is null || key.Length != 32)
-                throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+                throw new SecureStorageUnavailableException();
             return action(key);
         }
         catch (Exception)
         {
             // No native error text, key material, or inner exception may escape this boundary.
-            throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+            throw new SecureStorageUnavailableException();
         }
         finally
         {

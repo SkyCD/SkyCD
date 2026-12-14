@@ -36,8 +36,6 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.Core.OAuth;
-using SkyCD.SDK.OAuth;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Services;
@@ -76,7 +74,6 @@ public sealed class PluginServiceRegistrator
                     ?? DiscoveredPluginFactory.HeadlessIconResolver,
                 resolver.Resolve<HostVersionProvider>().Current,
                 resolver.Resolve<INetworkAvailability>(IfUnresolved.ReturnDefault),
-                pluginId => resolver.Resolve<OAuthService>().ForPlugin(pluginId),
                 resolveDataStorage: pluginId => resolver.Resolve<AppPluginStorageApiFactory>().ForPlugin(pluginId),
                 resolveTranslations: namespaceName => resolver
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
@@ -232,18 +229,9 @@ public sealed class PluginServiceRegistrator
         return providers;
     }
 
-    public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins, OAuthService oauthService,
+    public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins,
         PluginConfigurationStore? configurationStore = null)
     {
-        foreach (var plugin in plugins.Where(static plugin => plugin is not null))
-        {
-            foreach (var client in plugin.Capabilities.OfType<IOAuthClient>())
-            {
-                try { client.InitializeOAuth(oauthService.ForPlugin(plugin.Id)); }
-                catch (Exception exception) { PluginFailure.Publish(client.GetType(), "plugin", exception); }
-            }
-        }
-
         registrator.RegisterInstance<IReadOnlyCollection<DiscoveredPlugin>>(plugins,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterInstance<IReadOnlyDictionary<string, DiscoveredPlugin>>(

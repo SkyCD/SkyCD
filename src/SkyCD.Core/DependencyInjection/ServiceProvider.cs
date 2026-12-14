@@ -58,7 +58,6 @@ public static class ServiceProvider
 
         var child = MainContainer.CreateChild();
         PluginServiceRegistrator.RegisterServices(child, plugins,
-            MainContainer.Resolve<SkyCD.Core.OAuth.OAuthService>(),
             MainContainer.Resolve<SkyCD.Plugin.Runtime.Configuration.PluginConfigurationStore>());
         providerContainers = PluginServiceRegistrator.InitializeRequiredPluginConsumers(plugins);
 

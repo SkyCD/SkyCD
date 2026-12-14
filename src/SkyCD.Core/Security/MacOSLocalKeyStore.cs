@@ -2,12 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
-using SkyCD.SDK.OAuth;
 
-namespace SkyCD.Core.OAuth;
+namespace SkyCD.Core.Security;
 
 /// <summary>Non-synchronizing generic-password keys in the current user's macOS Keychain.</summary>
-internal sealed class MacOSOAuthKeyStore : IOAuthKeyStore
+internal sealed class MacOSLocalKeyStore : ILocalKeyStore
 {
     private const string Security = "/System/Library/Frameworks/Security.framework/Security";
     private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
@@ -27,7 +26,7 @@ internal sealed class MacOSOAuthKeyStore : IOAuthKeyStore
                 return null;
             Check(status);
             if (data == IntPtr.Zero || CFDataGetLength(data) != 32)
-                throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+                throw new SecureStorageUnavailableException();
             var result = new byte[32];
             Marshal.Copy(CFDataGetBytePtr(data), result, 0, result.Length);
             return result;
@@ -60,10 +59,11 @@ internal sealed class MacOSOAuthKeyStore : IOAuthKeyStore
             Check(status);
     }
 
+    // Keep the original keyring identifiers so saved catalog passwords can still be decrypted.
     private static Dictionary Query(string keyId)
     {
         if (!OperatingSystem.IsMacOS())
-            throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+            throw new SecureStorageUnavailableException();
         var query = new Dictionary();
         query.Set("kSecClass", Constant(SecurityLibrary.Value, "kSecClassGenericPassword"));
         query.SetString("kSecAttrService", "org.skycd.oauth.keys.v1");
@@ -77,7 +77,7 @@ internal sealed class MacOSOAuthKeyStore : IOAuthKeyStore
     private static void Check(int status)
     {
         if (status != 0)
-            throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+            throw new SecureStorageUnavailableException();
     }
 
     private static IntPtr Constant(IntPtr library, string name) => Marshal.ReadIntPtr(NativeLibrary.GetExport(library, name));
@@ -90,7 +90,7 @@ internal sealed class MacOSOAuthKeyStore : IOAuthKeyStore
         public InteractionScope()
         {
             if (!OperatingSystem.IsMacOS())
-                throw new OAuthException(OAuthFailure.SecureStorageUnavailable);
+                throw new SecureStorageUnavailableException();
             Monitor.Enter(Gate);
             try
             {

@@ -35,8 +35,7 @@ public sealed class MetadataCapabilityRegistrationTests
         try
         {
             PluginServiceRegistrator.RegisterServices(container,
-                [Plugin("fixture.broken-metadata", new Gatherer(member)), Plugin("fixture.healthy-metadata", new Gatherer())],
-                oauthService: null!);
+                [Plugin("fixture.broken-metadata", new Gatherer(member)), Plugin("fixture.healthy-metadata", new Gatherer())]);
 
             Assert.Equal(["healthy"], container.Resolve<OnlineMetadataExtensionManager>().SourceIds);
             Assert.True(container.Resolve<MediaExtensionManager>().HasMetadataProviders);
