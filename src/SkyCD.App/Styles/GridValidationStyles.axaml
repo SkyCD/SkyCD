@@ -1,0 +1,6 @@
+<Styles xmlns="https://github.com/avaloniaui">
+    <!-- Include in each grid so the error brush takes precedence over its hover and focus styles. -->
+    <Style Selector="TextBox.grid-editor.invalid /template/ Border#border">
+        <Setter Property="BorderBrush" Value="{DynamicResource SkyErrorForeground}" />
+    </Style>
+</Styles>
