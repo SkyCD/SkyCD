@@ -3,6 +3,7 @@ using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
@@ -215,6 +216,71 @@ public sealed class CatalogSaveHostApiTests
 
         await Assert.ThrowsAsync<CatalogSaveSourceChangedException>(async () =>
             await WriteAsync(writer, filename, new[] { records[0], first }.ToAsyncEnumerable(), workspace.GetPath("mixed.json")));
+    }
+
+    [Fact]
+    public async Task ProjectionUsesTheSamePartRecordsAsTheWrite()
+    {
+        using var workspace = new TestWorkspace();
+        using var databaseManager = new DatabaseManager();
+        using var database = databaseManager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(databaseManager);
+        var repository = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        repository.Save("folder", new CatalogDocument { Id = "folder", Name = "Folder", Type = CatalogDocumentType.Folder });
+        repository.Save("item", new CatalogDocument { Id = "item", ParentId = "folder", Name = "é.txt" });
+        var state = new OpenCatalogState();
+        state.Attach(repository);
+        var catalog = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("split-test");
+        var records = await catalog.ReadDocumentsAsync().Where(record => record.Id == "item").ToArrayAsync();
+        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
+        var formats = new FileFormatManager([new ProjectionWriter()]);
+        var writer = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats)
+            .FileFormats.GetWriter("projection-test");
+        const string fileName = "part.test";
+        var destination = workspace.GetPath(fileName);
+
+        var projection = await writer.ProjectSizeAsync(fileName, records.ToAsyncEnumerable());
+        Assert.NotNull(projection);
+        Assert.True(projection.IsExact);
+        Assert.False(File.Exists(destination));
+
+        var written = await writer.WriteAsync(destination, records.ToAsyncEnumerable());
+        Assert.Equal(written, projection.SizeBytes);
+        Assert.Equal("part.test|é.txt", await File.ReadAllTextAsync(destination));
+    }
+
+    private sealed class ProjectionWriter : IFileWriter
+    {
+        public FileFormatDescriptor SupportedFormat =>
+            new("projection-test", "Projection test", [".test"], [], CanRead: false, CanWrite: true);
+
+        public async Task<FileFormatSizeProjection?> ProjectSizeAsync(string fileName,
+            IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
+            CancellationToken cancellationToken)
+        {
+            var output = await EncodeAsync(fileName, records, cancellationToken);
+            return new FileFormatSizeProjection(output.Length, IsExact: true);
+        }
+
+        public async Task<long> WriteAsync(string destinationPath,
+            IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
+            CancellationToken cancellationToken)
+        {
+            var output = await EncodeAsync(Path.GetFileName(destinationPath), records, cancellationToken);
+            await File.WriteAllBytesAsync(destinationPath, output, cancellationToken);
+            return output.Length;
+        }
+
+        private static async Task<byte[]> EncodeAsync(string fileName, IAsyncEnumerable<CatalogRecord> records,
+            CancellationToken cancellationToken)
+        {
+            var record = Assert.Single(await records.ToArrayAsync(cancellationToken));
+            Assert.Null(record.ParentId);
+            return System.Text.Encoding.UTF8.GetBytes($"{fileName}|{record.Name}");
+        }
     }
 
     private static Task<long> WriteAsync(IFileWriter writer, string fileName,

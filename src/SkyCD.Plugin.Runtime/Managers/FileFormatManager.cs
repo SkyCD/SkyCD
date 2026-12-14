@@ -624,6 +624,32 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         CancellationToken cancellationToken = default) =>
         WriteCatalogAsync(formatId, destinationPath, records, metadata, BeginWriteProtection, cancellationToken);
 
+    public Task<FileFormatSizeProjection?> ProjectCatalogPartSizeAsync(string formatId, string fileName,
+        IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
+        string? snapshotPassword, CancellationToken cancellationToken) =>
+        ProjectCatalogSizeAsync(formatId, fileName, records, metadata,
+            () => EncryptedPropertyService.Instance.Begin(snapshotPassword, secretPropertyNames, allowRead: false),
+            cancellationToken);
+
+    private async Task<FileFormatSizeProjection?> ProjectCatalogSizeAsync(string formatId, string fileName,
+        IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
+        Func<EncryptedPropertyService.Operation> beginProtection, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var provider = GetWriterForFormat(formatId, fileName);
+        using var protection = beginProtection();
+        try
+        {
+            return await provider.ProjectSizeAsync(fileName, PrepareCatalogRecordsAsync(records, cancellationToken),
+                metadata, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            ReportWriteFailure(provider, exception);
+            throw;
+        }
+    }
+
     public Task<long> WriteCatalogPartAsync(string formatId, string destinationPath,
         IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
         string? snapshotPassword, CancellationToken cancellationToken = default) =>

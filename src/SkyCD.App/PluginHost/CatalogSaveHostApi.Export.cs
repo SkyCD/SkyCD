@@ -7,10 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
-using SkyCD.Documents.Collections;
-using SkyCD.Documents.Enum;
-using SkyCD.FileFormats;
-using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
@@ -28,7 +24,7 @@ public sealed partial class CatalogSaveHostApi
     private FileFormatManager? fileFormats;
 
     public SkyCD.SDK.Services.IFileFormatService FileFormats => LazyInitializer.EnsureInitialized(ref fileFormats, () =>
-        new FileFormatManager(formats, () => openCatalog.Path, AssessDataLossAsync, WriteCatalogPartAsync));
+        new FileFormatManager(formats, () => openCatalog.Path, AssessDataLossAsync, WriteCatalogPartAsync, ProjectCatalogPartSizeAsync));
 
     private async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string formatId, string fileName,
         IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
@@ -36,6 +32,14 @@ public sealed partial class CatalogSaveHostApi
         var part = await CollectPartAsync(records, null, cancellationToken).ConfigureAwait(false);
         var context = exportContexts.GetValue(part.Capture, owner => CaptureExportContext(owner, cancellationToken));
         return await context.AssessDataLossAsync(formatId, fileName, part.Entries, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<FileFormatSizeProjection?> ProjectCatalogPartSizeAsync(string formatId, string fileName,
+        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
+    {
+        var part = await CollectPartAsync(records, null, cancellationToken).ConfigureAwait(false);
+        var context = exportContexts.GetValue(part.Capture, owner => CaptureExportContext(owner, cancellationToken));
+        return await context.ProjectSizeAsync(formatId, fileName, part.Entries, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<long> WriteCatalogPartAsync(string formatId, string fileName, IAsyncEnumerable<CatalogRecord> records,
@@ -89,7 +93,7 @@ public sealed partial class CatalogSaveHostApi
                 throw new CatalogSaveSourceChangedException();
             }
 
-            return new ExportContext(this, scope, password, secretNames);
+            return new ExportContext(scope, password, secretNames);
         });
     }
 
@@ -102,69 +106,62 @@ public sealed partial class CatalogSaveHostApi
 
     private sealed class ExportContext
     {
-        private readonly CatalogSaveHostApi host;
         private readonly CatalogScopeSnapshot scope;
         private readonly IReadOnlyDictionary<string, CatalogDocument> sourceIndex;
         private static readonly IReadOnlyDictionary<string, string> EmptyProperties = new Dictionary<string, string>();
         private readonly IReadOnlySet<string> secretNames;
         private readonly string? password;
 
-        public ExportContext(CatalogSaveHostApi host, CatalogScopeSnapshot scope,
+        public ExportContext(CatalogScopeSnapshot scope,
             string? password, IReadOnlySet<string> secretNames)
         {
-            this.host = host;
             this.scope = scope;
             this.password = password;
             sourceIndex = scope.SourceIndex;
             this.secretNames = secretNames;
         }
 
-        public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string formatId, string fileName,
+        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string formatId, string fileName,
             IReadOnlyList<CatalogEntry> selected, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var losses = (await AssessSelectionAsync(formatId, fileName, selected, cancellationToken)
-                .ConfigureAwait(false)).ToList();
-            var exact = host.AssessPlannedPartLossesWithExactSizes(formatId, [selected], scope, cancellationToken);
-            if (exact is { } assessed)
+            var output = BuildOutput(formatId, selected);
+            var records = output.Records.Select(record => record with
             {
-                if (assessed.HasExactSizes)
-                {
-                    losses.RemoveAll(item => item.Category == FileFormatDataLossCategories.Entries &&
-                        IsLegacyWrittenEntrySizeLoss(item.Name));
-                }
-
-                // Keep the diagnostics computed from the actual standalone part rows.
-                losses.RemoveAll(item => item.Category == FileFormatDataLossCategories.Entries &&
-                    item.Name is LegacyCaseLossNames.FileFolderConflict or LegacyCaseLossNames.NormalizedPathCollision or
-                        LegacyCaseLossNames.BlankAncestor or LegacyCaseLossNames.PathCaseCollision or LegacyCaseLossNames.SizeShapedPath);
-                losses.AddRange(assessed.Losses);
-            }
-
-            return losses;
-        }
-
-        private Task<IReadOnlyList<FileFormatDataLossItem>> AssessSelectionAsync(string formatId, string fileName,
-            IReadOnlyList<CatalogEntry> entries, CancellationToken cancellationToken) =>
-            host.AssessDocumentLossAsync(formatId, fileName, ResolveDocuments(entries, sourceIndex).Select(document =>
-                document.WithProperties(new PropertiesCollection(document.Properties.ToDictionary(
+                Properties = record.Properties.ToDictionary(
                     property => property.Key,
                     property => IsProtected(property.Key, property.Value, secretNames) ? "•••" : property.Value,
-                    StringComparer.Ordinal)))).ToArray(), scope, cancellationToken);
+                    StringComparer.Ordinal)
+            });
+            return scope.Formats.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(), scope, cancellationToken);
+        }
 
         private static bool IsProtected(string key, object? value, IReadOnlySet<string> secretNames) =>
             secretNames.Contains(key) || InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
             CatalogPropertyProtection.IsEncrypted(value);
 
+        private CatalogFileOutput BuildOutput(string formatId, IReadOnlyList<CatalogEntry> entries)
+        {
+            var documents = ResolveDocuments(entries, sourceIndex);
+            var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries, sourceIndex);
+            return CatalogWritePreparation.BuildOutput(documents, rows,
+                scope.Tags, scope.Locations.Count > 0 ? scope.Locations : null);
+        }
+
+        public Task<FileFormatSizeProjection?> ProjectSizeAsync(string formatId, string fileName,
+            IReadOnlyList<CatalogEntry> entries, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var output = BuildOutput(formatId, entries);
+            return scope.Formats.ProjectCatalogPartSizeAsync(formatId, fileName, output.Records.ToAsyncEnumerable(),
+                output.Metadata, password, cancellationToken);
+        }
+
         public async Task<long> WriteAsync(string formatId, string fileName, IReadOnlyList<CatalogEntry> entries,
             string destination, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var documents = ResolveDocuments(entries, sourceIndex);
-            var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries, sourceIndex);
-            var locations = scope.Locations;
-            var output = CatalogWritePreparation.BuildOutput(documents, rows,
-                scope.Tags, locations.Count > 0 ? locations : null);
+            var output = BuildOutput(formatId, entries);
             var path = Path.GetFullPath(destination);
             var stagingPath = Path.Combine(Path.GetDirectoryName(path)!, $".skycd-part-{Guid.NewGuid():N}");
             var staging = OperatingSystem.IsWindows() ? Directory.CreateDirectory(stagingPath) :
@@ -185,10 +182,6 @@ public sealed partial class CatalogSaveHostApi
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
             }
         }
-
-        private static bool IsLegacyWrittenEntrySizeLoss(string name) =>
-            name is FileFormatDataLossFields.LegacyDirectorySizes or FileFormatDataLossFields.SizePrecision
-                or "Stored folder sizes" or "Size precision";
 
         public CatalogEntry SelectEntry(CatalogRecord record)
         {
