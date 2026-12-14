@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.Views;
 using SkyCD.Plugin.FileFormat.Csv.Export;
-using SkyCD.Plugin.FileFormat.Json.Export;
+using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
@@ -164,7 +164,7 @@ public sealed class CatalogSavePickerTests
     public void Create_DefaultsToNativeCatalogAndKeepsStructuredFormatsInExport()
     {
         var manager = new FileFormatManager(
-            [new CsvListExportPlugin(), new CsvCatalogPlugin(), new JsonCatalogPlugin(new TestTranslationRegistry()),
+            [new CsvListExportPlugin(), new CsvCatalogPlugin(), new JsonWriterFixture(),
                 LegacyAscdReaderFixture.CreateReader(), new LegacyScdPlugin()]);
         var options = CatalogSavePicker.Create(() => manager, "Save catalog", null, out var formats);
 

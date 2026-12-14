@@ -249,8 +249,8 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     public void DesktopResolverCachesTheEmbeddedPluginIcon()
     {
         IPluginIconResolver resolver = IconArtworkResolver.Shared;
-        var image = Assert.IsType<Bitmap>(resolver.ResolvePluginIcon<SkyCD.Plugin.FileFormat.Json.Export.JsonCatalogPlugin>());
-        Assert.Same(image, resolver.ResolvePluginIcon<SkyCD.Plugin.FileFormat.Json.Export.JsonCatalogPlugin>());
+        var image = Assert.IsType<Bitmap>(resolver.ResolvePluginIcon<SkyCD.Plugin.Sample.CatalogFixture.JsonWriterFixture>());
+        Assert.Same(image, resolver.ResolvePluginIcon<SkyCD.Plugin.Sample.CatalogFixture.JsonWriterFixture>());
         Assert.Throws<PluginIconResolutionException>(() => resolver.ResolvePluginIcon<IconResolutionIntegrationTests>());
     }
 

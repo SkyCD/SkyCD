@@ -13,7 +13,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.Plugin.FileFormat.Json.Export;
+using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
@@ -104,7 +104,7 @@ public sealed class CatalogSaveHostApiTests
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
-        var formats = new FileFormatManager([new JsonCatalogPlugin(new TestTranslationRegistry()), new LegacyScdPlugin()]);
+        var formats = new FileFormatManager([new JsonWriterFixture(), new LegacyScdPlugin()]);
         var saveHost = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats).FileFormats;
         var reader = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception).ForPlugin("snapshot-test");
@@ -168,7 +168,7 @@ public sealed class CatalogSaveHostApiTests
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
-        var formats = new FileFormatManager([new JsonCatalogPlugin(new TestTranslationRegistry())]);
+        var formats = new FileFormatManager([new JsonWriterFixture()]);
         var saveHost = new CatalogSaveHostApi(repositories, openCatalog, () => plugins, () => formats).FileFormats;
         const string formatId = "skycd-json";
         const string filename = "part.json";

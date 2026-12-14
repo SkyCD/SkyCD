@@ -13,7 +13,7 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.FileFormat.Json.Export;
+using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -202,7 +202,7 @@ public sealed class CatalogPropertyCollisionLossTests
 
     private sealed class AlternateJsonWriter : IFileWriter
     {
-        private readonly JsonCatalogPlugin writer = new(new TestTranslationRegistry());
+        private readonly JsonWriterFixture writer = new();
 
         public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { CanRead = true };
 

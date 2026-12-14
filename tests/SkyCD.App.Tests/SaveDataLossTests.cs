@@ -16,7 +16,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.Csv.Export;
 using SkyCD.Plugin.FileFormat.Html.Export;
-using SkyCD.Plugin.FileFormat.Json.Export;
+using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
@@ -138,7 +138,7 @@ public sealed class SaveDataLossTests
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
         var formatId = ascd ? "legacy-ascd" : "skycd-json";
-        var manager = new FileFormatManager([new JsonCatalogPlugin(new TestTranslationRegistry()), LegacyAscdReaderFixture.CreateReader()]);
+        var manager = new FileFormatManager([new JsonWriterFixture(), LegacyAscdReaderFixture.CreateReader()]);
         var service = new CatalogSaveService(manager);
         LocationDocument[] locations =
         [
@@ -534,7 +534,7 @@ public sealed class SaveDataLossTests
         new LegacyScdPlugin(),
         new LegacyCscdPlugin(),
         LegacyAscdReaderFixture.CreateReader(),
-        new JsonCatalogPlugin(new TestTranslationRegistry()),
+        new JsonWriterFixture(),
         new CsvCatalogPlugin(),
         new YamlCatalogPlugin(),
         new TomlCatalogPlugin(),

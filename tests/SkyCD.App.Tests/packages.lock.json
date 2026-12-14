@@ -63,15 +63,6 @@
           "SkyCD.SDK": "[3.0.0-alpha.58]"
         }
       },
-      "SkyCD.Plugin.FileFormat.Json.Export": {
-        "type": "Direct",
-        "requested": "[0.1.3, 0.1.3]",
-        "resolved": "0.1.3",
-        "contentHash": "YWKx++2vEUKqhdCwf9ZE9NAgv1o3ED6pPL/YyGCO9jgDoRLhIISiJ2jI4sb2XgoquYVk1Z1UfUhuEyoqEU03bQ==",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.67]"
-        }
-      },
       "SkyCD.Plugin.FileFormat.Katalog": {
         "type": "Direct",
         "requested": "[0.1.4, 0.1.4]",
@@ -1873,6 +1864,12 @@
           "System.Reflection.MetadataLoadContext": "[10.0.15, )",
           "System.Text.Json": "[11.0.1, )",
           "Zio": "[0.25.0, )"
+        }
+      },
+      "skycd.plugin.sample.catalogfixture": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.73, 3.0.0-alpha.73]"
         }
       },
       "skycd.presentation": {
