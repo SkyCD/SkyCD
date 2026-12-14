@@ -595,8 +595,12 @@ public partial class OptionsDialogViewModel
         var browseItems = allMarketplaceItems
             .Where(item => !item.IsInstalled)
             .ToArray();
+        var filter = MarketplaceFilterText;
+        var matches = string.IsNullOrWhiteSpace(filter) || browseItems.Length == 0
+            ? null
+            : marketplaceService?.SearchPackages(filter);
         var filtered = browseItems
-            .Where(item => item.MatchesFilter(MarketplaceFilterText))
+            .Where(item => matches?.Contains((item.Package.SourceUri, item.PackageId)) ?? item.MatchesFilter(filter))
             .ToArray();
         marketplaceHasBrowseItems = browseItems.Length > 0;
 

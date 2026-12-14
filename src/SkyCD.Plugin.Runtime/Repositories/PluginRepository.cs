@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Couchbase.Lite.Query;
+using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Plugin.Runtime.Documents;
 
@@ -18,6 +20,23 @@ public sealed class PluginRepository : RepositoryBase<PluginDocument>
                 return mapped;
             })
             .ToList();
+    }
+
+    internal static IReadOnlySet<string> SearchIdsByName(IRepository<PluginDocument> repository, string term)
+    {
+        var collection = repository.Collection;
+        return DatabaseGate.Run(collection.Database, () =>
+        {
+            using var query = QueryBuilder
+                .Select(SelectResult.Expression(Meta.ID))
+                .From(DataSource.Collection(collection))
+                .Where(Function.Contains(Function.Lower(Expression.Property(nameof(PluginDocument.Name))),
+                    Expression.Parameter("term")));
+            query.Parameters = new Parameters().SetString("term", term.ToLowerInvariant());
+            using var rows = query.Execute();
+            return rows.Select(row => row.GetString("id")).OfType<string>()
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        });
     }
 
     public void UpsertPluginDocuments(IReadOnlyCollection<PluginDocument> discovered) =>

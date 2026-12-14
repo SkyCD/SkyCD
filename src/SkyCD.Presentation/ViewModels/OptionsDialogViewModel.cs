@@ -973,12 +973,22 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         NotifySettingsVisibilityChanged();
     }
 
+    private Func<string, IReadOnlySet<string>>? installedPluginSearch;
+
+    public void SetInstalledPluginSearch(Func<string, IReadOnlySet<string>> search)
+    {
+        installedPluginSearch = search;
+        RefreshFilteredPlugins();
+    }
+
     private void RefreshFilteredPlugins()
     {
         var filter = PluginFilterText.Trim();
+        var matches = string.IsNullOrEmpty(filter) || Plugins.Count == 0 ? null : installedPluginSearch?.Invoke(filter);
         IEnumerable<OptionsPluginItem> matching = string.IsNullOrEmpty(filter)
             ? Plugins
-            : Plugins.Where(plugin => plugin.Name.Contains(filter, StringComparison.OrdinalIgnoreCase));
+            : Plugins.Where(plugin => matches?.Contains(plugin.Id) ??
+                plugin.Name.Contains(filter, StringComparison.OrdinalIgnoreCase));
 
         FilteredPlugins.Clear();
         foreach (var plugin in matching)

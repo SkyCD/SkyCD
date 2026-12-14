@@ -26,6 +26,8 @@ public interface IPluginMarketplaceService
     /// <summary>Resolves the catalog, reusing the last known good state for sources that fail.</summary>
     Task<PluginCatalogSnapshot> LoadAsync(bool forceRefresh, CancellationToken cancellationToken);
 
+    IReadOnlySet<(Uri SourceUri, string PackageId)>? SearchPackages(string term) => null;
+
     /// <summary>Stages the release for activation on the next restart.</summary>
     Task<PluginInstallResult> StageInstallAsync(MarketplaceRelease release, CancellationToken cancellationToken);
 

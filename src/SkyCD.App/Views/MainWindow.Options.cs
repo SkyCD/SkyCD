@@ -88,6 +88,7 @@ public partial class MainWindow
         e.Dialog.IsInstalledSectionExpanded = options.IsInstalledSectionExpanded;
         e.Dialog.IsMarketplaceSectionExpanded = options.IsMarketplaceSectionExpanded;
         e.Dialog.SetPluginMarketplace(pluginMarketplaceService);
+        e.Dialog.SetInstalledPluginSearch(pluginManager.SearchInstalledPluginIds);
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
         e.Dialog.SetRuntimeService(ServiceProvider.Resolve<ExternalRuntimeService>());
         e.Dialog.SetExternalPluginRemoval(externalPluginRemoval);

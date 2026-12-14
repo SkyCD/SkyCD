@@ -171,6 +171,9 @@ public sealed class PluginManager(
             .ToList();
     }
 
+    public IReadOnlySet<string> SearchInstalledPluginIds(string term) =>
+        PluginRepository.SearchIdsByName(pluginRepository, term);
+
     /// <summary>
     /// Deletes a plugin descriptor so an unavailable plugin that the user removed leaves the list permanently.
     /// The next discovery pass only re-creates it when the plugin becomes loadable again.
