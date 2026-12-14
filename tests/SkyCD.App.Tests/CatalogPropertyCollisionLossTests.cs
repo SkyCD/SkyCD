@@ -61,7 +61,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 return Task.FromResult(true);
             }, selectedFormatId: "skycd-json"));
 
-            await AssertKeptOriginalPairAsync(path, original[0]);
+            await AssertKeptOriginalPairsAsync(path, original);
             Assert.Equal(original, document.Properties);
         }
         finally
@@ -233,7 +233,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 AssertCollisionWarning(await writer.AssessDataLossAsync(Path.GetFileName(path), records), entry.Id, 1);
                 Assert.False(File.Exists(path));
                 await writer.WriteAsync(path, records);
-                await AssertKeptOriginalPairAsync(path, original[entry.Id][0]);
+                await AssertKeptOriginalPairsAsync(path, original[entry.Id]);
             }
 
             Assert.All(source.GetAll(), document => Assert.Equal(original[document.Id], document.Properties));
@@ -265,18 +265,21 @@ public sealed class CatalogPropertyCollisionLossTests
     private static void AssertCollisionWarning(IReadOnlyList<FileFormatDataLossItem> warnings, string sample, int affected)
     {
         var item = Assert.Single(warnings);
-        Assert.Equal(CatalogPropertyCollisionLoss.Field, item.Name);
+        Assert.Equal(CatalogPropertyCollisionLoss.OlderReaderField, item.Name);
         Assert.Equal(affected, item.AffectedCount);
         Assert.Contains(sample, item.Sample, StringComparison.Ordinal);
     }
 
-    private static async Task AssertKeptOriginalPairAsync(string path, KeyValuePair<string, object?> original)
+    private static async Task AssertKeptOriginalPairsAsync(string path, IReadOnlyList<KeyValuePair<string, object?>> original)
     {
         await using var stream = File.OpenRead(path);
         using var json = await JsonDocument.ParseAsync(stream);
         var row = Assert.Single(json.RootElement.GetProperty("payload").EnumerateArray());
-        var property = Assert.Single(row.GetProperty("properties").EnumerateObject());
-        Assert.Equal(original.Key, property.Name);
-        Assert.Equal(original.Value, property.Value.GetString());
+        var properties = row.GetProperty("properties");
+        Assert.Equal(original.Count, properties.EnumerateObject().Count());
+        foreach (var (name, value) in original)
+        {
+            Assert.Equal(value, properties.GetProperty(name).GetString());
+        }
     }
 }

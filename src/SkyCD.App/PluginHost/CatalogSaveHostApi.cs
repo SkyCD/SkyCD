@@ -49,12 +49,11 @@ public sealed partial class CatalogSaveHostApi(
         IReadOnlyList<CatalogDocument> documents, CatalogScopeSnapshot scope, CancellationToken cancellationToken)
     {
         var manager = scope.Formats;
-        var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(manager, formatId, fileName);
         var records = documents.Select(document => CatalogRecordProjection.Read(document));
         var reportedLoss = await manager.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(),
             CatalogWritePreparation.GetLossScopeItems(manager.GetWriterForFormat(formatId, fileName), scope, scope.Tags, scope.Locations),
             cancellationToken).ConfigureAwait(false);
-        return [.. reportedLoss, .. CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties)];
+        return [.. reportedLoss, .. CatalogPropertyCollisionLoss.Assess(documents, preservesExactNames: true)];
     }
 
     private (bool HasExactSizes, IReadOnlyList<FileFormatDataLossItem> Losses)? AssessPlannedPartLossesWithExactSizes(string formatId,

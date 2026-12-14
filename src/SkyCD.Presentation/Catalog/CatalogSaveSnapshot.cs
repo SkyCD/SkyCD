@@ -18,9 +18,9 @@ public static class CatalogSaveSnapshot
 {
     public static List<Dictionary<string, object?>> BuildStandaloneRows(
         string formatId, IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry> entries,
-        IReadOnlyDictionary<string, CatalogDocument>? sourceById = null, bool preserveExactProperties = false)
+        IReadOnlyDictionary<string, CatalogDocument>? sourceById = null)
     {
-        var rows = BuildRows(documents, entries, preserveExactProperties);
+        var rows = BuildRows(documents, entries);
         // Path-only legacy writers use the missing parent ID to recover the full catalog path.
         if (formatId.ToLowerInvariant() is "legacy-scd" or "legacy-scd-binary" or "legacy-cscd")
         {
@@ -104,8 +104,7 @@ public static class CatalogSaveSnapshot
     }
 
     public static List<Dictionary<string, object?>> BuildRows(
-        IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry>? entries = null,
-        bool preserveExactProperties = false)
+        IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry>? entries = null)
     {
         var rows = new List<Dictionary<string, object?>>(documents.Count);
         var includedIds = entries is null ? null : documents.Select(static document => document.Id)
@@ -113,11 +112,9 @@ public static class CatalogSaveSnapshot
         for (var index = 0; index < documents.Count; index++)
         {
             var document = documents[index];
-            var properties = new Dictionary<string, object?>(preserveExactProperties
-                ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+            var properties = new Dictionary<string, object?>(StringComparer.Ordinal);
             foreach (var (key, value) in document.Properties)
             {
-                // Keep the first original key/value pair if a user confirms a collision warning.
                 properties.TryAdd(key, value);
             }
             InternetSourceRefreshSettings.NormalizeEncryptedConnection(properties);

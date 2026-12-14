@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -11,6 +12,11 @@ namespace SkyCD.Plugin.Runtime.Managers;
 
 public sealed partial class FileFormatManager : IFileFormatService
 {
+    private static async Task<IReadOnlyList<FileFormatDataLossItem>> AssessEntryLossAsync(IFileWriter writer,
+        string fileName, IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+        (await writer.AssessDataLossAsync(fileName, records, cancellationToken).ConfigureAwait(false))
+        .Where(item => item.AffectedCount > 0).ToArray();
+
     private readonly Func<FileFormatManager>? resolveCurrentFormats;
     private readonly Func<string?>? resolveCatalogPath;
     private readonly Func<string, string, IAsyncEnumerable<CatalogRecord>,
@@ -64,7 +70,7 @@ public sealed partial class FileFormatManager : IFileFormatService
         var selectedFormatId = capability.SupportedFormat.FormatId;
         Task<IReadOnlyList<FileFormatDataLossItem>> Assess(string fileName, IAsyncEnumerable<CatalogRecord> records,
             CancellationToken token) =>
-            assessCatalogParts is null ? capability.AssessDataLossAsync(fileName, records, token) :
+            assessCatalogParts is null ? AssessEntryLossAsync(capability, fileName, records, token) :
                 assessCatalogParts(selectedFormatId, fileName, records, token);
 
         Task<long> Write(string destination, IAsyncEnumerable<CatalogRecord> records,

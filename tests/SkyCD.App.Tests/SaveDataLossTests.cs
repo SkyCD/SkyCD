@@ -114,7 +114,7 @@ public sealed class SaveDataLossTests
 
         var path = workspace.GetPath("catalog" + extension);
 
-        var output = CatalogWritePreparation.BuildOutput(manager.GetWriterForFormat(formatId, Path.GetFileName(path)), BuildDocuments(), rows, null, null);
+        var output = CatalogWritePreparation.BuildOutput(BuildDocuments(), rows, null, null);
         await manager.WriteCatalogFileAsync(formatId, path, output.Records.ToAsyncEnumerable(), output.Metadata);
         var text = await ReadOutputAsync(formatId, path);
         Assert.Contains("Track.mp3", text);
@@ -513,7 +513,7 @@ public sealed class SaveDataLossTests
         var fileName = "part-2" + extension;
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath(fileName);
-        var output = CatalogWritePreparation.BuildOutput(manager.GetWriterForFormat(formatId, Path.GetFileName(path)), [file], rows, null, null);
+        var output = CatalogWritePreparation.BuildOutput([file], rows, null, null);
         await manager.WriteCatalogFileAsync(formatId, path, output.Records.ToAsyncEnumerable(), output.Metadata);
         var import = await CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
         var reopened = CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { });

@@ -17,9 +17,9 @@ namespace SkyCD.Presentation.Catalog;
 internal static class CatalogWritePreparation
 {
     internal static List<Dictionary<string, object?>> BuildRows(
-        IReadOnlyList<CatalogDocument> documents, bool preserveExactProperties, bool forExport)
+        IReadOnlyList<CatalogDocument> documents, bool forExport)
     {
-        var rows = CatalogSaveSnapshot.BuildRows(documents, preserveExactProperties: preserveExactProperties);
+        var rows = CatalogSaveSnapshot.BuildRows(documents);
         if (forExport)
         {
             foreach (var row in rows)
@@ -72,25 +72,30 @@ internal static class CatalogWritePreparation
         IFileWriter writer, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
-        var metadata = BuildMetadata(writer, tagDefinitions, locationDefinitions);
+        // The published JSON writer predates catalog-scope assessment.
+        if (!IsNativeJson(writer))
+        {
+            return catalogScopeItems;
+        }
+
+        var metadata = BuildMetadata(tagDefinitions, locationDefinitions);
         return catalogScopeItems.Where(item =>
-            !writer.HandlesCatalogScopeLoss(item) &&
             !(item.Category == CatalogScopeDataService.TagDefinitionsCategory &&
                 item.Name == CatalogScopeDataService.TagDefinitionsName && metadata.ContainsKey(item.Name)) &&
             !(item.Category == CatalogScopeDataService.LocationDefinitionsCategory &&
                 item.Name == CatalogScopeDataService.LocationDefinitionsName && metadata.ContainsKey(item.Name))).ToArray();
     }
 
-    private static Dictionary<string, object?> BuildMetadata(IFileWriter writer,
+    private static Dictionary<string, object?> BuildMetadata(
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
     {
         var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
-        if (tagDefinitions is { Count: > 0 } && SupportsMetadata(writer, CatalogScopeDataService.TagDefinitionsName))
+        if (tagDefinitions is { Count: > 0 })
         {
             metadata[CatalogScopeDataService.TagDefinitionsName] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
         }
 
-        if (locationDefinitions is not null && SupportsMetadata(writer, CatalogScopeDataService.LocationDefinitionsName))
+        if (locationDefinitions is not null)
         {
             metadata[CatalogScopeDataService.LocationDefinitionsName] = locationDefinitions;
         }
@@ -98,10 +103,7 @@ internal static class CatalogWritePreparation
         return metadata;
     }
 
-    private static bool SupportsMetadata(IFileWriter writer, string name) =>
-        writer.SupportsCatalogMetadata(name) || IsNativeJson(writer);
-
-    internal static CatalogFileOutput BuildOutput(IFileWriter writer,
+    internal static CatalogFileOutput BuildOutput(
         IReadOnlyList<CatalogDocument> documents, List<Dictionary<string, object?>> rows,
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
     {
@@ -129,23 +131,8 @@ internal static class CatalogWritePreparation
                 ChildrenCount = (long)row["childrenCount"]!
             };
         });
-        var metadata = BuildMetadata(writer, tagDefinitions, locationDefinitions);
+        var metadata = BuildMetadata(tagDefinitions, locationDefinitions);
         return new CatalogFileOutput(records, metadata.Count == 0 ? null : metadata);
-    }
-
-    internal static bool SupportsExactProperties(FileFormatManager manager, string formatId, string? fileName)
-    {
-        var writer = manager.GetWriterForFormat(formatId, fileName);
-        if (writer.SupportsExactPropertyNames)
-        {
-            return true;
-        }
-
-        const string jsonAssembly = "SkyCD.Plugin.FileFormat.Json.Export";
-        var writerType = writer.GetType();
-        return IsNativeJson(writer) && writerType.FullName == jsonAssembly + ".JsonCatalogPlugin" &&
-            writerType.Assembly.GetName().Name == jsonAssembly &&
-            writerType.GetProperty("ExactPropertyNamesVersion")?.GetValue(writer) is 1;
     }
 
     private static bool IsNativeJson(IFileWriter writer) =>
