@@ -98,7 +98,7 @@ is [`Feature.WebBrowser`](https://github.com/SkyCD/SkyCD.Plugin.Feature.WebBrows
 | `SkyCD.Plugin.VolumeSerial` | `SkyCD.Plugin.Metadata.Volume` | Volume metadata. |
 | `SkyCD.Plugin.MotionDetector` | `SkyCD.Plugin.Feature.MotionDetector` | Capture/import feature reached from the Add To List capture source. |
 | `SkyCD.Plugin.WebBrowser` | `SkyCD.Plugin.Feature.WebBrowser` | User-facing tool window. |
-| `SkyCD.Plugin.AiDescription` | `SkyCD.Plugin.Ai.Description` | Description implementation. |
+| `SkyCD.Plugin.AiDescription` | `SkyCD.Plugin.Ai.Acp` | Description implementation. |
 | `SkyCD.Plugin.AiProvider` | `SkyCD.Plugin.Ai.Provider` | Provider settings and planner. |
 | `SkyCD.Plugin.Accounts.Core` | `SkyCD.Plugin.InternetSource.Core` | Originally the core account commands. Now named `SkyCD.Plugin.Feature.LicenseInventory`. |
 | `SkyCD.Plugin.Sample.Configuration` | `SkyCD.Plugin.Sample.Config` | Sample of the config capability. |

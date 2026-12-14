@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using SkyCD.Plugin.Runtime.Discovery;
+using SkyCD.SDK.Capabilities.Ai;
+
+namespace SkyCD.Plugin.Runtime.Managers;
+
+internal sealed class PluginAIServices(Func<IReadOnlyCollection<DiscoveredPlugin>> getPlugins, ILogger logger)
+    : IArtifactIntelligentServicesProvider
+{
+    public IReadOnlyList<IAIService> AvailableAIServiceProviders => GetServices()
+        .Select(route => (IAIService)new QualifiedService(route.Id, route.Service, AskAsync))
+        .ToArray();
+
+    private Task<AIResponse> AskAsync(string id, string text, string? instructions, AttachedFile[]? files,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (var route in GetServices())
+        {
+            if (route.Id == id)
+                return route.Service.AskAsync(text, instructions, files, cancellationToken);
+        }
+
+        throw new AiGenerationException(AiFailureKind.TargetUnavailable, "the selected AI service is unavailable");
+    }
+
+    private IEnumerable<(string Id, IAIService Service)> GetServices()
+    {
+        foreach (var plugin in getPlugins())
+        {
+            foreach (var provider in plugin.Capabilities.OfType<IArtifactIntelligentServicesProvider>())
+            {
+                IReadOnlyList<IAIService> services;
+                try
+                {
+                    services = provider.AvailableAIServiceProviders;
+                }
+                catch (Exception exception)
+                {
+                    logger.LogWarning(exception, "Could not enumerate AI services for {PluginId}", plugin.Id);
+                    continue;
+                }
+
+                foreach (var service in services)
+                {
+                    yield return ($"{Uri.EscapeDataString(plugin.Id)}/{Uri.EscapeDataString(service.Id)}", service);
+                }
+            }
+        }
+    }
+
+    private sealed class QualifiedService(string id, IAIService service,
+        Func<string, string, string?, AttachedFile[]?, CancellationToken, Task<AIResponse>> ask) : IAIService
+    {
+        public string Id => id;
+        public string Name => service.Name;
+        public string Model => service.Model;
+        public AIReasoning Reasoning => service.Reasoning;
+        public AIServiceIcon? Icon => service.Icon;
+        public string ProcessingDestination => service.ProcessingDestination;
+        public IReadOnlyList<string> AttachmentMediaTypes => service.AttachmentMediaTypes;
+
+        public Task<AIResponse> AskAsync(string text, string? instructions = null, AttachedFile[]? files = null,
+            CancellationToken cancellationToken = default) =>
+            ask(Id, text, instructions, files, cancellationToken);
+    }
+}

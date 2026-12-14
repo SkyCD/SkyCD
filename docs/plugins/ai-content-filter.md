@@ -1,7 +1,7 @@
 # AI content filter
 
 The [SkyCD.Plugin.Filter.AiContent](https://github.com/SkyCD/SkyCD.Plugin.Filter.AiContent) plugin excludes files by content with a user prompt
-evaluated by the installed AI backend (`SkyCD.Plugin.Ai.Description` or
+evaluated by the installed AI backend (`SkyCD.Plugin.Ai.Acp` or
 `SkyCD.Plugin.Ai.Provider`). It introduces the `Filter` plugin kind: content-based
 exclusion applied while files are added or scanned (see
 [assembly naming](assembly-naming.md)).
@@ -9,7 +9,7 @@ exclusion applied while files are added or scanned (see
 ## Options page
 
 The plugin contributes one **AI filtering** page under the **Scan exclusions** group in
-Options. The page offers a choice of the installed AI text-generation targets (either
+Options. The page offers a choice of the installed configured AI services (either
 backend appears there once installed and enabled) and a prompt field below it that fills
 the remaining page space. The prompt field accepts dropped files: each dropped file name
 is appended to the prompt text on its own line.
@@ -34,7 +34,7 @@ prompt and excluded when the verdict is `EXCLUDE`. An empty prompt disables the 
 The shared capability lives in `SkyCD.SDK.Capabilities.ContentFiltering`.
 The host uses the SDK contract to aggregate every enabled capability in `ContentFilterExtensionManager`; the desktop import funnel
 (`AddImportedDocumentsAsync`) consults it before metadata staging. The plugin receives
-the AI backend through the SDK `IAiTextGenerationConsumer` hook, so either AI backend
+the AI backend through the SDK `IAIServiceConsumer` hook, so either AI backend
 works without the filter knowing which one is installed.
 
 ## Custom filters

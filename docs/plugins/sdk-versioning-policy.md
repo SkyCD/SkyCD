@@ -177,3 +177,11 @@ launch as their own `launch` CLI command. `IOwnershipProvider` stays: the deskto
 | `SkyCD.SDK.Capabilities.Actions.IActionProvider` | Removed; contribute item commands through `ICatalogFeaturePluginCapability.GetEntryCommands()` |
 | `SkyCD.SDK.Capabilities.Actions.SkyAction` | Removed; use `EntryCommandContribution` with the plugin's own handler |
 | `SkyCD.SDK.Capabilities.Actions.Item` | Removed; entry commands receive host `CatalogEntry` values |
+
+## SDK 3.0 alpha.75 configured AI services (#2989)
+
+The SDK replaces the earlier text and multimodal generation contracts with
+`IArtifactIntelligentServicesProvider`, `IAIService`, and `IAIServiceConsumer`.
+The host qualifies service IDs with their owning plugin IDs. Providers return plain text
+and can accept explicit binary attachments through `AskAsync`. Description, translation,
+and filtering prompts live in their respective consumers.

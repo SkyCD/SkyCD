@@ -1,0 +1,14 @@
+window:
+  options:
+    title: AI Media Descriptions
+    service: AI service
+    no_service: No service selected
+    language: Output language
+    prompt: Description instructions
+    sources: Information the selected service may receive
+    filename: File name
+    metadata: Metadata
+    text: Extracted text
+    images: Cached images
+    audio: Cached audio
+    allow_metadata_only: Allow descriptions based on file name or metadata alone

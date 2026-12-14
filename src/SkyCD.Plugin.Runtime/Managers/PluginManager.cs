@@ -11,7 +11,6 @@ using SkyCD.Couchbase.Repository;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Ai;
-using SkyCD.SDK.Capabilities.AiText;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -30,7 +29,7 @@ public sealed class PluginManager(
 {
     private readonly DiscoveredPluginCollection plugins = [];
     private IReadOnlyCollection<DiscoveredPlugin> availablePlugins = [];
-    private volatile DiscoveredPlugin[] aiTextPlugins = [];
+    private volatile DiscoveredPlugin[] aiProviderPlugins = [];
     private volatile string[] hiddenReplacedPluginIds = [];
     private readonly HashSet<Assembly> bundledAssemblies = [];
 
@@ -135,22 +134,15 @@ public sealed class PluginManager(
             discovery.Discovered.Count);
         availablePlugins = discovery.Discovered;
         plugins.Import(discovery.Discovered, descriptors);
-        aiTextPlugins = plugins.ToArray();
-        var aiText = new PluginAiTextGenerationApi(() => aiTextPlugins, logger);
-        var ai = new PluginAiGenerationApi(() => aiTextPlugins, logger);
+        aiProviderPlugins = plugins.ToArray();
+        var aiServices = new PluginAIServices(() => aiProviderPlugins, logger);
         foreach (var consumer in availablePlugins.SelectMany(plugin => plugin.Capabilities)
-                     .OfType<IAiGenerationConsumer>())
+                     .OfType<IAIServiceConsumer>())
         {
-            consumer.InitializeAiGeneration(ai);
-        }
-
-        foreach (var consumer in availablePlugins.SelectMany(plugin => plugin.Capabilities)
-                     .OfType<IAiTextGenerationConsumer>())
-        {
-            consumer.InitializeAiTextGeneration(aiText);
+            consumer.InitializeAIServices(aiServices);
         }
         PluginsChanged?.Invoke(this, EventArgs.Empty);
-        logger.LogInformation("Applied plugin discovery results with {EnabledCount} enabled plugins.", aiTextPlugins.Length);
+        logger.LogInformation("Applied plugin discovery results with {EnabledCount} enabled plugins.", aiProviderPlugins.Length);
     }
 
     /// <summary>Rebuilds the plugin set from the given folders in one pass.</summary>

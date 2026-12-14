@@ -1,0 +1,14 @@
+window:
+  options:
+    title: DI medijos aprašai
+    service: DI paslauga
+    no_service: Paslauga nepasirinkta
+    language: Atsakymo kalba
+    prompt: Aprašo rengimo instrukcijos
+    sources: Duomenys, kuriuos galima perduoti pasirinktai paslaugai
+    filename: Failo pavadinimas
+    metadata: Metaduomenys
+    text: Išgautas tekstas
+    images: Podėlyje saugomi vaizdai
+    audio: Podėlyje saugomi garso įrašai
+    allow_metadata_only: Leisti kurti aprašus remiantis tik failo pavadinimu ar metaduomenimis

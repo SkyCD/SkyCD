@@ -340,10 +340,12 @@ public sealed class CliHost(
 
         // Source builds also discover plugins under the solution's Plugins directory.
         var installedPath = ResolveInstalledPluginPath(AppContext.BaseDirectory);
-        return string.Equals(path, deployed, StringComparison.Ordinal) &&
+        path = string.Equals(path, deployed, StringComparison.Ordinal) &&
                installedPath is not null && !string.Equals(path, installedPath, StringComparison.Ordinal)
             ? string.Join(Path.PathSeparator, installedPath, deployed)
             : path;
+        var bundled = Path.Combine(AppContext.BaseDirectory, "BundledPlugins");
+        return Directory.Exists(bundled) ? string.Join(Path.PathSeparator, path, bundled) : path;
     }
 
     internal static string IncludeLegacyMarketplaceFolder(string? configuredPath, string legacyPluginRoot)

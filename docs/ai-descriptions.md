@@ -1,28 +1,27 @@
-# ACP-generated file descriptions
+# AI-generated media descriptions
 
-Install [Agent Description Generation](https://github.com/SkyCD/SkyCD.Plugin.Ai.Description)
-or [OpenAI-Compatible Description Provider](https://github.com/SkyCD/SkyCD.Plugin.Ai.Provider)
-from the SkyCD Marketplace. Existing plugin settings are reused after installation.
+SkyCD includes `SkyCD.Plugin.Metadata.Ai`. It generates and saves media descriptions through a
+configured AI service. Install the [ACP AI Provider](https://github.com/SkyCD/SkyCD.Plugin.Ai.Description)
+to use an Agent Client Protocol agent, or the
+[OpenAI-compatible provider](https://github.com/SkyCD/SkyCD.Plugin.Ai.Provider) to use a direct endpoint.
 
-The separate `skycd.ai-description` plugin implements an explicit
-generated-metadata capability using the existing media schema and durable cache
-infrastructure. Generation is offered per item from the Properties dialog; there
-is no Tools-menu batch. Automatic metadata extraction never starts an AI agent.
-The plugin has no vendor API or model download, and plugin discovery uses
-assembly metadata.
+Configure and save the agent or endpoint in Options. In **AI Media Descriptions**, select the service,
+set the output language and instructions, and choose which kinds of cached context it may receive.
+The selector identifies the processing destination for each service. Choose **No service selected**
+to disable generation.
 
-With the plugin enabled, choose **Use agent** for an installed agent in
-**Tools → Options → ACP agents** and save to activate it for generation.
-Description settings live in **Tools → Options → AI → Description**, and the
-provider connection settings in **AI → Provider**.
-The provider picker shows a 16 px icon before each preset name in the closed
-field and dropdown rows. Colibrì, Jan, llama.cpp, Ollama, and vLLM use the 16 px frame from the
-multi-resolution ICOs in [SkyCD.Resource.Icons.LlmBackends](https://github.com/SkyCD/SkyCD.Resource.Icons.LlmBackends).
-If artwork is unavailable or fails to load, the picker draws the preset's
-`Monogram` on the theme accent. KoboldCpp uses `KC`,
-LocalAI uses `LA`, and the unbranded custom preset uses `AI`.
-New configurations default to Ollama. Saved LM Studio configurations appear as
-custom OpenAI-compatible connections and retain their endpoint and model.
+Use **Generate** from the entry's Properties dialog. Generation uses the permitted cached context,
+and metadata-only generation requires explicit opt-in. When an import supplies an original file,
+the plugin can read up to 4 MiB of UTF-8 text or supported image and audio data. The provider receives
+only the submitted bytes or text. The catalog saves the result only while its source snapshot still matches.
+Stored descriptions remain readable after a provider is removed, and **Clear** removes only the AI text.
+
+Translation and AI Content Filtering use the same configured services and have their own service
+selectors and instructions. In the SDK, the service contract lives in `SkyCD.SDK.Capabilities.Ai`.
+Providers advertise configured services through `IArtifactIntelligentServicesProvider`. Consumers
+receive the host's collection through `IAIServiceConsumer` and call `IAIService.AskAsync`.
+
+## Provider artwork
 
 Official artwork sources
 
@@ -37,84 +36,6 @@ Official artwork sources
 The package resizes artwork proportionally. KoboldCpp's [upstream license](https://github.com/LostRuins/koboldcpp#license)
 and LocalAI's [brand-use terms](https://github.com/mudler/LocalAI/blob/master/BRAND-USAGE.md)
 are why those presets use monograms.
-
-Opening Options on its own preserves the saved generation preference.
-The **AI description configuration** command opens the ACP agent configuration page.
-Settings are stored through the host's application-scoped plugin storage
-(`acp-description-settings`), so they survive restarts and stay available without an
-open catalog. A legacy `%APPDATA%/SkyCD/ai-descriptions.json` file is imported once on
-first start and then left untouched; it remains the fallback for hosts that do not
-provide application storage.
-The settings configure model (where advertised), output language, prompt and
-version, context/output limits, timeout, permitted input sources, metadata-only
-inference, an optional `AuthMethodId`, and the processing destination. No command
-string is passed to a shell.
-
-Default settings permit only filename context and leave generation disabled.
-Enable `Sources.Text`, `Metadata`, `Images` or `Audio` individually to permit those
-cached inputs. Aggregate hard caps are 64,000 text characters and 4 MiB of native
-artifacts. Output is limited to 8,000 characters and agent timeout to five minutes.
-Metadata-only inference requires `AllowMetadataOnlyInference: true`.
-
-`ProcessingDestination` accepts `unknown`, `cloud`, or `local-inference`.
-This is a user-configured declaration, not inferred from a local process: a local
-ACP executable may call a cloud model. Configure a local-inference agent for offline
-generation. Saved descriptions remain readable without an agent, network,
-source medium, or plugin installation.
-
-## Context and results
-
-Adding files through a catalog scan starts a description pass for each new file
-when an AI description provider is enabled. For local files, SkyCD attaches the
-original directly from disk. Agents that advertise embedded context receive the
-original bytes for files up to 4 MiB. Otherwise, SkyCD passes a link to the local
-file for the agent to open. The original is neither copied into SkyCD's cache nor
-replaced with extracted text or thumbnails. Remote or unreadable originals
-report a per-file failure. Rescanned entries keep their existing descriptions.
-Cancelling or an agent error leaves the added files in the catalog.
-
-Manual generation uses permitted cached context: filename, extracted text, metadata, and
-cached image thumbnails/posters/cover art or audio artifacts. No original source
-files or filesystem paths are supplied. Native images/audio are sent only when
-advertised. Unsupported context is omitted; generation fails explicitly if no
-permitted content remains, unless metadata-only inference was separately enabled.
-Stale cached data is eligible only while its source fingerprint still matches.
-
-Content-based descriptions and metadata-only inference have distinct persisted
-origins. Generated descriptions are unverified AI output. Their text fills the
-entry's unified Description when the catalog has no imported or user
-`Description` property; provenance stays under `AiDescription` and prefixed
-fields in the media cache. Records include agent/version, negotiated model when
-available, plugin/prompt version, language, source/context fingerprints,
-generation time, and configured processing destination. Existing metadata
-browsing and advanced metadata search expose these fields offline, and cached AI
-text stays readable and searchable without a provider or plugin.
-
-Results are saved only after complete valid plain-text output and another source
-and context check. Cancellation, changes, permission/tool requests, invalid or
-oversized output, crashes, authentication errors and timeouts retain earlier
-accepted descriptions. A catalog switch cancels its active plugin command.
-Clicking a plugin command while one is running cancels the active command.
-
-## Properties description
-
-The Properties dialog shows one **Description** value, whatever filled it. An
-imported or user-entered catalog `Description` property wins and is annotated as
-catalog metadata. When the catalog has no description, stored AI text fills the
-same field and is annotated with provenance (agent, model, prompt version,
-language, generation time and processing destination) plus its current, stale or
-failed state. A stored description whose source or context changed is shown as
-stale but remains readable, and a failed regeneration reports the error while
-keeping the earlier accepted text. The description is rendered once: the
-`Description` key no longer appears as a second row in the Properties list, and
-the former AI-only block and **Adopt as my comment** action are gone.
-
-Generation runs only from the explicit Generate or Regenerate button; opening
-Properties, reading metadata or searching never starts an agent. If the entry
-already has an imported or user Description, generation is not offered, so AI
-output can never silently replace it. **Copy** copies the displayed description,
-including catalog text. **Clear** removes the stored AI text; it never edits an
-imported or user description or the entry's comments.
 
 ## ACP registry browsing
 
