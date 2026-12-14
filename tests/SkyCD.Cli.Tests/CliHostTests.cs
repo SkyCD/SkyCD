@@ -115,14 +115,12 @@ public sealed partial class CliHostTests
 
     [Theory]
     [InlineData("open")]
-#if MARKETPLACE_CONFORMANCE
     [InlineData("convert")]
-#endif
     public async Task CatalogCommand_WritesExactlyOneJsonDocumentToStream(string command)
     {
         using var workspace = new TestWorkspace();
         var inputPath = Path.Combine(workspace.Root, "catalog.ascd");
-        var outputPath = Path.Combine(workspace.Root, "catalog.csv");
+        var outputPath = Path.Combine(workspace.Root, "catalog.json");
         await WriteAscdFixtureAsync(inputPath, """
             { "schemaVersion": "skycd.catalog.v1", "payload": [] }
             """);
@@ -133,7 +131,7 @@ public sealed partial class CliHostTests
         string[] args = command == "open"
             ? ["open", inputPath, "--format", "legacy-ascd", "--json"]
             : ["convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd",
-                "--format", "skycd-csv", "--json"];
+                "--format", "skycd-json", "--json"];
 
         var result = await host.TryRunAsync(args);
 
@@ -151,7 +149,7 @@ public sealed partial class CliHostTests
         else
         {
             Assert.Equal(outputPath, root.GetProperty("outputPath").GetString());
-            Assert.Equal("skycd-csv", root.GetProperty("outputFormatId").GetString());
+            Assert.Equal("skycd-json", root.GetProperty("outputFormatId").GetString());
         }
     }
 
@@ -608,6 +606,32 @@ public sealed partial class CliHostTests
     }
 
     [Fact]
+    public async Task Convert_OnlyReplacesAnExistingOutputWithOverwritePermission()
+    {
+        using var workspace = new TestWorkspace();
+        var inputPath = workspace.GetPath("catalog.ascd");
+        var outputPath = workspace.GetPath("catalog.json");
+        await WriteAscdFixtureAsync(inputPath, """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
+        await File.WriteAllTextAsync(outputPath, "existing output");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var host = new CliHost(output, error);
+        string[] command = ["convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-json"];
+
+        var protectedResult = await host.TryRunAsync(command);
+
+        Assert.Equal(CliExitCodes.InvalidArguments, protectedResult.ExitCode);
+        Assert.Contains("--overwrite", error.ToString(), StringComparison.Ordinal);
+        Assert.Equal("existing output", await File.ReadAllTextAsync(outputPath));
+
+        var overwriteResult = await host.TryRunAsync([.. command, "--overwrite"]);
+
+        Assert.Equal(CliExitCodes.Success, overwriteResult.ExitCode);
+        using var converted = JsonDocument.Parse(await File.ReadAllTextAsync(outputPath));
+        Assert.Equal("skycd.catalog.v1", converted.RootElement.GetProperty("schemaVersion").GetString());
+    }
+
+    [Fact]
     public async Task Convert_AscdThroughAscd_PreservesCatalogMetadata()
     {
         using var workspace = new TestWorkspace();
@@ -702,15 +726,13 @@ public sealed partial class CliHostTests
 
     [Theory]
     [InlineData(false)]
-#if MARKETPLACE_CONFORMANCE
     [InlineData(true)]
-#endif
     public async Task RelativePathArgumentsPreserveLeadingSpaces(bool convert)
     {
         using var workspace = new TestWorkspace();
         const string inputName = " spaced.ascd";
-        const string outputName = " spaced-copy.csv";
-        const string trimmedOutputName = "spaced-copy.csv";
+        const string outputName = " spaced-copy.json";
+        const string trimmedOutputName = "spaced-copy.json";
         await WriteAscdFixtureAsync(Path.Combine(workspace.Root, inputName));
         await File.WriteAllTextAsync(Path.Combine(workspace.Root, "spaced.ascd"), "invalid catalog");
         await File.WriteAllTextAsync(Path.Combine(workspace.Root, trimmedOutputName), "leave this file alone");
@@ -719,7 +741,7 @@ public sealed partial class CliHostTests
         using var error = new StringWriter();
         var host = new CliHost(output, error);
         string[] args = convert
-            ? ["convert", "--in", inputName, "--out", outputName, "--in-format", "legacy-ascd", "--format", "skycd-csv"]
+            ? ["convert", "--in", inputName, "--out", outputName, "--in-format", "legacy-ascd", "--format", "skycd-json"]
             : ["open", inputName, "--format", "legacy-ascd"];
 
         var originalDirectory = Directory.GetCurrentDirectory();

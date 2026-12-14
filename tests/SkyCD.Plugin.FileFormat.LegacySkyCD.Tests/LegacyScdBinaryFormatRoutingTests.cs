@@ -1,8 +1,13 @@
+using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+#endif
+using SkyCD.TestFixtures;
 using SkyCD.Plugin.Runtime.Managers;
 using Xunit;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -11,6 +16,41 @@ namespace SkyCD.LegacyFormats.Tests;
 
 public sealed class LegacyScdBinaryFormatRoutingTests
 {
+    [Fact]
+    public async Task SharedReaderMakesBothWritersRewritableAndSelectedWriterReceivesTheSave()
+    {
+        var readerWriter = LegacyAscdReaderFixture.CreateReader();
+        var alternative = new MarkerWriter();
+        var manager = new FileFormatManager([alternative, readerWriter]);
+        using var workspace = new SkyCD.TestSupport.TestWorkspace();
+        var output = workspace.GetPath("catalog.ascd");
+
+        Assert.Empty(new FileFormatManager([alternative]).GetRewritableFormats());
+        Assert.Equal(["legacy-ascd", "fixture-alternate"],
+            manager.GetRewritableFormats().Select(format => format.FormatId));
+        Assert.Equal("legacy-ascd", manager.ResolveFormatId(null, output, forWrite: true));
+
+        await manager.WriteCatalogFileAsync("fixture-alternate", output,
+            new[] { new CatalogRecord("row", "File.txt", CatalogRecordKind.File) }.ToAsyncEnumerable());
+
+        Assert.Equal("File.txt", await File.ReadAllTextAsync(output));
+    }
+
+    private sealed class MarkerWriter : IFileWriter
+    {
+        public FileFormatDescriptor SupportedFormat =>
+            new("fixture-alternate", "Fixture alternate", [".ascd"], [], false, true);
+
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        {
+            var record = await records.SingleAsync(cancellationToken);
+            await File.WriteAllTextAsync(destinationPath, record.Name, cancellationToken);
+            return new FileInfo(destinationPath).Length;
+        }
+    }
+
+#if MARKETPLACE_CONFORMANCE
     [Fact]
     public void RewritableFormats_RequiresTheSharedReaderAndKeepsTextScdAsTheDefault()
     {
@@ -43,4 +83,5 @@ public sealed class LegacyScdBinaryFormatRoutingTests
             directory.Delete(recursive: true);
         }
     }
+#endif
 }

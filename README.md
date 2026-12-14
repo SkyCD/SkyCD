@@ -26,7 +26,8 @@ dotnet test SkyCD.slnx --configuration Release
 dotnet format SkyCD.slnx --verify-no-changes
 ```
 
-The default host suite uses repository fixtures. To run tests that exercise standalone
+The default host suite uses repository fixtures for host behavior. Format-specific
+regressions belong in the plugin repositories. To additionally exercise standalone
 Marketplace plugins, stage compatible built plugin files in separate directories named
 after their assemblies, such as `/path/to/plugins/SkyCD.Plugin.FileFormat.LegacySkyCD/`.
 Include each plugin's runtime dependencies beside its entry assembly. The four test

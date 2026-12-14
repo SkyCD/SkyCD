@@ -852,6 +852,14 @@
           "SkyCD.SDK": "[3.0.0-alpha.73, 3.0.0-alpha.73]"
         }
       },
+      "skycd.plugin.sample.hostfixture": {
+        "type": "Project",
+        "dependencies": {
+          "CommandDotNet": "[8.1.1, )",
+          "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
+          "SkyCD.SDK": "[3.0.0-alpha.73, 3.0.0-alpha.73]"
+        }
+      },
       "skycd.presentation": {
         "type": "Project",
         "dependencies": {

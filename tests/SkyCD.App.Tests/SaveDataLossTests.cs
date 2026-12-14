@@ -14,9 +14,12 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.Csv.Export;
 using SkyCD.Plugin.FileFormat.Html.Export;
+#endif
 using SkyCD.Plugin.Sample.CatalogFixture;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
@@ -27,6 +30,7 @@ using SkyCD.Plugin.FileFormat.Playlist.Xspf;
 using SkyCD.Plugin.FileFormat.Toml.Export;
 using SkyCD.Plugin.FileFormat.Xml.Export;
 using SkyCD.Plugin.FileFormat.Yaml.Export;
+#endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
@@ -39,6 +43,7 @@ namespace SkyCD.App.Tests;
 
 public sealed class SaveDataLossTests
 {
+#if MARKETPLACE_CONFORMANCE
     [Theory]
     [InlineData("x.txt", false)]
     [InlineData("Library\\x.txt", true)]
@@ -62,6 +67,7 @@ public sealed class SaveDataLossTests
         }, selectedFormatId: "legacy-cscd");
         Assert.Equal(expectCollision, warned);
     }
+#endif
 
     private const string FileId = "file-1";
     private const string ParentId = "root-1";
@@ -72,9 +78,10 @@ public sealed class SaveDataLossTests
 
     [Theory]
     [InlineData("skycd-json", ".json", "")]
+    [InlineData("legacy-ascd", ".ascd", "")]
+#if MARKETPLACE_CONFORMANCE
     [InlineData("legacy-scd", ".scd", "id|parentId|status|property:custom-property|property:Path")]
     [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path")]
-    [InlineData("legacy-ascd", ".ascd", "")]
     [InlineData("skycd-csv", ".csv", "status|property:custom-property|property:Path")]
     [InlineData("skycd-yaml", ".yaml", "status|property:custom-property|property:Path")]
     [InlineData("skycd-toml", ".toml", "status|property:custom-property|property:Path")]
@@ -89,6 +96,7 @@ public sealed class SaveDataLossTests
         "id|parentId|status|property:custom-property|property:Path")]
     [InlineData("skycd-xml-catalog", ".xml", "")]
     [InlineData("skycd-xml-list", ".xml", "id|parentId")]
+#endif
     public async Task DeclaredLoss_MatchesWhatTheWriterActuallyDrops(string formatId, string extension,
         string expectedLostText)
     {
@@ -206,6 +214,7 @@ public sealed class SaveDataLossTests
         Assert.Equal(2, locationsService.CountUsages("archive"));
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Theory]
     [InlineData("legacy-scd", ".scd")]
     [InlineData("legacy-cscd", ".cscd")]
@@ -241,6 +250,7 @@ public sealed class SaveDataLossTests
             entry => entry.Name == "Demo disc");
         Assert.Equal(CatalogDocumentType.Folder, disc.Type);
     }
+#endif
 
     [Fact]
     public void LossLines_LocalizeEveryCategoryFieldAndLabel()
@@ -309,8 +319,8 @@ public sealed class SaveDataLossTests
     public async Task DecliningConfirmation_DoesNotCreateOrTouchTheTarget()
     {
         using var workspace = new TestWorkspace();
-        var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.scd");
+        var service = new CatalogSaveService(new FileFormatManager([new LossyWriterFixture()]));
+        var target = workspace.GetPath("catalog.lossy");
 
         var confirmed = false;
         var saved = await service.SaveAsync(target, BuildDocuments(), [], preview =>
@@ -333,13 +343,13 @@ public sealed class SaveDataLossTests
     public async Task OrdinarySaveWritesLossyFormatWithoutConfirmation()
     {
         using var workspace = new TestWorkspace();
-        var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.scd");
+        var service = new CatalogSaveService(new FileFormatManager([new LossyWriterFixture()]));
+        var target = workspace.GetPath("catalog.lossy");
 
         var saved = await service.SaveAsync(target, BuildDocuments(), CatalogScope(), confirmLoss: null);
 
         Assert.True(saved);
-        Assert.Contains("Track.mp3", await ReadOutputAsync("legacy-scd", target));
+        Assert.Contains("Track.mp3", await File.ReadAllTextAsync(target));
     }
 
     [Fact]
@@ -385,8 +395,8 @@ public sealed class SaveDataLossTests
     public async Task AcceptingConfirmation_WritesTheAssessedSnapshotAndScope()
     {
         using var workspace = new TestWorkspace();
-        var service = new CatalogSaveService(new FileFormatManager(CreateProviders()));
-        var target = workspace.GetPath("catalog.scd");
+        var service = new CatalogSaveService(new FileFormatManager([new LossyWriterFixture()]));
+        var target = workspace.GetPath("catalog.lossy");
 
         var scope = CatalogScope();
         var preview = default(CatalogSavePreview);
@@ -531,10 +541,11 @@ public sealed class SaveDataLossTests
 
     private static SkyCD.SDK.Capabilities.IPluginCapability[] CreateProviders() =>
     [
-        new LegacyScdPlugin(),
-        new LegacyCscdPlugin(),
         LegacyAscdReaderFixture.CreateReader(),
         new JsonWriterFixture(),
+#if MARKETPLACE_CONFORMANCE
+        new LegacyScdPlugin(),
+        new LegacyCscdPlugin(),
         new CsvCatalogPlugin(),
         new YamlCatalogPlugin(),
         new TomlCatalogPlugin(),
@@ -546,7 +557,33 @@ public sealed class SaveDataLossTests
         new PlainTextListExportPlugin(),
         new XmlCatalogExportPlugin(),
         new XmlListExportPlugin()
+#endif
     ];
+
+    private sealed class LossyWriterFixture : IFileWriter
+    {
+        public FileFormatDescriptor SupportedFormat =>
+            new("lossy-fixture", "Lossy test writer", [".lossy"], [], false, true);
+
+        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+            IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
+                [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Status, 1)]);
+
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        {
+            await using var target = File.Create(destinationPath);
+            await using var output = new StreamWriter(target, leaveOpen: true);
+            await foreach (var record in records.WithCancellation(cancellationToken))
+            {
+                await output.WriteLineAsync(record.Name.AsMemory(), cancellationToken);
+            }
+
+            await output.FlushAsync(cancellationToken);
+            return target.Length;
+        }
+    }
 
     private sealed class PlainThirdPartyPlugin : IFileWriter
     {

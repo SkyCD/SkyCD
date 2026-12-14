@@ -3,11 +3,14 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+#endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.TestFixtures;
+using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.LegacyFormats.Tests;
@@ -15,18 +18,28 @@ namespace SkyCD.LegacyFormats.Tests;
 public sealed class LegacyFormatCancellationTests
 {
     [Theory]
+#if MARKETPLACE_CONFORMANCE
     [InlineData("legacy-scd")]
     [InlineData("legacy-cscd")]
+#endif
     [InlineData("legacy-ascd")]
     public async Task LegacyFormats_PropagateCancellationFromInsideReadAndWrite(string formatId)
     {
-        var manager = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), LegacyAscdReaderFixture.CreateReader()]);
+        var manager = new FileFormatManager(
+        [
+            LegacyAscdReaderFixture.CreateReader(),
+#if MARKETPLACE_CONFORMANCE
+            new LegacyScdPlugin(),
+            new LegacyCscdPlugin()
+#endif
+        ]);
         CatalogRecord[] records =
         [
             new("file-1", "first.txt", CatalogRecordKind.File) { Size = 10 },
             new("file-2", "second.txt", CatalogRecordKind.File) { Size = 20 }
         ];
-        using var files = new LegacyScdTestFiles();
+        using var workspace = new TestWorkspace();
+        var output = workspace.GetPath("catalog.out");
         using var writeCancellation = new CancellationTokenSource();
         var consumed = 0;
         var canceledRecords = records.ToAsyncEnumerable().Select(record =>
@@ -39,15 +52,15 @@ public sealed class LegacyFormatCancellationTests
             return record;
         });
         var writeException = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            manager.WriteCatalogFileAsync(formatId, files.Output, canceledRecords,
+            manager.WriteCatalogFileAsync(formatId, output, canceledRecords,
                 cancellationToken: writeCancellation.Token));
         Assert.Equal(writeCancellation.Token, writeException.CancellationToken);
         Assert.Equal(2, consumed);
-        Assert.False(File.Exists(files.Output));
+        Assert.False(File.Exists(output));
 
-        await manager.WriteCatalogFileAsync(formatId, files.Output, records.ToAsyncEnumerable());
+        await manager.WriteCatalogFileAsync(formatId, output, records.ToAsyncEnumerable());
         using var readCancellation = new CancellationTokenSource();
-        await using var reader = manager.ReadCatalog(files.Output, formatId, readCancellation.Token).Records.GetAsyncEnumerator();
+        await using var reader = manager.ReadCatalog(output, formatId, readCancellation.Token).Records.GetAsyncEnumerator();
         Assert.True(await reader.MoveNextAsync());
 
         readCancellation.Cancel();

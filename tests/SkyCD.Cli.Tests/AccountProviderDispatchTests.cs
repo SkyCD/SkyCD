@@ -2,7 +2,9 @@ using System.IO;
 using System.Text.Json;
 using CommandDotNet;
 using SkyCD.Cli.Execution;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.Feature.LicenseInventory;
+#endif
 using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.TestSupport;
 using Xunit;
@@ -26,6 +28,7 @@ public sealed class AccountProviderDispatchTests
         Assert.False(root.Child.JsonOutput);
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Theory]
     [InlineData("licenses", "licenses")]
     [InlineData("subscriptions", "subscriptions")]
@@ -62,6 +65,7 @@ public sealed class AccountProviderDispatchTests
         Assert.Equal(JsonValueKind.Array, records.ValueKind);
         Assert.Equal(0, records.GetArrayLength());
     }
+#endif
     private sealed class ParentCommand : ISupportsJsonOutput
     {
         public bool JsonOutput { get; set; }

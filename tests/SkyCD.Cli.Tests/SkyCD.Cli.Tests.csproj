@@ -14,6 +14,7 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"/>
     </ItemGroup>
     <ItemGroup>
+        <ProjectReference Include="../Fixtures/SkyCD.Plugin.Sample.HostFixture/SkyCD.Plugin.Sample.HostFixture.csproj" />
         <ProjectReference Include="../Fixtures/SkyCD.Plugin.Sample.CatalogFixture/SkyCD.Plugin.Sample.CatalogFixture.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Cli\SkyCD.Cli.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
@@ -38,8 +39,6 @@
         <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Toml.Export" />
         <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Yaml.Export" />
         <MarketplaceConformanceSource Include="AccountPluginDiscoveryTests.cs" />
-        <MarketplaceConformanceSource Include="AccountProviderDispatchTests.cs" />
-        <MarketplaceConformanceSource Include="PluginPathDiscoveryTests.cs" />
         <MarketplaceConformanceSource Include="CliMarketplaceExportTests.cs" />
     </ItemGroup>
     <Import Project="../MarketplaceConformance.targets" />

@@ -12,6 +12,7 @@ using SkyCD.Couchbase.Repository;
 #if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.Feature.LicenseInventory;
 #endif
+using SkyCD.Plugin.Sample.HostFixture;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
@@ -41,9 +42,12 @@ public sealed class CliMcpBridgeTests
         Assert.NotNull(openTool.OutputSchema["properties"]?["file"]);
     }
 
+    [Theory]
+    [InlineData(false)]
 #if MARKETPLACE_CONFORMANCE
-    [Fact]
-    public async Task InvokeTool_ExecutesAnAdvertisedPluginCommand()
+    [InlineData(true)]
+#endif
+    public async Task InvokeTool_ExecutesAnAdvertisedPluginCommand(bool marketplace)
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -53,26 +57,34 @@ public sealed class CliMcpBridgeTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
             new DiscoveredPluginFactory(), (IRepository<PluginDocument>)repositories.For<PluginDocument>());
         var pluginPath = workspace.CreateDirectory("plugins");
-        var assemblyPath = typeof(LicensesListCommand).Assembly.Location;
+        var assemblyPath = typeof(HostFixtureCliCommand).Assembly.Location;
+#if MARKETPLACE_CONFORMANCE
+        if (marketplace)
+        {
+            assemblyPath = typeof(LicensesListCommand).Assembly.Location;
+        }
+#endif
         File.Copy(assemblyPath, Path.Combine(pluginPath, Path.GetFileName(assemblyPath)));
         var version = new Version(3, 0, 0);
-        const string pluginId = "SkyCD.Plugin.Accounts";
+        var pluginId = marketplace ? "SkyCD.Plugin.Accounts" : "skycd.translation";
+        var toolName = marketplace ? "skycd.licenses" : "skycd.fixture-records";
+        var collection = marketplace ? "licenses" : "records";
         manager.Discover(pluginPath, version);
 
         var bridge = new CliMcpBridge((stdout, stderr) => new CliHost(stdout, stderr, manager));
         try
         {
             var tools = await bridge.ListToolsAsync();
-            var tool = Assert.Single(tools, item => item.Name == "skycd.licenses");
+            var tool = Assert.Single(tools, item => item.Name == toolName);
             var input = new Dictionary<string, JsonNode?>
             {
-                ["args"] = new JsonArray("--store", workspace.GetPath("inventory.json"))
+                ["args"] = marketplace ? new JsonArray("--store", workspace.GetPath("inventory.json")) : new JsonArray()
             };
 
             var result = await bridge.InvokeToolAsync(tool.Name, input);
 
             Assert.True(result.Success, result.Error);
-            Assert.Empty(Assert.IsType<JsonArray>(result.Data?["licenses"]));
+            Assert.Empty(Assert.IsType<JsonArray>(result.Data?[collection]));
 
             manager.SavePluginEnabledStates([(pluginId, false)]);
             manager.Discover(pluginPath, version);
@@ -87,7 +99,6 @@ public sealed class CliMcpBridgeTests
             manager.Discover(null, version);
         }
     }
-#endif
 
     [Fact]
     public async Task InvokeTool_Open_ReturnsStructuredSuccess()

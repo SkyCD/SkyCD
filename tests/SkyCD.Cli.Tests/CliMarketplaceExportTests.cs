@@ -26,32 +26,6 @@ namespace SkyCD.Cli.Tests;
 public sealed partial class CliHostTests
 {
     [Fact]
-    public async Task Convert_OnlyReplacesAnExistingOutputWithOverwritePermission()
-    {
-        using var workspace = new TestWorkspace();
-        var inputPath = workspace.GetPath("catalog.ascd");
-        var outputPath = workspace.GetPath("catalog.csv");
-        await WriteAscdFixtureAsync(inputPath, """{"schemaVersion":"skycd.catalog.v1","payload":[]}""");
-        await File.WriteAllTextAsync(outputPath, "existing output");
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        var host = new CliHost(output, error);
-        string[] command = ["convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-csv"];
-
-        var protectedResult = await host.TryRunAsync(command);
-
-        Assert.Equal(CliExitCodes.InvalidArguments, protectedResult.ExitCode);
-        Assert.Contains("--overwrite", error.ToString(), StringComparison.Ordinal);
-        Assert.Equal("existing output", await File.ReadAllTextAsync(outputPath));
-
-        var overwriteResult = await host.TryRunAsync([.. command, "--overwrite"]);
-
-        Assert.Equal(CliExitCodes.Success, overwriteResult.ExitCode);
-        Assert.Contains("NodeId,ParentId,Kind,Name,SizeBytes", await File.ReadAllTextAsync(outputPath),
-            StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task Convert_AscdToCsv_PreservesHierarchyAcrossPropertyCasings()
     {
         using var workspace = new TestWorkspace();

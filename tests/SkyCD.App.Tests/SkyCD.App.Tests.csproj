@@ -70,15 +70,7 @@
         <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.WinCatalog" />
         <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Xml.Export" />
         <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Yaml.Export" />
-        <MarketplaceConformanceSource Include="BinaryScdNameLossTests.cs" />
         <MarketplaceConformanceSource Include="MarketplaceCatalogImportTests.cs" />
-        <MarketplaceConformanceSource Include="CatalogLoadServiceTests.cs" />
-        <MarketplaceConformanceSource Include="CatalogSubsetOrderTests.cs" />
-        <MarketplaceConformanceSource Include="FileFormatCompatibilityTests.cs" />
-        <MarketplaceConformanceSource Include="LegacyPathCaseCollisionTests.cs" />
-        <MarketplaceConformanceSource Include="LegacyPathNameLossTests.cs" />
-        <MarketplaceConformanceSource Include="PluginFileFormatAvailabilityTests.cs" />
-        <MarketplaceConformanceSource Include="SaveDataLossTests.cs" />
     </ItemGroup>
     <Import Project="../MarketplaceConformance.targets" />
 </Project>

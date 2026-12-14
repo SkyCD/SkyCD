@@ -7,8 +7,12 @@ using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
+#endif
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+#endif
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -22,6 +26,7 @@ public sealed class LegacyPathNameLossTests
 {
     private const string NameLoss = FileFormatDataLossFields.LegacyReservedPathSyntax;
 
+#if MARKETPLACE_CONFORMANCE
     [Theory]
     [InlineData("legacy-scd", ".scd", 6)]
     [InlineData("legacy-cscd", ".cscd", 6)]
@@ -115,6 +120,7 @@ public sealed class LegacyPathNameLossTests
         Assert.Contains(reopened, entry => entry.Name == "bad\0name.txt");
     }
 
+#endif
     [Theory]
     [InlineData("en", "Entry names changed by legacy path syntax")]
     [InlineData("lt", "Įrašų pavadinimai, kuriuos pakeis senojo formato kelio sintaksė")]

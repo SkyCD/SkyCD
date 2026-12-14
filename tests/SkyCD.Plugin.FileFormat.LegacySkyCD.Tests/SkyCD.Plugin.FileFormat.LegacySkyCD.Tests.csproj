@@ -4,7 +4,6 @@
         <ImplicitUsings>disable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
-        <IsTestProject Condition="'$(SkyCDMarketplaceTestPlugins)' == ''">false</IsTestProject>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="coverlet.collector" Version="10.1.0"/>
@@ -13,15 +12,13 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"/>
     </ItemGroup>
     <ItemGroup>
+        <ProjectReference Include="../SkyCD.TestSupport/SkyCD.TestSupport.csproj" />
         <ProjectReference Include="../Fixtures/SkyCD.Plugin.Sample.CatalogFixture/SkyCD.Plugin.Sample.CatalogFixture.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <PackageReference Include="SkyCD.UI.Localization" Version="[0.1.0-alpha.4]" />
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
     </ItemGroup>
     <ItemGroup>
-        <None Include="..\..\legacy\SkyCD\Samples\gamez.scd" Link="fixtures\gamez.scd" Condition="Exists('..\..\legacy\SkyCD\Samples\gamez.scd')">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
         <None Update="Fixtures\Scd\*.scd">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
@@ -30,12 +27,6 @@
         <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" />
         <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.LegacySkyCD" />
         <MarketplaceConformanceSource Include="LegacyCatalogFormatRegistrationTests.cs" />
-        <MarketplaceConformanceSource Include="LegacyFormatCancellationTests.cs" />
-        <MarketplaceConformanceSource Include="LegacyNullPathTests.cs" />
-        <MarketplaceConformanceSource Include="LegacyScdBinaryFormatRoutingTests.cs" />
-        <MarketplaceConformanceSource Include="LegacyScdBinaryTests.cs" />
-        <MarketplaceConformanceSource Include="LegacyScdPluginTests.cs" />
-        <MarketplaceConformanceSource Include="LegacyScdTestFiles.cs" />
     </ItemGroup>
     <Import Project="../MarketplaceConformance.targets" />
 </Project>
