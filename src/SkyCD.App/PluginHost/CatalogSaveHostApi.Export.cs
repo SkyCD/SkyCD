@@ -24,7 +24,7 @@ public sealed partial class CatalogSaveHostApi
     private FileFormatManager? fileFormats;
 
     public SkyCD.SDK.Services.IFileFormatService FileFormats => LazyInitializer.EnsureInitialized(ref fileFormats, () =>
-        new FileFormatManager(formats, () => openCatalog.Path, AssessDataLossAsync, WriteCatalogPartAsync, ProjectCatalogPartSizeAsync));
+        new FileFormatManager(formats, () => openCatalog.Path, AssessDataLossAsync, WriteCatalogPartAsync));
 
     private async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string formatId, string fileName,
         IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
@@ -32,14 +32,6 @@ public sealed partial class CatalogSaveHostApi
         var part = await CollectPartAsync(records, null, cancellationToken).ConfigureAwait(false);
         var context = exportContexts.GetValue(part.Capture, owner => CaptureExportContext(owner, cancellationToken));
         return await context.AssessDataLossAsync(formatId, fileName, part.Entries, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<FileFormatSizeProjection?> ProjectCatalogPartSizeAsync(string formatId, string fileName,
-        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
-    {
-        var part = await CollectPartAsync(records, null, cancellationToken).ConfigureAwait(false);
-        var context = exportContexts.GetValue(part.Capture, owner => CaptureExportContext(owner, cancellationToken));
-        return await context.ProjectSizeAsync(formatId, fileName, part.Entries, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<long> WriteCatalogPartAsync(string formatId, string fileName, IAsyncEnumerable<CatalogRecord> records,
@@ -133,7 +125,8 @@ public sealed partial class CatalogSaveHostApi
                     property => IsProtected(property.Key, property.Value, secretNames) ? "•••" : property.Value,
                     StringComparer.Ordinal)
             });
-            return scope.Formats.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(), scope, cancellationToken);
+            return scope.Formats.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(), scope,
+                cancellationToken, requireSuccessfulAssessment: true);
         }
 
         private static bool IsProtected(string key, object? value, IReadOnlySet<string> secretNames) =>
@@ -146,15 +139,6 @@ public sealed partial class CatalogSaveHostApi
             var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries, sourceIndex);
             return CatalogWritePreparation.BuildOutput(documents, rows,
                 scope.Tags, scope.Locations.Count > 0 ? scope.Locations : null);
-        }
-
-        public Task<FileFormatSizeProjection?> ProjectSizeAsync(string formatId, string fileName,
-            IReadOnlyList<CatalogEntry> entries, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var output = BuildOutput(formatId, entries);
-            return scope.Formats.ProjectCatalogPartSizeAsync(formatId, fileName, output.Records.ToAsyncEnumerable(),
-                output.Metadata, password, cancellationToken);
         }
 
         public async Task<long> WriteAsync(string formatId, string fileName, IReadOnlyList<CatalogEntry> entries,
