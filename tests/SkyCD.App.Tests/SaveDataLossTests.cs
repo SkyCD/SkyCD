@@ -16,7 +16,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.Csv.Export;
 using SkyCD.Plugin.FileFormat.Html.Export;
-using SkyCD.Plugin.FileFormat.Json.Export;
+using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.Markdown.Export;
@@ -114,7 +114,7 @@ public sealed class SaveDataLossTests
 
         var path = workspace.GetPath("catalog" + extension);
 
-        var output = CatalogWritePreparation.BuildOutput(formatId, BuildDocuments(), rows, null, null);
+        var output = CatalogWritePreparation.BuildOutput(BuildDocuments(), rows, null, null);
         await manager.WriteCatalogFileAsync(formatId, path, output.Records.ToAsyncEnumerable(), output.Metadata);
         var text = await ReadOutputAsync(formatId, path);
         Assert.Contains("Track.mp3", text);
@@ -138,7 +138,7 @@ public sealed class SaveDataLossTests
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
         var formatId = ascd ? "legacy-ascd" : "skycd-json";
-        var manager = new FileFormatManager([new JsonCatalogPlugin(), LegacyAscdReaderFixture.CreateReader()]);
+        var manager = new FileFormatManager([new JsonWriterFixture(), LegacyAscdReaderFixture.CreateReader()]);
         var service = new CatalogSaveService(manager);
         LocationDocument[] locations =
         [
@@ -513,7 +513,7 @@ public sealed class SaveDataLossTests
         var fileName = "part-2" + extension;
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath(fileName);
-        var output = CatalogWritePreparation.BuildOutput(formatId, [file], rows, null, null);
+        var output = CatalogWritePreparation.BuildOutput([file], rows, null, null);
         await manager.WriteCatalogFileAsync(formatId, path, output.Records.ToAsyncEnumerable(), output.Metadata);
         var import = await CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
         var reopened = CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { });
@@ -534,7 +534,7 @@ public sealed class SaveDataLossTests
         new LegacyScdPlugin(),
         new LegacyCscdPlugin(),
         LegacyAscdReaderFixture.CreateReader(),
-        new JsonCatalogPlugin(),
+        new JsonWriterFixture(),
         new CsvCatalogPlugin(),
         new YamlCatalogPlugin(),
         new TomlCatalogPlugin(),

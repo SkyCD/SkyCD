@@ -1,5 +1,5 @@
 using System.IO;
-using SkyCD.Plugin.FileFormat.Json.Export;
+using SkyCD.Plugin.Sample.CatalogFixture;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -9,8 +9,8 @@ public sealed class PluginIconResourceTests
     [Fact]
     public void PluginAssembly_ContainsTheMultiresolutionIcon()
     {
-        Assert.Null(typeof(JsonCatalogPlugin).Assembly.GetManifestResourceStream("SkyCD.Plugin.Icon.png"));
-        using var stream = typeof(JsonCatalogPlugin).Assembly.GetManifestResourceStream("SkyCD.Plugin.Icon.ico");
+        Assert.Null(typeof(JsonWriterFixture).Assembly.GetManifestResourceStream("SkyCD.Plugin.Icon.png"));
+        using var stream = typeof(JsonWriterFixture).Assembly.GetManifestResourceStream("SkyCD.Plugin.Icon.ico");
         Assert.NotNull(stream);
         using var reader = new BinaryReader(stream);
         Assert.Equal(0, reader.ReadUInt16());

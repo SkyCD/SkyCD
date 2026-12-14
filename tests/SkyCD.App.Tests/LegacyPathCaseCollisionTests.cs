@@ -24,6 +24,28 @@ public sealed class LegacyPathCaseCollisionTests
     [Theory]
     [InlineData("legacy-scd", ".scd")]
     [InlineData("legacy-cscd", ".cscd")]
+    [InlineData("legacy-scd-binary", ".scd")]
+    public async Task WriterRejectsHttpsDotSegmentsWithoutCreatingDestination(string formatId, string extension)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog" + extension);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+        CatalogDocument[] documents =
+        [
+            new() { Id = "root", Name = "https://example.com/", Type = CatalogDocumentType.NetworkFolder },
+            new() { Id = "child", Name = "..", ParentId = "root" }
+        ];
+
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => new CatalogSaveService(formats)
+            .SaveAsync(target, documents, [], confirmLoss: null, selectedFormatId: formatId));
+
+        Assert.Equal("..", error.Data["SkyCD.FileFormats.Legacy.HttpsDotSegment"]);
+        Assert.False(File.Exists(target));
+    }
+
+    [Theory]
+    [InlineData("legacy-scd", ".scd")]
+    [InlineData("legacy-cscd", ".cscd")]
     public async Task TextWarnsWhenGeneratedSizeExceedsReaderRange(string formatId, string extension)
     {
         using var workspace = new TestWorkspace();

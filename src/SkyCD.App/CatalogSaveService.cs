@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
+using SkyCD.App.Localization;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
@@ -49,22 +50,28 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         CatalogFormatMetadata? sourceMetadata = null)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
-        // Assess the original property keys before building the collapsed write rows.
-        var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(formats, formatId, path);
-        var collisionLoss = CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties);
-        if (confirmLoss is null && (collisionLoss.Count > 0 || sourceMetadata?.GetLoss(formatId).Count > 0))
+        if (confirmLoss is null)
         {
-            return null;
+            if (sourceMetadata?.GetLoss(formatId).Count > 0)
+            {
+                return null;
+            }
+
+            var records = documents.Select(document => CatalogRecordProjection.Read(document)).ToAsyncEnumerable();
+            var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), records, catalogScopeItems,
+                cancellationToken);
+            if (CatalogDataLossText.HasCompatibilityAdvisory(reportedLoss))
+            {
+                return null;
+            }
         }
 
-        var rows = CatalogWritePreparation.BuildRows(formatId, documents, preserveExactProperties, forExport: false);
+        var rows = CatalogWritePreparation.BuildRows(documents, forExport: false);
 
         if (confirmLoss is not null)
         {
-            var lossScopeItems = CatalogWritePreparation.GetLossScopeItems(formatId, catalogScopeItems,
-                tagDefinitions, locationDefinitions);
-            var loss = await CatalogWritePreparation.AssessAsync(formats, formatId, path, documents, rows, lossScopeItems,
-                collisionLoss, cancellationToken);
+            var loss = await CatalogWritePreparation.AssessAsync(formats, formatId, path, documents, rows, catalogScopeItems,
+                cancellationToken);
             loss = loss.Concat(sourceMetadata?.GetLoss(formatId) ?? []).ToArray();
 
             if (loss.Count > 0)
@@ -79,7 +86,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
         }
 
-        var payload = CatalogWritePreparation.BuildOutput(formatId, documents, rows, tagDefinitions, locationDefinitions);
+        var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, locationDefinitions);
         if (sourceMetadata is not null)
             payload = payload with { Metadata = sourceMetadata.Merge(formatId, payload.Metadata) };
         await WriteWithElevatedRetryAsync(formatId, path, payload, cancellationToken,
@@ -93,10 +100,11 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var destination = Path.GetFullPath(path);
+        var metadata = payload.Metadata;
         try
         {
             await formats.WriteCatalogFileAsync(formatId, destination, payload.Records.ToAsyncEnumerable(),
-                payload.Metadata, cancellationToken: cancellationToken, allowInPlaceFallback: allowInPlaceFallback);
+                metadata, cancellationToken: cancellationToken, allowInPlaceFallback: allowInPlaceFallback);
         }
         catch (CatalogSaveIOException destinationError) when (commitElevated is not null)
         {
@@ -107,7 +115,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             {
                 // Keep serialization in this process. The elevated process only commits the bytes.
                 await formats.WriteCatalogAsync(formatId, stagedFile, payload.Records.ToAsyncEnumerable(),
-                    payload.Metadata, cancellationToken);
+                    metadata, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!await commitElevated(stagedFile, destination))
                 {
@@ -160,9 +168,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             if (confirmLoss is null || !await confirmLoss(new CatalogSavePreview(displayName, metadataLoss)))
                 return null;
         }
-        var rows = CatalogWritePreparation.BuildRows(formatId, documents,
-            CatalogWritePreparation.SupportsExactProperties(formats, formatId, path), forExport: true);
-        var payload = CatalogWritePreparation.BuildOutput(formatId, documents, rows, tagDefinitions, locationDefinitions);
+        var rows = CatalogWritePreparation.BuildRows(documents, forExport: true);
+        var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, locationDefinitions);
         if (sourceMetadata is not null)
             payload = payload with { Metadata = sourceMetadata.Merge(formatId, payload.Metadata) };
         await WriteWithElevatedRetryAsync(formatId, path, payload, cancellationToken,

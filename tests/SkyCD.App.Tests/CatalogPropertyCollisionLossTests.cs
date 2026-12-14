@@ -13,7 +13,7 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.FileFormat.Json.Export;
+using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -61,57 +61,13 @@ public sealed class CatalogPropertyCollisionLossTests
                 return Task.FromResult(true);
             }, selectedFormatId: "skycd-json"));
 
-            await AssertKeptOriginalPairAsync(path, original[0]);
+            await AssertKeptOriginalPairsAsync(path, original);
             Assert.Equal(original, document.Properties);
         }
         finally
         {
             CultureInfo.CurrentCulture = previousCulture;
         }
-    }
-
-    [Fact]
-    public void ExhaustedOlderReaderBudgetReportsUnverifiedEntriesSeparatelyFromKnownConflicts()
-    {
-        var unverified = new CatalogDocument
-        {
-            Id = "unchecked",
-            Name = "Unchecked",
-            Properties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["Author"] = "value",
-                ["Publisher"] = "value"
-            })
-        };
-        var known = new CatalogDocument
-        {
-            Id = "known",
-            Name = "Known",
-            Properties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["Rating"] = "3",
-                ["rating"] = "4"
-            })
-        };
-
-        var exact = CatalogPropertyCollisionLoss.Assess([unverified, known],
-            preservesExactNames: true, comparisonsRemaining: 0);
-        Assert.Collection(exact, collision =>
-        {
-            Assert.Equal(CatalogPropertyCollisionLoss.OlderReaderField, collision.Name);
-            Assert.Equal(1, collision.AffectedCount);
-            Assert.Contains("Known", collision.Sample);
-        }, uncheckedEntries =>
-        {
-            Assert.Equal(CatalogPropertyCollisionLoss.OlderReaderUncheckedField, uncheckedEntries.Name);
-            Assert.Equal(1, uncheckedEntries.AffectedCount);
-            Assert.Null(uncheckedEntries.Sample);
-        });
-
-        var lossy = Assert.Single(CatalogPropertyCollisionLoss.Assess([unverified, known],
-            preservesExactNames: false, comparisonsRemaining: 0));
-        Assert.Equal(CatalogPropertyCollisionLoss.Field, lossy.Name);
-        Assert.Equal(1, lossy.AffectedCount);
     }
 
     [Fact]
@@ -182,7 +138,7 @@ public sealed class CatalogPropertyCollisionLossTests
             static void AssertWarning(IReadOnlyList<FileFormatDataLossItem> items)
             {
                 var warning = Assert.Single(items);
-                Assert.Equal(CatalogPropertyCollisionLoss.OlderReaderField, warning.Name);
+                Assert.Equal("propertyNameOlderReaderCompatibility", warning.Name);
                 Assert.Equal(1, warning.AffectedCount);
                 Assert.Contains("Report", warning.Sample);
                 Assert.Contains("I", warning.Sample);
@@ -233,7 +189,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 AssertCollisionWarning(await writer.AssessDataLossAsync(Path.GetFileName(path), records), entry.Id, 1);
                 Assert.False(File.Exists(path));
                 await writer.WriteAsync(path, records);
-                await AssertKeptOriginalPairAsync(path, original[entry.Id][0]);
+                await AssertKeptOriginalPairsAsync(path, original[entry.Id]);
             }
 
             Assert.All(source.GetAll(), document => Assert.Equal(original[document.Id], document.Properties));
@@ -246,9 +202,13 @@ public sealed class CatalogPropertyCollisionLossTests
 
     private sealed class AlternateJsonWriter : IFileWriter
     {
-        private readonly JsonCatalogPlugin writer = new();
+        private readonly JsonWriterFixture writer = new();
 
         public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { CanRead = true };
+
+        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+            IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+            ((IFileWriter)writer).AssessDataLossAsync(fileName, records, cancellationToken);
 
         public Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken) =>
@@ -265,18 +225,21 @@ public sealed class CatalogPropertyCollisionLossTests
     private static void AssertCollisionWarning(IReadOnlyList<FileFormatDataLossItem> warnings, string sample, int affected)
     {
         var item = Assert.Single(warnings);
-        Assert.Equal(CatalogPropertyCollisionLoss.Field, item.Name);
+        Assert.Equal("propertyNameOlderReaderCompatibility", item.Name);
         Assert.Equal(affected, item.AffectedCount);
         Assert.Contains(sample, item.Sample, StringComparison.Ordinal);
     }
 
-    private static async Task AssertKeptOriginalPairAsync(string path, KeyValuePair<string, object?> original)
+    private static async Task AssertKeptOriginalPairsAsync(string path, IReadOnlyList<KeyValuePair<string, object?>> original)
     {
         await using var stream = File.OpenRead(path);
         using var json = await JsonDocument.ParseAsync(stream);
         var row = Assert.Single(json.RootElement.GetProperty("payload").EnumerateArray());
-        var property = Assert.Single(row.GetProperty("properties").EnumerateObject());
-        Assert.Equal(original.Key, property.Name);
-        Assert.Equal(original.Value, property.Value.GetString());
+        var properties = row.GetProperty("properties");
+        Assert.Equal(original.Count, properties.EnumerateObject().Count());
+        foreach (var (name, value) in original)
+        {
+            Assert.Equal(value, properties.GetProperty(name).GetString());
+        }
     }
 }

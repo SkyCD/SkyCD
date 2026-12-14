@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
-using SkyCD.Plugin.FileFormat.Json.Export;
+using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
@@ -57,7 +57,7 @@ public sealed class CatalogPropertyHydrationTests
                 })
         });
 
-        var formats = new FileFormatManager([new JsonCatalogPlugin(), LegacyAscdReaderFixture.CreateReader()]);
+        var formats = new FileFormatManager([new JsonWriterFixture(), LegacyAscdReaderFixture.CreateReader()]);
         var savePath = workspace.CreateFile("saved" + extension, "existing");
         var save = new CatalogSaveService(formats);
         Task<bool> ConfirmSave(CatalogSavePreview preview, bool accept)
@@ -109,8 +109,8 @@ public sealed class CatalogPropertyHydrationTests
         static void AssertCompatibilityWarning(
             IReadOnlyList<SkyCD.SDK.Capabilities.FileFormats.FileFormatDataLossItem> items)
         {
-            Assert.DoesNotContain(items, item => item.Name == CatalogPropertyCollisionLoss.Field);
-            var warning = Assert.Single(items, item => item.Name == CatalogPropertyCollisionLoss.OlderReaderField);
+            Assert.DoesNotContain(items, item => item.Name == "propertyNameCollisions");
+            var warning = Assert.Single(items, item => item.Name == "propertyNameOlderReaderCompatibility");
             Assert.Equal(1, warning.AffectedCount);
             Assert.Contains("Exact", warning.Sample, StringComparison.Ordinal);
         }

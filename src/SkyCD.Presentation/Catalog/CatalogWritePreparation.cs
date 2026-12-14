@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.FileFormats;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Locations;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -18,10 +17,9 @@ namespace SkyCD.Presentation.Catalog;
 internal static class CatalogWritePreparation
 {
     internal static List<Dictionary<string, object?>> BuildRows(
-        string formatId, IReadOnlyList<CatalogDocument> documents, bool preserveExactProperties, bool forExport)
+        IReadOnlyList<CatalogDocument> documents, bool forExport)
     {
-        var rows = CatalogSaveSnapshot.BuildRows(documents, preserveExactProperties: preserveExactProperties,
-            includeUnresolvedAscdStatuses: IsAscd(formatId));
+        var rows = CatalogSaveSnapshot.BuildRows(documents);
         if (forExport)
         {
             foreach (var row in rows)
@@ -40,92 +38,57 @@ internal static class CatalogWritePreparation
     internal static async Task<IReadOnlyList<FileFormatDataLossItem>> AssessAsync(
         FileFormatManager formats, string formatId, string path, IReadOnlyList<CatalogDocument> documents,
         List<Dictionary<string, object?>> rows, IReadOnlyList<FileFormatDataLossItem> lossScopeItems,
-        IReadOnlyList<FileFormatDataLossItem> collisionLoss, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
-        var records = documents.Select(document => CatalogRecordProjection.Read(document));
+        var records = documents.Select((document, index) => CatalogRecordProjection.Read(document) with
+        {
+            Path = rows[index].GetValueOrDefault("path") as string
+        });
         var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
             records.ToAsyncEnumerable(), lossScopeItems, cancellationToken).ConfigureAwait(false);
-        var loss = reportedLoss
-            .Concat(LegacyAscdPropertyLoss.Assess(formatId, documents))
-            .Concat(collisionLoss).ToList();
+        var loss = reportedLoss.ToList();
+        var legacyLoss = new List<FileFormatDataLossItem>();
         if (LegacyPathCaseCollisions.SupportsFormat(formatId))
         {
             var caseCollisions = new LegacyPathCaseCollisions();
             caseCollisions.AddPart(rows, formatId, cancellationToken);
-            loss.AddRange(caseCollisions.CreateLossItems());
+            legacyLoss.AddRange(caseCollisions.CreateLossItems());
             var sizeNames = new LegacySizeNameLoss();
             sizeNames.AddPart(rows, formatId, cancellationToken);
             if (sizeNames.CreateLossItem() is { } sizeLoss)
             {
-                loss.Add(sizeLoss);
+                legacyLoss.Add(sizeLoss);
             }
         }
 
+        // Older installed writers rely on the host's assessment. Use their fallback only
+        // for diagnostics that the selected writer did not already report.
+        loss.AddRange(legacyLoss.Where(fallback => !reportedLoss.Any(item =>
+            item.Category == fallback.Category && item.Name.Equals(fallback.Name, StringComparison.OrdinalIgnoreCase))));
         return loss;
     }
 
-    internal static IReadOnlyList<FileFormatDataLossItem> GetLossScopeItems(
-        string formatId, IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
-        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
+    private static Dictionary<string, object?> BuildMetadata(
+        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
     {
-        if (IsAscd(formatId))
-        {
-            catalogScopeItems = catalogScopeItems.Where(item => item.Category != FileFormatDataLossCategories.Statuses ||
-                item.Name != "statusDefinitions").ToArray();
-        }
-
-        if (!IsNativeJson(formatId) && !IsAscd(formatId))
-        {
-            return catalogScopeItems;
-        }
-
-        return catalogScopeItems.Where(item =>
-            !(tagDefinitions is { Count: > 0 } && item.Category == CatalogScopeDataService.TagDefinitionsCategory &&
-                item.Name == CatalogScopeDataService.TagDefinitionsName) &&
-            !(locationDefinitions is not null && item.Category == CatalogScopeDataService.LocationDefinitionsCategory &&
-                item.Name == CatalogScopeDataService.LocationDefinitionsName)).ToArray();
-    }
-
-    internal static bool IsAscd(string formatId) => formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
-
-    internal static object BuildPayload(string formatId, List<Dictionary<string, object?>> rows,
-        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
-    {
-        // Validate the exceptional URL segment before the provider converts typed errors
-        // into text. This also covers byte-cap measurement and saves without confirmation.
-        if (LegacyPathCaseCollisions.SupportsFormat(formatId) &&
-            rows.Any(row => row["name"] is "." or ".."))
-        {
-            LegacyRowPaths.Build(rows,
-                textFormat: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
-        }
-
-        var preparedRows = LegacyAscdPropertyLoss.PrepareRows(formatId, rows);
-        if ((!IsNativeJson(formatId) && !IsAscd(formatId)) ||
-            (tagDefinitions is not { Count: > 0 } && locationDefinitions is null))
-        {
-            return preparedRows;
-        }
-
-        var payload = new Dictionary<string, object?> { ["nodes"] = preparedRows };
+        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
         if (tagDefinitions is { Count: > 0 })
         {
-            payload["tagDefinitions"] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
+            metadata[CatalogScopeDataService.TagDefinitionsName] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
         }
 
         if (locationDefinitions is not null)
         {
-            payload[CatalogScopeDataService.LocationDefinitionsName] = locationDefinitions;
+            metadata[CatalogScopeDataService.LocationDefinitionsName] = locationDefinitions;
         }
 
-        return payload;
+        return metadata;
     }
 
-    internal static CatalogFileOutput BuildOutput(string formatId,
+    internal static CatalogFileOutput BuildOutput(
         IReadOnlyList<CatalogDocument> documents, List<Dictionary<string, object?>> rows,
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
     {
-        var payload = BuildPayload(formatId, rows, tagDefinitions, locationDefinitions);
         var locationsById = locationDefinitions?.ToDictionary(static location => location.Id, StringComparer.Ordinal);
         var records = documents.Select((document, index) =>
         {
@@ -150,34 +113,7 @@ internal static class CatalogWritePreparation
                 ChildrenCount = (long)row["childrenCount"]!
             };
         });
-        var sections = payload is IReadOnlyDictionary<string, object?> fields
-            ? fields.Where(field => !string.Equals(field.Key, "nodes", StringComparison.Ordinal))
-                .ToDictionary(field => field.Key, field => field.Value, StringComparer.Ordinal)
-            : null;
-
-        return new CatalogFileOutput(records, sections);
+        var metadata = BuildMetadata(tagDefinitions, locationDefinitions);
+        return new CatalogFileOutput(records, metadata.Count == 0 ? null : metadata);
     }
-
-    internal static bool SupportsExactProperties(FileFormatManager manager, string formatId, string? fileName)
-    {
-        var expectedType = formatId.ToLowerInvariant() switch
-        {
-            "skycd-json" => "SkyCD.Plugin.FileFormat.Json.Export.JsonCatalogPlugin",
-            "legacy-ascd" => "SkyCD.Plugin.FileFormat.NativeSkyCD.NativeAscdPlugin",
-            _ => null
-        };
-        if (expectedType is null)
-        {
-            return false;
-        }
-
-        var writer = manager.GetWriterForFormat(formatId, fileName);
-        var writerType = writer.GetType();
-        var expectedAssembly = expectedType[..expectedType.LastIndexOf('.')];
-        return writerType.FullName == expectedType && writerType.Assembly.GetName().Name == expectedAssembly &&
-            writerType.GetProperty("ExactPropertyNamesVersion")?.GetValue(writer) is 1;
-    }
-
-    private static bool IsNativeJson(string formatId) =>
-        string.Equals(formatId, "skycd-json", StringComparison.OrdinalIgnoreCase);
 }

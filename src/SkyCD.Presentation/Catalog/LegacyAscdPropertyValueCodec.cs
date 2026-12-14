@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -11,17 +10,11 @@ namespace SkyCD.Presentation.Catalog;
 internal static class LegacyAscdPropertyValueCodec
 {
     private const string Encoding = "skycd-json-v1";
-    internal const int MaximumDepth = 48;
 
     internal const string HistoricalJsonObjectAttribute = "skycdHistoricalJsonObject";
 
     internal static bool IsHistoricalPropertiesMarkup(string markup) => markup.TrimStart().StartsWith(
         $"<properties {HistoricalJsonObjectAttribute}=\"1\"", StringComparison.Ordinal);
-
-    internal static bool IsJsonPropertyName(string name) => name.Length > 0 && IsValidUnicode(name);
-
-    internal static bool CanPreserveJson(string name, object? value) =>
-        IsJsonPropertyName(name) && CanEncode(value, 0);
 
     internal static bool IsOriginalPropertiesMarkup(string xml)
     {
@@ -94,72 +87,6 @@ internal static class LegacyAscdPropertyValueCodec
             // Recover the plain value from a malformed typed extension, as earlier readers do.
             return value;
         }
-    }
-
-    private static bool CanEncode(object? value, int depth)
-    {
-        if (depth > MaximumDepth)
-        {
-            return false;
-        }
-
-        return value switch
-        {
-            null or bool or byte or sbyte or short or ushort or int or uint or long or ulong => true,
-            string text => IsValidUnicode(text),
-            float number => float.IsFinite(number),
-            double number => double.IsFinite(number),
-            JsonElement element => CanEncodeJson(element, depth),
-            IDictionary dictionary => CanEncodeDictionary(dictionary, depth),
-            Array array when !IsSupportedArray(array) => false,
-            IList list => list.Cast<object?>().All(item => CanEncode(item, depth + 1)),
-            _ => false
-        };
-    }
-
-    private static bool CanEncodeDictionary(IDictionary dictionary, int depth)
-    {
-        var keys = new HashSet<string>(StringComparer.Ordinal);
-        foreach (DictionaryEntry entry in dictionary)
-        {
-            if (entry.Key is not string key || !IsJsonPropertyName(key) || !keys.Add(key) ||
-                !CanEncode(entry.Value, depth + 1))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    internal static bool IsSupportedArray(Array array) => array.Rank == 1 && array.GetLowerBound(0) == 0;
-
-    private static bool CanEncodeJson(JsonElement value, int depth)
-    {
-        try
-        {
-            return value.ValueKind switch
-            {
-                JsonValueKind.Undefined => false,
-                JsonValueKind.String => IsValidUnicode(value.GetString()!),
-                JsonValueKind.Number => TryReadNumber(value, out _),
-                JsonValueKind.Array => value.EnumerateArray().All(item => CanEncode(item, depth + 1)),
-                JsonValueKind.Object => CanEncodeJsonObject(value, depth),
-                _ => true
-            };
-        }
-        catch (InvalidOperationException)
-        {
-            // System.Text.Json rejects an escaped unpaired UTF-16 surrogate when materializing text.
-            return false;
-        }
-    }
-
-    private static bool CanEncodeJsonObject(JsonElement value, int depth)
-    {
-        var keys = new HashSet<string>(StringComparer.Ordinal);
-        return value.EnumerateObject().All(property => IsJsonPropertyName(property.Name) && keys.Add(property.Name) &&
-            CanEncode(property.Value, depth + 1));
     }
 
     private static object? ReadJsonValue(JsonElement value) => value.ValueKind switch
@@ -285,25 +212,5 @@ internal static class LegacyAscdPropertyValueCodec
         var significantDigits = digits.TrimEnd('0');
         return (negative, significantDigits,
             (long)exponent - fractionLength + digits.Length - significantDigits.Length);
-    }
-
-    private static bool IsValidUnicode(string text)
-    {
-        for (var index = 0; index < text.Length; index++)
-        {
-            if (char.IsHighSurrogate(text[index]))
-            {
-                if (++index == text.Length || !char.IsLowSurrogate(text[index]))
-                {
-                    return false;
-                }
-            }
-            else if (char.IsLowSurrogate(text[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }
