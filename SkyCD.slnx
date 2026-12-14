@@ -30,6 +30,7 @@
         <Project Path="tests/SkyCD.TestSupport.Tests/SkyCD.TestSupport.Tests.csproj"/>
         <Project Path="tests/SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
         <Project Path="tests/Fixtures/SkyCD.Plugin.Sample.CatalogFixture/SkyCD.Plugin.Sample.CatalogFixture.csproj"/>
+        <Project Path="tests/Fixtures/SkyCD.Plugin.Sample.HostFixture/SkyCD.Plugin.Sample.HostFixture.csproj"/>
         <Project Path="tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj"/>
     </Folder>
     <Folder Name="/tests/fixtures/">

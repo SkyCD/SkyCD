@@ -1,3 +1,4 @@
+using System.Runtime.Loader;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -19,7 +20,6 @@ using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.TestSupport;
 using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.SDK.Capabilities.Provisioning;
-using InstalledTranslator = SkyCD.Plugin.Feature.Translation.Provisioning.ITranslator;
 using Xunit;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
@@ -136,24 +136,29 @@ public sealed class TranslationIntegrationTests
         }
     }
 
-    [Fact]
-    public void InstalledProviderAndGenDescShareTheContractAcrossPluginFolders()
+    [Theory]
+    [InlineData(false)]
+#if MARKETPLACE_CONFORMANCE
+    [InlineData(true)]
+#endif
+    public void InstalledProviderAndGenDescShareTheContractAcrossPluginFolders(bool marketplace)
     {
         using var workspace = new TestWorkspace();
-        var providerAssembly = typeof(InstalledTranslator).Assembly;
+        var providerName = marketplace ? "SkyCD.Plugin.Feature.Translation" : "SkyCD.Plugin.Sample.HostFixture";
+        var providerFile = providerName + ".dll";
         var genDescAssembly = typeof(GenDescPlugin).Assembly;
         var genDescFolder = workspace.CreateDirectory("GenDesc");
         var translationFolder = workspace.CreateDirectory("Translation");
         File.Copy(genDescAssembly.Location, Path.Combine(genDescFolder, Path.GetFileName(genDescAssembly.Location)));
-        File.Copy(providerAssembly.Location, Path.Combine(translationFolder, Path.GetFileName(providerAssembly.Location)));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, providerFile), Path.Combine(translationFolder, providerFile));
 
         var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
         var assemblies = factory.BuildFromPaths([genDescFolder, translationFolder]);
-        var provider = Assert.Single(assemblies, assembly => assembly.GetName().Name == providerAssembly.GetName().Name);
+        var provider = Assert.Single(assemblies, assembly => assembly.GetName().Name == providerName);
         var consumer = Assert.Single(assemblies, assembly => assembly.GetName().Name == genDescAssembly.GetName().Name);
 
-        Assert.NotSame(providerAssembly, provider);
-        Assert.DoesNotContain(consumer.GetReferencedAssemblies(), reference => reference.Name == providerAssembly.GetName().Name);
+        Assert.NotSame(AssemblyLoadContext.Default, AssemblyLoadContext.GetLoadContext(provider));
+        Assert.DoesNotContain(consumer.GetReferencedAssemblies(), reference => reference.Name == providerName);
 
         var discover = new DiscoveredPluginFactory();
         var translation = discover.BuildFromAssembly(provider);

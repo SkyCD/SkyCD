@@ -3,7 +3,9 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+#if MARKETPLACE_CONFORMANCE
 using System.IO.Compression;
+#endif
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -14,8 +16,10 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Catalog;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+#endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
@@ -61,6 +65,7 @@ public sealed class CatalogLoadServiceTests
         }
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Fact]
     public async Task SaveAndReopenCscdDoesNotAddLibraryRoot()
     {
@@ -87,6 +92,7 @@ public sealed class CatalogLoadServiceTests
             loader.LoadWithFormatAsync(path, (payload, formatId, _) =>
                 CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId, () => { }), new RecordingProgress());
     }
+#endif
 
     [Fact]
     public async Task Import_RejectsDuplicateJsonIdsBeforeCatalogReplacement()
@@ -115,6 +121,7 @@ public sealed class CatalogLoadServiceTests
         Assert.Contains("'record'", duplicate.Message);
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Theory]
     [InlineData("binary-sample.scd")]
     [InlineData("text-sample.scd")]
@@ -134,7 +141,9 @@ public sealed class CatalogLoadServiceTests
         Assert.Equal(progress.Values.Order(), progress.Values);
         Assert.Equal(100, progress.Values.Last());
     }
+#endif
 
+#if MARKETPLACE_CONFORMANCE
     [Fact]
     public async Task LoadAsync_ReopensBothNewlySavedScdEncodings()
     {
@@ -156,7 +165,9 @@ public sealed class CatalogLoadServiceTests
             Assert.Contains(imported, entry => entry.Name == "note.txt" && entry.Type == CatalogDocumentType.File);
         }
     }
+#endif
 
+#if MARKETPLACE_CONFORMANCE
     [Theory]
     [InlineData("legacy-scd", ".scd")]
     [InlineData("legacy-cscd", ".cscd")]
@@ -197,7 +208,9 @@ public sealed class CatalogLoadServiceTests
         Assert.Equal((importedFolder.Id, file.Type, file.Size),
             (importedFile.ParentId, importedFile.Type, importedFile.Size));
     }
+#endif
 
+#if MARKETPLACE_CONFORMANCE
     [Theory]
     [InlineData(false, ".scd")]
     [InlineData(true, ".cscd")]
@@ -231,18 +244,22 @@ public sealed class CatalogLoadServiceTests
         Assert.Equal((folder.Id, CatalogDocumentType.File, 48L),
             (lastSegment.ParentId, lastSegment.Type, lastSegment.Size));
     }
+#endif
 
     [Fact]
     public async Task NewCatalog_ClearsTheWorkingCopy_AndSavesOnlyNewEntries()
     {
-        var originalPath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "text-sample.scd");
+        using var workspace = new TestWorkspace();
+        var originalPath = workspace.GetPath("original.ascd");
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
+        await new CatalogSaveService(formats).SaveAsync(originalPath,
+            [new CatalogDocument { Id = "original", Name = "Original disk", Type = CatalogDocumentType.Media }],
+            [], _ => Task.FromResult(true));
         var originalBytes = await File.ReadAllBytesAsync(originalPath);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyAscdReaderFixture.CreateReader()]);
         var loader = new CatalogLoadService(formats);
         var original = await loader.LoadAsync(originalPath,
             (payload, _) => CatalogImportTests.Extract(payload!), new RecordingProgress());
 
-        using var workspace = new TestWorkspace();
         var databaseDirectory = workspace.Root;
         var databaseManager = new DatabaseManager();
         global::Couchbase.Lite.Database? database = null;
@@ -364,9 +381,9 @@ public sealed class CatalogLoadServiceTests
         Assert.Equal(75, vm.ProgressValue);
         try
         {
-            var service = new CatalogLoadService(new FileFormatManager([new LegacyScdPlugin()]));
+            var service = new CatalogLoadService(new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]));
             await Assert.ThrowsAsync<FileNotFoundException>(() => service.LoadAsync(
-                Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".scd"), (_, _) => 0, new RecordingProgress()));
+                Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".ascd"), (_, _) => 0, new RecordingProgress()));
             vm.StatusText = "Load failed";
         }
         finally

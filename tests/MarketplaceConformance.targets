@@ -1,0 +1,19 @@
+<Project>
+    <!-- These tests consume already built plugin assemblies. The host restore graph never includes those packages. -->
+    <PropertyGroup Condition="'$(SkyCDMarketplaceTestPlugins)' != ''">
+        <OutputPath>bin/MarketplaceConformance/$(Configuration)/</OutputPath>
+        <DefineConstants>$(DefineConstants);MARKETPLACE_CONFORMANCE</DefineConstants>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(SkyCDMarketplaceTestPlugins)' == ''">
+        <Compile Remove="@(MarketplaceConformanceSource)" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(SkyCDMarketplaceTestPlugins)' != ''">
+        <Reference Include="@(MarketplaceTestPlugin->'$(SkyCDMarketplaceTestPlugins)/%(Identity)/%(Identity).dll')" />
+    </ItemGroup>
+    <Target Name="ValidateMarketplaceConformanceAssemblies"
+            BeforeTargets="ResolveAssemblyReferences"
+            Condition="'$(SkyCDMarketplaceTestPlugins)' != ''">
+        <Error Condition="!Exists('$(SkyCDMarketplaceTestPlugins)/%(MarketplaceTestPlugin.Identity)/%(MarketplaceTestPlugin.Identity).dll')"
+               Text="Marketplace conformance requires %(MarketplaceTestPlugin.Identity).dll in the corresponding folder under SkyCDMarketplaceTestPlugins." />
+    </Target>
+</Project>

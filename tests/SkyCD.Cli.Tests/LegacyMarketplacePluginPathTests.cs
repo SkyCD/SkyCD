@@ -17,7 +17,7 @@ public sealed class LegacyMarketplacePluginPathTests
         using var workspace = new TestWorkspace();
         var installedPath = workspace.CreateDirectory("InstalledPlugins");
         var legacyRoot = workspace.CreateDirectory(Path.Combine("state", "plugins"));
-        const string pluginProject = "SkyCD.Plugin.FileFormat.LegacySkyCD";
+        const string pluginProject = "SkyCD.Plugin.Sample.CatalogFixture";
         var legacyPlugin = workspace.CreateDirectory(Path.Combine("state", "plugins", pluginProject));
         var installedPlugins = Path.Combine(AppContext.BaseDirectory, "Plugins");
         var assembly = pluginProject + ".dll";
@@ -39,7 +39,7 @@ public sealed class LegacyMarketplacePluginPathTests
                     IFileWriter writer => writer.SupportedFormat,
                     _ => null
                 }).OfType<FileFormatDescriptor>().ToArray();
-            Assert.Contains(formats, format => format.FormatId == "legacy-scd-binary" && !format.CanRead && format.CanWrite);
+            Assert.Contains(formats, format => format.FormatId == "legacy-ascd" && format.CanRead && format.CanWrite);
         }
         finally
         {

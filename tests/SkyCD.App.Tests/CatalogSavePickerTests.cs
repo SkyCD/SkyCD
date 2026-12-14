@@ -5,11 +5,15 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.Views;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.Csv.Export;
+#endif
 using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+#endif
 using SkyCD.TestSupport;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
@@ -79,6 +83,7 @@ public sealed class CatalogSavePickerTests
         Assert.Equal("Alpha", fileTypes.Name);
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Theory]
     [InlineData("legacy-scd", false)]
     [InlineData("legacy-scd-binary", true)]
@@ -146,6 +151,7 @@ public sealed class CatalogSavePickerTests
                 selectedFormatId: selectedFormatId));
         Assert.Equal("Existing catalog", await File.ReadAllTextAsync(target));
     }
+#endif
 
     private sealed class FakeWritablePlugin(string formatId, string displayName, params string[] extensions)
         : IFileWriter
@@ -160,6 +166,7 @@ public sealed class CatalogSavePickerTests
         }
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Fact]
     public void Create_DefaultsToNativeCatalogAndKeepsStructuredFormatsInExport()
     {
@@ -174,4 +181,5 @@ public sealed class CatalogSavePickerTests
         Assert.Equal(["skycd-csv", "skycd-csv-list", "skycd-json"],
             manager.GetExportFormats().Select(format => format.FormatId));
     }
+#endif
 }

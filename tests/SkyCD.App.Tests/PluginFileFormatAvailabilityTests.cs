@@ -28,7 +28,7 @@ namespace SkyCD.App.Tests;
 /// </summary>
 public sealed class PluginFileFormatAvailabilityTests : IDisposable
 {
-    private const string PluginAssemblyFileName = "SkyCD.Plugin.FileFormat.LegacySkyCD.dll";
+    private const string PluginAssemblyFileName = "SkyCD.Plugin.Sample.CatalogFixture.dll";
 
     private readonly TestWorkspace workspace = new();
     private readonly DatabaseManager databaseManager = new();
@@ -77,7 +77,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
             Directory.SetCurrentDirectory(workspace.Root);
             CreateSynchronizer().DiscoverPlugins(Path.Combine(pluginFolder, "missing"));
 
-            Assert.Contains(pluginManager.AvailablePlugins, plugin => plugin.Id == "SkyCD.Plugin.Legacy.Scd");
+            Assert.Contains(pluginManager.AvailablePlugins, plugin => plugin.Id == "SkyCD.TestFixtures.Catalog");
         }
         finally
         {
@@ -85,6 +85,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         }
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Fact]
     public void Discovery_RegistersCompressedTextWithoutTheLegacyScdAssembly()
     {
@@ -98,6 +99,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         Assert.Equal("legacy-cscd", Assert.Single(manager.GetOpenFormats()).FormatId);
         Assert.Equal("legacy-cscd", Assert.Single(manager.GetSaveFormats()).FormatId);
     }
+#endif
 
     [Fact]
     public void OptionsDiscovery_KeepsLoansContactsAvailableWhenConfiguredFolderIsMissing()
@@ -266,7 +268,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
             return Task.FromResult<IReadOnlyList<PluginInstallResult>>(
                 [PluginInstallResult.Success(new PluginInstallState
                 {
-                    PluginId = "SkyCD.Plugin.Legacy.Scd",
+                    PluginId = "SkyCD.TestFixtures.Catalog",
                     Status = PluginInstallOperationStatus.Installed
                 })]);
         }

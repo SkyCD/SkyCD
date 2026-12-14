@@ -14,30 +14,32 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"/>
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Csv.Export" Version="[0.1.1]" GeneratePathProperty="true"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Toml.Export" Version="[0.1.1]" GeneratePathProperty="true"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.Yaml.Export" Version="[0.1.1]" GeneratePathProperty="true"/>
-    </ItemGroup>
-    <ItemGroup>
+        <ProjectReference Include="../Fixtures/SkyCD.Plugin.Sample.HostFixture/SkyCD.Plugin.Sample.HostFixture.csproj" />
         <ProjectReference Include="../Fixtures/SkyCD.Plugin.Sample.CatalogFixture/SkyCD.Plugin.Sample.CatalogFixture.csproj"/>
         <ProjectReference Include="..\..\src\SkyCD.Cli\SkyCD.Cli.csproj"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.3]" GeneratePathProperty="true"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.4]" GeneratePathProperty="true"/>
-        <PackageReference Include="SkyCD.Plugin.Feature.LicenseInventory" Version="[0.1.1]"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
         <ProjectReference Include="../SkyCD.TestSupport/SkyCD.TestSupport.csproj"/>
     </ItemGroup>
     <Target Name="DeployCliTestPlugins" AfterTargets="Build">
-        <!-- The CLI discovers packaged plugins in an installed-style folder next to the test binary. -->
+        <!-- The CLI discovers the fixture in an installed-style folder next to the test binary. -->
         <ItemGroup>
-            <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_Csv_Export)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.Csv.Export"/>
             <_CliTestPluginFiles Include="$(OutDir)SkyCD.Plugin.Sample.CatalogFixture.dll" PluginDirectory="SkyCD.Plugin.Sample.CatalogFixture"/>
-            <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_Toml_Export)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.Toml.Export"/>
-            <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_Yaml_Export)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.Yaml.Export"/>
-            <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_CompressedTextSkyCD)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.CompressedTextSkyCD"/>
-            <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_LegacySkyCD)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.LegacySkyCD"/>
+            <_CliTestPluginFiles Include="$(SkyCDMarketplaceTestPlugins)/%(MarketplaceTestPlugin.Identity)/**/*"
+                                 PluginDirectory="%(MarketplaceTestPlugin.Identity)"
+                                 Condition="'$(SkyCDMarketplaceTestPlugins)' != '' and '%(MarketplaceTestPlugin.Identity)' != 'SkyCD.Plugin.Feature.LicenseInventory'" />
         </ItemGroup>
         <Copy SourceFiles="@(_CliTestPluginFiles)" DestinationFolder="$(OutDir)Plugins\%(_CliTestPluginFiles.PluginDirectory)\%(RecursiveDir)" SkipUnchangedFiles="true"/>
     </Target>
+    <ItemGroup>
+        <MarketplaceTestPlugin Include="SkyCD.Plugin.Feature.LicenseInventory" />
+        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" />
+        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Csv.Export" />
+        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.LegacySkyCD" />
+        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Toml.Export" />
+        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.Yaml.Export" />
+        <MarketplaceConformanceSource Include="AccountPluginDiscoveryTests.cs" />
+        <MarketplaceConformanceSource Include="CliMarketplaceExportTests.cs" />
+    </ItemGroup>
+    <Import Project="../MarketplaceConformance.targets" />
 </Project>
