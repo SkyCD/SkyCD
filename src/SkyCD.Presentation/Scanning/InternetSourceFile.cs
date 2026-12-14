@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;
 
@@ -65,10 +64,10 @@ public sealed record InternetSourceFile(
     {
         if (file.ParentId is not { } parentId || find(parentId) is not { } source ||
             !InternetSourceRefreshSettings.IsAccount(source) ||
-            !Equals(source.Properties.GetValueOrDefault(LegacyAccountProperties.ProviderKey), "magix") ||
-            !Equals(file.Properties.GetValueOrDefault(LegacyAccountProperties.ProviderKey), "magix") ||
-            !Equals(file.Properties.GetValueOrDefault(LegacyAccountProperties.KeyKey),
-                source.Properties.GetValueOrDefault(LegacyAccountProperties.KeyKey)) ||
+            !Equals(source.Properties.GetValueOrDefault(InternetSourceRefreshSettings.LegacyAccountProviderKey), "magix") ||
+            !Equals(file.Properties.GetValueOrDefault(InternetSourceRefreshSettings.LegacyAccountProviderKey), "magix") ||
+            !Equals(file.Properties.GetValueOrDefault(InternetSourceRefreshSettings.LegacyAccountIdentifierKey),
+                source.Properties.GetValueOrDefault(InternetSourceRefreshSettings.LegacyAccountIdentifierKey)) ||
             file.Properties.GetValueOrDefault("URL") is not string address || GetMagixDownloadUri(address) is null)
         {
             return null;

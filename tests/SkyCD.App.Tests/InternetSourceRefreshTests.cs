@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
@@ -27,9 +26,9 @@ public sealed class InternetSourceRefreshTests
             Type = CatalogDocumentType.Folder,
             Properties = new PropertiesCollection
             {
-                [LegacyAccountProperties.ProviderKey] = "jetbrains",
-                [LegacyAccountProperties.KeyKey] = "default",
-                [LegacyAccountProperties.LastSyncKey] = now.AddMinutes(-10).ToString("O"),
+                ["AccountProvider"] = "jetbrains",
+                ["AccountKey"] = "default",
+                ["AccountLastSync"] = now.AddMinutes(-10).ToString("O"),
                 [InternetSourceRefreshSettings.IntervalKey] = 15L
             }
         };
@@ -179,8 +178,8 @@ public sealed class InternetSourceRefreshTests
             Type = CatalogDocumentType.Folder,
             Properties = new PropertiesCollection
             {
-                [LegacyAccountProperties.ProviderKey] = "magix",
-                [LegacyAccountProperties.KeyKey] = "account"
+                ["AccountProvider"] = "magix",
+                ["AccountKey"] = "account"
             }
         };
         var file = new CatalogDocument

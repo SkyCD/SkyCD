@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Presentation.Accounts;
 using SkyCD.Presentation.Catalog;
 
 namespace SkyCD.Presentation.Scanning;
@@ -21,6 +20,11 @@ public static class InternetSourceRefreshSettings
     public const string ProtectedCredentialReferenceKey = "skycd.internet_source_credential_reference";
     public const string PluginManagedCredentialsKey = "skycd.internet_source_plugin_credentials";
     public const string EncryptedConnectionKey = "skycd.internet_source_encrypted_connection";
+    // Retain support for account metadata stored in older catalogs.
+    internal const string LegacyAccountProviderKey = "AccountProvider";
+    internal const string LegacyAccountIdentifierKey = "AccountKey";
+    private const string LegacyAccountConnectedKey = "AccountConnected";
+    private const string LegacyAccountLastSyncKey = "AccountLastSync";
     private const string MagixSessionKey = "skycd.magix_session";
     private const string LegacyEncryptedConnectionKey = "SkyCD.InternetSource.EncryptedConnection";
     public const int DefaultIntervalMinutes = 60;
@@ -55,9 +59,9 @@ public static class InternetSourceRefreshSettings
 
     internal static bool IsAccountConnection(CatalogDocument document) =>
         document.Type is CatalogDocumentType.Folder or CatalogDocumentType.NetworkFolder &&
-        document.Properties.TryGetValue(LegacyAccountProperties.ProviderKey, out var provider) &&
+        document.Properties.TryGetValue(LegacyAccountProviderKey, out var provider) &&
         provider is string { Length: > 0 } &&
-        document.Properties.TryGetValue(LegacyAccountProperties.KeyKey, out var account) &&
+        document.Properties.TryGetValue(LegacyAccountIdentifierKey, out var account) &&
         account is string { Length: > 0 };
 
     public static bool SupportsRefresh(CatalogDocument document) =>
@@ -113,7 +117,7 @@ public static class InternetSourceRefreshSettings
     public static bool IsDue(CatalogDocument document, DateTimeOffset now)
     {
         if (!SupportsRefresh(document) || !IsEnabled(document) ||
-            UsesPluginCredentials(document) && Equals(document.Properties.GetValueOrDefault(LegacyAccountProperties.ConnectedKey), false))
+            UsesPluginCredentials(document) && Equals(document.Properties.GetValueOrDefault(LegacyAccountConnectedKey), false))
         {
             return false;
         }
@@ -121,7 +125,7 @@ public static class InternetSourceRefreshSettings
         document.Properties.TryGetValue(LastAttemptKey, out var attempt);
         if (attempt is null && IsAccountConnection(document))
         {
-            document.Properties.TryGetValue(LegacyAccountProperties.LastSyncKey, out attempt);
+            document.Properties.TryGetValue(LegacyAccountLastSyncKey, out attempt);
         }
         var lastAttempt = DateTimeOffset.TryParse(attempt as string, out var timestamp)
             ? timestamp
