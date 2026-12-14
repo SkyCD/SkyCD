@@ -38,7 +38,7 @@ internal static class CatalogWritePreparation
     internal static async Task<IReadOnlyList<FileFormatDataLossItem>> AssessAsync(
         FileFormatManager formats, string formatId, string path, IReadOnlyList<CatalogDocument> documents,
         List<Dictionary<string, object?>> rows, IReadOnlyList<FileFormatDataLossItem> lossScopeItems,
-        IReadOnlyList<FileFormatDataLossItem> collisionLoss, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         var records = documents.Select((document, index) => CatalogRecordProjection.Read(document) with
         {
@@ -46,7 +46,7 @@ internal static class CatalogWritePreparation
         });
         var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
             records.ToAsyncEnumerable(), lossScopeItems, cancellationToken).ConfigureAwait(false);
-        var loss = reportedLoss.Concat(collisionLoss).ToList();
+        var loss = reportedLoss.ToList();
         var legacyLoss = new List<FileFormatDataLossItem>();
         if (LegacyPathCaseCollisions.SupportsFormat(formatId))
         {

@@ -164,7 +164,7 @@ public sealed class CatalogSavePickerTests
     public void Create_DefaultsToNativeCatalogAndKeepsStructuredFormatsInExport()
     {
         var manager = new FileFormatManager(
-            [new CsvListExportPlugin(), new CsvCatalogPlugin(), new JsonCatalogPlugin(),
+            [new CsvListExportPlugin(), new CsvCatalogPlugin(), new JsonCatalogPlugin(new TestTranslationRegistry()),
                 LegacyAscdReaderFixture.CreateReader(), new LegacyScdPlugin()]);
         var options = CatalogSavePicker.Create(() => manager, "Save catalog", null, out var formats);
 

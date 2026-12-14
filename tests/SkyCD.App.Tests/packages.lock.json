@@ -65,11 +65,11 @@
       },
       "SkyCD.Plugin.FileFormat.Json.Export": {
         "type": "Direct",
-        "requested": "[0.1.2, 0.1.2]",
-        "resolved": "0.1.2",
-        "contentHash": "ZDrFXlGQ7wjbNkway6hsy4OoKKv6H2Y4jI/8H15DHC9Z9wFF6MGklaimWFxlbXhaXeLwz9pC9OYSQy4aQY0NnQ==",
+        "requested": "[0.1.3, 0.1.3]",
+        "resolved": "0.1.3",
+        "contentHash": "YWKx++2vEUKqhdCwf9ZE9NAgv1o3ED6pPL/YyGCO9jgDoRLhIISiJ2jI4sb2XgoquYVk1Z1UfUhuEyoqEU03bQ==",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.63]"
+          "SkyCD.SDK": "[3.0.0-alpha.67]"
         }
       },
       "SkyCD.Plugin.FileFormat.Katalog": {

@@ -33,7 +33,7 @@ public sealed class TypedJsonCatalogHostTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog.json");
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
+        var formats = new FileFormatManager([new JsonCatalogPlugin(new TestTranslationRegistry())]);
         Assert.IsAssignableFrom<IFileExporter>(formats.GetWriterForFormat(JsonFormat));
 
         await new CatalogSaveService(formats).ExportAsync(target, JsonFormat, CreateEntries(), [],
@@ -47,7 +47,7 @@ public sealed class TypedJsonCatalogHostTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.CreateFile("catalog.json", "do not replace");
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
+        var formats = new FileFormatManager([new JsonCatalogPlugin(new TestTranslationRegistry())]);
         Assert.DoesNotContain(formats.GetCatalogSaveFormats(), format => format.FormatId == JsonFormat);
 
         await Assert.ThrowsAsync<UnsupportedFileFormatException>(() => new CatalogSaveService(formats)
@@ -62,7 +62,7 @@ public sealed class TypedJsonCatalogHostTests
         using var workspace = new TestWorkspace();
         var source = workspace.GetPath("source.ascd");
         var target = workspace.GetPath("converted.json");
-        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader(), new JsonCatalogPlugin()]);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader(), new JsonCatalogPlugin(new TestTranslationRegistry())]);
         Assert.IsAssignableFrom<IFileExporter>(formats.GetWriterForFormat(JsonFormat));
         Assert.True(await new CatalogSaveService(formats).SaveAsync(source, CreateEntries(), [],
             _ => Task.FromResult(true), selectedFormatId: AscdFormat,

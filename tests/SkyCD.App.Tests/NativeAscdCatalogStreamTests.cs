@@ -80,7 +80,7 @@ public sealed class NativeAscdCatalogStreamTests
         Assert.True(await new CatalogSaveService(formats).SaveAsync(file, documents, scope,
             preview =>
             {
-                Assert.Equal(CatalogPropertyCollisionLoss.OlderReaderField, Assert.Single(preview.Items).Name);
+                Assert.Equal("propertyNameOlderReaderCompatibility", Assert.Single(preview.Items).Name);
                 return Task.FromResult(true);
             }, selectedFormatId: "legacy-ascd", tagDefinitions: [tag], locationDefinitions: [location]));
 

@@ -103,7 +103,7 @@ public sealed class CatalogImportTests
         source.Save(folder.Id, folder);
         source.Save(file.Id, file);
 
-        var formats = new FileFormatManager([new JsonCatalogPlugin(), LegacyAscdReaderFixture.CreateReader()]);
+        var formats = new FileFormatManager([new JsonCatalogPlugin(new TestTranslationRegistry()), LegacyAscdReaderFixture.CreateReader()]);
         var state = new OpenCatalogState();
         state.Attach(source);
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
@@ -180,7 +180,7 @@ public sealed class CatalogImportTests
     }
 
     internal static Task WriteExportedJsonAsync(string path, IReadOnlyList<CatalogDocument> documents) =>
-        new CatalogSaveService(new FileFormatManager([new JsonCatalogPlugin()]))
+        new CatalogSaveService(new FileFormatManager([new JsonCatalogPlugin(new TestTranslationRegistry())]))
             .ExportAsync(path, "skycd-json", documents, []);
 
     private static async Task<IReadOnlyList<CatalogDocument>> ReadLegacyAsync(string path)

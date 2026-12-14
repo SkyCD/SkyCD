@@ -104,7 +104,7 @@ public sealed class CatalogSaveHostApiTests
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
-        var formats = new FileFormatManager([new JsonCatalogPlugin(), new LegacyScdPlugin()]);
+        var formats = new FileFormatManager([new JsonCatalogPlugin(new TestTranslationRegistry()), new LegacyScdPlugin()]);
         var saveHost = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats).FileFormats;
         var reader = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception).ForPlugin("snapshot-test");
@@ -168,7 +168,7 @@ public sealed class CatalogSaveHostApiTests
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
-        var formats = new FileFormatManager([new JsonCatalogPlugin()]);
+        var formats = new FileFormatManager([new JsonCatalogPlugin(new TestTranslationRegistry())]);
         var saveHost = new CatalogSaveHostApi(repositories, openCatalog, () => plugins, () => formats).FileFormats;
         const string formatId = "skycd-json";
         const string filename = "part.json";

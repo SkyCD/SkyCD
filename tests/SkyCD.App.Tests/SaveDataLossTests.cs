@@ -138,7 +138,7 @@ public sealed class SaveDataLossTests
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
         var formatId = ascd ? "legacy-ascd" : "skycd-json";
-        var manager = new FileFormatManager([new JsonCatalogPlugin(), LegacyAscdReaderFixture.CreateReader()]);
+        var manager = new FileFormatManager([new JsonCatalogPlugin(new TestTranslationRegistry()), LegacyAscdReaderFixture.CreateReader()]);
         var service = new CatalogSaveService(manager);
         LocationDocument[] locations =
         [
@@ -534,7 +534,7 @@ public sealed class SaveDataLossTests
         new LegacyScdPlugin(),
         new LegacyCscdPlugin(),
         LegacyAscdReaderFixture.CreateReader(),
-        new JsonCatalogPlugin(),
+        new JsonCatalogPlugin(new TestTranslationRegistry()),
         new CsvCatalogPlugin(),
         new YamlCatalogPlugin(),
         new TomlCatalogPlugin(),

@@ -53,7 +53,7 @@ internal sealed class CatalogConversion(FileFormatManager formats)
             var lossScope = CatalogWritePreparation.GetLossScopeItems(writer, catalogScope, tags, locations);
             var rows = CatalogWritePreparation.BuildRows(documents, forExport: true);
             var loss = await CatalogWritePreparation.AssessAsync(formats, destinationFormat, destination, documents, rows, lossScope,
-                CatalogPropertyCollisionLoss.Assess(documents, preservesExactNames: true), cancellationToken);
+                cancellationToken);
             var output = CatalogWritePreparation.BuildOutput(documents, rows,
                 tags, locations.Count > 0 ? locations : null);
             await formats.WriteCatalogFileAsync(destinationFormat, destination, output.Records.ToAsyncEnumerable(),

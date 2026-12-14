@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
+using SkyCD.App.Localization;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
@@ -50,10 +51,20 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
         var writer = formats.GetWriterForFormat(formatId, Path.GetFileName(path));
-        var collisionLoss = CatalogPropertyCollisionLoss.Assess(documents, preservesExactNames: true);
-        if (confirmLoss is null && (collisionLoss.Count > 0 || sourceMetadata?.GetLoss(formatId).Count > 0))
+        if (confirmLoss is null)
         {
-            return null;
+            if (sourceMetadata?.GetLoss(formatId).Count > 0)
+            {
+                return null;
+            }
+
+            var records = documents.Select(document => CatalogRecordProjection.Read(document)).ToAsyncEnumerable();
+            var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), records, [],
+                cancellationToken);
+            if (CatalogDataLossText.HasCompatibilityAdvisory(reportedLoss))
+            {
+                return null;
+            }
         }
 
         var rows = CatalogWritePreparation.BuildRows(documents, forExport: false);
@@ -63,7 +74,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             var lossScopeItems = CatalogWritePreparation.GetLossScopeItems(writer, catalogScopeItems,
                 tagDefinitions, locationDefinitions);
             var loss = await CatalogWritePreparation.AssessAsync(formats, formatId, path, documents, rows, lossScopeItems,
-                collisionLoss, cancellationToken);
+                cancellationToken);
             loss = loss.Concat(sourceMetadata?.GetLoss(formatId) ?? []).ToArray();
 
             if (loss.Count > 0)
