@@ -58,6 +58,25 @@ internal static class RuntimeExecutableSearch
         }
     }
 
+    internal static IEnumerable<string> FindVersionedPython(string[] directories, bool useStandardLocations)
+    {
+        if (OperatingSystem.IsWindows()) yield break;
+        var search = useStandardLocations ? directories.Concat(StandardDirectories("python3")) : directories;
+        foreach (var directory in search.Distinct(StringComparer.Ordinal))
+        {
+            string[] candidates;
+            try { candidates = Directory.GetFiles(directory, "python3.*"); }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+
+            foreach (var path in candidates.OrderBy(static candidate => candidate, StringComparer.Ordinal))
+            {
+                if (Version.TryParse(Path.GetFileName(path).AsSpan("python".Length), out _) && IsCandidate(path))
+                    yield return path;
+            }
+        }
+    }
+
     private static bool IsCandidate(string path) => Path.IsPathFullyQualified(path) && File.Exists(path) &&
         (!OperatingSystem.IsWindows() ||
          Path.GetFileName(Path.GetDirectoryName(path))?.Equals("WindowsApps", StringComparison.OrdinalIgnoreCase) != true);

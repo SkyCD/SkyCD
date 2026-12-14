@@ -2,6 +2,7 @@ using System;
 using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -154,7 +155,7 @@ public sealed class ExternalRuntimeServiceTests
         Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs,
             maximumVersionExclusive: new Version(91, 0))).ExecutablePath);
         var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
-        Assert.Equal(new Version(10, 0, 0), status.SystemManagerVersion);
+        Assert.Equal(new Version(10, 0, 0), Assert.Single(status.SystemInstallations).ManagerVersion);
         Assert.True(status.PreferLocal);
         await service.SetPreferredSourceAsync(RuntimeKind.NodeJs, false, CancellationToken.None);
         Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
@@ -193,7 +194,7 @@ public sealed class ExternalRuntimeServiceTests
             systemDirectories: () => [system]);
         var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
 
-        Assert.Null(status.System);
+        Assert.Empty(status.SystemInstallations);
         Assert.False(File.Exists(Path.Combine(system, "invoked")));
     }
 
@@ -234,6 +235,51 @@ public sealed class ExternalRuntimeServiceTests
         status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
         Assert.Null(status.Local);
         Assert.Empty(status.PluginIds);
+    }
+
+    [Fact]
+    public async Task ListsSystemVersionsAndUsesTheSelectedCompatibleCopy()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        database.Connect("default", workspace.CreateDirectory("database"));
+        var repository = (IRepository<RuntimeUsageDocument>)new RepositoryManager(database).For<RuntimeUsageDocument>();
+        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
+        var newer = workspace.CreateDirectory("newer");
+        var older = workspace.CreateDirectory("older");
+        var alias = workspace.CreateDirectory("alias");
+        var newerNode = Path.Combine(newer, "node");
+        var olderNode = Path.Combine(older, "node");
+        WriteExecutable(newerNode, "node:24.0.0");
+        WriteExecutable(olderNode, "node:22.0.0");
+        File.CreateSymbolicLink(Path.Combine(alias, "node"), newerNode);
+
+        foreach (var directory in new[] { newer, older, alias })
+        {
+            var npm = Path.Combine(directory, "node_modules", "npm");
+            Directory.CreateDirectory(Path.Combine(npm, "bin"));
+            var cli = Path.Combine(npm, "bin", "npm-cli.js");
+            File.WriteAllText(cli, "");
+            File.CreateSymbolicLink(Path.Combine(directory, "npm"), cli);
+            File.WriteAllText(Path.Combine(npm, "package.json"), """{"name":"npm","version":"10.0.0"}""");
+        }
+
+        var root = workspace.CreateDirectory("runtimes");
+        var service = new ExternalRuntimeService(root, http, repository, () => [newer, alias, older], _ => true);
+        var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
+        Assert.Equal([newerNode, olderNode], status.SystemInstallations.Select(system => system.Installation.ExecutablePath));
+        Assert.Equal(newerNode, status.ActiveSystemPath);
+
+        await service.SetPreferredSystemAsync(RuntimeKind.NodeJs, olderNode, CancellationToken.None);
+        service = new ExternalRuntimeService(root, http, repository, () => [newer, alias, older], _ => true);
+        Assert.Equal(olderNode, (await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).ActiveSystemPath);
+        Assert.Equal(olderNode, (await service.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
+        Assert.Equal(newerNode, (await service.ResolveAsync(RuntimeKind.NodeJs, minimumVersion: new Version(24, 0))).ExecutablePath);
+
+        File.Delete(olderNode);
+        Assert.Equal(newerNode, (await service.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
+        Assert.Equal(newerNode, (await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).ActiveSystemPath);
     }
 
     private static void WriteExecutable(string path, string version)

@@ -10,6 +10,8 @@ public sealed partial class RuntimeInstallationRow(RuntimeRowViewModel runtime, 
     public RuntimeRowViewModel Runtime { get; } = runtime;
     public bool IsLocal { get; } = isLocal;
     public bool IsPlaceholder { get; } = isPlaceholder;
+    public bool IsSystem => !IsLocal && !IsPlaceholder;
+    public string? SelectionPath => IsSystem ? Path : null;
     public string? GroupName => IsPlaceholder ? null : Runtime.Name;
     public string Name => IsPlaceholder ? string.Empty :
         LocalizationService.Current.Get(IsLocal ? AppUiKeys.RuntimeLocal : AppUiKeys.RuntimeSystem);

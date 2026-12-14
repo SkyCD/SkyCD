@@ -235,13 +235,17 @@
                                                         </Grid.ColumnDefinitions>
                                                         <Border Classes="grid-cell">
                                                             <RadioButton Classes="grid-editor" Classes.runtime-empty="{Binding IsPlaceholder}" GroupName="{Binding GroupName}"
-                                                                         IsChecked="{Binding IsActive, Mode=OneWay}" Command="{Binding SelectCommand}"
+                                                                         IsChecked="{Binding IsActive, Mode=OneWay}" Command="{Binding SelectCommand}" CommandParameter="{Binding SelectionPath}"
                                                                          HorizontalAlignment="Center" VerticalAlignment="Center"
                                                                          AutomationProperties.Name="{Binding Name}"
                                                                          AutomationProperties.HelpText="{Binding ValidationMessage}" />
                                                         </Border>
                                                         <Border Grid.Column="1" Classes="grid-cell">
-                                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                                                <TextBlock Classes="caption" IsVisible="{Binding IsSystem}" Text="{Binding Path}"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                            </StackPanel>
                                                         </Border>
                                                         <Border Grid.Column="2" Classes="grid-cell">
                                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
@@ -294,6 +298,22 @@
                                                 </DataTemplate>
                                             </sg:SkyGrid.ItemTemplate>
                                         </sg:SkyGrid>
+                                        <StackPanel IsVisible="{Binding HasMultiplePages}" Orientation="Horizontal"
+                                                    HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceXs}">
+                                            <Button Classes="icon-action" Command="{Binding PreviousPageCommand}"
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PreviousPage}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.PreviousPage}}">
+                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ChevronLeft}"
+                                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
+                                            </Button>
+                                            <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" />
+                                            <Button Classes="icon-action" Command="{Binding NextPageCommand}"
+                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.NextPage}}"
+                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.NextPage}}">
+                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ChevronRight}"
+                                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
+                                            </Button>
+                                        </StackPanel>
                                         <TextBlock IsVisible="{Binding InUse}" Text="{Binding RequiredBy}" TextWrapping="Wrap" />
                                         <TextBlock IsVisible="{Binding InstallOrUpdateCommand.IsRunning}"
                                                    Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeBusy}}"

@@ -9,5 +9,6 @@ public sealed class RuntimeUsageDocument
     public string[] PluginIds { get; set; } = [];
     public bool ManuallyInstalled { get; set; }
     public bool PreferLocal { get; set; }
+    public string? PreferredSystemPath { get; set; }
     public bool CleanupPending { get; set; }
 }

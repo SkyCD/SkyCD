@@ -18,24 +18,53 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
     private const int VisibleRows = 5;
     private RuntimeStatus? status;
     private bool localRequested;
-    private RuntimeInstallationRow? systemRow;
+    private const int SystemRowsPerPage = VisibleRows - 1;
+    private List<RuntimeInstallationRow> systemRows = [];
+    private int pageIndex;
     private RuntimeInstallationRow? localRow;
-
-    private RuntimeInstallationRow SystemRow => systemRow ??= new RuntimeInstallationRow(this, false);
-    private RuntimeInstallationRow LocalRow => localRow ??= new RuntimeInstallationRow(this, true);
-
     private RuntimeInstallationRow[]? emptyRows;
+
+    private RuntimeInstallationRow LocalRow => localRow ??= new RuntimeInstallationRow(this, true);
 
     public IReadOnlyList<RuntimeInstallationRow> Installations
     {
         get
         {
-            emptyRows ??= Enumerable.Range(0, VisibleRows - 1)
+            emptyRows ??= Enumerable.Range(0, SystemRowsPerPage)
                 .Select(_ => new RuntimeInstallationRow(this, false, isPlaceholder: true)).ToArray();
-            return HasSystem
-                ? [SystemRow, LocalRow, .. emptyRows.Take(VisibleRows - 2)]
-                : [LocalRow, .. emptyRows];
+            var page = systemRows.Skip(pageIndex * SystemRowsPerPage).Take(SystemRowsPerPage).ToArray();
+            return [.. page, LocalRow, .. emptyRows.Take(SystemRowsPerPage - page.Length)];
         }
+    }
+
+    private int PageCount => Math.Max(1, (systemRows.Count + SystemRowsPerPage - 1) / SystemRowsPerPage);
+    public bool HasMultiplePages => PageCount > 1;
+    public string PageLabel => LocalizationService.Current.Format(AppUiKeys.RuntimePagePosition, pageIndex + 1, PageCount);
+
+    private bool CanPreviousPage() => pageIndex > 0;
+    private bool CanNextPage() => pageIndex + 1 < PageCount;
+
+    [RelayCommand(CanExecute = nameof(CanPreviousPage))]
+    private void PreviousPage()
+    {
+        pageIndex--;
+        NotifyPageChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanNextPage))]
+    private void NextPage()
+    {
+        pageIndex++;
+        NotifyPageChanged();
+    }
+
+    private void NotifyPageChanged()
+    {
+        OnPropertyChanged(nameof(Installations));
+        OnPropertyChanged(nameof(PageLabel));
+        OnPropertyChanged(nameof(HasMultiplePages));
+        PreviousPageCommand.NotifyCanExecuteChanged();
+        NextPageCommand.NotifyCanExecuteChanged();
     }
 
     [ObservableProperty]
@@ -51,9 +80,7 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
 
     public string Name { get; } = name;
     public bool IsNode => kind == RuntimeKind.NodeJs;
-    private bool LocalSelected => localRequested || status?.Local is not null && (status.PreferLocal || status.System is null);
-    private bool SystemSelected => HasSystem && !LocalSelected;
-    private bool HasSystem => status?.System is not null;
+    private bool LocalSelected => localRequested || status?.Local is not null && (status.PreferLocal || status.SystemInstallations.Count == 0);
     public bool HasManaged => status?.Local is not null;
     public bool HasError => Error is not null;
     public bool InUse => status?.PluginIds.Length > 0;
@@ -62,9 +89,7 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
         : null;
 
     private string LocalVersion => FormatVersions(status?.Local, status?.LocalManagerVersion);
-    private string SystemVersion => FormatVersions(status?.System, status?.SystemManagerVersion);
     private string? LocalPath => status?.Local?.ExecutablePath;
-    private string? SystemPath => status?.System?.ExecutablePath;
 
     private string FormatVersions(RuntimeInstallation? installation, Version? manager)
     {
@@ -87,7 +112,7 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
 
     private bool CanRemove() => !IsBusy && HasManaged && !InUse;
     private bool CanUseLocal() => !IsBusy;
-    private bool CanUseSystem() => !IsBusy && HasSystem;
+    private bool CanUseSystem(string? path) => !IsBusy && path is not null && systemRows.Any(row => row.Path == path);
 
     [RelayCommand(CanExecute = nameof(CanUseLocal))]
     private Task UseLocalAsync(CancellationToken cancellationToken)
@@ -100,12 +125,12 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
     }
 
     [RelayCommand(CanExecute = nameof(CanUseSystem))]
-    private Task UseSystemAsync(CancellationToken cancellationToken)
+    private Task UseSystemAsync(string? path, CancellationToken cancellationToken)
     {
-        if (SystemSelected) return Task.CompletedTask;
+        if (path is null || !LocalSelected && status?.ActiveSystemPath == path) return Task.CompletedTask;
         localRequested = false;
         LocalRow.ValidationMessage = null;
-        return RunAsync(token => RuntimeService.SetPreferredSourceAsync(kind, false, token), cancellationToken);
+        return RunAsync(token => RuntimeService.SetPreferredSystemAsync(kind, path, token), cancellationToken);
     }
 
     internal bool ValidateSelection()
@@ -120,6 +145,25 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
     {
         if (ConfirmRemoveAsync is not null && await ConfirmRemoveAsync())
             await RunAsync(token => RuntimeService.RemoveAsync(kind, token), cancellationToken);
+    }
+
+    private void RefreshSystemRows(IReadOnlyList<RuntimeSystemInstallation> installations)
+    {
+        var existing = systemRows.ToDictionary(row => row.Path!, StringComparer.Ordinal);
+        var updated = new List<RuntimeInstallationRow>();
+        foreach (var system in installations)
+        {
+            var installation = system.Installation;
+            if (!existing.TryGetValue(installation.ExecutablePath, out var row))
+                row = new RuntimeInstallationRow(this, false) { Path = installation.ExecutablePath };
+            row.Version = FormatVersions(installation, system.ManagerVersion);
+            updated.Add(row);
+        }
+
+        if (systemRows.SequenceEqual(updated)) return;
+        systemRows = updated;
+        pageIndex = Math.Min(pageIndex, PageCount - 1);
+        NotifyPageChanged();
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken,
@@ -147,10 +191,8 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
         {
             try
             {
-                var hadSystem = HasSystem;
                 status = await RuntimeService.InspectAsync(kind, CancellationToken.None);
-                SystemRow.Version = SystemVersion;
-                SystemRow.Path = SystemPath;
+                RefreshSystemRows(status.SystemInstallations);
                 LocalRow.Version = LocalVersion;
                 LocalRow.ShowLocalActions = HasManaged;
                 if (HasManaged)
@@ -159,7 +201,6 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
                     LocalRow.ValidationMessage = null;
                 }
                 LocalRow.Path = LocalPath;
-                if (hadSystem != HasSystem) OnPropertyChanged(nameof(Installations));
                 OnPropertyChanged(nameof(HasManaged));
                 OnPropertyChanged(nameof(InUse));
                 OnPropertyChanged(nameof(RequiredBy));
@@ -169,7 +210,8 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
                 Error ??= exception.Message;
             }
 
-            SystemRow.RefreshSelection(SystemSelected);
+            foreach (var row in systemRows)
+                row.RefreshSelection(!LocalSelected && row.Path == status?.ActiveSystemPath);
             LocalRow.RefreshSelection(LocalSelected);
             LocalRow.ShowInstallProgress = false;
             IsBusy = false;

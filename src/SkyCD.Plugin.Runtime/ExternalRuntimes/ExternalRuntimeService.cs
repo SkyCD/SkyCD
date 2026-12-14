@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -90,22 +91,54 @@ public sealed class ExternalRuntimeService : IRuntimeService
             throw new ArgumentOutOfRangeException(nameof(maximum));
 
         bool Matches(Version version) => InRange(version, minimum, maximum);
+        var usage = GetUsage(kind);
         var local = ReadManaged(kind).FirstOrDefault(item => Matches(item.Version));
-        if (local is not null && GetUsage(kind).PreferLocal) return local;
+        if (local is not null && usage.PreferLocal) return local;
 
-        return await FindSystemAsync(kind, Matches, cancellationToken) ?? local ??
-            await InstallAsync(kind, minimum, maximum, cancellationToken);
+        RuntimeInstallation? firstCompatible = null;
+        await foreach (var system in FindSystemInstallationsAsync(kind, Matches, cancellationToken))
+        {
+            if (usage.PreferredSystemPath is null || SameSystemPath(system.ExecutablePath, usage.PreferredSystemPath))
+                return system;
+            firstCompatible ??= system;
+        }
+
+        return firstCompatible ?? local ?? await InstallAsync(kind, minimum, maximum, cancellationToken);
     }
 
     public async Task<RuntimeStatus> InspectAsync(RuntimeKind kind, CancellationToken cancellationToken)
     {
         var local = ReadManaged(kind).FirstOrDefault();
-        var system = await FindSystemAsync(kind, version => kind != RuntimeKind.Python || version.Major >= 3, cancellationToken);
+        var systems = new List<RuntimeSystemInstallation>();
+        await foreach (var system in FindSystemInstallationsAsync(kind,
+                           version => kind != RuntimeKind.Python || version.Major >= 3, cancellationToken))
+        {
+            systems.Add(new RuntimeSystemInstallation(system, await ProbeManagerAsync(system, cancellationToken)));
+        }
+
         var usage = GetUsage(kind);
-        return new RuntimeStatus(local, system, usage.PreferLocal,
-            await ProbeManagerAsync(local, cancellationToken), await ProbeManagerAsync(system, cancellationToken),
-            usage.PluginIds);
+        var preferred = usage.PreferredSystemPath is { } path
+            ? systems.FirstOrDefault(system => SameSystemPath(system.Installation.ExecutablePath, path)) : null;
+        return new RuntimeStatus(local, systems, (preferred ?? systems.FirstOrDefault())?.Installation.ExecutablePath,
+            usage.PreferLocal, await ProbeManagerAsync(local, cancellationToken), usage.PluginIds);
     }
+
+    public Task SetPreferredSystemAsync(RuntimeKind kind, string executablePath, CancellationToken cancellationToken) =>
+        WithLockAsync(async () =>
+        {
+            await foreach (var system in FindSystemInstallationsAsync(kind,
+                               version => kind != RuntimeKind.Python || version.Major >= 3, cancellationToken))
+            {
+                if (!SameSystemPath(system.ExecutablePath, executablePath)) continue;
+                var usage = GetUsage(kind);
+                usage.PreferLocal = false;
+                usage.PreferredSystemPath = system.ExecutablePath;
+                SaveUsage(usage);
+                return true;
+            }
+
+            throw new RuntimeUnavailableException(kind);
+        }, cancellationToken);
 
     public Task InstallOrUpdateAsync(RuntimeKind kind, CancellationToken cancellationToken) =>
         WithLockAsync(async () =>
@@ -395,31 +428,70 @@ public sealed class ExternalRuntimeService : IRuntimeService
             : null;
     }
 
-    private async Task<RuntimeInstallation?> FindSystemAsync(RuntimeKind kind, Func<Version, bool> matches,
-        CancellationToken cancellationToken)
+    private async IAsyncEnumerable<RuntimeInstallation> FindSystemInstallationsAsync(RuntimeKind kind, Func<Version, bool> matches,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var directories = systemDirectories().Where(Path.IsPathFullyQualified).Distinct(
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).ToArray();
         var names = kind == RuntimeKind.NodeJs ? new[] { "node" } : ["python3", "python"];
         var uv = kind == RuntimeKind.Python ? await FindSystemUvAsync(directories, cancellationToken) : null;
-        if (kind == RuntimeKind.Python && uv is null) return null;
+        if (kind == RuntimeKind.Python && uv is null) yield break;
+        var seen = new HashSet<string>(SystemPathComparer);
+        await foreach (var executable in FindRuntimePathsAsync(kind, names, directories, cancellationToken))
+        {
+            var identity = SystemIdentity(executable);
+            if (seen.Contains(identity) || !isNativeExecutable(executable)) continue;
+            var manager = uv ?? NpmInstallation.FindCli(Path.GetDirectoryName(executable)!);
+            if (manager is null ||
+                await ProbeRuntimeAsync(kind, executable, cancellationToken) is not { } version || !matches(version))
+                continue;
 
+            seen.Add(identity);
+            yield return CreateInstallation(kind, executable, manager, version);
+        }
+    }
+
+    private async IAsyncEnumerable<string> FindRuntimePathsAsync(RuntimeKind kind, string[] names, string[] directories,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
         foreach (var name in names)
         {
-            await foreach (var executable in RuntimeExecutableSearch.FindAsync(name, directories, useStandardLocations,
+            await foreach (var path in RuntimeExecutableSearch.FindAsync(name, directories, useStandardLocations,
                                cancellationToken))
-            {
-                if (!isNativeExecutable(executable)) continue;
-                var manager = uv ?? NpmInstallation.FindCli(Path.GetDirectoryName(executable)!);
-                if (manager is null ||
-                    await ProbeRuntimeAsync(kind, executable, cancellationToken) is not { } version || !matches(version))
-                    continue;
-
-                return CreateInstallation(kind, executable, manager, version);
-            }
+                yield return path;
         }
 
-        return null;
+        if (kind != RuntimeKind.Python) yield break;
+        foreach (var path in RuntimeExecutableSearch.FindVersionedPython(directories, useStandardLocations))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return path;
+        }
+    }
+
+    private static StringComparer SystemPathComparer =>
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    private static bool SameSystemPath(string first, string second) =>
+        SystemPathComparer.Equals(SystemIdentity(first), SystemIdentity(second));
+
+    private static string SystemIdentity(string path)
+    {
+        try
+        {
+            var directory = new DirectoryInfo(Path.GetDirectoryName(path)!);
+            if (directory.ResolveLinkTarget(true) is { } target)
+                path = Path.Combine(target.FullName, Path.GetFileName(path));
+
+            // Virtual environments can share the same Python executable and still have different libraries.
+            if (Path.GetDirectoryName(path) is { } bin &&
+                (File.Exists(Path.Combine(bin, "pyvenv.cfg")) || File.Exists(Path.Combine(bin, "..", "pyvenv.cfg"))))
+                return path;
+
+            return File.ResolveLinkTarget(path, true)?.FullName ?? path;
+        }
+        catch (IOException) { return path; }
+        catch (UnauthorizedAccessException) { return path; }
     }
 
     private async Task<string?> FindSystemUvAsync(string[] directories, CancellationToken cancellationToken)
