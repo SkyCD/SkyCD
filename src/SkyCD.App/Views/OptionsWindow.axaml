@@ -176,10 +176,13 @@
                 <Grid RowDefinitions="*,Auto"
                       RowSpacing="{DynamicResource SkySpaceSm}">
                 <ScrollViewer IsVisible="{Binding ShowRuntimesSection}" Tag="options:runtimes">
-                    <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                        <TextBlock TextWrapping="Wrap" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeIntro}}" />
-                        <TextBlock TextWrapping="Wrap" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeCleanup}}" />
-                        <TextBlock TextWrapping="Wrap" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeChoice}}" />
+                    <StackPanel Spacing="{DynamicResource SkySpaceMd}">
+                        <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+                            <TextBlock Classes="h1" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Runtimes}}" />
+                            <TextBlock TextWrapping="Wrap" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeIntro}}" />
+                            <TextBlock TextWrapping="Wrap" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeCleanup}}" />
+                            <TextBlock TextWrapping="Wrap" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeChoice}}" />
+                        </StackPanel>
                         <ItemsControl ItemsSource="{Binding RuntimeRows}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -191,52 +194,67 @@
                                     <Border BorderBrush="{DynamicResource ThemeBorderLowBrush}" BorderThickness="1"
                                             CornerRadius="{DynamicResource SkyCornerRadius}"
                                             Padding="{DynamicResource SkyInsetSm}">
-                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
-                                              ColumnSpacing="{DynamicResource SkySpaceSm}" RowSpacing="{DynamicResource SkySpaceXs}">
-                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceXs}">
+                                        <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                                 <Panel VerticalAlignment="Center">
                                                     <iconPacks:PackIconControl IsVisible="{Binding IsNode}"
                                                                                Kind="{x:Static awesome:PackIconFontAwesome6Kind.NodeJsBrands}"
+                                                                               Foreground="{DynamicResource ThemeAccentBrush}"
                                                                                Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
                                                     <iconPacks:PackIconControl IsVisible="{Binding !IsNode}"
                                                                                Kind="{x:Static awesome:PackIconFontAwesome6Kind.PythonBrands}"
+                                                                               Foreground="{DynamicResource ThemeAccentBrush}"
                                                                                Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
                                                 </Panel>
-                                                <TextBlock Grid.Column="1" Classes="h2" Text="{Binding Heading}" TextWrapping="Wrap" />
+                                                <StackPanel Grid.Column="1" Spacing="{DynamicResource SkySpaceXxs}" VerticalAlignment="Center">
+                                                    <TextBlock Classes="h2" Text="{Binding Heading}" TextWrapping="Wrap" />
+                                                    <WrapPanel ItemSpacing="{DynamicResource SkySpaceSm}"
+                                                               LineSpacing="{DynamicResource SkySpaceXxs}">
+                                                        <TextBlock Classes="caption" Text="{Binding SourceLabel}"
+                                                                   VerticalAlignment="Center" TextWrapping="Wrap" />
+                                                        <Panel IsVisible="{Binding HasBoth}">
+                                                            <Button Classes="text-action" IsVisible="{Binding !LocalSelected}"
+                                                                    Content="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeUseLocal}}"
+                                                                    Command="{Binding UseLocalCommand}" />
+                                                            <Button Classes="text-action" IsVisible="{Binding LocalSelected}"
+                                                                    Content="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeUseSystem}}"
+                                                                    Command="{Binding UseSystemCommand}" />
+                                                        </Panel>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                                <Panel Grid.Column="2" VerticalAlignment="Center">
+                                                    <Button Classes="text-action" Content="{Binding InstallLabel}"
+                                                            IsVisible="{Binding !InstallOrUpdateCommand.IsRunning}"
+                                                            Command="{Binding InstallOrUpdateCommand}" />
+                                                    <Button Classes="text-action" IsVisible="{Binding InstallOrUpdateCommand.IsRunning}"
+                                                            Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}"
+                                                            Command="{Binding InstallOrUpdateCancelCommand}" />
+                                                </Panel>
                                             </Grid>
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal"
-                                                        VerticalAlignment="Center" Spacing="{DynamicResource SkySpaceXs}">
-                                                <Button Classes="text-action" Content="{Binding InstallLabel}"
-                                                        Command="{Binding InstallOrUpdateCommand}" />
-                                                <Button Classes="text-action"
-                                                        IsVisible="{Binding InstallOrUpdateCommand.IsRunning}"
-                                                        Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}"
-                                                        Command="{Binding InstallOrUpdateCancelCommand}" />
-                                                <Button Classes="text-action" IsVisible="{Binding HasManaged}"
-                                                        Content="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeRemove}}"
-                                                        Command="{Binding RemoveCommand}" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="{DynamicResource SkySpaceXxs}">
-                                                <TextBlock IsVisible="{Binding IsMissing}"
-                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeMissing}}" />
-                                                <WrapPanel IsVisible="{Binding HasBoth}" ItemSpacing="{DynamicResource SkySpaceXs}"
-                                                           LineSpacing="{DynamicResource SkySpaceXs}">
-                                                    <Button Classes="text-action" Command="{Binding UseSystemCommand}"
-                                                            Content="{Binding SystemLabel}" />
-                                                    <Button Classes="text-action" Command="{Binding UseLocalCommand}"
-                                                            Content="{Binding LocalLabel}" />
-                                                </WrapPanel>
-                                                <TextBlock IsVisible="{Binding InUse}" Text="{Binding RequiredBy}" TextWrapping="Wrap" />
-                                                <SelectableTextBlock Classes="caption" Text="{Binding Path}"
-                                                                     TextWrapping="Wrap" />
-                                                <TextBlock IsVisible="{Binding IsBusy}"
-                                                           Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeBusy}}"
-                                                           AutomationProperties.LiveSetting="Polite" />
-                                                <TextBlock Classes="validation-message" IsVisible="{Binding HasError}"
-                                                           Text="{Binding Error}" TextWrapping="Wrap"
-                                                           AutomationProperties.LiveSetting="Polite" />
-                                            </StackPanel>
-                                        </Grid>
+                                            <Expander IsVisible="{Binding HasInstallation}" HorizontalAlignment="Stretch"
+                                                      Header="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeDetails}}">
+                                                <StackPanel Spacing="{DynamicResource SkySpaceXs}">
+                                                    <StackPanel IsVisible="{Binding HasSystem}" Spacing="{DynamicResource SkySpaceXxs}">
+                                                        <TextBlock Text="{Binding SystemLabel}" TextWrapping="Wrap" />
+                                                        <SelectableTextBlock Classes="caption" Text="{Binding SystemPath}" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <StackPanel IsVisible="{Binding HasManaged}" Spacing="{DynamicResource SkySpaceXxs}">
+                                                        <TextBlock Text="{Binding LocalLabel}" TextWrapping="Wrap" />
+                                                        <SelectableTextBlock Classes="caption" Text="{Binding LocalPath}" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <TextBlock IsVisible="{Binding InUse}" Text="{Binding RequiredBy}" TextWrapping="Wrap" />
+                                                    <Button Classes="text-action" IsVisible="{Binding HasManaged}" HorizontalAlignment="Right"
+                                                            Content="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeRemove}}"
+                                                            Command="{Binding RemoveCommand}" />
+                                                </StackPanel>
+                                            </Expander>
+                                            <TextBlock IsVisible="{Binding IsBusy}"
+                                                       Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeBusy}}"
+                                                       AutomationProperties.LiveSetting="Polite" />
+                                            <TextBlock Classes="validation-message" IsVisible="{Binding HasError}"
+                                                       Text="{Binding Error}" TextWrapping="Wrap"
+                                                       AutomationProperties.LiveSetting="Polite" />
+                                        </StackPanel>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

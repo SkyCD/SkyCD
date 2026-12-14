@@ -28,12 +28,16 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
 
     public string Name { get; } = name;
     public bool IsNode => kind == RuntimeKind.NodeJs;
-    private bool LocalSelected => status?.Local is not null && (status.PreferLocal || status.System is null);
-    public string? Path => (LocalSelected ? status?.Local : status?.System)?.ExecutablePath;
+    public bool LocalSelected => status?.Local is not null && (status.PreferLocal || status.System is null);
+    public string? LocalPath => status?.Local?.ExecutablePath;
+    public string? SystemPath => status?.System?.ExecutablePath;
+    public bool HasSystem => status?.System is not null;
+    public bool HasInstallation => HasManaged || HasSystem;
+    public string? SourceLabel => status is null ? null : LocalizationService.Current.Get(
+        LocalSelected ? AppUiKeys.RuntimeActiveLocal : HasSystem ? AppUiKeys.RuntimeActiveSystem : AppUiKeys.RuntimeMissing);
     public bool HasManaged => status?.Local is not null;
     public bool HasBoth => status is { Local: not null, System: not null };
     public bool HasError => Error is not null;
-    public bool IsMissing => status is { Local: null, System: null };
     public bool InUse => status?.PluginIds.Length > 0;
     public string? RequiredBy => InUse
         ? LocalizationService.Current.Format(AppUiKeys.RuntimeUsedBy, string.Join(", ", status!.PluginIds))
@@ -112,13 +116,17 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
                 status = await RuntimeService.InspectAsync(kind, CancellationToken.None);
                 OnPropertyChanged(nameof(HasManaged));
                 OnPropertyChanged(nameof(HasBoth));
-                OnPropertyChanged(nameof(IsMissing));
+                OnPropertyChanged(nameof(HasSystem));
+                OnPropertyChanged(nameof(HasInstallation));
+                OnPropertyChanged(nameof(LocalSelected));
+                OnPropertyChanged(nameof(SourceLabel));
                 OnPropertyChanged(nameof(InUse));
                 OnPropertyChanged(nameof(RequiredBy));
                 OnPropertyChanged(nameof(Heading));
                 OnPropertyChanged(nameof(LocalLabel));
                 OnPropertyChanged(nameof(SystemLabel));
-                OnPropertyChanged(nameof(Path));
+                OnPropertyChanged(nameof(LocalPath));
+                OnPropertyChanged(nameof(SystemPath));
                 OnPropertyChanged(nameof(InstallLabel));
             }
             catch (Exception exception)

@@ -226,6 +226,11 @@ public static class AppUiKeys
     public const string PluginFilterInstalled = "core.window.plugins.filter_installed";
     public const string PluginFilterMarketplace = "core.window.plugins.filter_marketplace";
     public const string Runtimes = "core.window.options.runtimes.title";
+    public const string RuntimeActiveLocal = "core.window.options.runtimes.active_local";
+    public const string RuntimeActiveSystem = "core.window.options.runtimes.active_system";
+    public const string RuntimeUseLocal = "core.window.options.runtimes.use_local";
+    public const string RuntimeUseSystem = "core.window.options.runtimes.use_system";
+    public const string RuntimeDetails = "core.window.options.runtimes.details";
     public const string RuntimeIntro = "core.window.options.runtimes.intro";
     public const string RuntimeCleanup = "core.window.options.runtimes.cleanup";
     public const string RuntimeChoice = "core.window.options.runtimes.choice";
