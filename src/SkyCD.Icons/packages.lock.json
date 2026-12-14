@@ -13,6 +13,20 @@
           "MicroCom.Runtime": "0.11.6"
         }
       },
+      "SkyCD.Files.IconResolver": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "3JTVQDyiZ+uHsL3AeBk0sc67mE1bkfjdlGakmGBFT/ahgvE+8NHxSUQy6H7NQ0hqzjB50Yf7Nh0zoLplFQHEXw==",
+        "dependencies": {
+          "GirCore.GdkPixbuf-2.0": "0.8.1",
+          "GirCore.Gio-2.0": "0.8.1",
+          "MetadataExtractor": "2.9.3",
+          "SkiaSharp": "3.119.4",
+          "SkiaSharp.NativeAssets.Linux": "3.119.4",
+          "Vanara.PInvoke.Shell32": "5.0.8"
+        }
+      },
       "SkyCD.UI.Imaging": {
         "type": "Direct",
         "requested": "[0.1.2, )",
@@ -321,17 +335,6 @@
         "type": "Transitive",
         "resolved": "6.1.10.1",
         "contentHash": "/Tp2/e39e7z8hLtS4TXt0FNNZHbf5yNFfHS0/59soXlgOzZlyRZivvzWpvujyaWkTWWgecp/1nHxkuc5vntn7A=="
-      },
-      "skycd.files.iconresolver": {
-        "type": "Project",
-        "dependencies": {
-          "GirCore.GdkPixbuf-2.0": "[0.8.1, )",
-          "GirCore.Gio-2.0": "[0.8.1, )",
-          "MetadataExtractor": "[2.9.3, )",
-          "SkiaSharp": "[3.119.4, )",
-          "SkiaSharp.NativeAssets.Linux": "[3.119.4, )",
-          "Vanara.PInvoke.Shell32": "[5.0.8, )"
-        }
       }
     }
   }

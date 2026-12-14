@@ -7,6 +7,6 @@
     <ItemGroup>
         <PackageReference Include="SkyCD.UI.Imaging" Version="0.1.2" />
         <PackageReference Include="Avalonia" Version="12.1.6" />
-        <ProjectReference Include="../SkyCD.Files.IconResolver/SkyCD.Files.IconResolver.csproj" />
+        <PackageReference Include="SkyCD.Files.IconResolver" Version="[0.1.0]" />
     </ItemGroup>
 </Project>

@@ -1,5 +1,7 @@
+using System;
+using System.Collections.Concurrent;
 using System.IO;
-using System.Runtime.CompilerServices;
+using System.Threading;
 using Avalonia.Media.Imaging;
 using Resolver = SkyCD.Files.IconResolver.FileIconResolver;
 
@@ -7,27 +9,34 @@ namespace SkyCD.Icons;
 
 public static class FileIconResolver
 {
-    private static readonly ConditionalWeakTable<byte[], Bitmap> Bitmaps = new();
+    private static ConcurrentDictionary<ReadOnlyMemory<byte>, Lazy<Bitmap>> bitmaps = new();
 
     public static Bitmap? ResolveExtension(string? extension, int pixelSize = 16) =>
-        Resolver.ResolveExtensionBytes(extension, pixelSize) is { } png ? Bitmaps.GetValue(png, Decode) : null;
+        Resolver.ResolveExtension(extension, pixelSize) is { } png
+            ? Volatile.Read(ref bitmaps).GetOrAdd(png, static bytes => new Lazy<Bitmap>(() => Decode(bytes))).Value
+            : null;
 
-    public static void ClearCache() => Resolver.ClearCache();
+    public static void ClearCache()
+    {
+        Resolver.ClearCache();
+        Interlocked.Exchange(ref bitmaps, new());
+    }
 
-    public static string NormalizeExtension(string? extension) => Resolver.NormalizeExtension(extension);
+    public static string NormalizeExtension(string? extension) =>
+        (extension ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
 
     public static Bitmap? ResolveWindowsPath(string path, int pixelSize = 16) =>
         Resolver.ResolveWindowsPath(path, pixelSize) is { } png ? Decode(png) : null;
 
     public static Bitmap? ResolveInstaller(int pixelSize = 16) =>
-        Resolver.ResolveInstaller(pixelSize) is { } png ? Decode(png) : null;
+        Resolver.ResolveFallback("installer", pixelSize) is { } png ? Decode(png) : null;
 
     public static Bitmap? ResolvePdfDocument() =>
-        Resolver.ResolvePdfDocument() is { } png ? Decode(png) : null;
+        Resolver.ResolveFallback("pdf") is { } png ? Decode(png) : null;
 
-    private static Bitmap Decode(byte[] png)
+    private static Bitmap Decode(ReadOnlyMemory<byte> png)
     {
-        using var stream = new MemoryStream(png, writable: false);
+        using var stream = new MemoryStream(png.ToArray(), writable: false);
         return new Bitmap(stream);
     }
 }
