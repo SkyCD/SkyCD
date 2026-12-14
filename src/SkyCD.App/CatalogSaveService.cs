@@ -92,7 +92,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var destination = Path.GetFullPath(path);
-        var metadata = new CatalogWriteMetadata(payload.Metadata);
+        var metadata = payload.Metadata;
         try
         {
             await formats.WriteCatalogFileAsync(formatId, destination, payload.Records.ToAsyncEnumerable(),

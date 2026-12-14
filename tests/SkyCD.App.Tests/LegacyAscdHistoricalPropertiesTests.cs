@@ -371,11 +371,11 @@ public sealed class LegacyAscdHistoricalPropertiesTests
     }
 
     [Theory]
-    [InlineData("""{"same":1,"same":2}""", "duplicate key 'same'")]
-    [InlineData("""{"nested":{"same":1,"same":2}}""", "duplicate key 'same'")]
-    [InlineData("""{"":42}""", "cannot be represented without data loss")]
-    [InlineData("""{"nested":{"":42}}""", "cannot be represented without data loss")]
-    public async Task DirectJsonWriterRejectsInvalidPropertiesBeforeWriting(string properties, string message)
+    [InlineData("""{"same":1,"same":2}""")]
+    [InlineData("""{"nested":{"same":1,"same":2}}""")]
+    [InlineData("""{"":42}""")]
+    [InlineData("""{"nested":{"":42}}""")]
+    public async Task WriterReportsInvalidPropertyObjectsAndPreservesTheirText(string properties)
     {
         using var workspace = new TestWorkspace();
         using var source = JsonDocument.Parse(properties);
@@ -384,12 +384,15 @@ public sealed class LegacyAscdHistoricalPropertiesTests
         {
             Properties = new Dictionary<string, object?> { ["value"] = source.RootElement }
         };
-        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
-        var error = await Record.ExceptionAsync(() =>
-            formats.WriteCatalogFileAsync("legacy-ascd", target, new[] { record }.ToAsyncEnumerable()));
-        Assert.NotNull(error);
-        Assert.Contains(message, error.Message);
-        Assert.False(File.Exists(target));
+        IFileWriter writer = LegacyAscdReaderFixture.CreateReader();
+        var records = new[] { record };
+        var warning = Assert.Single(await writer.AssessDataLossAsync(target, records.ToAsyncEnumerable()),
+            item => item.AffectedCount > 0);
+        Assert.Equal(FileFormatDataLossFields.PropertyKeyPrefix + "value", warning.Name);
+
+        await writer.WriteAsync(target, records.ToAsyncEnumerable());
+        var restored = Assert.Single(await ((IFileReader)writer).ReadAsync(target).Records.ToArrayAsync());
+        Assert.Equal(properties, restored.Properties["value"]);
     }
 
     [Fact]
