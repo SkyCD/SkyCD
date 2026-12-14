@@ -23,6 +23,14 @@ public partial class OptionsDialogViewModel
         if (ShowRuntimesSection) _ = RefreshRuntimesAsync();
     }
 
+    private bool ValidateRuntimeSelections()
+    {
+        var valid = true;
+        foreach (var runtime in RuntimeRows) valid &= runtime.ValidateSelection();
+        if (!valid) RevealValidationCategory(RuntimesCategoryId);
+        return valid;
+    }
+
     private Task RefreshRuntimesAsync() => Task.WhenAll(
         RuntimeRows[0].RefreshAsync(), RuntimeRows[1].RefreshAsync());
 }

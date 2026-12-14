@@ -112,25 +112,42 @@ public sealed class ExternalRuntimeServiceTests
         Assert.Empty((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).PluginIds);
     }
 
-    [Fact]
-    public async Task SwitchesBetweenSystemAndLocalAndFallsBackForVersionBounds()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SelectingLocalInstallsIfNeededAndPreservesSystemOnFailure(bool validChecksum)
     {
         if (!OperatingSystem.IsLinux()) return;
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
         database.Connect("default", workspace.CreateDirectory("database"));
         var repository = (IRepository<RuntimeUsageDocument>)new RepositoryManager(database).For<RuntimeUsageDocument>();
-        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
+        using var http = new HttpClient(new NodeFeed(validChecksum));
         var system = workspace.CreateDirectory("system");
         var node = Path.Combine(system, "node");
-        WriteExecutable(node, "v90.0.0");
-        WriteExecutable(Path.Combine(system, "npm"), "10.0.0");
-        var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http, repository, () => [system]);
+        WriteExecutable(node, "node:90.0.0");
+        var npm = Path.Combine(system, "node_modules", "npm");
+        Directory.CreateDirectory(Path.Combine(npm, "bin"));
+        var cli = Path.Combine(npm, "bin", "npm-cli.js");
+        File.WriteAllText(cli, "throw new Error('npm must not run during discovery');");
+        File.CreateSymbolicLink(Path.Combine(system, "npm"), cli);
+        File.WriteAllText(Path.Combine(npm, "package.json"), """{"name":"npm","version":"10.0.0"}""");
+        var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http, repository, () => [system], _ => true);
         var plugin = service.ForPlugin("test");
 
         Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
-        await service.InstallOrUpdateAsync(RuntimeKind.NodeJs, CancellationToken.None);
-        Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
+        Assert.Null((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).Local);
+        if (!validChecksum)
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                service.SetPreferredSourceAsync(RuntimeKind.NodeJs, true, CancellationToken.None));
+            var failed = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
+            Assert.Null(failed.Local);
+            Assert.False(failed.PreferLocal);
+            Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
+            return;
+        }
+
         await service.SetPreferredSourceAsync(RuntimeKind.NodeJs, true, CancellationToken.None);
 
         Assert.Equal(new Version(91, 0, 0), (await plugin.ResolveAsync(RuntimeKind.NodeJs)).Version);
@@ -138,7 +155,46 @@ public sealed class ExternalRuntimeServiceTests
             maximumVersionExclusive: new Version(91, 0))).ExecutablePath);
         var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
         Assert.Equal(new Version(10, 0, 0), status.SystemManagerVersion);
+        Assert.True(status.PreferLocal);
+        await service.SetPreferredSourceAsync(RuntimeKind.NodeJs, false, CancellationToken.None);
+        Assert.Equal(node, (await plugin.ResolveAsync(RuntimeKind.NodeJs)).ExecutablePath);
+        await service.ReleasePluginAsync("test");
+        Assert.NotNull((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).Local);
         Assert.Equal("test", Assert.Single(status.PluginIds));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RejectsLookalikeSystemCommands(bool script)
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var workspace = new TestWorkspace();
+        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
+        var system = workspace.CreateDirectory("system");
+        var node = Path.Combine(system, "node");
+        var npm = Path.Combine(system, "node_modules", "npm");
+        Directory.CreateDirectory(Path.Combine(npm, "bin"));
+        var cli = Path.Combine(npm, "bin", "npm-cli.js");
+        File.WriteAllText(cli, "");
+        File.CreateSymbolicLink(Path.Combine(system, "npm"), cli);
+        File.WriteAllText(Path.Combine(npm, "package.json"), """{"name":"npm","version":"10.0.0"}""");
+        if (script)
+        {
+            WriteExecutable(node, "node:90.0.0");
+            File.AppendAllText(node, "touch \"$(dirname \"$0\")/invoked\"\n");
+        }
+        else
+        {
+            File.CreateSymbolicLink(node, "/bin/false");
+        }
+
+        var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http,
+            systemDirectories: () => [system]);
+        var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
+
+        Assert.Null(status.System);
+        Assert.False(File.Exists(Path.Combine(system, "invoked")));
     }
 
     [Theory]
@@ -224,7 +280,7 @@ public sealed class ExternalRuntimeServiceTests
             using (var compression = new GZipStream(output, CompressionMode.Compress, leaveOpen: true))
             using (var tar = new TarWriter(compression))
             {
-                using var node = new MemoryStream(Encoding.UTF8.GetBytes("#!/bin/sh\necho v91.0.0\n"));
+                using var node = new MemoryStream(Encoding.UTF8.GetBytes("#!/bin/sh\necho node:91.0.0\n"));
                 tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, $"{Folder}/bin/node")
                 {
                     DataStream = node,

@@ -5,14 +5,34 @@ using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 
-public sealed partial class RuntimeInstallationRow(RuntimeRowViewModel runtime, bool isLocal) : ObservableObject
+public sealed partial class RuntimeInstallationRow(RuntimeRowViewModel runtime, bool isLocal, bool isPlaceholder = false) : ObservableObject
 {
     public RuntimeRowViewModel Runtime { get; } = runtime;
     public bool IsLocal { get; } = isLocal;
-    public string Name => LocalizationService.Current.Get(IsLocal ? AppUiKeys.RuntimeLocal : AppUiKeys.RuntimeSystem);
+    public bool IsPlaceholder { get; } = isPlaceholder;
+    public string? GroupName => IsPlaceholder ? null : Runtime.Name;
+    public string Name => IsPlaceholder ? string.Empty :
+        LocalizationService.Current.Get(IsLocal ? AppUiKeys.RuntimeLocal : AppUiKeys.RuntimeSystem);
     public ICommand SelectCommand => IsLocal ? Runtime.UseLocalCommand : Runtime.UseSystemCommand;
 
-    [ObservableProperty] private string version = string.Empty;
+    public bool ShowMissingVersion => IsLocal && Version.Length == 0 && !ShowInstallProgress;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowMissingVersion))]
+    private bool showInstallProgress;
+    [ObservableProperty] private bool showLocalActions;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowMissingVersion))]
+    private string version = string.Empty;
     [ObservableProperty] private string? path;
+    [ObservableProperty] private string? validationMessage;
     [ObservableProperty] private bool isActive;
+
+    internal void RefreshSelection(bool active)
+    {
+        if (IsActive == active)
+            OnPropertyChanged(nameof(IsActive));
+        else
+            IsActive = active;
+    }
 }

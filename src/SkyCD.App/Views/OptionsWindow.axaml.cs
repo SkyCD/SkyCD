@@ -29,7 +29,7 @@ public partial class OptionsWindow : Window
     private const double TargetWidth = 1024;
     private const double TargetHeight = 768;
     private const double ScreenUsageFactor = 0.9;
-    private readonly SemaphoreSlim marketplaceInstallErrorGate = new(1, 1);
+    private readonly SemaphoreSlim installErrorGate = new(1, 1);
     private bool hasOpened;
     private OptionsDialogViewModel? observedViewModel;
     private readonly Dictionary<string, Control> settingPages = new(StringComparer.Ordinal);
@@ -145,7 +145,10 @@ public partial class OptionsWindow : Window
             vm.ConfirmMarketplaceInstallAsync = ConfirmMarketplaceInstallAsync;
             vm.ConfirmPluginUninstallAsync = ConfirmPluginUninstallAsync;
             foreach (var runtime in vm.RuntimeRows)
+            {
                 runtime.ConfirmRemoveAsync = () => ConfirmRuntimeRemoveAsync(runtime.Name);
+                runtime.ShowInstallFailureAsync = error => ShowRuntimeInstallFailureAsync(runtime.Name, error);
+            }
             vm.ShowPluginUninstallUnavailableAsync = ShowPluginUninstallUnavailableAsync;
             vm.CollectionsPage?.WatchCatalogChanges(action => Dispatcher.UIThread.Post(action));
             vm.SetSettingLabelSearch(MatchesSettingLabel);
@@ -160,7 +163,11 @@ public partial class OptionsWindow : Window
             vm.PluginEnableRejected -= OnPluginEnableRejected;
             vm.MarketplaceInstallFailed -= OnMarketplaceInstallFailed;
             vm.ConfirmPluginUninstallAsync = null;
-            foreach (var runtime in vm.RuntimeRows) runtime.ConfirmRemoveAsync = null;
+            foreach (var runtime in vm.RuntimeRows)
+            {
+                runtime.ConfirmRemoveAsync = null;
+                runtime.ShowInstallFailureAsync = null;
+            }
             vm.ShowPluginUninstallUnavailableAsync = null;
             observedViewModel = null;
         }
@@ -183,7 +190,7 @@ public partial class OptionsWindow : Window
     {
         Dispatcher.UIThread.Post(async () =>
         {
-            await marketplaceInstallErrorGate.WaitAsync();
+            await installErrorGate.WaitAsync();
             try
             {
                 if (IsVisible && ReferenceEquals(sender, observedViewModel))
@@ -194,7 +201,7 @@ public partial class OptionsWindow : Window
             }
             finally
             {
-                marketplaceInstallErrorGate.Release();
+                installErrorGate.Release();
             }
         }, DispatcherPriority.Background);
     }
@@ -269,6 +276,25 @@ public partial class OptionsWindow : Window
     private Task ShowPluginUninstallUnavailableAsync(string message) =>
         QuestionDialog.AskAsync(LocalizationService.Current.Get(AppUiKeys.Plugins), message,
             QuestionButtons.Ok, icon: QuestionIcon.Warning);
+
+    private async Task ShowRuntimeInstallFailureAsync(string name, string error)
+    {
+        await installErrorGate.WaitAsync();
+        try
+        {
+            if (IsVisible)
+            {
+                var localization = LocalizationService.Current;
+                var message = localization.Format(AppUiKeys.RuntimeInstallFailed, name, error);
+                await QuestionDialog.AskAsync(localization.Get(AppUiKeys.Failed), message, QuestionButtons.Ok,
+                    icon: QuestionIcon.Error);
+            }
+        }
+        finally
+        {
+            installErrorGate.Release();
+        }
+    }
 
     private static async Task<bool> ConfirmRuntimeRemoveAsync(string name)
     {

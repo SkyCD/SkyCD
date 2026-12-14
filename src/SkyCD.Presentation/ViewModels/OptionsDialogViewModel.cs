@@ -521,6 +521,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ConfirmAsync()
     {
+        if (!ValidateRuntimeSelections()) return;
+
         foreach (var row in CustomProperties)
         {
             ValidateCustomProperty(row);
@@ -602,6 +604,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         var pluginSettings = new Dictionary<string, IReadOnlyDictionary<string, string?>>(StringComparer.OrdinalIgnoreCase);
         var deferredSettings = new List<OptionsSettingCategory>();
         if (!await PreparePluginSettingsAsync(pluginSettings, deferredSettings) || disposed) return;
+        if (!ValidateRuntimeSelections()) return;
         if (!SavePluginSettings(pluginSettings, () => CommitDeferredPluginSettings(deferredSettings))) return;
         if (GetChangedToolbarLayouts() is { Count: > 0 } toolbarLayouts)
         {

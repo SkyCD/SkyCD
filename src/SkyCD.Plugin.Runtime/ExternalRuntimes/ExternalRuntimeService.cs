@@ -23,6 +23,8 @@ public sealed class ExternalRuntimeService : IRuntimeService
     private readonly RuntimeDownloads downloads;
     private readonly IRepository<RuntimeUsageDocument>? usageRepository;
     private readonly Func<IEnumerable<string>> systemDirectories;
+    private readonly bool useStandardLocations;
+    private readonly Func<string, bool> isNativeExecutable;
     private readonly SemaphoreSlim operations = new(1);
 
     static ExternalRuntimeService() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("SkyCD");
@@ -35,11 +37,14 @@ public sealed class ExternalRuntimeService : IRuntimeService
     }
 
     internal ExternalRuntimeService(string root, HttpClient http,
-        IRepository<RuntimeUsageDocument>? usageRepository = null, Func<IEnumerable<string>>? systemDirectories = null)
+        IRepository<RuntimeUsageDocument>? usageRepository = null, Func<IEnumerable<string>>? systemDirectories = null,
+        Func<string, bool>? isNativeExecutable = null)
     {
         this.root = Path.GetFullPath(root);
         downloads = new RuntimeDownloads(http);
         this.usageRepository = usageRepository;
+        useStandardLocations = systemDirectories is null;
+        this.isNativeExecutable = isNativeExecutable ?? RuntimeExecutableSearch.IsNativeExecutable;
         this.systemDirectories = systemDirectories ?? (() =>
             (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator));
     }
@@ -115,12 +120,19 @@ public sealed class ExternalRuntimeService : IRuntimeService
         }, cancellationToken);
 
     public Task SetPreferredSourceAsync(RuntimeKind kind, bool preferLocal, CancellationToken cancellationToken) =>
-        WithLockAsync(() =>
+        WithLockAsync(async () =>
         {
             var usage = GetUsage(kind);
+            if (preferLocal && !ReadManaged(kind).Any())
+            {
+                await InstallAsync(kind, null, null, cancellationToken);
+                usage.ManuallyInstalled = true;
+                usage.CleanupPending = false;
+            }
+
             usage.PreferLocal = preferLocal;
             SaveUsage(usage);
-            return Task.FromResult(true);
+            return true;
         }, cancellationToken);
 
     public Task RemoveAsync(RuntimeKind kind, CancellationToken cancellationToken) =>
@@ -259,8 +271,12 @@ public sealed class ExternalRuntimeService : IRuntimeService
     }
 
     private static Task<Version?> ProbeManagerAsync(RuntimeInstallation? installation, CancellationToken cancellationToken) =>
-        installation is null ? Task.FromResult<Version?>(null) :
-            ProbeAsync(installation.PackageManagerPath, cancellationToken, installation.PackageManagerArguments);
+        installation switch
+        {
+            null => Task.FromResult<Version?>(null),
+            { PackageManagerArguments: [var cli] } => Task.FromResult(NpmInstallation.ReadVersion(cli)),
+            _ => ProbeUvAsync(installation.PackageManagerPath, cancellationToken)
+        };
 
     private async Task<FileStream> LockInstallationAsync(CancellationToken cancellationToken)
     {
@@ -305,12 +321,12 @@ public sealed class ExternalRuntimeService : IRuntimeService
             var executable = ResolveChild(directory, paths[0]);
             var manager = ResolveChild(directory, paths[1]);
             if (executable is null || manager is null ||
-                await ProbeAsync(executable, timeout.Token) is not { } found ||
+                await ProbeRuntimeAsync(kind, executable, timeout.Token) is not { } found ||
                 !InRange(found, minimum, maximum))
                 throw new RuntimeUnavailableException(kind);
 
             if (previous is not null && (previous.Version > found || previous.Version == found &&
-                await ProbeAsync(manager, timeout.Token) <= await ProbeAsync(previous.PackageManagerPath, timeout.Token)))
+                await ProbeUvAsync(manager, timeout.Token) <= await ProbeUvAsync(previous.PackageManagerPath, timeout.Token)))
             {
                 Directory.Delete(directory, recursive: true);
                 return previous;
@@ -382,48 +398,62 @@ public sealed class ExternalRuntimeService : IRuntimeService
     private async Task<RuntimeInstallation?> FindSystemAsync(RuntimeKind kind, Func<Version, bool> matches,
         CancellationToken cancellationToken)
     {
-        var windows = OperatingSystem.IsWindows();
-        var directories = systemDirectories().Where(Path.IsPathFullyQualified).Distinct().ToArray();
+        var directories = systemDirectories().Where(Path.IsPathFullyQualified).Distinct(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).ToArray();
         var names = kind == RuntimeKind.NodeJs ? new[] { "node" } : ["python3", "python"];
-        var uv = kind == RuntimeKind.Python ? directories.Select(path => Path.Combine(path, windows ? "uv.exe" : "uv"))
-            .FirstOrDefault(File.Exists) : null;
+        var uv = kind == RuntimeKind.Python ? await FindSystemUvAsync(directories, cancellationToken) : null;
+        if (kind == RuntimeKind.Python && uv is null) return null;
 
-        foreach (var directory in directories)
+        foreach (var name in names)
         {
-            var manager = kind == RuntimeKind.Python ? uv : windows
-                ? Path.Combine(directory, "node_modules", "npm", "bin", "npm-cli.js")
-                : Path.Combine(directory, "npm");
-            if (manager is null || !File.Exists(manager)) continue;
-            foreach (var name in names)
+            await foreach (var executable in RuntimeExecutableSearch.FindAsync(name, directories, useStandardLocations,
+                               cancellationToken))
             {
-                var executable = Path.Combine(directory, windows ? name + ".exe" : name);
-                if (windows && directory.EndsWith("WindowsApps", StringComparison.OrdinalIgnoreCase)) continue;
-                if (!File.Exists(executable) || await ProbeAsync(executable, cancellationToken) is not { } version ||
-                    !matches(version)) continue;
-                return kind == RuntimeKind.NodeJs && !windows
-                    ? new RuntimeInstallation(executable, version, manager, [])
-                    : CreateInstallation(kind, executable, manager, version);
+                if (!isNativeExecutable(executable)) continue;
+                var manager = uv ?? NpmInstallation.FindCli(Path.GetDirectoryName(executable)!);
+                if (manager is null ||
+                    await ProbeRuntimeAsync(kind, executable, cancellationToken) is not { } version || !matches(version))
+                    continue;
+
+                return CreateInstallation(kind, executable, manager, version);
             }
         }
 
         return null;
     }
 
-    private static async Task<Version?> ProbeAsync(string path, CancellationToken cancellationToken,
-        IReadOnlyList<string>? arguments = null)
+    private async Task<string?> FindSystemUvAsync(string[] directories, CancellationToken cancellationToken)
+    {
+        await foreach (var executable in RuntimeExecutableSearch.FindAsync("uv", directories, useStandardLocations,
+                           cancellationToken))
+        {
+            if (isNativeExecutable(executable) && await ProbeUvAsync(executable, cancellationToken) is not null)
+                return executable;
+        }
+
+        return null;
+    }
+
+    private static Task<Version?> ProbeRuntimeAsync(RuntimeKind kind, string path, CancellationToken cancellationToken) =>
+        kind == RuntimeKind.NodeJs
+            ? ProbeVersionAsync(path, ["-p", "process.release.name + ':' + process.versions.node"], "node:", cancellationToken)
+            : ProbeVersionAsync(path, ["-I", "-S", "-c",
+                "import sys; v=sys.version_info; print('python:%d.%d.%d' % v[:3] if v.releaselevel == 'final' else '')"],
+                "python:", cancellationToken);
+
+    private static Task<Version?> ProbeUvAsync(string path, CancellationToken cancellationToken) =>
+        ProbeVersionAsync(path, ["--version"], "uv ", cancellationToken);
+
+    private static async Task<Version?> ProbeVersionAsync(string path, string[] arguments, string prefix,
+        CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(3));
         try
         {
-            var output = await RuntimeProcess.RunAsync(path, [.. arguments ?? [], "--version"], timeout.Token);
-            var value = output switch
-            {
-                string python when python.StartsWith("Python ", StringComparison.Ordinal) => python[7..],
-                string uv when uv.StartsWith("uv ", StringComparison.Ordinal) => uv[3..].Split(' ', 2)[0],
-                _ => output?.TrimStart('v')
-            };
-            return Version.TryParse(value, out var version) ? version : null;
+            var output = await RuntimeProcess.RunAsync(path, arguments, timeout.Token, cleanRuntimeEnvironment: true);
+            return output?.StartsWith(prefix, StringComparison.Ordinal) == true &&
+                Version.TryParse(output[prefix.Length..].Split(' ', 2)[0], out var version) ? version : null;
         }
         catch (Win32Exception) { return null; }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return null; }

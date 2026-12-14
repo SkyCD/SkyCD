@@ -17,7 +17,7 @@ public sealed class OptionsRuntimesLayoutTests
     [AvaloniaTheory]
     [InlineData("en")]
     [InlineData("lt")]
-    public void RuntimeActionsFitAtMinimumOptionsWidth(string language)
+    public void RuntimeSelectorsFitAtMinimumOptionsWidth(string language)
     {
         var localization = LocalizationService.Current;
         var originalServiceCulture = localization.CurrentCulture;
@@ -37,12 +37,15 @@ public sealed class OptionsRuntimesLayoutTests
             {
                 vm.SelectedSettingCategory = Assert.Single(vm.SettingCategories, category => category.Id == "runtimes");
                 Dispatcher.UIThread.RunJobs();
-                var actions = window.GetVisualDescendants().OfType<Button>()
-                    .Where(button => button.IsEffectivelyVisible && button.DataContext is RuntimeRowViewModel).ToArray();
-                Assert.Equal(2, actions.Length);
-                Assert.All(actions, button => Assert.True(button.Bounds.Width >= 90));
-                Assert.Equal(2, window.GetVisualDescendants().OfType<SkyGrid>()
-                    .Count(grid => grid.IsEffectivelyVisible));
+                var localSelectors = window.GetVisualDescendants().OfType<RadioButton>()
+                    .Where(button => button.IsEffectivelyVisible && button.DataContext is RuntimeInstallationRow { IsLocal: true })
+                    .ToArray();
+                Assert.Equal(2, localSelectors.Length);
+                Assert.All(localSelectors, button => Assert.True(button.Bounds.Width > 0));
+                var grids = window.GetVisualDescendants().OfType<SkyGrid>()
+                    .Where(grid => grid.IsEffectivelyVisible).ToArray();
+                Assert.Equal(2, grids.Length);
+                Assert.All(grids, grid => Assert.Equal(5, grid.Items.Count));
                 Assert.True(vm.HasVisibleCategoryContent);
             }
             finally

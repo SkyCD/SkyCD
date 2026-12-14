@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,11 +15,28 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : ObservableObject
 {
     internal ExternalRuntimeService RuntimeService { get; set; } = ExternalRuntimeService.Instance;
+    private const int VisibleRows = 5;
     private RuntimeStatus? status;
+    private bool localRequested;
     private RuntimeInstallationRow? systemRow;
     private RuntimeInstallationRow? localRow;
 
-    public IReadOnlyList<RuntimeInstallationRow> Installations { get; private set; } = [];
+    private RuntimeInstallationRow SystemRow => systemRow ??= new RuntimeInstallationRow(this, false);
+    private RuntimeInstallationRow LocalRow => localRow ??= new RuntimeInstallationRow(this, true);
+
+    private RuntimeInstallationRow[]? emptyRows;
+
+    public IReadOnlyList<RuntimeInstallationRow> Installations
+    {
+        get
+        {
+            emptyRows ??= Enumerable.Range(0, VisibleRows - 1)
+                .Select(_ => new RuntimeInstallationRow(this, false, isPlaceholder: true)).ToArray();
+            return HasSystem
+                ? [SystemRow, LocalRow, .. emptyRows.Take(VisibleRows - 2)]
+                : [LocalRow, .. emptyRows];
+        }
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallOrUpdateCommand))]
@@ -33,11 +51,9 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
 
     public string Name { get; } = name;
     public bool IsNode => kind == RuntimeKind.NodeJs;
-    private bool LocalSelected => status?.Local is not null && (status.PreferLocal || status.System is null);
+    private bool LocalSelected => localRequested || status?.Local is not null && (status.PreferLocal || status.System is null);
     private bool SystemSelected => HasSystem && !LocalSelected;
     private bool HasSystem => status?.System is not null;
-    private bool HasInstallation => HasManaged || HasSystem;
-    public bool IsMissing => status is not null && !HasInstallation;
     public bool HasManaged => status?.Local is not null;
     public bool HasError => Error is not null;
     public bool InUse => status?.PluginIds.Length > 0;
@@ -58,28 +74,46 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
     }
 
     public Func<Task<bool>>? ConfirmRemoveAsync { get; set; }
+    public Func<string, Task>? ShowInstallFailureAsync { get; set; }
 
     internal Task RefreshAsync() => RunAsync(_ => Task.CompletedTask, CancellationToken.None);
 
     private bool CanInstallOrUpdate() => !IsBusy;
 
-    [RelayCommand(CanExecute = nameof(CanInstallOrUpdate), IncludeCancelCommand = true)]
+    [RelayCommand(CanExecute = nameof(CanInstallOrUpdate))]
     private Task InstallOrUpdateAsync(CancellationToken cancellationToken) =>
-        RunAsync(token => RuntimeService.InstallOrUpdateAsync(kind, token), cancellationToken);
+        RunAsync(token => RuntimeService.InstallOrUpdateAsync(kind, token), cancellationToken,
+            reportInstallFailure: true);
 
     private bool CanRemove() => !IsBusy && HasManaged && !InUse;
-    private bool CanUseLocal() => !IsBusy && HasManaged;
+    private bool CanUseLocal() => !IsBusy;
     private bool CanUseSystem() => !IsBusy && HasSystem;
 
     [RelayCommand(CanExecute = nameof(CanUseLocal))]
-    private Task UseLocalAsync(CancellationToken cancellationToken) =>
-        LocalSelected ? Task.CompletedTask :
-            RunAsync(token => RuntimeService.SetPreferredSourceAsync(kind, true, token), cancellationToken);
+    private Task UseLocalAsync(CancellationToken cancellationToken)
+    {
+        if (LocalSelected && HasManaged) return Task.CompletedTask;
+        localRequested = !HasManaged;
+        LocalRow.ValidationMessage = null;
+        return RunAsync(token => RuntimeService.SetPreferredSourceAsync(kind, true, token), cancellationToken,
+            installingLocal: !HasManaged, reportInstallFailure: !HasManaged);
+    }
 
     [RelayCommand(CanExecute = nameof(CanUseSystem))]
-    private Task UseSystemAsync(CancellationToken cancellationToken) =>
-        SystemSelected ? Task.CompletedTask :
-            RunAsync(token => RuntimeService.SetPreferredSourceAsync(kind, false, token), cancellationToken);
+    private Task UseSystemAsync(CancellationToken cancellationToken)
+    {
+        if (SystemSelected) return Task.CompletedTask;
+        localRequested = false;
+        LocalRow.ValidationMessage = null;
+        return RunAsync(token => RuntimeService.SetPreferredSourceAsync(kind, false, token), cancellationToken);
+    }
+
+    internal bool ValidateSelection()
+    {
+        if (!LocalSelected || HasManaged) return true;
+        LocalRow.ValidationMessage ??= LocalizationService.Current.Get(AppUiKeys.RuntimeSelectionRequiresInstall);
+        return false;
+    }
 
     [RelayCommand(CanExecute = nameof(CanRemove))]
     private async Task RemoveAsync(CancellationToken cancellationToken)
@@ -88,10 +122,14 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
             await RunAsync(token => RuntimeService.RemoveAsync(kind, token), cancellationToken);
     }
 
-    private async Task RunAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
+    private async Task RunAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken,
+        bool installingLocal = false, bool reportInstallFailure = false)
     {
         if (IsBusy) return;
+        string? installFailure = null;
         IsBusy = true;
+        LocalRow.ShowInstallProgress = installingLocal;
+        if (reportInstallFailure) LocalRow.ValidationMessage = null;
         Error = null;
         try
         {
@@ -102,36 +140,27 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
         }
         catch (Exception exception)
         {
-            Error = exception.Message;
+            if (reportInstallFailure) installFailure = exception.Message;
+            else Error = exception.Message;
         }
         finally
         {
             try
             {
                 var hadSystem = HasSystem;
-                var hadLocal = HasManaged;
                 status = await RuntimeService.InspectAsync(kind, CancellationToken.None);
-                var system = systemRow ??= new RuntimeInstallationRow(this, false);
-                var local = localRow ??= new RuntimeInstallationRow(this, true);
-                system.Version = SystemVersion;
-                system.Path = SystemPath;
-                system.IsActive = SystemSelected;
-                local.Version = LocalVersion;
-                local.Path = LocalPath;
-                local.IsActive = LocalSelected;
-                if (hadSystem != HasSystem || hadLocal != HasManaged)
+                SystemRow.Version = SystemVersion;
+                SystemRow.Path = SystemPath;
+                LocalRow.Version = LocalVersion;
+                LocalRow.ShowLocalActions = HasManaged;
+                if (HasManaged)
                 {
-                    Installations = (HasSystem, HasManaged) switch
-                    {
-                        (true, true) => [system, local],
-                        (true, false) => [system],
-                        (false, true) => [local],
-                        _ => []
-                    };
-                    OnPropertyChanged(nameof(Installations));
+                    localRequested = false;
+                    LocalRow.ValidationMessage = null;
                 }
+                LocalRow.Path = LocalPath;
+                if (hadSystem != HasSystem) OnPropertyChanged(nameof(Installations));
                 OnPropertyChanged(nameof(HasManaged));
-                OnPropertyChanged(nameof(IsMissing));
                 OnPropertyChanged(nameof(InUse));
                 OnPropertyChanged(nameof(RequiredBy));
             }
@@ -140,7 +169,15 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
                 Error ??= exception.Message;
             }
 
+            SystemRow.RefreshSelection(SystemSelected);
+            LocalRow.RefreshSelection(LocalSelected);
+            LocalRow.ShowInstallProgress = false;
             IsBusy = false;
         }
+
+        if (installFailure is null) return;
+        LocalRow.ValidationMessage = LocalizationService.Current.Format(AppUiKeys.RuntimeInstallFailed, Name, installFailure);
+        if (ShowInstallFailureAsync is { } showFailure) await showFailure(installFailure);
+        else Error ??= installFailure;
     }
 }

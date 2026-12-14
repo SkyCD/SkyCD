@@ -198,6 +198,14 @@
                                             <TextBlock Classes="h1" Text="{Binding Name}" />
                                         </StackPanel>
                                         <sg:SkyGrid ItemsSource="{Binding Installations}">
+                                            <sg:SkyGrid.Styles>
+                                                <Style Selector="ListBoxItem">
+                                                    <Setter Property="IsEnabled" Value="{ReflectionBinding !IsPlaceholder}" />
+                                                </Style>
+                                                <Style Selector="RadioButton.runtime-empty">
+                                                    <Setter Property="Opacity" Value="0" />
+                                                </Style>
+                                            </sg:SkyGrid.Styles>
                                             <sg:SkyGrid.Header>
                                                 <Grid UseLayoutRounding="False">
                                                     <Grid.ColumnDefinitions>
@@ -226,19 +234,46 @@
                                                             <ColumnDefinition Width="{DynamicResource SkyGridReorderColumnWidth}" />
                                                         </Grid.ColumnDefinitions>
                                                         <Border Classes="grid-cell">
-                                                            <RadioButton Classes="grid-editor" GroupName="{Binding Runtime.Name}"
+                                                            <RadioButton Classes="grid-editor" Classes.runtime-empty="{Binding IsPlaceholder}" GroupName="{Binding GroupName}"
                                                                          IsChecked="{Binding IsActive, Mode=OneWay}" Command="{Binding SelectCommand}"
                                                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                         AutomationProperties.Name="{Binding Name}" />
+                                                                         AutomationProperties.Name="{Binding Name}"
+                                                                         AutomationProperties.HelpText="{Binding ValidationMessage}" />
                                                         </Border>
                                                         <Border Grid.Column="1" Classes="grid-cell">
                                                             <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
                                                         </Border>
                                                         <Border Grid.Column="2" Classes="grid-cell">
-                                                            <TextBlock Text="{Binding Version}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
+                                                                <Panel>
+                                                                    <TextBlock Text="{Binding Version}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                                    <TextBlock IsVisible="{Binding ShowMissingVersion}" Opacity="0.7"
+                                                                               Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeNotInstalled}}"
+                                                                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}"
+                                                                                IsVisible="{Binding ShowInstallProgress}"
+                                                                                AutomationProperties.LiveSetting="Polite">
+                                                                        <PathIcon Classes="spinner"
+                                                                                  Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
+                                                                                  VerticalAlignment="Center" Foreground="{DynamicResource ThemeAccentBrush}"
+                                                                                  Data="M 8,0 A 8,8 0 1 1 0,8 L 2,8 A 6,6 0 1 0 8,2 Z" />
+                                                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeInstalling}}"
+                                                                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                                    </StackPanel>
+                                                                </Panel>
+                                                                <Border Grid.Column="1" Classes="grid-validation-indicator"
+                                                                        IsVisible="{Binding ValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                                        AutomationProperties.Name="{Binding ValidationMessage}"
+                                                                        ToolTip.Tip="{Binding ValidationMessage}">
+                                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.CircleAlert}"
+                                                                                               Width="{DynamicResource SkyIconSize}"
+                                                                                               Height="{DynamicResource SkyIconSize}"
+                                                                                               Foreground="{DynamicResource SkyErrorForeground}" />
+                                                                </Border>
+                                                            </Grid>
                                                         </Border>
                                                         <Border Grid.Column="3" Classes="grid-cell last editor">
-                                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" IsVisible="{Binding IsLocal}">
+                                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" IsVisible="{Binding ShowLocalActions}">
                                                                 <Button Classes="grid-editor" HorizontalAlignment="Center" VerticalAlignment="Top"
                                                                         Command="{Binding Runtime.InstallOrUpdateCommand}"
                                                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeUpdate}}"
@@ -259,16 +294,8 @@
                                                 </DataTemplate>
                                             </sg:SkyGrid.ItemTemplate>
                                         </sg:SkyGrid>
-                                        <TextBlock IsVisible="{Binding IsMissing}"
-                                                   Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeMissing}}" />
-                                        <Button Classes="text-action" IsVisible="{Binding !HasManaged}" HorizontalAlignment="Left"
-                                                Command="{Binding InstallOrUpdateCommand}"
-                                                Content="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeInstall}}" />
-                                        <Button Classes="text-action" IsVisible="{Binding InstallOrUpdateCommand.IsRunning}" HorizontalAlignment="Left"
-                                                Command="{Binding InstallOrUpdateCancelCommand}"
-                                                Content="{i18n:Translate {x:Static componentText:UiKeys.Cancel}}" />
                                         <TextBlock IsVisible="{Binding InUse}" Text="{Binding RequiredBy}" TextWrapping="Wrap" />
-                                        <TextBlock IsVisible="{Binding IsBusy}"
+                                        <TextBlock IsVisible="{Binding InstallOrUpdateCommand.IsRunning}"
                                                    Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeBusy}}"
                                                    AutomationProperties.LiveSetting="Polite" />
                                         <TextBlock Classes="validation-message" IsVisible="{Binding HasError}"
@@ -278,13 +305,6 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Expander Header="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeDetails}}">
-                            <StackPanel Spacing="{DynamicResource SkySpaceXs}">
-                                <TextBlock TextWrapping="Wrap" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeIntro}}" />
-                                <TextBlock TextWrapping="Wrap" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeCleanup}}" />
-                                <TextBlock TextWrapping="Wrap" Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeChoice}}" />
-                            </StackPanel>
-                        </Expander>
                     </StackPanel>
                 </ScrollViewer>
                 <Grid

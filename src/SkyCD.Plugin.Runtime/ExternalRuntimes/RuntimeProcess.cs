@@ -9,7 +9,8 @@ namespace SkyCD.Plugin.Runtime.ExternalRuntimes;
 internal static class RuntimeProcess
 {
     internal static async Task<string?> RunAsync(string executable, IEnumerable<string> arguments,
-        CancellationToken cancellationToken, string? pythonRoot = null)
+        CancellationToken cancellationToken, string? pythonRoot = null, string? searchPath = null,
+        bool cleanRuntimeEnvironment = false)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -21,6 +22,13 @@ internal static class RuntimeProcess
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
+
+        if (searchPath is not null) start.Environment["PATH"] = searchPath;
+        if (cleanRuntimeEnvironment)
+        {
+            start.Environment.Remove("NODE_OPTIONS");
+            start.Environment.Remove("NODE_PATH");
+        }
 
         if (pythonRoot is not null)
         {
