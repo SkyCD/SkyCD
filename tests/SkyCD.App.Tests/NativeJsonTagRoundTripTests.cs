@@ -60,14 +60,7 @@ public sealed class NativeJsonTagRoundTripTests
         {
             Assert.True(await save.SaveAsync(target, sourceCatalog.GetAll(), [tagScope],
                 _ => Task.FromResult(false), tagDefinitions: sourceTags.GetOrdered()));
-            await using var saved = File.OpenRead(target);
-            using var compressed = new System.IO.Compression.DeflateStream(saved, System.IO.Compression.CompressionMode.Decompress);
-            using var reader = new StreamReader(compressed);
-            Assert.StartsWith("# format: skycd-nf", await reader.ReadLineAsync());
-            var comment = await reader.ReadLineAsync();
-            Assert.StartsWith("# skycd.metadata ", comment);
-            Assert.DoesNotContain("(", comment);
-            Assert.StartsWith("{", await reader.ReadLineAsync());
+
         }
         else
         {

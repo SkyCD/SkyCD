@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
 using Couchbase.Lite;
+using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Cli.Enum;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Cli;
@@ -83,7 +84,7 @@ public sealed class CliHostTests
         await using (var compressed = new DeflateStream(target, CompressionMode.Compress))
         await using (var writer = new StreamWriter(compressed))
         {
-            await writer.WriteLineAsync("# format: skycd-nf 1.0");
+            await writer.WriteLineAsync(AscdCatalogFixture.Header);
             await writer.WriteLineAsync("{");
         }
 
@@ -802,7 +803,7 @@ public sealed class CliHostTests
         await using (var compressed = new DeflateStream(file, CompressionMode.Decompress))
         using (var reader = new StreamReader(compressed))
         {
-            Assert.Equal("# format: skycd-nf 2.0", await reader.ReadLineAsync());
+            Assert.Equal(AscdCatalogFixture.Header, await reader.ReadLineAsync());
         }
 
         var roundTripPath = workspace.GetPath("round-trip.json");
@@ -1160,7 +1161,7 @@ public sealed class CliHostTests
         await using var target = File.Create(path);
         await using var compressed = new DeflateStream(target, CompressionMode.Compress);
         await using var writer = new StreamWriter(compressed, encoding ?? Encoding.UTF8);
-        await writer.WriteLineAsync("# format: skycd-nf 1.0");
+        await writer.WriteLineAsync(AscdCatalogFixture.Header);
         if (metadata.Count > 0)
         {
             await writer.WriteLineAsync("# skycd.metadata " + JsonSerializer.Serialize(metadata));

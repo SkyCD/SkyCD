@@ -69,15 +69,6 @@
           "SkyCD.Text.Encodings": "1.0.0"
         }
       },
-      "SkyCD.Plugin.FileFormat.NativeSkyCD": {
-        "type": "Direct",
-        "requested": "[3.0.7, 3.0.7]",
-        "resolved": "3.0.7",
-        "contentHash": "zgYYBalarO0Up0ED29Kz0JCMAt9sPSYaMtypc50IiNsVzHqufHW5TmRS2obISTp1b1iiuRODBTyZF0N20o6d8Q==",
-        "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.67]"
-        }
-      },
       "SkyCD.Plugin.FileFormat.Toml.Export": {
         "type": "Direct",
         "requested": "[0.1.1, 0.1.1]",

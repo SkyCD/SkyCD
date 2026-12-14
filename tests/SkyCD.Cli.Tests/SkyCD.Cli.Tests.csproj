@@ -23,7 +23,6 @@
         <ProjectReference Include="..\..\src\SkyCD.Cli\SkyCD.Cli.csproj"/>
         <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.3]" GeneratePathProperty="true"/>
         <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.4]" GeneratePathProperty="true"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.NativeSkyCD" Version="[3.0.7]" GeneratePathProperty="true"/>
         <PackageReference Include="SkyCD.Plugin.Feature.LicenseInventory" Version="[0.1.1]"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
@@ -38,7 +37,6 @@
             <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_Yaml_Export)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.Yaml.Export"/>
             <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_CompressedTextSkyCD)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.CompressedTextSkyCD"/>
             <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_LegacySkyCD)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.LegacySkyCD"/>
-            <_CliTestPluginFiles Include="$(PkgSkyCD_Plugin_FileFormat_NativeSkyCD)\lib\net10.0\**\*" PluginDirectory="SkyCD.Plugin.FileFormat.NativeSkyCD"/>
         </ItemGroup>
         <Copy SourceFiles="@(_CliTestPluginFiles)" DestinationFolder="$(OutDir)Plugins\%(_CliTestPluginFiles.PluginDirectory)\%(RecursiveDir)" SkipUnchangedFiles="true"/>
     </Target>
