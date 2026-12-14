@@ -6,4 +6,7 @@ namespace SkyCD.Presentation.ViewModels;
 public sealed partial class SourcePathRowViewModel : ObservableObject
 {
     [ObservableProperty] private string path = string.Empty;
+    [ObservableProperty] private string? validationMessage;
+
+    partial void OnPathChanged(string value) => ValidationMessage = null;
 }

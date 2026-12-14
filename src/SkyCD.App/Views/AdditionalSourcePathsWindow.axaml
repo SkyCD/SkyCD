@@ -29,6 +29,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:SourcePathRowViewModel">
                         <input:FolderPicker FolderPath="{Binding Path}"
+                                            ValidationMessage="{Binding ValidationMessage}"
                                             PathName="{i18n:Translate {x:Static appLoc:AppUiKeys.AdditionalSourcePathRow}}"
                                             PickerTitle="{i18n:Translate {x:Static appLoc:AppUiKeys.BrowseSourcePath}}"
                                             Margin="{DynamicResource SkyGapBottomXs}" />
@@ -36,11 +37,6 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </StackPanel>
-
-        <TextBlock Text="{Binding ValidationMessage}"
-                   Foreground="{DynamicResource SkyErrorForeground}"
-                   TextWrapping="Wrap"
-                   IsVisible="{Binding ValidationMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Right"

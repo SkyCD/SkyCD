@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
@@ -38,20 +39,148 @@ public sealed class ExternalRuntimeServiceTests
         using var http = new HttpClient(feed);
         var service = new ExternalRuntimeService(workspace.Root, http);
         var installations = await Task.WhenAll(
-            service.ResolvePathAsync(RuntimeKind.NodeJs, new Version(91, 0)),
-            service.ResolvePathAsync(RuntimeKind.NodeJs, new Version(91, 0)));
+            service.ResolveRuntimePathAsync(RuntimeKind.NodeJs, new Version(91, 0)),
+            service.ResolveRuntimePathAsync(RuntimeKind.NodeJs, new Version(91, 0)));
 
         var executable = Assert.IsType<string>(installations[0]);
         Assert.Equal(executable, installations[1]);
         var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
         Assert.Equal(new Version(91, 0, 0), status.Local?.Version);
-        Assert.True(File.Exists(await service.ResolvePackageManagerPathAsync(RuntimeKind.NodeJs, executable)));
+        Assert.Equal(executable, await service.ResolveManagerPathAsync(RuntimeKind.NodeJs, executable));
+        var args = await service.ResolveManagerArgsAsync(RuntimeKind.NodeJs, executable);
+        Assert.NotNull(args);
+        Assert.True(File.Exists(Assert.Single(args)));
         await service.InstallOrUpdateAsync(RuntimeKind.NodeJs, CancellationToken.None);
         Assert.Equal(1, feed.ArchiveRequests);
 
         await service.RemoveAsync(RuntimeKind.NodeJs, CancellationToken.None);
         Assert.False(File.Exists(executable));
         Assert.Null((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).Local);
+    }
+
+    [Fact]
+    public async Task ResolvesAndRunsUvWithHostRuntimeDefaults()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var workspace = new TestWorkspace();
+        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
+        var system = workspace.CreateDirectory("system");
+        var python = Path.Combine(system, "python3");
+        var uv = Path.Combine(system, "uv");
+        WriteExecutable(python, "python:3.14.0");
+        WriteExecutable(uv, "uv 0.13.0");
+        File.AppendAllText(uv, """
+            if [ "$1" != "--version" ]; then
+              printf '%s\n' "$@" "$UV_PYTHON" "$UV_PYTHON_DOWNLOADS" "$UV_TOOL_DIR" > invocation.txt
+              exit 7
+            fi
+            """);
+        var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http,
+            systemDirectories: () => [system], isNativeExecutable: _ => true);
+
+        Assert.Equal(python, await service.ResolveRuntimePathAsync(RuntimeKind.Python));
+        Assert.Equal(uv, await service.ResolveManagerPathAsync(RuntimeKind.Python, python));
+        var args = await service.ResolveManagerArgsAsync(RuntimeKind.Python, python);
+        Assert.NotNull(args);
+        Assert.Equal("--no-config", Assert.Single(args));
+
+        var launch = Assert.IsType<RuntimeManagerLaunch>(
+            await service.ResolveManagerLaunchAsync(RuntimeKind.Python, python));
+        Assert.Equal(uv, launch.ExecutablePath);
+        Assert.Equal("--no-config", Assert.Single(launch.PrefixArguments));
+        Assert.Equal(python, launch.Environment["UV_PYTHON"]);
+        Assert.Null(launch.Environment["UV_MANAGED_PYTHON"]);
+
+        var workingDirectory = workspace.CreateDirectory("working directory");
+        var toolDirectory = Path.Combine(workingDirectory, "agent tools");
+        var environment = new Dictionary<string, string?>
+        {
+            ["UV_TOOL_DIR"] = toolDirectory,
+            ["UV_PYTHON_DOWNLOADS"] = "automatic"
+        };
+        var exitCode = await service.RunManagerAsync(RuntimeKind.Python, python,
+            ["tool", "install", "test agent"], workingDirectory, environment);
+        Assert.Equal(7, exitCode);
+        Assert.Equal(["--no-config", "tool", "install", "test agent", python, "never", toolDirectory],
+            File.ReadAllLines(Path.Combine(workingDirectory, "invocation.txt")));
+    }
+
+    [Fact]
+    public async Task RunsTheResolvedPythonDirectly()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var workspace = new TestWorkspace();
+        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
+        var system = workspace.CreateDirectory("system");
+        var python = Path.Combine(system, "python3");
+        WriteExecutable(python, "python:3.14.0");
+        File.AppendAllText(python, """
+            if [ "$1" != "-I" ]; then
+              printf '%s\n' "$@" "$ACP_TEST" "${PYTHONHOME-unset}" > runtime.txt
+              exit 9
+            fi
+            """);
+        WriteExecutable(Path.Combine(system, "uv"), "uv 0.13.0");
+        var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http,
+            systemDirectories: () => [system], isNativeExecutable: _ => true).ForPlugin("test");
+        var path = Assert.IsType<string>(await service.ResolveRuntimePathAsync(RuntimeKind.Python));
+        var directory = workspace.CreateDirectory("working directory");
+
+        var exitCode = await service.RunRuntimeAsync(RuntimeKind.Python, path, ["script.py", "two words"], directory,
+            new Dictionary<string, string?> { ["ACP_TEST"] = "passed", ["PYTHONHOME"] = "ignored" });
+
+        Assert.Equal(9, exitCode);
+        Assert.Equal(["script.py", "two words", "passed", "unset"], File.ReadAllLines(Path.Combine(directory, "runtime.txt")));
+        Assert.Null(await service.RunRuntimeAsync(RuntimeKind.Python, Path.Combine(system, "other"), [], directory));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task SupervisesRuntimeUntilCleanExitOrPluginRelease(bool crashes, int expectedStarts)
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var workspace = new TestWorkspace();
+        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
+        var system = workspace.CreateDirectory("system");
+        var python = Path.Combine(system, "python3");
+        WriteExecutable(python, "python:3.14.0");
+        File.AppendAllText(python, """
+            if [ "$1" != "-I" ]; then
+              echo started >> starts.txt
+              if [ "$ACP_CRASH" = "yes" ]; then
+                if [ -f crashed ]; then
+                  echo ready > ready.txt
+                  sleep 30
+                else
+                  touch crashed
+                  exit 7
+                fi
+              fi
+            fi
+            """);
+        WriteExecutable(Path.Combine(system, "uv"), "uv 0.13.0");
+        var runtime = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http,
+            systemDirectories: () => [system], isNativeExecutable: _ => true);
+        var manager = runtime.ForPlugin("supervised");
+        var path = Assert.IsType<string>(await manager.ResolveRuntimePathAsync(RuntimeKind.Python));
+        var directory = workspace.CreateDirectory("working directory");
+        var environment = new Dictionary<string, string?> { ["ACP_CRASH"] = crashes ? "yes" : "no" };
+
+        var running = await manager.StartRuntimeServiceAsync(RuntimeKind.Python, path, ["service.py"], directory, environment);
+        Assert.NotNull(running);
+        await using var handle = running;
+        if (crashes)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            while (!File.Exists(Path.Combine(directory, "ready.txt")))
+                await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+            Assert.False(handle.Completion.IsCompleted);
+            await runtime.ReleasePluginAsync("supervised");
+        }
+
+        await handle.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(expectedStarts, File.ReadAllLines(Path.Combine(directory, "starts.txt")).Length);
     }
 
     [Fact]
@@ -64,11 +193,11 @@ public sealed class ExternalRuntimeServiceTests
         var service = new ExternalRuntimeService(workspace.Root, http);
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            service.ResolvePathAsync(RuntimeKind.NodeJs, new Version(91, 0)));
+            service.ResolveRuntimePathAsync(RuntimeKind.NodeJs, new Version(91, 0)));
         Assert.Empty(Directory.GetDirectories(Path.Combine(workspace.Root, "node")));
 
         feed.ChecksumMatches = true;
-        var installed = await service.ResolvePathAsync(RuntimeKind.NodeJs, new Version(91, 0));
+        var installed = await service.ResolveRuntimePathAsync(RuntimeKind.NodeJs, new Version(91, 0));
         Assert.True(File.Exists(installed));
     }
 
@@ -137,7 +266,7 @@ public sealed class ExternalRuntimeServiceTests
         var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http, repository, () => [system], _ => true);
         var plugin = service.ForPlugin("test");
 
-        Assert.Equal(node, await plugin.ResolvePathAsync(RuntimeKind.NodeJs));
+        Assert.Equal(node, await plugin.ResolveRuntimePathAsync(RuntimeKind.NodeJs));
         Assert.Null((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).Local);
         if (!validChecksum)
         {
@@ -146,19 +275,19 @@ public sealed class ExternalRuntimeServiceTests
             var failed = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
             Assert.Null(failed.Local);
             Assert.False(failed.PreferLocal);
-            Assert.Equal(node, await plugin.ResolvePathAsync(RuntimeKind.NodeJs));
+            Assert.Equal(node, await plugin.ResolveRuntimePathAsync(RuntimeKind.NodeJs));
             return;
         }
 
         await service.SetPreferredSourceAsync(RuntimeKind.NodeJs, true, CancellationToken.None);
 
         var status = await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None);
-        Assert.Equal(status.Local?.ExecutablePath, await plugin.ResolvePathAsync(RuntimeKind.NodeJs));
+        Assert.Equal(status.Local?.ExecutablePath, await plugin.ResolveRuntimePathAsync(RuntimeKind.NodeJs));
         Assert.Equal(new Version(91, 0, 0), status.Local?.Version);
         Assert.Equal(new Version(10, 0, 0), Assert.Single(status.SystemInstallations).ManagerVersion);
         Assert.True(status.PreferLocal);
         await service.SetPreferredSourceAsync(RuntimeKind.NodeJs, false, CancellationToken.None);
-        Assert.Equal(node, await plugin.ResolvePathAsync(RuntimeKind.NodeJs));
+        Assert.Equal(node, await plugin.ResolveRuntimePathAsync(RuntimeKind.NodeJs));
         await service.ReleasePluginAsync("test");
         Assert.NotNull((await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).Local);
         Assert.Equal("test", Assert.Single(status.PluginIds));
@@ -274,8 +403,8 @@ public sealed class ExternalRuntimeServiceTests
         await service.SetPreferredSystemAsync(RuntimeKind.NodeJs, olderNode, CancellationToken.None);
         service = new ExternalRuntimeService(root, http, repository, () => [older, newer, alias], _ => true);
         Assert.Equal(olderNode, (await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).ActiveSystemPath);
-        Assert.Equal(olderNode, await service.ResolvePathAsync(RuntimeKind.NodeJs));
-        Assert.Null(await service.ForPlugin("test").ResolvePathAsync(RuntimeKind.NodeJs, new Version(24, 0)));
+        Assert.Equal(olderNode, await service.ResolveRuntimePathAsync(RuntimeKind.NodeJs));
+        Assert.Null(await service.ForPlugin("test").ResolveRuntimePathAsync(RuntimeKind.NodeJs, new Version(24, 0)));
         var activated = false;
         var error = await Assert.ThrowsAsync<RuntimeVersionTooOldException>(() =>
             service.ActivatePluginAsync("test", [new RuntimeRequirement(RuntimeKind.NodeJs, new Version(24, 0))],
@@ -286,7 +415,7 @@ public sealed class ExternalRuntimeServiceTests
         Assert.Contains("24.0", error.Message);
 
         File.Delete(olderNode);
-        Assert.Equal(newerNode, await service.ResolvePathAsync(RuntimeKind.NodeJs));
+        Assert.Equal(newerNode, await service.ResolveRuntimePathAsync(RuntimeKind.NodeJs));
         Assert.Equal(newerNode, (await service.InspectAsync(RuntimeKind.NodeJs, CancellationToken.None)).ActiveSystemPath);
     }
 

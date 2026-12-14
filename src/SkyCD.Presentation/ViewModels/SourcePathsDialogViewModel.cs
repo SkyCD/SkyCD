@@ -57,8 +57,6 @@ public sealed partial class SourcePathsDialogViewModel : ObservableObject
         ? LocalizationService.Current.Get(AppUiKeys.OriginalSourcePathUnknown)
         : OriginalSourcePath;
 
-    [ObservableProperty] private string? validationMessage;
-
     /// <summary>
     /// Collects the non-empty rows. A relative path is rejected here, before anything is persisted or
     /// opened, because every root must be an absolute folder.
@@ -68,21 +66,24 @@ public sealed partial class SourcePathsDialogViewModel : ObservableObject
         var collected = new List<string>();
         var seen = new HashSet<string>(
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var hasInvalidPath = false;
         foreach (var row in Paths)
         {
             var trimmed = row.Path?.Trim() ?? string.Empty;
             if (trimmed.Length == 0)
             {
+                row.ValidationMessage = null;
                 continue;
             }
 
             if (!OriginalLocationService.IsLocalFullPath(trimmed))
             {
-                ValidationMessage = LocalizationService.Current.Format(AppUiKeys.SourcePathMustBeAbsolute, trimmed);
-                paths = [];
-                return false;
+                row.ValidationMessage = LocalizationService.Current.Format(AppUiKeys.SourcePathMustBeAbsolute, trimmed);
+                hasInvalidPath = true;
+                continue;
             }
 
+            row.ValidationMessage = null;
             var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(trimmed));
             if (string.Equals(normalized, OriginalSourcePath,
                     OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
@@ -96,8 +97,7 @@ public sealed partial class SourcePathsDialogViewModel : ObservableObject
             }
         }
 
-        ValidationMessage = null;
-        paths = collected;
-        return true;
+        paths = hasInvalidPath ? [] : collected;
+        return !hasInvalidPath;
     }
 }

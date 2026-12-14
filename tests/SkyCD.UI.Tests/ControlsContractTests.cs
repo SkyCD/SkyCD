@@ -16,7 +16,6 @@ using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using IconPacks.Avalonia;
 using IconPacks.Avalonia.Lucide;
 using SkyCD.App.Views;
 using SkyCD.Documents;
@@ -626,8 +625,8 @@ public class ControlsContractTests
         };
         var grid = Assert.IsType<Grid>(Assert.IsType<Border>(statusBar.Content).Child);
         var indicators = Assert.IsType<Panel>(grid.Children[5]);
-        var online = Assert.IsType<PackIconControl>(indicators.Children[0]);
-        var offline = Assert.IsType<PackIconControl>(indicators.Children[1]);
+        var online = Assert.IsType<PackIconLucide>(indicators.Children[0]);
+        var offline = Assert.IsType<PackIconLucide>(indicators.Children[1]);
 
         Assert.NotEqual(online.Kind, offline.Kind);
         Assert.True(online.IsVisible);
@@ -812,8 +811,8 @@ public class ControlsContractTests
         var first = new SearchTextBox { Text = "query", PlaceholderText = "Search" };
         var second = new SearchTextBox { PlaceholderText = "Search" };
 
-        var firstIcon = Assert.IsType<PackIconControl>(first.InnerLeftContent);
-        var secondIcon = Assert.IsType<PackIconControl>(second.InnerLeftContent);
+        var firstIcon = Assert.IsType<PackIconLucide>(first.InnerLeftContent);
+        var secondIcon = Assert.IsType<PackIconLucide>(second.InnerLeftContent);
         Assert.NotSame(firstIcon, secondIcon);
         Assert.Equal(PackIconLucideKind.Search, firstIcon.Kind);
 
@@ -834,7 +833,7 @@ public class ControlsContractTests
             Assert.Equal(14, firstIcon.Height);
             Assert.Equal(Application.Current!.FindResource("SkySearchIconMargin"), firstIcon.Margin);
             Assert.True(window.TryFindResource("ThemeForegroundBrush", window.ActualThemeVariant, out var themeForeground));
-            Assert.Equal(themeForeground, firstIcon.GetValue(PackIconControl.ForegroundProperty));
+            Assert.Equal(themeForeground, firstIcon.Foreground);
 
             // Issue #1312: the glyph keeps the input inset on its left and one ramp step of air on
             // its right, so neither typed text nor the placeholder touches the magnifier.
