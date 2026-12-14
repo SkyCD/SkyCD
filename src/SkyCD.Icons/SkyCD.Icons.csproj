@@ -8,8 +8,7 @@
         <InternalsVisibleTo Include="SkyCD.App.Tests" />
         <PackageReference Include="SkyCD.UI.Imaging" Version="0.1.2" />
         <PackageReference Include="Avalonia" Version="12.1.6" />
-        <PackageReference Include="GirCore.Gio-2.0" Version="0.8.1" />
-        <PackageReference Include="GirCore.GdkPixbuf-2.0" Version="0.8.1" />
-        <PackageReference Include="Vanara.PInvoke.Shell32" Version="5.0.8" />
+        <PackageReference Include="SkyCD.Files.IconResolver" Version="[0.1.0]" />
+        <PackageReference Include="SkyCD.Media.Imaging" Version="[0.1.1]" />
     </ItemGroup>
 </Project>

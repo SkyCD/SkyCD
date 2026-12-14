@@ -146,10 +146,10 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     [InlineData("db")]
     public void PortableExtensionIconProvider_ResolvesDistinctIconsForMultipleExtensions(string ext)
     {
-        using var icon = PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext);
+        using var icon = SkiaSharp.SKBitmap.Decode(PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext));
         Assert.NotNull(icon);
-        Assert.Equal(16, icon.PixelSize.Width);
-        Assert.Equal(16, icon.PixelSize.Height);
+        Assert.Equal(16, icon.Width);
+        Assert.Equal(16, icon.Height);
     }
 
     [Fact]
@@ -175,9 +175,8 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             }
 
             using var expected = FileIconResolver.ResolveWindowsPath(application, 32);
-            var actual = FileIconResolver.ResolveExtension(extension, 32);
+            var actual = Assert.IsType<Bitmap>(FileIconResolver.ResolveExtension(extension, 32));
             Assert.NotNull(expected);
-            Assert.NotNull(actual);
             using var expectedPng = new MemoryStream();
             using var actualPng = new MemoryStream();
             expected.Save(expectedPng, PngBitmapEncoderOptions.Default);
@@ -333,8 +332,8 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         using var sharedBitmap = IconBitmapLoader.TryLoadFile(path, 32);
         using var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(path, 32);
 
-        Assert.IsType<WriteableBitmap>(sharedBitmap);
-        Assert.IsType<WriteableBitmap>(converterBitmap);
+        Assert.NotNull(sharedBitmap);
+        Assert.NotNull(converterBitmap);
         Assert.Equal(sharedBitmap.PixelSize, converterBitmap.PixelSize);
     }
 

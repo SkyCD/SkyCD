@@ -303,6 +303,11 @@
           "Avalonia.Skia": "12.1.6"
         }
       },
+      "BitMiracle.LibTiff.NET": {
+        "type": "Transitive",
+        "resolved": "2.4.660",
+        "contentHash": "Drd0fDFVrR3v19IJtqiDVnjgcVZoGlzFw/CYni1OQ5/xVYvjPNp18E9eu+dH/RmpIUw6Pn/JhE/H+Yc3kHI89A=="
+      },
       "CommandDotNet": {
         "type": "Transitive",
         "resolved": "8.1.1",
@@ -340,14 +345,6 @@
         "type": "Transitive",
         "resolved": "3.4.3",
         "contentHash": "80D4x7uH5LXSJMhWonc1LG6oDKi/5Ijzsexpx0SHGS4hceeXkZAMzLD3NUKAu72DOL99U1Q+CK1xi+Vx1hCA0w=="
-      },
-      "GirCore.GdkPixbuf-2.0": {
-        "type": "Transitive",
-        "resolved": "0.8.1",
-        "contentHash": "Ez5HUcV3vjgqOAxFzo4b7YjbBTSIEFafeUDmzs4GlzjyT1ST6G3R/5lqWduNk2guCWHefa6/GkgThPirL/X6Fg==",
-        "dependencies": {
-          "GirCore.Gio-2.0": "0.8.1"
-        }
       },
       "GirCore.GLib-2.0": {
         "type": "Transitive",
@@ -1093,6 +1090,15 @@
         "resolved": "3.119.4",
         "contentHash": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
       },
+      "SkyCD.Files.IconResolver": {
+        "type": "Transitive",
+        "resolved": "0.1.0",
+        "contentHash": "jJ9S9QxwpVE0lw82StqWXv3aWTum/xUpwoA8TdKCq8xWn/hfbeuZHa0lS/+Iy1Cru29igNYCqVWA74TlbBLX4Q==",
+        "dependencies": {
+          "GirCore.Gio-2.0": "0.8.1",
+          "Vanara.PInvoke.Shell32": "5.0.8"
+        }
+      },
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
         "resolved": "1.1.0",
@@ -1108,6 +1114,16 @@
           "Microsoft.Extensions.Logging.Debug": "11.0.0",
           "Microsoft.Extensions.Logging.EventLog": "11.0.0",
           "System.Text.Json": "11.0.1"
+        }
+      },
+      "SkyCD.Media.Imaging": {
+        "type": "Transitive",
+        "resolved": "0.1.1",
+        "contentHash": "urk/Vg+a34HC+Td9chJ4VLE/kAR7/KquPelZg823ECqszdOEz7aL2a1BXPXIHxXkHHMDjVze0RpoXhglwp0l0A==",
+        "dependencies": {
+          "BitMiracle.LibTiff.NET": "2.4.660",
+          "SkiaSharp": "3.119.4",
+          "SkiaSharp.NativeAssets.Linux": "3.119.4"
         }
       },
       "SkyCD.Plugin.Feature.Translation.Contracts": {
@@ -1476,10 +1492,9 @@
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.1.6, )",
-          "GirCore.GdkPixbuf-2.0": "[0.8.1, )",
-          "GirCore.Gio-2.0": "[0.8.1, )",
-          "SkyCD.UI.Imaging": "[0.1.2, )",
-          "Vanara.PInvoke.Shell32": "[5.0.8, )"
+          "SkyCD.Files.IconResolver": "[0.1.0, 0.1.0]",
+          "SkyCD.Media.Imaging": "[0.1.1, 0.1.1]",
+          "SkyCD.UI.Imaging": "[0.1.2, )"
         }
       },
       "skycd.plugin.feature.loans": {

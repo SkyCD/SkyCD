@@ -1,17 +1,14 @@
 using System;
-using System.Runtime.InteropServices;
-using Avalonia;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
+using SkiaSharp;
 
 namespace SkyCD.Icons;
 
-internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
+internal sealed class PortableExtensionIconProvider
 {
     private const int TemplateSize = 16;
     public static PortableExtensionIconProvider Instance { get; } = new();
 
-    public Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16)
+    public byte[]? ResolveExtensionIcon(string extension, int pixelSize = 16)
     {
         var normalized = FileIconResolver.NormalizeExtension(extension);
         if (normalized == "installer")
@@ -24,11 +21,13 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
             return CreateExtensionBitmap(normalized);
         }
 
-        using var template = CreateExtensionBitmap(normalized);
-        return template?.CreateScaledBitmap(new PixelSize(pixelSize, pixelSize), BitmapInterpolationMode.None);
+        using var template = SKBitmap.Decode(CreateExtensionBitmap(normalized));
+        using var scaled = template?.Resize(new SKImageInfo(pixelSize, pixelSize), new SKSamplingOptions(SKFilterMode.Nearest));
+        using var encoded = scaled?.Encode(SKEncodedImageFormat.Png, 100);
+        return encoded?.ToArray();
     }
 
-    private static Bitmap? CreateExtensionBitmap(string ext)
+    private static byte[]? CreateExtensionBitmap(string ext)
     {
         try
         {
@@ -86,7 +85,7 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
         _ => 0xFF78909C // Cool Gray
     };
 
-    private static Bitmap RenderFileIcon(uint accentColor)
+    private static byte[]? RenderFileIcon(uint accentColor)
     {
         const int width = 16;
         const int height = 16;
@@ -151,7 +150,7 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
         return CreateBitmap(pixels, width, height);
     }
 
-    private static Bitmap RenderArchiveIcon(int? installerSize = null)
+    private static byte[]? RenderArchiveIcon(int? installerSize = null)
     {
         const int size = 16;
         const uint outline = 0xFF795335;
@@ -199,23 +198,11 @@ internal sealed class PortableExtensionIconProvider : IFileExtensionIconProvider
         return CreateBitmap(pixels, size, size);
     }
 
-    private static Bitmap CreateBitmap(uint[] pixels, int width, int height)
+    private static byte[]? CreateBitmap(uint[] pixels, int width, int height)
     {
-        var bitmap = new WriteableBitmap(
-            new PixelSize(width, height),
-            new Vector(96, 96),
-            PixelFormat.Bgra8888,
-            AlphaFormat.Premul);
-
-        using (var frameBuffer = bitmap.Lock())
-        {
-            Marshal.Copy(
-                MemoryMarshal.Cast<uint, byte>(pixels.AsSpan()).ToArray(),
-                0,
-                frameBuffer.Address,
-                pixels.Length * 4);
-        }
-
-        return bitmap;
+        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        pixels.AsSpan().CopyTo(System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(bitmap.GetPixelSpan()));
+        using var encoded = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return encoded?.ToArray();
     }
 }

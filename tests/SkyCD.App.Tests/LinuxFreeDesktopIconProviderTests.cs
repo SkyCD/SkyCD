@@ -5,6 +5,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using SkyCD.App.Converters;
 using SkyCD.Icons;
+using LinuxDesktopAssociation = SkyCD.Files.IconResolver.LinuxDesktopAssociation;
+using LinuxFreeDesktopIconProvider = SkyCD.Files.IconResolver.LinuxFreeDesktopIconProvider;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -208,7 +210,7 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
             SearchDirectories = [iconsDir]
         };
 
-        var bitmap = provider.ResolveExtensionIcon("pdf");
+        using var bitmap = Decode(provider.ResolveExtensionIcon("pdf")?.Data.ToArray());
         Assert.NotNull(bitmap);
         Assert.Equal(1, bitmap.PixelSize.Width);
         Assert.Equal(1, bitmap.PixelSize.Height);
@@ -262,12 +264,14 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
                 : []
         };
 
-        Assert.Equal(2, provider.ResolveExtensionIcon(".RAR")?.PixelSize.Width);
+        using var associated = Decode(provider.ResolveExtensionIcon(".RAR")?.Data.ToArray());
+        Assert.Equal(2, associated?.PixelSize.Width);
 
         File.Delete(applicationIcon);
         provider.ClearMimeCache();
 
-        Assert.Equal(1, provider.ResolveExtensionIcon(".RAR")?.PixelSize.Width);
+        using var fallback = Decode(provider.ResolveExtensionIcon(".RAR")?.Data.ToArray());
+        Assert.Equal(1, fallback?.PixelSize.Width);
     }
 
     [Fact]
@@ -326,27 +330,26 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
             Type = SkyCD.Documents.Enum.CatalogDocumentType.File
         };
 
-        var archive = Assert.IsType<WriteableBitmap>(CatalogIconConverter.Resolve(document.IconGlyph));
-        using var generic = Assert.IsType<WriteableBitmap>(
-            PortableExtensionIconProvider.Instance.ResolveExtensionIcon("file"));
-
+        var archive = Assert.IsType<Bitmap>(CatalogIconConverter.Resolve(document.IconGlyph));
         Assert.Same(FileIconResolver.ResolveExtension("rar"), archive);
-        using var archivePixels = archive.Lock();
-        using var genericPixels = generic.Lock();
-        // The archive box fills the left edge of this row, where the generic document is transparent.
-        Assert.NotEqual(
-            System.Runtime.InteropServices.Marshal.ReadInt32(genericPixels.Address, 4 * genericPixels.RowBytes + 4),
-            System.Runtime.InteropServices.Marshal.ReadInt32(archivePixels.Address, 4 * archivePixels.RowBytes + 4));
+        var archivePng = PortableExtensionIconProvider.Instance.ResolveExtensionIcon("rar");
+        var genericPng = PortableExtensionIconProvider.Instance.ResolveExtensionIcon("file");
+        using var archivePixels = SkiaSharp.SKBitmap.Decode(archivePng);
+        using var genericPixels = SkiaSharp.SKBitmap.Decode(genericPng);
+        Assert.NotEqual(genericPixels.GetPixel(1, 4), archivePixels.GetPixel(1, 4));
     }
 
     [Fact]
     public void InstallerIconContainsArtworkAtLargeIconSize()
     {
-        var bitmap = Assert.IsType<WriteableBitmap>(CatalogIconConverter.Resolve(
+        var bitmap = Assert.IsType<Bitmap>(CatalogIconConverter.Resolve(
             SkyCD.Documents.CatalogDocument.InstallerIconGlyph, 32));
         Assert.Equal(new PixelSize(32, 32), bitmap.PixelSize);
-        using var pixels = bitmap.Lock();
-        Assert.NotEqual(0, System.Runtime.InteropServices.Marshal.ReadInt32(pixels.Address, 16 * pixels.RowBytes + 16 * 4));
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+        stream.Position = 0;
+        using var pixels = SkiaSharp.SKBitmap.Decode(stream);
+        Assert.NotEqual(0, pixels.GetPixel(16, 16).Alpha);
     }
 
     [Fact]
@@ -372,5 +375,15 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
         var rustBitmap = (Bitmap?)CatalogIconConverter.Resolve("ext:rs");
         Assert.NotNull(rustBitmap);
         Assert.Equal(16, rustBitmap.PixelSize.Width);
+    }
+    private static Bitmap? Decode(byte[]? png)
+    {
+        if (png is null)
+        {
+            return null;
+        }
+
+        using var stream = new MemoryStream(png, writable: false);
+        return new Bitmap(stream);
     }
 }
