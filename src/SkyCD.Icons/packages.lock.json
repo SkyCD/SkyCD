@@ -17,11 +17,10 @@
         "type": "Direct",
         "requested": "[0.1.0, 0.1.0]",
         "resolved": "0.1.0",
-        "contentHash": "3JTVQDyiZ+uHsL3AeBk0sc67mE1bkfjdlGakmGBFT/ahgvE+8NHxSUQy6H7NQ0hqzjB50Yf7Nh0zoLplFQHEXw==",
+        "contentHash": "8Ho41WDs7PFBHvCq4R1hN/7/NQzLyn+ayyFReOn1i3vpKQvJr8AKbzDEAGptg033dH4XLFSPqOdROU0zDYYDdQ==",
         "dependencies": {
           "GirCore.GdkPixbuf-2.0": "0.8.1",
           "GirCore.Gio-2.0": "0.8.1",
-          "MetadataExtractor": "2.9.3",
           "SkiaSharp": "3.119.4",
           "SkiaSharp.NativeAssets.Linux": "3.119.4",
           "Vanara.PInvoke.Shell32": "5.0.8"
@@ -124,14 +123,6 @@
         "type": "Transitive",
         "resolved": "8.3.1.3",
         "contentHash": "bx8CE8Js+XGX8PUxAHCBDEORt5aaBYtMN4Hr9QFs57Xithh6yjUyYqksizH6eRDhJkwsGI+SXWmPmMm8lZC9Pw=="
-      },
-      "MetadataExtractor": {
-        "type": "Transitive",
-        "resolved": "2.9.3",
-        "contentHash": "7dBcqlPC2Zc/bsZtXnv8nCWe5h5WsLHszzHtxnpcsVy4MwlD3KQ3wVNoiYBm0a3rzt5hRwAosPvLPhlXrV5lyg==",
-        "dependencies": {
-          "XmpCore": "6.1.10.1"
-        }
       },
       "MicroCom.Runtime": {
         "type": "Transitive",
@@ -330,11 +321,6 @@
           "Vanara.PInvoke.Gdi32": "5.0.8",
           "Vanara.PInvoke.Kernel32": "5.0.8"
         }
-      },
-      "XmpCore": {
-        "type": "Transitive",
-        "resolved": "6.1.10.1",
-        "contentHash": "/Tp2/e39e7z8hLtS4TXt0FNNZHbf5yNFfHS0/59soXlgOzZlyRZivvzWpvujyaWkTWWgecp/1nHxkuc5vntn7A=="
       }
     }
   }

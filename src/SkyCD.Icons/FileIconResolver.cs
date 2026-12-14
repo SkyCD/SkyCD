@@ -13,7 +13,7 @@ public static class FileIconResolver
 
     public static Bitmap? ResolveExtension(string? extension, int pixelSize = 16) =>
         Resolver.ResolveExtension(extension, pixelSize) is { } png
-            ? Volatile.Read(ref bitmaps).GetOrAdd(png, static bytes => new Lazy<Bitmap>(() => Decode(bytes))).Value
+            ? Volatile.Read(ref bitmaps).GetOrAdd(png.Data, static bytes => new Lazy<Bitmap>(() => Decode(bytes))).Value
             : null;
 
     public static void ClearCache()
@@ -26,13 +26,13 @@ public static class FileIconResolver
         (extension ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
 
     public static Bitmap? ResolveWindowsPath(string path, int pixelSize = 16) =>
-        Resolver.ResolveWindowsPath(path, pixelSize) is { } png ? Decode(png) : null;
+        Resolver.ResolveWindowsPath(path, pixelSize) is { } png ? Decode(png.Data) : null;
 
     public static Bitmap? ResolveInstaller(int pixelSize = 16) =>
-        Resolver.ResolveFallback("installer", pixelSize) is { } png ? Decode(png) : null;
+        Resolver.ResolveFallback("installer", pixelSize) is { } png ? Decode(png.Data) : null;
 
     public static Bitmap? ResolvePdfDocument() =>
-        Resolver.ResolveFallback("pdf") is { } png ? Decode(png) : null;
+        Resolver.ResolveFallback("pdf") is { } png ? Decode(png.Data) : null;
 
     private static Bitmap Decode(ReadOnlyMemory<byte> png)
     {

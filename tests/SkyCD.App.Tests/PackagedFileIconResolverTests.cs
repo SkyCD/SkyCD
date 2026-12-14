@@ -1,6 +1,9 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using SkiaSharp;
+using SkyCD.Files.IconResolver;
 using Xunit;
 using Resolver = SkyCD.Files.IconResolver.FileIconResolver;
 
@@ -12,9 +15,10 @@ public sealed class PackagedFileIconResolverTests
     public void ResolveExtension_ReturnsDecodablePngForUnassociatedFileType()
     {
         var png = Resolver.ResolveExtension(".skycd-icon-test", 24);
-        Assert.True(png.HasValue);
+        Assert.NotNull(png);
+        Assert.Equal(IconFileFormat.Png, png.Format);
 
-        using var bitmap = SKBitmap.Decode(png.Value.ToArray());
+        using var bitmap = SKBitmap.Decode(png.Data.ToArray());
         Assert.NotNull(bitmap);
         Assert.Equal(24, bitmap.Width);
         Assert.Equal(24, bitmap.Height);
@@ -23,12 +27,21 @@ public sealed class PackagedFileIconResolverTests
     [Fact]
     public async Task ExtractExecutableIconAsync_ReadsApplicationIconFromPeResources()
     {
-        var png = await Resolver.ExtractExecutableIconAsync(typeof(SkyCD.App.Converters.CatalogIconConverter).Assembly.Location, 48);
+        var path = typeof(SkyCD.App.Converters.CatalogIconConverter).Assembly.Location;
+        var defaultIcon = await Resolver.ExtractExecutableIconAsync(path);
+        Assert.NotNull(defaultIcon);
+        Assert.Equal(IconFileFormat.Ico, defaultIcon.Format);
 
-        using var bitmap = SKBitmap.Decode(png);
+        var groups = new List<ResolvedIcon>();
+        await foreach (var group in Resolver.ExtractExecutableIconsAsync(path))
+        {
+            groups.Add(group);
+        }
+
+        Assert.NotEmpty(groups);
+        Assert.True(defaultIcon.Data.Span.SequenceEqual(groups[0].Data.Span));
+        using var bitmap = SKBitmap.Decode(defaultIcon.Data.ToArray());
         Assert.NotNull(bitmap);
-        Assert.Equal(48, bitmap.Width);
-        Assert.Equal(48, bitmap.Height);
     }
 
     [Fact]
