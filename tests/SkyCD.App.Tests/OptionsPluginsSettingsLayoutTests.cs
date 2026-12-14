@@ -70,15 +70,10 @@ public sealed class OptionsPluginsSettingsLayoutTests
         Assert.Contains(".RemovePluginRepositoryCommand", (string?)remove.Attribute("Command"));
         Assert.Equal("{Binding}", (string?)remove.Attribute("CommandParameter"));
 
-        // Issue #2509: the URL error lives in a fixed-size indicator beside the editor, so the row
-        // keeps its height instead of growing a second line.
-        var indicator = Assert.Single(rows.Descendants(),
-            element => element.Name.LocalName == "Border"
-                && (string?)element.Attribute("Classes") == "grid-validation-indicator");
         Assert.Equal("{Binding Error, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}",
-            (string?)indicator.Attribute("IsVisible"));
-        Assert.Equal("{Binding Error}", (string?)indicator.Attribute("AutomationProperties.Name"));
-        Assert.Equal("{Binding Error}", (string?)indicator.Attribute("ToolTip.Tip"));
+            (string?)editor.Attribute("Classes.invalid"));
+        Assert.Equal("{Binding Error}", (string?)editor.Attribute("AutomationProperties.HelpText"));
+        Assert.Equal("{Binding Error}", (string?)editor.Attribute("ToolTip.Tip"));
         Assert.DoesNotContain(rows.Descendants(),
             element => (string?)element.Attribute("Text") == "{Binding Error}");
     }

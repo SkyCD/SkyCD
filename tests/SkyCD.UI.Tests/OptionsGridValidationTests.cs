@@ -14,12 +14,9 @@ using Xunit;
 namespace SkyCD.UI.Tests;
 
 /// <summary>
-/// Issue #2509: an editable grid row keeps its height and its neighbours when a validation message
-/// appears. The message lives in a focusable indicator beside the editor, so pointer users read it
-/// from the tooltip, keyboard users open the same tooltip with focus, and screen readers hear it as
-/// the indicator's accessible name.
+/// An invalid grid field shows its message without moving or resizing the row.
 /// </summary>
-public sealed class OptionsGridValidationIndicatorTests
+public sealed class OptionsGridValidationTests
 {
     [AvaloniaFact]
     public void CustomPropertyNameErrorKeepsTheRowAndNeighbourStable()
@@ -42,7 +39,7 @@ public sealed class OptionsGridValidationIndicatorTests
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
 
-        AssertIndicatorShowsMessage(ContainerFor(table, row), height, row.NameValidationMessage);
+        AssertFieldShowsMessage(ContainerFor(table, row), height, row.NameValidationMessage);
         Assert.Equal(neighbourBounds, BoundsRelativeTo(ContainerFor(table, neighbour), table));
     }
 
@@ -63,7 +60,7 @@ public sealed class OptionsGridValidationIndicatorTests
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
 
-        AssertIndicatorShowsMessage(ContainerFor(table, row), height, row.IconGlyphValidationMessage);
+        AssertFieldShowsMessage(ContainerFor(table, row), height, row.IconGlyphValidationMessage);
     }
 
     [AvaloniaFact]
@@ -84,7 +81,7 @@ public sealed class OptionsGridValidationIndicatorTests
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
 
-        AssertIndicatorShowsMessage(ContainerFor(table, row), height, row.FileTypeValidationMessage);
+        AssertFieldShowsMessage(ContainerFor(table, row), height, row.FileTypeValidationMessage);
     }
 
     [AvaloniaFact]
@@ -105,7 +102,7 @@ public sealed class OptionsGridValidationIndicatorTests
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
 
-        AssertIndicatorShowsMessage(ContainerFor(table, row), height, row.PatternValidationMessage);
+        AssertFieldShowsMessage(ContainerFor(table, row), height, row.PatternValidationMessage);
     }
 
     [AvaloniaFact]
@@ -127,7 +124,7 @@ public sealed class OptionsGridValidationIndicatorTests
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
 
-        AssertIndicatorShowsMessage(ContainerFor(table, row), height, row.MimeTypeValidationMessage);
+        AssertFieldShowsMessage(ContainerFor(table, row), height, row.MimeTypeValidationMessage);
     }
 
     [AvaloniaFact]
@@ -147,30 +144,30 @@ public sealed class OptionsGridValidationIndicatorTests
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
 
-        AssertIndicatorShowsMessage(ContainerFor(table, row), height, row.Error);
+        AssertFieldShowsMessage(ContainerFor(table, row), height, row.Error);
     }
 
-    private static void AssertIndicatorShowsMessage(ListBoxItem row, double heightBefore, string? message)
+    private static void AssertFieldShowsMessage(ListBoxItem row, double heightBefore, string? message)
     {
         Assert.False(string.IsNullOrEmpty(message));
         Assert.Equal(heightBefore, row.Bounds.Height, 1);
 
-        var indicator = Assert.Single(row.GetVisualDescendants().OfType<Border>(),
-            border => border.Classes.Contains("grid-validation-indicator") && border.IsEffectivelyVisible);
-        Assert.Equal(message, AutomationProperties.GetName(indicator));
-        Assert.Equal(message, ToolTip.GetTip(indicator));
+        var editor = Assert.Single(row.GetVisualDescendants().OfType<Control>(),
+            control => control.Classes.Contains("grid-editor") && control.Classes.Contains("invalid"));
+        Assert.Equal(message, ToolTip.GetTip(editor));
+        Assert.Equal(PlacementMode.Top, ToolTip.GetPlacement(editor));
 
-        // Keyboard access: the indicator takes focus and opens the same message as a tooltip.
-        Assert.True(indicator.Focusable);
-        Assert.True(indicator.Focus());
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(indicator.IsFocused);
-        Assert.True(ToolTip.GetIsOpen(indicator));
+        if (editor is TextBox textBox)
+        {
+            Assert.True(textBox.Focus());
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(ToolTip.GetIsOpen(textBox));
+            var outline = Assert.Single(textBox.GetVisualDescendants().OfType<Border>(),
+                border => border.Name == "border");
+            Assert.True(textBox.TryFindResource("SkyErrorForeground", textBox.ActualThemeVariant, out var errorBrush));
+            Assert.Equal(errorBrush, outline.BorderBrush);
+        }
 
-        // Screen readers read the message from the editor too, even before the indicator gets focus.
-        var grid = Assert.IsType<Grid>(indicator.Parent);
-        var editor = Assert.Single(grid.GetVisualChildren().OfType<Control>(),
-            control => control is not Border);
         Assert.Equal(message, AutomationProperties.GetHelpText(editor));
     }
 
