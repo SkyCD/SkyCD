@@ -101,7 +101,7 @@ public partial class App : Avalonia.Application
                 openCatalogState.Changed += OnOpenCatalogChanged;
                 openCatalogState.LiveSourceFoldersChanged += OnLiveSourceFoldersChanged;
                 var mainWindowViewModel = appServiceProvider.Resolve<MainWindowViewModel>();
-                mainWindowViewModel.AttachOpenCatalogState(openCatalogState);
+                mainWindowViewModel.AttachOpenCatalogState(openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
                 var descriptionManager = ServiceProvider.Resolve<DescriptionExtensionManager>();
                 descriptionManager.SelectImplementation(options.AiDescriptionImplementation);
                 mainWindowViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());

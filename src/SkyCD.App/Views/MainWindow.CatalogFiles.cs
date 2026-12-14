@@ -225,7 +225,7 @@ public partial class MainWindow
             CatalogPropertyProtection.CatalogPassword = null;
             CatalogPropertyProtection.NextSavePassword = null;
             window.openCatalogState.FormatMetadata = null;
-            newCatalog.AttachOpenCatalogState(window.openCatalogState);
+            newCatalog.AttachOpenCatalogState(window.openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
             window.DataContext = newCatalog;
             window.openCatalogState.AdvanceGeneration();
             await App.SynchronizeLiveSourcesAsync(window.pluginManager);
@@ -684,7 +684,7 @@ public partial class MainWindow
                 {
                     reloadedViewModel.StatusText = LocalizationService.Current.Format(AppUiKeys.PluginImportWarnings, string.Join("; ", importWarnings));
                 }
-                reloadedViewModel.AttachOpenCatalogState(window.openCatalogState);
+                reloadedViewModel.AttachOpenCatalogState(window.openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
                 window.openCatalogState.FormatMetadata = loadedMetadata;
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.

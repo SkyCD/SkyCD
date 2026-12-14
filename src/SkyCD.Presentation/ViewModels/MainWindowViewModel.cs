@@ -470,10 +470,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Connects the host-owned open-catalog state that the plugin catalog and storage APIs project from.
     /// </summary>
-    public void AttachOpenCatalogState(OpenCatalogState state)
+    public void AttachOpenCatalogState(OpenCatalogState state, CatalogServiceHost? sourceHost = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         openCatalogState = state;
+        catalogSourceHost = sourceHost;
         state.Attach(catalogRepository);
         state.Path = CurrentCatalogPath;
     }
@@ -1422,8 +1423,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnIsCatalogLoadingChanged(bool value) => RefreshTopMenuState();
 
-    public bool IsStatusBarShown => IsStatusBarVisible || IsCatalogLoading;
-    public bool IsCatalogInteractionEnabled => !IsCatalogLoading;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStatusBarShown))]
+    [NotifyPropertyChangedFor(nameof(IsCatalogInteractionEnabled))]
+    private bool isCatalogRefreshing;
+
+    public bool IsStatusBarShown => IsStatusBarVisible || IsCatalogLoading || IsCatalogRefreshing;
+    public bool IsCatalogInteractionEnabled => !IsCatalogLoading && !IsCatalogRefreshing;
 
     [ObservableProperty] private bool isDirtyDocument;
 
@@ -3855,28 +3861,70 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IsStatusBarVisible = !IsStatusBarVisible;
     }
 
+    private CatalogServiceHost? catalogSourceHost;
+    private object? activeRefreshProgress;
+
     [RelayCommand]
-    private void Refresh()
+    private async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        StartOperation(LocalizationService.Current.Get(TextKeys.UpdatingView));
-        SetProgress(60, LocalizationService.Current.Get(TextKeys.ParsingCatalog));
-
-        // The tree is built from the repository, so anything that changed underneath it — a restore, an
-        // import, an edit made while the pane was stale — only becomes visible once it is rebuilt. Without
-        // this the command refreshed the browser but left the tree showing whatever it held.
-        RefreshTreeNodes();
-        RefreshBrowserItemsForSelection();
-        InvalidatePreviewImageCache();
-
-        // Deferred from history eviction: reclaiming inline with the eviction would run a cache scan on the
-        // UI thread in the middle of a deletion, so it waits for a point the user already expects work.
-        if (previewArtifactReclaimPending)
+        if (!IsCatalogInteractionEnabled || IsProgressVisible)
         {
-            previewArtifactReclaimPending = false;
-            ReclaimUnreferencedPreviewArtifacts();
+            return;
         }
 
-        CompleteOperation();
+        var folderId = SelectedTreeNode?.Key;
+        IsCatalogRefreshing = true;
+        try
+        {
+            StartOperation(LocalizationService.Current.Get(TextKeys.UpdatingView));
+            string? sourceError = null;
+            if (catalogSourceHost is { } host && !string.IsNullOrEmpty(folderId))
+            {
+                var execution = activeRefreshProgress = new object();
+                var progress = new Progress<int>(value =>
+                {
+                    if (IsCatalogRefreshing && ReferenceEquals(activeRefreshProgress, execution))
+                    {
+                        SetProgress(Math.Max(ProgressValue, Math.Clamp(value, 0, 85)));
+                    }
+                });
+                try
+                {
+                    await host.RefreshViewedSourceAsync(folderId, progress, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                }
+                catch (Exception exception)
+                {
+                    sourceError = PresentationExceptionText.Describe(exception);
+                }
+            }
+
+            SetProgress(Math.Max(ProgressValue, 60), LocalizationService.Current.Get(TextKeys.ParsingCatalog));
+            RefreshTreeNodes();
+            RefreshBrowserItemsForSelection();
+            InvalidatePreviewImageCache();
+
+            if (previewArtifactReclaimPending)
+            {
+                previewArtifactReclaimPending = false;
+                ReclaimUnreferencedPreviewArtifacts();
+            }
+
+            CompleteOperation();
+            if (sourceError is not null)
+            {
+                SetStatus(sourceError);
+            }
+        }
+        finally
+        {
+            activeRefreshProgress = null;
+            IsProgressVisible = false;
+            ProgressValue = 0;
+            IsCatalogRefreshing = false;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanCopy))]

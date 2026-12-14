@@ -556,6 +556,98 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Empty(failures);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RefreshUpdatesOnlyTheViewedSourceAndUnlocksTheView(bool fails)
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        viewModel.AttachOpenCatalogState(state, host);
+        var source = new TestRefreshableLiveSource();
+        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        await host.CreateSourceFolderAsync(source, state.Generation, "library", "First", "test.feed",
+            new Dictionary<string, string?>(), null, sources, CancellationToken.None);
+        var first = source.LastFolder!;
+        var firstToken = Assert.Single(source.Tokens);
+        await host.CreateSourceFolderAsync(source, state.Generation, "library", "Second", "test.feed",
+            new Dictionary<string, string?>(), null, sources, CancellationToken.None);
+        await host.ForPlugin("skycd.test").UpsertAsync(firstToken,
+            new CatalogRecord($"/{first.Id}/reports/old.txt", "old.txt", CatalogRecordKind.File) { Path = "reports/old.txt" });
+        var directory = Assert.Single(context.Catalog.GetChildrenOf(first.Id));
+        viewModel.SelectedTreeNode = Flatten(viewModel.TreeNodes).Single(node => node.Key == "library");
+        await viewModel.RefreshCommand.ExecuteAsync(null);
+        Assert.False(source.Started.Task.IsCompleted);
+
+        viewModel.SelectedTreeNode = Flatten(viewModel.TreeNodes).Single(node => node.Key == directory.Id);
+        viewModel.IsStatusBarVisible = false;
+        var progressReported = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.ProgressValue) && viewModel.ProgressValue == 42)
+            {
+                progressReported.TrySetResult();
+            }
+        };
+
+        var refresh = viewModel.RefreshCommand.ExecuteAsync(null);
+        await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await progressReported.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(viewModel.IsCatalogInteractionEnabled);
+        Assert.True(viewModel.IsStatusBarShown);
+        Assert.True(viewModel.IsProgressVisible);
+        Assert.Equal(first.Id, source.RefreshedFolder);
+        Assert.Same(firstToken, source.RefreshedToken);
+
+        var newFile = new CatalogDocument
+        {
+            Id = "refreshed-file",
+            Name = "new.txt",
+            ParentId = directory.Id,
+            Type = CatalogDocumentType.File
+        };
+        context.Catalog.Save(newFile.Id, newFile);
+        if (fails)
+        {
+            source.Finished.SetException(new IOException("The source could not be refreshed."));
+        }
+        else
+        {
+            source.Finished.SetResult();
+        }
+        await refresh.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(directory.Id, viewModel.SelectedTreeNode?.Key);
+        Assert.Contains(viewModel.BrowserItems, entry => entry.Id == newFile.Id);
+        Assert.True(viewModel.IsCatalogInteractionEnabled);
+        Assert.False(viewModel.IsProgressVisible);
+        Assert.False(viewModel.IsStatusBarShown);
+    }
+
+    private static IEnumerable<BrowserTreeNode> Flatten(IEnumerable<BrowserTreeNode> nodes) =>
+        nodes.SelectMany(node => Flatten(node.Children).Prepend(node));
+
+    private sealed class TestRefreshableLiveSource : TestLiveSource, IRefreshableLiveSource
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public string? RefreshedFolder { get; private set; }
+        public ICatalogMediaToken? RefreshedToken { get; private set; }
+
+        public Task RefreshAsync(string folderId, ICatalogMediaToken token, IProgress<int>? progress,
+            CancellationToken cancellationToken)
+        {
+            RefreshedFolder = folderId;
+            RefreshedToken = token;
+            progress?.Report(42);
+            Started.SetResult();
+            return Finished.Task.WaitAsync(cancellationToken);
+        }
+    }
+
     private class TestLiveSource : ILiveSource, SkyCD.SDK.Capabilities.IHasSecretProperties
     {
         public LiveSourceType Type { get; init; } = LiveSourceType.InternetSource;

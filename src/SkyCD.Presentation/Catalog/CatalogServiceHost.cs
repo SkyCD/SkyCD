@@ -73,6 +73,48 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         DateTimeOffset now, CancellationToken cancellationToken) =>
         SynchronizeAsync(sources, now, cancellationToken);
 
+    internal async Task RefreshViewedSourceAsync(string folderId, IProgress<int> progress,
+        CancellationToken cancellationToken)
+    {
+        ActiveSource? source;
+        await synchronization.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var repository = catalog.Repository;
+            source = repository is null ? null : DatabaseGate.Run<ActiveSource?>(repository.Collection.Database, () =>
+            {
+                var visited = new HashSet<string>(StringComparer.Ordinal);
+                string? currentId = folderId;
+                while (currentId is not null && visited.Add(currentId) &&
+                       repository.Get(currentId) is { } folder)
+                {
+                    if (folder.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty))
+                    {
+                        return activeSources.GetValueOrDefault(currentId);
+                    }
+
+                    currentId = folder.ParentId;
+                }
+
+                return null;
+            });
+        }
+        finally
+        {
+            synchronization.Release();
+        }
+
+        if (source is { Source: IRefreshableLiveSource refreshable } && source.Token.IsCurrent)
+        {
+            await CatalogPropertyProtection.RunForPluginPropertiesAsync(refreshable as IHasSecretProperties, async () =>
+            {
+                await refreshable.RefreshAsync(source.Token.FolderId, source.Token, progress, cancellationToken)
+                    .ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false);
+        }
+    }
+
     internal async Task CopyLiveSourceFileAsync(InternetSourceFile file, Stream destination, CancellationToken cancellationToken)
     {
         LiveCatalogRegistration token;

@@ -93,6 +93,6 @@ Install and enable [MAGIX Internet Source](https://github.com/SkyCD/SkyCD.Plugin
 from the Marketplace. Choose **Add to List → From Internet → MAGIX** and select a saved account or
 sign in with another one. The plugin protects the saved browser session with the catalog password.
 
-Select the imported folder and use **Tools → Refresh MAGIX products** to refresh it, or
-**Tools → Sign out of MAGIX** to clear that account's saved session. Signing out leaves the imported
-entries in the catalog.
+Open the imported folder and use **Refresh** (F5) to update the current view from MAGIX.
+Use **Tools → Sign out of MAGIX** to clear the account's saved session. Signing out leaves the
+imported entries in the catalog.

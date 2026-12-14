@@ -80,7 +80,7 @@
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
         </Menu>
 
-        <ct:ToolbarDockPanel x:Name="TopToolbarDock" DockPanel.Dock="Top">
+        <ct:ToolbarDockPanel x:Name="TopToolbarDock" DockPanel.Dock="Top" IsEnabled="{Binding IsCatalogInteractionEnabled}">
             <ct:ClassicToolbar x:Name="MainToolbar" />
         </ct:ToolbarDockPanel>
 
@@ -99,6 +99,7 @@
 
         <Border x:Name="BottomToolbarDivider"
                 DockPanel.Dock="Bottom"
+                IsEnabled="{Binding IsCatalogInteractionEnabled}"
                 BorderBrush="{DynamicResource ThemeBorderLowBrush}"
                 BorderThickness="0">
             <ct:ToolbarDockPanel x:Name="BottomToolbarDock" />

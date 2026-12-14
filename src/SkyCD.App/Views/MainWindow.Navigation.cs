@@ -388,6 +388,12 @@ public partial class MainWindow
                 // In headless or unit test environments OwnedWindows may not be initialized
             }
 
+            if (window.subscribedViewModel is { IsCatalogRefreshing: true })
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (window.subscribedViewModel is { IsQuickFilterOpen: true } vm && e.Key == Key.Escape)
             {
                 vm.CloseQuickFilterCommand.Execute(null);
