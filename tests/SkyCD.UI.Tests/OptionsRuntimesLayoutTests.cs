@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -41,7 +43,16 @@ public sealed class OptionsRuntimesLayoutTests
                     .Where(button => button.IsEffectivelyVisible && button.DataContext is RuntimeInstallationRow { IsLocal: true })
                     .ToArray();
                 Assert.Equal(2, localSelectors.Length);
-                Assert.All(localSelectors, button => Assert.True(button.Bounds.Width > 0));
+                Assert.All(localSelectors, button =>
+                {
+                    var cell = Assert.IsType<Border>(button.GetVisualParent());
+                    var outline = Assert.Single(button.GetVisualDescendants().OfType<Ellipse>(),
+                        ellipse => ellipse.Name == "border");
+                    var center = outline.TranslatePoint(new Point(outline.Bounds.Width / 2, outline.Bounds.Height / 2), cell);
+                    Assert.True(center.HasValue);
+                    Assert.InRange(center.Value.X - cell.Bounds.Width / 2, -1, 1);
+                    Assert.InRange(center.Value.Y - cell.Bounds.Height / 2, -1, 1);
+                });
                 var grids = window.GetVisualDescendants().OfType<SkyGrid>()
                     .Where(grid => grid.IsEffectivelyVisible).ToArray();
                 Assert.Equal(2, grids.Length);

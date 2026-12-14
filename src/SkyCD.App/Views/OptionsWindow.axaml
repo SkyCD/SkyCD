@@ -208,6 +208,9 @@
                                                 <Style Selector="ListBoxItem">
                                                     <Setter Property="IsEnabled" Value="{ReflectionBinding !IsPlaceholder}" />
                                                 </Style>
+                                                <Style Selector="RadioButton.grid-editor /template/ ContentPresenter#PART_ContentPresenter">
+                                                    <Setter Property="IsVisible" Value="False" />
+                                                </Style>
                                                 <Style Selector="RadioButton.runtime-empty">
                                                     <Setter Property="Opacity" Value="0" />
                                                 </Style>
@@ -242,7 +245,7 @@
                                                         <Border Classes="grid-cell">
                                                             <RadioButton Classes="grid-editor" Classes.runtime-empty="{Binding IsPlaceholder}" GroupName="{Binding GroupName}"
                                                                          IsChecked="{Binding IsActive, Mode=OneWay}" Command="{Binding SelectCommand}" CommandParameter="{Binding SelectionPath}"
-                                                                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                         HorizontalAlignment="Center" VerticalAlignment="Center" Padding="0"
                                                                          AutomationProperties.Name="{Binding Name}"
                                                                          AutomationProperties.HelpText="{Binding ValidationMessage}" />
                                                         </Border>
