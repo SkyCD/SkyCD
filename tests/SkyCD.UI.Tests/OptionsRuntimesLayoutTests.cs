@@ -1,12 +1,14 @@
 using System.Globalization;
 using System.Linq;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
+using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Controls.Grids;
@@ -58,6 +60,28 @@ public sealed class OptionsRuntimesLayoutTests
                 Assert.Equal(2, grids.Length);
                 Assert.All(grids, grid => Assert.Equal(5, grid.Items.Count));
                 Assert.True(vm.HasVisibleCategoryContent);
+
+                var versionCell = window.GetVisualDescendants().OfType<Border>().First(
+                    border => border.Classes.Contains("runtime-version") &&
+                        ReferenceEquals(border.DataContext, localSelectors[0].DataContext));
+                var outline = Assert.Single(versionCell.GetVisualDescendants().OfType<Border>(),
+                    border => border.Classes.Contains("runtime-validation-outline"));
+                Assert.False(outline.IsVisible);
+                var versionBounds = versionCell.Bounds;
+                var row = Assert.IsType<RuntimeInstallationRow>(versionCell.DataContext);
+                row.ValidationMessage = localization.Get(AppUiKeys.RuntimeSelectionRequiresInstall);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+
+                Assert.Equal(versionBounds, versionCell.Bounds);
+                Assert.True(outline.IsEffectivelyVisible);
+                Assert.Equal(versionCell.Bounds.Deflate(versionCell.BorderThickness).Size, outline.Bounds.Size);
+                Assert.True(outline.TryFindResource("SkyErrorForeground", outline.ActualThemeVariant, out var errorBrush));
+                Assert.Equal(errorBrush, outline.BorderBrush);
+                Assert.Equal(row.ValidationMessage, AutomationProperties.GetHelpText(versionCell));
+                Assert.Equal(row.ValidationMessage, ToolTip.GetTip(versionCell));
+                Assert.True(versionCell.Focus());
+                Assert.True(ToolTip.GetIsOpen(versionCell));
             }
             finally
             {
