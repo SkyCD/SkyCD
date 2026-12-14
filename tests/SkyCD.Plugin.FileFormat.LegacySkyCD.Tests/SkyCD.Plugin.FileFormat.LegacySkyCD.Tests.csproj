@@ -4,6 +4,7 @@
         <ImplicitUsings>disable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
+        <IsTestProject Condition="'$(SkyCDMarketplaceTestPlugins)' == ''">false</IsTestProject>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="coverlet.collector" Version="10.1.0"/>
@@ -12,8 +13,6 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"/>
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.3]"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.4]"/>
         <ProjectReference Include="../Fixtures/SkyCD.Plugin.Sample.CatalogFixture/SkyCD.Plugin.Sample.CatalogFixture.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <PackageReference Include="SkyCD.UI.Localization" Version="[0.1.0-alpha.4]" />
@@ -27,4 +26,16 @@
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>
+    <ItemGroup>
+        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" />
+        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.LegacySkyCD" />
+        <MarketplaceConformanceSource Include="LegacyCatalogFormatRegistrationTests.cs" />
+        <MarketplaceConformanceSource Include="LegacyFormatCancellationTests.cs" />
+        <MarketplaceConformanceSource Include="LegacyNullPathTests.cs" />
+        <MarketplaceConformanceSource Include="LegacyScdBinaryFormatRoutingTests.cs" />
+        <MarketplaceConformanceSource Include="LegacyScdBinaryTests.cs" />
+        <MarketplaceConformanceSource Include="LegacyScdPluginTests.cs" />
+        <MarketplaceConformanceSource Include="LegacyScdTestFiles.cs" />
+    </ItemGroup>
+    <Import Project="../MarketplaceConformance.targets" />
 </Project>

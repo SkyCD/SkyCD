@@ -9,7 +9,9 @@ using SkyCD.Cli.Enum;
 using SkyCD.Cli.Mcp;
 using SkyCD.Couchbase;
 using SkyCD.Couchbase.Repository;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.Feature.LicenseInventory;
+#endif
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
@@ -39,6 +41,7 @@ public sealed class CliMcpBridgeTests
         Assert.NotNull(openTool.OutputSchema["properties"]?["file"]);
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Fact]
     public async Task InvokeTool_ExecutesAnAdvertisedPluginCommand()
     {
@@ -84,6 +87,7 @@ public sealed class CliMcpBridgeTests
             manager.Discover(null, version);
         }
     }
+#endif
 
     [Fact]
     public async Task InvokeTool_Open_ReturnsStructuredSuccess()

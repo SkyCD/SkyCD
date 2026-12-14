@@ -26,6 +26,19 @@ dotnet test SkyCD.slnx --configuration Release
 dotnet format SkyCD.slnx --verify-no-changes
 ```
 
+The default host suite uses repository fixtures. To run tests that exercise standalone
+Marketplace plugins, stage compatible built plugin files in separate directories named
+after their assemblies, such as `/path/to/plugins/SkyCD.Plugin.FileFormat.LegacySkyCD/`.
+Include each plugin's runtime dependencies beside its entry assembly. The four test
+projects that import `tests/MarketplaceConformance.targets` list the required assemblies.
+
+```powershell
+dotnet test SkyCD.slnx --configuration Release -p:SkyCDMarketplaceTestPlugins=/path/to/plugins
+```
+
+The optional suite references those files directly. The host solution's NuGet lock files
+cover the host's dependencies and published contract libraries.
+
 Build output is regenerable, so it is always safe to reclaim. Each host copies only its own
 platform's native assets and no native debug symbols, which keeps a Release build of `tests/` around
 15 GB; if the disk still gets tight, `dotnet clean SkyCD.slnx --configuration Release` (or deleting

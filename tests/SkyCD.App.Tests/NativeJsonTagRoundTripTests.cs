@@ -14,8 +14,12 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Tags;
 using SkyCD.Presentation.Catalog;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.Csv.Export;
+#endif
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+#endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -100,6 +104,7 @@ public sealed class NativeJsonTagRoundTripTests
         Assert.Equal([tag.Id], service.GetEntryTagIds("track-1"));
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Fact]
     public async Task SaveToUnsupportedFormat_ReportsTagDefinitionsAsLoss()
     {
@@ -117,6 +122,7 @@ public sealed class NativeJsonTagRoundTripTests
 
         Assert.Contains(preview!.Items, item => item.Category == "tags" && item.Name == "tagDefinitions");
     }
+#endif
 
     private static IReadOnlyList<CatalogDocument> ExtractEntries(object? payload) =>
         (IReadOnlyList<CatalogDocument>)InvokeImporter("ExtractCatalogEntries", payload);

@@ -19,7 +19,9 @@ using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.TestSupport;
 using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.SDK.Capabilities.Provisioning;
+#if MARKETPLACE_CONFORMANCE
 using InstalledTranslator = SkyCD.Plugin.Feature.Translation.Provisioning.ITranslator;
+#endif
 using Xunit;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Tests;
@@ -136,6 +138,7 @@ public sealed class TranslationIntegrationTests
         }
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Fact]
     public void InstalledProviderAndGenDescShareTheContractAcrossPluginFolders()
     {
@@ -176,6 +179,7 @@ public sealed class TranslationIntegrationTests
             }
         }
     }
+#endif
 
     private sealed class TranslationConsumer : IRequiredPluginConsumer, IPluginCapability
     {
