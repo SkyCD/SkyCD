@@ -1,18 +1,16 @@
 using System;
+using SkiaSharp;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
-using Avalonia;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Vanara.PInvoke;
 using static Vanara.PInvoke.Gdi32;
 using static Vanara.PInvoke.Shell32;
 using static Vanara.PInvoke.ShlwApi;
 using static Vanara.PInvoke.User32;
 
-namespace SkyCD.Icons;
+namespace SkyCD.Files.IconResolver;
 
 internal sealed class WindowsShellIconProvider : IFileExtensionIconProvider
 {
@@ -23,7 +21,7 @@ internal sealed class WindowsShellIconProvider : IFileExtensionIconProvider
 
     public static WindowsShellIconProvider Instance { get; } = new();
 
-    public Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16)
+    public byte[]? ResolveExtensionIcon(string extension, int pixelSize = 16)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -50,7 +48,7 @@ internal sealed class WindowsShellIconProvider : IFileExtensionIconProvider
         return GetShellIcon(fileExtension, isExtension: true, pixelSize);
     }
 
-    public Bitmap? ResolvePathIcon(string path, int pixelSize = 16)
+    public byte[]? ResolvePathIcon(string path, int pixelSize = 16)
     {
         if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(path))
         {
@@ -76,7 +74,7 @@ internal sealed class WindowsShellIconProvider : IFileExtensionIconProvider
     }
 
     [SupportedOSPlatform("windows")]
-    private static Bitmap? GetShellIcon(string pathOrExt, bool isExtension, int pixelSize)
+    private static byte[]? GetShellIcon(string pathOrExt, bool isExtension, int pixelSize)
     {
         var psfi = new SHFILEINFO();
         var flags = SHGFI.SHGFI_ICON | (pixelSize <= 16 ? SHGFI.SHGFI_SMALLICON : SHGFI.SHGFI_LARGEICON);
@@ -127,7 +125,7 @@ internal sealed class WindowsShellIconProvider : IFileExtensionIconProvider
     }
 
     [SupportedOSPlatform("windows")]
-    private static Bitmap? CreateBitmapFromHIcon(HICON hIcon)
+    private static byte[]? CreateBitmapFromHIcon(HICON hIcon)
     {
         using var iconInfo = new ICONINFO();
         if (!GetIconInfo(hIcon, iconInfo))
@@ -179,14 +177,9 @@ internal sealed class WindowsShellIconProvider : IFileExtensionIconProvider
             }
         }
 
-        var bitmap = new WriteableBitmap(
-            new PixelSize(width, height),
-            new Vector(96, 96),
-            PixelFormat.Bgra8888,
-            AlphaFormat.Premul);
-
-        using var frameBuffer = bitmap.Lock();
-        Marshal.Copy(pixels, 0, frameBuffer.Address, pixels.Length);
-        return bitmap;
+        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        Marshal.Copy(pixels, 0, bitmap.GetPixels(), pixels.Length);
+        using var encoded = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return encoded?.ToArray();
     }
 }

@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using Avalonia.Media.Imaging;
 
-namespace SkyCD.Icons;
+namespace SkyCD.Files.IconResolver;
 
 internal static class LinuxDesktopAssociation
 {
@@ -64,7 +62,7 @@ internal static class LinuxDesktopAssociation
         return file.GetPath() is { Length: > 0 } path ? [path] : [];
     }
 
-    internal static Bitmap? LoadSvg(string path, int pixelSize)
+    internal static byte[]? LoadSvg(string path, int pixelSize)
     {
         if (!OperatingSystem.IsLinux())
         {
@@ -81,7 +79,6 @@ internal static class LinuxDesktopAssociation
 
         var data = new byte[checked((int)output.GetDataSize())];
         Marshal.Copy(output.GetData(), data, 0, data.Length);
-        using var stream = new MemoryStream(data);
-        return new Bitmap(stream);
+        return data;
     }
 }

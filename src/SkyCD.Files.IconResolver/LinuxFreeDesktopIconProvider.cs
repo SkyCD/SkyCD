@@ -1,11 +1,11 @@
 using System;
+using SkiaSharp;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using Avalonia.Media.Imaging;
 
-namespace SkyCD.Icons;
+namespace SkyCD.Files.IconResolver;
 
 /// <summary>
 /// Resolves file-type icons on Linux desktop environments (GNOME, KDE Plasma, XFCE, MATE, Cinnamon)
@@ -205,7 +205,7 @@ internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         }
     }
 
-    public Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16)
+    public byte[]? ResolveExtensionIcon(string extension, int pixelSize = 16)
     {
         if (!IsEnabled)
         {
@@ -221,7 +221,7 @@ internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         return ResolveExtensionIconUncached(normalized, pixelSize);
     }
 
-    private Bitmap? ResolveExtensionIconUncached(string ext, int pixelSize)
+    private byte[]? ResolveExtensionIconUncached(string ext, int pixelSize)
     {
         try
         {
@@ -239,7 +239,7 @@ internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         }
     }
 
-    private Bitmap? FindDesktopIcon(
+    private byte[]? FindDesktopIcon(
         IReadOnlyList<string> candidateNames, IReadOnlyList<string> themeChain, IReadOnlyList<string> searchPaths, int pixelSize)
     {
         if (candidateNames.Count == 0)
@@ -273,7 +273,7 @@ internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         return null;
     }
 
-    private Bitmap? FindIconInThemeDirectory(string themeDir, IReadOnlyList<string> candidateNames, int pixelSize)
+    private byte[]? FindIconInThemeDirectory(string themeDir, IReadOnlyList<string> candidateNames, int pixelSize)
     {
         foreach (var subDir in SubdirectoryResolutionOrder.OrderBy(directory =>
                  {
@@ -300,7 +300,7 @@ internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         return FindIconInFlatDirectory(themeDir, candidateNames, pixelSize);
     }
 
-    private Bitmap? FindIconInFlatDirectory(string dir, IReadOnlyList<string> candidateNames, int pixelSize)
+    private byte[]? FindIconInFlatDirectory(string dir, IReadOnlyList<string> candidateNames, int pixelSize)
     {
         foreach (var name in candidateNames)
         {
@@ -317,7 +317,7 @@ internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         return null;
     }
 
-    private Bitmap? TryLoadIcon(string path, int pixelSize)
+    private byte[]? TryLoadIcon(string path, int pixelSize)
     {
         if (!FileExists(path))
         {
@@ -328,12 +328,19 @@ internal sealed class LinuxFreeDesktopIconProvider : IFileExtensionIconProvider
         {
             return path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
                 ? LinuxDesktopAssociation.LoadSvg(path, pixelSize)
-                : new Bitmap(path);
+                : EncodeRaster(path);
         }
         catch
         {
             return null;
         }
+    }
+
+    private static byte[]? EncodeRaster(string path)
+    {
+        using var bitmap = SKBitmap.Decode(path);
+        using var encoded = bitmap?.Encode(SKEncodedImageFormat.Png, 100);
+        return encoded?.ToArray();
     }
 
     public IReadOnlyList<string> GetCandidateIconNames(string ext)

@@ -1,9 +1,8 @@
 using System;
-using System.IO;
+using SkiaSharp;
 using System.Runtime.InteropServices;
-using Avalonia.Media.Imaging;
 
-namespace SkyCD.Icons;
+namespace SkyCD.Files.IconResolver;
 
 internal sealed class MacDesktopIconProvider : IFileExtensionIconProvider
 {
@@ -17,7 +16,7 @@ internal sealed class MacDesktopIconProvider : IFileExtensionIconProvider
 
     internal static MacDesktopIconProvider Instance { get; } = new();
 
-    public Bitmap? ResolveExtensionIcon(string extension, int pixelSize = 16)
+    public byte[]? ResolveExtensionIcon(string extension, int pixelSize = 16)
     {
         if (!OperatingSystem.IsMacOSVersionAtLeast(12) || !FrameworksLoaded.Value)
         {
@@ -51,7 +50,7 @@ internal sealed class MacDesktopIconProvider : IFileExtensionIconProvider
         }
     }
 
-    private static Bitmap? DecodeImage(nint image, int pixelSize)
+    private static byte[]? DecodeImage(nint image, int pixelSize)
     {
         var tiff = Send(image, sel_registerName("TIFFRepresentation"));
         if (tiff == 0)
@@ -69,8 +68,16 @@ internal sealed class MacDesktopIconProvider : IFileExtensionIconProvider
 
         var data = new byte[checked((int)Send(png, sel_registerName("length")))];
         Marshal.Copy(Send(png, sel_registerName("bytes")), data, 0, data.Length);
-        using var stream = new MemoryStream(data);
-        return Bitmap.DecodeToWidth(stream, pixelSize);
+        using var bitmap = SKBitmap.Decode(data);
+        if (bitmap is null)
+        {
+            return null;
+        }
+
+        var height = Math.Max(1, (int)Math.Round((double)bitmap.Height * pixelSize / bitmap.Width));
+        using var scaled = bitmap.Resize(new SKImageInfo(pixelSize, height), new SKSamplingOptions(SKFilterMode.Linear));
+        using var encoded = scaled?.Encode(SKEncodedImageFormat.Png, 100);
+        return encoded?.ToArray();
     }
 
     [DllImport(ObjC)]

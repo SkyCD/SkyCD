@@ -13,6 +13,7 @@ using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Icons;
+using PortableExtensionIconProvider = SkyCD.Files.IconResolver.PortableExtensionIconProvider;
 using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Services;
@@ -146,10 +147,10 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     [InlineData("db")]
     public void PortableExtensionIconProvider_ResolvesDistinctIconsForMultipleExtensions(string ext)
     {
-        using var icon = PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext);
+        using var icon = SkiaSharp.SKBitmap.Decode(PortableExtensionIconProvider.Instance.ResolveExtensionIcon(ext));
         Assert.NotNull(icon);
-        Assert.Equal(16, icon.PixelSize.Width);
-        Assert.Equal(16, icon.PixelSize.Height);
+        Assert.Equal(16, icon.Width);
+        Assert.Equal(16, icon.Height);
     }
 
     [Fact]
@@ -333,8 +334,8 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         using var sharedBitmap = IconBitmapLoader.TryLoadFile(path, 32);
         using var converterBitmap = (Bitmap?)CatalogIconConverter.Resolve(path, 32);
 
-        Assert.IsType<WriteableBitmap>(sharedBitmap);
-        Assert.IsType<WriteableBitmap>(converterBitmap);
+        Assert.NotNull(sharedBitmap);
+        Assert.NotNull(converterBitmap);
         Assert.Equal(sharedBitmap.PixelSize, converterBitmap.PixelSize);
     }
 
