@@ -176,7 +176,7 @@
                 <Grid RowDefinitions="*,Auto"
                       RowSpacing="{DynamicResource SkySpaceSm}">
                 <ScrollViewer IsVisible="{Binding ShowRuntimesSection}" Tag="options:runtimes">
-                    <StackPanel Spacing="{DynamicResource SkySpaceLg}" Grid.IsSharedSizeScope="True">
+                    <StackPanel Spacing="{DynamicResource SkySpaceLg}">
                         <ItemsControl ItemsSource="{Binding RuntimeRows}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -197,63 +197,67 @@
                                                                        Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
                                             <TextBlock Classes="h1" Text="{Binding Name}" />
                                         </StackPanel>
-                                        <StackPanel>
-                                            <Border IsVisible="{Binding HasSystem}" BorderThickness="0,1,0,0"
-                                                    BorderBrush="{DynamicResource ThemeBorderLowBrush}" Padding="{DynamicResource SkyInsetXs}">
-                                                <Grid ColumnSpacing="{DynamicResource SkySpaceXs}">
+                                        <sg:SkyGrid ItemsSource="{Binding Installations}">
+                                            <sg:SkyGrid.Header>
+                                                <Grid UseLayoutRounding="False">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="RuntimeUpdate" />
-                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="RuntimeRemove" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <RadioButton GroupName="{Binding Name}" IsChecked="{Binding SystemSelected, Mode=OneWay}"
-                                                                 Command="{Binding UseSystemCommand}" HorizontalAlignment="Stretch"
-                                                                 HorizontalContentAlignment="Stretch"
-                                                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeSystem}}">
-                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}"
-                                                              ToolTip.Tip="{Binding SystemPath}">
-                                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeSystem}}" TextWrapping="Wrap" />
-                                                            <TextBlock Grid.Column="1" Text="{Binding SystemVersion}" TextWrapping="Wrap" />
-                                                        </Grid>
-                                                    </RadioButton>
-                                                </Grid>
-                                            </Border>
-                                            <Border IsVisible="{Binding HasManaged}" BorderThickness="0,1,0,0"
-                                                    BorderBrush="{DynamicResource ThemeBorderLowBrush}" Padding="{DynamicResource SkyInsetXs}">
-                                                <Grid ColumnSpacing="{DynamicResource SkySpaceXs}">
-                                                    <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="RuntimeUpdate" />
-                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="RuntimeRemove" />
+                                                        <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                                        <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
                                                     </Grid.ColumnDefinitions>
-                                                    <RadioButton GroupName="{Binding Name}" IsChecked="{Binding LocalSelected, Mode=OneWay}"
-                                                                 Command="{Binding UseLocalCommand}" HorizontalAlignment="Stretch"
-                                                                 HorizontalContentAlignment="Stretch"
-                                                                 AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeLocal}}">
-                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource SkySpaceSm}"
-                                                              ToolTip.Tip="{Binding LocalPath}">
-                                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeLocal}}" TextWrapping="Wrap" />
-                                                            <TextBlock Grid.Column="1" Text="{Binding LocalVersion}" TextWrapping="Wrap" />
-                                                        </Grid>
-                                                    </RadioButton>
-                                                    <Button Grid.Column="1" Classes="icon-action" Command="{Binding InstallOrUpdateCommand}"
-                                                            IsVisible="{Binding !InstallOrUpdateCommand.IsRunning}"
-                                                            AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeUpdate}}"
-                                                            ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeUpdate}}">
-                                                        <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowUp}"
-                                                                                   Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
-                                                    </Button>
-                                                    <Button Grid.Column="2" Classes="icon-action" Command="{Binding RemoveCommand}"
-                                                            AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeRemove}}"
-                                                            ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeRemove}}">
-                                                        <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
-                                                                                   Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
-                                                    </Button>
+                                                    <Border Classes="grid-cell heading">
+                                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeInstallationColumn}}" />
+                                                    </Border>
+                                                    <Border Grid.Column="1" Classes="grid-cell heading">
+                                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeVersionColumn}}" />
+                                                    </Border>
+                                                    <Border Grid.Column="2" Grid.ColumnSpan="2" Classes="grid-cell last heading" />
                                                 </Grid>
-                                            </Border>
-                                            <Border IsVisible="{Binding HasInstallation}" BorderThickness="0,1,0,0"
-                                                    BorderBrush="{DynamicResource ThemeBorderLowBrush}" />
-                                        </StackPanel>
+                                            </sg:SkyGrid.Header>
+                                            <sg:SkyGrid.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:RuntimeInstallationRow">
+                                                    <Grid UseLayoutRounding="False" ToolTip.Tip="{Binding Path}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                                            <ColumnDefinition Width="{DynamicResource SkyGridActionColumnWidth}" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Classes="grid-cell editor">
+                                                            <RadioButton GroupName="{Binding Runtime.Name}" IsChecked="{Binding IsActive, Mode=OneWay}"
+                                                                         Command="{Binding SelectCommand}" HorizontalAlignment="Stretch"
+                                                                         AutomationProperties.Name="{Binding Name}">
+                                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                                            </RadioButton>
+                                                        </Border>
+                                                        <Border Grid.Column="1" Classes="grid-cell">
+                                                            <TextBlock Text="{Binding Version}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                        </Border>
+                                                        <Border Grid.Column="2" Classes="grid-cell editor">
+                                                            <Button Classes="grid-editor" HorizontalAlignment="Center"
+                                                                    IsVisible="{Binding IsLocal}"
+                                                                    Command="{Binding Runtime.InstallOrUpdateCommand}"
+                                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeUpdate}}"
+                                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeUpdate}}">
+                                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ArrowUp}"
+                                                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
+                                                            </Button>
+                                                        </Border>
+                                                        <Border Grid.Column="3" Classes="grid-cell last editor">
+                                                            <Button Classes="grid-editor" HorizontalAlignment="Center"
+                                                                    IsVisible="{Binding IsLocal}"
+                                                                    Command="{Binding Runtime.RemoveCommand}"
+                                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeRemove}}"
+                                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeRemove}}">
+                                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.Trash2}"
+                                                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
+                                                            </Button>
+                                                        </Border>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </sg:SkyGrid.ItemTemplate>
+                                        </sg:SkyGrid>
                                         <TextBlock IsVisible="{Binding IsMissing}"
                                                    Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeMissing}}" />
                                         <Button Classes="text-action" IsVisible="{Binding !HasManaged}" HorizontalAlignment="Left"

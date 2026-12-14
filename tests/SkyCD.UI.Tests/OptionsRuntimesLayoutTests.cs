@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
+using SkyCD.UI.Controls.Grids;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -40,6 +41,8 @@ public sealed class OptionsRuntimesLayoutTests
                     .Where(button => button.IsEffectivelyVisible && button.DataContext is RuntimeRowViewModel).ToArray();
                 Assert.Equal(2, actions.Length);
                 Assert.All(actions, button => Assert.True(button.Bounds.Width >= 90));
+                Assert.Equal(2, window.GetVisualDescendants().OfType<SkyGrid>()
+                    .Count(grid => grid.IsEffectivelyVisible));
                 Assert.True(vm.HasVisibleCategoryContent);
             }
             finally

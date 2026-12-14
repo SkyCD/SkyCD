@@ -1,6 +1,9 @@
 common:
   select: "Pasirinkite..."
 column:
+  runtimes:
+    installation: "Diegimas"
+    version: "Versija"
   entry_type:
     file: "Failas"
     media: "Laikmena"

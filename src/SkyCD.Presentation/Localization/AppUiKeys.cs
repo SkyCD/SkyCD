@@ -227,6 +227,8 @@ public static class AppUiKeys
     public const string PluginFilterMarketplace = "core.window.plugins.filter_marketplace";
     public const string Runtimes = "core.window.options.runtimes.title";
     public const string RuntimeDetails = "core.window.options.runtimes.details";
+    public const string RuntimeInstallationColumn = "core.column.runtimes.installation";
+    public const string RuntimeVersionColumn = "core.column.runtimes.version";
     public const string RuntimeIntro = "core.window.options.runtimes.intro";
     public const string RuntimeCleanup = "core.window.options.runtimes.cleanup";
     public const string RuntimeChoice = "core.window.options.runtimes.choice";
