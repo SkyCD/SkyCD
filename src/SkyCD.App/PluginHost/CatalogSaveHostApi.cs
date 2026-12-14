@@ -45,17 +45,12 @@ public sealed partial class CatalogSaveHostApi(
         return new CatalogScopeSnapshot(items.ToArray(), tags, locations, capturedDocuments, formats());
     }
 
-    private async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDocumentLossAsync(string formatId, string fileName,
+    private Task<IReadOnlyList<FileFormatDataLossItem>> AssessDocumentLossAsync(string formatId, string fileName,
         IReadOnlyList<CatalogDocument> documents, CatalogScopeSnapshot scope, CancellationToken cancellationToken)
     {
         var manager = scope.Formats;
-        var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(manager, formatId, fileName);
         var records = documents.Select(document => CatalogRecordProjection.Read(document));
-        var reportedLoss = await manager.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(),
-            CatalogWritePreparation.GetLossScopeItems(formatId, scope, scope.Tags, scope.Locations),
-            cancellationToken).ConfigureAwait(false);
-        return [.. reportedLoss, .. LegacyAscdPropertyLoss.Assess(formatId, documents),
-            .. CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties)];
+        return manager.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(), scope, cancellationToken);
     }
 
     private (bool HasExactSizes, IReadOnlyList<FileFormatDataLossItem> Losses)? AssessPlannedPartLossesWithExactSizes(string formatId,

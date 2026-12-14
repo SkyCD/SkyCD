@@ -94,7 +94,6 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         fileFormatProviders.OfType<IFileWriter>().Where(static writer => writer is not IFileExporter)
             .Select(static writer => writer.SupportedFormat)
             .OrderByDescending(static format => format.Priority)
-            .ThenByDescending(static format => format.FormatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase))
             .ThenBy(static format => format.DisplayName, StringComparer.OrdinalIgnoreCase)
             .DistinctBy(static format => format.FormatId, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -387,7 +386,9 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         {
             var entryLoss = await writer.AssessDataLossAsync(fileName, records, cancellationToken)
                 .ConfigureAwait(false);
-            return [.. entryLoss, .. catalogScopeItems];
+            var assessed = entryLoss.Select(item => (item.Category, item.Name)).ToHashSet();
+            return [.. entryLoss.Where(item => item.AffectedCount > 0),
+                .. catalogScopeItems.Where(item => !assessed.Contains((item.Category, item.Name)))];
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

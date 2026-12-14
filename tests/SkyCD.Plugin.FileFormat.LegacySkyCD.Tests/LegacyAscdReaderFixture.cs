@@ -1,3 +1,4 @@
+#if NATIVE_ASCD_CONFORMANCE
 using SkyCD.Plugin.FileFormat.NativeSkyCD;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
@@ -28,3 +29,13 @@ internal static class LegacyAscdReaderFixture
         public void RegisterCatalog(EmbeddedTranslationCatalog catalog) => Catalog = catalog;
     }
 }
+#else
+using SkyCD.Plugin.Sample.CatalogFixture;
+
+namespace SkyCD.TestFixtures;
+
+internal static class LegacyAscdReaderFixture
+{
+    internal static AscdCatalogFixture CreateReader() => new();
+}
+#endif

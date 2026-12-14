@@ -49,15 +49,14 @@ internal sealed class CatalogConversion(FileFormatManager formats)
             var tags = ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered();
             var locations = ((LocationDocumentRepository)repositories.For<LocationDocument>()).GetOrdered();
             var catalogScope = CatalogScopeDataService.Collect([], [], tags, [], locations, []);
-            var lossScope = CatalogWritePreparation.GetLossScopeItems(destinationFormat, catalogScope, tags, locations);
-            var preserveExactProperties = CatalogWritePreparation.SupportsExactProperties(formats, destinationFormat, destination);
-            var rows = CatalogWritePreparation.BuildRows(destinationFormat, documents, preserveExactProperties, forExport: true);
-            var loss = await CatalogWritePreparation.AssessAsync(formats, destinationFormat, destination, documents, rows, lossScope,
-                CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties), cancellationToken);
-            var output = CatalogWritePreparation.BuildOutput(destinationFormat, documents, rows,
+            var rows = CatalogWritePreparation.BuildRows(documents, forExport: true);
+            var loss = await CatalogWritePreparation.AssessAsync(formats, destinationFormat, destination, documents, rows, catalogScope,
+                cancellationToken);
+            var output = CatalogWritePreparation.BuildOutput(documents, rows,
                 tags, locations.Count > 0 ? locations : null);
             await formats.WriteCatalogFileAsync(destinationFormat, destination, output.Records.ToAsyncEnumerable(),
-                sourceMetadata?.Merge(destinationFormat, output.Metadata) ?? output.Metadata, overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
+                sourceMetadata?.Merge(destinationFormat, output.Metadata) ?? output.Metadata,
+                overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
 
             return (sourceFormat, destinationFormat, [.. unrestoredScope, .. loss]);
         }

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "SkyCD.SDK": {
+        "type": "Direct",
+        "requested": "[3.0.0-alpha.73, 3.0.0-alpha.73]",
+        "resolved": "3.0.0-alpha.73",
+        "contentHash": "XLruGMP5Wm/YTx/gDbXV9q/oKsW6GD0izlSNTZG1aLTbbrFwLokEPxx02XpkXoswWxjVgrHU99eGXa/Y2D06pg=="
+      }
+    }
+  }
+}
