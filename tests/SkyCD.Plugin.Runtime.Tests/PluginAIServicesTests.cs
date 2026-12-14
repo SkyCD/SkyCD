@@ -17,11 +17,15 @@ public sealed class PluginAIServicesTests
     public async Task RoutesExplicitMediaToTheSelectedServiceAndReflectsProviderRemoval()
     {
         var first = new RecordingProvider();
-        var second = new RecordingProvider();
+        var second = new RecordingProvider { IsThinking = true, ContextWindow = 3_000_000_000L };
         DiscoveredPlugin[] active = [Plugin("first", first), Plugin("second", second)];
         var catalog = new PluginAIServices(() => active, NullLogger.Instance);
         var services = catalog.AvailableAIServiceProviders;
         Assert.Equal(["first/shared%2Fmodel", "second/shared%2Fmodel"], services.Select(service => service.Id));
+        Assert.Null(services[0].IsThinking);
+        Assert.Equal(0L, services[0].ContextWindow);
+        Assert.True(services[1].IsThinking);
+        Assert.Equal(3_000_000_000L, services[1].ContextWindow);
         var image = new AttachedFile("image/png", new byte[] { 1, 2, 3 });
 
         var result = await services[1].AskAsync("A photo", "Describe this image.", [image]);
@@ -54,6 +58,8 @@ public sealed class PluginAIServicesTests
         public string Name => "Model";
         public string Model => "model";
         public AIReasoningLevel Reasoning => AIReasoningLevel.None;
+        public bool? IsThinking { get; init; }
+        public long ContextWindow { get; init; }
         public byte[] Icon => [];
         public string ProcessingDestination => "Local server";
         public IReadOnlyList<string> AttachmentMediaTypes => ["image/png"];
