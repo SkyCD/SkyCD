@@ -6,7 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using SkyCD.Files.IconResolver;
 using SkyCD.Imaging;
-using SkyCD.Media.Imaging;
+using SkyCD.Media.Imaging.Conversion;
 using Resolver = SkyCD.Files.IconResolver.FileIconResolver;
 
 namespace SkyCD.Icons;
@@ -49,8 +49,8 @@ public static class FileIconResolver
 
                 if (icon.Format == IconFileFormat.Tiff)
                 {
-                    var png = SkyCD.Media.Imaging.Convert.TryConvert(
-                        icon.Data, ImageFormat.Tiff, ImageFormat.Png, maximumPixels: 16 * 1024 * 1024);
+                    var png = SkyCD.Media.Imaging.Conversion.Convert.TryConvert(
+                        icon.Data, ImageFormat.Tiff, ImageFormat.Png);
                     if (png is null)
                     {
                         return LoadFallback(extension, pixelSize);
