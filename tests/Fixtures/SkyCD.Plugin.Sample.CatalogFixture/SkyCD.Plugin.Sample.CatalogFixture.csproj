@@ -7,6 +7,6 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
-        <EmbeddedResource Include="../SkyCD.Plugin.Runtime.Tests/Fixtures/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico" />
+        <EmbeddedResource Include="../../SkyCD.Plugin.Runtime.Tests/Fixtures/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico" />
     </ItemGroup>
 </Project>
