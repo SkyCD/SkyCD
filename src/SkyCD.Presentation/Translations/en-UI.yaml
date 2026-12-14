@@ -580,7 +580,6 @@ window:
     key: "Key"
   options:
     runtimes:
-      page_position: "Page {0} of {1}"
       title: "Runtimes"
       local: "SkyCD local copy"
       system: "System installation"

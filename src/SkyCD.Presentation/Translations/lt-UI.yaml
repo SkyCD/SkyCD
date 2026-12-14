@@ -588,7 +588,6 @@ window:
     key: "Raktas"
   options:
     runtimes:
-      page_position: "{0} puslapis iš {1}"
       title: "Vykdymo aplinkos"
       local: "Vietinė „SkyCD“ kopija"
       system: "Sistemos diegimas"

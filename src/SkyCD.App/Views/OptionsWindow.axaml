@@ -74,6 +74,10 @@
     </Window.Styles>
 
     <Window.Resources>
+        <x:Double x:Key="RuntimeRowHeight">41</x:Double>
+        <x:Double x:Key="RuntimeHeaderHeight">27</x:Double>
+        <!-- Five rows, the header, and the two grid border edges. -->
+        <x:Double x:Key="RuntimeGridHeight">234</x:Double>
         <converters:CatalogIconConverter x:Key="IconConverter" />
         <converters:PluginIconConverter x:Key="PluginIconConverter" />
         <converters:PluginGlyphConverter x:Key="PluginGlyphConverter" />
@@ -197,7 +201,9 @@
                                                                        Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
                                             <TextBlock Classes="h1" Text="{Binding Name}" />
                                         </StackPanel>
-                                        <sg:SkyGrid ItemsSource="{Binding Installations}">
+                                        <sg:SkyGrid ItemsSource="{Binding Installations}"
+                                                    Height="{StaticResource RuntimeGridHeight}"
+                                                    ScrollViewer.AllowAutoHide="False">
                                             <sg:SkyGrid.Styles>
                                                 <Style Selector="ListBoxItem">
                                                     <Setter Property="IsEnabled" Value="{ReflectionBinding !IsPlaceholder}" />
@@ -207,7 +213,7 @@
                                                 </Style>
                                             </sg:SkyGrid.Styles>
                                             <sg:SkyGrid.Header>
-                                                <Grid UseLayoutRounding="False">
+                                                <Grid UseLayoutRounding="False" Height="{StaticResource RuntimeHeaderHeight}">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="{DynamicResource SkyGridCheckboxColumnWidth}" />
                                                         <ColumnDefinition Width="*" />
@@ -226,7 +232,7 @@
                                             </sg:SkyGrid.Header>
                                             <sg:SkyGrid.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:RuntimeInstallationRow">
-                                                    <Grid UseLayoutRounding="False" ToolTip.Tip="{Binding Path}">
+                                                    <Grid UseLayoutRounding="False" Height="{StaticResource RuntimeRowHeight}" ToolTip.Tip="{Binding Path}">
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="{DynamicResource SkyGridCheckboxColumnWidth}" />
                                                             <ColumnDefinition Width="*" />
@@ -298,22 +304,6 @@
                                                 </DataTemplate>
                                             </sg:SkyGrid.ItemTemplate>
                                         </sg:SkyGrid>
-                                        <StackPanel IsVisible="{Binding HasMultiplePages}" Orientation="Horizontal"
-                                                    HorizontalAlignment="Right" Spacing="{DynamicResource SkySpaceXs}">
-                                            <Button Classes="icon-action" Command="{Binding PreviousPageCommand}"
-                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PreviousPage}}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.PreviousPage}}">
-                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ChevronLeft}"
-                                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
-                                            </Button>
-                                            <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" />
-                                            <Button Classes="icon-action" Command="{Binding NextPageCommand}"
-                                                    AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.NextPage}}"
-                                                    ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.NextPage}}">
-                                                <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.ChevronRight}"
-                                                                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
-                                            </Button>
-                                        </StackPanel>
                                         <TextBlock IsVisible="{Binding InUse}" Text="{Binding RequiredBy}" TextWrapping="Wrap" />
                                         <TextBlock IsVisible="{Binding InstallOrUpdateCommand.IsRunning}"
                                                    Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeBusy}}"

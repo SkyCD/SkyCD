@@ -18,9 +18,7 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
     private const int VisibleRows = 5;
     private RuntimeStatus? status;
     private bool localRequested;
-    private const int SystemRowsPerPage = VisibleRows - 1;
     private List<RuntimeInstallationRow> systemRows = [];
-    private int pageIndex;
     private RuntimeInstallationRow? localRow;
     private RuntimeInstallationRow[]? emptyRows;
 
@@ -30,41 +28,10 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
     {
         get
         {
-            emptyRows ??= Enumerable.Range(0, SystemRowsPerPage)
+            emptyRows ??= Enumerable.Range(0, VisibleRows - 1)
                 .Select(_ => new RuntimeInstallationRow(this, false, isPlaceholder: true)).ToArray();
-            var page = systemRows.Skip(pageIndex * SystemRowsPerPage).Take(SystemRowsPerPage).ToArray();
-            return [.. page, LocalRow, .. emptyRows.Take(SystemRowsPerPage - page.Length)];
+            return [.. systemRows, LocalRow, .. emptyRows.Take(VisibleRows - 1 - systemRows.Count)];
         }
-    }
-
-    private int PageCount => Math.Max(1, (systemRows.Count + SystemRowsPerPage - 1) / SystemRowsPerPage);
-    public bool HasMultiplePages => PageCount > 1;
-    public string PageLabel => LocalizationService.Current.Format(AppUiKeys.RuntimePagePosition, pageIndex + 1, PageCount);
-
-    private bool CanPreviousPage() => pageIndex > 0;
-    private bool CanNextPage() => pageIndex + 1 < PageCount;
-
-    [RelayCommand(CanExecute = nameof(CanPreviousPage))]
-    private void PreviousPage()
-    {
-        pageIndex--;
-        NotifyPageChanged();
-    }
-
-    [RelayCommand(CanExecute = nameof(CanNextPage))]
-    private void NextPage()
-    {
-        pageIndex++;
-        NotifyPageChanged();
-    }
-
-    private void NotifyPageChanged()
-    {
-        OnPropertyChanged(nameof(Installations));
-        OnPropertyChanged(nameof(PageLabel));
-        OnPropertyChanged(nameof(HasMultiplePages));
-        PreviousPageCommand.NotifyCanExecuteChanged();
-        NextPageCommand.NotifyCanExecuteChanged();
     }
 
     [ObservableProperty]
@@ -162,8 +129,7 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
 
         if (systemRows.SequenceEqual(updated)) return;
         systemRows = updated;
-        pageIndex = Math.Min(pageIndex, PageCount - 1);
-        NotifyPageChanged();
+        OnPropertyChanged(nameof(Installations));
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken,
