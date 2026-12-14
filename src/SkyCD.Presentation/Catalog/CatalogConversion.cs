@@ -57,10 +57,9 @@ internal sealed class CatalogConversion(FileFormatManager formats)
                 CatalogPropertyCollisionLoss.Assess(documents, preserveExactProperties), cancellationToken);
             var output = CatalogWritePreparation.BuildOutput(writer, documents, rows,
                 tags, locations.Count > 0 ? locations : null);
-            var prepared = formats.PrepareRecordsForWrite(destinationFormat, Path.GetFileName(destination),
-                output.Records.ToAsyncEnumerable(), cancellationToken);
-            await formats.WriteCatalogFileAsync(destinationFormat, destination, prepared,
-                sourceMetadata?.Merge(destinationFormat, output.Metadata) ?? output.Metadata, overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
+            await formats.WriteCatalogFileAsync(destinationFormat, destination, output.Records.ToAsyncEnumerable(),
+                sourceMetadata?.Merge(destinationFormat, output.Metadata) ?? output.Metadata, overwrite,
+                cancellationToken: cancellationToken, allowInPlaceFallback: false, allowDataLoss: true);
 
             return (sourceFormat, destinationFormat, [.. unrestoredScope, .. loss]);
         }

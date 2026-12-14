@@ -377,12 +377,6 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         return byExtension is null ? throw new UnsupportedFileFormatException(path) : byExtension.FormatId;
     }
 
-    public IAsyncEnumerable<CatalogRecord> PrepareRecordsForWrite(string formatId, string fileName,
-        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
-        GetWriterForFormat(formatId, fileName) is IFileWriterPreparation preparation
-            ? preparation.PrepareRecordsForWriteAsync(records, cancellationToken)
-            : records;
-
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
         string formatId, string fileName, IAsyncEnumerable<CatalogRecord> records,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken)
@@ -540,7 +534,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     /// <summary>Writes a catalog beside the destination and replaces it after successful serialization.</summary>
     public async Task WriteCatalogFileAsync(string formatId, string path, IAsyncEnumerable<CatalogRecord> records,
         IReadOnlyDictionary<string, object?>? metadata = null, bool overwrite = true,
-        CancellationToken cancellationToken = default, bool allowInPlaceFallback = true)
+        CancellationToken cancellationToken = default, bool allowInPlaceFallback = true, bool allowDataLoss = false)
     {
         var destination = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(destination)!;
@@ -561,7 +555,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             }
 
             var target = Path.Combine(staging.FullName, Path.GetFileName(destination));
-            await WriteCatalogAsync(formatId, target, records, metadata, cancellationToken).ConfigureAwait(false);
+            await WriteCatalogAsync(formatId, target, records, metadata, cancellationToken, allowDataLoss).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -625,19 +619,19 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
 
     public Task<long> WriteCatalogAsync(string formatId, string destinationPath,
         IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata = null,
-        CancellationToken cancellationToken = default) =>
-        WriteCatalogAsync(formatId, destinationPath, records, metadata, BeginWriteProtection, cancellationToken);
+        CancellationToken cancellationToken = default, bool allowDataLoss = false) =>
+        WriteCatalogAsync(formatId, destinationPath, records, metadata, BeginWriteProtection, cancellationToken, allowDataLoss);
 
     public Task<long> WriteCatalogPartAsync(string formatId, string destinationPath,
         IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
-        string? snapshotPassword, CancellationToken cancellationToken = default) =>
+        string? snapshotPassword, CancellationToken cancellationToken = default, bool allowDataLoss = false) =>
         WriteCatalogAsync(formatId, destinationPath, records, metadata,
             () => EncryptedPropertyService.Instance.Begin(snapshotPassword, secretPropertyNames, allowRead: false),
-            cancellationToken);
+            cancellationToken, allowDataLoss);
 
     private async Task<long> WriteCatalogAsync(string formatId, string destinationPath,
         IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
-        Func<EncryptedPropertyService.Operation> beginProtection, CancellationToken cancellationToken)
+        Func<EncryptedPropertyService.Operation> beginProtection, CancellationToken cancellationToken, bool allowDataLoss)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var provider = GetWriterForFormat(formatId, Path.GetFileName(destinationPath));
@@ -647,7 +641,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         try
         {
             var bytes = await provider.WriteAsync(destinationPath, PrepareCatalogRecordsAsync(records, cancellationToken),
-                metadata, cancellationToken).ConfigureAwait(false);
+                metadata, allowDataLoss, cancellationToken).ConfigureAwait(false);
             logger?.LogDebug("Catalog format {FormatId} write completed.", formatId);
             return bytes;
         }

@@ -173,10 +173,9 @@ public sealed partial class CatalogSaveHostApi
             try
             {
                 var stagePath = Path.Combine(staging.FullName, Path.GetFileName(fileName));
-                var records = scope.Formats.PrepareRecordsForWrite(formatId, fileName,
-                    output.Records.ToAsyncEnumerable(), cancellationToken);
                 var length = await scope.Formats.WriteCatalogPartAsync(formatId, stagePath,
-                    records, output.Metadata, password, cancellationToken).ConfigureAwait(false);
+                    output.Records.ToAsyncEnumerable(), output.Metadata, password, cancellationToken, allowDataLoss: true)
+                    .ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 File.Move(stagePath, path, overwrite: false);
                 return length;

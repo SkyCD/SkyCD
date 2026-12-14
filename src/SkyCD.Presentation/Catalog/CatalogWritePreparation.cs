@@ -73,9 +73,8 @@ internal static class CatalogWritePreparation
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions = null)
     {
         var metadata = BuildMetadata(writer, tagDefinitions, locationDefinitions);
-        var preparation = writer as IFileWriterPreparation;
         return catalogScopeItems.Where(item =>
-            preparation?.HandlesCatalogScopeLoss(item) != true &&
+            !writer.HandlesCatalogScopeLoss(item) &&
             !(item.Category == CatalogScopeDataService.TagDefinitionsCategory &&
                 item.Name == CatalogScopeDataService.TagDefinitionsName && metadata.ContainsKey(item.Name)) &&
             !(item.Category == CatalogScopeDataService.LocationDefinitionsCategory &&
@@ -100,7 +99,7 @@ internal static class CatalogWritePreparation
     }
 
     private static bool SupportsMetadata(IFileWriter writer, string name) =>
-        writer is IFileWriterPreparation preparation ? preparation.SupportsCatalogMetadata(name) : IsNativeJson(writer);
+        writer.SupportsCatalogMetadata(name) || IsNativeJson(writer);
 
     internal static CatalogFileOutput BuildOutput(IFileWriter writer,
         IReadOnlyList<CatalogDocument> documents, List<Dictionary<string, object?>> rows,
@@ -137,9 +136,9 @@ internal static class CatalogWritePreparation
     internal static bool SupportsExactProperties(FileFormatManager manager, string formatId, string? fileName)
     {
         var writer = manager.GetWriterForFormat(formatId, fileName);
-        if (writer is IFileWriterPreparation preparation)
+        if (writer.SupportsExactPropertyNames)
         {
-            return preparation.SupportsExactPropertyNames;
+            return true;
         }
 
         const string jsonAssembly = "SkyCD.Plugin.FileFormat.Json.Export";

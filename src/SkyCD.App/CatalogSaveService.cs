@@ -1,4 +1,3 @@
-using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -95,14 +94,10 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var destination = Path.GetFullPath(path);
-        var fileName = Path.GetFileName(destination);
-        IAsyncEnumerable<CatalogRecord> PrepareRecords() =>
-            formats.PrepareRecordsForWrite(formatId, fileName, payload.Records.ToAsyncEnumerable(), cancellationToken);
-
         try
         {
-            await formats.WriteCatalogFileAsync(formatId, destination, PrepareRecords(),
-                payload.Metadata, cancellationToken: cancellationToken, allowInPlaceFallback: allowInPlaceFallback);
+            await formats.WriteCatalogFileAsync(formatId, destination, payload.Records.ToAsyncEnumerable(),
+                payload.Metadata, cancellationToken: cancellationToken, allowInPlaceFallback: allowInPlaceFallback, allowDataLoss: true);
         }
         catch (CatalogSaveIOException destinationError) when (commitElevated is not null)
         {
@@ -112,8 +107,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             try
             {
                 // Keep serialization in this process. The elevated process only commits the bytes.
-                await formats.WriteCatalogAsync(formatId, stagedFile, PrepareRecords(),
-                    payload.Metadata, cancellationToken);
+                await formats.WriteCatalogAsync(formatId, stagedFile, payload.Records.ToAsyncEnumerable(),
+                    payload.Metadata, cancellationToken, allowDataLoss: true);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!await commitElevated(stagedFile, destination))
                 {
