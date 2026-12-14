@@ -12,8 +12,11 @@ namespace SkyCD.Cli.Tests;
 public sealed class PluginPathDiscoveryTests
 {
     [Theory]
+    [InlineData("SkyCD.Plugin.Sample.CatalogFixture", "legacy-ascd", true)]
+#if MARKETPLACE_CONFORMANCE
     [InlineData("SkyCD.Plugin.FileFormat.LegacySkyCD", "legacy-scd-binary", false)]
     [InlineData("SkyCD.Plugin.FileFormat.CompressedTextSkyCD", "legacy-cscd", true)]
+#endif
     public void LocalBuild_DiscoversPluginOutputsBeyondTheAppSourceFolder(
         string pluginProject, string formatId, bool canRead)
     {

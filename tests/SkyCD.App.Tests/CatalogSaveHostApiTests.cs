@@ -14,7 +14,9 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Sample.CatalogFixture;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+#endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
@@ -27,6 +29,7 @@ namespace SkyCD.App.Tests;
 
 public sealed class CatalogSaveHostApiTests
 {
+#if MARKETPLACE_CONFORMANCE
     [Fact]
     public async Task LegacyPartExportPreservesRealLibraryRootAndChildren()
     {
@@ -79,6 +82,7 @@ public sealed class CatalogSaveHostApiTests
         Assert.Equal(export.FormatId, service.DefaultExportFormatId);
         Assert.Equal("legacy-scd", service.GetReader("catalog.scd").SupportedFormat.FormatId);
     }
+#endif
 
     [Fact]
     public async Task ExportSnapshotKeepsOriginalRecordsAfterTheCatalogCloses()
@@ -104,13 +108,13 @@ public sealed class CatalogSaveHostApiTests
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
-        var formats = new FileFormatManager([new JsonWriterFixture(), new LegacyScdPlugin()]);
+        var formats = new FileFormatManager([new JsonWriterFixture(), new AscdCatalogFixture()]);
         var saveHost = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats).FileFormats;
         var reader = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception).ForPlugin("snapshot-test");
         var read = reader.ReadDocumentsAsync();
         var records = await reader.ReadDocumentsAsync().ToArrayAsync();
-        Assert.Equal("legacy-scd", saveHost.DefaultWritingFormatId);
+        Assert.Equal("legacy-ascd", saveHost.DefaultWritingFormatId);
         const string partName = "part.json";
         var writer = saveHost.GetWriter("skycd-json");
         Assert.Equal("skycd-json", writer.SupportedFormat.FormatId);
@@ -168,7 +172,7 @@ public sealed class CatalogSaveHostApiTests
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
-        var formats = new FileFormatManager([new JsonWriterFixture()]);
+        var formats = new FileFormatManager([new JsonWriterFixture(), new AscdCatalogFixture()]);
         var saveHost = new CatalogSaveHostApi(repositories, openCatalog, () => plugins, () => formats).FileFormats;
         const string formatId = "skycd-json";
         const string filename = "part.json";

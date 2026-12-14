@@ -5,8 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Plugin.FileFormat.Toml.Export;
-using SkyCD.Plugin.FileFormat.Yaml.Export;
+using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
@@ -16,11 +15,8 @@ namespace SkyCD.App.Tests;
 
 public sealed class CatalogSubsetOrderTests
 {
-    [Theory]
-    [InlineData("skycd-toml", ".toml", "10", "2")]
-    [InlineData("skycd-yaml", ".yaml", "10", "2")]
-    public async Task ExportKeepsCanonicalOrderAndCatalogSplitOmitsExportFormats(
-        string formatId, string extension, string firstCanonicalId, string secondCanonicalId)
+    [Fact]
+    public async Task ExportPreservesRowOrderAndCatalogSplitOmitsExportFormats()
     {
         using var workspace = new TestWorkspace();
         CatalogDocument[] documents =
@@ -29,20 +25,16 @@ public sealed class CatalogSubsetOrderTests
             new() { Id = "2", ParentId = "30", Name = "Zulu" },
             new() { Id = "10", ParentId = "30", Name = "Alpha" }
         ];
-        SkyCD.SDK.Capabilities.IPluginCapability plugin = formatId switch
-        {
-            "skycd-toml" => new TomlCatalogPlugin(),
-            _ => new YamlCatalogPlugin()
-        };
+        var plugin = new JsonWriterFixture();
         var formats = new FileFormatManager([plugin]);
         Assert.Empty(formats.GetRewritableFormats());
 
-        var catalogName = "catalog" + extension;
+        const string catalogName = "catalog.json";
         var catalogPath = workspace.GetPath(catalogName);
-        await new CatalogSaveService(formats).ExportAsync(catalogPath, formatId, documents, []);
+        await new CatalogSaveService(formats).ExportAsync(catalogPath, plugin.SupportedFormat.FormatId, documents, []);
         var text = await File.ReadAllTextAsync(catalogPath);
-        var firstName = documents.Single(document => document.Id == firstCanonicalId).Name;
-        var secondName = documents.Single(document => document.Id == secondCanonicalId).Name;
+        var firstName = documents.Single(document => document.Id == "2").Name;
+        var secondName = documents.Single(document => document.Id == "10").Name;
         Assert.Contains(firstName, text);
         Assert.Contains(secondName, text);
         Assert.True(text.IndexOf(firstName, StringComparison.Ordinal) < text.IndexOf(secondName, StringComparison.Ordinal));

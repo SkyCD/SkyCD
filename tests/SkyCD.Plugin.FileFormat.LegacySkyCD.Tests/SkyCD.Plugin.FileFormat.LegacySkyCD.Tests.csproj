@@ -12,19 +12,21 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1"/>
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" Version="[3.0.3]"/>
-        <PackageReference Include="SkyCD.Plugin.FileFormat.LegacySkyCD" Version="[3.0.4]"/>
+        <ProjectReference Include="../SkyCD.TestSupport/SkyCD.TestSupport.csproj" />
         <ProjectReference Include="../Fixtures/SkyCD.Plugin.Sample.CatalogFixture/SkyCD.Plugin.Sample.CatalogFixture.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <PackageReference Include="SkyCD.UI.Localization" Version="[0.1.0-alpha.4]" />
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj"/>
     </ItemGroup>
     <ItemGroup>
-        <None Include="..\..\legacy\SkyCD\Samples\gamez.scd" Link="fixtures\gamez.scd" Condition="Exists('..\..\legacy\SkyCD\Samples\gamez.scd')">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
         <None Update="Fixtures\Scd\*.scd">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>
+    <ItemGroup>
+        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.CompressedTextSkyCD" />
+        <MarketplaceTestPlugin Include="SkyCD.Plugin.FileFormat.LegacySkyCD" />
+        <MarketplaceConformanceSource Include="LegacyCatalogFormatRegistrationTests.cs" />
+    </ItemGroup>
+    <Import Project="../MarketplaceConformance.targets" />
 </Project>

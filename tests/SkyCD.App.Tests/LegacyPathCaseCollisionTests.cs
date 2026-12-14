@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Threading;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Catalog;
 using System;
@@ -6,8 +9,12 @@ using System.IO;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
+#endif
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+#endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
@@ -21,6 +28,48 @@ public sealed class LegacyPathCaseCollisionTests
     private const string CaseLoss = "Paths merged on reopen because their capitalization differs";
     private const string SizeNameLoss = "Paths changed because names resemble legacy size prefixes";
 
+    [Theory]
+    [InlineData("legacy-scd", "[1 Bytes]", -1L, true)]
+    [InlineData("legacy-cscd", "[1 Bytes]   report", -1L, true)]
+    [InlineData("legacy-scd-binary", "[1 Bytes]   report", -1L, true)]
+    [InlineData("legacy-scd", "huge", long.MaxValue, true)]
+    [InlineData("legacy-cscd", "huge", long.MaxValue, true)]
+    [InlineData("legacy-scd", "[1 Bytes] report\nreport", 24L, false)]
+    [InlineData("legacy-cscd", "first\rfolder\\file", 24L, false)]
+    public async Task LegacySaveReportsHostFallbackWarningsWhenTheWriterProvidesNoAssessment(
+        string formatId, string name, long size, bool expectsLoss)
+    {
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("catalog.scd");
+        var formats = new FileFormatManager([new LegacyWriterFixture(formatId)]);
+        CatalogDocument[] documents = [new() { Id = "file", Name = name, Size = size }];
+
+        var reportedSizeLoss = false;
+        var saved = await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        {
+            reportedSizeLoss = System.Linq.Enumerable.Any(preview.Items, item => item.Name == SizeNameLoss);
+            return Task.FromResult(!reportedSizeLoss);
+        }, selectedFormatId: formatId);
+
+        Assert.Equal(expectsLoss, reportedSizeLoss);
+        Assert.Equal(!expectsLoss, saved);
+        Assert.Equal(!expectsLoss, File.Exists(target));
+    }
+
+    private sealed class LegacyWriterFixture(string formatId) : IFileWriter
+    {
+        public FileFormatDescriptor SupportedFormat =>
+            new(formatId, "Legacy writer fixture", [".scd"], [], false, true);
+
+        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        {
+            await using var target = new FileStream(destinationPath, FileMode.CreateNew);
+            return target.Length;
+        }
+    }
+
+#if MARKETPLACE_CONFORMANCE
     [Theory]
     [InlineData("legacy-scd", ".scd")]
     [InlineData("legacy-cscd", ".cscd")]
@@ -474,6 +523,7 @@ public sealed class LegacyPathCaseCollisionTests
         Assert.Contains(entries, entry => entry.Name == "x.txt" && entry.ParentId == upper.Id);
     }
 
+#endif
     [Theory]
     [InlineData("en", CaseLoss)]
     [InlineData("lt", "Atveriant sujungiami keliai, kurie skiriasi didžiosiomis ir mažosiomis raidėmis")]

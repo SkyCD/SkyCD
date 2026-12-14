@@ -199,8 +199,14 @@ foreach ($projectFile in $projectFiles) {
             $matchingPackage = $testProject.SelectNodes('/Project/ItemGroup/PackageReference') |
                 Where-Object { $_.GetAttribute('Include') -ceq $subject } |
                 Select-Object -First 1
-            if (-not $matchingPackage) {
-                Add-Violation "Test project '$projectName' has no matching project or package reference named '$subject'."
+            $conformanceImport = $testProject.SelectNodes('/Project/Import') |
+                Where-Object { $_.GetAttribute('Project') -ceq '../MarketplaceConformance.targets' } |
+                Select-Object -First 1
+            $matchingConformancePlugin = $testProject.SelectNodes('/Project/ItemGroup/MarketplaceTestPlugin') |
+                Where-Object { $_.GetAttribute('Include') -ceq $subject } |
+                Select-Object -First 1
+            if (-not $matchingPackage -and -not ($conformanceImport -and $matchingConformancePlugin)) {
+                Add-Violation "Test project '$projectName' has no matching project, package, or conformance reference named '$subject'."
             }
         }
     }

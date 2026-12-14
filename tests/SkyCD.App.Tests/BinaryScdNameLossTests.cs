@@ -7,7 +7,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+#if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
+#endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
@@ -21,6 +23,7 @@ public sealed class BinaryScdNameLossTests
     private const string FormatId = "legacy-scd-binary";
     private const string NameLoss = FileFormatDataLossFields.Windows1252Names;
 
+#if MARKETPLACE_CONFORMANCE
     [Fact]
     public async Task SaveAs_BinaryScdWarnsAboutEachChangedNameAndLeavesDeclinedTargetUntouched()
     {
@@ -70,6 +73,7 @@ public sealed class BinaryScdNameLossTests
         }, selectedFormatId: "legacy-scd"));
     }
 
+#endif
     [Theory]
     [InlineData("en", "Entry names changed by Windows-1252 encoding")]
     [InlineData("lt", "Įrašų pavadinimai, kuriuos pakeis „Windows-1252“ koduotė")]

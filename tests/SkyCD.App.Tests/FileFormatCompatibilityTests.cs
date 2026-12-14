@@ -103,6 +103,7 @@ public sealed partial class FileFormatCompatibilityTests
         Assert.Equal("street & 1", reopened.Properties["SkyCD.Capture.SourceId"]);
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Theory]
     [InlineData("legacy-scd", "catalog-sample.scd", "catalog.scd")]
     [InlineData("legacy-cscd", "catalog-sample.cscd", "catalog.cscd")]
@@ -145,14 +146,17 @@ public sealed partial class FileFormatCompatibilityTests
         Assert.Equal(entries.Select(entry => entry.Type), roundTrip.Select(entry => entry.Type));
         Assert.Equal(entries.Select(entry => entry.Size), roundTrip.Select(entry => entry.Size));
     }
+#endif
 
     [Theory]
+    [InlineData("skycd-json", "catalog.json")]
+#if MARKETPLACE_CONFORMANCE
     [InlineData("skycd-html", "catalog.html")]
     [InlineData("skycd-md", "catalog.md")]
-    [InlineData("skycd-json", "catalog.json")]
     [InlineData("skycd-toml", "catalog.toml")]
     [InlineData("skycd-yaml", "catalog.yaml")]
     [InlineData("skycd-yaml", "catalog.yml")]
+#endif
     public async Task ExportOnlyFormats_StillExportAndRejectReading(string format, string name)
     {
         var manager = new FileFormatManager(CreateProviders());
@@ -192,6 +196,7 @@ public sealed partial class FileFormatCompatibilityTests
             service.LoadAsync(path, (_, _) => true, new Progress<int>()));
     }
 
+#if MARKETPLACE_CONFORMANCE
     [Fact]
     public async Task WinCatalogCsv_ReadsAndImportsThroughFileFormatManager()
     {
@@ -203,6 +208,7 @@ public sealed partial class FileFormatCompatibilityTests
         Assert.NotEmpty(entries);
         CatalogImportTests.Persist(entries);
     }
+#endif
 
     private static Task<CatalogFileImport> ReadImportAsync(FileFormatManager manager, string path, string? formatId = null) =>
         CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), CancellationToken.None);
@@ -220,10 +226,11 @@ public sealed partial class FileFormatCompatibilityTests
 
     private static SkyCD.SDK.Capabilities.IPluginCapability[] CreateProviders() =>
     [
-        new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdPlugin(),
-        new SkyCD.Plugin.FileFormat.CompressedTextSkyCD.LegacyCscdPlugin(),
         LegacyAscdReaderFixture.CreateReader(),
         new NativeJsonExportFixture(),
+#if MARKETPLACE_CONFORMANCE
+        new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdPlugin(),
+        new SkyCD.Plugin.FileFormat.CompressedTextSkyCD.LegacyCscdPlugin(),
         new SkyCD.Plugin.FileFormat.Csv.Export.CsvCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.WinCatalog.Csv.WinCatalogCsvPlugin(),
         new SkyCD.Plugin.FileFormat.Katalog.CsvIdx.KatalogCsvIdxPlugin(),
@@ -235,5 +242,6 @@ public sealed partial class FileFormatCompatibilityTests
         new SkyCD.Plugin.FileFormat.Tar.TarArchiveIndexPlugin(),
         new SkyCD.Plugin.FileFormat.Html.Export.HtmlCatalogExportPlugin(),
         new SkyCD.Plugin.FileFormat.Markdown.Export.MarkdownCatalogExportPlugin()
+#endif
     ];
 }
