@@ -58,6 +58,7 @@ public sealed class PluginCatalogResolutionTests
         Assert.Equal("Fixture publisher", source.Publisher);
 
         var package = Assert.Single(result.Snapshot.Packages);
+        Assert.Equal("Fixture publisher", package.Publisher);
         Assert.Equal(PluginCatalogFixture.SourceAUri, package.SourceUri.AbsoluteUri);
         Assert.Equal("SkyCD.Plugin.Example", package.PackageId);
         Assert.Equal(new Uri(PluginCatalogFixture.FeedA), package.FeedUri);
@@ -528,6 +529,7 @@ public sealed class PluginCatalogResolutionTests
         Assert.True(offline.Snapshot.HasTotalFailure);
         var package = Assert.Single(source.Packages);
         Assert.Equal("SkyCD.Plugin.A", package.PackageId);
+        Assert.Equal("Fixture publisher", package.Publisher);
         Assert.Equal(expectedUrl, package.ProjectUrl?.AbsoluteUri);
         Assert.Equal(PluginCompatibilityStatus.Unknown, package.Releases[0].Compatibility.Status);
         Assert.Null(package.BestRelease);

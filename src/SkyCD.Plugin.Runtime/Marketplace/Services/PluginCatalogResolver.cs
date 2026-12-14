@@ -364,8 +364,8 @@ internal sealed class PluginCatalogResolver
         var releases = new List<CachedManifestRelease>();
         foreach (var package in manifest.Packages)
         {
-            packages.Add(await ResolvePackageAsync(source.ManifestUri, feed, package, releases, diagnostics,
-                    cancellationToken)
+            packages.Add(await ResolvePackageAsync(source.ManifestUri, feed, manifest.Publisher, package, releases,
+                    diagnostics, cancellationToken)
                 .ConfigureAwait(false));
         }
 
@@ -388,7 +388,7 @@ internal sealed class PluginCatalogResolver
         };
     }
 
-    private async Task<MarketplacePackage> ResolvePackageAsync(Uri sourceUri, Uri? feed,
+    private async Task<MarketplacePackage> ResolvePackageAsync(Uri sourceUri, Uri? feed, string? publisher,
         ParsedManifestPackage package, List<CachedManifestRelease> collected, List<string> diagnostics,
         CancellationToken cancellationToken)
     {
@@ -447,6 +447,7 @@ internal sealed class PluginCatalogResolver
             SourceUri = sourceUri,
             PackageId = package.Id,
             DisplayName = package.DisplayName,
+            Publisher = publisher,
             Summary = package.Summary,
             License = package.License,
             ProjectUrl = projectUrl,
@@ -527,7 +528,7 @@ internal sealed class PluginCatalogResolver
                 .Where(release => string.Equals(release.PackageId, id, StringComparison.Ordinal))
                 .ToArray())
             .Where(static releases => releases.Length > 0)
-            .Select(releases => BuildPackageFromCache(source.ManifestUri, releases))
+            .Select(releases => BuildPackageFromCache(source.ManifestUri, entry.Publisher, releases))
             .ToArray();
 
         return source with
@@ -546,7 +547,8 @@ internal sealed class PluginCatalogResolver
     /// release is re-marked unknown: it has not been confirmed against the feed this time and therefore must
     /// not be selected automatically.
     /// </summary>
-    private static MarketplacePackage BuildPackageFromCache(Uri manifestUri, IReadOnlyList<CachedManifestRelease> releases)
+    private static MarketplacePackage BuildPackageFromCache(Uri manifestUri, string? publisher,
+        IReadOnlyList<CachedManifestRelease> releases)
     {
         var first = releases[0];
         Uri? feed = null;
@@ -592,6 +594,7 @@ internal sealed class PluginCatalogResolver
             SourceUri = manifestUri,
             PackageId = first.PackageId,
             DisplayName = first.DisplayName,
+            Publisher = publisher,
             Summary = first.Summary,
             License = first.License,
             ProjectUrl = projectUrl,
