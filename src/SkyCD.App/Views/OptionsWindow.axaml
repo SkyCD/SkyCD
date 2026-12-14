@@ -35,6 +35,14 @@
     </Design.DataContext>
 
     <Window.Styles>
+        <Style Selector="Border.runtime-version.invalid">
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="ToolTip.Placement" Value="Top" />
+            <Setter Property="ToolTip.VerticalOffset" Value="0" />
+        </Style>
+        <Style Selector="Border.runtime-version.invalid:focus">
+            <Setter Property="ToolTip.IsOpen" Value="True" />
+        </Style>
         <Style Selector="PathIcon.spinner">
             <Style.Animations>
                 <Animation Duration="0:0:1" IterationCount="Infinite">
@@ -260,34 +268,35 @@
                                                                            TextTrimming="CharacterEllipsis" />
                                                             </StackPanel>
                                                         </Border>
-                                                        <Border Grid.Column="2" Classes="grid-cell">
-                                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource SkySpaceXxs}">
-                                                                <Panel>
-                                                                    <TextBlock Text="{Binding Version}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                                                    <TextBlock IsVisible="{Binding ShowMissingVersion}" Opacity="0.7"
-                                                                               Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeNotInstalled}}"
-                                                                               TextWrapping="Wrap" VerticalAlignment="Center" />
-                                                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}"
-                                                                                IsVisible="{Binding ShowInstallProgress}"
-                                                                                AutomationProperties.LiveSetting="Polite">
-                                                                        <PathIcon Classes="spinner"
-                                                                                  Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
-                                                                                  VerticalAlignment="Center" Foreground="{DynamicResource ThemeAccentBrush}"
-                                                                                  Data="M 8,0 A 8,8 0 1 1 0,8 L 2,8 A 6,6 0 1 0 8,2 Z" />
-                                                                        <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeInstalling}}"
+                                                        <Border Grid.Column="2" Classes="grid-cell editor runtime-version" Background="Transparent"
+                                                                Classes.invalid="{Binding ValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
+                                                                AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeVersionColumn}}"
+                                                                AutomationProperties.HelpText="{Binding ValidationMessage}"
+                                                                ToolTip.Tip="{Binding ValidationMessage}">
+                                                            <Panel>
+                                                                <Border Padding="{DynamicResource SkyControlPadding}">
+                                                                    <Panel>
+                                                                        <TextBlock Text="{Binding Version}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                                        <TextBlock IsVisible="{Binding ShowMissingVersion}" Opacity="0.7"
+                                                                                   Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeNotInstalled}}"
                                                                                    TextWrapping="Wrap" VerticalAlignment="Center" />
-                                                                    </StackPanel>
-                                                                </Panel>
-                                                                <Border Grid.Column="1" Classes="grid-validation-indicator"
-                                                                        IsVisible="{Binding ValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}"
-                                                                        AutomationProperties.Name="{Binding ValidationMessage}"
-                                                                        ToolTip.Tip="{Binding ValidationMessage}">
-                                                                    <iconPacks:PackIconControl Kind="{x:Static lucide:PackIconLucideKind.CircleAlert}"
-                                                                                               Width="{DynamicResource SkyIconSize}"
-                                                                                               Height="{DynamicResource SkyIconSize}"
-                                                                                               Foreground="{DynamicResource SkyErrorForeground}" />
+                                                                        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}"
+                                                                                    IsVisible="{Binding ShowInstallProgress}"
+                                                                                    AutomationProperties.LiveSetting="Polite">
+                                                                            <PathIcon Classes="spinner"
+                                                                                      Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
+                                                                                      VerticalAlignment="Center" Foreground="{DynamicResource ThemeAccentBrush}"
+                                                                                      Data="M 8,0 A 8,8 0 1 1 0,8 L 2,8 A 6,6 0 1 0 8,2 Z" />
+                                                                            <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.RuntimeInstalling}}"
+                                                                                       TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                                        </StackPanel>
+                                                                    </Panel>
                                                                 </Border>
-                                                            </Grid>
+                                                                <Border Classes="runtime-validation-outline"
+                                                                        BorderBrush="{DynamicResource SkyErrorForeground}"
+                                                                        BorderThickness="1" IsHitTestVisible="False"
+                                                                        IsVisible="{Binding ValidationMessage, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+                                                            </Panel>
                                                         </Border>
                                                         <Border Grid.Column="3" Classes="grid-cell last editor">
                                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" IsVisible="{Binding ShowLocalActions}">
