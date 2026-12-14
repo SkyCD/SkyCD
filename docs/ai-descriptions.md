@@ -19,7 +19,7 @@ Stored descriptions remain readable after a provider is removed, and **Clear** r
 Translation and AI Content Filtering use the same configured services and have their own service
 selectors and instructions. In the SDK, the service contract lives in `SkyCD.SDK.Capabilities.ArtificialIntelligence`.
 Providers advertise configured services through `IArtifactIntelligentServicesProvider`. Consumers
-receive the host's collection through `IAIServiceConsumer` and call `IAIService.AskAsync`.
+receive the host’s `IArtifactIntelligentServicesProvider` through their constructor and call `IArtificialIntelligenceService.AskAsync`.
 
 ## Provider artwork
 

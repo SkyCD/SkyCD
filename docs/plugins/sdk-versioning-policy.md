@@ -181,7 +181,8 @@ launch as their own `launch` CLI command. `IOwnershipProvider` stays: the deskto
 ## SDK 3.0 alpha.75 configured AI services (#2989)
 
 The SDK replaces the earlier text and multimodal generation contracts with
-`IArtifactIntelligentServicesProvider`, `IAIService`, and `IAIServiceConsumer`.
+`IArtifactIntelligentServicesProvider` and `IArtificialIntelligenceService`. The host injects the provider into consumer constructors.
 The host qualifies service IDs with their owning plugin IDs. Providers return plain text
 and can accept explicit binary attachments through `AskAsync`. Description, translation,
 and filtering prompts live in their respective consumers.
+AI request failures use specific exception types derived from `AiGenerationException`.

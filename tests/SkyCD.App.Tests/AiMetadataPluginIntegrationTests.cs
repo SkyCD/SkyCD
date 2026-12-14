@@ -12,6 +12,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Metadata.Ai;
+using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
@@ -23,6 +24,14 @@ namespace SkyCD.App.Tests;
 
 public sealed class AiMetadataPluginIntegrationTests
 {
+    [Fact]
+    public void DiscoverySuppliesTheProviderToThePluginConstructor()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(AiMetadataPlugin).Assembly);
+        var capability = Assert.Single(plugin.Capabilities.OfType<AiMetadataPlugin>());
+        Assert.False(capability.GetPlan().IsEnabled);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -40,9 +49,8 @@ public sealed class AiMetadataPluginIntegrationTests
             catalog.Save(entry.Id, entry);
 
         using var viewModel = new MainWindowViewModel(repositories);
-        var capability = new AiMetadataPlugin();
         var service = new RecordingService();
-        capability.InitializeAIServices(service);
+        var capability = new AiMetadataPlugin(service);
         capability.ApplySettings(new Dictionary<string, string?> { ["service"] = enabled ? service.Id : null });
         viewModel.RefreshDescriptionServices(new DescriptionExtensionManager([capability]));
         var scanner = new FolderCatalogScanner();
@@ -71,11 +79,11 @@ public sealed class AiMetadataPluginIntegrationTests
         Assert.Equal(enabled ? 2 : 0, service.Requests.Count);
     }
 
-    private sealed class RecordingService : IArtifactIntelligentServicesProvider, IAIService
+    private sealed class RecordingService : IArtifactIntelligentServicesProvider, IArtificialIntelligenceService
     {
         public ConcurrentBag<string> Requests { get; } = new();
 
-        public IReadOnlyList<IAIService> AvailableAIServiceProviders => [this];
+        public IReadOnlyList<IArtificialIntelligenceService> AvailableAIServiceProviders => [this];
 
         public string Id => "test/model";
         public string Name => "Test service";
@@ -92,7 +100,7 @@ public sealed class AiMetadataPluginIntegrationTests
         {
             Requests.Add(text);
             if (text.Contains("second test file", StringComparison.Ordinal))
-                throw new AiGenerationException(AiFailureKind.RequestRejected, "test service failed");
+                throw new AiRequestRejectedException();
 
             return Task.FromResult(new AIResponse("A test description"));
         }

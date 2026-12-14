@@ -34,7 +34,7 @@ prompt and excluded when the verdict is `EXCLUDE`. An empty prompt disables the 
 The shared capability lives in `SkyCD.SDK.Capabilities.ContentFiltering`.
 The host uses the SDK contract to aggregate every enabled capability in `ContentFilterExtensionManager`; the desktop import funnel
 (`AddImportedDocumentsAsync`) consults it before metadata staging. The plugin receives
-the AI backend through the SDK `IAIServiceConsumer` hook, so either AI backend
+the host’s `IArtifactIntelligentServicesProvider` through its constructor, so either AI backend
 works without the filter knowing which one is installed.
 
 ## Custom filters

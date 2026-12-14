@@ -16,19 +16,17 @@ using SkyCD.SDK.Capabilities.Media;
 namespace SkyCD.Plugin.Metadata.Ai;
 
 public sealed partial class AiMetadataPlugin : IDescriptionGeneratorCapability, IDescriptionGenerationPlanner,
-    IAIServiceConsumer, IPluginSettingsConsumer
+    IPluginSettingsConsumer
 {
     private static readonly string PluginVersion = typeof(AiMetadataPlugin).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+', 2)[0];
 
     private volatile DescriptionSettings settings = DescriptionSettings.From(new Dictionary<string, string?>());
-    private IArtifactIntelligentServicesProvider? services;
+    private readonly IArtifactIntelligentServicesProvider services;
 
     public string ImplementationId => "ai";
 
     public string ImplementationName => "AI media descriptions";
-
-    public void InitializeAIServices(IArtifactIntelligentServicesProvider provider) => services = provider;
 
     public void ApplySettings(IReadOnlyDictionary<string, string?> currentSettings) =>
         settings = DescriptionSettings.From(currentSettings);
@@ -51,8 +49,7 @@ public sealed partial class AiMetadataPlugin : IDescriptionGeneratorCapability, 
     {
         cancellationToken.ThrowIfCancellationRequested();
         var current = settings;
-        var service = FindService(current) ?? throw new AiGenerationException(AiFailureKind.TargetUnavailable,
-            "the selected AI service is unavailable");
+        var service = FindService(current) ?? throw new AiTargetUnavailableException();
         var options = ContextFor(current, service);
         var permittedText = context.Parts.Where(part => part.Text is not null && (part.Kind switch
         {
@@ -98,7 +95,7 @@ public sealed partial class AiMetadataPlugin : IDescriptionGeneratorCapability, 
         var response = await service.AskAsync(input, instructions, files, cancellationToken).ConfigureAwait(false);
         var text = response.Text.Trim();
         if (text.Length == 0)
-            throw new AiGenerationException(AiFailureKind.EmptyResult, "the selected AI service returned no description");
+            throw new AiEmptyResultException();
 
         var promptVersion = "1:" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new { current.Prompt, current.Language, options, service.Id, service.Model })));
@@ -108,20 +105,20 @@ public sealed partial class AiMetadataPlugin : IDescriptionGeneratorCapability, 
 
     private sealed record DescriptionText(string Source, string Data);
 
-    private IAIService? FindService(DescriptionSettings current) =>
-        services?.AvailableAIServiceProviders.FirstOrDefault(service => service.Id == current.ServiceId);
+    private IArtificialIntelligenceService? FindService(DescriptionSettings current) =>
+        services.AvailableAIServiceProviders.FirstOrDefault(service => service.Id == current.ServiceId);
 
-    private static DescriptionContextOptions ContextFor(DescriptionSettings settings, IAIService service) =>
+    private static DescriptionContextOptions ContextFor(DescriptionSettings settings, IArtificialIntelligenceService service) =>
         settings.Context with
         {
             Images = settings.Context.Images && SupportsCategory(service, "image/"),
             Audio = settings.Context.Audio && SupportsCategory(service, "audio/")
         };
 
-    private static bool SupportsCategory(IAIService service, string prefix) =>
+    private static bool SupportsCategory(IArtificialIntelligenceService service, string prefix) =>
         service.AttachmentMediaTypes.Any(type => type.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
-    private static bool Supports(IAIService service, string mediaType) => service.AttachmentMediaTypes.Any(type =>
+    private static bool Supports(IArtificialIntelligenceService service, string mediaType) => service.AttachmentMediaTypes.Any(type =>
         type.Equals(mediaType, StringComparison.OrdinalIgnoreCase) ||
         type.EndsWith("/*", StringComparison.Ordinal) &&
         mediaType.StartsWith(type[..^1], StringComparison.OrdinalIgnoreCase));

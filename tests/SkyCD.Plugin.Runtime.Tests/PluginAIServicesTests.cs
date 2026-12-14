@@ -36,8 +36,7 @@ public sealed class PluginAIServicesTests
 
         active = [active[0]];
         Assert.Single(catalog.AvailableAIServiceProviders);
-        var unavailable = Assert.Throws<AiGenerationException>(() => { _ = services[1].AskAsync("stale"); });
-        Assert.Equal(AiFailureKind.TargetUnavailable, unavailable.Kind);
+        Assert.Throws<AiTargetUnavailableException>(() => { _ = services[1].AskAsync("stale"); });
     }
 
     private static DiscoveredPlugin Plugin(string id, IArtifactIntelligentServicesProvider capability) => new()
@@ -50,9 +49,9 @@ public sealed class PluginAIServicesTests
         Capabilities = [capability]
     };
 
-    private sealed class RecordingProvider : IArtifactIntelligentServicesProvider, IAIService
+    private sealed class RecordingProvider : IArtifactIntelligentServicesProvider, IArtificialIntelligenceService
     {
-        public IReadOnlyList<IAIService> AvailableAIServiceProviders => [this];
+        public IReadOnlyList<IArtificialIntelligenceService> AvailableAIServiceProviders => [this];
 
         public string Id => "shared/model";
         public string Name => "Model";

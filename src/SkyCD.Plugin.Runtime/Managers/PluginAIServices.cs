@@ -12,8 +12,8 @@ namespace SkyCD.Plugin.Runtime.Managers;
 internal sealed class PluginAIServices(Func<IReadOnlyCollection<DiscoveredPlugin>> getPlugins, ILogger logger)
     : IArtifactIntelligentServicesProvider
 {
-    public IReadOnlyList<IAIService> AvailableAIServiceProviders => GetServices()
-        .Select(route => (IAIService)new QualifiedService(route.Id, route.Service, AskAsync))
+    public IReadOnlyList<IArtificialIntelligenceService> AvailableAIServiceProviders => GetServices()
+        .Select(route => (IArtificialIntelligenceService)new QualifiedService(route.Id, route.Service, AskAsync))
         .ToArray();
 
     private Task<AIResponse> AskAsync(string id, string text, string? instructions, AttachedFile[]? files,
@@ -26,16 +26,16 @@ internal sealed class PluginAIServices(Func<IReadOnlyCollection<DiscoveredPlugin
                 return route.Service.AskAsync(text, instructions, files, cancellationToken);
         }
 
-        throw new AiGenerationException(AiFailureKind.TargetUnavailable, "the selected AI service is unavailable");
+        throw new AiTargetUnavailableException();
     }
 
-    private IEnumerable<(string Id, IAIService Service)> GetServices()
+    private IEnumerable<(string Id, IArtificialIntelligenceService Service)> GetServices()
     {
         foreach (var plugin in getPlugins())
         {
             foreach (var provider in plugin.Capabilities.OfType<IArtifactIntelligentServicesProvider>())
             {
-                IReadOnlyList<IAIService> services;
+                IReadOnlyList<IArtificialIntelligenceService> services;
                 try
                 {
                     services = provider.AvailableAIServiceProviders;
@@ -54,8 +54,8 @@ internal sealed class PluginAIServices(Func<IReadOnlyCollection<DiscoveredPlugin
         }
     }
 
-    private sealed class QualifiedService(string id, IAIService service,
-        Func<string, string, string?, AttachedFile[]?, CancellationToken, Task<AIResponse>> ask) : IAIService
+    private sealed class QualifiedService(string id, IArtificialIntelligenceService service,
+        Func<string, string, string?, AttachedFile[]?, CancellationToken, Task<AIResponse>> ask) : IArtificialIntelligenceService
     {
         public string Id => id;
         public string Name => service.Name;
