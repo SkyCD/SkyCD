@@ -94,7 +94,6 @@ public partial class App : Avalonia.Application
                 InitializePlugins(appServiceProvider.Resolve<RepositoryManager>());
                 InitializeDefaultStatuses(appServiceProvider.Resolve<RepositoryManager>());
                 InitializeDefaultScanExclusionRules(appServiceProvider.Resolve<RepositoryManager>());
-                InitializeDefaultAiScanExclusions(appServiceProvider.Resolve<RepositoryManager>());
                 mcpServerHost = appServiceProvider.Resolve<McpServerHost>();
                 backgroundServiceHost = appServiceProvider.Resolve<AppBackgroundServiceHost>();
                 var openCatalogState = appServiceProvider.Resolve<OpenCatalogState>();
@@ -367,13 +366,6 @@ public partial class App : Avalonia.Application
         var scanRuleRepository =
             (ScanExclusionRuleDocumentRepository)repositoryManager.For<ScanExclusionRuleDocument>();
         scanRuleRepository.EnsureDefaultRules();
-    }
-
-    private static void InitializeDefaultAiScanExclusions(RepositoryManager repositoryManager)
-    {
-        var aiScanExclusionRepository =
-            (AiScanExclusionDocumentRepository)repositoryManager.For<AiScanExclusionDocument>();
-        aiScanExclusionRepository.EnsureDefaultEntries();
     }
 
     /// <summary>

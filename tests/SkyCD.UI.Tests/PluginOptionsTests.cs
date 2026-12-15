@@ -262,9 +262,7 @@ public sealed class PluginOptionsTests : IDisposable
         vm.SelectedSettingCategory = category;
         Assert.False(vm.ShowPluginListSection);
         Assert.True(vm.ShowPluginSettingsSection);
-        vm.SetAiDescriptionAvailable(true);
         Assert.Equal(category.Id, vm.SelectedSettingCategory?.Id);
-        vm.SetAiDescriptionAvailable(false);
         Assert.Equal(category.Id, vm.SelectedSettingCategory?.Id);
         vm.SettingsSearchText = "plug";
         Assert.Contains(vm.FilteredSettingCategories, c => c.Id == category.Id);
@@ -283,7 +281,7 @@ public sealed class PluginOptionsTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void BuiltInIndexes_KeepToolbarAndAiBeforePluginCategories()
+    public void BuiltInIndexes_KeepToolbarAndMcpBeforePluginCategories()
     {
         using var vm = CreateViewModel();
         var withoutAi = vm.SettingCategories.ToList();
@@ -294,20 +292,6 @@ public sealed class PluginOptionsTests : IDisposable
             withoutAi.Take(15).Select(category => category.Id));
         Assert.All(withoutAi.Skip(16), category => Assert.Equal(-1, category.BuiltInIndex));
 
-        vm.SetAiDescriptionAvailable(true);
-        var categories = vm.SettingCategories.ToList();
-        Assert.Equal([0, 1, 3, 4, -1, -1, 6, 17, 14, 16, 15, 18, 7, 9, 10, 2],
-            categories.Take(16).Select(category => category.BuiltInIndex));
-        Assert.Equal("details-columns", categories[12].Id);
-        Assert.Equal("toolbar", categories[13].Id);
-        Assert.Equal("ai-description", categories[14].Id);
-        Assert.Equal((2, "mcp"), (categories[15].BuiltInIndex, categories[15].Id));
-        Assert.Equal((12, "mcp-tools"), (categories[16].BuiltInIndex, categories[16].Id));
-        Assert.All(categories.Skip(17).Where(category => category.Id != "plugins-settings"), category =>
-        {
-            Assert.Equal(-1, category.BuiltInIndex);
-            Assert.NotNull(category.PluginPage);
-        });
     }
 
     [AvaloniaFact]
@@ -489,35 +473,34 @@ public sealed class PluginOptionsTests : IDisposable
     public void AiGroup_KeyboardNavigation_MovesBetweenChildren()
     {
         using var vm = CreateViewModel();
-        vm.SetAiDescriptionAvailable(true);
-        var description = vm.SidebarEntries.Single(entry => entry.Category?.Id == "ai-description");
-        var mcp = vm.SidebarEntries.Single(entry => entry.Category?.Id == "mcp");
-        var descriptionIndex = vm.SidebarEntries.IndexOf(description);
-        var header = vm.SidebarEntries[descriptionIndex - 1];
+        var server = vm.SidebarEntries.Single(entry => entry.Category?.Id == "mcp");
+        var tools = vm.SidebarEntries.Single(entry => entry.Category?.Id == "mcp-tools");
+        var serverIndex = vm.SidebarEntries.IndexOf(server);
+        var header = vm.SidebarEntries[serverIndex - 1];
         Assert.True(header.IsGroupHeader);
         Assert.Equal(LocalizationService.Current.Get(AppUiKeys.AiGroup), header.Title);
-        Assert.Equal(descriptionIndex + 1, vm.SidebarEntries.IndexOf(mcp));
+        Assert.Equal(serverIndex + 1, vm.SidebarEntries.IndexOf(tools));
 
         var window = new OptionsWindow { DataContext = vm };
         window.Show();
         try
         {
             var list = window.FindControl<ListBox>("SettingsCategoriesList")!;
-            list.ScrollIntoView(descriptionIndex);
+            list.ScrollIntoView(serverIndex);
             Dispatcher.UIThread.RunJobs();
-            list.SelectedIndex = descriptionIndex;
+            list.SelectedIndex = serverIndex;
             Dispatcher.UIThread.RunJobs();
-            var container = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(descriptionIndex));
+            var container = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(serverIndex));
             container.Focus();
 
             window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("mcp", vm.SelectedSettingCategory?.Id);
+            Assert.Equal("mcp-tools", vm.SelectedSettingCategory?.Id);
             Assert.False(vm.SelectedSidebarEntry!.IsGroupHeader);
 
             window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("ai-description", vm.SelectedSettingCategory?.Id);
+            Assert.Equal("mcp", vm.SelectedSettingCategory?.Id);
         }
         finally { window.Close(); }
     }

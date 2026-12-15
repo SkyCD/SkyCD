@@ -27,7 +27,6 @@ public class OptionsWindowLayoutTests
     [Theory]
     [InlineData("StatusVariants", "statusVariantRepository")]
     [InlineData("ScanExclusionRules", "scanExclusionRuleRepository")]
-    [InlineData("AiScanExclusions", "aiScanExclusionRepository")]
     public void ConfirmedResetLoadsTheDraftAndPersistsOnlyOnOptionsAcceptance(string section, string repository)
     {
         var source = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.Options.cs");
@@ -266,36 +265,6 @@ public class OptionsWindowLayoutTests
 
         return Assert.Single(document.Descendants(),
             element => (string?)element.Attribute("IsVisible") == "{Binding ShowToolbarSection}");
-    }
-
-    [Fact]
-    public void AiDescriptionSection_UsesFullHeightGridWithStarSizedMimeList()
-    {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
-        var document = XDocument.Parse(xaml);
-        var section = Assert.Single(document.Descendants(),
-            element => (string?)element.Attribute("IsVisible") == "{Binding ShowAiDescriptionSection}");
-
-        Assert.Equal("Grid", section.Name.LocalName);
-        Assert.Equal("Auto,Auto,*,Auto", (string?)section.Attribute("RowDefinitions"));
-        Assert.Null(section.Attribute("Height"));
-
-        var list = Assert.Single(section.Descendants(Grids + "SkyGrid"),
-            grid => (string?)grid.Attribute("ItemsSource") == "{Binding AiScanExclusions}");
-        Assert.Null(list.Attribute("Height"));
-
-        var listHost = list.Parent!;
-        Assert.Equal("Grid", listHost.Name.LocalName);
-        Assert.Equal("Auto,*", (string?)listHost.Attribute("RowDefinitions"));
-        Assert.Equal("2", (string?)listHost.Attribute("Grid.Row"));
-        Assert.Equal("1", (string?)list.Attribute("Grid.Row"));
-        AssertRowAction(section, "RemoveAiScanExclusionCommand");
-
-        // The divider stays above the MIME group.
-        var divider = Assert.Single(section.Elements(Avalonia + "Border"),
-            border => (string?)border.Attribute("Grid.Row") == "1");
-        Assert.Equal("1", (string?)divider.Attribute("Height"));
-        AssertGridValidationTooltip(list, "MimeTypeValidationMessage");
     }
 
     [Fact]

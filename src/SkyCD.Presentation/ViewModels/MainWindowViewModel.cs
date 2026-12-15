@@ -155,7 +155,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly VirtualCollectionService? collectionService;
     private readonly VirtualCollectionDocumentRepository? collectionRepository;
     private readonly Func<ScanTraversalOptions>? scanTraversalFactory;
-    private readonly Func<AiScanPolicy>? aiScanPolicyFactory;
     private readonly bool shouldSeedDefaultCatalog;
     private readonly List<CatalogDocument>? inMemoryCatalogEntries;
     private readonly IStringLocalizer propertyValueLocalizer;
@@ -307,7 +306,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void RebuildMetadataWorkflow()
     {
         catalogMetadataWorkflow = catalogRepository is not null && metadataExtensionManager is not null
-            ? new CatalogMetadataWorkflow(catalogRepository, metadataExtensionManager, optInPolicy: aiScanPolicyFactory)
+            ? new CatalogMetadataWorkflow(catalogRepository, metadataExtensionManager)
             : null;
     }
 
@@ -405,7 +404,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.captureMetadataQueue = OpenSiblingRepository<CaptureMetadataQueueDocument,
             CaptureMetadataQueueRepository>(this.catalogRepository);
         this.scanTraversalFactory = CreateScanTraversalFactory(this.catalogRepository);
-        this.aiScanPolicyFactory = CreateAiScanPolicyFactory(this.catalogRepository);
         this.propertyValueLocalizer =
             propertyValueLocalizer ?? throw new ArgumentNullException(nameof(propertyValueLocalizer));
         this.menuExtensionManager = menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager));
@@ -906,20 +904,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return () => ScanSettingsApplicator.BuildTraversalOptions(
             appOptions.GetOrCreateAppOptions(),
             scanRules.GetOrdered());
-    }
-
-    private static Func<AiScanPolicy>? CreateAiScanPolicyFactory(CatalogDocumentRepository catalog)
-    {
-        var appOptions = OpenSiblingRepository<AppOptionsDocument, AppOptionsDocumentRepository>(catalog);
-        var exclusions = OpenSiblingRepository<AiScanExclusionDocument, AiScanExclusionDocumentRepository>(catalog);
-        if (appOptions is null || exclusions is null)
-        {
-            return null;
-        }
-
-        return () => new AiScanPolicy(
-            exclusions.GetOrdered().Select(static entry => entry.MimeType),
-            appOptions.GetOrCreateAppOptions().AiScanMaxFileSizeBytes);
     }
 
     private static TRepository? OpenSiblingRepository<TDocument, TRepository>(CatalogDocumentRepository catalog)

@@ -94,9 +94,6 @@ public partial class OptionsWindow : Window
                 case ScanExclusionRuleItemViewModel row when vm.ShowScanRulesSection:
                     vm.ValidateScanRule(row);
                     break;
-                case AiScanExclusionItemViewModel row when vm.ShowAiDescriptionSection:
-                    vm.ValidateAiScanExclusion(row);
-                    break;
                 case PluginRepositoryItemViewModel row when vm.IsPluginsSettingsCategorySelected:
                     vm.ValidatePluginRepository(row);
                     break;

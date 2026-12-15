@@ -323,7 +323,6 @@ public static class AppUiKeys
     public const string DataLossCategoryLoans = "core.window.general.data_loss_category_loans";
     public const string DataLossCategoryBorrowers = "core.window.general.data_loss_category_borrowers";
     public const string DataLossCategoryScanExclusions = "core.window.general.data_loss_category_scan_exclusions";
-    public const string DataLossCategoryAiScanExclusions = "core.window.general.data_loss_category_ai_scan_exclusions";
     public const string DataLossFieldId = "core.window.general.data_loss_field_id";
     public const string DataLossFieldParentId = "core.window.general.data_loss_field_parent_id";
     public const string DataLossFieldKind = "core.window.general.data_loss_field_kind";
@@ -349,7 +348,6 @@ public static class AppUiKeys
     public const string DataLossStatusDefinitions = "core.window.general.data_loss_status_definitions";
     public const string DataLossLocationDefinitions = "core.window.general.data_loss_location_definitions";
     public const string DataLossScanRules = "core.window.general.data_loss_scan_rules";
-    public const string DataLossAiExclusions = "core.window.general.data_loss_ai_exclusions";
     public const string DataLossActiveLoans = "core.window.general.data_loss_active_loans";
     public const string DataLossContacts = "core.window.general.data_loss_contacts";
     public const string PluginImportWarnings = "core.window.plugins.import_warnings";
@@ -524,7 +522,6 @@ public static class AppUiKeys
     public const string DescriptionEmpty = "core.dialog.description.empty";
     public const string DescriptionMetadataSource = "core.dialog.description.metadata_source";
     public const string DescriptionCatalogSource = "core.dialog.description.catalog_source";
-    public const string AiDescriptionShort = "core.window.general.ai_description_short";
     public const string Generate = "core.menu.catalog.generate";
     public const string Regenerate = "core.window.general.regenerate";
     public const string CopyDescription = "core.window.general.copy_description";
@@ -597,16 +594,9 @@ public static class AppUiKeys
     public const string HiddenSystemPolicySkipHiddenAndSystem = "core.window.general.hidden_system_policy_skip_hidden_and_system";
     public const string HiddenSystemPolicyPlaceholder = "core.window.general.hidden_system_policy_placeholder";
     public const string HiddenSystemPolicyClear = "core.window.general.hidden_system_policy_clear";
-    public const string AiScanSettings = "core.window.general.ai_scan_settings";
-    public const string AiMimeExclusions = "core.window.general.ai_mime_exclusions";
     public const string MimeType = "core.window.general.mime_type";
-    public const string MaxAiScanFileSize = "core.window.general.max_ai_scan_file_size";
     public const string AddMimeType = "core.window.general.add_mime_type";
     public const string RemoveMimeType = "core.window.general.remove_mime_type";
-    public const string ResetMimeTypesTooltip = "core.window.general.reset_mime_types_tooltip";
-    public const string ResetMimeTypesTitle = "core.window.general.reset_mime_types_title";
-    public const string ResetMimeTypesConfirmation = "core.window.general.reset_mime_types_confirmation";
-    public const string NewMimeType = "core.window.general.new_mime_type";
     public const string NoPluginDescription = "core.window.general.no_plugin_description";
     public const string DetailsColumns = "core.window.general.details_columns";
     public const string DetailsColumnsDescription = "core.window.general.details_columns_description";

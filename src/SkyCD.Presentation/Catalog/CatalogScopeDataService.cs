@@ -24,7 +24,6 @@ public static class CatalogScopeDataService
         IReadOnlyList<VirtualCollectionDocument> collections,
         IReadOnlyList<StatusVariantDocument> statuses,
         IReadOnlyList<TagDocument> tags,
-        IReadOnlyList<AiScanExclusionDocument> aiExclusions,
         IReadOnlyList<LocationDocument> locations,
         IEnumerable<ICatalogAuxiliaryDataProvider> auxiliaryProviders)
     {
@@ -67,21 +66,6 @@ public static class CatalogScopeDataService
                 "statusDefinitions",
                 customStatuses.Count,
                 Sample(customStatuses.Select(static status => status.Name))));
-        }
-
-        var defaultMimeTypes = new HashSet<string>(
-            WellKnownAiScanExclusions.GetDefaultExcludedMimeTypes(),
-            StringComparer.OrdinalIgnoreCase);
-        var customMimeTypes = aiExclusions
-            .Where(exclusion => !defaultMimeTypes.Contains(exclusion.MimeType))
-            .ToList();
-        if (customMimeTypes.Count > 0)
-        {
-            items.Add(new FileFormatDataLossItem(
-                FileFormatDataLossCategories.AiScanExclusions,
-                "customMimeTypes",
-                customMimeTypes.Count,
-                Sample(customMimeTypes.Select(static exclusion => exclusion.MimeType))));
         }
 
         foreach (var provider in auxiliaryProviders)

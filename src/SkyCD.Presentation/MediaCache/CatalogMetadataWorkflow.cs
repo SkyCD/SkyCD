@@ -24,13 +24,11 @@ public sealed class CatalogMetadataWorkflow
     private readonly CatalogDocumentRepository repository;
     private readonly MediaExtensionManager sources;
     private readonly TimeSpan onlineMetadataTimeout;
-    private readonly Func<AiScanPolicy>? optInPolicy;
 
-    public CatalogMetadataWorkflow(CatalogDocumentRepository repository, MediaExtensionManager sources, TimeSpan? onlineMetadataTimeout = null, Func<AiScanPolicy>? optInPolicy = null)
+    public CatalogMetadataWorkflow(CatalogDocumentRepository repository, MediaExtensionManager sources, TimeSpan? onlineMetadataTimeout = null)
     {
         this.repository = repository;
         this.sources = sources;
-        this.optInPolicy = optInPolicy;
         this.onlineMetadataTimeout = onlineMetadataTimeout ?? DefaultOnlineMetadataTimeout;
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(this.onlineMetadataTimeout, TimeSpan.Zero);
     }
@@ -124,12 +122,11 @@ public sealed class CatalogMetadataWorkflow
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         var target = MetadataTarget.Text(providerIds is null ? query : string.Empty);
-        var allowOptIn = optInPolicy?.Invoke().ShouldScan(entry.Size, contentType) ?? true;
         foreach (var provider in providers)
         {
             string[] requestedKeys = requestedField is not null ? [requestedField] : (missingFields ?? [])
                 .Where(key => !properties.ContainsKey(key) && !populatedFields.Contains(key)).ToArray();
-            if (provider.IsOptIn && providerIds is null && (!allowOptIn || requestedKeys.Length == 0))
+            if (provider.IsOptIn && providerIds is null && requestedKeys.Length == 0)
                 continue;
 
             var source = provider.SourceId;

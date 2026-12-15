@@ -247,12 +247,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             // Every AI surface shares one appended group. MCP keeps its historical built-in index but is
             // appended here so the group stays below the always-present pages.
             var aiGroup = LocalizationService.Current.Get(AppUiKeys.AiGroup);
-            if (IsAiDescriptionAvailable)
-            {
-                categories.Add(new("ai-description", LocalizationService.Current.Get(AppUiKeys.AiDescriptionShort),
-                    AiDescriptionCategoryIndex, Group: aiGroup));
-            }
-
             categories.Add(new(McpCategoryId, LocalizationService.Current.Get(TextKeys.MCP), McpCategoryIndex,
                 Group: aiGroup));
 
@@ -348,7 +342,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ShowStatusesSection || ShowCustomPropertiesSection || ShowRequiredFieldsSection || ShowMimeTypesSection || ShowScanSection ||
         ShowScanExclusionsSection || ShowScanRulesSection || ShowScanCompletionSection || ShowScanNewItemSection || ShowScanPerformanceSection ||
         ShowDetailsColumnsSection || ShowToolbarSection ||
-        ShowAiDescriptionSection || ShowMcpToolsSection || ShowRuntimesSection ||
+        ShowMcpToolsSection || ShowRuntimesSection ||
         ShowPluginSettingsSection || ShowPluginsSettingsSection ||
         ShowCollectionsSection;
 
@@ -454,11 +448,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         row.PatternValidationMessage = string.IsNullOrWhiteSpace(row.Pattern) ? LocalizationService.Current.Get(TextKeys.AllRulesNeedPattern) : null;
     }
 
-    public void ValidateAiScanExclusion(AiScanExclusionItemViewModel row)
-    {
-        row.MimeTypeValidationMessage = string.IsNullOrWhiteSpace(row.MimeType) ? LocalizationService.Current.Get(TextKeys.AllMimeTypesNeedValue) : null;
-    }
-
     private void ClearCategoryValidation(string? categoryId)
     {
         switch (categoryId)
@@ -485,12 +474,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                 foreach (var row in ScanExclusionRules)
                 {
                     row.PatternValidationMessage = null;
-                }
-                break;
-            case "ai-description":
-                foreach (var row in AiScanExclusions)
-                {
-                    row.MimeTypeValidationMessage = null;
                 }
                 break;
             case PluginsSettingsCategoryId:
@@ -547,14 +530,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ScanAlertMessage = ScanExclusionRules.Select(row => row.PatternValidationMessage)
             .FirstOrDefault(message => message is not null) ?? string.Empty;
 
-        foreach (var row in AiScanExclusions)
-        {
-            ValidateAiScanExclusion(row);
-        }
-
-        AiDescriptionAlertMessage = AiScanExclusions.Select(row => row.MimeTypeValidationMessage)
-            .FirstOrDefault(message => message is not null) ?? string.Empty;
-
         var invalidRequiredField = ValidateRequiredFieldRules();
         var invalidRepository = ValidatePluginRepositories();
 
@@ -580,12 +555,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         if (ShowScanAlert)
         {
             RevealScanRulesPage();
-            return;
-        }
-
-        if (ShowAiDescriptionAlert)
-        {
-            RevealValidationCategory("ai-description");
             return;
         }
 
@@ -1116,8 +1085,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowScanNewItemSection));
         OnPropertyChanged(nameof(IsScanPerformanceCategorySelected));
         OnPropertyChanged(nameof(ShowScanPerformanceSection));
-        OnPropertyChanged(nameof(IsAiDescriptionCategorySelected));
-        OnPropertyChanged(nameof(ShowAiDescriptionSection));
         OnPropertyChanged(nameof(ShowRuntimesSection));
         OnPropertyChanged(nameof(IsMcpToolsCategorySelected));
         OnPropertyChanged(nameof(ShowMcpToolsSection));

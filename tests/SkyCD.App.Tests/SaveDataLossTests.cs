@@ -168,7 +168,7 @@ public sealed class SaveDataLossTests
             },
             new() { Id = "folder", Name = "Folder", ParentId = "disc", Type = CatalogDocumentType.Folder }
         ];
-        var scope = CatalogScopeDataService.Collect([], [], [], [], locations, []);
+        var scope = CatalogScopeDataService.Collect([], [], [], locations, []);
 
         if (ascd)
         {
@@ -263,11 +263,11 @@ public sealed class SaveDataLossTests
             AppUiKeys.DataLossCategoryTags,
             AppUiKeys.DataLossTagDefinitions,
             AppUiKeys.DataLossCategoryLoans, AppUiKeys.DataLossCategoryBorrowers, AppUiKeys.DataLossCategoryScanExclusions,
-            AppUiKeys.DataLossCategoryAiScanExclusions, AppUiKeys.DataLossFieldId, AppUiKeys.DataLossFieldParentId,
+            AppUiKeys.DataLossFieldId, AppUiKeys.DataLossFieldParentId,
             AppUiKeys.DataLossFieldKind, AppUiKeys.DataLossFieldSize, AppUiKeys.DataLossFieldStatus,
             AppUiKeys.DataLossFieldContentsState,
             AppUiKeys.DataLossFieldProperties, AppUiKeys.DataLossFieldProperty, AppUiKeys.DataLossVirtualCollections,
-            AppUiKeys.DataLossStatusDefinitions, AppUiKeys.DataLossScanRules, AppUiKeys.DataLossAiExclusions,
+            AppUiKeys.DataLossStatusDefinitions, AppUiKeys.DataLossScanRules,
             AppUiKeys.DataLossActiveLoans, AppUiKeys.DataLossContacts
         };
         Assert.All(keys, key => Assert.NotEqual(key, LocalizationService.Current.Get(key)));
@@ -283,10 +283,9 @@ public sealed class SaveDataLossTests
             new(FileFormatDataLossCategories.Loans, "activeLoans", 1, "Alice"),
             new(FileFormatDataLossCategories.Borrowers, "contacts", 2),
             new(FileFormatDataLossCategories.ScanExclusions, "customRules", 1, "*.tmp"),
-            new(FileFormatDataLossCategories.AiScanExclusions, "customMimeTypes", 1, "image/png")
         ]);
 
-        Assert.Equal(10, lines.Count);
+        Assert.Equal(9, lines.Count);
         Assert.Contains(lines, line => line.Contains(LocalizationService.Current.Get(AppUiKeys.DataLossFieldContentsState),
             StringComparison.Ordinal));
         Assert.Contains(lines, line => line.Contains("custom-property", StringComparison.Ordinal));

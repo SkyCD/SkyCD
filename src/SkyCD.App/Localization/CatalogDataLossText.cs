@@ -48,8 +48,6 @@ public static class CatalogDataLossText
         "locations" => LocalizationService.Current.Get(AppUiKeys.PhysicalLocation),
         FileFormatDataLossCategories.ScanExclusions =>
             LocalizationService.Current.Get(AppUiKeys.DataLossCategoryScanExclusions),
-        FileFormatDataLossCategories.AiScanExclusions =>
-            LocalizationService.Current.Get(AppUiKeys.DataLossCategoryAiScanExclusions),
         _ => category
     };
 
@@ -68,7 +66,6 @@ public static class CatalogDataLossText
             "statusDefinitions" => localization.Get(AppUiKeys.DataLossStatusDefinitions),
             "locationDefinitions" => localization.Get(AppUiKeys.DataLossLocationDefinitions),
             "customRules" => localization.Get(AppUiKeys.DataLossScanRules),
-            "customMimeTypes" => localization.Get(AppUiKeys.DataLossAiExclusions),
             "activeLoans" => localization.Get(AppUiKeys.DataLossActiveLoans),
             "contacts" => localization.Get(AppUiKeys.DataLossContacts),
             _ => name

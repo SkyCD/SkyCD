@@ -32,7 +32,6 @@ public sealed partial class CatalogSaveHostApi(
             ((VirtualCollectionDocumentRepository)repositories.For<VirtualCollectionDocument>()).GetOrdered(),
             ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered(),
             tags,
-            ((AiScanExclusionDocumentRepository)repositories.For<AiScanExclusionDocument>()).GetOrdered(),
             locations,
             pluginManager().GetCapabilities<ICatalogAuxiliaryDataProvider>());
         return new CatalogScopeSnapshot(items.ToArray(), tags, locations, capturedDocuments, formats());
