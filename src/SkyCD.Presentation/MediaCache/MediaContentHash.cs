@@ -5,7 +5,7 @@ using System.Text;
 namespace SkyCD.Presentation.MediaCache;
 
 /// <summary>Shared content addressing for fingerprints, record identities and artifact digests.</summary>
-internal static class MediaCacheHashing
+internal static class MediaContentHash
 {
     public static string Sha256Hex(string value)
     {

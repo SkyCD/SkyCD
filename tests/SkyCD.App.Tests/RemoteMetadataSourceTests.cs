@@ -22,7 +22,7 @@ public sealed class RemoteMetadataSourceTests
             temporarySourcePath: temporaryPath, sourceSize: 1024);
 
         Assert.Equal(temporaryPath, request.SourcePath);
-        Assert.Equal(MediaSourceFingerprint.ForCatalogEntry(entry), request.Fingerprint);
+        Assert.Equal(1024, request.Item.Length);
         Assert.DoesNotContain("FullName", entry.Properties.Keys);
     }
 }

@@ -145,16 +145,16 @@ public static class MediaMetadataValueFormatter
     }
 
     /// <summary>Formats a property using the app's display unit for its key.</summary>
-    public static string FormatProperty(string key, object? value, CachedMetadataType? type,
+    public static string FormatProperty(string key, object? value, MetadataValueType? type,
         string? storedUnit = null, IStringLocalizer? localizer = null)
     {
-        if (type is not (CachedMetadataType.Integer or CachedMetadataType.Number) || storedUnit is not null)
+        if (type is not (MetadataValueType.Integer or MetadataValueType.Number) || storedUnit is not null)
             return Format(value, type, storedUnit, localizer);
 
         if (key == KnownPropertyKeys.Bitrate && value is long or int or double or float)
         {
             var kilobitsPerSecond = Convert.ToDouble(value, CultureInfo.InvariantCulture) / 1000;
-            return Format(kilobitsPerSecond, CachedMetadataType.Number, "kbps", localizer);
+            return Format(kilobitsPerSecond, MetadataValueType.Number, "kbps", localizer);
         }
 
         if (key is KnownPropertyKeys.Size or KnownPropertyKeys.TotalSize or KnownPropertyKeys.TotalFreeSpace or
@@ -165,7 +165,7 @@ public static class MediaMetadataValueFormatter
             return "f/" + Format(value, type, null, localizer);
 
         if (key == KnownPropertyKeys.ExposureTime && value is double exposure && exposure is > 0 and < 0.1)
-            return Format(exposure * 1000, CachedMetadataType.Number, "ms", localizer);
+            return Format(exposure * 1000, MetadataValueType.Number, "ms", localizer);
 
         var unit = key switch
         {
@@ -184,7 +184,7 @@ public static class MediaMetadataValueFormatter
     /// <summary>Formats one value with its unit, using the supplied localizer for boolean and empty states.</summary>
     public static string Format(
         object? value,
-        CachedMetadataType? type,
+        MetadataValueType? type,
         string? unit,
         IStringLocalizer? localizer = null)
     {
@@ -196,10 +196,10 @@ public static class MediaMetadataValueFormatter
         var culture = LocalizationService.Current.CurrentCulture;
         var text = type switch
         {
-            CachedMetadataType.Boolean => FormatBoolean(value, localizer),
-            CachedMetadataType.Timestamp => FormatTimestamp(value, culture),
-            CachedMetadataType.Integer => FormatInteger(value, culture),
-            CachedMetadataType.Number => FormatNumber(value, culture),
+            MetadataValueType.Boolean => FormatBoolean(value, localizer),
+            MetadataValueType.Timestamp => FormatTimestamp(value, culture),
+            MetadataValueType.Integer => FormatInteger(value, culture),
+            MetadataValueType.Number => FormatNumber(value, culture),
             _ => value.ToString() ?? string.Empty
         };
 

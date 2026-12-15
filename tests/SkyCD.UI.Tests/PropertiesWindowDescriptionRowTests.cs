@@ -164,8 +164,7 @@ public class PropertiesWindowDescriptionRowTests
         repository.Initialize(typeof(CatalogDocument), collection.Name, collection);
         var entry = new CatalogDocument { Id = "item", Name = "pavyzdys.txt" };
         repository.Save(entry.Id, entry);
-        using var store = new InMemoryMediaCacheStore();
-        var workflow = new CatalogMetadataWorkflow(repository, store,
+        var workflow = new CatalogMetadataWorkflow(repository,
             new MediaExtensionManager([new MediaProvider("test-provider", "1", new DescriptionGatherer())]));
 
         LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo("lt"));

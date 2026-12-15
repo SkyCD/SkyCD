@@ -70,11 +70,10 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public void MissingDataEditorShowsAndSavesOnlyBlankFileFields()
     {
         using var stack = new Stack();
-        using var store = MediaCacheStore.Create();
         var movie = Entry("movie", "movie.mkv");
         movie.Properties["Genre"] = "Drama";
         stack.Catalog.Save(movie.Id, movie);
-        var editor = new MissingDataEditor(stack.Catalog, store);
+        var editor = new MissingDataEditor(stack.Catalog);
 
         Assert.Equal(new[] { "Title", "Description" }, editor.GetMissingFields(movie.Id));
         editor.Save(movie.Id, new Dictionary<string, string?>
@@ -90,7 +89,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal("Drama", saved.Properties["Genre"]);
         Assert.False(saved.Properties.ContainsKey(KnownPropertyKeys.FullName));
         Assert.Equal(new[] { "Description" }, editor.GetMissingFields(movie.Id));
-        Assert.Contains(MediaEntryMetadataProjection.Project(saved, []), field =>
+        Assert.Contains(MediaEntryMetadataProjection.Project(saved), field =>
             field.Key == "Title" && Equals(field.Value, "Film title"));
     }
 
@@ -98,10 +97,9 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public void MissingDataPluginPassKeepsOlderFactsForBlankAndOmittedFields()
     {
         using var stack = new Stack();
-        using var store = MediaCacheStore.Create();
         var movie = Entry("movie", "movie.mkv");
         stack.Catalog.Save(movie.Id, movie);
-        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store, new MediaExtensionManager([]));
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog, new MediaExtensionManager([]));
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(movie, stack.Catalog.GetAll());
         workflow.SaveOnlineMetadata(movie.Id, fingerprint,
             new Dictionary<string, string> { ["Title"] = "Earlier title", ["Genre"] = "Drama" },
@@ -117,7 +115,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal("imdb, wikipedia", fields[CatalogMetadataWorkflow.OnlineMetadataSourcesKey]);
         Assert.Equal("https://imdb.test/title/1 https://wikipedia.test/wiki/Film",
             fields[CatalogMetadataWorkflow.OnlineMetadataSourceUrlsKey]);
-        var editor = new MissingDataEditor(stack.Catalog, store);
+        var editor = new MissingDataEditor(stack.Catalog);
         Assert.Equal(new[] { "Description" }, editor.GetMissingFields(movie.Id));
     }
 
@@ -125,7 +123,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public void SavedRequiredRulesUseTheMostSpecificTypeAndAllowAnEmptyOverride()
     {
         using var stack = new Stack();
-        using var store = MediaCacheStore.Create();
         var optionsRepository = (AppOptionsDocumentRepository)stack.Container.Resolve<RepositoryManager>()
             .For<AppOptionsDocument>();
         var options = optionsRepository.GetOrCreateAppOptions();
@@ -142,7 +139,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         var restored = optionsRepository.GetOrCreateAppOptions();
         var registry = new MimeTypeRegistry();
         registry.SetOverrides([new() { MimeType = "application/x-home-video", Extensions = [".avi"] }]);
-        var editor = new MissingDataEditor(stack.Catalog, store, new RequiredFieldRules(restored.RequiredFieldRules, registry));
+        var editor = new MissingDataEditor(stack.Catalog, new RequiredFieldRules(restored.RequiredFieldRules, registry));
         var mp4 = Entry("mp4", "clip.mp4");
         var mkv = Entry("mkv", "clip.mkv");
         var audio = Entry("audio", "song.mp3");
@@ -282,9 +279,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         }
     }
 
-    private static IMediaCacheStore StoreOf(Stack stack) =>
-        new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-
     private static Dictionary<string, string?> Fields(Stack stack, string entryId) =>
         stack.Catalog.Get(entryId)!.Properties.ToDictionary(pair => pair.Key,
             pair => pair.Value as string, StringComparer.OrdinalIgnoreCase);
@@ -293,38 +287,17 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public async Task TargetedMetadataUsesCachedContextAndStoresDescriptionWithoutEditingComments()
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         var entry = Entry("entry", "sample.txt", "User comment");
         stack.Catalog.Save(entry.Id, entry);
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, stack.Catalog.GetAll());
         byte[] image = [137, 80, 78, 71, 13, 10, 26, 10];
-        byte[] cover = [137, 80, 78, 71, 0, 0, 0, 1];
-        var record = new MediaCacheRecord
-        {
-            Id = "scanner-result",
-            EntryId = entry.Id,
-            Fingerprint = fingerprint,
-            PluginId = "scanner",
-            Capability = "metadata",
-            State = MediaCacheRecordState.Captured,
-            Metadata = [new() { Key = "TextExcerpt", Type = CachedMetadataType.Text, Text = "Excerpt" }],
-            Artifacts =
-            [
-                new()
-                {
-                    Key = KnownPropertyKeys.Thumbnail, ContentType = "image/png", Length = image.Length,
-                    Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image))
-                },
-                new()
-                {
-                    Key = KnownPropertyKeys.CoverImage, ContentType = "image/png", Length = cover.Length,
-                    Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(cover))
-                }
-            ]
-        };
-        store.Save(new MediaCachePayload(record, new Dictionary<string, byte[]> { [KnownPropertyKeys.Thumbnail] = image, [KnownPropertyKeys.CoverImage] = cover }));
+        byte[] cover = [137, 80, 78, 71, 13, 10, 26, 10, 1];
+        entry.Properties[KnownPropertyKeys.TextExcerpt] = "Excerpt";
+        entry.Properties[KnownPropertyKeys.Thumbnail] = image;
+        entry.Properties[KnownPropertyKeys.CoverImage] = cover;
+        stack.Catalog.Save(entry.Id, entry);
         var gatherer = new DescriptionGatherer();
-        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog,
             new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
         workflow.SaveOnlineMetadata(entry.Id, fingerprint, new Dictionary<string, string> { ["Title"] = "Example" },
             []);
@@ -340,7 +313,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal(image, gatherer.SeenThumbnail);
         Assert.Equal(cover, gatherer.SeenCover);
 
-        var offline = new CatalogMetadataWorkflow(stack.Catalog, store, new MediaExtensionManager([]));
+        var offline = new CatalogMetadataWorkflow(stack.Catalog, new MediaExtensionManager([]));
         Assert.Equal("Generated description", offline.ReadField(entry.Id, KnownPropertyKeys.Description));
         Assert.Equal("User comment", stack.Catalog.Get(entry.Id)!.Properties[KnownPropertyKeys.Comment]);
         Assert.True(stack.Catalog.Get(entry.Id)!.Properties.ContainsKey(KnownPropertyKeys.Description));
@@ -355,11 +328,10 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public async Task PropertiesOffersGenerationForAnEmptyDescription()
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         var entry = Entry("entry");
         stack.Catalog.Save(entry.Id, entry);
         var gatherer = new DescriptionGatherer();
-        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog,
             new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
         var dialog = new PropertiesDialogViewModel(entry.Id, entry.Name, string.Empty, string.Empty, entry.Properties);
 
@@ -376,7 +348,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public async Task ExplicitAudioDescriptionReceivesTheAvailableSourceStream()
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         using var workspace = new TestWorkspace();
         var entry = Entry("audio", "sample.mp3");
         var path = Path.Combine(workspace.Root, entry.Name);
@@ -384,7 +355,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         entry.Properties[KnownPropertyKeys.FullName] = path;
         stack.Catalog.Save(entry.Id, entry);
         var gatherer = new DescriptionGatherer();
-        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog,
             new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
 
         Assert.True(await workflow.EnrichAsync(entry.Id, CancellationToken.None,
@@ -396,11 +367,10 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public async Task FillMissingMetadataSkipsPreviouslyPopulatedOptInFields()
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         var entry = Entry("entry");
         stack.Catalog.Save(entry.Id, entry);
         var gatherer = new DescriptionGatherer();
-        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog,
             new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
 
         await workflow.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: true, includeOptIn: true,
@@ -416,14 +386,13 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public async Task MetadataLookup_PassesExistingVideoTitleGenreAndTypeToWikipedia()
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         var entry = Entry("entry", name: "video.mkv");
         entry.Properties["Title"] = "Example";
         entry.Properties["Genre"] = "Drama|Horror";
         entry.Properties["Type"] = "Movie";
         stack.Catalog.Save("entry", entry);
         var online = new MetadataFixture([], "wikipedia");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, online.Manager);
 
         await service.EnrichAsync("entry", CancellationToken.None);
 
@@ -437,7 +406,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public async Task OnlyCompletedGatherersContributeProvenance()
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         var entry = Entry("entry", name: "entry.mkv");
         entry.Properties["ScannedImdbId"] = "665202";
         stack.Catalog.Save("entry", entry);
@@ -445,7 +413,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         [
             Ok("wikipedia", "https://en.wikipedia.test/wiki/Film", ("Title", "From Wiki"))
         ], "imdb", "wikipedia");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, online.Manager);
 
         await service.EnrichAsync("entry", CancellationToken.None);
 
@@ -459,13 +427,12 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public async Task SlowOnlineSource_TimesOut()
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         stack.Catalog.Save("entry", Entry("entry"));
         var manager = new MediaExtensionManager(
         [
             new MediaProvider("slow-plugin", "1.0.0", new SlowSource(TimeSpan.FromSeconds(10)))
         ]);
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, manager,
+        var service = new CatalogMetadataWorkflow(stack.Catalog, manager,
             onlineMetadataTimeout: TimeSpan.FromMilliseconds(50));
 
         var stopwatch = Stopwatch.StartNew();
@@ -474,7 +441,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
 
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(5), $"lookup took {stopwatch.Elapsed}");
         Assert.False(stack.Catalog.Get("entry")!.Properties.ContainsKey(KnownPropertyKeys.Title));
-        Assert.Empty(store.GetRecordsForEntry("entry"));
     }
 
     [Theory]
@@ -486,7 +452,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         string? contentType, bool isFile, bool fillMissingData)
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         var entry = Entry("entry", "The Film.unknown-extension");
         entry.Properties[KnownPropertyKeys.MimeType] = "video/mp4";
         entry.Properties["ImdbId"] = "123";
@@ -495,7 +460,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         stack.Catalog.Save(entry.Id, entry);
 
         var online = new MetadataFixture([], "imdb", "anidb", "ann", "wikipedia");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, online.Manager);
 
         await service.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: fillMissingData);
 
@@ -546,7 +511,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public async Task OptInFileGatherer_PublishesFactsForOnlineGatherers()
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         using var workspace = new TestWorkspace();
         var path = Path.Combine(workspace.Root, "The.Office.S02E03.mkv");
         await File.WriteAllBytesAsync(path, [1]);
@@ -567,7 +531,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
             new MediaProvider("fixture.identity", "1", identity) { PriorityOverride = 10 },
             new MediaProvider("fixture.imdb", "1", imdb)
         ]);
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, online);
 
         await service.EnrichAsync("entry", CancellationToken.None);
 
@@ -577,7 +541,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal(1L, imdb.ObservedProperties["Length"]);
         Assert.Equal(MetadataTargetKind.Text, imdb.Target?.Kind);
         Assert.Equal("Office Olympics", Fields(stack, "entry")["Title"]);
-        Assert.Empty(store.GetRecordsForEntry(entry.Id));
     }
 
     private sealed class RecordingVideoIdentitySource(List<string> order) : IMetadataGatherer
@@ -639,7 +602,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         entry.Properties[KnownPropertyKeys.MimeType] = mimeType;
         stack.Catalog.Save(entry.Id, entry);
         var online = new MetadataFixture([Ok(source, null, ("Title", "Matched title"))], source);
-        var service = new CatalogMetadataWorkflow(stack.Catalog, null, online.Manager);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, online.Manager);
 
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 
@@ -654,13 +617,12 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     public async Task CatalogRequest_PassesStoredIdentifierAndResolvedContentType()
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         var entry = Entry("entry", "Series.S01E01");
         entry.Properties[KnownPropertyKeys.MimeType] = "video/x-msvideo";
         entry.Properties["AniDbId"] = "123";
         stack.Catalog.Save("entry", entry);
         var online = new MetadataFixture([], "anidb", "ann", "imdb", "wikipedia");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, online.Manager);
 
         await service.EnrichAsync("entry", CancellationToken.None);
 
@@ -679,7 +641,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         string source, string propertyKey, bool fromPlugin)
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         const string videoName = "Example Anime.mkv";
         var entry = Entry("entry", videoName);
         if (!fromPlugin)
@@ -690,29 +651,12 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         stack.Catalog.Save(entry.Id, entry);
         if (fromPlugin)
         {
-            var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry);
-            var now = DateTimeOffset.UtcNow;
-            var record = new MediaCacheRecord
-            {
-                Id = MediaCacheRecord.CreateId(fingerprint, "fixture.nfo", "1", "metadata", "nfo-sidecar", 1),
-                EntryId = entry.Id,
-                Fingerprint = fingerprint,
-                PluginId = "fixture.nfo",
-                PluginVersion = "1",
-                Capability = "metadata",
-                SchemaId = "nfo-sidecar",
-                SchemaVersion = 1,
-                State = MediaCacheRecordState.Captured,
-                CapturedAtUtc = now,
-                LastUsedAtUtc = now,
-                Metadata = [new MediaMetadataValueRecord { Key = propertyKey, Text = "123", Type = CachedMetadataType.Text }],
-                SchemaFields = [new MediaMetadataFieldRecord { Key = propertyKey, Type = CachedMetadataType.Text }]
-            };
-            store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
+            var gathered = new SkyCD.Documents.Collections.PropertiesCollection { [propertyKey] = "123" };
+            MediaMetadataService.SaveCatalogProperties(stack.Catalog, entry.Id, gathered);
         }
 
         var online = new MetadataFixture([], source);
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, online.Manager);
 
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 

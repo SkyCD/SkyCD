@@ -104,34 +104,15 @@ public sealed class CatalogFindTests
         const string bookId = "book";
         const string fileName = "scan-001.epub";
         const string title = "Orchard Atlas";
-        using var store = new InMemoryMediaCacheStore();
-        var record = new MediaCacheRecord
-        {
-            Id = MediaCacheRecord.CreateId(bookId, "ebook", "1.0", "Metadata", "ebook", 1),
-            EntryId = bookId,
-            Fingerprint = bookId,
-            PluginId = "ebook",
-            PluginVersion = "1.0",
-            Capability = "Metadata",
-            SchemaId = "ebook",
-            SchemaVersion = 1,
-            Metadata = [new MediaMetadataValueRecord { Key = "Title", Type = CachedMetadataType.Text, Text = title }],
-            SchemaFields =
-            [
-                new MediaMetadataFieldRecord
-                {
-                    Key = "Title", Type = CachedMetadataType.Text, Role = CachedMetadataFieldRole.PreferredName
-                }
-            ]
-        };
-        store.Save(new MediaCachePayload(record, new Dictionary<string, byte[]>()));
+        var book = new CatalogDocument { Id = bookId, Name = fileName, ParentId = "books", Type = CatalogDocumentType.File };
+        book.Properties["skycd.preferred_name"] = title;
 
         using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(
             [
                 new CatalogDocument { Id = "books", Name = "Books", Type = CatalogDocumentType.Media },
-                new CatalogDocument { Id = bookId, Name = fileName, ParentId = "books", Type = CatalogDocumentType.File },
+                book,
                 new CatalogDocument { Id = "notes", Name = "notes.txt", ParentId = "books", Type = CatalogDocumentType.File }
-            ], mediaCacheStore: store);
+            ]);
         catalog.SelectedTreeNode = catalog.TreeNodes.Single(node => node.Key == "books");
         Assert.Equal(title, catalog.BrowserItems.Single(item => item.Id == bookId).DisplayName);
         catalog.FindCatalogCommand.Execute(null);

@@ -844,20 +844,9 @@ public sealed class CollectionAssignmentTests : IDisposable
             });
         }
 
-        using (var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database))
-        {
-            var record = new MediaCacheRecord
-            {
-                Id = MediaCacheRecord.CreateId("sibling-fingerprint", "demo.metadata", "1.0", "Metadata", null, 0),
-                EntryId = "sibling",
-                Fingerprint = "sibling-fingerprint",
-                PluginId = "demo.metadata",
-                PluginVersion = "1.0",
-                Capability = "Metadata",
-                Metadata = [new MediaMetadataValueRecord { Key = "Comments", Type = CachedMetadataType.Text, Text = "lake panorama" }]
-            };
-            store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
-        }
+        var sibling = Assert.IsType<CatalogDocument>(stack.Catalog.Get("sibling"));
+        sibling.Properties["Comments"] = "lake panorama";
+        stack.Catalog.Save(sibling.Id, sibling);
 
         using var viewModel = new MainWindowViewModel(stack.Container.Resolve<RepositoryManager>());
         var library = Assert.Single(viewModel.TreeNodes, node => node.Key == "library");

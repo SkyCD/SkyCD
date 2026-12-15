@@ -143,7 +143,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void ToggleBackgroundMediaSync() => IsBackgroundMediaSyncEnabled = !IsBackgroundMediaSyncEnabled;
     private readonly IDisposable localizationSubscription;
     private bool isDisposed;
-    private bool previewArtifactReclaimPending;
 
     private readonly CatalogDocumentRepository? catalogRepository;
     private OpenCatalogState? openCatalogState;
@@ -176,11 +175,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly List<string> statusTransitions = [];
     private readonly List<int> progressTransitions = [];
     private readonly List<StatusVariantDocument> statusVariants = [];
-    private readonly IMediaCacheStore? mediaCacheStore;
     private readonly MediaPreviewImageService mediaPreviewImages;
     private readonly MediaPreviewResolver mediaPreviewResolver;
-    private readonly MediaCacheThumbnailProvider browserThumbnailProvider;
-    private readonly MediaCacheSearchFieldProvider? searchFieldProvider;
+    private readonly CatalogThumbnailProvider browserThumbnailProvider;
     private IReadOnlyList<MainMenuItemViewModel> topMenuItems = [];
 
     // Cached rather than computed on each get: an open ContextMenu binds ItemsSource to these, and
@@ -255,7 +252,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             fileSources: catalogFileSources, secretNames: secretNames);
         RequestCaptureMetadataExtraction();
         mediaTargetProvider = mediaTargets;
-        InvalidateMediaCatalogEffects();
         scannedMediaMetadataService = mediaTargets is null
             ? null
             : new ScannedMediaMetadataService(mediaTargets);
@@ -311,7 +307,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void RebuildMetadataWorkflow()
     {
         catalogMetadataWorkflow = catalogRepository is not null && metadataExtensionManager is not null
-            ? new CatalogMetadataWorkflow(catalogRepository, mediaCacheStore, metadataExtensionManager, optInPolicy: aiScanPolicyFactory)
+            ? new CatalogMetadataWorkflow(catalogRepository, metadataExtensionManager, optInPolicy: aiScanPolicyFactory)
             : null;
     }
 
@@ -417,10 +413,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         mediaPreviewResolver = new MediaPreviewResolver();
         mediaPreviewImages = new MediaPreviewImageService(mediaPreviewResolver);
-        browserThumbnailProvider = new MediaCacheThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
+        browserThumbnailProvider = new CatalogThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         this.collectionService = this.collectionRepository is not null
             ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
-                () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries), BuildContributedSearchFields, searchFieldProvider)
+                () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries), BuildContributedSearchFields)
             : null;
 
         EnsureSeedData();
@@ -1032,19 +1028,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private MainWindowViewModel(
         IReadOnlyList<CatalogDocument> catalogEntries,
         IStringLocalizer? propertyValueLocalizer = null,
-        MenuExtensionManager? menuExtensionManager = null,
-        IMediaCacheStore? mediaCacheStore = null)
+        MenuExtensionManager? menuExtensionManager = null)
     {
         inMemoryCatalogEntries = catalogEntries?.ToList() ?? throw new ArgumentNullException(nameof(catalogEntries));
         this.propertyValueLocalizer = propertyValueLocalizer ?? new PropertyValueLocalizer();
         this.menuExtensionManager = menuExtensionManager ?? CreateEmptyMenuExtensionManager();
         shouldSeedDefaultCatalog = false;
 
-        this.mediaCacheStore = mediaCacheStore;
-        mediaPreviewResolver = new MediaPreviewResolver(mediaCacheStore);
+        mediaPreviewResolver = new MediaPreviewResolver();
         mediaPreviewImages = new MediaPreviewImageService(mediaPreviewResolver);
-        browserThumbnailProvider = new MediaCacheThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
-        searchFieldProvider = mediaCacheStore is null ? null : new MediaCacheSearchFieldProvider(mediaCacheStore);
+        browserThumbnailProvider = new CatalogThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
 
         treeNodes.Clear();
         foreach (var node in BuildTreeNodesFromEntries(inMemoryCatalogEntries)) treeNodes.Add(node);
@@ -1168,10 +1161,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public static MainWindowViewModel CreateForInMemoryCatalog(
         IReadOnlyList<CatalogDocument> catalogEntries,
         IStringLocalizer? propertyValueLocalizer = null,
-        MenuExtensionManager? menuExtensionManager = null,
-        IMediaCacheStore? mediaCacheStore = null)
+        MenuExtensionManager? menuExtensionManager = null)
     {
-        return new MainWindowViewModel(catalogEntries, propertyValueLocalizer, menuExtensionManager, mediaCacheStore);
+        return new MainWindowViewModel(catalogEntries, propertyValueLocalizer, menuExtensionManager);
     }
 
     /// <summary>
@@ -1542,7 +1534,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     public CatalogFindDialogViewModel CreateCatalogFindDialogViewModel() =>
-        new(GetAllCatalogEntries(), NavigateToFindResult, searchFieldProvider);
+        new(GetAllCatalogEntries(), NavigateToFindResult);
 
     [RelayCommand]
     private void AdvancedFindCatalog() => AdvancedFindRequested?.Invoke(
@@ -1566,8 +1558,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 RefreshCollectionsMenuItems();
             },
             SelectedTreeNode?.Key ?? string.Empty,
-            BuildContributedSearchFields(),
-            searchFieldProvider);
+            BuildContributedSearchFields());
     }
 
     private IReadOnlyList<ContributedSearchFieldDefinition> BuildContributedSearchFields() =>
@@ -1583,57 +1574,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private (AdvancedCatalogSearchService.MetadataLookup? Lookup, IReadOnlyList<string> Keys) BuildAdvancedFindMetadata()
     {
-        IReadOnlyList<MediaCacheRecord> records;
-        try
-        {
-            records = mediaCacheStore?.GetAllRecords() ?? [];
-        }
-        catch
-        {
-            records = [];
-        }
-
-        var keys = new SortedSet<string>(GetAllCatalogEntries().SelectMany(entry => entry.Properties)
+        var keys = GetAllCatalogEntries().SelectMany(entry => entry.Properties)
             .Where(pair => CatalogMetadataProperties.IsSearchableProperty(pair.Key, pair.Value))
-            .Select(pair => pair.Key), StringComparer.OrdinalIgnoreCase);
-        var byEntry = new Dictionary<string, IReadOnlyList<MediaCacheRecord>>(StringComparer.Ordinal);
-        foreach (var group in records
-            .Where(static record => !string.IsNullOrWhiteSpace(record.EntryId))
-            .GroupBy(static record => record.EntryId, StringComparer.Ordinal))
-        {
-            var list = (IReadOnlyList<MediaCacheRecord>)group.ToList();
-            byEntry[group.Key] = list;
-            foreach (var record in list)
-            {
-                foreach (var field in record.SchemaFields)
-                {
-                    if (!string.IsNullOrWhiteSpace(field.Key))
-                    {
-                        keys.Add(field.Key);
-                    }
-                }
-
-                foreach (var value in record.Metadata)
-                {
-                    if (!string.IsNullOrWhiteSpace(value.Key))
-                    {
-                        keys.Add(value.Key);
-                    }
-                }
-            }
-        }
-
-        AdvancedCatalogSearchService.MetadataLookup lookup = document =>
-        {
-            byEntry.TryGetValue(document.Id, out var entryRecords);
-            return MediaEntryMetadataProjection.ProjectForSearch(document, entryRecords ?? [])
-                .GroupBy(field => field.Key, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(
-                    group => group.Key,
-                    group => group.Skip(1).Any() ? group.Select(field => field.Value).ToArray() : group.First().Value,
-                    StringComparer.OrdinalIgnoreCase);
-        };
-        return (lookup, keys.ToArray());
+            .Select(pair => pair.Key).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        return (document => document.Properties, keys);
     }
 
     private static IReadOnlyList<string> DiscoverCustomPropertyKeys(IReadOnlyList<CatalogDocument> entries)
@@ -1784,8 +1729,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         undoManager.Clear();
-        previewArtifactReclaimPending = false;
-        ReclaimUnreferencedPreviewArtifacts();
         UpdateUndoRedoState();
     }
 
@@ -2174,51 +2117,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         SelectedBrowserItem = selected.FirstOrDefault();
     }
 
-    /// <summary>
-    /// Runs a media cache retention pass that treats history-pinned entries as still present.
-    /// </summary>
-    /// <remarks>
-    /// A deleted entry whose snapshot is still in undo history is not an orphan: restoring it brings back the
-    /// same id, name and ancestor chain, which is exactly what the cache fingerprint is built from. Reclaiming
-    /// its previews early would leave the restored entry pointing at artifacts that no longer exist. Once
-    /// history evicts that snapshot the pin is released and this pass reclaims the records; blob files are
-    /// reclaimed by compaction, which is left to explicit maintenance rather than run inline on the UI thread.
-    /// </remarks>
-    public MediaCacheCleanupResult? ReclaimUnreferencedPreviewArtifacts()
-    {
-        if (mediaCacheStore is null)
-        {
-            return null;
-        }
-
-        var pins = undoManager?.CachePins;
-        return mediaCacheStore.EnforceRetention(
-            new MediaCacheRetentionPolicy(CompactAfterCleanup: false),
-            entryExists: entryId => EntryExistsForRetention(entryId, pins));
-    }
-
-    private bool EntryExistsForRetention(string entryId, CatalogHistoryCachePins? pins)
-    {
-        if (pins?.IsPinned(entryId) == true)
-        {
-            return true;
-        }
-
-        if (catalogRepository is not null)
-        {
-            return catalogRepository.Get(entryId) is not null;
-        }
-
-        return inMemoryCatalogEntries?.Any(entry =>
-            string.Equals(entry.Id, entryId, StringComparison.Ordinal)) == true;
-    }
-
     private void OnHistoryActionEvicted(object? sender, UndoActionEvictedEventArgs e)
     {
         if (isDisposed) return;
 
-        // The eviction released whatever that action pinned, so its previews are now reclaimable.
-        previewArtifactReclaimPending = true;
         StatusText = LocalizationService.Current.Format(TextKeys.HistoryCapacityReached, e.DisplayName);
         UpdateUndoRedoState();
     }
@@ -3855,12 +3757,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             RefreshTreeNodes();
             RefreshBrowserItemsForSelection();
             InvalidatePreviewImageCache();
-
-            if (previewArtifactReclaimPending)
-            {
-                previewArtifactReclaimPending = false;
-                ReclaimUnreferencedPreviewArtifacts();
-            }
 
             CompleteOperation();
             if (sourceError is not null)

@@ -30,7 +30,7 @@ public static class MediaSourceFingerprint
             length.ToString(CultureInfo.InvariantCulture),
             lastModifiedUtc?.UtcDateTime.Ticks.ToString(CultureInfo.InvariantCulture) ?? "-");
 
-        return MediaCacheHashing.Sha256Hex(canonical);
+        return MediaContentHash.Sha256Hex(canonical);
     }
 
     /// <summary>

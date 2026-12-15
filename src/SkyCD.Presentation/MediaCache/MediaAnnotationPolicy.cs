@@ -4,11 +4,7 @@ using System.Collections.Generic;
 
 namespace SkyCD.Presentation.MediaCache;
 
-/// <summary>
-/// Decides which catalog properties are user annotations and which are facts written by the scanners and
-/// the staging merger. Extraction results are stored in the media cache and never written back into entry
-/// properties, so a refresh cannot overwrite comments, tags, ratings or custom properties.
-/// </summary>
+/// <summary>Identifies scanner-owned facts and catalog annotations.</summary>
 public static class MediaAnnotationPolicy
 {
     /// <summary>Property keys written by catalog scanning, media capture and scan publication.</summary>
@@ -57,8 +53,7 @@ public static class MediaAnnotationPolicy
     }
 
     /// <summary>
-    /// A property is a user annotation when it is a known user key or was not written by scanning, because
-    /// only the scanner, the scan publisher and the user write entry properties.
+    /// A property is a user annotation when it is a known user key or was not written by scanning, for the properties editor.
     /// </summary>
     public static bool IsUserAnnotation(string key)
     {

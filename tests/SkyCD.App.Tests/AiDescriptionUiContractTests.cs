@@ -242,7 +242,6 @@ public sealed class AiDescriptionUiContractTests
             new CouchbaseServiceRegistrator().RegisterServices(container);
             var repositories = container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-            Store = new CouchbaseMediaCacheStore(Catalog.Collection.Database);
             Catalog.Save("entry", new CatalogDocument
             {
                 Id = "entry",
@@ -255,11 +254,10 @@ public sealed class AiDescriptionUiContractTests
 
         public CatalogDocumentRepository Catalog { get; }
 
-        public CouchbaseMediaCacheStore Store { get; }
 
         public CatalogMetadataWorkflow Service(string entryId, string text)
         {
-            var workflow = new CatalogMetadataWorkflow(Catalog, Store, new SkyCD.Plugin.Host.Media.MediaExtensionManager([]));
+            var workflow = new CatalogMetadataWorkflow(Catalog, new SkyCD.Plugin.Host.Media.MediaExtensionManager([]));
             var fingerprint = MediaSourceFingerprint.ForCatalogEntry(Catalog.Get(entryId)!, Catalog.GetAll());
             workflow.SaveOnlineMetadata(entryId, fingerprint, new Dictionary<string, string> { ["Description"] = text },
                 []);
@@ -268,7 +266,6 @@ public sealed class AiDescriptionUiContractTests
 
         public void Dispose()
         {
-            Store.Dispose();
             container.Dispose();
             sandbox.Dispose();
         }

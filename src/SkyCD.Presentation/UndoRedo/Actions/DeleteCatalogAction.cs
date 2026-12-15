@@ -33,19 +33,16 @@ namespace SkyCD.Presentation.UndoRedo.Actions
         private readonly List<CatalogDocument> _removalOrder;
         private readonly string[] _affectedIds;
         private readonly IReadOnlyList<string> _externalParentIds;
-        private readonly CatalogHistoryCachePins? _pins;
 
         public DeleteCatalogAction(
             CatalogDocumentRepository repository,
             IReadOnlyList<CatalogDocument> deletedDocuments,
-            CatalogHistoryCachePins? pins = null,
             string? displayName = null)
             : base(displayName ?? DefaultDisplayName(deletedDocuments))
         {
             _repository = repository ?? throw new ArgumentNullException(nameof(repository));
             _deletedDocuments = new List<CatalogDocument>(
                 deletedDocuments ?? throw new ArgumentNullException(nameof(deletedDocuments)));
-            _pins = pins;
 
             _restoreOrder = OrderParentsFirst(_deletedDocuments);
             _removalOrder = _restoreOrder.AsEnumerable().Reverse().ToList();
@@ -55,9 +52,6 @@ namespace SkyCD.Presentation.UndoRedo.Actions
                 .Where(static id => !string.IsNullOrWhiteSpace(id))
                 .ToArray();
 
-            // Artifacts of a deleted subtree stay reclaimable-blocked only for as long as this action can
-            // still restore it, which ends when history evicts or clears it and disposes it here.
-            _pins?.Pin(Id, _deletedDocuments.Select(static document => document.Id));
         }
 
         /// <summary>The captured subtree, parents first. Exposed for diagnostics and tests.</summary>
@@ -112,21 +106,6 @@ namespace SkyCD.Presentation.UndoRedo.Actions
             CatalogSizeMaintenance.RecalculateAncestors(_repository, _externalParentIds);
 
             return Task.CompletedTask;
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (IsDisposed)
-            {
-                return;
-            }
-
-            if (disposing)
-            {
-                _pins?.Release(Id);
-            }
-
-            base.Dispose(disposing);
         }
 
         private void DeleteFromCollection(string id)

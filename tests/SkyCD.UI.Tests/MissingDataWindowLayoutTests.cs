@@ -31,7 +31,6 @@ public sealed class MissingDataWindowLayoutTests
         using var container = new Container();
         new CouchbaseServiceRegistrator().RegisterServices(container);
         var catalog = (CatalogDocumentRepository)container.Resolve<RepositoryManager>().For<CatalogDocument>();
-        using var store = MediaCacheStore.Create();
         var file = new CatalogDocument
         {
             Id = "missing-data-file",
@@ -42,7 +41,7 @@ public sealed class MissingDataWindowLayoutTests
         var rules = new RequiredFieldRules([
             new() { FileType = "*/*", Fields = Enumerable.Range(1, 16).Select(i => $"Field {i}").ToList() }
         ]);
-        var window = new MissingDataWindow([file], new MissingDataEditor(catalog, store, rules), null)
+        var window = new MissingDataWindow([file], new MissingDataEditor(catalog, rules), null)
         {
             Width = width,
             Height = height

@@ -7,27 +7,18 @@ using SkyCD.UI.Controls.Preview;
 
 namespace SkyCD.Presentation.MediaCache;
 
-/// <summary>
-/// Supplies browser thumbnails from stored cache records only. Realized list items ask for a thumbnail, the
-/// answer comes from the durable cache through a shared bounded decode cache, and an entry without a stored
-/// preview simply keeps its type icon. Nothing here opens the original media or runs a plugin decoder.
-/// </summary>
-public sealed class MediaCacheThumbnailProvider : IPreviewThumbnailProvider
+/// <summary>Displays the thumbnail saved on a catalog document without opening the source.</summary>
+public sealed class CatalogThumbnailProvider : IPreviewThumbnailProvider
 {
     private readonly MediaPreviewResolver resolver;
     private readonly MediaPreviewImageService images;
 
-    public MediaCacheThumbnailProvider(MediaPreviewResolver resolver, MediaPreviewImageService images)
+    public CatalogThumbnailProvider(MediaPreviewResolver resolver, MediaPreviewImageService images)
     {
         this.resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
         this.images = images ?? throw new ArgumentNullException(nameof(images));
     }
 
-    /// <remarks>
-    /// Resolving and reading the artifact both run synchronously on the calling thread — the thread that
-    /// owns the store — and only the decode is offloaded, so a thumbnail still decoding after a catalog is
-    /// closed can never reach a disposed database.
-    /// </remarks>
     public Task<IImage?> GetThumbnailAsync(object item, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -40,8 +31,6 @@ public sealed class MediaCacheThumbnailProvider : IPreviewThumbnailProvider
             return Task.FromResult<IImage?>(null);
         }
 
-        // Realizing a row while scrolling is not the user opening the item, so it must not disturb LRU order.
-        // The list takes the entry's image artifact even when the pane prefers its text excerpt.
         var snapshot = resolver.ResolveThumbnail(entry);
         if (snapshot is null)
         {
