@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -64,8 +65,7 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
         string commandId,
         MenuCommandContext context,
         TimeSpan timeout,
-        CancellationToken cancellationToken = default,
-        Func<MenuCommandConfirmation, CancellationToken, Task<bool>>? confirm = null)
+        CancellationToken cancellationToken = default, Func<bool>? isTimeoutSuspended = null)
     {
         var (matchingCapability, contribution) = FindBinding(commandId);
         if (matchingCapability is null || contribution is null)
@@ -78,30 +78,20 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
         }
 
         using var timeoutCts = new CancellationTokenSource();
+        using var monitorCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var monitor = Task.CompletedTask;
+        if (isTimeoutSuspended is null || timeout == Timeout.InfiniteTimeSpan)
+        {
+            timeoutCts.CancelAfter(timeout);
+        }
+        else
+        {
+            monitor = TrackTimeoutAsync(timeout, isTimeoutSuspended, timeoutCts, monitorCancellation.Token);
+        }
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
         try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (matchingCapability.GetMenuConfirmation(contribution.CommandId, context) is { } confirmation)
-            {
-                if (confirm is null || !await confirm(confirmation, cancellationToken).WaitAsync(cancellationToken))
-                {
-                    return new MenuCommandExecutionResult { Success = true };
-                }
-
-                context = new MenuCommandContext
-                {
-                    ActiveCatalogId = context.ActiveCatalogId,
-                    SelectedNodeId = context.SelectedNodeId,
-                    Properties = context.Properties,
-                    HostApi = context.HostApi,
-                    ConfirmationGranted = true
-                };
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            timeoutCts.CancelAfter(timeout);
             logger?.LogInformation("Executing plugin menu command {CommandId} from {PluginType}.",
                 contribution.CommandId, matchingCapability.GetType().FullName);
             var execution = matchingCapability.ExecuteMenuCommandAsync(contribution.CommandId, context, linkedCts.Token);
@@ -141,6 +131,48 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
                 Success = false,
                 Error = translateException?.Invoke(matchingCapability, exception) ?? "The plugin command failed."
             };
+        }
+        finally
+        {
+            monitorCancellation.Cancel();
+            await monitor;
+        }
+    }
+
+    private static async Task TrackTimeoutAsync(TimeSpan remaining, Func<bool> isTimeoutSuspended,
+        CancellationTokenSource timeout, CancellationToken cancellationToken)
+    {
+        var interval = TimeSpan.FromMilliseconds(50);
+        var previousTime = Stopwatch.GetTimestamp();
+        var wasSuspended = isTimeoutSuspended();
+
+        try
+        {
+            while (true)
+            {
+                if (!wasSuspended && remaining <= TimeSpan.Zero)
+                {
+                    timeout.Cancel();
+                    return;
+                }
+
+                await Task.Delay(wasSuspended || remaining > interval ? interval : remaining, cancellationToken);
+                var now = Stopwatch.GetTimestamp();
+                var suspended = isTimeoutSuspended();
+
+                // Check on the caller's UI context so dialogs and progress can suspend the execution budget.
+                // Exclude the sample interval in which the execution budget was suspended or resumed.
+                if (!wasSuspended && !suspended)
+                {
+                    remaining -= Stopwatch.GetElapsedTime(previousTime, now);
+                }
+
+                previousTime = now;
+                wasSuspended = suspended;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
         }
     }
 

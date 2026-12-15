@@ -26,6 +26,33 @@ namespace SkyCD.UI.Tests;
 public sealed class QuestionDialogTests
 {
     [AvaloniaFact]
+    public async Task MenuTimeoutSuspendsForAnOwnedModalOrVisibleProgress()
+    {
+        var owner = new Window();
+        var tool = new Window();
+        var modal = new QuestionDialog("Confirm", "Continue?");
+        owner.Show();
+        try
+        {
+            tool.Show(owner);
+            Assert.False(MainWindow.ShouldSuspendPluginMenuTimeout(owner, isProgressVisible: false));
+            Assert.True(MainWindow.ShouldSuspendPluginMenuTimeout(owner, isProgressVisible: true));
+
+            var completion = modal.ShowDialog<QuestionResult>(owner);
+            Assert.True(MainWindow.ShouldSuspendPluginMenuTimeout(owner, isProgressVisible: false));
+
+            modal.Close(QuestionResult.No);
+            await completion;
+            Assert.False(MainWindow.ShouldSuspendPluginMenuTimeout(owner, isProgressVisible: false));
+            Assert.True(MainWindow.ShouldSuspendPluginMenuTimeout(owner, isProgressVisible: true));
+        }
+        finally
+        {
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ModalQuestionBlocksAllOtherWindowsAndRestoresTheirPriorState()
     {
         var main = new Window();
@@ -44,6 +71,7 @@ public sealed class QuestionDialogTests
 
             late.Show();
             Assert.False(late.IsEnabled);
+            Assert.True(MainWindow.ShouldSuspendPluginMenuTimeout(late, isProgressVisible: false));
 
             var innerDecision = inner.ShowModalAsync();
             Assert.False(outer.IsEnabled);

@@ -1104,6 +1104,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         isDisposed = true;
         StopTransientStatusTimer();
         pluginCommandCancellation?.Cancel();
+        RefreshCommand.Cancel();
         metadataLifetime.Cancel();
         StopCaptureMetadataQueue();
         sizeMaintenanceLifetime.Cancel();
@@ -3867,7 +3868,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        if (!IsCatalogInteractionEnabled || IsProgressVisible)
+        if (isDisposed || !IsCatalogInteractionEnabled || IsProgressVisible)
         {
             return;
         }
@@ -3899,6 +3900,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     sourceError = PresentationExceptionText.Describe(exception);
                 }
+            }
+
+            if (isDisposed)
+            {
+                return;
             }
 
             SetProgress(Math.Max(ProgressValue, 60), LocalizationService.Current.Get(TextKeys.ParsingCatalog));
@@ -5211,7 +5217,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? Timeout.InfiniteTimeSpan
             : TimeSpan.FromSeconds(30);
 
-    public Func<MenuCommandConfirmation, CancellationToken, Task<bool>>? ConfirmPluginMenuCommandAsync { get; set; }
+    public Func<bool>? IsPluginMenuTimeoutSuspended { get; set; }
 
     internal async Task ExecutePluginMenuCommandAsync(string commandId)
     {
@@ -5258,7 +5264,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
             var result = await CatalogPropertyProtection.RunForPluginPropertiesAsync(menuOwner as IHasSecretProperties,
                 () => menuExtensionManager.ExecuteAsync(commandId, context, PluginMenuTimeout(commandId), cancellation.Token,
-                    ConfirmPluginMenuCommandAsync));
+                    IsPluginMenuTimeoutSuspended));
 
             if (result.TimedOut)
             {

@@ -128,45 +128,47 @@ public class MenuExtensionManagerTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_StartsTheTimeoutAfterConfirmation()
+    public async Task ExecuteAsync_OnlyCountsTimeWhileTheOwnerCanAcceptInput()
     {
-        var confirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var menu = new HealthyMenu(completion.Task, requiresConfirmation: true);
-        var manager = new MenuExtensionManager([menu]);
+        var manager = new MenuExtensionManager([new HealthyMenu(completion.Task)]);
+        var blocked = 1;
+        var execution = manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.FromMilliseconds(20),
+            isTimeoutSuspended: () => Volatile.Read(ref blocked) == 1);
 
         try
         {
-            var execution = manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.FromMilliseconds(20),
-                confirm: (_, _) => confirmation.Task);
-            await Task.Delay(TimeSpan.FromMilliseconds(100));
-
+            await Task.Delay(TimeSpan.FromMilliseconds(150));
             Assert.False(execution.IsCompleted);
-            Assert.False(menu.Executed);
-            confirmation.SetResult(true);
 
+            Volatile.Write(ref blocked, 0);
             var result = await execution.WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.True(menu.Executed);
-            Assert.True(menu.ConfirmationGranted);
             Assert.True(result.TimedOut);
         }
         finally
         {
-            confirmation.TrySetResult(false);
             completion.TrySetResult();
         }
     }
 
     [Fact]
-    public async Task ExecuteAsync_DoesNotRunACommandWhenConfirmationIsDeclined()
+    public async Task ExecuteAsync_CanBeCanceledWhileTheOwnerIsBlocked()
     {
-        var menu = new HealthyMenu(requiresConfirmation: true);
-        var manager = new MenuExtensionManager([menu]);
+        using var cancellation = new CancellationTokenSource();
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var manager = new MenuExtensionManager([new HealthyMenu(completion.Task)]);
+        var execution = manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.FromMilliseconds(20),
+            cancellation.Token, isTimeoutSuspended: () => true);
 
-        await manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.FromSeconds(1),
-            confirm: (_, _) => Task.FromResult(false));
-
-        Assert.False(menu.Executed);
+        try
+        {
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            completion.TrySetResult();
+        }
     }
 
     private sealed class RecordingMenu(IReadOnlyCollection<MenuContribution> commands) : IMenuPluginCapability
@@ -192,23 +194,12 @@ public class MenuExtensionManagerTests
             CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
-    private sealed class HealthyMenu(Task? execution = null, bool requiresConfirmation = false) : IMenuPluginCapability
+    private sealed class HealthyMenu(Task? execution = null) : IMenuPluginCapability
     {
-        public bool Executed { get; private set; }
-        public bool ConfirmationGranted { get; private set; }
-
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
             [new("healthy", "Healthy", "Tools", 5)];
 
-        public MenuCommandConfirmation? GetMenuConfirmation(string commandId, MenuCommandContext context) =>
-            requiresConfirmation ? new MenuCommandConfirmation("Confirm", "Continue?") : null;
-
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default)
-        {
-            Executed = true;
-            ConfirmationGranted = context.ConfirmationGranted;
-            return execution ?? Task.CompletedTask;
-        }
+            CancellationToken cancellationToken = default) => execution ?? Task.CompletedTask;
     }
 }

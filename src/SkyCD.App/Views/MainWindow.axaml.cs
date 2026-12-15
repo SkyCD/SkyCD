@@ -249,12 +249,7 @@ public partial class MainWindow : Window
             subscribedViewModel.LiveSourceDestinationRequested += OnLiveSourceDestinationRequested;
             var catalog = subscribedViewModel;
             catalog.UnlockCatalogPropertiesAsync = () => UnlockCatalogAsync(catalog);
-            catalog.ConfirmPluginMenuCommandAsync = async (confirmation, token) =>
-            {
-                token.ThrowIfCancellationRequested();
-                return await QuestionDialog.AskAsync(confirmation.Title, confirmation.Message,
-                    QuestionButtons.YesNo, icon: QuestionIcon.Question) == QuestionResult.Yes;
-            };
+            catalog.IsPluginMenuTimeoutSuspended = () => ShouldSuspendPluginMenuTimeout(this, catalog.IsProgressVisible);
             subscribedViewModel.NewCatalogRequested += OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested += OnOpenCatalogRequested;
             subscribedViewModel.SaveCatalogAsRequested += OnSaveCatalogAsRequested;
@@ -367,6 +362,9 @@ public partial class MainWindow : Window
             Title = baseTitle;
         }
     }
+
+    internal static bool ShouldSuspendPluginMenuTimeout(Window owner, bool isProgressVisible) =>
+        isProgressVisible || !owner.IsEnabled || owner.OwnedWindows.Any(window => window.IsDialog && window.IsVisible);
 
     private void OnPropertiesRequested(object? sender, PropertiesDialogRequestedEventArgs e) =>
         _ = RunUiActionAsync(() => PropertiesRequestedAsync(e));
