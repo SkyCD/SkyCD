@@ -45,11 +45,11 @@ facts as a host-owned media-cache record keyed by the entry fingerprint. The gen
 the facts as `online-metadata` parts. Reading a stored description, skipping an unchanged entry
 and plugin discovery never contact a source.
 
-Local file scans record a MIME type from supported file signatures or the extension. They
-also record an OpenSubtitles hash for videos at least 128 KiB long. This lets a later
-description pass identify the video while the disc is offline. A same-name XML `.nfo`
-sidecar can supply an IMDb, AniDB, or Anime News Network ID during the scan. Configure
-the API key on the OpenSubtitles page in Options to enable hash lookups.
+Local file scans record a MIME type from supported file signatures or the extension.
+Install **NFO Sidecar Metadata** from the Marketplace to capture an IMDb, AniDB, or
+Anime News Network ID and video description from a same-name XML `.nfo` sidecar during a metadata-enabled scan.
+The cached IDs remain available when the source is offline. Configure the API key on
+the OpenSubtitles page in Options to enable hash lookups.
 The OpenSubtitles plugin runs before web enrichment at priority `950`, after the MIME
 type detector has refined the file type. SkyCD accepts only hash-confirmed
 results that agree on the IMDb IDs and caches the result
