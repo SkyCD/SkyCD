@@ -105,7 +105,7 @@ public sealed class UnifiedMetadataGathererTests
         var results = await outer.FetchAsync(["outer"], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
             TimeSpan.FromSeconds(5), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.True(Assert.Single(results.Results).Succeeded);
+        Assert.False(Assert.Single(results.Results).Skipped);
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public sealed class UnifiedMetadataGathererTests
         {
             var result = await nested.FetchAsync(["lookup"], target, "en", new Dictionary<string, string>(),
                 TimeSpan.FromSeconds(5), cancellationToken);
-            Assert.True(Assert.Single(result.Results).Succeeded);
+            Assert.False(Assert.Single(result.Results).Skipped);
             foreach (var (key, value) in result.Facts) properties[key] = value;
             return MetadataGatheringResult.Success(SourceId);
         }

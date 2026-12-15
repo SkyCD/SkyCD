@@ -111,7 +111,7 @@ public class OnlineMetadataExtensionManagerTests
         var run = await manager.FetchAsync(["next", "first"], Target(), "en", new Dictionary<string, string>(),
             LookupTimeout, CancellationToken.None, file);
 
-        Assert.All(run.Results, result => Assert.True(result.Succeeded));
+        Assert.Equal(2, run.Results.Count);
         Assert.Equal("The Matrix", run.Facts["Title"]);
     }
 
@@ -134,7 +134,8 @@ public class OnlineMetadataExtensionManagerTests
 
         var run = await manager.FetchAsync(["provider"], Target(), "en", initial, LookupTimeout, CancellationToken.None);
 
-        Assert.Collection(Assert.Single(run.Results).Facts, fact =>
+        Assert.Single(run.Results);
+        Assert.Collection(run.Facts, fact =>
         {
             Assert.Equal("Confirmed", fact.Key);
             Assert.Equal("same value", fact.Value);
@@ -166,7 +167,7 @@ public class OnlineMetadataExtensionManagerTests
 
         var run = await manager.FetchAsync(["first", "next"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
 
-        Assert.All(run.Results, result => Assert.True(result.Succeeded));
+        Assert.Equal(2, run.Results.Count);
         Assert.NotNull(run.CollectedProperties);
         Assert.Equal("longer text", run.CollectedProperties[KnownPropertyKeys.Comment]);
         Assert.Equal("Archive; photos; video", run.CollectedProperties[KnownPropertyKeys.Tags]);
@@ -209,8 +210,7 @@ public class OnlineMetadataExtensionManagerTests
 
         var run = await manager.FetchAsync(["last", "failed", "first"], Target(), "en", initial, LookupTimeout, CancellationToken.None);
 
-        Assert.False(run.Results[1].Succeeded);
-        Assert.True(run.Results[2].Succeeded);
+        Assert.Equal(["first", "last"], run.Results.Select(result => result.SourceId));
         Assert.Equal("The Wachowskis", run.Facts["Director"]);
         Assert.Equal("The Wachowskis", run.CollectedProperties!["Director"]);
         Assert.Equal("tt0133093", run.CollectedProperties["ImdbId"]);
@@ -251,9 +251,7 @@ public class OnlineMetadataExtensionManagerTests
         var run = await manager.FetchAsync(["bad", "good"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
 
         Assert.Equal("Good", run.Facts["Title"]);
-        Assert.Collection(run.Results,
-            result => { Assert.Equal("bad", result.SourceId); Assert.False(result.Succeeded); Assert.NotNull(result.Error); },
-            result => { Assert.Equal("good", result.SourceId); Assert.True(result.Succeeded); });
+        Assert.Equal("good", Assert.Single(run.Results).SourceId);
     }
 
     [Fact]
@@ -274,8 +272,7 @@ public class OnlineMetadataExtensionManagerTests
             CancellationToken.None);
 
         Assert.Equal("Good", run.Facts["Title"]);
-        Assert.False(run.Results[0].Succeeded);
-        Assert.True(run.Results[1].Succeeded);
+        Assert.Equal("good", Assert.Single(run.Results).SourceId);
     }
 
     [Fact]
@@ -304,8 +301,7 @@ public class OnlineMetadataExtensionManagerTests
         var run = await manager.FetchAsync(["slow", "next"], Target(), "en", new Dictionary<string, string>(), TimeSpan.FromSeconds(1),
             CancellationToken.None);
 
-        Assert.False(run.Results[0].Succeeded);
-        Assert.True(run.Results[1].Succeeded);
+        Assert.Equal("next", Assert.Single(run.Results).SourceId);
         Assert.False(run.Facts.ContainsKey("Partial"));
         Assert.False(run.CollectedProperties!.ContainsKey("Partial"));
     }

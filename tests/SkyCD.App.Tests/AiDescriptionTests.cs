@@ -103,16 +103,16 @@ public sealed class AiDescriptionTests : IDisposable
         using var store = MediaCacheStore.Create();
         var movie = Entry("movie", "movie.mkv");
         stack.Catalog.Save(movie.Id, movie);
-        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store, new FakeOnlineMetadataService(RunOf()));
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store, new FakeOnlineMetadataService([]));
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(movie, stack.Catalog.GetAll());
         var now = DateTimeOffset.UtcNow;
 
         workflow.SaveOnlineMetadata(movie.Id, fingerprint, new CatalogOnlineMetadataRun(
             new Dictionary<string, string> { ["Title"] = "Earlier title", ["Genre"] = "Drama" },
-            [Ok("imdb", "https://imdb.test/title/1")]), now);
+            [MetadataGatheringResult.Success("imdb", "https://imdb.test/title/1")]), now);
         workflow.SaveOnlineMetadata(movie.Id, fingerprint, new CatalogOnlineMetadataRun(
             new Dictionary<string, string> { ["title"] = " ", ["Director"] = "New director" },
-            [Ok("wikipedia", "https://wikipedia.test/wiki/Film")]),
+            [MetadataGatheringResult.Success("wikipedia", "https://wikipedia.test/wiki/Film")]),
             now.AddSeconds(1), preserveMissingFacts: true);
 
         var record = Assert.Single(store.GetRecordsForEntry(movie.Id));
@@ -221,25 +221,25 @@ public sealed class AiDescriptionTests : IDisposable
             "content-based AI description", "cloud", DateTimeOffset.UtcNow);
     }
 
-    private static CatalogOnlineMetadataResult Ok(string sourceId, string? sourceUrl,
-        params (string Key, string Value)[] facts) =>
-        CatalogOnlineMetadataResult.Success(sourceId, sourceUrl,
-            facts.ToDictionary(fact => fact.Key, fact => fact.Value, StringComparer.OrdinalIgnoreCase));
+    private static (MetadataGatheringResult Result, (string Key, string Value)[] Facts) Ok(
+        string sourceId, string? sourceUrl, params (string Key, string Value)[] facts) =>
+        (MetadataGatheringResult.Success(sourceId, sourceUrl), facts);
 
-    private static CatalogOnlineMetadataRun RunOf(params CatalogOnlineMetadataResult[] results) => new(
-        results.Where(result => result.Succeeded)
-            .SelectMany(result => result.Facts)
-            .GroupBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+    private static CatalogOnlineMetadataRun RunOf(
+        params (MetadataGatheringResult Result, (string Key, string Value)[] Facts)[] completed) => new(
+        completed.SelectMany(source => source.Facts)
+            .GroupBy(fact => fact.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First().Value, StringComparer.OrdinalIgnoreCase),
-        results);
+        completed.Select(source => source.Result).ToArray());
 
     private sealed class FakeOnlineMetadataService : ICatalogOnlineMetadataService
     {
         private readonly Func<IReadOnlyList<string>, CancellationToken, Task<CatalogOnlineMetadataRun>> fetch;
 
-        public FakeOnlineMetadataService(CatalogOnlineMetadataRun run, params string[] sourceIds)
-            : this((requested, _) => Task.FromResult(RunOf(run.Results
-                .Where(result => requested.Contains(result.SourceId)).ToArray())), sourceIds)
+        public FakeOnlineMetadataService(
+            (MetadataGatheringResult Result, (string Key, string Value)[] Facts)[] completed, params string[] sourceIds)
+            : this((requested, _) => Task.FromResult(RunOf(completed
+                .Where(source => requested.Contains(source.Result.SourceId)).ToArray())), sourceIds)
         {
         }
 
@@ -630,7 +630,7 @@ public sealed class AiDescriptionTests : IDisposable
         entry.Properties["Genre"] = "Drama|Horror";
         entry.Properties["Type"] = "Movie";
         stack.Catalog.Save("entry", entry);
-        var online = new FakeOnlineMetadataService(RunOf(), "wikipedia");
+        var online = new FakeOnlineMetadataService([], "wikipedia");
         var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
 
         await service.EnrichAsync("entry", CancellationToken.None);
@@ -655,9 +655,11 @@ public sealed class AiDescriptionTests : IDisposable
             observed = context;
             return Task.FromResult(FakeCapability.Describe("generated"));
         });
-        var online = new FakeOnlineMetadataService(RunOf(
+        var online = new FakeOnlineMetadataService(
+        [
             Ok("imdb", "https://www.imdb.test/title/1", ("Title", "The Film"), ("Genre", "Drama")),
-            Ok("wikipedia", "https://en.wikipedia.test/wiki/Film", ("Plot", "A plot."))), "imdb", "wikipedia");
+            Ok("wikipedia", "https://en.wikipedia.test/wiki/Film", ("Plot", "A plot."))
+        ], "imdb", "wikipedia");
         var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
 
         await service.EnrichAsync("entry", CancellationToken.None);
@@ -689,16 +691,17 @@ public sealed class AiDescriptionTests : IDisposable
     }
 
     [Fact]
-    public async Task FailedOnlineSource_DoesNotBlockOtherSourcesOrStoreFailedFacts()
+    public async Task OnlyCompletedGatherersContributeProvenance()
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
         var entry = Entry("entry", name: "entry.mkv");
         entry.Properties["ScannedImdbId"] = "665202";
         stack.Catalog.Save("entry", entry);
-        var online = new FakeOnlineMetadataService(RunOf(
-            CatalogOnlineMetadataResult.Failure("imdb", "https://www.imdb.test/title/1", "site down"),
-            Ok("wikipedia", "https://en.wikipedia.test/wiki/Film", ("Title", "From Wiki"))), "imdb", "wikipedia");
+        var online = new FakeOnlineMetadataService(
+        [
+            Ok("wikipedia", "https://en.wikipedia.test/wiki/Film", ("Title", "From Wiki"))
+        ], "imdb", "wikipedia");
         var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
 
         await service.EnrichAsync("entry", CancellationToken.None);
@@ -940,7 +943,7 @@ public sealed class AiDescriptionTests : IDisposable
         }
 
         var online = new FakeOnlineMetadataService(
-            RunOf(Ok(source, null, ("Title", "Matched title"))), "imdb", "musicbrainz", "openlibrary");
+            [Ok(source, null, ("Title", "Matched title"))], "imdb", "musicbrainz", "openlibrary");
         var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
 
         await service.EnrichAsync(entry.Id, CancellationToken.None);
@@ -959,7 +962,7 @@ public sealed class AiDescriptionTests : IDisposable
         using var store = StoreOf(stack);
         var entry = Entry("entry", "unknown.flac");
         stack.Catalog.Save(entry.Id, entry);
-        var online = new FakeOnlineMetadataService(RunOf(), "musicbrainz");
+        var online = new FakeOnlineMetadataService([], "musicbrainz");
         var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
 
         await service.EnrichAsync(entry.Id, CancellationToken.None);
@@ -976,7 +979,7 @@ public sealed class AiDescriptionTests : IDisposable
         entry.Properties[KnownPropertyKeys.MimeType] = "video/x-msvideo";
         entry.Properties["AniDbId"] = "123";
         stack.Catalog.Save("entry", entry);
-        var online = new FakeOnlineMetadataService(RunOf(), "anidb", "ann", "imdb", "wikipedia");
+        var online = new FakeOnlineMetadataService([], "anidb", "ann", "imdb", "wikipedia");
         var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
 
         await service.EnrichAsync("entry", CancellationToken.None);
@@ -1004,7 +1007,7 @@ public sealed class AiDescriptionTests : IDisposable
         var documents = new FolderCatalogScanner().Scan(new FolderScanOptions(workspace.Root));
         var entry = Assert.Single(documents, doc => doc.Name == videoName);
         stack.Catalog.Save(entry.Id, entry);
-        var online = new FakeOnlineMetadataService(RunOf(), source);
+        var online = new FakeOnlineMetadataService([], source);
         var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
 
         await service.EnrichAsync(entry.Id, CancellationToken.None);

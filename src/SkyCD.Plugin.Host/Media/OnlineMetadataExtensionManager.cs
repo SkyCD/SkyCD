@@ -118,7 +118,7 @@ public sealed class OnlineMetadataExtensionManager : ICatalogOnlineMetadataServi
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero);
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var results = new List<CatalogOnlineMetadataResult>();
+        var results = new List<MetadataGatheringResult>();
         var collected = MetadataPipeline.CreateCollection(MetadataPropertyText.FromStrings(properties));
         var pipeline = new MetadataPipeline(metadataQueue, collected);
 
@@ -148,9 +148,10 @@ public sealed class OnlineMetadataExtensionManager : ICatalogOnlineMetadataServi
                 timeoutSource.Token.ThrowIfCancellationRequested();
                 if (result is null) return;
                 results.Add(result);
-                Merge(merged, OnlineMetadataLookup.ReadPublished(snapshot));
+                var published = MetadataPropertyText.ToStrings(snapshot.ReadWrites());
+                Merge(merged, published);
                 logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
-                    sourceId, result.Facts.Count);
+                    sourceId, published.Count);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -166,9 +167,7 @@ public sealed class OnlineMetadataExtensionManager : ICatalogOnlineMetadataServi
                 logger?.LogWarning("Online metadata lookup using {SourceId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
                     sourceId, timedOut, exception.GetType().Name);
                 PluginFailure.Publish(provider.Capability.GetType(), "online-metadata", exception);
-                if (!timedOut) Merge(merged, OnlineMetadataLookup.ReadPublished(snapshot));
-                results.Add(CatalogOnlineMetadataResult.Failure(provider.Capability.SourceId, null,
-                    $"{exception.GetType().Name}: {exception.Message}"));
+                if (!timedOut) Merge(merged, MetadataPropertyText.ToStrings(snapshot.ReadWrites()));
             }
         }
     }

@@ -120,7 +120,7 @@ public sealed class CatalogMetadataWorkflow
             ? TaggedMediaLookup.Resolve(store, entry, fingerprint, contentType)
             : null;
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var results = new List<CatalogOnlineMetadataResult>();
+        var results = new List<MetadataGatheringResult>();
 
         foreach (var source in sourceIds)
         {
@@ -190,9 +190,9 @@ public sealed class CatalogMetadataWorkflow
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
             .Select(pair => TextValue(pair.Key, pair.Value))
             .ToList();
-        var succeeded = run.Results.Where(result => result.Succeeded).ToArray();
-        var sourceIds = succeeded.Select(result => result.SourceId).ToList();
-        var urls = succeeded.Select(result => result.SourceUrl).OfType<string>().ToList();
+        var sourceIds = run.Results.Select(result => result.SourceId).ToList();
+        var urls = run.Results.Select(result => result.SourceUrl).Where(url => !string.IsNullOrWhiteSpace(url))
+            .OfType<string>().ToList();
 
         if (preserveMissingFacts)
         {
