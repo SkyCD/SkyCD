@@ -33,7 +33,6 @@ public enum AdvancedFindSortKey
 public sealed partial class AdvancedCatalogFindDialogViewModel(
     IReadOnlyList<CatalogDocument>? documents = null,
     Action<CatalogFindResult>? navigate = null,
-    AdvancedCatalogSearchService.MetadataLookup? metadataLookup = null,
     IReadOnlyList<string>? metadataKeys = null,
     IReadOnlyList<string>? customPropertyKeys = null,
     IReadOnlyList<string>? statusValues = null,
@@ -48,7 +47,6 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
 
     private readonly IReadOnlyList<CatalogDocument> documents = documents ?? [];
     private readonly Action<CatalogFindResult>? navigate = navigate;
-    private readonly AdvancedCatalogSearchService.MetadataLookup? metadataLookup = metadataLookup;
     private readonly IReadOnlyList<ContributedSearchFieldDefinition> contributedFields = contributedFields ?? [];
 
     private bool immediateChildrenOnly;
@@ -217,8 +215,6 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
 
     public IReadOnlyList<string> AvailableStatuses { get; } = statusValues ?? [];
 
-    public bool HasMetadataLookup => metadataLookup is not null;
-
     [ObservableProperty]
     private CatalogQueryCombination selectedCombination = CatalogQueryCombination.All;
 
@@ -328,13 +324,13 @@ public sealed partial class AdvancedCatalogFindDialogViewModel(
         try
         {
             var snapshot = documents;
-            var lookup = metadataLookup;
             var matches = await Task.Run(() =>
             {
                 var index = new CatalogSearchIndex();
                 index.Rebuild(snapshot);
                 return AdvancedCatalogSearchService.SearchAll(
-                    index, query, lookup, cancellationToken, contributedFields, quickFindFieldProvider);
+                    index, query, cancellationToken: cancellationToken, contributedFields: contributedFields,
+                    quickFindFieldProvider: quickFindFieldProvider);
             }, cancellationToken);
 
             if (disposed || generation != searchGeneration)

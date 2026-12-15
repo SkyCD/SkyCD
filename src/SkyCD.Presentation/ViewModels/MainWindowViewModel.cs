@@ -74,10 +74,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             backgroundMediaSync = new BackgroundMediaSyncService(catalogRepository,
                 async (documents, token, canPublish) =>
                 {
-                    var published = await PublishWithMetadataAsync(documents, enriched =>
+                    var published = await PublishWithMetadataAsync(documents, (enriched, applyMetadata) =>
                     {
                         var result = new CatalogScanPublisher().PublishDirect(enriched, catalogRepository,
-                            new ScanPublishOptions { CancellationToken = token }, undoManager?.History);
+                            new ScanPublishOptions { CancellationToken = token }, undoManager?.History, applyMetadata);
                         MarkCatalogEdited(result.IsUndoRecorded);
                         UpdateUndoRedoState();
                         RefreshTreeNodes();
@@ -416,7 +416,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         browserThumbnailProvider = new CatalogThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         this.collectionService = this.collectionRepository is not null
             ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
-                () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries), BuildContributedSearchFields)
+                entries => ProjectLocations(entries), BuildContributedSearchFields)
             : null;
 
         EnsureSeedData();
@@ -1543,12 +1543,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public AdvancedCatalogFindDialogViewModel CreateAdvancedCatalogFindDialogViewModel()
     {
         var entries = ProjectLocations(GetAllCatalogEntries());
-        var (lookup, metadataKeys) = BuildAdvancedFindMetadata();
         return new AdvancedCatalogFindDialogViewModel(
             entries,
             NavigateToFindResult,
-            lookup,
-            metadataKeys,
+            DiscoverSearchableMetadataKeys(entries),
             DiscoverCustomPropertyKeys(entries),
             DiscoverStatusValues(entries),
             collectionService,
@@ -1572,14 +1570,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     : document => field.SelectValue(ToCatalogRecord(document))))
             .ToArray() ?? [];
 
-    private (AdvancedCatalogSearchService.MetadataLookup? Lookup, IReadOnlyList<string> Keys) BuildAdvancedFindMetadata()
-    {
-        var keys = GetAllCatalogEntries().SelectMany(entry => entry.Properties)
+    private static IReadOnlyList<string> DiscoverSearchableMetadataKeys(IReadOnlyList<CatalogDocument> entries) =>
+        entries.SelectMany(entry => entry.Properties)
             .Where(pair => CatalogMetadataProperties.IsSearchableProperty(pair.Key, pair.Value))
             .Select(pair => pair.Key).Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase).ToArray();
-        return (document => document.Properties, keys);
-    }
 
     private static IReadOnlyList<string> DiscoverCustomPropertyKeys(IReadOnlyList<CatalogDocument> entries)
     {
@@ -2164,11 +2159,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         var staged = store.GetStagedDocuments(sessionId);
         var cancellationToken = options?.CancellationToken ?? CancellationToken.None;
-        var result = await PublishWithMetadataAsync(staged, enriched =>
+        var result = await PublishWithMetadataAsync(staged, (enriched, applyMetadata) =>
         {
             if (catalogRepository is null)
             {
-                PublishImportedDocuments(enriched, cancellationToken);
+                PublishImportedDocuments(enriched, cancellationToken, applyMetadata);
                 store.DropSession(sessionId);
                 return new ScanPublishResult
                 {
@@ -2179,7 +2174,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             }
 
             return new CatalogScanPublisher().PublishStaged(
-                store, sessionId, catalogRepository, options, undoManager?.History, enriched);
+                store, sessionId, catalogRepository, options, undoManager?.History, enriched, applyMetadata);
         }, null, cancellationToken, describeNewFiles: true, includeMetadata: includeMetadata);
 
         UpdateUndoRedoState();
@@ -2220,9 +2215,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        await PublishWithMetadataAsync(documents, enriched =>
+        await PublishWithMetadataAsync(documents, (enriched, applyMetadata) =>
         {
-            PublishImportedDocuments(enriched, cancellationToken);
+            PublishImportedDocuments(enriched, cancellationToken, applyMetadata);
             return true;
         }, progress, cancellationToken, describeNewFiles: true, traversal: traversal, includeMetadata: includeMetadata);
         InvalidatePreviewImageCache();
@@ -2260,7 +2255,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private async Task<T> PublishWithMetadataAsync<T>(
         IReadOnlyList<CatalogDocument> documents,
-        Func<IReadOnlyList<CatalogDocument>, T> publish,
+        Func<IReadOnlyList<CatalogDocument>, Action<CatalogDocument>?, T> publish,
         IOperationProgress? progress,
         CancellationToken cancellationToken,
         Func<bool>? canPublish = null,
@@ -2270,7 +2265,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, metadataLifetime.Token);
         var token = linked.Token;
-        T result;
+        T result = default!;
         string[] addedFileIds = [];
         await metadataPublicationGate.WaitAsync(token);
         try
@@ -2279,41 +2274,80 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 var existing = catalogRepository?.GetAll()
                     ?? (IReadOnlyList<CatalogDocument>)(inMemoryCatalogEntries?.ToArray() ?? []);
-                var prepared = catalogRepository is null ? documents : new CatalogEntryMerger().Merge(documents, existing);
+                var prepared = catalogRepository is null
+                    ? documents.Select(document => document.WithProperties(new PropertiesCollection(document.Properties))).ToArray()
+                    : new CatalogEntryMerger().Merge(documents, existing);
                 var preparedIds = prepared.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
                 var catalog = existing.Where(entry => !preparedIds.Contains(entry.Id)).Concat(prepared).ToArray();
-                var metadata = new ConcurrentDictionary<string, (PropertiesCollection Properties, IReadOnlyList<IndexedCatalogMember> Members)>(StringComparer.Ordinal);
-                await StageMetadataAsync(prepared, catalog, progress, token, traversal, metadata, includeMetadata);
-                token.ThrowIfCancellationRequested();
-                if (catalogRepository is not null)
+                var metadata = new ConcurrentDictionary<string, PropertiesCollectionSnapshot>(StringComparer.Ordinal);
+                var members = new ConcurrentDictionary<string, IReadOnlyList<IndexedCatalogMember>>(StringComparer.Ordinal);
+                try
                 {
-                    var current = new CatalogEntryMerger().Merge(documents, catalogRepository.GetAll());
-                    if (!current.Select(entry => (entry.Id, entry.ParentId))
-                        .SequenceEqual(prepared.Select(entry => (entry.Id, entry.ParentId))))
+                    await StageMetadataAsync(prepared, catalog, progress, token, traversal, metadata, members, includeMetadata);
+                    token.ThrowIfCancellationRequested();
+                    var publishedWithTags = metadata.Where(item => item.Value.ContainsKey(KnownPropertyKeys.Tags))
+                        .Select(item => item.Key).ToArray();
+                    var enriched = IndexedCatalogEntries.AddToScan(
+                        catalogRepository is null ? prepared : documents, prepared, members, token);
+                    if (catalogRepository is { } repository)
                     {
-                        continue;
+                        var skipped = false;
+                        if (!DatabaseGate.Run(repository.Collection.Database, () =>
+                        {
+                            var currentEntries = repository.GetAll();
+                            var current = new CatalogEntryMerger().Merge(documents, currentEntries);
+                            if (!current.Select(entry => (entry.Id, entry.ParentId))
+                                .SequenceEqual(prepared.Select(entry => (entry.Id, entry.ParentId))))
+                            {
+                                return false;
+                            }
+
+                            token.ThrowIfCancellationRequested();
+                            if (canPublish is not null && !canPublish())
+                            {
+                                skipped = true;
+                                return true;
+                            }
+
+                            // The merger reuses the input list when the catalog is empty.
+                            // Give publication its own documents before applying a snapshot.
+                            var inputs = currentEntries.Count == 0 && metadata.Count > 0
+                                ? enriched.Select(document => document.WithProperties(new PropertiesCollection(document.Properties))).ToArray()
+                                : enriched;
+                            result = publish(inputs, ApplyMetadata);
+                            return true;
+                        }))
+                        {
+                            continue;
+                        }
+
+                        if (skipped) return default!;
+                        if (ApplyPluginTags(publishedWithTags.Select(id => repository.Get(id)).OfType<CatalogDocument>().ToArray()))
+                            RefreshBrowserItemsForSelection();
+                    }
+                    else
+                    {
+                        if (canPublish is not null && !canPublish()) return default!;
+                        foreach (var document in enriched)
+                            ApplyMetadata(document);
+                        result = publish(enriched, null);
                     }
                 }
-
-                if (canPublish is not null && !canPublish()) return default!;
-
-                for (var index = 0; index < documents.Count; index++)
+                finally
                 {
-                    if (metadata.TryGetValue(prepared[index].Id, out var collected))
-                    {
-                        MediaMetadataService.ApplyCatalogProperties(documents[index].Properties, collected.Properties, prepared[index].Properties);
-                    }
+                    foreach (var snapshot in metadata.Values)
+                        snapshot.Dispose();
                 }
 
-                var workItems = metadata.Where(item => item.Value.Members.Count > 0)
-                    .ToDictionary(item => item.Key, item => item.Value.Members, StringComparer.Ordinal);
-                var enriched = IndexedCatalogEntries.AddToScan(documents, prepared, workItems, token);
-                result = publish(enriched);
-                if (catalogRepository is { } repository)
+                void ApplyMetadata(CatalogDocument document)
                 {
-                    var publishedWithTags = metadata.Where(item => item.Value.Properties.ContainsKey(KnownPropertyKeys.Tags))
-                        .Select(item => repository.Get(item.Key)).OfType<CatalogDocument>().ToArray();
-                    if (ApplyPluginTags(publishedWithTags)) RefreshBrowserItemsForSelection();
+                    token.ThrowIfCancellationRequested();
+                    if (metadata.TryGetValue(document.Id, out var snapshot))
+                    {
+                        snapshot.CommitOverlay(key =>
+                            !CatalogMetadataProperties.IsUserControlledProperty(key) || !document.Properties.ContainsKey(key),
+                            document.Properties);
+                    }
                 }
 
                 if (describeNewFiles && catalogMetadataWorkflow?.CanRunOptInLookup == true)
@@ -2386,7 +2420,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IOperationProgress? progress,
         CancellationToken cancellationToken,
         ScanTraversalOptions? traversal,
-        ConcurrentDictionary<string, (PropertiesCollection Properties, IReadOnlyList<IndexedCatalogMember> Members)> metadata,
+        ConcurrentDictionary<string, PropertiesCollectionSnapshot> metadata,
+        ConcurrentDictionary<string, IReadOnlyList<IndexedCatalogMember>> members,
         bool includeMetadata = true)
     {
         var service = mediaMetadataService;
@@ -2420,7 +2455,15 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             try
             {
                 await scannedMediaService.CollectAsync(documents,
-                    (document, properties) => metadata[document.Id] = (properties, []), cancellationToken);
+                    (document, properties) =>
+                    {
+                        var snapshot = new PropertiesCollectionSnapshot(document.Properties, includeDestination: false);
+                        foreach (var (key, value) in properties)
+                            snapshot[key] = value;
+                        if (metadata.TryGetValue(document.Id, out var previous))
+                            previous.Dispose();
+                        metadata[document.Id] = snapshot;
+                    }, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -2447,13 +2490,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 var thumbnailProgress = progress is IThumbnailProgress thumbnailTarget
                     ? new Progress<MediaThumbnail>(thumbnail => _ = thumbnailTarget.ReportThumbnail(thumbnail))
                     : null;
-                var properties = metadata.TryGetValue(file.Id, out var previous) ? previous.Properties : new PropertiesCollection();
+                var snapshot = metadata.GetOrAdd(file.Id,
+                    _ => new PropertiesCollectionSnapshot(file.Properties, includeDestination: false));
                 var outcome = await service!.CollectAsync(file, catalog, itemProgress, token,
-                    thumbnailProgress: thumbnailProgress, operationProgress: progress, catalogProperties: properties);
-                if (properties.Count > 0 || outcome.Members.Count > 0)
-                {
-                    metadata[file.Id] = (properties, outcome.Members);
-                }
+                    thumbnailProgress: thumbnailProgress, operationProgress: progress, catalogProperties: snapshot);
+                if (outcome.Members.Count > 0)
+                    members[file.Id] = outcome.Members;
 
                 if (outcome.SkipReason == MediaMetadataSkipReason.Failed)
                 {
@@ -2502,7 +2544,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     }
 
-    private void PublishImportedDocuments(IReadOnlyList<CatalogDocument> documents, CancellationToken cancellationToken)
+    private void PublishImportedDocuments(IReadOnlyList<CatalogDocument> documents, CancellationToken cancellationToken,
+        Action<CatalogDocument>? applyMetadata = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (documents.Count == 0)
@@ -2514,7 +2557,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (catalogRepository is not null)
         {
             var result = new CatalogScanPublisher().PublishDirect(documents, catalogRepository,
-                new ScanPublishOptions { CancellationToken = cancellationToken }, undoManager?.History);
+                new ScanPublishOptions { CancellationToken = cancellationToken }, undoManager?.History, applyMetadata);
             isUndoRecorded = result.IsUndoRecorded;
         }
         else if (inMemoryCatalogEntries is not null)

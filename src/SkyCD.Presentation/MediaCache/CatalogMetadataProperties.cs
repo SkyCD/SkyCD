@@ -27,7 +27,7 @@ internal static class CatalogMetadataProperties
         return properties;
     }
 
-    internal static void Normalize(PropertiesCollection properties)
+    internal static void Normalize(IDictionary<string, object?> properties)
     {
         foreach (var (key, value) in properties.ToArray())
         {
@@ -45,7 +45,7 @@ internal static class CatalogMetadataProperties
         }
     }
 
-    internal static (string Key, string ContentType, byte[] Bytes)? ReadImage(PropertiesCollection properties, bool preferCover = false)
+    internal static (string Key, string ContentType, byte[] Bytes)? ReadImage(IDictionary<string, object?> properties, bool preferCover = false)
     {
         foreach (var key in preferCover
             ? new[] { KnownPropertyKeys.CoverImage, KnownPropertyKeys.Thumbnail }
@@ -57,8 +57,8 @@ internal static class CatalogMetadataProperties
         return null;
     }
 
-    internal static (string ContentType, byte[] Bytes)? ReadImage(PropertiesCollection properties, string key) =>
-        properties.GetValueOrDefault(key) switch
+    internal static (string ContentType, byte[] Bytes)? ReadImage(IDictionary<string, object?> properties, string key) =>
+        (properties.TryGetValue(key, out var value) ? value : null) switch
         {
             Blob { Content: { Length: > 0 } content, ContentType: { } mediaType } => (mediaType, content),
             byte[] bytes when MediaPreviewFormat.Detect(bytes) is { } contentType => (contentType, bytes),

@@ -44,7 +44,7 @@ public sealed class MediaExtractionRequest
             SkyCD.Plugin.Host.Media.MediaProviderSelection.Standard,
         string? temporarySourcePath = null,
         long? sourceSize = null,
-        IDictionary<string, object?>? properties = null)
+        IDictionary<string, object?>? properties = null, string? sourceContentType = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(openSource);
@@ -53,7 +53,7 @@ public sealed class MediaExtractionRequest
         var sourcePath = ReadString(entry.Properties, KnownPropertyKeys.FullName);
         // The resolved type includes the extension map, so a provider that publishes a detected type only runs
         // when the source has no specific type yet.
-        var contentType = ConfigFileContentType.Detect(sourcePath ?? entry.Name)
+        var contentType = sourceContentType ?? ConfigFileContentType.Detect(sourcePath ?? entry.Name)
             ?? ConfigFileContentType.Detect(entry.Name, FindConfigParent(entry, catalog))
             ?? FileMimeTypeResolver.Resolve(entry);
         return new MediaExtractionRequest

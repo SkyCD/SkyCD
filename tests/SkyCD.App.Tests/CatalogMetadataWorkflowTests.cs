@@ -102,19 +102,14 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         var workflow = new CatalogMetadataWorkflow(stack.Catalog, new MediaExtensionManager([]));
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(movie, stack.Catalog.GetAll());
         workflow.SaveOnlineMetadata(movie.Id, fingerprint,
-            new Dictionary<string, string> { ["Title"] = "Earlier title", ["Genre"] = "Drama" },
-            [MetadataGatheringResult.Success("imdb", "https://imdb.test/title/1")]);
+            new Dictionary<string, string> { ["Title"] = "Earlier title", ["Genre"] = "Drama" });
         workflow.SaveOnlineMetadata(movie.Id, fingerprint,
-            new Dictionary<string, string> { ["title"] = " ", ["Director"] = "New director" },
-            [MetadataGatheringResult.Success("wikipedia", "https://wikipedia.test/wiki/Film")], preserveMissingFacts: true);
+            new Dictionary<string, string> { ["title"] = " ", ["Director"] = "New director" });
 
         var fields = Fields(stack, movie.Id);
         Assert.Equal("Earlier title", fields["Title"]);
         Assert.Equal("Drama", fields["Genre"]);
         Assert.Equal("New director", fields["Director"]);
-        Assert.Equal("imdb, wikipedia", fields[CatalogMetadataWorkflow.OnlineMetadataSourcesKey]);
-        Assert.Equal("https://imdb.test/title/1 https://wikipedia.test/wiki/Film",
-            fields[CatalogMetadataWorkflow.OnlineMetadataSourceUrlsKey]);
         var editor = new MissingDataEditor(stack.Catalog);
         Assert.Equal(new[] { "Description" }, editor.GetMissingFields(movie.Id));
     }
@@ -214,6 +209,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         }
 
         public MediaExtensionManager Manager { get; }
+        public Action? BeforePublish { get; set; }
         public List<string> Requested { get; } = [];
         public int Calls => Requested.Count;
         public MetadataTarget? LastTarget { get; private set; }
@@ -254,6 +250,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
                 {
                     if (source.Result.SourceId != id) continue;
                     foreach (var (key, value) in source.Facts) properties[key] = value;
+                    fixture.BeforePublish?.Invoke();
                     return Task.FromResult(source.Result);
                 }
 
@@ -299,8 +296,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         var gatherer = new DescriptionGatherer();
         var workflow = new CatalogMetadataWorkflow(stack.Catalog,
             new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
-        workflow.SaveOnlineMetadata(entry.Id, fingerprint, new Dictionary<string, string> { ["Title"] = "Example" },
-            []);
+        workflow.SaveOnlineMetadata(entry.Id, fingerprint, new Dictionary<string, string> { ["Title"] = "Example" });
 
         Assert.Null(workflow.ReadField(entry.Id, KnownPropertyKeys.Description));
         Assert.Equal(0, gatherer.Calls);
@@ -373,9 +369,9 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         var workflow = new CatalogMetadataWorkflow(stack.Catalog,
             new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
 
-        await workflow.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: true, includeOptIn: true,
+        await workflow.EnrichAsync(entry.Id, CancellationToken.None, includeOptIn: true,
             missingFields: [KnownPropertyKeys.Description]);
-        await workflow.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: true, includeOptIn: true,
+        await workflow.EnrichAsync(entry.Id, CancellationToken.None, includeOptIn: true,
             missingFields: [KnownPropertyKeys.Description]);
 
         Assert.Equal(1, gatherer.Calls);
@@ -383,7 +379,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     }
 
     [Fact]
-    public async Task MetadataLookup_PassesExistingVideoTitleGenreAndTypeToWikipedia()
+    public async Task MetadataLookup_PassesExistingVideoTitleGenreAndType()
     {
         using var stack = new Stack();
         var entry = Entry("entry", name: "video.mkv");
@@ -403,7 +399,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     }
 
     [Fact]
-    public async Task OnlyCompletedGatherersContributeProvenance()
+    public async Task LookupSavesFactsWithoutGeneratingProvenance()
     {
         using var stack = new Stack();
         var entry = Entry("entry", name: "entry.mkv");
@@ -419,8 +415,38 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
 
         var fields = Fields(stack, "entry");
         Assert.Equal("From Wiki", fields["Title"]);
-        Assert.Equal("wikipedia", fields[CatalogMetadataWorkflow.OnlineMetadataSourcesKey]);
-        Assert.DoesNotContain("imdb.test", fields[CatalogMetadataWorkflow.OnlineMetadataSourceUrlsKey]);
+        Assert.DoesNotContain("OnlineMetadataSources", fields.Keys);
+        Assert.DoesNotContain("OnlineMetadataSourceUrls", fields.Keys);
+    }
+
+    [Fact]
+    public async Task LookupCancellationAndRetryKeepTheCatalogConsistent()
+    {
+        using var stack = new Stack();
+        using var cancellation = new CancellationTokenSource();
+        var entry = Entry("entry", "movie.mkv");
+        stack.Catalog.Save(entry.Id, entry);
+        var fixture = new MetadataFixture([Ok("fixture", null, ("Title", "Provider title"), ("Genre", "Drama"))], "fixture");
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog, fixture.Manager);
+
+        fixture.BeforePublish = () => cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => workflow.EnrichAsync(entry.Id, cancellation.Token));
+        Assert.False(stack.Catalog.Get(entry.Id)!.Properties.ContainsKey(KnownPropertyKeys.MimeType));
+        Assert.Null(workflow.ReadField(entry.Id, "Genre"));
+
+        fixture.BeforePublish = () =>
+        {
+            var current = stack.Catalog.Get(entry.Id)!;
+            current.Properties["Title"] = "Edited during lookup";
+            current.Properties["Custom note"] = "Keep this too";
+            stack.Catalog.Save(entry.Id, current);
+        };
+        Assert.True(await workflow.EnrichAsync(entry.Id, CancellationToken.None));
+        var properties = stack.Catalog.Get(entry.Id)!.Properties;
+        Assert.Equal("Edited during lookup", properties["Title"]);
+        Assert.Equal("Keep this too", properties["Custom note"]);
+        Assert.Equal("Drama", properties["Genre"]);
+        Assert.Equal("video/x-matroska", properties[KnownPropertyKeys.MimeType]);
     }
 
     [Fact]
@@ -444,12 +470,11 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     }
 
     [Theory]
-    [InlineData("application/pdf", true, false)]
-    [InlineData("application/pdf", true, true)]
-    [InlineData(null, true, true)]
-    [InlineData("video/mp4", false, true)]
+    [InlineData("application/pdf", true)]
+    [InlineData(null, true)]
+    [InlineData("video/mp4", false)]
     public async Task VideoEnrichment_PassesCurrentFileContextToProvidersWithStoredIds(
-        string? contentType, bool isFile, bool fillMissingData)
+        string? contentType, bool isFile)
     {
         using var stack = new Stack();
         var entry = Entry("entry", "The Film.unknown-extension");
@@ -462,7 +487,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         var online = new MetadataFixture([], "imdb", "anidb", "ann", "wikipedia");
         var service = new CatalogMetadataWorkflow(stack.Catalog, online.Manager);
 
-        await service.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: fillMissingData);
+        await service.EnrichAsync(entry.Id, CancellationToken.None);
 
         Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], online.Requested);
         Assert.Equal("The Film", online.LastTarget!.Value);
@@ -471,7 +496,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal(0, await online.LastFileStream!.ReadAsync(new byte[1]));
 
         entry = stack.Catalog.Get(entry.Id)!;
-        entry.Properties.Remove(KnownPropertyKeys.MimeType);
         entry.Properties.Remove(KnownPropertyKeys.MimeType);
         if (contentType is not null)
         {
@@ -491,7 +515,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         stack.Catalog.Save(entry.Id, entry);
         online.Requested.Clear();
 
-        await service.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: fillMissingData);
+        await service.EnrichAsync(entry.Id, CancellationToken.None);
 
         Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], online.Requested);
         Assert.Equal("The Film", online.LastTarget!.Value);

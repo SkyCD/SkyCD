@@ -21,11 +21,14 @@ internal sealed class PropertiesCollectionSnapshot : IPropertiesCollection, IDis
     private bool closed;
     private bool discarded;
 
-    public PropertiesCollectionSnapshot(IDictionary<string, object?> destination)
+    public PropertiesCollectionSnapshot(IDictionary<string, object?> destination, bool includeDestination = true)
     {
         this.destination = destination;
-        foreach (var (key, value) in destination)
-            values[key] = value;
+        if (includeDestination)
+        {
+            foreach (var (key, value) in destination)
+                values[key] = value;
+        }
     }
 
     // Existing gatherer signatures predate nullable property values. Gathering writes ignore nulls.
@@ -97,6 +100,23 @@ internal sealed class PropertiesCollectionSnapshot : IPropertiesCollection, IDis
             {
                 CopyToDestination(destination);
             }
+        }
+    }
+
+    // A scan captures only provider output. Overlay it onto the freshly merged catalog properties
+    // so unrelated fields and annotations edited during extraction are preserved.
+    internal void CommitOverlay(Func<string, bool> canWrite, IDictionary<string, object?>? current = null)
+    {
+        lock (values)
+        {
+            EnsureWritable();
+            var target = current ?? destination;
+            foreach (var (key, value) in values)
+            {
+                if (canWrite(key))
+                    target[key] = value;
+            }
+            closed = true;
         }
     }
 

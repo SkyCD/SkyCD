@@ -53,7 +53,7 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
         ScanPublishOptions? options,
         UndoRedoHistory? undoHistory,
         IReadOnlyList<CatalogDocument>? enrichedDocuments = null,
-        Action? publishMetadata = null)
+        Action<CatalogDocument>? publishMetadata = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
@@ -104,7 +104,7 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
         CatalogDocumentRepository repository,
         ScanPublishOptions? options,
         UndoRedoHistory? undoHistory,
-        Action? publishMetadata)
+        Action<CatalogDocument>? publishMetadata)
     {
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(repository);
@@ -223,7 +223,7 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
         CatalogDocumentRepository repository,
         ScanPublishOptions options,
         UndoRedoHistory? undoHistory,
-        Action? publishMetadata)
+        Action<CatalogDocument>? publishMetadata)
     {
         options.CancellationToken.ThrowIfCancellationRequested();
 
@@ -285,11 +285,11 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
                     {
                         options.CancellationToken.ThrowIfCancellationRequested();
                         var doc = mergedDocuments[i];
+                        publishMetadata?.Invoke(doc);
                         repository.Save(doc.Id, doc);
                     }
                 }
                 options.CancellationToken.ThrowIfCancellationRequested();
-                publishMetadata?.Invoke();
                 options.CancellationToken.ThrowIfCancellationRequested();
             });
         }

@@ -65,7 +65,7 @@ public sealed class MediaMetadataService
         });
     }
 
-    internal static void ApplyCatalogProperties(PropertiesCollection properties, PropertiesCollection updates,
+    internal static void ApplyCatalogProperties(PropertiesCollection properties, IDictionary<string, object?> updates,
         PropertiesCollection? annotations = null)
     {
         foreach (var (key, value) in updates)
@@ -85,7 +85,7 @@ public sealed class MediaMetadataService
         CancellationToken cancellationToken = default,
         IProgress<MediaThumbnail>? thumbnailProgress = null,
         IOperationProgress? operationProgress = null,
-        PropertiesCollection? catalogProperties = null)
+        IDictionary<string, object?>? catalogProperties = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -125,11 +125,7 @@ public sealed class MediaMetadataService
             return MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.SourceUnavailable);
         }
 
-        if (download is not null)
-        {
-            entry.Properties[KnownPropertyKeys.MimeType] = download.ContentType;
-        }
-        else if (file.Length != entry.Size || !MatchesRecordedTimestamp(entry, file))
+        if (download is null && (file.Length != entry.Size || !MatchesRecordedTimestamp(entry, file)))
         {
             return MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.SourceChanged);
         }
@@ -145,7 +141,7 @@ public sealed class MediaMetadataService
             var request = MediaExtractionRequest.ForCatalogEntry(
                 entry, token => OpenReadAsync(path, token), catalog, providerSelection: selection,
                 temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length,
-                properties: gathered);
+                properties: gathered, sourceContentType: download?.ContentType);
             if (manager.ResolveProviders(request.Item, selection, request.SourcePath).Count == 0)
             {
                 continue;
@@ -176,7 +172,10 @@ public sealed class MediaMetadataService
 
         CatalogMetadataProperties.Normalize(gathered);
         gathered.Remove(KnownPropertyKeys.MimeType);
-        ApplyDetectedMimeType(entry, gathered, detectedTypes);
+        if (download is not null)
+            gathered[KnownPropertyKeys.MimeType] = download.ContentType;
+        else
+            ApplyDetectedMimeType(entry, gathered, detectedTypes);
         if (catalogProperties is null)
         {
             ApplyCatalogProperties(entry.Properties, gathered);
@@ -354,7 +353,7 @@ public sealed class MediaMetadataService
     /// Replaces a content-neutral type with a type a detector published from the bytes. A specific stored type
     /// is never overwritten, and disagreement between detectors keeps the original.
     /// </summary>
-    internal static void ApplyDetectedMimeType(CatalogDocument entry, PropertiesCollection properties,
+    internal static void ApplyDetectedMimeType(CatalogDocument entry, IDictionary<string, object?> properties,
         IReadOnlyList<string> detectedTypes)
     {
         if (entry.Type == CatalogDocumentType.File && detectedTypes.Count > 0 &&

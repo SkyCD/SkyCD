@@ -36,12 +36,11 @@ public sealed class AdvancedCatalogFindDialogTests
     private static AdvancedCatalogFindDialogViewModel Create(
         IReadOnlyList<CatalogDocument> documents,
         Action<CatalogFindResult>? navigate = null,
-        AdvancedCatalogSearchService.MetadataLookup? lookup = null,
         IReadOnlyList<string>? metadataKeys = null,
         IReadOnlyList<string>? propertyKeys = null)
     {
         return new AdvancedCatalogFindDialogViewModel(
-            documents, navigate, lookup, metadataKeys, propertyKeys, null);
+            documents, navigate, metadataKeys, propertyKeys);
     }
 
     private static AdvancedCatalogFilterRowViewModel Row(
@@ -246,17 +245,19 @@ public sealed class AdvancedCatalogFindDialogTests
     {
         using var gate = new ManualResetEventSlim(false);
         var calls = 0;
-        AdvancedCatalogSearchService.MetadataLookup lookup = _ =>
+        var field = new ContributedSearchFieldDefinition("capture", "Capture", _ =>
         {
             if (Interlocked.Increment(ref calls) == 1 && !gate.Wait(TimeSpan.FromSeconds(10)))
             {
                 throw new TimeoutException("Lookup gate timed out.");
             }
 
-            return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-        };
-        using var vm = Create([Doc("a", name: "Alpha"), Doc("b", name: "Beta")], lookup: lookup);
-        var row = Row(AdvancedCatalogField.Metadata, AdvancedCatalogOperator.IsMissing, string.Empty, "Capture");
+            return true;
+        });
+        using var vm = new AdvancedCatalogFindDialogViewModel([Doc("a", name: "Alpha"), Doc("b", name: "Beta")],
+            contributedFields: [field]);
+        var row = Row(AdvancedCatalogField.Contributed, AdvancedCatalogOperator.IsPresent, string.Empty);
+        row.SelectedContributedField = field;
         vm.Filters.Add(row);
 
         var first = vm.SearchAsync();
@@ -277,17 +278,19 @@ public sealed class AdvancedCatalogFindDialogTests
     {
         using var gate = new ManualResetEventSlim(false);
         var calls = 0;
-        AdvancedCatalogSearchService.MetadataLookup lookup = _ =>
+        var field = new ContributedSearchFieldDefinition("capture", "Capture", _ =>
         {
             if (Interlocked.Increment(ref calls) == 2 && !gate.Wait(TimeSpan.FromSeconds(10)))
             {
                 throw new TimeoutException("Lookup gate timed out.");
             }
 
-            return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-        };
-        using var vm = Create([Doc("a", name: "Alpha")], lookup: lookup);
-        vm.Filters.Add(Row(AdvancedCatalogField.Metadata, AdvancedCatalogOperator.IsMissing, string.Empty, "Capture"));
+            return true;
+        });
+        using var vm = new AdvancedCatalogFindDialogViewModel([Doc("a", name: "Alpha")], contributedFields: [field]);
+        var row = Row(AdvancedCatalogField.Contributed, AdvancedCatalogOperator.IsPresent, string.Empty);
+        row.SelectedContributedField = field;
+        vm.Filters.Add(row);
 
         await vm.SearchAsync();
         Assert.Single(vm.Results);
@@ -446,14 +449,9 @@ public sealed class AdvancedCatalogFindDialogTests
         var tagged = Doc("a", name: "Tagged");
         tagged.Properties["Genre"] = "Soundtrack";
         var documents = new[] { tagged, Doc("b", name: "Plain") };
-        AdvancedCatalogSearchService.MetadataLookup lookup = document =>
-            new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["Codec"] = string.Equals(document.Id, "a", StringComparison.Ordinal) ? "FLAC 16-bit" : null
-            };
+        tagged.Properties["Codec"] = "FLAC 16-bit";
         using var vm = Create(
             documents,
-            lookup: lookup,
             metadataKeys: ["Codec"],
             propertyKeys: ["Genre"]);
 
@@ -476,12 +474,11 @@ public sealed class AdvancedCatalogFindDialogTests
     [InlineData("1234", "5678")]
     public async Task MetadataContains_MatchesNumericValueSubstring(object first, object second)
     {
-        AdvancedCatalogSearchService.MetadataLookup lookup = document =>
-            new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["Serial"] = string.Equals(document.Id, "a", StringComparison.Ordinal) ? first : second
-            };
-        using var vm = Create([Doc("a"), Doc("b")], lookup: lookup, metadataKeys: ["Serial"]);
+        var a = Doc("a");
+        a.Properties["Serial"] = first;
+        var b = Doc("b");
+        b.Properties["Serial"] = second;
+        using var vm = Create([a, b], metadataKeys: ["Serial"]);
         vm.Filters.Add(Row(AdvancedCatalogField.Metadata, AdvancedCatalogOperator.Contains, "23", "Serial"));
 
         await vm.SearchAsync();

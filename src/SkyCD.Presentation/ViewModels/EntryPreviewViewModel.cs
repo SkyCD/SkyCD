@@ -59,11 +59,7 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(HasPreview))]
     private IImage? previewImage;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPreview))]
-    private string? previewText;
-
-    public bool HasPreview => PreviewImage is not null || !string.IsNullOrEmpty(PreviewText);
+    public bool HasPreview => PreviewImage is not null;
 
     /// <summary>Screen-reader name of the preview image, including the entry it belongs to.</summary>
     [ObservableProperty] private string? previewAutomationName;
@@ -150,7 +146,6 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
         State = MediaPreviewState.Loading;
         StatusText = LocalizationService.Current.Get(PreviewKeys.StateLoading);
         PreviewImage = null;
-        PreviewText = null;
         PreviewAutomationName = null;
 
         EntryPreviewSnapshot? snapshot = null;
@@ -226,7 +221,6 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
         Fields = BuildFieldRows(snapshot.Fields);
 
         PreviewImage = image;
-        PreviewText = null;
         PreviewAutomationName = image is not null
             ? LocalizationService.Current.Format(PreviewKeys.PreviewImageAutomation, name ?? string.Empty)
             : null;

@@ -29,7 +29,6 @@ public sealed class VirtualCollectionService
 
     private readonly CatalogDocumentRepository catalogRepository;
     private readonly VirtualCollectionDocumentRepository collectionRepository;
-    private readonly Func<AdvancedCatalogSearchService.MetadataLookup?>? metadataLookupFactory;
     private readonly Func<IReadOnlyList<CatalogDocument>, IReadOnlyList<CatalogDocument>>? projectEntries;
     private readonly Func<IReadOnlyList<ContributedSearchFieldDefinition>>? contributedFieldsFactory;
     private readonly ICatalogSearchFieldProvider? quickFindFieldProvider;
@@ -37,14 +36,12 @@ public sealed class VirtualCollectionService
     public VirtualCollectionService(
         CatalogDocumentRepository catalogRepository,
         VirtualCollectionDocumentRepository collectionRepository,
-        Func<AdvancedCatalogSearchService.MetadataLookup?>? metadataLookupFactory = null,
         Func<IReadOnlyList<CatalogDocument>, IReadOnlyList<CatalogDocument>>? projectEntries = null,
         Func<IReadOnlyList<ContributedSearchFieldDefinition>>? contributedFieldsFactory = null,
         ICatalogSearchFieldProvider? quickFindFieldProvider = null)
     {
         this.catalogRepository = catalogRepository ?? throw new ArgumentNullException(nameof(catalogRepository));
         this.collectionRepository = collectionRepository ?? throw new ArgumentNullException(nameof(collectionRepository));
-        this.metadataLookupFactory = metadataLookupFactory;
         this.projectEntries = projectEntries;
         this.contributedFieldsFactory = contributedFieldsFactory;
         this.quickFindFieldProvider = quickFindFieldProvider;
@@ -301,7 +298,7 @@ public sealed class VirtualCollectionService
         var entries = catalogRepository.GetAll();
         index.Rebuild(projectEntries?.Invoke(entries) ?? entries);
         var matches = AdvancedCatalogSearchService.SearchAll(
-            index, query, metadataLookupFactory?.Invoke(), contributedFields: contributedFieldsFactory?.Invoke(), quickFindFieldProvider: quickFindFieldProvider);
+            index, query, contributedFields: contributedFieldsFactory?.Invoke(), quickFindFieldProvider: quickFindFieldProvider);
         var resolved = new List<CatalogDocument>(matches.Count);
         foreach (var match in matches)
         {
