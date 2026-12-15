@@ -227,7 +227,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? pluginCommandCancellation;
     private MediaMetadataService? mediaMetadataService;
     private IMediaTargetMetadataProvider? mediaTargetProvider;
-    private AudioCdMetadataService? audioCdMetadataService;
+    private ScannedMediaMetadataService? scannedMediaMetadataService;
     private readonly SemaphoreSlim metadataPublicationGate = new(1, 1);
     private readonly CancellationTokenSource metadataLifetime = new();
 
@@ -259,9 +259,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RequestCaptureMetadataExtraction();
         mediaTargetProvider = mediaTargets;
         InvalidateMediaCatalogEffects();
-        audioCdMetadataService = mediaTargets is null
+        scannedMediaMetadataService = mediaTargets is null
             ? null
-            : new AudioCdMetadataService(mediaTargets, mediaCacheStore);
+            : new ScannedMediaMetadataService(mediaTargets, mediaCacheStore);
         if (backgroundMediaSync is not null)
         {
             OnIsBackgroundMediaSyncEnabledChanged(IsBackgroundMediaSyncEnabled);
@@ -2526,11 +2526,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         bool includeMetadata = true)
     {
         var service = mediaMetadataService;
-        var audioCdService = audioCdMetadataService is { CanCollect: true } ? audioCdMetadataService : null;
+        var scannedMediaService = scannedMediaMetadataService is { CanCollect: true } ? scannedMediaMetadataService : null;
 
         if (!includeMetadata)
         {
-            if (service?.CanCollect == true || audioCdService is not null)
+            if (service?.CanCollect == true || scannedMediaService is not null)
             {
                 progress?.ReportWarning(LocalizationService.Current.Get(AppUiKeys.ScanMetadataSkippedWarning));
             }
@@ -2543,10 +2543,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? []
             : documents.Where(entry => (service.CanCollect && HasLocalSource(entry, byId)) ||
                 service.CanTryRemoteInspection(entry)).ToArray();
-        IReadOnlyList<AudioCdDiscRoot> discs = audioCdService is null
-            ? []
-            : AudioCdMetadataService.FindDiscRoots(documents);
-        if (files.Count == 0 && discs.Count == 0)
+        var hasMediaRoots = scannedMediaService is not null &&
+            documents.Any(entry => entry.Type != CatalogDocumentType.File);
+        if (files.Count == 0 && !hasMediaRoots)
         {
             return null;
         }
@@ -2564,12 +2563,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         try
         {
-            if (audioCdService is not null && discs.Count > 0)
+            if (scannedMediaService is not null && hasMediaRoots)
             {
                 progress?.ReportStage(LocalizationService.Current.Get(TextKeys.ReadingMediaMetadata));
                 try
                 {
-                    await audioCdService.CollectAsync(documents, catalog, batchId, cancellationToken);
+                    await scannedMediaService.CollectAsync(documents, catalog, batchId, cancellationToken);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {

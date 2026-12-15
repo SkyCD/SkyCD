@@ -24,13 +24,15 @@ public sealed record MediaRootOutput(string SchemaId, int SchemaVersion = 1);
 /// <summary>
 /// Host seam used by the scanning and media collection flows. Implemented over the enabled plugin
 /// capabilities and faked in portable tests; providers must never break a scan when a capture fails.
-/// Captures are returned in provider priority order; a caller that needs every contributing provider merges
-/// them, and a caller that needs one identification (a disc) takes the first successful capture.
+/// Captures are returned in provider priority order.
 /// </summary>
 public interface IMediaTargetMetadataProvider
 {
     /// <summary>Gets whether any media target provider is registered and enabled.</summary>
     bool HasProviders { get; }
+
+    /// <summary>Gets whether a provider gathers cacheable metadata for scanned media.</summary>
+    bool HasScannedMediaProviders => false;
 
     /// <summary>Captures the medium through every supporting provider; empty when none identifies it.</summary>
     Task<IReadOnlyList<MediaTargetProviderCapture>> CaptureAsync(MediaTarget target,
