@@ -89,6 +89,9 @@ public sealed class MediaMetadataService
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(catalog);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!CanCollect)
+            return MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.NoProvider);
 
         var path = ReadString(entry.Properties, KnownPropertyKeys.FullName);
         var inspection = string.IsNullOrWhiteSpace(path) ? ResolveInspection(entry) : null;
@@ -142,11 +145,6 @@ public sealed class MediaMetadataService
                 entry, token => OpenReadAsync(path, token), catalog, providerSelection: selection,
                 temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length,
                 properties: gathered, sourceContentType: download?.ContentType);
-            if (manager.ResolveProviders(request.Item, selection, request.SourcePath).Count == 0)
-            {
-                continue;
-            }
-
             var limits = selection == MediaProviderSelection.OptInMetadata
                 ? new MediaExecutionLimits(SourceBytes: Math.Max(file.Length, 1), Concurrency: 1,
                     TimeoutMilliseconds: int.MaxValue)
@@ -208,7 +206,7 @@ public sealed class MediaMetadataService
     }
 
     internal bool CanTryRemoteInspection(CatalogDocument entry) =>
-        string.IsNullOrWhiteSpace(ReadString(entry.Properties, KnownPropertyKeys.FullName)) &&
+        CanCollect && string.IsNullOrWhiteSpace(ReadString(entry.Properties, KnownPropertyKeys.FullName)) &&
         GetInspectionMimeType(entry) is not null;
 
     private (CatalogRecord Record, string MimeType)? ResolveInspection(CatalogDocument entry)

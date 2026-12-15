@@ -13,17 +13,13 @@ public sealed class MediaPreviewImageService : IDisposable
     private bool isDisposed;
 
     public MediaPreviewImageService(
-        MediaPreviewResolver resolver,
         MediaPreviewDisplayPolicy? policy = null,
         IPreviewImageDecoder? decoder = null)
     {
-        ArgumentNullException.ThrowIfNull(resolver);
         this.decoder = decoder ?? new AvaloniaPreviewImageDecoder();
-        Policy = policy ?? resolver.Policy;
-        images = new BoundedAsyncCache<IImage>(Policy.ImageCacheEntries, Policy.ImageCacheBytes, Measure);
+        policy ??= new();
+        images = new BoundedAsyncCache<IImage>(policy.ImageCacheEntries, policy.ImageCacheBytes, Measure);
     }
-
-    public MediaPreviewDisplayPolicy Policy { get; }
 
     /// <summary>Decoded images currently held.</summary>
     public int CachedImageCount => images.Count;
