@@ -26,7 +26,7 @@ public sealed class UnifiedMetadataGathererTests
             new MediaProvider("gatherer", "1", gatherer),
             new MediaProvider("earlier", "1", new FileTitleGatherer())
         ]);
-        var lookupManager = new OnlineMetadataExtensionManager([new("gatherer", "1", gatherer)]);
+        var lookupManager = new MediaExtensionManager([new("gatherer", "1", gatherer)]);
         var rootManager = new MediaTargetExtensionManager([new("gatherer", "1", gatherer)]);
 
         var file = await fileManager.ProcessAsync(new MediaScanItem(".test", null, 1),
@@ -50,7 +50,7 @@ public sealed class UnifiedMetadataGathererTests
     }
 
     [Fact]
-    public async Task FileRootAndLookupWorkShareOnePriorityQueue()
+    public async Task FileRootLookupsAndSuggestionsShareOnePriorityQueue()
     {
         var queue = new MetadataWorkQueue(concurrency: 1);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -62,8 +62,10 @@ public sealed class UnifiedMetadataGathererTests
         var file = new MediaExtensionManager([
             new MediaProvider("file", "1", new FileTitleGatherer(() => order.Add("file"))) { PriorityOverride = 10 }
         ], metadataQueue: queue);
-        var lookup = new OnlineMetadataExtensionManager([
-            new OnlineMetadataProvider("lookup", "1", new LookupGatherer(() => order.Add("lookup"))) { Priority = 90 }
+        var suggestion = new SuggestionGatherer(() => order.Add("suggestion"));
+        var online = new MediaExtensionManager([
+            new MediaProvider("lookup", "1", new LookupGatherer(() => order.Add("lookup"))) { PriorityOverride = 90 },
+            new MediaProvider("suggestion", "1", suggestion) { PriorityOverride = 50 }
         ], metadataQueue: queue);
         var rootTask = root.CaptureAsync(new MediaTarget(MediaTargetKind.Volume, Name: "Root"), CancellationToken.None);
         try
@@ -74,16 +76,19 @@ public sealed class UnifiedMetadataGathererTests
                 _ => Task.FromResult<Stream>(new MemoryStream()), cancellationToken: cancel.Token);
             var fileTask = file.ProcessAsync(new MediaScanItem(".test", null, 0),
                 _ => Task.FromResult<Stream>(new MemoryStream()));
-            var lookupTask = lookup.FetchAsync(["lookup"], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
+            var lookupTask = online.FetchAsync(["lookup"], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
                 TimeSpan.FromSeconds(5), CancellationToken.None);
+
+            var suggestionTask = online.SuggestAsync(suggestion, "Entry", new Dictionary<string, string>(),
+                CancellationToken.None);
 
             await cancel.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled.WaitAsync(TimeSpan.FromSeconds(5)));
             Assert.Empty(order);
 
             release.TrySetResult();
-            await Task.WhenAll(rootTask, fileTask, lookupTask).WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.Equal(["lookup", "file"], order);
+            await Task.WhenAll(rootTask, fileTask, lookupTask, suggestionTask).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(["file", "lookup", "suggestion"], order);
         }
         finally
         {
@@ -97,8 +102,8 @@ public sealed class UnifiedMetadataGathererTests
     {
         var queue = new MetadataWorkQueue(concurrency: 1);
         var nestedSource = new LookupGatherer(() => { });
-        var nested = new OnlineMetadataExtensionManager([new("nested", "1", nestedSource)], metadataQueue: queue);
-        var outer = new OnlineMetadataExtensionManager([
+        var nested = new MediaExtensionManager([new("nested", "1", nestedSource)], metadataQueue: queue);
+        var outer = new MediaExtensionManager([
             new("outer", "1", new NestedLookupGatherer(nested))
         ], metadataQueue: queue);
 
@@ -194,7 +199,7 @@ public sealed class UnifiedMetadataGathererTests
         }
     }
 
-    private sealed class NestedLookupGatherer(OnlineMetadataExtensionManager nested) : IMetadataGatherer
+    private sealed class NestedLookupGatherer(MediaExtensionManager nested) : IMetadataGatherer
     {
         public string SourceId => "outer";
         public string DisplayName => "Outer lookup";
@@ -226,10 +231,29 @@ public sealed class UnifiedMetadataGathererTests
         }
     }
 
+    private sealed class SuggestionGatherer(Action invoke) : IProvidesMetadataSuggestions
+    {
+        public string SourceId => "suggestion";
+        public string DisplayName => "Suggestion";
+        public bool IsSupported(MetadataGatheringInput input) => input.FileName is null;
+        public string ProviderIdProperty => "TestId";
+
+        public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(string fileName,
+            IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+        {
+            invoke();
+            return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
+        }
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
+    }
+
     private sealed class LookupGatherer(Action invoke) : IMetadataGatherer
     {
         public string SourceId => "lookup";
         public string DisplayName => "Lookup";
+        public bool IsSupported(MetadataGatheringInput input) => input.FileName is null;
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)

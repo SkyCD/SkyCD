@@ -80,7 +80,7 @@ public sealed class CatalogDescriptionService(CatalogDocumentRepository reposito
         if (options.Filename) Text("filename", entry.Name);
         foreach (var record in store.GetRecordsForEntry(entryId)
             .Where(record => record.PluginId != PluginId && !IsOnlineMetadataRecord(record) &&
-                (record.PluginId != MediaCacheRecord.HostPluginId || record.Capability != VideoIdentityCache.Capability) &&
+                (record.PluginId != MediaCacheRecord.HostPluginId || record.Capability != "video-identity") &&
                 record.Fingerprint == fingerprint && record.State == MediaCacheRecordState.Captured)
             .OrderBy(record => record.Id, StringComparer.Ordinal))
         {

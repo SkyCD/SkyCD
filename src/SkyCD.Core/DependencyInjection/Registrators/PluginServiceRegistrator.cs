@@ -200,9 +200,9 @@ public sealed class PluginServiceRegistrator
             container.Resolve<object>(serviceKey: key, ifUnresolved: IfUnresolved.ReturnDefault);
     }
 
-    private static IReadOnlyList<OnlineMetadataProvider> ReadMetadataProviders(IEnumerable<DiscoveredPlugin> plugins)
+    private static IReadOnlyList<MediaProvider> ReadMetadataProviders(IEnumerable<DiscoveredPlugin> plugins)
     {
-        var providers = new List<OnlineMetadataProvider>();
+        var providers = new List<MediaProvider>();
         foreach (var plugin in plugins)
         {
             foreach (var gatherer in plugin.Capabilities.OfType<IMetadataGatherer>())
@@ -216,7 +216,7 @@ public sealed class PluginServiceRegistrator
                     member = nameof(IMetadataGatherer.KnownHosts);
                     _ = gatherer.KnownHosts;
                     member = "assembly metadata";
-                    providers.Add(new OnlineMetadataProvider(plugin.Id, plugin.Version.ToString(), gatherer));
+                    providers.Add(new MediaProvider(plugin.Id, plugin.Version.ToString(), gatherer));
                 }
                 catch (Exception exception)
                 {
@@ -245,16 +245,10 @@ public sealed class PluginServiceRegistrator
         discoveredPlugins.RegisterPluginServices(registrator);
 
         // Defer capability reads until a manager is resolved, after the host has initialized plugin consumers.
-        var metadataProviders = new Lazy<IReadOnlyList<OnlineMetadataProvider>>(() =>
+        var metadataProviders = new Lazy<IReadOnlyList<MediaProvider>>(() =>
             ReadMetadataProviders(plugins.Where(static plugin => plugin is not null)));
-        var registeredGatherers = new Lazy<HashSet<IPluginCapability>>(() => metadataProviders.Value
-            .Select(static provider => (IPluginCapability)provider.Capability)
-            .ToHashSet<IPluginCapability>(ReferenceEqualityComparer.Instance));
-
         registrator.RegisterDelegate<MediaExtensionManager>(resolver => new MediaExtensionManager(
-                plugins.SelectMany(plugin => plugin.Capabilities
-                    .Where(capability => capability is not IMetadataGatherer || registeredGatherers.Value.Contains(capability))
-                    .Select(capability => new MediaProvider(plugin.Id, plugin.Version.ToString(), capability))),
+                metadataProviders.Value,
                 settingsSource: configurationStore is null ? null : configurationStore.GetSettings,
                 logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault),
                 metadataQueue: ProcessMetadataQueue),
@@ -262,7 +256,7 @@ public sealed class PluginServiceRegistrator
 
         registrator.RegisterDelegate<IndexWorkItemSequence>(resolver => new IndexWorkItemSequence(
                 resolver.Resolve<MediaExtensionManager>(),
-                metadataProviders.Value.Select(static provider => provider.Capability)),
+                metadataProviders.Value.Select(static provider => (IMetadataGatherer)provider.Capability)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterInstance(new DescriptionExtensionManager(plugins.SelectMany(plugin =>
@@ -275,13 +269,6 @@ public sealed class PluginServiceRegistrator
         registrator.RegisterInstance(new ContentFilterExtensionManager(plugins.SelectMany(plugin =>
             plugin.Capabilities.OfType<IContentFilterCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-
-        // Online metadata sources are aggregated host-side so a description generator consumes facts without
-        // owning site parsing; only enabled plugins reach this list, which is what makes each source disable-able.
-        registrator.RegisterDelegate<OnlineMetadataExtensionManager>(resolver => new OnlineMetadataExtensionManager(
-                metadataProviders.Value,
-                resolver.Resolve<ILogger<OnlineMetadataExtensionManager>>(IfUnresolved.ReturnDefault), ProcessMetadataQueue),
-            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Catalog feature contributions (decorations, columns, search fields, entry commands) and post-import
         // hooks aggregate over enabled plugins. The managers are domain-neutral: no specific feature is referenced.
@@ -297,7 +284,7 @@ public sealed class PluginServiceRegistrator
         // next scan without restarting the host. Every medium (volume, optical disc) runs through one seam.
         registrator.RegisterDelegate<MediaTargetExtensionManager>(resolver => new MediaTargetExtensionManager(
                 metadataProviders.Value.Select(static provider => new MediaTargetProvider(
-                    provider.PluginId, provider.PluginVersion, provider.Capability)),
+                    provider.PluginId, provider.PluginVersion, (IMetadataGatherer)provider.Capability)),
                 resolver.Resolve<PluginConfigurationStore>().GetSettings, ProcessMetadataQueue,
                 resolver.Resolve<IndexWorkItemSequence>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);

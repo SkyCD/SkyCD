@@ -65,7 +65,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
     }
 
     public async Task<IReadOnlyList<VideoProviderMatch>> SuggestVideoMatchesAsync(string entryId,
-        OnlineMetadataExtensionManager sources, CancellationToken cancellationToken)
+        MediaExtensionManager sources, CancellationToken cancellationToken)
     {
         if (repository.Get(entryId) is not { } entry || !IsVideo(entry))
             return [];
@@ -113,7 +113,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         return edits;
     }
 
-    public async Task FetchProviderMetadataAsync(string entryId, OnlineMetadataExtensionManager sources,
+    public async Task FetchProviderMetadataAsync(string entryId, MediaExtensionManager sources,
         IReadOnlyList<IProvidesMetadataSuggestions> providers, CancellationToken cancellationToken)
     {
         if (repository.Get(entryId) is not { } entry || !IsVideo(entry)) return;
@@ -135,7 +135,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll());
         var run = await sources.FetchConfirmedAsync(sourceIds, MetadataTarget.Text(string.Empty),
             CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, properties, cancellationToken).ConfigureAwait(false);
-        new CatalogMetadataWorkflow(repository, store, sources).SaveOnlineMetadata(entryId, fingerprint, run,
+        new CatalogMetadataWorkflow(repository, store, sources).SaveOnlineMetadata(entryId, fingerprint, run.Facts, run.Results,
             DateTimeOffset.UtcNow, preserveMissingFacts: true);
     }
 

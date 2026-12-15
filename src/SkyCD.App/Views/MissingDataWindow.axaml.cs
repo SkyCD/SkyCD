@@ -26,7 +26,7 @@ public sealed partial class MissingDataWindow : Window
     private readonly Dictionary<string, TextBox> inputs = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, IReadOnlyList<VideoProviderMatch>> matches = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TextBox> providerInputs = new(StringComparer.OrdinalIgnoreCase);
-    private readonly OnlineMetadataExtensionManager? sources;
+    private readonly MediaExtensionManager? sources;
     private bool savedForClose;
     private int step;
     private bool busy;
@@ -34,7 +34,7 @@ public sealed partial class MissingDataWindow : Window
     private string pluginStatus = string.Empty;
 
     public MissingDataWindow(CatalogDocument[] files, MissingDataEditor editor, AiDescriptionService? descriptions,
-        CatalogMetadataWorkflow? metadata = null, OnlineMetadataExtensionManager? sources = null)
+        CatalogMetadataWorkflow? metadata = null, MediaExtensionManager? sources = null)
     {
         this.files = files;
         this.editor = editor;

@@ -103,16 +103,16 @@ public sealed class AiDescriptionTests : IDisposable
         using var store = MediaCacheStore.Create();
         var movie = Entry("movie", "movie.mkv");
         stack.Catalog.Save(movie.Id, movie);
-        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store, new FakeOnlineMetadataService([]));
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store, new MediaExtensionManager([]));
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(movie, stack.Catalog.GetAll());
         var now = DateTimeOffset.UtcNow;
 
-        workflow.SaveOnlineMetadata(movie.Id, fingerprint, new CatalogOnlineMetadataRun(
+        workflow.SaveOnlineMetadata(movie.Id, fingerprint,
             new Dictionary<string, string> { ["Title"] = "Earlier title", ["Genre"] = "Drama" },
-            [MetadataGatheringResult.Success("imdb", "https://imdb.test/title/1")]), now);
-        workflow.SaveOnlineMetadata(movie.Id, fingerprint, new CatalogOnlineMetadataRun(
+            [MetadataGatheringResult.Success("imdb", "https://imdb.test/title/1")], now);
+        workflow.SaveOnlineMetadata(movie.Id, fingerprint,
             new Dictionary<string, string> { ["title"] = " ", ["Director"] = "New director" },
-            [MetadataGatheringResult.Success("wikipedia", "https://wikipedia.test/wiki/Film")]),
+            [MetadataGatheringResult.Success("wikipedia", "https://wikipedia.test/wiki/Film")],
             now.AddSeconds(1), preserveMissingFacts: true);
 
         var record = Assert.Single(store.GetRecordsForEntry(movie.Id));
@@ -225,60 +225,61 @@ public sealed class AiDescriptionTests : IDisposable
         string sourceId, string? sourceUrl, params (string Key, string Value)[] facts) =>
         (MetadataGatheringResult.Success(sourceId, sourceUrl), facts);
 
-    private static CatalogOnlineMetadataRun RunOf(
-        params (MetadataGatheringResult Result, (string Key, string Value)[] Facts)[] completed) => new(
-        completed.SelectMany(source => source.Facts)
-            .GroupBy(fact => fact.Key, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.First().Value, StringComparer.OrdinalIgnoreCase),
-        completed.Select(source => source.Result).ToArray());
-
-    private sealed class FakeOnlineMetadataService : ICatalogOnlineMetadataService
+    private sealed class MetadataFixture
     {
-        private readonly Func<IReadOnlyList<string>, CancellationToken, Task<CatalogOnlineMetadataRun>> fetch;
-
-        public FakeOnlineMetadataService(
-            (MetadataGatheringResult Result, (string Key, string Value)[] Facts)[] completed, params string[] sourceIds)
-            : this((requested, _) => Task.FromResult(RunOf(completed
-                .Where(source => requested.Contains(source.Result.SourceId)).ToArray())), sourceIds)
+        public MetadataFixture((MetadataGatheringResult Result, (string Key, string Value)[] Facts)[] completed,
+            params string[] sourceIds)
         {
+            Manager = new MediaExtensionManager(sourceIds.Select((id, index) =>
+                new MediaProvider(id, "1", new Gatherer(this, id, completed)) { PriorityOverride = -index }));
         }
 
-        public FakeOnlineMetadataService(
-            Func<IReadOnlyList<string>, CancellationToken, Task<CatalogOnlineMetadataRun>> fetch, params string[] sourceIds)
-        {
-            this.fetch = fetch;
-            SourceIds = sourceIds;
-        }
-
-        public IReadOnlyList<string> SourceIds { get; }
-
-        public IReadOnlyList<string> KnownHosts => [];
-
-        public int Calls { get; private set; }
-
+        public MediaExtensionManager Manager { get; }
+        public List<string> Requested { get; } = [];
+        public int Calls => Requested.Count;
         public MetadataTarget? LastTarget { get; private set; }
         public string? LastLanguage { get; private set; }
-        public IReadOnlyDictionary<string, string>? LastProperties { get; private set; }
+        public IReadOnlyDictionary<string, object>? LastProperties { get; private set; }
         public string? LastMimeType { get; private set; }
         public Stream? LastFileStream { get; private set; }
+        public IReadOnlyList<string> LastSourceIds => [Requested[^1]];
 
-        public IReadOnlyList<string>? LastSourceIds { get; private set; }
-
-        public TimeSpan LastTimeout { get; private set; }
-
-        public Task<CatalogOnlineMetadataRun> FetchAsync(IReadOnlyList<string> sourceIds, MetadataTarget target, string language,
-            IReadOnlyDictionary<string, string> properties, TimeSpan timeout, CancellationToken cancellationToken,
-            MetadataGatheringInput? file = null)
+        private sealed class Gatherer(MetadataFixture fixture, string id,
+            (MetadataGatheringResult Result, (string Key, string Value)[] Facts)[] completed) : IMetadataGatherer
         {
-            Calls++;
-            LastTarget = target;
-            LastLanguage = language;
-            LastProperties = new Dictionary<string, string>(properties, StringComparer.OrdinalIgnoreCase);
-            LastMimeType = file?.MimeType;
-            LastFileStream = file?.Stream;
-            LastSourceIds = sourceIds;
-            LastTimeout = timeout;
-            return fetch(sourceIds, cancellationToken);
+            public string SourceId => id;
+            public string DisplayName => id;
+            public bool IsSupported(MetadataGatheringInput input) => true;
+
+            public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+                CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(id));
+
+            public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+                MetadataGatheringInput input, CancellationToken cancellationToken)
+            {
+                fixture.Requested.Add(id);
+                fixture.LastTarget = target;
+                fixture.LastLanguage = (string)properties["Language"];
+                fixture.LastProperties = new Dictionary<string, object>(properties, StringComparer.OrdinalIgnoreCase);
+                fixture.LastMimeType = input.MimeType;
+                try
+                {
+                    fixture.LastFileStream = input.Stream;
+                }
+                catch (MetadataInputStreamUnavailableException)
+                {
+                    fixture.LastFileStream = null;
+                }
+
+                foreach (var source in completed)
+                {
+                    if (source.Result.SourceId != id) continue;
+                    foreach (var (key, value) in source.Facts) properties[key] = value;
+                    return Task.FromResult(source.Result);
+                }
+
+                return Task.FromResult(MetadataGatheringResult.Skip(id));
+            }
         }
     }
 
@@ -630,8 +631,8 @@ public sealed class AiDescriptionTests : IDisposable
         entry.Properties["Genre"] = "Drama|Horror";
         entry.Properties["Type"] = "Movie";
         stack.Catalog.Save("entry", entry);
-        var online = new FakeOnlineMetadataService([], "wikipedia");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
+        var online = new MetadataFixture([], "wikipedia");
+        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
 
         await service.EnrichAsync("entry", CancellationToken.None);
 
@@ -655,12 +656,12 @@ public sealed class AiDescriptionTests : IDisposable
             observed = context;
             return Task.FromResult(FakeCapability.Describe("generated"));
         });
-        var online = new FakeOnlineMetadataService(
+        var online = new MetadataFixture(
         [
             Ok("imdb", "https://www.imdb.test/title/1", ("Title", "The Film"), ("Genre", "Drama")),
             Ok("wikipedia", "https://en.wikipedia.test/wiki/Film", ("Plot", "A plot."))
         ], "imdb", "wikipedia");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
 
         await service.EnrichAsync("entry", CancellationToken.None);
 
@@ -676,7 +677,6 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(online.LastLanguage));
         Assert.Equal(["wikipedia"], online.LastSourceIds);
         Assert.Equal(2, online.Calls);
-        Assert.Equal(CatalogMetadataWorkflow.DefaultOnlineMetadataTimeout, online.LastTimeout);
 
         var fields = Fields(store, "entry");
         Assert.Equal("The Film", fields["Title"]);
@@ -698,11 +698,11 @@ public sealed class AiDescriptionTests : IDisposable
         var entry = Entry("entry", name: "entry.mkv");
         entry.Properties["ScannedImdbId"] = "665202";
         stack.Catalog.Save("entry", entry);
-        var online = new FakeOnlineMetadataService(
+        var online = new MetadataFixture(
         [
             Ok("wikipedia", "https://en.wikipedia.test/wiki/Film", ("Title", "From Wiki"))
         ], "imdb", "wikipedia");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
 
         await service.EnrichAsync("entry", CancellationToken.None);
 
@@ -718,9 +718,9 @@ public sealed class AiDescriptionTests : IDisposable
         using var stack = new Stack();
         using var store = StoreOf(stack);
         stack.Catalog.Save("entry", Entry("entry"));
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
-            new OnlineMetadataProvider("slow-plugin", "1.0.0", new SlowSource(TimeSpan.FromSeconds(10)))
+            new MediaProvider("slow-plugin", "1.0.0", new SlowSource(TimeSpan.FromSeconds(10)))
         ]);
         var service = new CatalogMetadataWorkflow(stack.Catalog, store, manager,
             onlineMetadataTimeout: TimeSpan.FromMilliseconds(50));
@@ -744,35 +744,23 @@ public sealed class AiDescriptionTests : IDisposable
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
-        using var workspace = new TestWorkspace();
         var entry = Entry("entry", "The Film.unknown-extension");
-        var path = Path.Combine(workspace.Root, entry.Name);
-        await File.WriteAllBytesAsync(path, [1]);
-        entry.Properties[KnownPropertyKeys.FullName] = path;
         entry.Properties[KnownPropertyKeys.MimeType] = "video/mp4";
         entry.Properties["ImdbId"] = "123";
         entry.Properties["AniDbId"] = "456";
         entry.Properties["ScannedAnimeNewsNetworkId"] = "789";
         stack.Catalog.Save(entry.Id, entry);
 
-        var requested = new List<string>();
-        var online = new FakeOnlineMetadataService((ids, _) =>
-        {
-            requested.AddRange(ids);
-            return Task.FromResult(ids.Contains(VideoIdentityCache.IdentitySourceId)
-                ? RunOf(Ok(VideoIdentityCache.IdentitySourceId, null, ("ImdbId", "665202"), ("Title", "Matched Film")))
-                : RunOf());
-        }, VideoIdentityCache.IdentitySourceId, "imdb", "anidb", "ann", "wikipedia");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
+        var online = new MetadataFixture([], "imdb", "anidb", "ann", "wikipedia");
+        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
 
         await service.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: fillMissingData);
 
-        Assert.Equal([VideoIdentityCache.IdentitySourceId, "imdb", "anidb", "ann", "wikipedia"], requested);
-        Assert.Equal("Matched Film", online.LastTarget!.Value);
+        Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], online.Requested);
+        Assert.Equal("The Film", online.LastTarget!.Value);
         Assert.Equal("123", online.LastProperties!["ImdbId"]);
         Assert.Equal("video/mp4", online.LastMimeType);
         Assert.Equal(0, await online.LastFileStream!.ReadAsync(new byte[1]));
-        Assert.Contains(store.GetRecordsForEntry(entry.Id), record => record.Capability == VideoIdentityCache.Capability);
 
         entry = stack.Catalog.Get(entry.Id)!;
         entry.Properties.Remove(KnownPropertyKeys.MimeType);
@@ -793,11 +781,11 @@ public sealed class AiDescriptionTests : IDisposable
             };
         }
         stack.Catalog.Save(entry.Id, entry);
-        requested.Clear();
+        online.Requested.Clear();
 
         await service.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: fillMissingData);
 
-        Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], requested);
+        Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], online.Requested);
         Assert.Equal("The Film", online.LastTarget!.Value);
         Assert.Equal("123", online.LastProperties!["ImdbId"]);
         if (isFile)
@@ -812,7 +800,7 @@ public sealed class AiDescriptionTests : IDisposable
     }
 
     [Fact]
-    public async Task VideoIdentityCapability_RunsBeforeEnrichmentAndSuppliesTheEpisodeId()
+    public async Task OptInFileGatherer_IsCachedAndSuppliesFactsToOnlineGatherers()
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
@@ -831,7 +819,11 @@ public sealed class AiDescriptionTests : IDisposable
         var order = new List<string>();
         var identity = new RecordingVideoIdentitySource(order);
         var imdb = new RecordingImdbSource(order);
-        var online = new OnlineMetadataExtensionManager([new("fixture.identity", "1", identity), new("fixture.imdb", "1", imdb)]);
+        var online = new MediaExtensionManager(
+        [
+            new MediaProvider("fixture.identity", "1", identity) { PriorityOverride = 10 },
+            new MediaProvider("fixture.imdb", "1", imdb)
+        ]);
         var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
 
         await service.EnrichAsync("entry", CancellationToken.None);
@@ -842,13 +834,23 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Equal(1L, imdb.ObservedProperties["Length"]);
         Assert.Equal(MetadataTargetKind.Text, imdb.Target?.Kind);
         Assert.Equal("Office Olympics", Fields(store, "entry")["Title"]);
+        Assert.Contains(store.GetRecordsForEntry(entry.Id), record =>
+            record.PluginId == "fixture.identity" && record.State == MediaCacheRecordState.Captured);
+
+        order.Clear();
+        await service.EnrichAsync("entry", CancellationToken.None);
+
+        Assert.Equal(["imdb"], order);
+        Assert.Equal("665202", imdb.ObservedProperties!["ImdbId"]);
     }
 
     private sealed class RecordingVideoIdentitySource(List<string> order) : IMetadataGatherer
     {
-        public string SourceId => VideoIdentityCache.IdentitySourceId;
+        public string SourceId => "test-file-identity";
+        public bool IsOptIn => true;
         public string DisplayName => "Fixture video identity";
-        public bool IsSupported(MetadataGatheringInput input) => input.MimeType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
+        public bool IsSupported(MetadataGatheringInput input) => input.FileName is not null &&
+            input.MimeType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
         public IReadOnlyList<string> KnownHosts => [];
 
         public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
@@ -942,9 +944,9 @@ public sealed class AiDescriptionTests : IDisposable
             Capture("test.audio", new Dictionary<string, string> { ["Title"] = "A Track", ["Artist"] = "An Artist" });
         }
 
-        var online = new FakeOnlineMetadataService(
+        var online = new MetadataFixture(
             [Ok(source, null, ("Title", "Matched title"))], "imdb", "musicbrainz", "openlibrary");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
 
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 
@@ -962,8 +964,8 @@ public sealed class AiDescriptionTests : IDisposable
         using var store = StoreOf(stack);
         var entry = Entry("entry", "unknown.flac");
         stack.Catalog.Save(entry.Id, entry);
-        var online = new FakeOnlineMetadataService([], "musicbrainz");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
+        var online = new MetadataFixture([], "musicbrainz");
+        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
 
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 
@@ -979,8 +981,8 @@ public sealed class AiDescriptionTests : IDisposable
         entry.Properties[KnownPropertyKeys.MimeType] = "video/x-msvideo";
         entry.Properties["AniDbId"] = "123";
         stack.Catalog.Save("entry", entry);
-        var online = new FakeOnlineMetadataService([], "anidb", "ann", "imdb", "wikipedia");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
+        var online = new MetadataFixture([], "anidb", "ann", "imdb", "wikipedia");
+        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
 
         await service.EnrichAsync("entry", CancellationToken.None);
 
@@ -1007,8 +1009,8 @@ public sealed class AiDescriptionTests : IDisposable
         var documents = new FolderCatalogScanner().Scan(new FolderScanOptions(workspace.Root));
         var entry = Assert.Single(documents, doc => doc.Name == videoName);
         stack.Catalog.Save(entry.Id, entry);
-        var online = new FakeOnlineMetadataService([], source);
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online);
+        var online = new MetadataFixture([], source);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
 
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 

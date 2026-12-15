@@ -18,10 +18,13 @@ namespace SkyCD.Plugin.Host.Media;
 public sealed record MediaProvider(string PluginId, string PluginVersion, IPluginCapability Capability)
 {
     public int? PriorityOverride { get; init; } = MetadataPluginPriority.Read(Capability);
+
+    public string? RequiredSourceId { get; init; } =
+        MetadataPluginPriority.ReadAssemblyMetadata(Capability, "SkyCD.OnlineMetadata.Requires");
 }
 
 /// <summary>Runs only providers supplied by the existing enabled/compatible plugin pipeline.</summary>
-public sealed class MediaExtensionManager
+public sealed partial class MediaExtensionManager
 {
     private readonly MediaProvider[] providers;
     private readonly MediaExecutionLimits limits;
@@ -35,7 +38,8 @@ public sealed class MediaExtensionManager
         Func<string, IReadOnlyDictionary<string, string?>>? settingsSource = null,
         ILogger<MediaExtensionManager>? logger = null, MetadataWorkQueue? metadataQueue = null)
     {
-        this.providers = providers.Where(provider => IsMetadataProvider(provider)).ToArray();
+        this.providers = providers.Where(IsMetadataProvider).ToArray();
+        onlineSelection = new(() => SelectOnlineProviders(this.providers));
         this.limits = limits ?? new MediaExecutionLimits();
         this.settingsSource = settingsSource;
         this.logger = logger;

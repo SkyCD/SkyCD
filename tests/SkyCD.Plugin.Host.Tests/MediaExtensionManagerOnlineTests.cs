@@ -12,7 +12,7 @@ using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
 
-public class OnlineMetadataExtensionManagerTests
+public class MediaExtensionManagerOnlineTests
 {
     private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(15);
 
@@ -46,7 +46,7 @@ public class OnlineMetadataExtensionManagerTests
             MetadataGatheringInput input, CancellationToken cancellationToken) => fetch(properties, input, cancellationToken);
     }
 
-    private static OnlineMetadataProvider Provider(string pluginId, IMetadataGatherer capability) =>
+    private static MediaProvider Provider(string pluginId, IMetadataGatherer capability) =>
         new(pluginId, "1.0.0", capability);
 
     private static StubSource Succeeds(string sourceId, string? url, string key, string value) =>
@@ -61,7 +61,7 @@ public class OnlineMetadataExtensionManagerTests
     [Fact]
     public void KnownHostsAreDistinctAndOrderedByPlugin()
     {
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("b", Succeeds("b", null, "Title", "B")),
             Provider("a", new StubSource("a", (_, _, _) => Task.FromResult(MetadataGatheringResult.Skip("a")),
@@ -78,7 +78,7 @@ public class OnlineMetadataExtensionManagerTests
     [Fact]
     public async Task EarlierSourceWinsWhenBothSetTheSameFact()
     {
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("b", Succeeds("b", "https://b.test/1", "Title", "From B")),
             Provider("a", Succeeds("a", "https://a.test/1", "Title", "From A"))
@@ -97,7 +97,7 @@ public class OnlineMetadataExtensionManagerTests
     {
         using var stream = new MemoryStream();
         using var file = new MetadataGatheringInput(stream) { MimeType = "video/mp4" };
-        var first = Provider("first", Succeeds("first", null, "ImdbId", "tt0133093")) with { Priority = 100 };
+        var first = Provider("first", Succeeds("first", null, "ImdbId", "tt0133093")) with { PriorityOverride = 100 };
         var next = Provider("next", new StubSource("next", (properties, input, _) =>
         {
             Assert.Same(stream, input.Stream);
@@ -106,7 +106,7 @@ public class OnlineMetadataExtensionManagerTests
             properties["Title"] = "The Matrix";
             return Task.FromResult(MetadataGatheringResult.Success("next"));
         }));
-        var manager = new OnlineMetadataExtensionManager([next, first]);
+        var manager = new MediaExtensionManager([next, first]);
 
         var run = await manager.FetchAsync(["next", "first"], Target(), "en", new Dictionary<string, string>(),
             LookupTimeout, CancellationToken.None, file);
@@ -130,7 +130,7 @@ public class OnlineMetadataExtensionManagerTests
             properties.Remove("Removed");
             return Task.FromResult(MetadataGatheringResult.Success("provider"));
         });
-        var manager = new OnlineMetadataExtensionManager([Provider("provider", provider)]);
+        var manager = new MediaExtensionManager([Provider("provider", provider)]);
 
         var run = await manager.FetchAsync(["provider"], Target(), "en", initial, LookupTimeout, CancellationToken.None);
 
@@ -163,7 +163,7 @@ public class OnlineMetadataExtensionManagerTests
             properties["Count"] = 10L;
             return Task.FromResult(MetadataGatheringResult.Success("next"));
         });
-        var manager = new OnlineMetadataExtensionManager([Provider("first", first), Provider("next", next)]);
+        var manager = new MediaExtensionManager([Provider("first", first), Provider("next", next)]);
 
         var run = await manager.FetchAsync(["first", "next"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
 
@@ -188,7 +188,7 @@ public class OnlineMetadataExtensionManagerTests
             return Task.FromResult(MetadataGatheringResult.Success("first"));
         })) with
         {
-            Priority = 20
+            PriorityOverride = 20
         };
         var failed = Provider("failed", new StubSource("failed", (properties, _, _) =>
         {
@@ -196,7 +196,7 @@ public class OnlineMetadataExtensionManagerTests
             throw new HttpRequestException("Lookup failed after publishing the director.");
         })) with
         {
-            Priority = 10
+            PriorityOverride = 10
         };
         var last = Provider("last", new StubSource("last", (properties, _, _) =>
         {
@@ -206,7 +206,7 @@ public class OnlineMetadataExtensionManagerTests
             properties["Year"] = "1999";
             return Task.FromResult(MetadataGatheringResult.Success("last"));
         }));
-        var manager = new OnlineMetadataExtensionManager([last, failed, first]);
+        var manager = new MediaExtensionManager([last, failed, first]);
 
         var run = await manager.FetchAsync(["last", "failed", "first"], Target(), "en", initial, LookupTimeout, CancellationToken.None);
 
@@ -227,11 +227,11 @@ public class OnlineMetadataExtensionManagerTests
         };
         var identity = Provider("opensubtitles", Succeeds("opensubtitles", null, "Title", "OpenSubtitles")) with
         {
-            Priority = 100
+            PriorityOverride = 100
         };
-        Assert.Empty(new OnlineMetadataExtensionManager([metadata]).SourceIds);
+        Assert.Empty(new MediaExtensionManager([metadata]).SourceIds);
 
-        var manager = new OnlineMetadataExtensionManager([metadata, identity]);
+        var manager = new MediaExtensionManager([metadata, identity]);
         var run = await manager.FetchAsync(["imdb", "opensubtitles"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
 
         Assert.Equal(["opensubtitles", "imdb"], manager.SourceIds);
@@ -242,7 +242,7 @@ public class OnlineMetadataExtensionManagerTests
     public async Task AFailingSourceDoesNotBlockTheOthers()
     {
         var bad = new StubSource("bad", (_, _, _) => throw new HttpRequestException("boom"));
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("a", bad),
             Provider("b", Succeeds("good", "https://good.test/1", "Title", "Good"))
@@ -262,7 +262,7 @@ public class OnlineMetadataExtensionManagerTests
             await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, token);
             return MetadataGatheringResult.Success("slow");
         });
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("a", slow),
             Provider("b", Succeeds("good", "https://good.test/1", "Title", "Good"))
@@ -296,7 +296,7 @@ public class OnlineMetadataExtensionManagerTests
             Assert.False(properties.ContainsKey("Late"));
             return MetadataGatheringResult.Success("next");
         });
-        var manager = new OnlineMetadataExtensionManager([Provider("a", slow), Provider("b", next)]);
+        var manager = new MediaExtensionManager([Provider("a", slow), Provider("b", next)]);
 
         var run = await manager.FetchAsync(["slow", "next"], Target(), "en", new Dictionary<string, string>(), TimeSpan.FromSeconds(1),
             CancellationToken.None);
@@ -310,7 +310,7 @@ public class OnlineMetadataExtensionManagerTests
     public async Task SourcesAreProcessedInTheRequestedOrderOnly()
     {
         var seen = new List<string>();
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("a", new StubSource("a", (_, _, _) => { seen.Add("a"); return Task.FromResult(MetadataGatheringResult.Skip("a")); })),
             Provider("b", new StubSource("b", (_, _, _) => { seen.Add("b"); return Task.FromResult(MetadataGatheringResult.Skip("b")); }))
@@ -325,7 +325,7 @@ public class OnlineMetadataExtensionManagerTests
     public async Task UnknownSourceIdIsSkippedWithoutFetching()
     {
         var fetched = false;
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("a", new StubSource("a", (_, _, _) =>
             {
@@ -345,7 +345,7 @@ public class OnlineMetadataExtensionManagerTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("a", new StubSource("a", async (_, _, token) =>
             {
