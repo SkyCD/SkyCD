@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Couchbase.Lite.Query;
-using SkyCD.Couchbase.Repository;
+using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents.Enum;
 
 namespace SkyCD.Documents.Repository;

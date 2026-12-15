@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.Storage;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Capabilities;

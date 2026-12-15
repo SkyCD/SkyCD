@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Runtime.Security;

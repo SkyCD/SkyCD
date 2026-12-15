@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.App;
 using SkyCD.App.Views;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;

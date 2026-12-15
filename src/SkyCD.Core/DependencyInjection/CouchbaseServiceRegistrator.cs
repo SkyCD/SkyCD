@@ -3,8 +3,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using DryIoc;
+using SkyCD.Database.CouchbaseLite;
 
-namespace SkyCD.Couchbase.DependencyInjection;
+namespace SkyCD.Core.DependencyInjection;
 
 public sealed class CouchbaseServiceRegistrator
 {

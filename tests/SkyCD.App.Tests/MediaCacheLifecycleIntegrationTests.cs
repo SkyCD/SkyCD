@@ -8,8 +8,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Couchbase.Lite;
 using DryIoc;
-using SkyCD.Couchbase;
-using SkyCD.Couchbase.DependencyInjection;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
@@ -21,6 +21,7 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.TestSupport;
 using Xunit;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.App.Tests;
 
@@ -810,10 +811,10 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         Assert.NotNull(store.GetStatistics());
     }
 
-    private Database OpenDatabase() =>
+    private CblDatabase OpenDatabase() =>
         new("media-cache-tests", new DatabaseConfiguration { Directory = sandbox.DatabaseDirectory });
 
-    private static CatalogDocumentRepository CreateCatalogRepository(Database database)
+    private static CatalogDocumentRepository CreateCatalogRepository(CblDatabase database)
     {
         var collection = database.GetCollection("catalog", Collection.DefaultScopeName)
                          ?? database.CreateCollection("catalog", Collection.DefaultScopeName);

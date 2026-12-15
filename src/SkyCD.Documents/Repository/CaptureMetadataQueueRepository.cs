@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using SkyCD.Couchbase;
-using SkyCD.Couchbase.Repository;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Database.CouchbaseLite.Repository;
 
 namespace SkyCD.Documents.Repository;
 

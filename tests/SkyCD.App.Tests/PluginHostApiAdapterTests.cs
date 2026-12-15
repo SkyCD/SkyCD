@@ -9,6 +9,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.App.Tests;
 
@@ -53,10 +54,10 @@ public sealed class PluginHostApiAdapterTests
         Assert.DoesNotContain(entries, entry => entry.Id == "missing");
     }
 
-    private static Database OpenDatabase(string directory) =>
+    private static CblDatabase OpenDatabase(string directory) =>
         new("adapters", new DatabaseConfiguration { Directory = directory });
 
-    private static CatalogDocumentRepository OpenCatalog(Database database)
+    private static CatalogDocumentRepository OpenCatalog(CblDatabase database)
     {
         var collection = database.GetDefaultCollection();
         var repository = new CatalogDocumentRepository();

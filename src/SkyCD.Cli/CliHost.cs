@@ -20,7 +20,7 @@ using SkyCD.Cli.Enum;
 using SkyCD.Cli.Extensions;
 using SkyCD.Cli.Exceptions;
 using SkyCD.Cli.Execution;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Cli;

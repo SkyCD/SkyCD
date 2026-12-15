@@ -15,6 +15,7 @@ using SkyCD.Presentation.Staging;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.Plugin.Feature.Loans.Tests;
 
@@ -347,10 +348,10 @@ public sealed class CatalogLoanIntegrationTests
         return new CatalogDocument { Id = id, Name = name, Properties = collection };
     }
 
-    private static Database OpenDatabase(string directory) =>
+    private static CblDatabase OpenDatabase(string directory) =>
         new("lending", new DatabaseConfiguration { Directory = directory });
 
-    private static CatalogDocumentRepository OpenCatalog(Database database)
+    private static CatalogDocumentRepository OpenCatalog(CblDatabase database)
     {
         var collection = database.GetDefaultCollection();
         var repository = new CatalogDocumentRepository();

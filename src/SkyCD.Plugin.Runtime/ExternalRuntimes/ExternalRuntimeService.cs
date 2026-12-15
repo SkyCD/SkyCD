@@ -9,7 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Services;
-using SkyCD.Couchbase.Repository;
+using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Documents;
 
 namespace SkyCD.Plugin.Runtime.ExternalRuntimes;

@@ -7,9 +7,10 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Couchbase.Lite;
-using SkyCD.Couchbase.DependencyInjection;
+using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.App.Views;
 
@@ -102,7 +103,7 @@ internal static class DatabaseRecovery
         {
             try
             {
-                using var oldDatabase = new Database("default", new DatabaseConfiguration { Directory = directory });
+                using var oldDatabase = new CblDatabase("default", new DatabaseConfiguration { Directory = directory });
                 using var settings = oldDatabase.GetCollection("settings");
                 using var document = settings?.GetDocument(AppOptionsDocument.DocumentId);
                 lastOpenedCatalogPath = document?.GetString(nameof(AppOptionsDocument.LastOpenedCatalogPath));
@@ -111,7 +112,7 @@ internal static class DatabaseRecovery
         }
 
         Directory.CreateDirectory(staging);
-        using (var database = new Database("default", new DatabaseConfiguration { Directory = staging }))
+        using (var database = new CblDatabase("default", new DatabaseConfiguration { Directory = staging }))
         using (var settings = database.CreateCollection("settings"))
         {
             var repository = new AppOptionsDocumentRepository();

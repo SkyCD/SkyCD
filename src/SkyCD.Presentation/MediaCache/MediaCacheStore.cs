@@ -1,8 +1,9 @@
 using System;
 using Couchbase.Lite;
-using SkyCD.Couchbase;
-using SkyCD.Couchbase.Repository;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -13,7 +14,7 @@ namespace SkyCD.Presentation.MediaCache;
 /// </summary>
 public static class MediaCacheStore
 {
-    public static IMediaCacheStore Create(Database? database = null, MediaCacheRetentionPolicy? policy = null)
+    public static IMediaCacheStore Create(CblDatabase? database = null, MediaCacheRetentionPolicy? policy = null)
     {
         return database is not null
             ? new CouchbaseMediaCacheStore(database, policy)

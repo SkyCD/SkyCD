@@ -1,8 +1,8 @@
 using System;
 using System.Threading.Tasks;
 using DryIoc;
-using SkyCD.Couchbase;
-using SkyCD.Couchbase.DependencyInjection;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;

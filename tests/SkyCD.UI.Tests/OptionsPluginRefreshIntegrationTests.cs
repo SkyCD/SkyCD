@@ -9,7 +9,7 @@ using DryIoc;
 using SkyCD.App.Views;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Versioning;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Managers;

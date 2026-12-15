@@ -12,6 +12,7 @@ using SkyCD.Plugin.Feature.Loans.Views;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.Plugin.Feature.Loans.Tests;
 
@@ -142,10 +143,10 @@ public sealed class ContactDeleteConfirmationTests
         }
     }
 
-    private static Database OpenDatabase(string directory) =>
+    private static CblDatabase OpenDatabase(string directory) =>
         new("loans-contacts-delete", new DatabaseConfiguration { Directory = directory });
 
-    private static CatalogDocumentRepository OpenCatalog(Database database)
+    private static CatalogDocumentRepository OpenCatalog(CblDatabase database)
     {
         var collection = database.GetDefaultCollection();
         var repository = new CatalogDocumentRepository();

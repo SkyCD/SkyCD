@@ -7,7 +7,7 @@ using System.Runtime.Loader;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using SkyCD.Couchbase.Repository;
+using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.SDK.Capabilities;
 using SkyCD.Plugin.Runtime.Discovery;

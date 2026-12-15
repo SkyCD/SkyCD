@@ -12,7 +12,7 @@ using DryIoc;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.DependencyInjection;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.FileFormats;

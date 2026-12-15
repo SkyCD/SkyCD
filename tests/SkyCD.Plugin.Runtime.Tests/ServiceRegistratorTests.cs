@@ -4,7 +4,7 @@ using System.Linq;
 using System.IO;
 using DryIoc;
 using Microsoft.Extensions.Logging;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;

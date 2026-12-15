@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Couchbase.Lite;
 using DryIoc;
-using SkyCD.Couchbase;
-using SkyCD.Couchbase.DependencyInjection;
-using SkyCD.Couchbase.Mapping;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Core.DependencyInjection;
+using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.UI.Controls.Lists;
@@ -17,6 +17,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using Xunit;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.App.Tests;
 
@@ -576,7 +577,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
             Directory = testDatabaseDirectory
         };
 
-        using (var writerDb = new Database("default", configuration))
+        using (var writerDb = new CblDatabase("default", configuration))
         {
             var writerCollection = writerDb.GetCollection("settings", Collection.DefaultScopeName)
                                    ?? writerDb.CreateCollection("settings", Collection.DefaultScopeName);
@@ -584,7 +585,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
             writerCollection.Save(writerDocument);
         }
 
-        using var readerDb = new Database("default", configuration);
+        using var readerDb = new CblDatabase("default", configuration);
         var readerCollection = readerDb.GetCollection("settings", Collection.DefaultScopeName)
                                ?? readerDb.CreateCollection("settings", Collection.DefaultScopeName);
         using var readerDocument = readerCollection.GetDocument(AppOptionsDocument.DocumentId);

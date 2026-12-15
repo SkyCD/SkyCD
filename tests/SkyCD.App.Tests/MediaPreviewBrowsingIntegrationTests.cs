@@ -22,6 +22,7 @@ using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Preview;
 using SkyCD.UI.Localization;
 using Xunit;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.App.Tests;
 
@@ -669,10 +670,10 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
     private static Task<Stream> OpenSource(CancellationToken cancellationToken) =>
         Task.FromResult<Stream>(new MemoryStream(new byte[64]));
 
-    private Database OpenDatabase() =>
+    private CblDatabase OpenDatabase() =>
         new("preview-browsing-tests", new DatabaseConfiguration { Directory = sandbox.DatabaseDirectory });
 
-    private static CatalogDocumentRepository CreateCatalogRepository(Database database)
+    private static CatalogDocumentRepository CreateCatalogRepository(CblDatabase database)
     {
         var collection = database.GetCollection("catalog", Collection.DefaultScopeName)
                          ?? database.CreateCollection("catalog", Collection.DefaultScopeName);

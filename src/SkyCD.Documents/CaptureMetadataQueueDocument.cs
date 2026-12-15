@@ -1,5 +1,5 @@
 using System;
-using SkyCD.Couchbase.Attributes;
+using SkyCD.Database.CouchbaseLite.Attributes;
 using SkyCD.Documents.Repository;
 
 namespace SkyCD.Documents;

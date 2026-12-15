@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Couchbase.Lite;
 using Couchbase.Lite.Query;
-using SkyCD.Couchbase;
-using SkyCD.Couchbase.Mapping;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Database.CouchbaseLite.Mapping;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -22,12 +23,12 @@ public sealed class CouchbaseMediaCacheStore : MediaCacheStoreBase
     private const string BatchIdPropertyName = "BatchId";
     private const string SequencePropertyName = "Sequence";
 
-    private readonly Database database;
+    private readonly CblDatabase database;
     private readonly Collection recordsCollection;
     private readonly Collection stagedCollection;
     private readonly Collection batchesCollection;
 
-    public CouchbaseMediaCacheStore(Database database, MediaCacheRetentionPolicy? defaultPolicy = null)
+    public CouchbaseMediaCacheStore(CblDatabase database, MediaCacheRetentionPolicy? defaultPolicy = null)
         : base(defaultPolicy)
     {
         this.database = database ?? throw new ArgumentNullException(nameof(database));
@@ -237,7 +238,7 @@ public sealed class CouchbaseMediaCacheStore : MediaCacheStoreBase
         });
     }
 
-    private static Collection GetOrCreateCollection(Database database, string collectionName) =>
+    private static Collection GetOrCreateCollection(CblDatabase database, string collectionName) =>
         database.GetCollection(collectionName, Collection.DefaultScopeName)
         ?? database.CreateCollection(collectionName, Collection.DefaultScopeName);
 

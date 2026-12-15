@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using SkyCD.Couchbase.Repository;
+using SkyCD.Database.CouchbaseLite.Repository;
 
 namespace SkyCD.Documents.Repository;
 

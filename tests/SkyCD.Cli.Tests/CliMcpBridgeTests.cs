@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.Enum;
 using SkyCD.Cli.Mcp;
-using SkyCD.Couchbase;
-using SkyCD.Couchbase.Repository;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Database.CouchbaseLite.Repository;
 #if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.Feature.LicenseInventory;
 #endif

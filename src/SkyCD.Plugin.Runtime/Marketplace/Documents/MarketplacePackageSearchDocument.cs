@@ -1,4 +1,4 @@
-using SkyCD.Couchbase.Attributes;
+using SkyCD.Database.CouchbaseLite.Attributes;
 using SkyCD.Plugin.Runtime.Marketplace.Repositories;
 
 namespace SkyCD.Plugin.Runtime.Marketplace.Documents;

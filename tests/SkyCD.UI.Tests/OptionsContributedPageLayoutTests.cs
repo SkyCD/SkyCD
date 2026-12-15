@@ -27,6 +27,7 @@ using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;
 using Xunit;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.UI.Tests;
 
@@ -43,7 +44,7 @@ public sealed class OptionsContributedPageLayoutTests
     {
         const string localizationNamespace = "plugins.feature.loans";
         using var workspace = new TestWorkspace();
-        using var database = new Database("loan-editor", new DatabaseConfiguration { Directory = workspace.Root });
+        using var database = new CblDatabase("loan-editor", new DatabaseConfiguration { Directory = workspace.Root });
         var collection = database.GetDefaultCollection();
         var repository = new CatalogDocumentRepository();
         repository.Initialize(typeof(CatalogDocument), collection.Name, collection);
@@ -121,7 +122,7 @@ public sealed class OptionsContributedPageLayoutTests
     public async Task LoansContactsPage_RendersTheManagerAndAcceptsVerbatimSettings(double scaling)
     {
         using var workspace = new TestWorkspace();
-        using var database = new Database("options-contacts", new DatabaseConfiguration { Directory = workspace.Root });
+        using var database = new CblDatabase("options-contacts", new DatabaseConfiguration { Directory = workspace.Root });
         var collection = database.GetDefaultCollection();
         var repository = new CatalogDocumentRepository();
         repository.Initialize(typeof(CatalogDocument), collection.Name, collection);
