@@ -116,6 +116,17 @@ public sealed class CatalogDocumentQueryTests : IDisposable
         Assert.Empty(await catalog.QueryDocuments().ToListAsync());
     }
 
+    [Fact]
+    public async Task CapturedSnapshotHonorsCancellationDuringEnumeration()
+    {
+        Save("root", "Photos");
+        using var cancellation = new CancellationTokenSource();
+        var snapshot = catalog.ReadDocumentsAsync(cancellation.Token);
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await snapshot.ToArrayAsync());
+    }
+
     private void Save(string id, string name, string? parentId = null, long size = 0) =>
         repository.Save(id, new CatalogDocument
         {
