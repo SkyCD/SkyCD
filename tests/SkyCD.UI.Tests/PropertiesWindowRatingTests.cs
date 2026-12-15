@@ -81,12 +81,34 @@ public class PropertiesWindowRatingTests
     }
 
     [AvaloniaFact]
+    public void GeneralTab_RoundsTheDisplayAndPreservesTheStoredRating()
+    {
+        var (window, viewModel, stars) = ShowProperties(new PropertiesCollection { [KnownPropertyKeys.Rating] = "2.500" });
+        try
+        {
+            Assert.Equal(2.5f, stars.Value);
+            Assert.Equal(3, stars.FillLevel);
+            Assert.Equal([true, true, true, false, false], stars.Stars.Select(star => star.IsFilled));
+            Assert.Equal("2.500", viewModel.GetProperties()[KnownPropertyKeys.Rating]);
+
+            stars.ApplyStarClick(4);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal("4", viewModel.GetProperties()[KnownPropertyKeys.Rating]);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void UnratedEntry_ShowsNoFilledStars()
     {
         var (window, viewModel, stars) = ShowProperties(new PropertiesCollection { ["FullName"] = "/item" });
         try
         {
-            Assert.Equal(StarRating.Unrated, viewModel.Rating);
+            Assert.Equal(0, viewModel.Rating);
             Assert.Equal(0, stars.Value);
             Assert.DoesNotContain(stars.Stars, star => star.IsFilled);
             Assert.Equal(LocalizationService.Current.Get(UiKeys.RatingNotSet), AutomationProperties.GetHelpText(stars));

@@ -215,7 +215,7 @@ public class StarRatingControlTests
         Assert.False(range.IsReadOnly);
 
         range.SetValue(4.4);
-        Assert.Equal(4, range.Value);
+        Assert.Equal(4.4f, range.Value);
 
         range.SetValue(9);
         Assert.Equal(StarRatingControl.MaximumValue, range.Value);

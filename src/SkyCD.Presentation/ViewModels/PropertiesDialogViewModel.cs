@@ -19,7 +19,6 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Text.Formatting;
 using SkyCD.UI.Controls.Properties;
-using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.Plugin.Runtime.Security;
 
@@ -391,7 +390,6 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
         RefreshInfoProperties();
         OnPropertyChanged(nameof(DescriptionHeader));
-        OnPropertyChanged(nameof(RatingValueText));
     }
 
     /// <summary>
@@ -476,14 +474,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// Cancel simply drops the view model so the stored rating is restored the next time properties open.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RatingValueText))]
-    private int rating;
-
-    /// <summary>Number of stars currently selected, 0 when the entry is unrated.</summary>
-    public string RatingValueText =>
-        Rating <= StarRating.Unrated
-            ? LocalizationService.Current.Get(UiKeys.RatingNotSet)
-            : LocalizationService.Current.Format(UiKeys.RatingValue, Rating, StarRating.MaximumValue);
+    private float rating;
 
     private bool IsRatingProperty(string name) =>
         name.Equals(KnownPropertyKeys.Rating, StringComparison.Ordinal) ||
@@ -515,8 +506,17 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         return ambiguous ? null : alias;
     }
 
-    private int ReadStoredRating() =>
-        FindStoredRatingKey() is { } key ? StarRating.Parse(sourceProperties[key]) : StarRating.Unrated;
+    private float ReadStoredRating()
+    {
+        if (FindStoredRatingKey() is not { } key)
+        {
+            return 0;
+        }
+
+        var storedValue = Convert.ToString(sourceProperties[key], CultureInfo.InvariantCulture);
+        return float.TryParse(storedValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            && float.IsFinite(value) && value > 0 ? value : 0;
+    }
 
     private static string? ReadCatalogDescription(PropertiesCollection properties)
     {
@@ -536,9 +536,9 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (StarRating.ToStoredValue(Rating) is { } stars)
+        if (Rating > 0)
         {
-            result[KnownPropertyKeys.Rating] = stars;
+            result[KnownPropertyKeys.Rating] = Rating.ToString(CultureInfo.InvariantCulture);
         }
         else if (result.Keys.Any(IsRatingAlias))
         {
