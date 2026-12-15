@@ -111,6 +111,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         var cataloged = Assert.IsType<CatalogDocument>(catalog.Get(firstFile.Id));
         Assert.Equal("searchable file body", cataloged.Properties[KnownPropertyKeys.TextExcerpt]);
         Assert.Equal("captured", cataloged.Properties["hash"]);
+        Assert.Equal("archive", cataloged.Properties[KnownPropertyKeys.Attributes]);
         var match = Assert.Single(CatalogFindService.Search(catalog.GetAll(), "searchable file body"));
         Assert.Equal(firstFile.Id, match.Document.Id);
         Assert.Equal(1, capability.Calls);
@@ -145,7 +146,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
             await gate.Task.WaitAsync(cancellationToken);
             await input.Stream.ReadAtLeastAsync(new byte[1], 1, throwOnEndOfStream: false, cancellationToken);
             return Publish(properties, ("hash", "captured"), (KnownPropertyKeys.TextExcerpt, "searchable file body"),
-                (KnownPropertyKeys.Comment, "Plugin comment"));
+                (KnownPropertyKeys.Comment, "Plugin comment"), (KnownPropertyKeys.Attributes, "archive"));
         }
     }
 

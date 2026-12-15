@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Couchbase.Lite;
 using SkyCD.Documents.Collections;
+using SkyCD.Plugin.Runtime.Security;
+using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.Scanning;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 
 namespace SkyCD.Presentation.MediaCache;
@@ -35,9 +38,7 @@ internal static class CatalogMetadataProperties
                     properties.Remove(key);
                 }
             }
-            else if (string.IsNullOrWhiteSpace(key) ||
-                (MediaAnnotationPolicy.IsScanFact(key) && !key.Equals(KnownPropertyKeys.MimeType, StringComparison.OrdinalIgnoreCase)) ||
-                value is not (string or bool or long or double or DateTimeOffset))
+            else if (!IsSearchableProperty(key, value))
             {
                 properties.Remove(key);
             }
@@ -74,8 +75,22 @@ internal static class CatalogMetadataProperties
         key.Equals(KnownPropertyKeys.ItemLocation, StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsSearchableProperty(string key, object? value) =>
-        !string.IsNullOrWhiteSpace(key) && !MediaAnnotationPolicy.IsScanFact(key) &&
+        !string.IsNullOrWhiteSpace(key) &&
+        !SourceFields.Contains(key) &&
+        !InternetSourceRefreshSettings.IsCredentialStorageProperty(key) &&
+        !CatalogPropertyProtection.IsEncrypted(value) &&
         value is string or bool or long or double or DateTimeOffset;
+
+    private static readonly HashSet<string> SourceFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        KnownPropertyKeys.FullName,
+        KnownPropertyKeys.RealDirectoryFullName,
+        KnownPropertyKeys.RealDirectoryName,
+        KnownPropertyKeys.RootDirectory,
+        KnownPropertyKeys.ItemLocation,
+        "LocationId",
+        CatalogRecordProjection.SourceTypeProperty
+    };
 
     private static bool IsImage(string key) =>
         key.Equals(KnownPropertyKeys.Thumbnail, StringComparison.OrdinalIgnoreCase) ||

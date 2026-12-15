@@ -8,10 +8,6 @@ namespace SkyCD.Documents;
 /// from 1 to <see cref="MaximumValue"/>. Clearing usually removes the property. When a historical
 /// alias remains, an empty exact <c>rating</c> value records that the entry is unrated.
 /// </summary>
-/// <remarks>
-/// The key is classified as a user annotation by
-/// <c>SkyCD.Presentation.MediaCache.MediaAnnotationPolicy</c>, so rescanning never overwrites it.
-/// </remarks>
 public static class StarRating
 {
     /// <summary>Value that represents "not rated".</summary>

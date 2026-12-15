@@ -9,6 +9,32 @@ namespace SkyCD.Presentation.MediaCache;
 
 public sealed class RequiredFieldRules
 {
+    private static readonly HashSet<string> ScannerFieldNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        KnownPropertyKeys.Name,
+        KnownPropertyKeys.Size,
+        KnownPropertyKeys.LastWriteTime,
+        KnownPropertyKeys.LastAccessTime,
+        KnownPropertyKeys.CreationTime,
+        "IsReadOnly",
+        KnownPropertyKeys.Attributes,
+        KnownPropertyKeys.FullName,
+        KnownPropertyKeys.RealDirectoryFullName,
+        KnownPropertyKeys.RealDirectoryName,
+        KnownPropertyKeys.VolumeLabel,
+        "VolumeSerialNumber",
+        KnownPropertyKeys.RootDirectory,
+        KnownPropertyKeys.AvailableFreeSpace,
+        KnownPropertyKeys.TotalFreeSpace,
+        KnownPropertyKeys.TotalSize,
+        KnownPropertyKeys.DriveType,
+        KnownPropertyKeys.DriveFormat,
+        KnownPropertyKeys.MimeType,
+        KnownPropertyKeys.Icon,
+        "ContentsState",
+        "ScanErrorSummary"
+    };
+
     private readonly Dictionary<string, string[]> rules = new(StringComparer.OrdinalIgnoreCase);
     private readonly MimeTypeRegistry? mimeTypes;
 
@@ -109,5 +135,5 @@ public sealed class RequiredFieldRules
         !field.Equals("Status", StringComparison.OrdinalIgnoreCase) &&
         !field.Equals("LocationId", StringComparison.OrdinalIgnoreCase) &&
         !field.Equals(KnownPropertyKeys.ItemLocation, StringComparison.OrdinalIgnoreCase) &&
-        (field.Equals("Title", StringComparison.OrdinalIgnoreCase) || MediaAnnotationPolicy.IsUserAnnotation(field));
+        !ScannerFieldNames.Contains(field);
 }
