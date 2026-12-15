@@ -1146,6 +1146,11 @@
           "GirCore.Gio-2.0": "[0.8.1]"
         }
       },
+      "SkyCD.IO.OpticalDrives": {
+        "type": "Transitive",
+        "resolved": "1.0.0",
+        "contentHash": "9hki507q1hFvGSUCyldCKWs6wY86ejmb5C0lm4WDDrNm8EMq5SjZWjNpOW/eKjWuKFmpy01KvyDoCmjT6bo8CA=="
+      },
       "SkyCD.Logging": {
         "type": "Transitive",
         "resolved": "0.1.0-alpha.1",
@@ -1668,6 +1673,7 @@
           "SkyCD.Database.CouchbaseLite": "[0.1.0, 0.1.0]",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
+          "SkyCD.IO.OpticalDrives": "[1.0.0, 1.0.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.80, 3.0.0-alpha.80]",
