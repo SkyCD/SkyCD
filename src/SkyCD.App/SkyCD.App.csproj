@@ -39,6 +39,7 @@
         <AvaloniaResource Include="..\..\legacy\SkyCD\Resources\shared_folder.ICO" Link="Assets\legacy\icon-network-folder.ico" />
     </ItemGroup>
     <ItemGroup>
+        <PackageReference Include="Darkspyre.SecureStore" Version="[10.1.1]" />
         <PackageReference Include="SkyCD.UI.Sounds" Version="[0.1.0]" />
         <PackageReference Include="Avalonia" Version="12.1.6" />
         <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
