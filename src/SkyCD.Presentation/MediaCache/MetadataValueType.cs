@@ -1,7 +1,7 @@
 namespace SkyCD.Presentation.MediaCache;
 
 /// <summary>Scalar payload type stored in the media cache. Numeric values are part of the cache format.</summary>
-public enum CachedMetadataType
+public enum MetadataValueType
 {
     Text = 0,
     Integer = 1,

@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Presentation.MediaCache;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -15,51 +14,11 @@ namespace SkyCD.Presentation.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel
 {
-    private Dictionary<string, IReadOnlyList<MediaCacheRecord>>? recordsByEntryId;
-
-    /// <summary>Drops captured records held for the browser projection; called when the cache changes.</summary>
-    private void InvalidateMediaCatalogEffects() => recordsByEntryId = null;
-
-    private Dictionary<string, IReadOnlyList<MediaCacheRecord>> GetRecordsByEntryId()
+    private static void ApplyPreferredNames(IReadOnlyList<CatalogDocument> items)
     {
-        if (recordsByEntryId is not null)
-        {
-            return recordsByEntryId;
-        }
-
-        var map = new Dictionary<string, IReadOnlyList<MediaCacheRecord>>(StringComparer.Ordinal);
-        if (!isDisposed && mediaCacheStore is not null)
-        {
-            foreach (var group in mediaCacheStore.GetAllRecords().GroupBy(record => record.EntryId, StringComparer.Ordinal))
-            {
-                if (!string.IsNullOrWhiteSpace(group.Key))
-                {
-                    map[group.Key] = group.ToArray();
-                }
-            }
-        }
-
-        return recordsByEntryId = map;
-    }
-
-    /// <summary>
-    /// Projects preferred names captured for a previous source state onto the visible entries. An entry whose
-    /// name was renamed since capture keeps the rename, because the captured title no longer describes it.
-    /// </summary>
-    private void ApplyPreferredNames(IReadOnlyList<CatalogDocument> items)
-    {
-        if (items.Count == 0)
-        {
-            return;
-        }
-
-        var records = GetRecordsByEntryId();
         foreach (var item in items)
         {
-            item.SetDisplayName(item.Properties.GetValueOrDefault(KnownPropertyKeys.PreferredName) as string ??
-                (records.TryGetValue(item.Id, out var entryRecords)
-                    ? MediaMetadataCatalogEffects.ResolveDisplayName(item, entryRecords)
-                    : null));
+            item.SetDisplayName(item.Properties.GetValueOrDefault(KnownPropertyKeys.PreferredName) as string);
         }
     }
 
@@ -86,7 +45,7 @@ public partial class MainWindowViewModel
             }
 
             var names = tags.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Distinct(StringComparer.OrdinalIgnoreCase).Take(MediaMetadataCatalogEffects.MaxTagsPerEntry);
+                .Distinct(StringComparer.OrdinalIgnoreCase).Take(32);
             var tagIds = new List<string>();
             foreach (var name in names)
             {

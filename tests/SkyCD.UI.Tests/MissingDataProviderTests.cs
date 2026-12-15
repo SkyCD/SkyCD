@@ -36,7 +36,6 @@ public sealed class MissingDataProviderTests
         using var container = new Container();
         new CouchbaseServiceRegistrator().RegisterServices(container);
         var catalog = (CatalogDocumentRepository)container.Resolve<RepositoryManager>().For<CatalogDocument>();
-        using var store = MediaCacheStore.Create();
         var file = new CatalogDocument { Id = "provider-test", Name = "Cowboy Bebop.mkv", Type = CatalogDocumentType.File };
         file.Properties["Title"] = "Cowboy Bebop";
         file.Properties["Year"] = "1998";
@@ -53,7 +52,7 @@ public sealed class MissingDataProviderTests
             new("imdb", "1", imdb), new("anidb", "1", aniDb), new("ann", "1", ann)
         ]);
 
-        var window = new MissingDataWindow([file], new MissingDataEditor(catalog, store), null, sources: sources)
+        var window = new MissingDataWindow([file], new MissingDataEditor(catalog), null, sources: sources)
         {
             Width = 480,
             Height = 360

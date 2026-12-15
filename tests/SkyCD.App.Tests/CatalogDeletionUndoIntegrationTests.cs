@@ -387,7 +387,7 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
     // ---------------------------------------------------------------- capacity and feedback
 
     [Fact]
-    public async Task HistoryCapacityEviction_ReleasesCachePinsAndReportsToTheUser()
+    public void HistoryCapacityEviction_ReportsToTheUser()
     {
         using var context = new TestContext();
         context.SeedCatalog();
@@ -400,14 +400,12 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
         var interstellar = context.Catalog.Get("interstellar")!;
 
         Assert.True(manager.RecordDeletion([scifi, interstellar]));
-        Assert.True(manager.CachePins.IsPinned("interstellar"));
 
         // Two more deletions push the first snapshot out of a history of size two.
         manager.RecordDeletion([context.Catalog.Get("drama")!]);
         manager.RecordDeletion([context.Catalog.Get("track-1")!]);
 
         Assert.NotEmpty(evicted);
-        Assert.False(manager.CachePins.IsPinned("interstellar"));
         Assert.Equal(2, manager.History.UndoCount);
     }
 

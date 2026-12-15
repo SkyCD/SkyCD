@@ -43,14 +43,13 @@ test asserts none exists.
 can tell whether the numbers were already corrected.
 
 Version 2 added `Tags`, `Comment` and `Rating`. `Tags` carries the `Tags` role, so the host assigns
-the keywords as catalog tags through the existing media-cache effects. There is no hierarchical
+the keywords as catalog tags from the gathered tag property. There is no hierarchical
 expansion: `lr:hierarchicalSubject` is not read, so `Places|Beach|Sunset` stays one keyword. Bare XMP
 sidecars are claimed by a separate plugin (`docs/plugins/xmp.md`), and OS-assigned properties by
 `SkyCD.Plugin.Metadata.FileMetadata` (`docs/plugins/file-metadata.md`); each carrier is claimed once.
 
-Provenance is not a field: it is the record identity the host stores (plugin id, plugin version, capability
-type, schema id, schema version), per `docs/architecture/media-cache-lifecycle.md`. A capture date is never
-invented — an absent EXIF date produces no `CapturedAt` value rather than a fallback to the file timestamp.
+The host saves the gathered properties on the catalog entry. An absent EXIF date leaves the capture-date
+field empty.
 
 ## Embedded tag carriers
 
