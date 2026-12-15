@@ -1,4 +1,5 @@
 using System;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.SDK.Capabilities.Storage;
 using CblDatabase = Couchbase.Lite.Database;
 using SkyCD.SDK.Services;
@@ -17,6 +18,13 @@ public sealed class AppPluginStorageApi(CblDatabase database, string pluginId) :
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return PluginStorageCollections.CreateTemporary(database, name);
+    }
+
+    /// <inheritdoc />
+    public void RunInBatch(Action operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        DatabaseGate.InBatch(database, operation);
     }
 
     /// <inheritdoc />
