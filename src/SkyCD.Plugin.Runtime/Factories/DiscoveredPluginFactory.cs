@@ -42,7 +42,7 @@ public sealed class DiscoveredPluginFactory
         new(typeof(IRuntimeManager), (factory, plugin) =>
             BindPluginService(factory.resolveRuntimeService, plugin.Id)),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
-        new(typeof(IArtifactIntelligentServicesProvider), (factory, _) => () => factory.aiServices),
+        new(typeof(IArtifactIntelligentService), (factory, _) => () => factory.aiServices),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
         new(typeof(IPluginDatabaseService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
