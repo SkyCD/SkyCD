@@ -184,7 +184,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         public int Calls { get; private set; }
         public string? SeenTitle { get; private set; }
         public string? SeenExcerpt { get; private set; }
-        public byte[]? SeenImage { get; private set; }
+        public IReadOnlyList<ReadOnlyMemory<byte>> SeenImages { get; private set; } = [];
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
@@ -199,7 +199,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
             Calls++;
             SeenTitle = properties.TryGetValue("Title", out var title) ? title as string : null;
             SeenExcerpt = properties.TryGetValue("TextExcerpt", out var excerpt) ? excerpt as string : null;
-            SeenImage = input.Artifacts.SingleOrDefault()?.Data.ToArray();
+            SeenImages = input.Artifacts.GetValueOrDefault("image/png") ?? [];
             properties[KnownPropertyKeys.Description] = "Generated description";
             return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
@@ -302,6 +302,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         stack.Catalog.Save(entry.Id, entry);
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, stack.Catalog.GetAll());
         byte[] image = [137, 80, 78, 71, 13, 10, 26, 10];
+        byte[] cover = [137, 80, 78, 71, 0, 0, 0, 1];
         var record = new MediaCacheRecord
         {
             Id = "scanner-result",
@@ -317,10 +318,15 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
                 {
                     Key = "Thumbnail", ContentType = "image/png", Length = image.Length,
                     Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image))
+                },
+                new()
+                {
+                    Key = "Cover", ContentType = "image/png", Length = cover.Length,
+                    Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(cover))
                 }
             ]
         };
-        store.Save(new MediaCachePayload(record, new Dictionary<string, byte[]> { ["Thumbnail"] = image }));
+        store.Save(new MediaCachePayload(record, new Dictionary<string, byte[]> { ["Thumbnail"] = image, ["Cover"] = cover }));
         var gatherer = new DescriptionGatherer();
         var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
             new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
@@ -335,7 +341,9 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal(1, gatherer.Calls);
         Assert.Equal("Example", gatherer.SeenTitle);
         Assert.Equal("Excerpt", gatherer.SeenExcerpt);
-        Assert.Equal(image, gatherer.SeenImage);
+        Assert.Equal(2, gatherer.SeenImages.Count);
+        Assert.Contains(gatherer.SeenImages, payload => payload.Span.SequenceEqual(image));
+        Assert.Contains(gatherer.SeenImages, payload => payload.Span.SequenceEqual(cover));
 
         var offline = new CatalogMetadataWorkflow(stack.Catalog, store, new MediaExtensionManager([]));
         Assert.Equal("Generated description", offline.ReadField(entry.Id, KnownPropertyKeys.Description));

@@ -87,7 +87,7 @@ public sealed class CatalogMetadataWorkflow
             await CaptureOptInMetadataAsync(entry, cancellationToken).ConfigureAwait(false);
 
         var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var artifacts = new List<MetadataInputArtifact>();
+        var cachedArtifacts = new Dictionary<string, List<ReadOnlyMemory<byte>>>(StringComparer.OrdinalIgnoreCase);
         var remainingBytes = 4 * 1024 * 1024;
         var currentRecords = store.GetRecordsForEntry(entry.Id).Where(record =>
                 record.Fingerprint == fingerprint && record.State == MediaCacheRecordState.Captured)
@@ -120,12 +120,20 @@ public sealed class CatalogMetadataWorkflow
                 if (store.TryReadArtifact(record.Id, artifact.Key, out var data) && data.Length <= remainingBytes &&
                     Convert.ToHexString(SHA256.HashData(data)).Equals(artifact.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
-                    artifacts.Add(new MetadataInputArtifact(artifact.ContentType, data));
+                    if (!cachedArtifacts.TryGetValue(artifact.ContentType, out var payloads))
+                    {
+                        payloads = [];
+                        cachedArtifacts.Add(artifact.ContentType, payloads);
+                    }
+                    payloads.Add(data);
                     remainingBytes -= data.Length;
                 }
             }
         }
 
+        var artifacts = cachedArtifacts.ToDictionary(
+            static pair => pair.Key, static pair => (IReadOnlyList<ReadOnlyMemory<byte>>)pair.Value.AsReadOnly(),
+            StringComparer.OrdinalIgnoreCase);
         properties["FileName"] = entry.Name;
         foreach (var key in new[] { "ImdbId", "ScannedImdbId", "AniDbId", "ScannedAniDbId",
                      "AnimeNewsNetworkId", "ScannedAnimeNewsNetworkId" })

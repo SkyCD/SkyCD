@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -52,7 +53,7 @@ public sealed partial class MediaExtensionManager
         IReadOnlyDictionary<string, string> CollectedProperties)> FetchAsync(IReadOnlyList<string> sourceIds,
         MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, TimeSpan timeout,
         CancellationToken cancellationToken, MetadataGatheringInput? file = null,
-        IReadOnlyList<MetadataInputArtifact>? artifacts = null, IReadOnlyList<string>? requestedPropertyKeys = null,
+        IReadOnlyDictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>? artifacts = null, IReadOnlyList<string>? requestedPropertyKeys = null,
         bool throwOnFailure = false)
     {
         ArgumentNullException.ThrowIfNull(sourceIds);
@@ -127,7 +128,7 @@ public sealed partial class MediaExtensionManager
                     Path = location,
                     MimeType = mimeType,
                     RequestedPropertyKeys = requestedPropertyKeys ?? [],
-                    Artifacts = artifacts ?? []
+                    Artifacts = artifacts ?? ReadOnlyDictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>.Empty
                 }
                 : new MetadataGatheringInput(file.Stream)
                 {
@@ -135,7 +136,7 @@ public sealed partial class MediaExtensionManager
                     MimeType = mimeType,
                     FileName = file.FileName,
                     RequestedPropertyKeys = requestedPropertyKeys ?? [],
-                    Artifacts = artifacts ?? []
+                    Artifacts = artifacts ?? ReadOnlyDictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>.Empty
                 };
             return await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, token, input)
                 .ConfigureAwait(false);
