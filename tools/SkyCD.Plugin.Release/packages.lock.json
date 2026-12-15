@@ -4,9 +4,33 @@
     "net10.0": {
       "SkyCD.IO.FileSystem": {
         "type": "Direct",
-        "requested": "[1.1.0, 1.1.0]",
-        "resolved": "1.1.0",
-        "contentHash": "sfRde9QYiv+UaEXDsSsZmPPrC5GQWrPCqVrrvAp0JuFY9Mmdw0VhP2YEP7NwCzFlKaa8dAb1XJoQ17L/asLEqg=="
+        "requested": "[1.2.1, 1.2.1]",
+        "resolved": "1.2.1",
+        "contentHash": "do7C7bNQrnywznex/dx2C5+oCV0CzM/oPw4CKbl0c3+bCt7zV3SpZJQDfI9Lb3PDkAGaDGbbBSiLcG3yoczUJQ==",
+        "dependencies": {
+          "GirCore.Gio-2.0": "[0.8.1]"
+        }
+      },
+      "GirCore.Gio-2.0": {
+        "type": "Transitive",
+        "resolved": "0.8.1",
+        "contentHash": "/Ddc3QqosowxKBdNx2bYGjfkwpCvn0bJg2v1XPfR/IE6fDEsAw7zPEhLMJKeFPehl6Dlm2no/SKh/QXoJCYkTQ==",
+        "dependencies": {
+          "GirCore.GObject-2.0": "0.8.1"
+        }
+      },
+      "GirCore.GLib-2.0": {
+        "type": "Transitive",
+        "resolved": "0.8.1",
+        "contentHash": "WKEIITNPAYuqIic4zXUm021bJFnWCPqt5IW7mqGTlvJBZ+C6VJZukRt0hDSplQifbpEYzlCgxeinyqyyMtVbEA=="
+      },
+      "GirCore.GObject-2.0": {
+        "type": "Transitive",
+        "resolved": "0.8.1",
+        "contentHash": "fu6jkSGTzV8v+kRRLfDnTnfzJ1K+/EoMc55u0OSsfV5tleZY3VJAjyf5MnMmY5SBn1Mj0DE712YMPoQDR3G7RA==",
+        "dependencies": {
+          "GirCore.GLib-2.0": "0.8.1"
+        }
       }
     }
   }

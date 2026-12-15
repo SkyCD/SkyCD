@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using SkyCD.Core.Diagnostics;
 using SkyCD.Presentation.Operations;
 
 namespace SkyCD.Presentation.Scanning;

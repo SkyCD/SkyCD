@@ -86,15 +86,6 @@
           "Svg.Controls.Skia.Avalonia": "12.0.0.13"
         }
       },
-      "GirCore.Gio-2.0": {
-        "type": "Direct",
-        "requested": "[0.8.1, )",
-        "resolved": "0.8.1",
-        "contentHash": "/Ddc3QqosowxKBdNx2bYGjfkwpCvn0bJg2v1XPfR/IE6fDEsAw7zPEhLMJKeFPehl6Dlm2no/SKh/QXoJCYkTQ==",
-        "dependencies": {
-          "GirCore.GObject-2.0": "0.8.1"
-        }
-      },
       "HarfBuzzSharp": {
         "type": "Direct",
         "requested": "[8.3.1.5, )",
@@ -189,6 +180,15 @@
         "dependencies": {
           "Couchbase.Lite": "4.1.3",
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0"
+        }
+      },
+      "SkyCD.IO.FileSystem": {
+        "type": "Direct",
+        "requested": "[1.2.1, 1.2.1]",
+        "resolved": "1.2.1",
+        "contentHash": "do7C7bNQrnywznex/dx2C5+oCV0CzM/oPw4CKbl0c3+bCt7zV3SpZJQDfI9Lb3PDkAGaDGbbBSiLcG3yoczUJQ==",
+        "dependencies": {
+          "GirCore.Gio-2.0": "[0.8.1]"
         }
       },
       "SkyCD.Lookup.Twemoji": {
@@ -350,6 +350,14 @@
         "type": "Transitive",
         "resolved": "3.4.3",
         "contentHash": "80D4x7uH5LXSJMhWonc1LG6oDKi/5Ijzsexpx0SHGS4hceeXkZAMzLD3NUKAu72DOL99U1Q+CK1xi+Vx1hCA0w=="
+      },
+      "GirCore.Gio-2.0": {
+        "type": "Transitive",
+        "resolved": "0.8.1",
+        "contentHash": "/Ddc3QqosowxKBdNx2bYGjfkwpCvn0bJg2v1XPfR/IE6fDEsAw7zPEhLMJKeFPehl6Dlm2no/SKh/QXoJCYkTQ==",
+        "dependencies": {
+          "GirCore.GObject-2.0": "0.8.1"
+        }
       },
       "GirCore.GLib-2.0": {
         "type": "Transitive",
@@ -1104,11 +1112,6 @@
           "Vanara.PInvoke.Shell32": "5.0.8"
         }
       },
-      "SkyCD.IO.FileSystem": {
-        "type": "Transitive",
-        "resolved": "1.1.0",
-        "contentHash": "sfRde9QYiv+UaEXDsSsZmPPrC5GQWrPCqVrrvAp0JuFY9Mmdw0VhP2YEP7NwCzFlKaa8dAb1XJoQ17L/asLEqg=="
-      },
       "SkyCD.Logging": {
         "type": "Transitive",
         "resolved": "0.1.0-alpha.1",
@@ -1510,7 +1513,7 @@
           "NuGet.Versioning": "[8.0.0, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.0, 0.1.0]",
           "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.IO.FileSystem": "[1.1.0, 1.1.0]",
+          "SkyCD.IO.FileSystem": "[1.2.1, 1.2.1]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.80, 3.0.0-alpha.80]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )",

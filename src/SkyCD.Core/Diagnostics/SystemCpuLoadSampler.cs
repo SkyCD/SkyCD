@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 
-namespace SkyCD.Presentation.Scanning;
+namespace SkyCD.Core.Diagnostics;
 
 /// <summary>
 /// Cross-platform system CPU sampler: <c>GetSystemTimes</c> on Windows, <c>/proc/stat</c> on Linux and a
