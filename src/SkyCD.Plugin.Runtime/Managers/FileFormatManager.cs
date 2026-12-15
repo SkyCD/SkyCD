@@ -379,7 +379,8 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
         string formatId, string fileName, IAsyncEnumerable<CatalogRecord> records,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken)
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken,
+        bool requireSuccessfulAssessment = false)
     {
         var writer = GetWriterForFormat(formatId, fileName);
         try
@@ -392,6 +393,13 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            if (requireSuccessfulAssessment)
+            {
+                RememberFailureOwner(writer, exception);
+                PluginFailure.Publish(writer.GetType(), "assess", exception);
+                throw;
+            }
+
             logger?.LogWarning("Data-loss assessment for catalog format {FormatId} failed ({ExceptionType}) and used the fallback.",
                 formatId, exception.GetType().FullName);
             PluginFailure.Publish(writer.GetType(), "assess", exception);

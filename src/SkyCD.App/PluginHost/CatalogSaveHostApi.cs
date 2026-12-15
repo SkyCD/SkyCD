@@ -1,17 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
-using SkyCD.FileFormats;
-using System.Reflection;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
-using SkyCD.Plugin.FileFormat.LegacySkyCD.Parsing;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
@@ -43,129 +36,6 @@ public sealed partial class CatalogSaveHostApi(
             locations,
             pluginManager().GetCapabilities<ICatalogAuxiliaryDataProvider>());
         return new CatalogScopeSnapshot(items.ToArray(), tags, locations, capturedDocuments, formats());
-    }
-
-    private Task<IReadOnlyList<FileFormatDataLossItem>> AssessDocumentLossAsync(string formatId, string fileName,
-        IReadOnlyList<CatalogDocument> documents, CatalogScopeSnapshot scope, CancellationToken cancellationToken)
-    {
-        var manager = scope.Formats;
-        var records = documents.Select(document => CatalogRecordProjection.Read(document));
-        return manager.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(), scope, cancellationToken);
-    }
-
-    private (bool HasExactSizes, IReadOnlyList<FileFormatDataLossItem> Losses)? AssessPlannedPartLossesWithExactSizes(string formatId,
-        IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, CatalogScopeSnapshot snapshot,
-        CancellationToken cancellationToken)
-    {
-        if (!LegacyPathCaseCollisions.SupportsFormat(formatId))
-        {
-            return null;
-        }
-
-        var sourceIndex = snapshot.SourceIndex;
-        try
-        {
-            var provider = snapshot.Formats.GetWriterForFormat(formatId);
-            var providerType = provider.GetType();
-            // Match both the current writer and older installations that still bundle CSCD with SCD.
-            var assemblyName = providerType.Assembly.GetName().Name;
-            var expectedType = (formatId.ToLowerInvariant(), assemblyName) switch
-            {
-                ("legacy-scd", "SkyCD.Plugin.FileFormat.LegacySkyCD") => "LegacyScdPlugin",
-                ("legacy-scd-binary", "SkyCD.Plugin.FileFormat.LegacySkyCD") => "LegacyScdBinaryPlugin",
-                ("legacy-cscd", "SkyCD.Plugin.FileFormat.CompressedTextSkyCD" or "SkyCD.Plugin.FileFormat.LegacySkyCD") => "LegacyCscdPlugin",
-                _ => null
-            };
-            if (expectedType is not null && providerType.FullName == $"{assemblyName}.{expectedType}" &&
-                providerType.GetProperty("LegacyFinalSizeProjectionVersion")?.GetValue(provider) is 1 &&
-                AssessPlannedPartLosses(formatId, parts, includeSizes: true, sourceIndex, cancellationToken) is { } exact)
-            {
-                return (true, exact);
-            }
-        }
-        catch (Exception exception) when (exception is FileFormatHandlerResolutionException or IOException
-            or InvalidDataException or TargetInvocationException)
-        {
-            // Keep the whole-catalog warnings whenever exact projection cannot be completed.
-        }
-
-        // Even when this writer cannot supply exact size information, assess older path warnings
-        // using the same snapshot that was measured and will be written.
-        return (false, AssessPlannedPartLosses(formatId, parts, includeSizes: false, sourceIndex, cancellationToken) ?? []);
-    }
-
-    private IReadOnlyList<FileFormatDataLossItem>? AssessPlannedPartLosses(string formatId,
-        IReadOnlyList<IReadOnlyList<CatalogEntry>> parts, bool includeSizes,
-        IReadOnlyDictionary<string, CatalogDocument> sourceIndex, CancellationToken cancellationToken)
-    {
-        if (!LegacyPathCaseCollisions.SupportsFormat(formatId))
-        {
-            return [];
-        }
-
-        var collisions = new LegacyPathCaseCollisions();
-        var sizeNames = new LegacySizeNameLoss();
-        var directorySizes = 0;
-        var precisionSizes = 0;
-        string? directorySample = null;
-        string? precisionSample = null;
-        foreach (var part in parts)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var documents = ResolveDocuments(part, sourceIndex);
-            var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, part, sourceIndex);
-            collisions.AddPart(rows, formatId, cancellationToken);
-            sizeNames.AddPart(rows, formatId, cancellationToken);
-            if (!includeSizes)
-            {
-                continue;
-            }
-
-            var projected = LegacyRowPaths.Build(rows,
-                textFormat: !formatId.Equals("legacy-scd-binary", StringComparison.OrdinalIgnoreCase));
-            foreach (var row in projected)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var source = documents[row.SourceIndex];
-                if (row.IsDirectory && source.Size > 0)
-                {
-                    directorySizes++;
-                    directorySample ??= source.Name;
-                }
-
-                if (row.SizeBytes is not >= 0)
-                {
-                    continue;
-                }
-
-                var size = LegacyScdSize.Format(row.SizeBytes.Value);
-                if (!LegacyScdSize.TryParse(size, out var restoredBytes) || restoredBytes != source.Size)
-                {
-                    precisionSizes++;
-                    precisionSample ??= FormattableString.Invariant($"{source.Name}: {source.Size} bytes → {size.Trim()}");
-                }
-            }
-        }
-
-        var losses = collisions.CreateLossItems().ToList();
-        if (sizeNames.CreateLossItem() is { } sizeLoss)
-        {
-            losses.Add(sizeLoss);
-        }
-
-        if (directorySizes > 0)
-        {
-            losses.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                FileFormatDataLossFields.LegacyDirectorySizes, directorySizes, directorySample));
-        }
-
-        if (precisionSizes > 0)
-        {
-            losses.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                FileFormatDataLossFields.SizePrecision, precisionSizes, precisionSample));
-        }
-
-        return losses;
     }
 
     private sealed class CatalogScopeSnapshot(IList<FileFormatDataLossItem> items, IReadOnlyList<TagDocument> tags,
