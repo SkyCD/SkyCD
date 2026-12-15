@@ -128,8 +128,10 @@ public partial class MainWindowViewModel
                 await Task.Delay(150, token);
                 var repository = catalogRepository;
                 var memoryEntries = repository is null ? GetAllCatalogEntries() : null;
-                var matches = await Task.Run(() => CatalogFindService.Search(
-                    repository?.GetAll() ?? memoryEntries ?? [], query, fieldProvider: null, cancellationToken: token), token);
+                var matches = await Task.Run(() => repository is not null
+                    ? CatalogFindService.SearchSnapshot(repository.GetAll(), query, token)
+                    : CatalogFindService.Search(memoryEntries ?? [], query, fieldProvider: null, cancellationToken: token),
+                    token);
                 if (token.IsCancellationRequested) return;
 
                 QuickFindResults = matches;

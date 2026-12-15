@@ -89,7 +89,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal("Drama", saved.Properties["Genre"]);
         Assert.False(saved.Properties.ContainsKey(KnownPropertyKeys.FullName));
         Assert.Equal(new[] { "Description" }, editor.GetMissingFields(movie.Id));
-        Assert.Contains(MediaEntryMetadataProjection.Project(saved), field =>
+        Assert.Contains(new MediaPreviewResolver().Resolve(saved).Fields, field =>
             field.Key == "Title" && Equals(field.Value, "Film title"));
     }
 

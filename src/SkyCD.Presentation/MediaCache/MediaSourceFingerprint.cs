@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using SkyCD.Documents;
 
 namespace SkyCD.Presentation.MediaCache;
@@ -30,7 +32,7 @@ public static class MediaSourceFingerprint
             length.ToString(CultureInfo.InvariantCulture),
             lastModifiedUtc?.UtcDateTime.Ticks.ToString(CultureInfo.InvariantCulture) ?? "-");
 
-        return MediaContentHash.Sha256Hex(canonical);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
     }
 
     /// <summary>
@@ -42,7 +44,21 @@ public static class MediaSourceFingerprint
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        var chain = ResolveAncestorChain(entry, catalog);
+        if (catalog is null || catalog.Count == 0 || string.IsNullOrWhiteSpace(entry.ParentId))
+            return Create(entry.Id, entry.Name, entry.Size, ReadLastModifiedUtc(entry));
+
+        var byId = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
+        foreach (var document in catalog)
+        {
+            byId.TryAdd(document.Id, document);
+        }
+
+        return ForCatalogEntry(entry, id => byId.GetValueOrDefault(id));
+    }
+
+    internal static string ForCatalogEntry(CatalogDocument entry, Func<string, CatalogDocument?> findAncestor)
+    {
+        var chain = ResolveAncestorChain(entry, findAncestor);
         var scope = chain.Count > 0 ? chain[0].Id : entry.Id;
         var relativePath = string.Join(
             '/',
@@ -84,27 +100,15 @@ public static class MediaSourceFingerprint
     }
 
     private static IReadOnlyList<CatalogDocument> ResolveAncestorChain(
-        CatalogDocument entry,
-        IReadOnlyList<CatalogDocument>? catalog)
+        CatalogDocument entry, Func<string, CatalogDocument?> findAncestor)
     {
-        if (catalog is null || catalog.Count == 0 || string.IsNullOrWhiteSpace(entry.ParentId))
-        {
-            return [];
-        }
-
-        var byId = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
-        foreach (var document in catalog)
-        {
-            byId.TryAdd(document.Id, document);
-        }
-
         var chain = new List<CatalogDocument>();
         var visited = new HashSet<string>(StringComparer.Ordinal) { entry.Id };
         var parentId = entry.ParentId;
 
         while (!string.IsNullOrWhiteSpace(parentId) &&
-               byId.TryGetValue(parentId, out var parent) &&
-               visited.Add(parent.Id))
+               visited.Add(parentId) &&
+               findAncestor(parentId) is { } parent)
         {
             chain.Insert(0, parent);
             parentId = parent.ParentId;

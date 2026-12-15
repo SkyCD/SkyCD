@@ -11,6 +11,10 @@
         <PackageReference Include="Couchbase.Lite" Version="4.1.3" />
         <PackageReference Include="DryIoc.dll" Version="5.4.3"/>
         <PackageReference Include="NuGet.Versioning" Version="8.0.0" />
+        <PackageReference Include="SkyCD.IO.FileSystem" Version="[1.1.0]" />
+        <PackageReference Include="AsyncKeyedLock" Version="8.1.3" />
+        <PackageReference Include="NuGet.Packaging" Version="8.0.0" />
+        <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
         <PackageReference Include="System.Reflection.MetadataLoadContext" Version="10.0.15" />
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0"/>
         <!-- Override the transitive version affected by CVE-2026-128145. -->

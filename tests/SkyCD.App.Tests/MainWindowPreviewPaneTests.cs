@@ -121,7 +121,7 @@ public sealed class MainWindowPreviewPaneTests
     public async Task ThumbnailRequestsWithoutAnImageCompleteSynchronously()
     {
         var resolver = new MediaPreviewResolver();
-        using var images = new MediaPreviewImageService(resolver);
+        using var images = new MediaPreviewImageService();
         var provider = new CatalogThumbnailProvider(resolver, images);
 
         var request = provider.GetThumbnailAsync(Catalog.Single(document => document.Id == TrackId), default);

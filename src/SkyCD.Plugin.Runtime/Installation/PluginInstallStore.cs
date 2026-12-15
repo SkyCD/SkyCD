@@ -2,10 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
 
-namespace SkyCD.Core.Plugins.Installation;
+namespace SkyCD.Plugin.Runtime.Installation;
 
 /// <summary>
 /// File-system access for receipts, pending operation markers, plugin folders and staging directories.

@@ -63,6 +63,25 @@ public sealed class MediaSourceFingerprintTests
             MediaSourceFingerprint.ForCatalogEntry(catalog.Entry, Catalog(catalog)));
     }
 
+    [Fact]
+    public void Fingerprint_RepositoryLookupReadsOnlyTheAncestorChain()
+    {
+        var catalog = BuildCatalog(@"D:\Music	rack.mp3");
+        var library = new CatalogDocument { Id = "library", Name = "Library" };
+        var unrelated = new CatalogDocument { Id = "other", Name = "Other" };
+        var documents = new[] { library, catalog.Root, catalog.Entry, unrelated };
+        var lookedUp = new List<string>();
+
+        var actual = MediaSourceFingerprint.ForCatalogEntry(catalog.Entry, id =>
+        {
+            lookedUp.Add(id);
+            return documents.Single(document => document.Id == id);
+        });
+
+        Assert.Equal(MediaSourceFingerprint.ForCatalogEntry(catalog.Entry, documents), actual);
+        Assert.Equal([catalog.Root.Id, library.Id], lookedUp);
+    }
+
     private static DateTimeOffset? ParseLastWrite() => new DateTimeOffset(2024, 3, 1, 12, 0, 0, TimeSpan.Zero);
 
     private static (CatalogDocument Root, CatalogDocument Entry) BuildCatalog(

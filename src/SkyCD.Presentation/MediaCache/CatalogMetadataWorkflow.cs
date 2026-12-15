@@ -51,7 +51,7 @@ public sealed class CatalogMetadataWorkflow
 
         var originalProperties = new PropertiesCollection(entry.Properties);
         var contentType = FileMimeTypeResolver.Resolve(entry);
-        var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll());
+        var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, id => repository.Get(id));
         var run = await GatherOnlineMetadataAsync(entry, contentType, requestedField, includeOptIn,
             attachOriginalFile, providerProperties, providerIds, missingFields, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
@@ -68,7 +68,12 @@ public sealed class CatalogMetadataWorkflow
         IReadOnlyDictionary<string, string>? providerProperties, IReadOnlySet<string>? providerIds,
         IReadOnlyList<string>? missingFields, CancellationToken cancellationToken)
     {
-        var fileProperties = requestedField is null && providerIds is null
+        var providers = sources.LookupSources(includeOptIn)
+            .Where(source => (providerIds is null || providerIds.Contains(source.SourceId)) &&
+                (requestedField is null || source.IsOptIn))
+            .OrderBy(source => source.IsOptIn).ToArray();
+
+        var fileProperties = providers.Length > 0 && requestedField is null && providerIds is null
             ? await CaptureOptInMetadataAsync(entry, cancellationToken).ConfigureAwait(false)
             : new PropertiesCollection();
         MediaMetadataService.ApplyCatalogProperties(entry.Properties, fileProperties);
@@ -115,10 +120,6 @@ public sealed class CatalogMetadataWorkflow
         using var catalogFile = entry.Type == CatalogDocumentType.File
             ? new MetadataGatheringInput(new CatalogMetadataSource(entry.Size)) { MimeType = contentType }
             : null;
-        var providers = sources.LookupSources(includeOptIn)
-            .Where(source => (providerIds is null || providerIds.Contains(source.SourceId)) &&
-                (requestedField is null || source.IsOptIn))
-            .OrderBy(source => source.IsOptIn).ToArray();
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         var target = MetadataTarget.Text(providerIds is null ? query : string.Empty);
@@ -220,12 +221,10 @@ public sealed class CatalogMetadataWorkflow
         if (!file.Exists || file.Length != entry.Size || !MediaMetadataService.MatchesRecordedTimestamp(entry, file))
             return new PropertiesCollection();
 
+        var parent = entry.ParentId is { } parentId ? repository.Get(parentId) : null;
         var request = MediaExtractionRequest.ForCatalogEntry(entry,
-            token => MediaMetadataService.OpenReadAsync(path, token), repository.GetAll(),
+            token => MediaMetadataService.OpenReadAsync(path, token), parent is null ? [] : [parent],
             providerSelection: MediaProviderSelection.OptInMetadata);
-        if (sources.ResolveProviders(request.Item, request.ProviderSelection, request.SourcePath).Count == 0)
-            return new PropertiesCollection();
-
         await sources.ProcessAsync(request.Item, request.OpenSource, cancellationToken: cancellationToken,
             limits: sources.GetWholeFileReadLimits(file.Length), selection: request.ProviderSelection,
             sourcePath: request.SourcePath).ConfigureAwait(false);
@@ -260,7 +259,7 @@ public sealed class CatalogMetadataWorkflow
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (repository.Get(entryId) is not { } entry ||
-                MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll()) != sourceFingerprint)
+                MediaSourceFingerprint.ForCatalogEntry(entry, id => repository.Get(id)) != sourceFingerprint)
             {
                 return;
             }
