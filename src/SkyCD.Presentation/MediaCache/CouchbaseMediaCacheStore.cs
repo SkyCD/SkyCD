@@ -38,9 +38,6 @@ public sealed class CouchbaseMediaCacheStore : MediaCacheStoreBase
         batchesCollection = GetOrCreateCollection(database, BatchesCollectionName);
     }
 
-    internal static bool HasLegacyRecords(CblDatabase database) =>
-        database.GetCollection(RecordsCollectionName, Collection.DefaultScopeName)?.Count > 0;
-
     protected override MediaCacheRecord? ReadRecord(string recordId)
     {
         using var document = recordsCollection.GetDocument(recordId);

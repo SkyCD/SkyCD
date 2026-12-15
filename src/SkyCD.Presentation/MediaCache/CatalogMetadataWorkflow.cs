@@ -186,12 +186,6 @@ public sealed class CatalogMetadataWorkflow
             .Where(source => (providerIds is null || providerIds.Contains(source.SourceId)) &&
                 (requestedField is null || source.IsOptIn))
             .OrderBy(source => source.IsOptIn).ToArray();
-        var sourceIds = providers.Select(source => source.SourceId).ToArray();
-        var tagged = sourceIds.Any(source =>
-            source.Equals(TaggedMediaLookup.MusicSource, StringComparison.OrdinalIgnoreCase) ||
-            source.Equals(TaggedMediaLookup.BookSource, StringComparison.OrdinalIgnoreCase))
-            ? TaggedMediaLookup.Resolve(store, entry, fingerprint, contentType)
-            : null;
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<MetadataGatheringResult>();
 
@@ -205,16 +199,8 @@ public sealed class CatalogMetadataWorkflow
 
             var source = provider.SourceId;
             var sourceId = source.ToLowerInvariant();
-            if (providerIds is null && (sourceId is TaggedMediaLookup.MusicSource or TaggedMediaLookup.BookSource) &&
-                tagged?.Source != sourceId)
-            {
-                continue;
-            }
-
             properties.Remove(KnownPropertyKeys.MimeType);
-            var requestQuery = providerIds is not null ? string.Empty : sourceId == "wikipedia" ? wikipediaTitle
-                : tagged is { } lookup && lookup.Source == sourceId ? lookup.Query : query;
-            var file = sourceId is TaggedMediaLookup.MusicSource or TaggedMediaLookup.BookSource ? null : catalogFile;
+            var requestQuery = providerIds is not null ? string.Empty : sourceId == "wikipedia" ? wikipediaTitle : query;
             var mayReadAudio = contentType?.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) == true;
             using var original = provider.IsOptIn && (attachOriginalFile || mayReadAudio)
                 ? OpenOriginalInput(entry, contentType)
@@ -224,7 +210,7 @@ public sealed class CatalogMetadataWorkflow
 
             var run = await sources.FetchAsync([source], MetadataTarget.Text(requestQuery),
                 language.Length == 2 && language != "iv" ? language : "en", properties,
-                provider.IsOptIn ? Timeout.InfiniteTimeSpan : onlineMetadataTimeout, cancellationToken, original ?? file,
+                provider.IsOptIn ? Timeout.InfiniteTimeSpan : onlineMetadataTimeout, cancellationToken, original ?? catalogFile,
                 provider.IsOptIn ? cachedPreviews : null, throwOnFailure: requestedField is not null)
                 .ConfigureAwait(false);
             if (original?.Path is { } path && !MatchesOriginal(entry, new FileInfo(path)))

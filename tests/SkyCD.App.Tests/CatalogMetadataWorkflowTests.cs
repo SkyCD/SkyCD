@@ -627,85 +627,27 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     }
 
     [Theory]
-    [InlineData("unknown.epub", "skycd.ebook.metadata", "openlibrary", "9780140328721")]
-    [InlineData("unknown.cbz", "skycd.ecomic.metadata", "openlibrary", "A Writer")]
-    [InlineData("unknown.flac", "skycd.audio.metadata", "musicbrainz", "An Artist")]
-    public async Task TaggedMedia_EnrichesAfterTheSourceFileIsGone(string filename, string schema, string source,
-        string queryEvidence)
+    [InlineData("unknown.epub", "application/epub+zip", "openlibrary", "Identifier", "9780140328721")]
+    [InlineData("unknown.cbz", "application/vnd.comicbook+zip", "openlibrary", "Writer", "A Writer")]
+    [InlineData("unknown.flac", "audio/flac", "musicbrainz", "Artist", "An Artist")]
+    public async Task LookupReceivesStandardCatalogPropertiesWithoutAProviderSpecificTarget(
+        string filename, string mimeType, string source, string key, string value)
     {
         using var stack = new Stack();
-        using var store = StoreOf(stack);
         var entry = Entry("entry", filename);
+        entry.Properties[key] = value;
+        entry.Properties[KnownPropertyKeys.MimeType] = mimeType;
         stack.Catalog.Save(entry.Id, entry);
-        var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry);
-        var now = DateTimeOffset.UtcNow;
-        void Capture(string provider, Dictionary<string, string> tags)
-        {
-            var record = new MediaCacheRecord
-            {
-                Id = MediaCacheRecord.CreateId(fingerprint, provider, "1", "metadata", schema, 1),
-                EntryId = entry.Id,
-                Fingerprint = fingerprint,
-                PluginId = provider,
-                PluginVersion = "1",
-                Capability = "metadata",
-                SchemaId = schema,
-                SchemaVersion = 1,
-                State = MediaCacheRecordState.Captured,
-                CapturedAtUtc = now,
-                LastUsedAtUtc = now,
-                Metadata = tags.Select(tag => new MediaMetadataValueRecord
-                {
-                    Key = tag.Key,
-                    Text = tag.Value,
-                    Type = CachedMetadataType.Text
-                }).ToList(),
-                SchemaFields = tags.Keys.Select(key =>
-                    new MediaMetadataFieldRecord { Key = key, Type = CachedMetadataType.Text }).ToList()
-            };
-            store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
-        }
-
-        if (schema == "skycd.ecomic.metadata")
-        {
-            Capture("test.ecomic", new Dictionary<string, string> { ["Series"] = "A Comic", ["Writer"] = "A Writer" });
-        }
-        else if (source == "openlibrary")
-        {
-            Capture("test.ebook", new Dictionary<string, string> { ["Identifier"] = "urn:isbn:978-0-14-032872-1" });
-            Capture("test.other-ebook", new Dictionary<string, string> { ["Identifier"] = "0140328726" });
-        }
-        else
-        {
-            Capture("test.audio", new Dictionary<string, string> { ["Title"] = "A Track", ["Artist"] = "An Artist" });
-        }
-
-        var online = new MetadataFixture(
-            [Ok(source, null, ("Title", "Matched title"))], "imdb", "musicbrainz", "openlibrary");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
+        var online = new MetadataFixture([Ok(source, null, ("Title", "Matched title"))], source);
+        var service = new CatalogMetadataWorkflow(stack.Catalog, null, online.Manager);
 
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 
         Assert.Equal([source], online.LastSourceIds);
-        Assert.Contains(queryEvidence, online.LastTarget!.Value);
-        Assert.NotEmpty(online.LastProperties!);
-        Assert.Null(online.LastFileStream);
+        Assert.Equal("unknown", online.LastTarget!.Value);
+        Assert.Equal(value, online.LastProperties![key]);
+        Assert.Equal(mimeType, online.LastMimeType);
         Assert.Equal("Matched title", Fields(stack, entry.Id)["Title"]);
-    }
-
-    [Fact]
-    public async Task TaggedMedia_WithoutScannerMetadata_DoesNotAskTheLookupSource()
-    {
-        using var stack = new Stack();
-        using var store = StoreOf(stack);
-        var entry = Entry("entry", "unknown.flac");
-        stack.Catalog.Save(entry.Id, entry);
-        var online = new MetadataFixture([], "musicbrainz");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
-
-        await service.EnrichAsync(entry.Id, CancellationToken.None);
-
-        Assert.Equal(0, online.Calls);
     }
 
     [Fact]

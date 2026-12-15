@@ -415,7 +415,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.menuExtensionManager = menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager));
         this.shouldSeedDefaultCatalog = shouldSeedDefaultCatalog;
 
-        LegacyMediaMetadataMigration.Apply(this.catalogRepository);
         mediaPreviewResolver = new MediaPreviewResolver();
         mediaPreviewImages = new MediaPreviewImageService(mediaPreviewResolver);
         browserThumbnailProvider = new MediaCacheThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);

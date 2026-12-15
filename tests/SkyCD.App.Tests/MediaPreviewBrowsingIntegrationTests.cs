@@ -294,106 +294,32 @@ public sealed class MediaPreviewBrowsingIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void TextArtifact_IsDecodedAsBoundedText()
+    public void DocumentPreview_UsesTheStoredThumbnailAndKeepsTheExcerptAsMetadata()
     {
         var entry = NotesEntry();
-        using var database = OpenDatabase();
-        using var store = MediaCacheStore.Create(database);
-        var body = Encoding.UTF8.GetBytes("line one\nline two\nline three");
-        SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "plugin.text", "1.0.0",
-            contentType: "text/plain", bytes: body);
+        var png = SmallPngBytes();
+        entry.Properties[KnownPropertyKeys.Thumbnail] = png;
+        entry.Properties[KnownPropertyKeys.TextExcerpt] = "readable excerpt";
+        var resolver = new MediaPreviewResolver();
 
-        var resolver = new MediaPreviewResolver(store, new MediaPreviewDisplayPolicy(MaxTextPreviewCharacters: 8));
-        var snapshot = resolver.Resolve(entry);
-
-        Assert.Equal(PreviewPayloadKind.Text, snapshot.PayloadKind);
-        Assert.Equal("line one", snapshot.TextPreview);
-        Assert.True(snapshot.IsTextPreviewTruncated);
+        var pane = resolver.Resolve(entry);
+        Assert.Equal(PreviewPayloadKind.Image, pane.PayloadKind);
+        Assert.True(resolver.TryReadPayload(pane, out var previewBytes));
+        Assert.Equal(png, previewBytes);
+        Assert.Contains(pane.Fields, field => field.Key == KnownPropertyKeys.TextExcerpt &&
+            Equals(field.Value, "readable excerpt"));
+        Assert.Equal(pane.RecordId, resolver.ResolveThumbnail(entry)?.RecordId);
     }
 
     [Fact]
-    public void Properties_ShowsPreviewForSelectedFileWithStoredText()
+    public void CachedTextArtifact_IsNotRenderedAsAnAlternatePreview()
     {
         var entry = NotesEntry();
         using var store = MediaCacheStore.Create();
         SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "plugin.text", "1.0.0",
-            "text/plain", Encoding.UTF8.GetBytes("readable excerpt"));
-        var root = new CatalogDocument { Id = MediaRootId, Name = "Disk", Type = CatalogDocumentType.Media };
-        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([root, entry], mediaCacheStore: store);
-        viewModel.SelectedTreeNode = viewModel.TreeNodes.Single(node => node.Key == MediaRootId);
-        viewModel.SelectedBrowserItem = entry;
-        EntryPreviewViewModel? requestedPreview = null;
-        viewModel.PropertiesRequested += (_, args) => requestedPreview = args.Dialog.Preview;
+            contentType: "text/plain", bytes: Encoding.UTF8.GetBytes("readable excerpt"));
 
-        viewModel.OpenPropertiesCommand.Execute(null);
-
-        using var preview = Assert.IsType<EntryPreviewViewModel>(requestedPreview);
-        Assert.True(preview.HasPreview);
-        Assert.Equal("readable excerpt", preview.PreviewText);
-    }
-
-    [Fact]
-    public void TextAndImageArtifacts_ResolveTheExcerptForThePane_AndTheImageForTheList()
-    {
-        var entry = NotesEntry();
-        using var database = OpenDatabase();
-        using var store = MediaCacheStore.Create(database);
-        var body = Encoding.UTF8.GetBytes("readable excerpt");
-        var png = SmallPngBytes();
-        SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "plugin.text", "1.0.0",
-        [
-            ("text/plain", body),
-            ("image/png", png)
-        ]);
-
-        var resolver = new MediaPreviewResolver(store);
-
-        // The pane keeps the readable excerpt even though the capture also published a page image.
-        var paneSnapshot = resolver.Resolve(entry);
-        Assert.Equal(PreviewPayloadKind.Text, paneSnapshot.PayloadKind);
-        Assert.Equal("readable excerpt", paneSnapshot.TextPreview);
-        Assert.Equal("text/plain", paneSnapshot.Artifact!.ContentType);
-
-        // The list thumbnail comes from the image artifact of the same capture.
-        var thumbnail = resolver.ResolveThumbnail(entry);
-        Assert.NotNull(thumbnail);
-        Assert.Equal(PreviewPayloadKind.Image, thumbnail!.PayloadKind);
-        Assert.Equal("image/png", thumbnail.Artifact!.ContentType);
-        Assert.True(resolver.TryReadPayload(thumbnail, out var thumbnailBytes));
-        Assert.Equal(png, thumbnailBytes);
-    }
-
-    [Fact]
-    public void MarkdownPage_WinsTheListThumbnail_WhileTheTextExcerptStaysInThePane()
-    {
-        var entry = NotesEntry();
-        using var database = OpenDatabase();
-        using var store = MediaCacheStore.Create(database);
-        var excerpt = Encoding.UTF8.GetBytes("readable markdown excerpt");
-        var page = SmallPngBytes();
-
-        // Both plugins claim .md: the text plugin publishes text/plain plus its own page at the default
-        // priority, the Markdown plugin publishes a page at a higher priority.
-        SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "SkyCD.Plugin.Text", "1.0.0",
-        [
-            ("text/plain", excerpt),
-            ("image/png", page)
-        ], priority: 0);
-        SaveArtifactRecord(store, entry.Id, MediaCacheRecordState.Captured, "SkyCD.Plugin.Markdown.Metadata",
-            "1.0.0", [("image/png", page)], priority: 10);
-
-        var resolver = new MediaPreviewResolver(store);
-
-        var pane = resolver.Resolve(entry);
-        Assert.Equal(PreviewPayloadKind.Text, pane.PayloadKind);
-        Assert.Equal("SkyCD.Plugin.Text", pane.ProviderId);
-        Assert.Equal("readable markdown excerpt", pane.TextPreview);
-
-        var thumbnail = resolver.ResolveThumbnail(entry);
-        Assert.NotNull(thumbnail);
-        Assert.Equal(PreviewPayloadKind.Image, thumbnail!.PayloadKind);
-        Assert.Equal("SkyCD.Plugin.Markdown.Metadata", thumbnail.ProviderId);
-        Assert.Equal("image/png", thumbnail.Artifact!.ContentType);
+        Assert.False(new MediaPreviewResolver(store).Resolve(entry).HasPayload);
     }
 
     [Fact]

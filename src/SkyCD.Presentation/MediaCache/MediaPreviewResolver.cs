@@ -2,29 +2,16 @@ using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using SkyCD.Documents;
 using SkyCD.UI.Controls.Preview;
 
 namespace SkyCD.Presentation.MediaCache;
 
 /// <summary>
-/// Resolves what the catalog browser can display for one entry using stored cache records only. It never
-/// opens the original media and never invokes a plugin, so previews and typed metadata stay available
-/// while a disc is disconnected and after the producing plugin is disabled or uninstalled.
+/// Displays stored images and metadata for a catalog entry without opening the original media.
 /// </summary>
 public sealed class MediaPreviewResolver
 {
-    private static readonly string[] TextContentTypes =
-    [
-        "text/plain",
-        "text/markdown",
-        "text/csv",
-        "text/xml",
-        "application/json",
-        "application/xml"
-    ];
-
     private readonly IMediaCacheStore? store;
     private readonly TimeProvider timeProvider;
 
@@ -108,13 +95,7 @@ public sealed class MediaPreviewResolver
             candidates.Add((record, artifact));
         }
 
-        // The pane prefers a readable text excerpt over any image the same capture also published.
-        var selected = candidates.Find(candidate =>
-            ClassifyPayload(candidate.Artifact.ContentType) == PreviewPayloadKind.Text);
-        if (selected.Record is null)
-        {
-            selected = candidates.Count > 0 ? candidates[0] : default;
-        }
+        var selected = candidates.FirstOrDefault();
 
         if (selected.Record is not null)
         {
@@ -161,7 +142,7 @@ public sealed class MediaPreviewResolver
                 .Select(artifact => (Record: record, Artifact: artifact)))
             .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Artifact.Key) &&
                 candidate.Artifact.Length <= Policy.MaxDecodedArtifactBytes &&
-                ClassifyPayload(candidate.Artifact.ContentType) == PreviewPayloadKind.Image)
+                IsImageArtifact(candidate.Artifact))
             .OrderByDescending(candidate => candidate.Artifact.Key == KnownPropertyKeys.Thumbnail)
             .FirstOrDefault();
 
@@ -221,28 +202,17 @@ public sealed class MediaPreviewResolver
         MediaArtifactReference artifact,
         IReadOnlyList<MediaMetadataFieldView> fields)
     {
-        var kind = ClassifyPayload(artifact.ContentType);
-        string? text = null;
-        var truncated = false;
-
-        if (kind == PreviewPayloadKind.Text && store is not null && store.TryReadArtifact(record.Id, artifact.Key, out var bytes))
-        {
-            (text, truncated) = DecodeBoundedText(bytes, Policy.MaxTextPreviewCharacters);
-        }
-
         return new EntryPreviewSnapshot
         {
             EntryId = entryId,
             State = record.State == MediaCacheRecordState.Captured
                 ? MediaPreviewState.Ready
                 : MediaPreviewState.Stale,
-            PayloadKind = text is null && kind == PreviewPayloadKind.Text ? PreviewPayloadKind.None : kind,
+            PayloadKind = PreviewPayloadKind.Image,
             RecordId = record.Id,
             Artifact = artifact,
             ProviderId = record.PluginId,
             CapturedAtUtc = record.CapturedAtUtc,
-            TextPreview = text,
-            IsTextPreviewTruncated = truncated,
             Fields = fields
         };
     }
@@ -319,43 +289,10 @@ public sealed class MediaPreviewResolver
     };
 
     private static MediaArtifactReference? SelectArtifact(MediaCacheRecord record) => record.Artifacts
-        .Where(artifact => !string.IsNullOrWhiteSpace(artifact.Key))
+        .Where(artifact => !string.IsNullOrWhiteSpace(artifact.Key) && IsImageArtifact(artifact))
         .OrderBy(artifact => artifact.Key, StringComparer.Ordinal)
         .FirstOrDefault();
 
-    private static PreviewPayloadKind ClassifyPayload(string? contentType)
-    {
-        if (string.IsNullOrWhiteSpace(contentType))
-        {
-            return PreviewPayloadKind.Image;
-        }
-
-        var normalized = contentType.Trim();
-        if (normalized.StartsWith("text/", StringComparison.OrdinalIgnoreCase) ||
-            TextContentTypes.Contains(normalized, StringComparer.OrdinalIgnoreCase))
-        {
-            return PreviewPayloadKind.Text;
-        }
-
-        return PreviewPayloadKind.Image;
-    }
-
-    private static (string Text, bool Truncated) DecodeBoundedText(byte[] bytes, int maxCharacters)
-    {
-        if (bytes.Length == 0)
-        {
-            return (string.Empty, false);
-        }
-
-        // Invalid bytes are replaced rather than thrown: a truncated capture must still be readable.
-        var text = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false)
-            .GetString(bytes);
-
-        if (text.Length <= maxCharacters)
-        {
-            return (text, false);
-        }
-
-        return (text[..maxCharacters], true);
-    }
+    private static bool IsImageArtifact(MediaArtifactReference artifact) =>
+        artifact.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
 }
