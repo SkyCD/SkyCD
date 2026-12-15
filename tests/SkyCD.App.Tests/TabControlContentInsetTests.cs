@@ -41,7 +41,7 @@ public sealed class TabControlContentInsetTests
 
     [Theory]
     [InlineData("AboutWindow.axaml")]
-    [InlineData("OptionsWindow.axaml")]
+    [InlineData("Options/OptionsWindow.axaml")]
     [InlineData("PropertiesWindow.axaml")]
     public void TabBodies_DoNotRepeatTheInsetPerWindow(string window)
     {

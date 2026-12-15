@@ -192,6 +192,27 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         Assert.True(FileItem(viewModel, "file_save_as").IsEnabled);
     }
 
+    [Fact]
+    public void Startup_AppliesPendingInstallsWithoutCapturingTheDesktopContext()
+    {
+        var installer = new StagedPluginInstaller(pluginFolder, Path.Combine(AppContext.BaseDirectory, PluginAssemblyFileName));
+        var synchronizer = CreateSynchronizer(installer);
+        installer.Stage();
+        var previousContext = SynchronizationContext.Current;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(new SynchronizationContext());
+            synchronizer.ApplyPendingInstallsAtStartup();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+        }
+
+        Assert.Null(installer.ApplyContext);
+        Assert.True(File.Exists(Path.Combine(pluginFolder, PluginAssemblyFileName)));
+    }
+
     private PluginRuntimeSynchronizer CreateSynchronizer(IPluginPackageInstaller? installer = null)
     {
         return new PluginRuntimeSynchronizer(
@@ -241,6 +262,8 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
     {
         private bool isStaged;
 
+        public SynchronizationContext? ApplyContext { get; private set; }
+
         public void Stage() => isStaged = true;
 
         public Task<PluginInstallResult> StageInstallAsync(PluginPackageRequest request,
@@ -255,22 +278,26 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
             }));
         }
 
-        public Task<IReadOnlyList<PluginInstallResult>> ApplyPendingAsync(CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<PluginInstallResult>> ApplyPendingAsync(CancellationToken cancellationToken = default)
         {
+            ApplyContext = SynchronizationContext.Current;
+            await Task.Yield();
             if (!isStaged)
             {
-                return Task.FromResult<IReadOnlyList<PluginInstallResult>>([]);
+                return [];
             }
 
             isStaged = false;
             File.Copy(stagedAssemblyPath, Path.Combine(pluginFolder, Path.GetFileName(stagedAssemblyPath)),
                 overwrite: true);
-            return Task.FromResult<IReadOnlyList<PluginInstallResult>>(
-                [PluginInstallResult.Success(new PluginInstallState
+            return
+            [
+                PluginInstallResult.Success(new PluginInstallState
                 {
                     PluginId = "SkyCD.TestFixtures.Catalog",
                     Status = PluginInstallOperationStatus.Installed
-                })]);
+                })
+            ];
         }
 
         public Task<PluginInstallResult> CancelPendingAsync(string pluginId,

@@ -248,12 +248,9 @@ public partial class App : Avalonia.Application
         pluginManager.PluginsChanged += (_, _) => Dispatcher.UIThread.Post(async () =>
             await SynchronizeLiveSourcesAsync(pluginManager));
         // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
-        PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(
-                appServiceProvider!.Resolve<IPluginPackageInstaller>())
-            .GetAwaiter()
-            .GetResult();
-
-        appServiceProvider.Resolve<PluginRuntimeSynchronizer>().DiscoverPlugins(pluginPath);
+        var synchronizer = appServiceProvider.Resolve<PluginRuntimeSynchronizer>();
+        synchronizer.ApplyPendingInstallsAtStartup();
+        synchronizer.DiscoverPlugins(pluginPath);
 
         ServiceProvider.ReregisterPluginsService();
         InitializePluginConsumers(pluginManager);

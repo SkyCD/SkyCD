@@ -45,7 +45,7 @@ keeps serving the quick path/contributed display-field search, while the new
 
 ## Coverage
 
-`tests/SkyCD.App.Tests/AdvancedCatalogSearchTests.cs` covers combined predicates,
+`tests/SkyCD.App.Tests/Search/AdvancedCatalogSearchTests.cs` covers combined predicates,
 nested scopes, media/folder scoping, missing data, unknown plugin fields, timezone
 semantics, pagination stability, cancellation, index consistency after upsert/remove,
 query validation, and a 5000-entry large-catalog case that prints the baseline

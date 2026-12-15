@@ -1,3 +1,4 @@
+using OpticalDevice = SkyCD.IO.OpticalDrives.OpticalDrives;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -32,14 +33,8 @@ public sealed class SystemMediaDriveProvider : IMediaDriveProvider
 
         try
         {
-            if (OperatingSystem.IsLinux())
-            {
-                result.AddRange(LinuxOpticalDriveProbe.GetDrives());
-            }
-            else if (OperatingSystem.IsMacOS())
-            {
-                result.AddRange(MacOpticalDriveProbe.GetDrives());
-            }
+            foreach (var device in OpticalDevice.GetDevicePaths())
+                result.Add(CreateOpticalDriveInfo(device));
         }
         catch
         {
@@ -59,9 +54,7 @@ public sealed class SystemMediaDriveProvider : IMediaDriveProvider
         // An unmounted optical disc is addressed by its device node, which DriveInfo cannot describe.
         if (drivePathOrName.StartsWith("/dev/", StringComparison.Ordinal))
         {
-            return OperatingSystem.IsLinux() ? LinuxOpticalDriveProbe.GetDrive(drivePathOrName)
-                : OperatingSystem.IsMacOS() ? MacOpticalDriveProbe.GetDrive(drivePathOrName)
-                : null;
+            return OpticalDevice.HasMedia(drivePathOrName) ? CreateOpticalDriveInfo(drivePathOrName.Trim()) : null;
         }
 
         try
@@ -74,6 +67,9 @@ public sealed class SystemMediaDriveProvider : IMediaDriveProvider
             return null;
         }
     }
+
+    private static MediaDriveInfo CreateOpticalDriveInfo(string device) =>
+        new(device, null, device, DriveType.CDRom, true, 0, 0, 0);
 
     private static bool IsSupported(DriveInfo drive)
     {

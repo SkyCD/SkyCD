@@ -1,5 +1,7 @@
 # Legacy Code Archival Strategy (v3)
 
+> Historical decision from the v3 migration. The [archived sources](https://github.com/SkyCD/SkyCD/tree/46e7c9fd11208d5f2405ae62088d601c3659c915/legacy) are available in Git history.
+
 ## Status
 Accepted
 

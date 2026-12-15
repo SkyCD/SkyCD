@@ -48,7 +48,8 @@ public sealed class SystemMediaEjectorTests
             ? MediaEjectionSupport.Supported
             : MediaEjectionSupport.PlatformUnsupported;
 
-        Assert.Equal(expected, ejector.GetSupport(OperatingSystem.IsWindows() ? "X:" : "/dev/sr0"));
+        var source = OperatingSystem.IsWindows() ? "X:" : OperatingSystem.IsMacOS() ? "/dev/rdisk2" : "/dev/sr0";
+        Assert.Equal(expected, ejector.GetSupport(source));
     }
 
     [Fact]
@@ -80,8 +81,8 @@ public sealed class SystemMediaEjectorTests
     {
         if (OperatingSystem.IsWindows()) return;
 
-        Assert.True(SystemMediaEjector.IsEjectableSource("/dev/sr0"));
-        Assert.True(SystemMediaEjector.IsEjectableSource("/dev/rdisk2"));
+        Assert.Equal(OperatingSystem.IsLinux(), SystemMediaEjector.IsEjectableSource("/dev/sr0"));
+        Assert.Equal(OperatingSystem.IsMacOS(), SystemMediaEjector.IsEjectableSource("/dev/rdisk2"));
         Assert.False(SystemMediaEjector.IsEjectableSource("/home/user/disc"));
         Assert.False(SystemMediaEjector.IsEjectableSource("/dev/../etc/passwd"));
     }

@@ -5,6 +5,7 @@
         <Content Include="Translations/lt-*.yaml" Link="Data/i18n/lt/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
     <ItemGroup>
+        <PackageReference Include="SkyCD.IO.OpticalDrives" Version="[1.0.0]" />
         <PackageReference Include="SkyCD.Text.Encodings" Version="1.0.0" />
         <ProjectReference Include="..\SkyCD.Documents\SkyCD.Documents.csproj" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />

@@ -15,7 +15,6 @@ Primary responsibilities:
 - Keep pull requests focused and CI-ready.
 
 Working rules:
-- Prefer modern `.NET` code paths and avoid introducing new feature work in `legacy/`.
 - Use small, reviewable commits and clear PR descriptions.
 - Highlight risks, tradeoffs, and any assumptions explicitly.
 
