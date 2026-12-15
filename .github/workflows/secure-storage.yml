@@ -4,8 +4,12 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - 'src/SkyCD.Core/**'
-      - 'tests/SkyCD.Plugin.Runtime.Tests/**'
+      - 'src/SkyCD.App/CatalogPasswordStore.cs'
+      - 'src/SkyCD.App/Views/MainWindow.CatalogProtection.cs'
+      - 'src/SkyCD.App/Views/MainWindow.Options.cs'
+      - 'src/SkyCD.App/SkyCD.App.csproj'
+      - 'src/SkyCD.App/packages.lock.json'
+      - 'tests/SkyCD.App.Tests/CatalogPasswordStoreTests.cs'
       - '.github/workflows/secure-storage.yml'
   workflow_dispatch:
 
@@ -37,24 +41,24 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Build secure storage tests
-        run: dotnet build tests/SkyCD.Plugin.Runtime.Tests --configuration Release
+        run: dotnet build tests/SkyCD.App.Tests --configuration Release
       - name: Install Linux keyring
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y dbus-x11 gnome-keyring
-      - name: Linux encrypted keyring persistence
+        run: sudo apt-get update && sudo apt-get install -y dbus-x11 gnome-keyring libsecret-tools
+      - name: Linux credential store persistence
         if: runner.os == 'Linux'
         shell: bash
         run: |
           dbus-run-session -- bash -euo pipefail -c '
             printf "%s" "skycd-ephemeral-ci-keyring" | gnome-keyring-daemon --unlock --components=secrets
-            SKYCD_TEST_NATIVE_SECURE_STORAGE=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~LocalDataProtectionTests
+            SKYCD_TEST_NATIVE_SECURE_STORAGE=1 dotnet test tests/SkyCD.App.Tests --configuration Release --no-build --filter FullyQualifiedName~CatalogPasswordStoreTests
           '
       - name: Linux unavailable session bus
         if: runner.os == 'Linux'
         env:
           DBUS_SESSION_BUS_ADDRESS: unix:path=/tmp/skycd-nonexistent-dbus-socket
           SKYCD_TEST_UNAVAILABLE_SECURE_STORAGE: '1'
-        run: dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~NativeKeyring_Unavailable
+        run: dotnet test tests/SkyCD.App.Tests --configuration Release --no-build --filter FullyQualifiedName~NativeKeyring_Unavailable
       # macOS CI is paused (SkyCD/SkyCD#2738).
       # - name: macOS encrypted keychain persistence and locked keychain
         # if: runner.os == 'macOS'
@@ -69,6 +73,6 @@ jobs:
           # security set-keychain-settings -lut 3600 "$keychain"
           # security unlock-keychain -p "$password" "$keychain"
           # security default-keychain -d user -s "$keychain"
-          # SKYCD_TEST_NATIVE_SECURE_STORAGE=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~LocalDataProtectionTests --blame-hang-timeout 60s --logger 'console;verbosity=detailed'
+          # SKYCD_TEST_NATIVE_SECURE_STORAGE=1 dotnet test tests/SkyCD.App.Tests --configuration Release --no-build --filter FullyQualifiedName~CatalogPasswordStoreTests --blame-hang-timeout 60s --logger 'console;verbosity=detailed'
           # security lock-keychain "$keychain"
-          # SKYCD_TEST_UNAVAILABLE_SECURE_STORAGE=1 dotnet test tests/SkyCD.Plugin.Runtime.Tests --configuration Release --no-build --filter FullyQualifiedName~NativeKeyring_Unavailable --blame-hang-timeout 60s --logger 'console;verbosity=detailed'
+          # SKYCD_TEST_UNAVAILABLE_SECURE_STORAGE=1 dotnet test tests/SkyCD.App.Tests --configuration Release --no-build --filter FullyQualifiedName~NativeKeyring_Unavailable --blame-hang-timeout 60s --logger 'console;verbosity=detailed'

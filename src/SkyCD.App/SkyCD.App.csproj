@@ -31,6 +31,7 @@
         <!-- Legacy icons linked from legacy Resources folder -->
     </ItemGroup>
     <ItemGroup>
+        <PackageReference Include="Darkspyre.SecureStore" Version="[10.1.1]" />
         <PackageReference Include="SkyCD.IO.FileSystem" Version="[1.2.1]" />
         <PackageReference Include="SkyCD.UI.Sounds" Version="[0.1.0]" />
         <PackageReference Include="Avalonia" Version="12.1.6" />
