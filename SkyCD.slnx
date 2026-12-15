@@ -1,6 +1,5 @@
 <Solution>
     <Folder Name="/Plugins/">
-        <Project Path="Plugins/SkyCD.Plugin.Feature.GenDesc/SkyCD.Plugin.Feature.GenDesc.csproj"/>
         <Project Path="Plugins/SkyCD.Plugin.Feature.Loans/SkyCD.Plugin.Feature.Loans.csproj"/>
     </Folder>
     <Folder Name="/src/">
@@ -20,7 +19,6 @@
         <Project Path="tests/SkyCD.App.Tests/SkyCD.App.Tests.csproj"/>
         <Project Path="tests/SkyCD.Cli.Tests/SkyCD.Cli.Tests.csproj"/>
         <Project Path="tests/SkyCD.Formatting.Tests/SkyCD.Formatting.Tests.csproj"/>
-        <Project Path="tests/SkyCD.Plugin.Feature.GenDesc.Tests/SkyCD.Plugin.Feature.GenDesc.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Feature.Loans.Tests/SkyCD.Plugin.Feature.Loans.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests/SkyCD.Plugin.FileFormat.LegacySkyCD.Tests.csproj"/>
         <Project Path="tests/SkyCD.Plugin.Host.Tests/SkyCD.Plugin.Host.Tests.csproj"/>

@@ -1,5 +1,7 @@
 # Online metadata sources
 
+Install **GenDesc** from the SkyCD Marketplace to use its template editor and generation commands. Its existing settings and templates are reused after installation.
+
 Description generators such as GenDesc templates render user-editable text from facts
 collected on public web sites. The site lookup itself is not part of the generator: each
 site is a separate `Metadata` plugin that implements `IMetadataGatherer`, so
