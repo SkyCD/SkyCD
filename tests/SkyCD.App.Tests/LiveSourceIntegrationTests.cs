@@ -611,6 +611,8 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         await host.ForPlugin("skycd.test").UpsertAsync(firstToken,
             new CatalogRecord($"/{first.Id}/reports/old.txt", "old.txt", CatalogRecordKind.File) { Path = "reports/old.txt" });
         var directory = Assert.Single(context.Catalog.GetChildrenOf(first.Id));
+        var sourceFolder = Assert.IsType<CatalogDocument>(context.Catalog.Get(first.Id));
+        context.Catalog.Save(first.Id, sourceFolder.WithName("Current source name"));
         viewModel.SelectedTreeNode = Flatten(viewModel.TreeNodes).Single(node => node.Key == "library");
         await viewModel.RefreshCommand.ExecuteAsync(null);
         Assert.False(source.Started.Task.IsCompleted);
@@ -633,7 +635,10 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.False(viewModel.IsCatalogInteractionEnabled);
         Assert.True(viewModel.IsStatusBarShown);
         Assert.True(viewModel.IsProgressVisible);
-        Assert.Equal(first.Id, source.RefreshedFolder);
+        var refreshedFolder = Assert.IsType<CatalogRecord>(source.RefreshedFolder);
+        Assert.Equal(first.Id, refreshedFolder.Id);
+        Assert.Equal(first.ParentId, refreshedFolder.ParentId);
+        Assert.Equal("Current source name", refreshedFolder.Name);
         Assert.Same(firstToken, source.RefreshedToken);
 
         var newFile = new CatalogDocument
@@ -668,13 +673,13 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public string? RefreshedFolder { get; private set; }
+        public CatalogRecord? RefreshedFolder { get; private set; }
         public ICatalogMediaToken? RefreshedToken { get; private set; }
 
-        public override Task RefreshAsync(string folderId, ICatalogMediaToken token, IProgress<int>? progress,
+        public override Task RefreshAsync(CatalogRecord folder, ICatalogMediaToken token, IProgress<int>? progress,
             CancellationToken cancellationToken)
         {
-            RefreshedFolder = folderId;
+            RefreshedFolder = folder;
             RefreshedToken = token;
             progress?.Report(42);
             Started.SetResult();
@@ -707,7 +712,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             return Task.CompletedTask;
         }
 
-        public virtual Task RefreshAsync(string folderId, ICatalogMediaToken token, IProgress<int>? progress,
+        public virtual Task RefreshAsync(CatalogRecord folder, ICatalogMediaToken token, IProgress<int>? progress,
             CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)

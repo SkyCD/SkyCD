@@ -76,21 +76,24 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     internal async Task RefreshViewedSourceAsync(string folderId, IProgress<int> progress,
         CancellationToken cancellationToken)
     {
-        ActiveSource? source;
+        (ActiveSource Source, CatalogRecord Folder)? target;
         await synchronization.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var repository = catalog.Repository;
-            source = repository is null ? null : DatabaseGate.Run<ActiveSource?>(repository.Collection.Database, () =>
+            target = repository is null ? null : DatabaseGate.Run<(ActiveSource, CatalogRecord)?>(repository.Collection.Database, () =>
             {
                 var visited = new HashSet<string>(StringComparer.Ordinal);
                 string? currentId = folderId;
                 while (currentId is not null && visited.Add(currentId) &&
                        repository.Get(currentId) is { } folder)
                 {
-                    if (folder.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty))
+                    if (folder.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty) is string sourceType)
                     {
-                        return activeSources.GetValueOrDefault(currentId);
+                        return activeSources.TryGetValue(currentId, out var active) && active.Token.IsCurrent &&
+                               string.Equals(active.Token.SourceType, sourceType, StringComparison.Ordinal)
+                            ? (active, CatalogRecordProjection.Read(folder, readSourceConfiguration: true))
+                            : null;
                     }
 
                     currentId = folder.ParentId;
@@ -104,11 +107,12 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             synchronization.Release();
         }
 
-        if (source is not null && source.Token.IsCurrent)
+        if (target is { } refresh && refresh.Source.Token.IsCurrent)
         {
-            await CatalogPropertyProtection.RunForPluginPropertiesAsync(source.Source as IHasSecretProperties, async () =>
+            var liveSource = refresh.Source.Source;
+            await CatalogPropertyProtection.RunForPluginPropertiesAsync(liveSource as IHasSecretProperties, async () =>
             {
-                await source.Source.RefreshAsync(source.Token.FolderId, source.Token, progress, cancellationToken)
+                await liveSource.RefreshAsync(refresh.Folder, refresh.Source.Token, progress, cancellationToken)
                     .ConfigureAwait(false);
                 return true;
             }).ConfigureAwait(false);
