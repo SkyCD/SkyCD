@@ -17,52 +17,44 @@ public sealed class OptionsListPersistenceTests
         using (var database = new DatabaseManager())
         {
             database.Connect("default", workspace.Root);
-            var (statuses, rules, mimeTypes) = OpenLists(database);
+            var (statuses, rules) = OpenLists(database);
 
             Assert.Empty(statuses.GetAll());
             Assert.Empty(rules.GetAll());
-            Assert.Empty(mimeTypes.GetAll());
 
             statuses.EnsureDefaultStatuses();
             rules.EnsureDefaultRules();
-            mimeTypes.EnsureDefaultEntries();
 
             Assert.NotEmpty(statuses.GetOrdered());
             Assert.NotEmpty(rules.GetOrdered());
-            Assert.NotEmpty(mimeTypes.GetOrdered());
 
             statuses.ReplaceAll([]);
             rules.ReplaceAll([]);
-            mimeTypes.ReplaceAll([]);
         }
 
         using (var database = new DatabaseManager())
         {
             database.Connect("default", workspace.Root);
-            var (statuses, rules, mimeTypes) = OpenLists(database);
+            var (statuses, rules) = OpenLists(database);
 
             statuses.EnsureDefaultStatuses();
             rules.EnsureDefaultRules();
-            mimeTypes.EnsureDefaultEntries();
             OpenCatalogWithLoansEnabled(database);
 
             Assert.Empty(statuses.GetAll());
             Assert.Empty(rules.GetAll());
-            Assert.Empty(mimeTypes.GetAll());
 
             statuses.ReplaceAll(statuses.CreateDefaultEntries());
             rules.ReplaceAll(rules.CreateDefaultEntries());
-            mimeTypes.ReplaceAll(mimeTypes.CreateDefaultEntries());
         }
 
         using (var database = new DatabaseManager())
         {
             database.Connect("default", workspace.Root);
-            var (statuses, rules, mimeTypes) = OpenLists(database);
+            var (statuses, rules) = OpenLists(database);
 
             Assert.Equal(statuses.CreateDefaultEntries().Count, statuses.GetOrdered().Count);
             Assert.Equal(rules.CreateDefaultEntries().Count, rules.GetOrdered().Count);
-            Assert.Equal(mimeTypes.CreateDefaultEntries().Count, mimeTypes.GetOrdered().Count);
 
             OpenCatalogWithLoansEnabled(database);
             Assert.Contains(statuses.GetOrdered(), status => status.Id == "status-loaned-out");
@@ -79,13 +71,11 @@ public sealed class OptionsListPersistenceTests
         state.Attach(catalog);
     }
 
-    private static (StatusVariantDocumentRepository Statuses, ScanExclusionRuleDocumentRepository Rules,
-        AiScanExclusionDocumentRepository MimeTypes) OpenLists(DatabaseManager database)
+    private static (StatusVariantDocumentRepository Statuses, ScanExclusionRuleDocumentRepository Rules) OpenLists(DatabaseManager database)
     {
         var repositories = new RepositoryManager(database);
         return (
             (StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>(),
-            (ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>(),
-            (AiScanExclusionDocumentRepository)repositories.For<AiScanExclusionDocument>());
+            (ScanExclusionRuleDocumentRepository)repositories.For<ScanExclusionRuleDocument>());
     }
 }

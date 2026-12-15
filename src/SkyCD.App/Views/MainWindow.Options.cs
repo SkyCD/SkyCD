@@ -20,7 +20,6 @@ using SkyCD.App.Plugins;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Documents;
-using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -73,9 +72,6 @@ public partial class MainWindow
             : options.Browser.DetailsColumns);
         LoadScanOptionsIntoDialog(e.Dialog, options);
         e.Dialog.SetMediaEjectionSupported(mediaEjector.IsPlatformSupported);
-        e.Dialog.SetAiDescriptionAvailable(ServiceProvider.Resolve<MediaExtensionManager>().LookupSources(includeOptIn: true).Any(source => source.IsOptIn));
-        e.Dialog.SetAiScanExclusions(aiScanExclusionRepository.GetOrdered());
-        e.Dialog.AiScanMaxFileSizeMegabytes = ToAiScanMaxFileSizeMegabytes(options.AiScanMaxFileSizeBytes);
         e.Dialog.InitializeMcpTools(options.ExposedMcpTools);
         e.Dialog.SetPluginConfigurations(ServiceProvider.Resolve<PluginConfigurationManager>(),
             PluginConfigurationTimeout, pluginManager.Plugins.Select(static plugin => plugin.Id));
@@ -125,9 +121,6 @@ public partial class MainWindow
         void OnResetScanExclusionRulesRequested(object? sender, EventArgs args) =>
             _ = RunUiActionAsync(() => ResetScanExclusionRulesRequestedAsync(sender));
 
-        void OnResetAiScanExclusionsRequested(object? sender, EventArgs args) =>
-            _ = RunUiActionAsync(() => ResetAiScanExclusionsRequestedAsync(sender));
-
         var optionsOpen = true;
         void OnMarketplaceConnectionChanged(object? sender, EventArgs args) => Dispatcher.UIThread.Post(() =>
         {
@@ -141,7 +134,6 @@ public partial class MainWindow
         e.Dialog.RefreshPluginsRequested += OnRefreshPluginsRequested;
         e.Dialog.ResetStatusVariantsRequested += OnResetStatusVariantsRequested;
         e.Dialog.ResetScanExclusionRulesRequested += OnResetScanExclusionRulesRequested;
-        e.Dialog.ResetAiScanExclusionsRequested += OnResetAiScanExclusionsRequested;
         e.Dialog.ToolbarLayoutApplied += OnOptionsToolbarLayoutApplied;
         try
         {
@@ -220,7 +212,6 @@ public partial class MainWindow
                 options.IsInstalledSectionExpanded = e.Dialog.IsInstalledSectionExpanded;
                 options.IsMarketplaceSectionExpanded = e.Dialog.IsMarketplaceSectionExpanded;
                 options.Browser.DetailsColumns = e.Dialog.GetDetailsColumns().ToList();
-                options.AiScanMaxFileSizeBytes = e.Dialog.AiScanMaxFileSizeMegabytes * 1024L * 1024L;
                 if (DataContext is MainWindowViewModel currentToolbar)
                 {
                     currentToolbar.SaveToolbarSettings(options);
@@ -241,7 +232,6 @@ public partial class MainWindow
                 await ApplyPluginRepositorySourcesAsync(repositorySources);
                 statusVariantRepository.ReplaceAll(e.Dialog.GetStatusVariants());
                 scanExclusionRuleRepository.ReplaceAll(e.Dialog.GetScanExclusionRules());
-                aiScanExclusionRepository.ReplaceAll(e.Dialog.GetAiScanExclusions());
                 // A marketplace install staged in this dialog is invisible to discovery until it is applied, so
                 // the availability refresh below would otherwise miss a plugin installed without a restart.
                 try
@@ -310,7 +300,6 @@ public partial class MainWindow
             e.Dialog.RefreshPluginsRequested -= OnRefreshPluginsRequested;
             e.Dialog.ResetStatusVariantsRequested -= OnResetStatusVariantsRequested;
             e.Dialog.ResetScanExclusionRulesRequested -= OnResetScanExclusionRulesRequested;
-            e.Dialog.ResetAiScanExclusionsRequested -= OnResetAiScanExclusionsRequested;
             e.Dialog.ToolbarLayoutApplied -= OnOptionsToolbarLayoutApplied;
         }
     }
@@ -382,7 +371,6 @@ public partial class MainWindow
         options.ScanConcurrencyLoadShrinkPercent = scanSettings.ScanConcurrencyLoadShrinkPercent;
         options.ScanConcurrencyLoadSuspendPercent = scanSettings.ScanConcurrencyLoadSuspendPercent;
     }
-
 
     private static async Task<string?> PickPluginFolderAsync(OptionsWindow owner, string? startFolder)
     {
@@ -465,23 +453,6 @@ public partial class MainWindow
         dialogVm.SetScanExclusionRules(scanExclusionRuleRepository.CreateDefaultEntries()
             .OrderBy(static rule => rule.IsInclude)
             .ThenBy(static rule => rule.Pattern, StringComparer.OrdinalIgnoreCase));
-    }
-
-    private async Task ResetAiScanExclusionsRequestedAsync(object? sender)
-    {
-        if (sender is not OptionsDialogViewModel dialogVm)
-        {
-            return;
-        }
-
-        var confirmed = await ShowResetPromptAsync(AppUiKeys.ResetMimeTypesTitle, AppUiKeys.ResetMimeTypesConfirmation);
-        if (!confirmed)
-        {
-            return;
-        }
-
-        dialogVm.SetAiScanExclusions(aiScanExclusionRepository.CreateDefaultEntries()
-            .OrderBy(static entry => entry.MimeType, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -718,12 +689,5 @@ public partial class MainWindow
         var localization = LocalizationService.Current;
         return await QuestionDialog.AskAsync(localization.Get(titleKey), localization.Get(questionKey),
             icon: QuestionIcon.Warning) == QuestionResult.Yes;
-    }
-
-    private static int ToAiScanMaxFileSizeMegabytes(long maxFileSizeBytes)
-    {
-        const long bytesPerMegabyte = 1024L * 1024L;
-        var normalized = maxFileSizeBytes > 0 ? maxFileSizeBytes : AiScanPolicy.DefaultMaxFileSizeBytes;
-        return (int)Math.Clamp(normalized / bytesPerMegabyte, 1, int.MaxValue);
     }
 }

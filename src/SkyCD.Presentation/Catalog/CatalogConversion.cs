@@ -48,7 +48,7 @@ internal sealed class CatalogConversion(FileFormatManager formats)
             var documents = repositories.For<CatalogDocument>().GetAll();
             var tags = ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered();
             var locations = ((LocationDocumentRepository)repositories.For<LocationDocument>()).GetOrdered();
-            var catalogScope = CatalogScopeDataService.Collect([], [], tags, [], locations, []);
+            var catalogScope = CatalogScopeDataService.Collect([], [], tags, locations, []);
             var rows = CatalogWritePreparation.BuildRows(documents, forExport: true);
             var loss = await CatalogWritePreparation.AssessAsync(formats, destinationFormat, destination, documents, rows, catalogScope,
                 cancellationToken);

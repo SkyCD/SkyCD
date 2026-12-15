@@ -59,7 +59,7 @@ public sealed class NativeJsonTagRoundTripTests
         var formatId = ascd ? "legacy-ascd" : "skycd-json";
         var formats = new FileFormatManager([new NativeJsonExportFixture(), LegacyAscdReaderFixture.CreateReader()]);
         var save = new CatalogSaveService(formats);
-        var tagScope = Assert.Single(CatalogScopeDataService.Collect([], [], sourceTags.GetOrdered(), [], [], []));
+        var tagScope = Assert.Single(CatalogScopeDataService.Collect([], [], sourceTags.GetOrdered(), [], []));
         if (ascd)
         {
             Assert.True(await save.SaveAsync(target, sourceCatalog.GetAll(), [tagScope],
@@ -110,7 +110,7 @@ public sealed class NativeJsonTagRoundTripTests
     {
         using var workspace = new TestWorkspace();
         var tag = new TagDocument { Id = "tag-favorites", Name = "Favorites" };
-        var scope = Assert.Single(CatalogScopeDataService.Collect([], [], [tag], [], [], []));
+        var scope = Assert.Single(CatalogScopeDataService.Collect([], [], [tag], [], []));
         CatalogSavePreview? preview = null;
         var service = new CatalogSaveService(new FileFormatManager([new LegacyScdPlugin()]));
 

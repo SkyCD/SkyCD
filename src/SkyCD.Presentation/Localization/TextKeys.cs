@@ -75,7 +75,6 @@ public static class TextKeys
     public const string RemoveMimeMappingConfirm = "core.message.shell.remove_mime_mapping_confirm";
     public const string RemoveRequiredFieldRuleConfirm = "core.message.shell.remove_required_field_rule_confirm";
     public const string RemoveScanExclusionConfirm = "core.message.shell.remove_scan_exclusion_confirm";
-    public const string RemoveAiScanExclusionConfirm = "core.message.shell.remove_ai_scan_exclusion_confirm";
     public const string RemovePluginRepositoryConfirm = "core.message.shell.remove_plugin_repository_confirm";
     public const string RemoveToolbarEntryConfirm = "core.message.shell.remove_toolbar_entry_confirm";
     public const string HistoryCapacityReached = "core.message.shell.history_capacity_reached";
@@ -300,7 +299,6 @@ public static class TextKeys
     public const string DescriptionGenerateFailed = "core.message.description.generate_failed";
     public const string Scan = "core.window.scan.exclusions_title";
     public const string AllRulesNeedPattern = "core.message.shell.all_rules_need_pattern";
-    public const string AllMimeTypesNeedValue = "core.message.shell.all_mime_types_need_value";
     public const string PluginUnknownPublisher = "core.window.plugins.unknown_publisher";
     public const string PluginNoRelease = "core.window.plugins.no_release";
     public const string PluginInstallAction = "core.window.plugins.install_action";

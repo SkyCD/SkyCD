@@ -155,8 +155,6 @@ public sealed class OptionsDialogViewModelMcpToolsTests
         Assert.Equal(categories[^1], category);
         Assert.True(category.BuiltInIndex > categories.Single(entry => entry.Id == "toolbar").BuiltInIndex);
 
-        vm.SetAiDescriptionAvailable(true);
-
         Assert.Equal(category.BuiltInIndex,
             vm.SettingCategories.Single(entry => entry.Id == "mcp-tools").BuiltInIndex);
     }
@@ -255,19 +253,5 @@ public sealed class OptionsDialogViewModelMcpToolsTests
         Assert.False(vm.IsMcpToolsCategorySelected);
         Assert.False(vm.ShowMcpToolsSection);
         Assert.True(vm.ShowMcpSection);
-    }
-
-    [Fact]
-    public void SetAiDescriptionAvailable_Unavailable_KeepsMcpToolsPageSelected()
-    {
-        var vm = new OptionsDialogViewModel(["English"]);
-        vm.SetAiDescriptionAvailable(true);
-        vm.SelectedSettingCategory = vm.SettingCategories.Single(category => category.Id == "mcp-tools");
-
-        vm.SetAiDescriptionAvailable(false);
-
-        Assert.True(vm.IsMcpToolsCategorySelected);
-        Assert.Equal("mcp-tools", vm.SelectedSettingCategory?.Id);
-        Assert.DoesNotContain(vm.SettingCategories, category => category.Id == "ai-description");
     }
 }

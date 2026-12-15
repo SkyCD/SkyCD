@@ -235,8 +235,8 @@ public sealed class MediaMetadataService
     {
         if (fileSources.Count == 0 || entry.Type != CatalogDocumentType.File ||
             FileMimeTypeResolver.Resolve(entry) is not { } expected || MediaMimeType.IsGeneric(expected) ||
-            WellKnownAiScanExclusions.ExecutableMimeTypes.Contains(expected, StringComparer.OrdinalIgnoreCase) ||
-            WellKnownAiScanExclusions.ExecutableMimeTypes.Contains(
+            ExecutableMimeTypeCatalog.ExecutableMimeTypes.Contains(expected, StringComparer.OrdinalIgnoreCase) ||
+            ExecutableMimeTypeCatalog.ExecutableMimeTypes.Contains(
                 FileMimeTypeResolver.FromExtension(Path.GetExtension(entry.Name)), StringComparer.OrdinalIgnoreCase))
         {
             return null;

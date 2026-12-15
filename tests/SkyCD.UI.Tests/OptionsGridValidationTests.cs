@@ -106,28 +106,6 @@ public sealed class OptionsGridValidationTests
     }
 
     [AvaloniaFact]
-    public void AiExclusionMimeErrorKeepsTheRowStable()
-    {
-        using var model = new OptionsDialogViewModel(["English"]);
-        model.SetAiDescriptionAvailable(true);
-        model.AddAiScanExclusionCommand.Execute(null);
-        model.RestoreSettingCategory("ai-description", 0);
-        var row = Assert.IsType<AiScanExclusionItemViewModel>(model.SelectedAiScanExclusion);
-        row.MimeType = string.Empty;
-
-        using var fixture = ShowWindow(model);
-        var window = fixture.Window;
-        var table = VisibleGrid(window);
-        var height = ContainerFor(table, row).Bounds.Height;
-
-        model.ValidateAiScanExclusion(row);
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
-
-        AssertFieldShowsMessage(ContainerFor(table, row), height, row.MimeTypeValidationMessage);
-    }
-
-    [AvaloniaFact]
     public void PluginRepositoryUrlErrorKeepsTheRowStable()
     {
         using var model = new OptionsDialogViewModel(["English"]);

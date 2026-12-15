@@ -106,38 +106,6 @@ public sealed class AiDescriptionUiContractTests
     }
 
     [Fact]
-    public void OptionsWindow_ExposesAiScanExclusionSettings()
-    {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
-
-        Assert.Contains("IsVisible=\"{Binding ShowAiDescriptionSection}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Text=\"{Binding AiScanMaxFileSizeMegabytes, UpdateSourceTrigger=PropertyChanged}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("ItemsSource=\"{Binding AiScanExclusions}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Command=\"{Binding ResetAiScanExclusionsCommand}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Command=\"{Binding AddAiScanExclusionCommand}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Command=\"{Binding $parent[Window].((vm:OptionsDialogViewModel)DataContext).RemoveAiScanExclusionCommand}\"", xaml, StringComparison.Ordinal);
-
-        foreach (var language in new[] { "en", "lt" })
-        {
-            var ui = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-UI.yaml");
-            var text = ReadRepoFile("src", "SkyCD.Presentation", "Translations", $"{language}-Text.yaml");
-
-            foreach (var key in new[]
-                     {
-                         "ai_scan_settings:", "ai_mime_exclusions:", "mime_type:",
-                         "max_ai_scan_file_size:", "add_mime_type:", "remove_mime_type:",
-                         "reset_mime_types_tooltip:", "reset_mime_types_title:",
-                         "reset_mime_types_confirmation:", "new_mime_type:"
-                     })
-            {
-                Assert.Contains(key, ui, StringComparison.Ordinal);
-            }
-
-            Assert.Contains("all_mime_types_need_value:", text, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
     public void OptionsWindow_LeavesProviderSettingsToPlugins()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");

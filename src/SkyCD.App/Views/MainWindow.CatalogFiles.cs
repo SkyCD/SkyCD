@@ -389,7 +389,6 @@ public partial class MainWindow
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
                     tags,
-                    window.aiScanExclusionRepository.GetOrdered(),
                     locationDefinitions,
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
                 var savedFormatId = await new CatalogSaveService(window.fileFormatManager).SaveWithFormatAsync(
@@ -498,7 +497,6 @@ public partial class MainWindow
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
                     tags,
-                    window.aiScanExclusionRepository.GetOrdered(),
                     locations,
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
                 var exportedFormatId = await new CatalogSaveService(manager).ExportWithElevatedRetryAsync(
