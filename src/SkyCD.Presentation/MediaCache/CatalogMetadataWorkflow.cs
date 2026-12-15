@@ -134,8 +134,7 @@ public sealed class CatalogMetadataWorkflow
 
             var source = provider.SourceId;
             properties.Remove(KnownPropertyKeys.MimeType);
-            var mayReadAudio = contentType?.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) == true;
-            using var original = provider.IsOptIn && (attachOriginalFile || mayReadAudio)
+            using var original = provider.IsOptIn && attachOriginalFile
                 ? OpenOriginalInput(entry, contentType)
                 : null;
             if (provider.IsOptIn && attachOriginalFile && original is null)
