@@ -25,7 +25,6 @@
         <PackageReference Include="SkyCD.UI.Components" Version="[$(SkyCdUiComponentsVersion)]" />
         <ProjectReference Include="..\..\src\SkyCD.Presentation\SkyCD.Presentation.csproj"/>
         <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Loans\SkyCD.Plugin.Feature.Loans.csproj"/>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.GenDesc\SkyCD.Plugin.Feature.GenDesc.csproj" ReferenceOutputAssembly="false"/>
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj"/>
     </ItemGroup>
     <!-- The views read their Twemoji artwork from the app's output (IconifyBundle Disk mode), which is not
@@ -38,10 +37,15 @@
               DestinationFiles="@(_TwemojiArtwork->'$(OutDir)iconifybundle\%(RecursiveDir)%(Filename)%(Extension)')"
               SkipUnchangedFiles="true"/>
     </Target>
-    <Target Name="CopyGenDescPluginFixture" AfterTargets="Build">
+    <ItemGroup Condition="'$(SkyCDGenDescTestPlugin)' == ''">
+        <Compile Remove="GenDescDialogTests.cs;GenDescOptionsTests.cs" />
+    </ItemGroup>
+    <Target Name="CopyGenDescPluginFixture" AfterTargets="Build" Condition="'$(SkyCDGenDescTestPlugin)' != ''">
         <ItemGroup>
-            <_GenDescPluginFile Include="..\..\Plugins\SkyCD.Plugin.Feature.GenDesc\bin\$(Configuration)\$(TargetFramework)\*.dll;..\..\Plugins\SkyCD.Plugin.Feature.GenDesc\bin\$(Configuration)\$(TargetFramework)\SkyCD.Plugin.Feature.GenDesc.deps.json"/>
+            <_GenDescPluginFile Include="$(SkyCDGenDescTestPlugin)/**/*" />
         </ItemGroup>
-        <Copy SourceFiles="@(_GenDescPluginFile)" DestinationFolder="$(OutDir)PluginFixtures\GenDesc" SkipUnchangedFiles="true"/>
+        <Copy SourceFiles="@(_GenDescPluginFile)"
+              DestinationFiles="@(_GenDescPluginFile->'$(OutDir)PluginFixtures/GenDesc/%(RecursiveDir)%(Filename)%(Extension)')"
+              SkipUnchangedFiles="true" />
     </Target>
 </Project>
