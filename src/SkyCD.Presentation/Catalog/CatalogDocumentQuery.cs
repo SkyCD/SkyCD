@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -22,13 +23,13 @@ internal sealed class CatalogDocumentQuery<T> : IOrderedQueryable<T>, IAsyncEnum
     public IQueryProvider Provider => provider;
 
     public IEnumerator<T> GetEnumerator() =>
-        provider.Materialize<T>(Expression, CancellationToken.None).GetEnumerator();
+        provider.Read<T>(Expression, CancellationToken.None).GetEnumerator();
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public async IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default)
     {
-        var records = await provider.MaterializeAsync<T>(Expression, cancellationToken)
+        var records = await Task.Run(() => provider.Read<T>(Expression, cancellationToken), cancellationToken)
             .ConfigureAwait(false);
         foreach (var record in records)
         {

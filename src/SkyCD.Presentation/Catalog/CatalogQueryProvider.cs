@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading;
-using System.Threading.Tasks;
 using IResultSet = Couchbase.Lite.Query.IResultSet;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
@@ -11,7 +10,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : ICatalogQueryProvider
+internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : IQueryProvider
 {
     private const string Result = "queryResult";
 
@@ -62,10 +61,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : ICata
 
     public TResult Execute<TResult>(Expression expression) => (TResult)Execute(expression);
 
-    public Task<List<T>> MaterializeAsync<T>(Expression expression, CancellationToken cancellationToken) =>
-        Task.Run(() => Materialize<T>(expression, cancellationToken), cancellationToken);
-
-    public List<T> Materialize<T>(Expression expression, CancellationToken cancellationToken)
+    public IEnumerable<T> Read<T>(Expression expression, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var plan = CatalogQueryPlan.Parse(expression, this);
@@ -74,7 +70,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : ICata
             var records = reader.ReadQueryRecords(
                 collection => plan.CreateQuery(collection, $"doc AS {CatalogDocumentRepository.QueryResultName}", ordered: true),
                 cancellationToken);
-            return (List<T>)(object)records;
+            return (IEnumerable<T>)records;
         }
 
         if (plan.Projection is not { } projection || (typeof(T) != typeof(string) && typeof(T) != typeof(long)))

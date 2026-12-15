@@ -117,6 +117,25 @@ public sealed class CatalogDocumentQueryTests : IDisposable
     }
 
     [Fact]
+    public async Task AsyncEnumerationUsesOneSnapshotAndHonorsCancellation()
+    {
+        Save("a", "One.jpg");
+        Save("b", "Two.jpg");
+        var query = catalog.QueryDocuments().OrderBy(record => record.Id).ToAsyncEnumerable();
+        await using var results = query.GetAsyncEnumerator();
+
+        Assert.True(await results.MoveNextAsync());
+        Assert.Equal("One.jpg", results.Current.Name);
+        Save("b", "Updated.jpg");
+        Assert.True(await results.MoveNextAsync());
+        Assert.Equal("Two.jpg", results.Current.Name);
+        Assert.False(await results.MoveNextAsync());
+
+        await using var canceled = query.GetAsyncEnumerator(new CancellationToken(canceled: true));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await canceled.MoveNextAsync());
+    }
+
+    [Fact]
     public async Task CapturedSnapshotHonorsCancellationDuringEnumeration()
     {
         Save("root", "Photos");

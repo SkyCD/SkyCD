@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
-using System.Threading.Tasks;
 using Couchbase.Lite;
 using Couchbase.Lite.Query;
 using SkyCD.Couchbase;
@@ -52,18 +51,18 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         });
     }
 
-    public List<CatalogRecord> ReadQueryRecords(Func<Collection, IQuery> createQuery,
+    public IEnumerable<CatalogRecord> ReadQueryRecords(Func<Collection, IQuery> createQuery,
         CancellationToken cancellationToken) =>
-        ReadQuery<List<CatalogRecord>>(createQuery,
-            (repository, generation, results) => ProjectRecords(repository, generation, results, cancellationToken),
+        ReadQuery<IEnumerable<CatalogRecord>>(createQuery,
+            (repository, generation, results) => CaptureRecords(repository, generation, results, cancellationToken),
             [], cancellationToken);
 
-    private List<CatalogRecord> ProjectRecords(CatalogDocumentRepository repository, int generation,
+    private IEnumerable<CatalogRecord> CaptureRecords(CatalogDocumentRepository repository, int generation,
         IResultSet results, CancellationToken cancellationToken)
     {
         var matches = repository.ReadQueryResults(results, cancellationToken);
         var documents = matches.ToDictionary(entry => entry.Id, CopyDocument, StringComparer.Ordinal);
-        var records = new List<CatalogRecord>(matches.Count);
+        var blobRecords = new Dictionary<string, CatalogRecord>(StringComparer.Ordinal);
         var secretNames = resolveSecretNames?.Invoke();
         var capture = new Capture(repository, generation, documents);
         foreach (var match in matches)
@@ -80,15 +79,29 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
                 parentId = parent.ParentId;
             }
 
-            var record = CatalogRecordProjection.Read(document, secretNames: secretNames, copyPropertyValues: true) with
+            // Blob content can require the database, so project those records while it is available.
+            if (document.Properties.Values.Any(value => value is Blob))
             {
-                Path = CatalogEntryProjection.BuildPath(document, documents)
-            };
-            Captures.Add(record, capture);
-            records.Add(record);
+                blobRecords.Add(document.Id, CatalogRecordProjection.Read(document,
+                    secretNames: secretNames, copyPropertyValues: true));
+            }
         }
 
-        return records;
+        return ProjectRecords();
+
+        IEnumerable<CatalogRecord> ProjectRecords()
+        {
+            foreach (var match in matches)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var document = documents[match.Id];
+                var projected = blobRecords.GetValueOrDefault(document.Id) ??
+                    CatalogRecordProjection.Read(document, secretNames: secretNames, copyPropertyValues: true);
+                var record = projected with { Path = CatalogEntryProjection.BuildPath(document, documents) };
+                Captures.Add(record, capture);
+                yield return record;
+            }
+        }
 
         CatalogDocument? ReadDocument(string id)
         {
