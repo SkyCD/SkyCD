@@ -11,7 +11,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Collections;

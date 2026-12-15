@@ -1,5 +1,5 @@
 using System;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Services;
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Core.UndoRedo;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Catalog;

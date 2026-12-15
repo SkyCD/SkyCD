@@ -29,7 +29,7 @@
         <PackageReference Include="SkyCD.Text.Formatting" Version="[1.0.0]" />
         <ProjectReference Include="../SkyCD.UI/SkyCD.UI.csproj" />
         <ProjectReference Include="..\SkyCD.Core\SkyCD.Core.csproj" />
-        <ProjectReference Include="..\SkyCD.Couchbase\SkyCD.Couchbase.csproj" />
+        <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.0]" />
     </ItemGroup>
     <ItemGroup>
         <!-- Declared explicitly (issue #1226): Presentation still renders Avalonia images/controls in the

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using SkyCD.Couchbase.Mapping;
+using SkyCD.Database.CouchbaseLite.Mapping;
 
 namespace SkyCD.Documents.Collections;
 

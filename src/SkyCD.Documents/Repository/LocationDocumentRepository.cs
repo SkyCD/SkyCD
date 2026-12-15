@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using SkyCD.Couchbase;
-using SkyCD.Couchbase.Repository;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Database.CouchbaseLite.Repository;
 
 namespace SkyCD.Documents.Repository;
 

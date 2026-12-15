@@ -12,14 +12,14 @@ using System.Threading.Tasks;
 using Couchbase.Lite;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.PluginHost;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.App.Views;
-using SkyCD.Couchbase.Mapping;
+using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -33,6 +33,7 @@ using SkyCD.SDK.Capabilities.Menu;
 using Xunit;
 using SkyCD.TestSupport;
 using SkyCD.TestFixtures;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.App.Tests;
 
@@ -406,7 +407,7 @@ public sealed partial class CatalogImportTests
     {
         using var workspace = new TestWorkspace();
         var directory = workspace.Root;
-        using var database = new Database("catalog", new DatabaseConfiguration { Directory = directory });
+        using var database = new CblDatabase("catalog", new DatabaseConfiguration { Directory = directory });
         var collection = database.GetDefaultCollection();
         foreach (var entry in documents)
         {

@@ -3,10 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using Couchbase.Lite;
 using Couchbase.Lite.Query;
-using SkyCD.Couchbase;
-using SkyCD.Couchbase.Mapping;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
 using SkyCD.Presentation.Staging.Exceptions;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.Presentation.Staging;
 
@@ -15,12 +16,12 @@ public sealed class CouchbaseScanStagingStore : IStagingStore
     private const string SessionsCollectionName = "staging_sessions";
     private const string DocumentsCollectionName = "staging_documents";
 
-    private readonly Database database;
+    private readonly CblDatabase database;
     private readonly Collection sessionsCollection;
     private readonly Collection documentsCollection;
     private bool isDisposed;
 
-    public CouchbaseScanStagingStore(Database database)
+    public CouchbaseScanStagingStore(CblDatabase database)
     {
         this.database = database ?? throw new ArgumentNullException(nameof(database));
         sessionsCollection = database.GetCollection(SessionsCollectionName, Collection.DefaultScopeName)

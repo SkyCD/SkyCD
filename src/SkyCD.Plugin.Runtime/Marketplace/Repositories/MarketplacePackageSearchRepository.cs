@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Couchbase.Lite;
 using Couchbase.Lite.Query;
-using SkyCD.Couchbase;
-using SkyCD.Couchbase.Repository;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Marketplace.Documents;
 
 namespace SkyCD.Plugin.Runtime.Marketplace.Repositories;

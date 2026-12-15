@@ -7,13 +7,14 @@ using System.Linq;
 using System.Reflection;
 using Couchbase.Lite;
 using SkyCD.App.Icons;
-using SkyCD.Couchbase.Mapping;
+using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.App.Tests;
 
@@ -237,13 +238,13 @@ public sealed class LanguagePackTests : IDisposable
         }
 
         var configuration = new DatabaseConfiguration { Directory = directory };
-        using (var writer = new Database("options", configuration))
+        using (var writer = new CblDatabase("options", configuration))
         {
             using var document = settings.ToMutableDocument(AppOptionsDocument.DocumentId);
             writer.GetDefaultCollection().Save(document);
         }
 
-        using var reader = new Database("options", configuration);
+        using var reader = new CblDatabase("options", configuration);
         using var savedDocument = reader.GetDefaultCollection().GetDocument(AppOptionsDocument.DocumentId);
         var restoredSettings = savedDocument!.FromDocument<AppOptionsDocument>();
         var restarted = CreateLocalizer(directory);

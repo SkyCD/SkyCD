@@ -7,7 +7,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Couchbase.Lite;
-using SkyCD.Couchbase.Attributes;
+using SkyCD.Database.CouchbaseLite.Attributes;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;

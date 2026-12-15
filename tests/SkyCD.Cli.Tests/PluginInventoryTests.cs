@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.Console.Plugins;
 using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;

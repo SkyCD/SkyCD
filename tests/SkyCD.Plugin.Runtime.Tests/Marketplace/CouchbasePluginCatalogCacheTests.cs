@@ -1,6 +1,6 @@
 using System;
 using System.Threading.Tasks;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Runtime.Marketplace.Documents;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
 using SkyCD.Plugin.Runtime.Marketplace.Repositories;

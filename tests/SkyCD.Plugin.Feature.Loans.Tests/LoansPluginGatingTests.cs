@@ -14,6 +14,7 @@ using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.Plugin.Feature.Loans.Tests;
 
@@ -234,10 +235,10 @@ public sealed class LoansPluginGatingTests
         Assert.False(CatalogFeatureExtensionManager.CanExecute(lend, []));
     }
 
-    private static Database OpenDatabase(string directory) =>
+    private static CblDatabase OpenDatabase(string directory) =>
         new("loans-gating", new DatabaseConfiguration { Directory = directory });
 
-    private static CatalogDocumentRepository OpenCatalog(Database database)
+    private static CatalogDocumentRepository OpenCatalog(CblDatabase database)
     {
         var collection = database.GetDefaultCollection();
         var repository = new CatalogDocumentRepository();

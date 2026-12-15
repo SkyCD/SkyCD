@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
-using SkyCD.Couchbase.Repository;
+using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents;
 using SkyCD.UI.Configuration;
 

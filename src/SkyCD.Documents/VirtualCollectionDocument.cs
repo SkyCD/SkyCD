@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using SkyCD.Couchbase.Attributes;
+using SkyCD.Database.CouchbaseLite.Attributes;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 

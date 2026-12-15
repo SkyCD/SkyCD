@@ -32,7 +32,7 @@ public sealed class PluginLoadContext : AssemblyLoadContext
         "SkyCD.Presentation",
         // The catalog provider exposes Documents types backed by these repository assemblies.
         "SkyCD.Documents",
-        "SkyCD.Couchbase",
+        "SkyCD.Database.CouchbaseLite",
         "Couchbase.Lite",
         "CommandDotNet",
         "Avalonia",

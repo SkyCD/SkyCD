@@ -1,5 +1,5 @@
 using System;
-using SkyCD.Couchbase.Attributes;
+using SkyCD.Database.CouchbaseLite.Attributes;
 
 namespace SkyCD.Plugin.Runtime.Marketplace.Documents;
 

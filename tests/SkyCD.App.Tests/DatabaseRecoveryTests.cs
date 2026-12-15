@@ -7,12 +7,13 @@ using Couchbase.Lite;
 using DryIoc;
 using SkyCD.App;
 using SkyCD.App.Views;
-using SkyCD.Couchbase;
-using SkyCD.Couchbase.DependencyInjection;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.TestSupport;
 using Xunit;
+using CblDatabase = Couchbase.Lite.Database;
 
 namespace SkyCD.App.Tests;
 
@@ -74,7 +75,7 @@ public sealed class DatabaseRecoveryTests
         var source = Path.Combine(directory, "catalog.skycd");
         if (sourceExists) File.WriteAllText(source, "test");
 
-        using (var database = new Database("default", new DatabaseConfiguration { Directory = directory }))
+        using (var database = new CblDatabase("default", new DatabaseConfiguration { Directory = directory }))
         using (var collection = database.CreateCollection("settings"))
         {
             var repository = new AppOptionsDocumentRepository();
@@ -91,7 +92,7 @@ public sealed class DatabaseRecoveryTests
         var expectedSource = sourceExists ? Path.GetFullPath(source) : string.Empty;
 
         Assert.Single(Directory.GetDirectories(directory, "default.backup-*.cblite2"));
-        using var replacement = new Database("default", new DatabaseConfiguration { Directory = directory });
+        using var replacement = new CblDatabase("default", new DatabaseConfiguration { Directory = directory });
         using var settings = replacement.GetCollection("settings");
         using var document = settings!.GetDocument(AppOptionsDocument.DocumentId);
         Assert.Equal(expectedSource, Canonicalize(document!.GetString(nameof(AppOptionsDocument.LastOpenedCatalogPath))));

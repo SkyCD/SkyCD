@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Couchbase.Lite;
 using Couchbase.Lite.Query;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.SDK.Capabilities.Storage;
 using CblCollection = Couchbase.Lite.Collection;
 using CblDatabase = Couchbase.Lite.Database;

@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
 using Avalonia.Platform.Storage;
-using SkyCD.Couchbase;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Catalog;

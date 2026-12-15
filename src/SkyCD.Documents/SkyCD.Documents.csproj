@@ -5,7 +5,7 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference Include="..\SkyCD.Couchbase\SkyCD.Couchbase.csproj"/>
+        <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.0]" />
         <PackageReference Include="SkyCD.Text.Formatting" Version="[1.0.0]" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
     </ItemGroup>
