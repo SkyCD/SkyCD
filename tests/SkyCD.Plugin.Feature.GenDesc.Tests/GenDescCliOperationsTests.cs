@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
-using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Cli;
 using SkyCD.TestSupport;
 using Xunit;
@@ -341,7 +340,7 @@ public class GenDescCliOperationsTests
             "## id=translated\n## kind=description\n## category=movie\n## lang=en\n## ext=.mkv\n{{ Plot | translate }}");
         var stdout = new StringWriter();
 
-        var exit = await new GenDescCliOperations(new RecordingTranslator()).GenerateDescriptionAsync(
+        var exit = await new GenDescCliOperations(new RecordingTranslator().TranslateAsync).GenerateDescriptionAsync(
             Source(workspace), "translated", "en", null, ["Plot=A short plot."], false, stdout, new StringWriter(),
             directory);
 
@@ -363,10 +362,10 @@ public class GenDescCliOperationsTests
             ["Plot=A short plot."], false, new StringWriter(), stderr, directory);
 
         Assert.Equal(GenDescCliExitCodes.CommandFailed, exit);
-        Assert.Contains("requires an enabled Translation plugin", stderr.ToString());
+        Assert.Contains("Select an automatic translator in GenDesc Options", stderr.ToString());
     }
 
-    private sealed class RecordingTranslator : ITranslator
+    private sealed class RecordingTranslator
     {
         public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
             CancellationToken cancellationToken)

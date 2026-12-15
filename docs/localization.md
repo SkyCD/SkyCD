@@ -105,10 +105,10 @@ plugin formatting; it does not validate filesystem pack availability.
 
 ## Plugin translations
 
-An assembly-discovered capability can receive `ITranslationRegistry` in its
+An assembly-discovered capability can receive `ITranslationService` in its
 constructor and call `RegisterCatalog` with an `EmbeddedTranslationCatalog`.
 The host publishes catalogs from successfully activated capabilities. The
-registry also provides scoped `Get` and `Format` lookups. Embed one YAML file
+service also provides scoped `Get` and `Format` lookups. Embed one YAML file
 per culture under the
 catalog's resource prefix, such as `Translations/en.yaml`. The host reads
 the requested culture on demand and registers it under an i18next namespace
@@ -129,9 +129,7 @@ catalogs for compatible discovered plugins so Options can show translated labels
 as soon as a plugin is enabled in the dialog. Catalogs leave the registry when
 the plugin is no longer available. Discovery uses assembly metadata.
 
-Plugin constructors can receive `ITranslationProvider` for scoped `Get` and
-`Format` lookups. For desktop plugins using `SkyCD.UI.Localization`,
-resolve configuration titles and group labels when the `Configurations` property
+For desktop plugins using `SkyCD.UI.Localization`, resolve configuration titles and group labels when the `Configurations` property
 is read so changing the app language can refresh the Options sidebar.
 
 Metadata field labels are looked up per field. The host first consults the

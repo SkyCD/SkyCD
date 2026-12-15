@@ -22,18 +22,18 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.79, 3.0.0-alpha.79]",
         "resolved": "3.0.0-alpha.79",
-        "contentHash": "3q8y0PFd813DBFME7fIuMcRAH3x9bvWLymht9W3oMCGh5vOULDsrOh5pWL0ekptzicztODRet+2atikvZiHuBQ=="
+        "contentHash": "lG4yulj1Xb5t2hjkZnNJjf9YSzbtC463Kd6xEHOS5R60C7Z36bZycYifXAwNRulSkK/pLa5H+3Sr6aj+/dGy1g=="
       },
       "SkyCD.UI.Localization": {
         "type": "Direct",
-        "requested": "[0.1.0-alpha.4, 0.1.0-alpha.4]",
-        "resolved": "0.1.0-alpha.4",
-        "contentHash": "s+Gc+wVguKOdi5yYsUe0qeLD2D7LNIBjjlk0DahguMVrHXe2RzaC+LnZ+mqO+Gn7ta0cwDLK8TznM17iQCogFw==",
+        "requested": "[0.1.0-alpha.5, 0.1.0-alpha.5]",
+        "resolved": "0.1.0-alpha.5",
+        "contentHash": "Kx+gZJHUbYQHOrgXrvNVomVd/m3siNjyCH6Ycglub/MA0NvF/mcQVNmht+kNUu/cu5bT8ImBW3yvxtewi+JNIQ==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "I18Next.Net": "2.0.0",
           "I18Next.Net.Yaml": "2.0.0",
-          "SkyCD.SDK": "[3.0.0-alpha.70]",
+          "SkyCD.SDK": "[3.0.0-alpha.79]",
           "SmartFormat": "3.6.2",
           "YamlDotNet": "18.1.0"
         }
@@ -190,11 +190,6 @@
         "resolved": "2.1.0",
         "contentHash": "rmQcrFXgcrqT9M6+xdxAK/JWx1vFuCRT8fTdce4ALdze2/8N5yMRW9Vmkresw+JpL+JC8zuC1HfDkrfVgBUIqA=="
       },
-      "SkyCD.Plugin.Feature.Translation.Contracts": {
-        "type": "Transitive",
-        "resolved": "0.2.0",
-        "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
-      },
       "SkyCD.Testing": {
         "type": "Transitive",
         "resolved": "3.0.0-alpha.3",
@@ -339,7 +334,6 @@
           "NuGet.Versioning": "[8.0.0, )",
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.79, 3.0.0-alpha.79]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )",

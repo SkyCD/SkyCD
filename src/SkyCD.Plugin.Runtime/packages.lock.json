@@ -46,17 +46,11 @@
         "resolved": "8.0.0",
         "contentHash": "BvQniE/cRs8wpEhR3iVWMab3LUgz7QStiVVzlOairH1a7VtqA8Wwsbf4HarVYq6gjoZ2max1U4XeaG/IAdAWIw=="
       },
-      "SkyCD.Plugin.Feature.Translation.Contracts": {
-        "type": "Direct",
-        "requested": "[0.2.0, 0.2.0]",
-        "resolved": "0.2.0",
-        "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
-      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.79, 3.0.0-alpha.79]",
         "resolved": "3.0.0-alpha.79",
-        "contentHash": "3q8y0PFd813DBFME7fIuMcRAH3x9bvWLymht9W3oMCGh5vOULDsrOh5pWL0ekptzicztODRet+2atikvZiHuBQ=="
+        "contentHash": "lG4yulj1Xb5t2hjkZnNJjf9YSzbtC463Kd6xEHOS5R60C7Z36bZycYifXAwNRulSkK/pLa5H+3Sr6aj+/dGy1g=="
       },
       "System.Reflection.MetadataLoadContext": {
         "type": "Direct",

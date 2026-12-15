@@ -72,6 +72,5 @@ using System.Runtime.CompilerServices;
 [assembly: TypeForwardedTo(typeof(SkyCD.UI.Localization.LanguagePack))]
 [assembly: TypeForwardedTo(typeof(SkyCD.UI.Localization.LocalizationService))]
 [assembly: TypeForwardedTo(typeof(SkyCD.UI.Localization.MnemonicText))]
-[assembly: TypeForwardedTo(typeof(SkyCD.UI.Localization.ScopedTranslationProvider))]
 [assembly: TypeForwardedTo(typeof(SkyCD.UI.Localization.TranslateExtension))]
 [assembly: TypeForwardedTo(typeof(SkyCD.UI.Localization.TranslationCatalogRegistration))]

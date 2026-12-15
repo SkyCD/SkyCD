@@ -19,18 +19,18 @@
       },
       "SkyCD.UI.Components": {
         "type": "Direct",
-        "requested": "[0.1.0-alpha.12, 0.1.0-alpha.12]",
-        "resolved": "0.1.0-alpha.12",
-        "contentHash": "MdO/YNMI6hd2qjs2NXTPpUnHx66spXUMUU+lpzdktU6P0xp72uI6HvOA4ON1+/rWoUnyWTx7c5L0C4FskgdCLg==",
+        "requested": "[0.1.0-alpha.13, 0.1.0-alpha.13]",
+        "resolved": "0.1.0-alpha.13",
+        "contentHash": "vdOgbKdNfZpr2K5PUoIFg7p18hNOgDRm1f+Al56D3OLY76YJ7NUBKZaMUupDaF+2qNx/RdgNVz1uveL6PK7nig==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
           "IconPacks.Avalonia.Core": "2.0.0",
           "IconPacks.Avalonia.Lucide": "2.0.0",
           "SkyCD.Lookup.Twemoji": "0.1.0",
-          "SkyCD.SDK": "[3.0.0-alpha.70]",
+          "SkyCD.SDK": "[3.0.0-alpha.79]",
           "SkyCD.UI.Imaging": "0.1.2",
-          "SkyCD.UI.Localization": "[0.1.0-alpha.4]",
+          "SkyCD.UI.Localization": "[0.1.0-alpha.5]",
           "SkyCD.UI.Sounds": "[0.1.0]"
         }
       },
@@ -214,18 +214,18 @@
       },
       "SkyCD.SDK": {
         "type": "Transitive",
-        "resolved": "3.0.0-alpha.70",
-        "contentHash": "C2upfkhEQ4MkfE8ZPlEuHBukxPLNc3bg8IBvjA+1ulGMW7C8msRJUNZPKgv8lKGeDQyJXP54uqBKDS04LtUd6w=="
+        "resolved": "3.0.0-alpha.79",
+        "contentHash": "lG4yulj1Xb5t2hjkZnNJjf9YSzbtC463Kd6xEHOS5R60C7Z36bZycYifXAwNRulSkK/pLa5H+3Sr6aj+/dGy1g=="
       },
       "SkyCD.UI.Localization": {
         "type": "Transitive",
-        "resolved": "0.1.0-alpha.4",
-        "contentHash": "s+Gc+wVguKOdi5yYsUe0qeLD2D7LNIBjjlk0DahguMVrHXe2RzaC+LnZ+mqO+Gn7ta0cwDLK8TznM17iQCogFw==",
+        "resolved": "0.1.0-alpha.5",
+        "contentHash": "Kx+gZJHUbYQHOrgXrvNVomVd/m3siNjyCH6Ycglub/MA0NvF/mcQVNmht+kNUu/cu5bT8ImBW3yvxtewi+JNIQ==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "I18Next.Net": "2.0.0",
           "I18Next.Net.Yaml": "2.0.0",
-          "SkyCD.SDK": "[3.0.0-alpha.70]",
+          "SkyCD.SDK": "[3.0.0-alpha.79]",
           "SmartFormat": "3.6.2",
           "YamlDotNet": "18.1.0"
         }

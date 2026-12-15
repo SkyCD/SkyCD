@@ -37,7 +37,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.79, 3.0.0-alpha.79]",
         "resolved": "3.0.0-alpha.79",
-        "contentHash": "3q8y0PFd813DBFME7fIuMcRAH3x9bvWLymht9W3oMCGh5vOULDsrOh5pWL0ekptzicztODRet+2atikvZiHuBQ=="
+        "contentHash": "lG4yulj1Xb5t2hjkZnNJjf9YSzbtC463Kd6xEHOS5R60C7Z36bZycYifXAwNRulSkK/pLa5H+3Sr6aj+/dGy1g=="
       },
       "SkyCD.Text.Formatting": {
         "type": "Direct",

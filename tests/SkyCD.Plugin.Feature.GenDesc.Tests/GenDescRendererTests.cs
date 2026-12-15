@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using System.Threading;
-using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
@@ -28,7 +27,7 @@ public class GenDescRendererTests
         Assert.Contains("A short plot.", new GenDescRenderer(Store(template)).Render(context, template.Kind, "lt").Text);
         Assert.Empty(provider.Values);
 
-        var result = await new GenDescRenderer(Store(template), provider).RenderAsync(context, template.Kind, "lt", null);
+        var result = await new GenDescRenderer(Store(template), provider.TranslateAsync).RenderAsync(context, template.Kind, "lt", null);
         Assert.Equal("Example Movie\nTrumpas siužetas.\nTrumpas siužetas.", result.Text);
         Assert.Equal("A short plot.", Assert.Single(provider.Values));
         Assert.Equal("lt", provider.Language);
@@ -47,7 +46,7 @@ public class GenDescRendererTests
         var context = MovieContext(("Genre", "Science Fiction"), ("Plot", "A short plot."));
         var provider = new RecordingTranslator();
 
-        var result = await new GenDescRenderer(Store(template), provider).RenderAsync(context, template.Kind, "lt", null);
+        var result = await new GenDescRenderer(Store(template), provider.TranslateAsync).RenderAsync(context, template.Kind, "lt", null);
 
         Assert.Equal("Mokslinė fantastika: Trumpas siužetas.", result.Text.Trim());
         Assert.Equal(new[] { "Science Fiction", "A short plot." }, provider.Values);
@@ -60,7 +59,7 @@ public class GenDescRendererTests
             body: "{{ Plot | translate }}");
         var context = MovieContext(("Plot", "A short plot."));
         var providerFailure = new InvalidOperationException("Provider diagnostic detail.");
-        var renderer = new GenDescRenderer(Store(template), new FailingTranslator(providerFailure));
+        var renderer = new GenDescRenderer(Store(template), new FailingTranslator(providerFailure).TranslateAsync);
 
         var failure = await Assert.ThrowsAsync<GenDescGenerationException>(() =>
             renderer.RenderAsync(context, template.Kind, "lt", null));
@@ -69,14 +68,14 @@ public class GenDescRendererTests
         Assert.DoesNotContain(providerFailure.Message, failure.Message);
     }
 
-    private sealed class FailingTranslator(InvalidOperationException failure) : ITranslator
+    private sealed class FailingTranslator(InvalidOperationException failure)
     {
         public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
             CancellationToken cancellationToken) =>
             Task.FromException<IReadOnlyList<string>>(failure);
     }
 
-    private sealed class RecordingTranslator : ITranslator
+    private sealed class RecordingTranslator
     {
         public List<string> Values { get; } = [];
         public string? Language { get; private set; }

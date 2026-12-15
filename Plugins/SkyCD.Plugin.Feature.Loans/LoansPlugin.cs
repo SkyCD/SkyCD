@@ -41,15 +41,15 @@ public sealed class LoansPlugin :
     ICatalogAuxiliaryDataProvider, ICatalogImportPluginCapability,
     IMenuPluginCapability, IPluginConfigurationCapability
 {
-    private readonly ITranslationProvider text;
+    private readonly Func<string, string> getText;
 
     private readonly IUserConfigurationService configuration;
 
     public LoansPlugin(IUserConfigurationService configuration,
-        ITranslationRegistry? registry = null)
+        ITranslationService? registry = null)
     {
         this.configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
-        text = registry is null ? new ScopedTranslationProvider(LoansKeys.Text) : registry;
+        getText = registry is null ? key => LoansKeys.Text.Get(key) : registry.Get;
         registry?.RegisterCatalog(Catalogs);
     }
 
@@ -94,7 +94,7 @@ public sealed class LoansPlugin :
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
-        [new(ContactsPageId, text.Get(LoansKeys.Contacts), Order: -30)];
+        [new(ContactsPageId, getText(LoansKeys.Contacts), Order: -30)];
 
     /// <inheritdoc />
     public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
@@ -121,7 +121,7 @@ public sealed class LoansPlugin :
                         async (title, question) => await CatalogQuestionDialog.AskAsync(title, question,
                             icon: QuestionIcon.Question) == QuestionResult.Yes)
                 }
-                : new ConfigurationMessageView { Text = text.Get(LoansKeys.ContactsRequireCatalog) },
+                : new ConfigurationMessageView { Text = getText(LoansKeys.ContactsRequireCatalog) },
             token =>
             {
                 token.ThrowIfCancellationRequested();
@@ -146,7 +146,7 @@ public sealed class LoansPlugin :
                 var state = activeLoans[entry.Id];
                 return new EntryDecoration(
                     entry.Id,
-                    text.Get(state.Overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge),
+                    getText(state.Overdue ? LoansKeys.LoanOverdueBadge : LoansKeys.LoanBadge),
                     "↗",
                     state.Borrower,
                     state.Overdue);
@@ -158,7 +158,7 @@ public sealed class LoansPlugin :
     [
         new(
             "skycd.loans.lentTo",
-            text.Get(LoansKeys.LentTo),
+            getText(LoansKeys.LentTo),
             55,
             entry => activeLoans.TryGetValue(entry.Id, out var state) ? state.Borrower : null)
     ];
@@ -173,15 +173,15 @@ public sealed class LoansPlugin :
         [
             new(
                 "skycd.loans.active",
-                text.Get(LoansKeys.ActiveLoans),
+                getText(LoansKeys.ActiveLoans),
                 entry => activeLoans.ContainsKey(entry.Id)),
             new(
                 "skycd.loans.overdue",
-                text.Get(LoansKeys.OverdueLoans),
+                getText(LoansKeys.OverdueLoans),
                 entry => activeLoans.TryGetValue(entry.Id, out var state) && state.Overdue),
             new(
                 "skycd.loans.borrower",
-                text.Get(LoansKeys.Borrower),
+                getText(LoansKeys.Borrower),
                 entry => Borrower(entry.Id) is not null,
                 entry => Borrower(entry.Id))
         ];
@@ -190,19 +190,19 @@ public sealed class LoansPlugin :
     /// <inheritdoc />
     public IReadOnlyList<EntryCommandContribution> GetEntryCommands() =>
     [
-        new(LendCommandId, text.Get(LoansKeys.MarkLent), 50) { AppliesTo = IsLendable },
-        new(ReturnCommandId, text.Get(LoansKeys.MarkReturned), 51) { AppliesTo = HasActiveLoan },
-        new(EditCommandId, text.Get(LoansKeys.EditLending), 52) { AppliesTo = HasActiveLoan },
-        new(HistoryCommandId, text.Get(LoansKeys.LoanHistory), 53)
+        new(LendCommandId, getText(LoansKeys.MarkLent), 50) { AppliesTo = IsLendable },
+        new(ReturnCommandId, getText(LoansKeys.MarkReturned), 51) { AppliesTo = HasActiveLoan },
+        new(EditCommandId, getText(LoansKeys.EditLending), 52) { AppliesTo = HasActiveLoan },
+        new(HistoryCommandId, getText(LoansKeys.LoanHistory), 53)
     ];
 
     public IReadOnlyList<ToolbarContribution> GetToolbars() =>
     [
-        new("skycd.loans.lending", text.Get(LoansKeys.Lending), 50,
+        new("skycd.loans.lending", getText(LoansKeys.Lending), 50,
         [
-            new(LendCommandId, ToolbarIconKeys.AddItem) { Label = text.Get(LoansKeys.ToolbarLend) },
-            new(ReturnCommandId, ToolbarIconKeys.Undo) { Label = text.Get(LoansKeys.ToolbarReturn) },
-            new(EditCommandId, ToolbarIconKeys.Properties) { Label = text.Get(LoansKeys.ToolbarEdit) }
+            new(LendCommandId, ToolbarIconKeys.AddItem) { Label = getText(LoansKeys.ToolbarLend) },
+            new(ReturnCommandId, ToolbarIconKeys.Undo) { Label = getText(LoansKeys.ToolbarReturn) },
+            new(EditCommandId, ToolbarIconKeys.Properties) { Label = getText(LoansKeys.ToolbarEdit) }
         ])
     ];
 
@@ -223,7 +223,7 @@ public sealed class LoansPlugin :
         [
             new(
                 DetailsTabKey,
-                text.Get(LoansKeys.Loans),
+                getText(LoansKeys.Loans),
                 10,
                 () => new EntryDetailsTab(() =>
                 {
@@ -259,15 +259,14 @@ public sealed class LoansPlugin :
             return false;
         }
 
-        var localization = text;
         if (commandId == ReturnCommandId)
         {
-            var title = localization.Get(LoansKeys.MarkReturned);
+            var title = getText(LoansKeys.MarkReturned);
             return await ReturnSelectedAsync(
                 service,
                 entries,
-                () => QuestionDialog.ShowAsync(title, localization.Get(LoansKeys.ConfirmReturn), "↩️"),
-                () => CatalogQuestionDialog.AskAsync(title, localization.Get(LoansKeys.NoActiveLoansToReturn),
+                () => QuestionDialog.ShowAsync(title, getText(LoansKeys.ConfirmReturn), "↩️"),
+                () => CatalogQuestionDialog.AskAsync(title, getText(LoansKeys.NoActiveLoansToReturn),
                     QuestionButtons.Ok, icon: QuestionIcon.Information),
                 cancellationToken);
         }
@@ -277,7 +276,7 @@ public sealed class LoansPlugin :
         {
             cancellationToken.ThrowIfCancellationRequested();
             var active = service.GetHistory(entry.Id).FirstOrDefault(loan => loan.IsActive);
-            var title = localization.Get(isEdit ? LoansKeys.EditLending : LoansKeys.MarkLent);
+            var title = getText(isEdit ? LoansKeys.EditLending : LoansKeys.MarkLent);
             if (isEdit && active is null)
             {
                 continue;
@@ -330,11 +329,11 @@ public sealed class LoansPlugin :
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
     [
-        new(LendCommandId, text.Get(LoansKeys.MarkLent), "Loans", 10),
-        new(ReturnCommandId, text.Get(LoansKeys.MarkReturned), "Loans", 20),
-        new(EditCommandId, text.Get(LoansKeys.EditLending), "Loans", 25),
-        new(HistoryCommandId, text.Get(LoansKeys.LoanHistory), "Loans", 30),
-        new(ContactsCommandId, text.Get(LoansKeys.ManageContacts), "Loans", 40)
+        new(LendCommandId, getText(LoansKeys.MarkLent), "Loans", 10),
+        new(ReturnCommandId, getText(LoansKeys.MarkReturned), "Loans", 20),
+        new(EditCommandId, getText(LoansKeys.EditLending), "Loans", 25),
+        new(HistoryCommandId, getText(LoansKeys.LoanHistory), "Loans", 30),
+        new(ContactsCommandId, getText(LoansKeys.ManageContacts), "Loans", 40)
     ];
 
     /// <inheritdoc />

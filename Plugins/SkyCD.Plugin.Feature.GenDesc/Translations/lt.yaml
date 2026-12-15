@@ -22,7 +22,7 @@ window:
   options:
     automatic_translator:
       title: "Automatinis vertėjas"
-      default: "Naudoti esamą vertimo papildinio nustatymą"
+      default: "Nėra"
       unavailable: "Nepasiekiamas vertėjas ({0})"
     copied: "Nukopijuota į iškarpinę."
     no_selection: "Pirmiausia pasirinkite vieną vietinį failą."
@@ -104,7 +104,7 @@ message:
       template_empty: "šablonas „{0}“ failui „{1}“ nesugeneravo teksto"
       template_missing: "nėra „{0}“ tipo šablono"
       translation_batch_limit: "šablonas viršijo {0} vertimo paketų ribą"
-      translation_required: "šablonui reikia įjungto vertimo papildinio"
+      translation_required: "Pasirinkite automatinį vertėją „GenDesc“ parinktyse."
       translation_failed: "vertimo teikėjui nepavyko įvykdyti užklausos"
       translation_result_count: "vertimo teikėjas grąžino netikėtą rezultatų skaičių"
       unterminated_block: "neužbaigtas „{0}“ blokas, trūksta atitinkamo „{1}“"

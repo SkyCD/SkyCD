@@ -28,8 +28,5 @@
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>
-    <ItemGroup>
-        <MarketplaceTestPlugin Include="SkyCD.Plugin.Feature.Translation" />
-    </ItemGroup>
     <Import Project="../MarketplaceConformance.targets" />
 </Project>

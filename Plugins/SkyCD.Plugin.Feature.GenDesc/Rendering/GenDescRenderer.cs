@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
@@ -21,9 +20,9 @@ public sealed class GenDescRenderer
 {
     private const int MaxTranslationBatches = 16;
     private readonly TemplateStore store;
-    private readonly ITranslator? translator;
+    private readonly GenDescTranslation? translator;
 
-    public GenDescRenderer(TemplateStore store, ITranslator? translator = null)
+    public GenDescRenderer(TemplateStore store, GenDescTranslation? translator = null)
     {
         this.store = store ?? throw new ArgumentNullException(nameof(store));
         this.translator = translator;
@@ -63,7 +62,7 @@ public sealed class GenDescRenderer
 
             if (translator is null)
             {
-                throw new GenDescGenerationException("the template requires an enabled Translation plugin",
+                throw new GenDescGenerationException("the template requires an automatic translator selected in GenDesc Options",
                     "translation_required");
             }
 
@@ -77,7 +76,7 @@ public sealed class GenDescRenderer
             IReadOnlyList<string> outputs;
             try
             {
-                outputs = await translator.TranslateAsync(inputs, draft.Template.Language, cancellationToken)
+                outputs = await translator(inputs, draft.Template.Language, cancellationToken)
                     .ConfigureAwait(false);
             }
             catch (InvalidOperationException exception)

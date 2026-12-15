@@ -11,9 +11,9 @@ using SkyCD.SDK.Capabilities.AutoTranslation;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.SDK.Services;
 
-namespace SkyCD.Plugin.Runtime.Configuration;
+namespace SkyCD.Plugin.Runtime.Managers;
 
-internal sealed class AutomaticTranslationRouter(Func<DiscoveredPlugin[]> plugins,
+internal sealed class PluginAutomaticTranslationServices(Func<DiscoveredPlugin[]> plugins,
     Func<string, IReadOnlyDictionary<string, string?>>? getSettings, IArtifactIntelligentService aiServices,
     ILogger logger)
 {

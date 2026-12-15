@@ -17,6 +17,7 @@ using SkyCD.Plugin.Runtime.Loading;
 using SkyCD.SDK.Capabilities.AutoTranslation;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Localization;
+using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.SearchTextBox;
 using Xunit;
@@ -37,7 +38,7 @@ public sealed class GenDescOptionsTests
                 type => typeof(IPluginConfigurationCapability).IsAssignableFrom(type) && !type.IsAbstract);
             var service = new TranslatorChoices();
             var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(
-                Activator.CreateInstance(capabilityType, service, service));
+                Activator.CreateInstance(capabilityType, service));
             using var page = await capability.CreatePageAsync(new PluginConfigurationRequest
             {
                 ConfigurationId = "gendesc-automatic-translator"

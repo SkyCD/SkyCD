@@ -399,7 +399,8 @@ public sealed class DiscoveredPluginFactoryTests
     public void BuildFromAssembly_RegistryRoutesLookupToThePluginScope()
     {
         var plugin = new DiscoveredPluginFactory(
-            resolveTranslations: namespaceName => new NamespaceTranslations(namespaceName))
+            resolveTranslations: namespaceName => (key => namespaceName + "." + key,
+                (key, arguments) => namespaceName + "." + key + "=" + arguments[0]))
             .BuildFromAssembly(Assembly.GetExecutingAssembly());
         var registry = Assert.Single(plugin.Capabilities.OfType<RegistersTranslationCatalog>()).Registry;
         var scope = TranslationNamespace.FromAssemblyName(Assembly.GetExecutingAssembly().GetName().Name, plugin.Id);
@@ -408,21 +409,14 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Equal(scope + ".count=2", registry.Format("count", 2));
     }
 
-    private sealed class NamespaceTranslations(string scope) : ITranslationProvider
-    {
-        public string Get(string key) => scope + "." + key;
-
-        public string Format(string key, params object[] arguments) => Get(key) + "=" + arguments[0];
-    }
-
     private sealed class RegistersTranslationCatalog : IPluginCapability
     {
         public static EmbeddedTranslationCatalog Catalog { get; } =
             new(typeof(RegistersTranslationCatalog).Assembly, "Test.Valid.");
 
-        public ITranslationRegistry Registry { get; }
+        public ITranslationService Registry { get; }
 
-        public RegistersTranslationCatalog(ITranslationRegistry registry)
+        public RegistersTranslationCatalog(ITranslationService registry)
         {
             Registry = registry;
             registry.RegisterCatalog(Catalog);
@@ -431,16 +425,16 @@ public sealed class DiscoveredPluginFactoryTests
 
     private sealed class FailedTranslationRegistration : IPluginCapability
     {
-        public FailedTranslationRegistration(ITranslationRegistry registry)
+        public FailedTranslationRegistration(ITranslationService registry)
         {
             registry.RegisterCatalog(new EmbeddedTranslationCatalog(GetType().Assembly, "Test.Failed."));
             throw new InvalidOperationException("Capability activation failed.");
         }
     }
 
-    private sealed class TranslationCapability(ITranslationProvider translations) : IPluginCapability
+    private sealed class TranslationCapability(ITranslationService translations) : IPluginCapability
     {
-        public ITranslationProvider Translations { get; } = translations;
+        public ITranslationService Translations { get; } = translations;
     }
 
     private sealed class IconCapability(IPluginIconResolver icons) : IPluginCapability
@@ -453,7 +447,7 @@ public sealed class DiscoveredPluginFactoryTests
         public string Value { get; } = value;
     }
 
-    private sealed class OptionalOptionsGatherer(ITranslationRegistry registry, string title = "default-title")
+    private sealed class OptionalOptionsGatherer(ITranslationService registry, string title = "default-title")
         : IMetadataGatherer
     {
         public string SourceId => "optional-options";

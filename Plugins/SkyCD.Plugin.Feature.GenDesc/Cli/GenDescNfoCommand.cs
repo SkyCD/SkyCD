@@ -1,8 +1,8 @@
+using SkyCD.Plugin.Feature.GenDesc.Rendering;
 using System;
 using System.Threading.Tasks;
 using CommandDotNet;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
-using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Cli;
@@ -11,8 +11,8 @@ namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 [Command("nfo", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_nfo.description")]
 public sealed class GenDescNfoCommand : ICliPluginCapability, ISupportsJsonOutput
 {
-    private ITranslator? translator;
-    internal void InitializeTranslation(ITranslator? value) => translator = value;
+    private GenDescTranslation? translator;
+    internal void InitializeTranslation(GenDescTranslation? value) => translator = value;
     public bool JsonOutput { get; set; }
 
     [DefaultCommand]

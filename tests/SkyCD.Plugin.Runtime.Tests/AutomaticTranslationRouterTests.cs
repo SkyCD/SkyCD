@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
@@ -36,7 +35,7 @@ public sealed class AutomaticTranslationRouterTests
         ];
         IReadOnlyDictionary<string, string?> settings = new Dictionary<string, string?> { ["paid"] = "configured" };
         var ai = new PluginAIServices(() => active, NullLogger.Instance);
-        var router = new AutomaticTranslationRouter(() => active, _ => settings, ai, NullLogger.Instance);
+        var router = new PluginAutomaticTranslationServices(() => active, _ => settings, ai, NullLogger.Instance);
 
         Assert.Collection(router.Configured,
             free => Assert.Equal("provider/free", free.Id),

@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.UI.Localization;
 
@@ -18,10 +19,18 @@ public static class GenDescKeys
     internal static string DescribeException(Exception exception, ILocalizationService? localizer = null)
     {
         localizer ??= LocalizationService.Current;
-        if (exception is GenDescGenerationException { InnerException: InvalidOperationException providerFailure } &&
-            localizer.FindExceptionTranslation(providerFailure, GenDescPlugin.TranslationProviderId) is { } providerText)
+        if (exception is GenDescGenerationException { InnerException: InvalidOperationException providerFailure })
         {
-            return providerText;
+            var owner = providerFailure.GetType().Assembly.GetName().Name;
+            if (owner?.StartsWith("SkyCD.Plugin.", StringComparison.Ordinal) == true)
+            {
+                var providerNamespace = TranslationNamespace.FromAssemblyName(owner, owner);
+                var providerText = localizer.DescribeExceptionInNamespace(providerFailure, providerNamespace);
+                if (providerText != providerFailure.Message)
+                {
+                    return providerText;
+                }
+            }
         }
 
         var scope = localizer.ForNamespace(Namespace);

@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
-using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
@@ -24,9 +23,9 @@ internal sealed class GenDescCliOperations
 
     private static readonly UTF8Encoding Utf8NoBom = new(false);
 
-    private readonly ITranslator? translator;
+    private readonly GenDescTranslation? translator;
 
-    public GenDescCliOperations(ITranslator? translator = null) => this.translator = translator;
+    public GenDescCliOperations(GenDescTranslation? translator = null) => this.translator = translator;
 
     public async Task<int> GenerateNfoAsync(
         string file,

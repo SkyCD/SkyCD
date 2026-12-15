@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,9 +21,12 @@ namespace SkyCD.Plugin.Feature.GenDesc.Configuration;
 /// Contributes the two GenDesc template pages to Options: info files and torrent-site post descriptions.
 /// Accepting an Options page saves its templates to the template store.
 /// </summary>
-public sealed class GenDescConfigurationPlugin(ITranslationProvider? translations = null, ITranslationService? translationService = null) : IPluginConfigurationCapability, IMimeTypeRegistryConsumer
+public sealed class GenDescConfigurationPlugin(ITranslationService? translationService = null) : IPluginConfigurationCapability, IMimeTypeRegistryConsumer
 {
-    private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(GenDescKeys.Text);
+    private string GetText(string key) => translationService?.Get(key) ?? GenDescKeys.Text.Get(key);
+
+    private string FormatText(string key, params object[] arguments) =>
+        translationService?.Format(key, arguments) ?? GenDescKeys.Text.Format(key, arguments);
 
     private IMimeTypeRegistry? mimeTypes;
 
@@ -35,12 +39,12 @@ public sealed class GenDescConfigurationPlugin(ITranslationProvider? translation
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
     [
-        new(InfoFilesConfigurationId, text.Get(GenDescKeys.InfoFilesTitle),
-            text.Get(GenDescKeys.OptionsGroup), 50),
-        new(PostDescriptionsConfigurationId, text.Get(GenDescKeys.PostDescriptionsTitle),
-            text.Get(GenDescKeys.OptionsGroup), 51),
-        new(AutomaticTranslatorConfigurationId, text.Get("window.options.automatic_translator.title"),
-            text.Get(GenDescKeys.OptionsGroup), 52)
+        new(InfoFilesConfigurationId, GetText(GenDescKeys.InfoFilesTitle),
+            GetText(GenDescKeys.OptionsGroup), 50),
+        new(PostDescriptionsConfigurationId, GetText(GenDescKeys.PostDescriptionsTitle),
+            GetText(GenDescKeys.OptionsGroup), 51),
+        new(AutomaticTranslatorConfigurationId, GetText("window.options.automatic_translator.title"),
+            GetText(GenDescKeys.OptionsGroup), 52)
     ];
 
     /// <summary>Overrides the user template directory in tests; production uses the shared default.</summary>
@@ -84,20 +88,20 @@ public sealed class GenDescConfigurationPlugin(ITranslationProvider? translation
     {
         var draft = new Dictionary<string, string?>(currentSettings, StringComparer.OrdinalIgnoreCase);
         var selectedId = draft.GetValueOrDefault(GenDescAutomaticTranslator.Setting);
-        var choices = new List<TranslatorChoice> { new(null, text.Get("window.options.automatic_translator.default")) };
+        var choices = new List<TranslatorChoice> { new(null, GetText("window.options.automatic_translator.default")) };
         choices.AddRange((translationService?.ConfiguredAutomaticTranslators ?? [])
             .Select(service => new TranslatorChoice(service.Id, service.Name)));
         if (selectedId is not null && choices.All(choice => choice.Id != selectedId))
         {
             choices.Add(new TranslatorChoice(selectedId,
-                text.Format("window.options.automatic_translator.unavailable", selectedId)));
+                FormatText("window.options.automatic_translator.unavailable", selectedId)));
         }
 
         GenDescTranslationView? view = null;
         return new PluginConfigurationPage(() =>
         {
             view = new GenDescTranslationView();
-            var label = text.Get("window.options.automatic_translator.title");
+            var label = GetText("window.options.automatic_translator.title");
             view.TranslatorLabel.Text = label;
             AutomationProperties.SetName(view.TranslatorPicker, label);
             view.TranslatorPicker.ItemsSource = choices;

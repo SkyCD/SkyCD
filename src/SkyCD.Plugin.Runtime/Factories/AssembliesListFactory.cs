@@ -22,7 +22,6 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
     {
         var assemblies = new List<Assembly>();
         var contexts = new List<PluginLoadContext>();
-        Assembly? installedTranslation = null;
 
         foreach (var directory in directories.Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -42,8 +41,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
                         unreadable);
                 }
 
-                BuildFromDirectory(directory, resolver, assemblies, contexts, () => installedTranslation, cancellationToken);
-                installedTranslation ??= assemblies.FirstOrDefault(static assembly => IsTranslationAssembly(assembly.GetName().Name));
+                BuildFromDirectory(directory, resolver, assemblies, contexts, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -56,15 +54,11 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         return assemblies;
     }
 
-    private static bool IsTranslationAssembly(string? assemblyName) =>
-        string.Equals(assemblyName, PluginLoadContext.TranslationAssemblyName, StringComparison.OrdinalIgnoreCase);
-
     private void BuildFromDirectory(
         string directory,
         PathAssemblyResolver resolver,
         List<Assembly> assemblies,
         List<PluginLoadContext> contexts,
-        Func<Assembly?> resolveInstalledTranslation,
         CancellationToken cancellationToken)
     {
         // Same-named entries in DIFFERENT folders must all load (side-by-side versions); only
@@ -94,11 +88,8 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
             var alreadyLoaded = AssemblyLoadContext.Default.Assemblies.FirstOrDefault(assembly =>
                 string.Equals(assembly.GetName().Name, assemblyName, StringComparison.OrdinalIgnoreCase) &&
                 assembly.ManifestModule.ModuleVersionId == moduleVersionId);
-            // Load Translation independently. Older GenDesc binaries reference its implementation
-            // assembly and need their plugin context to bind to the installed provider.
             if (alreadyLoaded is not null && !string.Equals(
-                    assemblyName, "SkyCD.Plugin.Feature.GenDesc", StringComparison.OrdinalIgnoreCase) &&
-                !IsTranslationAssembly(assemblyName))
+                    assemblyName, "SkyCD.Plugin.Feature.GenDesc", StringComparison.OrdinalIgnoreCase))
             {
                 assemblies.Add(alreadyLoaded);
                 continue;
@@ -106,7 +97,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
 
             if (!contextsByFolder.TryGetValue(folder, out var context))
             {
-                context = new PluginLoadContext(folder, resolveInstalledTranslation);
+                context = new PluginLoadContext(folder);
                 contextsByFolder.Add(folder, context);
                 contexts.Add(context);
             }

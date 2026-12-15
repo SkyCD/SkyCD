@@ -173,7 +173,11 @@ public sealed class CliHost(
 
                 var localizer = LocalizationService.Current;
                 ServiceProvider.RegisterInstance<PluginTranslationResolver>(
-                    namespaceName => new ScopedTranslationProvider(localizer.ForNamespace(namespaceName)));
+                    namespaceName =>
+                    {
+                        var scope = localizer.ForNamespace(namespaceName);
+                        return (key => scope.Get(key), (key, arguments) => scope.Format(key, arguments));
+                    });
                 var translations = new PluginTranslationRegistry(localizer, NullLogger<PluginTranslationRegistry>.Instance);
                 pluginDiscoveryBusyMessage = TryDiscoverPlugins(() =>
                 {

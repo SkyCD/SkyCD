@@ -1,12 +1,12 @@
+using SkyCD.SDK.Services;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.SDK.Localization;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Rendering;
 
-internal sealed class GenDescAutomaticTranslator(ITranslationService service, string serviceId) : ITranslator
+internal sealed class GenDescAutomaticTranslator(ITranslationService service, string serviceId)
 {
     internal const string Setting = "automaticTranslator";
 

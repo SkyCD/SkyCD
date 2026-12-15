@@ -22,7 +22,7 @@ window:
   options:
     automatic_translator:
       title: "Automatic translator"
-      default: "Use existing Translation plugin setting"
+      default: "None"
       unavailable: "Unavailable translator ({0})"
     copied: "Copied to clipboard."
     no_selection: "Select one local file first."
@@ -104,7 +104,7 @@ message:
       template_empty: "the template '{0}' rendered no text for '{1}'"
       template_missing: "no {0} template is available"
       translation_batch_limit: "the template exceeded {0} translation batches"
-      translation_required: "the template requires an enabled Translation plugin"
+      translation_required: "Select an automatic translator in GenDesc Options."
       translation_failed: "the translation provider did not complete the request"
       translation_result_count: "the translation provider returned an unexpected number of results"
       unterminated_block: "unterminated '{0}' block, a matching '{1}' is required"

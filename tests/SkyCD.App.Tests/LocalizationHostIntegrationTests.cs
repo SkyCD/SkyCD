@@ -64,7 +64,7 @@ public sealed class LocalizationHostIntegrationTests
         try
         {
             service.SetCulture(CultureInfo.GetCultureInfo("en"));
-            ITranslationProvider? injected = null;
+            ILocalizationScope? injected = null;
             using var container = new Container();
             container.RegisterInstance(new HostVersionProvider());
             new PluginServiceRegistrator().RegisterServices(container);
@@ -72,7 +72,8 @@ public sealed class LocalizationHostIntegrationTests
             container.RegisterInstance<PluginTranslationResolver>(namespaceName =>
             {
                 Assert.Equal(LoansKeys.Namespace, namespaceName);
-                return injected = new ScopedTranslationProvider(service.ForNamespace(namespaceName));
+                injected = service.ForNamespace(namespaceName);
+                return (key => injected.Get(key), (key, arguments) => injected.Format(key, arguments));
             });
             var plugin = factory.BuildFromAssembly(typeof(LoansPlugin).Assembly);
             var loans = Assert.Single(plugin.Capabilities.OfType<LoansPlugin>());
