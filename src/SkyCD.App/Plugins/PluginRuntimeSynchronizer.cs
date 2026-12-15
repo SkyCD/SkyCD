@@ -39,6 +39,12 @@ public sealed class PluginRuntimeSynchronizer(
         return PluginServiceRegistrator.ApplyPendingOperationsBeforeDiscoveryAsync(installer, cancellationToken);
     }
 
+    internal void ApplyPendingInstallsAtStartup()
+    {
+        // The Avalonia dispatcher has not started yet. Installer continuations must run independently of it.
+        Task.Run(() => ApplyPendingInstallsAsync()).GetAwaiter().GetResult();
+    }
+
     /// <summary>Re-discovers plugins from the configured folder and rebuilds the plugin runtime services.</summary>
     public FileFormatManager Synchronize(string? configuredPluginPath)
     {
