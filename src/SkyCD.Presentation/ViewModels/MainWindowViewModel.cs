@@ -74,10 +74,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             backgroundMediaSync = new BackgroundMediaSyncService(catalogRepository,
                 async (documents, token, canPublish) =>
                 {
-                    var published = await PublishWithMetadataAsync(documents, (enriched, publishMetadata) =>
+                    var published = await PublishWithMetadataAsync(documents, enriched =>
                     {
                         var result = new CatalogScanPublisher().PublishDirect(enriched, catalogRepository,
-                            new ScanPublishOptions { CancellationToken = token }, undoManager?.History, publishMetadata);
+                            new ScanPublishOptions { CancellationToken = token }, undoManager?.History);
                         MarkCatalogEdited(result.IsUndoRecorded);
                         UpdateUndoRedoState();
                         RefreshTreeNodes();
@@ -176,12 +176,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly List<string> statusTransitions = [];
     private readonly List<int> progressTransitions = [];
     private readonly List<StatusVariantDocument> statusVariants = [];
-    private readonly IMediaCacheStore mediaCacheStore;
-    private readonly bool ownsMediaCacheStore;
+    private readonly IMediaCacheStore? mediaCacheStore;
     private readonly MediaPreviewImageService mediaPreviewImages;
     private readonly MediaPreviewResolver mediaPreviewResolver;
     private readonly MediaCacheThumbnailProvider browserThumbnailProvider;
-    private readonly MediaCacheSearchFieldProvider searchFieldProvider;
+    private readonly MediaCacheSearchFieldProvider? searchFieldProvider;
     private IReadOnlyList<MainMenuItemViewModel> topMenuItems = [];
 
     // Cached rather than computed on each get: an open ContextMenu binds ItemsSource to these, and
@@ -252,14 +251,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(updatedManager);
         catalogFileSources = fileSources ?? [];
         catalogFileSecretNames = secretNames;
-        mediaMetadataService = new MediaMetadataService(updatedManager, mediaCacheStore, workItems: indexWorkItems,
+        mediaMetadataService = new MediaMetadataService(updatedManager, workItems: indexWorkItems,
             fileSources: catalogFileSources, secretNames: secretNames);
         RequestCaptureMetadataExtraction();
         mediaTargetProvider = mediaTargets;
         InvalidateMediaCatalogEffects();
         scannedMediaMetadataService = mediaTargets is null
             ? null
-            : new ScannedMediaMetadataService(mediaTargets, mediaCacheStore);
+            : new ScannedMediaMetadataService(mediaTargets);
         if (backgroundMediaSync is not null)
         {
             OnIsBackgroundMediaSyncEnabledChanged(IsBackgroundMediaSyncEnabled);
@@ -416,12 +415,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.menuExtensionManager = menuExtensionManager ?? throw new ArgumentNullException(nameof(menuExtensionManager));
         this.shouldSeedDefaultCatalog = shouldSeedDefaultCatalog;
 
-        mediaCacheStore = MediaCacheStore.Create(this.catalogRepository.Collection?.Database);
-        ownsMediaCacheStore = true;
-        mediaPreviewResolver = new MediaPreviewResolver(mediaCacheStore);
+        mediaPreviewResolver = new MediaPreviewResolver();
         mediaPreviewImages = new MediaPreviewImageService(mediaPreviewResolver);
         browserThumbnailProvider = new MediaCacheThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
-        searchFieldProvider = new MediaCacheSearchFieldProvider(mediaCacheStore);
         this.collectionService = this.collectionRepository is not null
             ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
                 () => BuildAdvancedFindMetadata().Lookup, entries => ProjectLocations(entries), BuildContributedSearchFields, searchFieldProvider)
@@ -533,52 +529,40 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         continue;
                     }
 
-                    var batchId = mediaCacheStore is CouchbaseMediaCacheStore couchbaseStore &&
-                                  couchbaseStore.UsesDatabase(repository.Collection.Database)
-                        ? mediaCacheStore.BeginBatch().BatchId
-                        : null;
+                    var properties = new PropertiesCollection();
+                    MediaMetadataOutcome outcome;
                     try
                     {
-                        var properties = new PropertiesCollection();
-                        MediaMetadataOutcome outcome;
-                        try
-                        {
-                            outcome = await service.CollectAsync(entry, catalog, cancellationToken: cancellationToken,
-                                batchId: batchId, catalogProperties: properties).ConfigureAwait(false);
-                        }
-                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                        {
-                            throw;
-                        }
-                        catch (Exception exception)
-                        {
-                            Debug.WriteLine($"Captured entry metadata extraction failed: {exception.Message}");
-                            queue.Remove(item.EntryId);
-                            continue;
-                        }
-
-                        if (outcome.SkipReason == MediaMetadataSkipReason.SourceUnavailable &&
-                            item.Attempts + 1 < MaxCaptureMetadataAttempts)
-                        {
-                            queue.RecordAttempt(item.EntryId);
-                            retried++;
-                            continue;
-                        }
-
-                        cancellationToken.ThrowIfCancellationRequested();
-                        DatabaseGate.InBatch(repository.Collection.Database, () =>
-                        {
-                            MediaMetadataService.SaveCatalogProperties(repository, entry.Id, properties);
-                            if (batchId is not null) mediaCacheStore.PublishBatch(batchId);
-                            cancellationToken.ThrowIfCancellationRequested();
-                            queue.Remove(item.EntryId);
-                        });
-                        extracted++;
+                        outcome = await service.CollectAsync(entry, catalog, cancellationToken: cancellationToken,
+                            catalogProperties: properties).ConfigureAwait(false);
                     }
-                    finally
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                     {
-                        DiscardPendingMetadataBatch(batchId);
+                        throw;
                     }
+                    catch (Exception exception)
+                    {
+                        Debug.WriteLine($"Captured entry metadata extraction failed: {exception.Message}");
+                        queue.Remove(item.EntryId);
+                        continue;
+                    }
+
+                    if (outcome.SkipReason == MediaMetadataSkipReason.SourceUnavailable &&
+                        item.Attempts + 1 < MaxCaptureMetadataAttempts)
+                    {
+                        queue.RecordAttempt(item.EntryId);
+                        retried++;
+                        continue;
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    DatabaseGate.InBatch(repository.Collection.Database, () =>
+                    {
+                        MediaMetadataService.SaveCatalogProperties(repository, entry.Id, properties, preserveAnnotations: true);
+                        cancellationToken.ThrowIfCancellationRequested();
+                        queue.Remove(item.EntryId);
+                    });
+                    extracted++;
                 }
 
                 if (extracted > 0)
@@ -1056,12 +1040,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.menuExtensionManager = menuExtensionManager ?? CreateEmptyMenuExtensionManager();
         shouldSeedDefaultCatalog = false;
 
-        this.mediaCacheStore = mediaCacheStore ?? MediaCacheStore.Create();
-        ownsMediaCacheStore = mediaCacheStore is null;
-        mediaPreviewResolver = new MediaPreviewResolver(this.mediaCacheStore);
+        this.mediaCacheStore = mediaCacheStore;
+        mediaPreviewResolver = new MediaPreviewResolver(mediaCacheStore);
         mediaPreviewImages = new MediaPreviewImageService(mediaPreviewResolver);
         browserThumbnailProvider = new MediaCacheThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
-        searchFieldProvider = new MediaCacheSearchFieldProvider(this.mediaCacheStore);
+        searchFieldProvider = mediaCacheStore is null ? null : new MediaCacheSearchFieldProvider(mediaCacheStore);
 
         treeNodes.Clear();
         foreach (var node in BuildTreeNodesFromEntries(inMemoryCatalogEntries)) treeNodes.Add(node);
@@ -1134,10 +1117,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         mediaPreviewImages.Dispose();
-        if (ownsMediaCacheStore)
-        {
-            mediaCacheStore.Dispose();
-        }
 
         GC.SuppressFinalize(this);
     }
@@ -1210,7 +1189,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public IPreviewThumbnailProvider BrowserThumbnailProvider => browserThumbnailProvider;
 
     /// <summary>The store previews and captured metadata are read from.</summary>
-    public IMediaCacheStore MediaCache => mediaCacheStore;
 
     /// <summary>
     /// The bounded undo/redo history for the open catalog, or null when the view model runs without one.
@@ -1608,19 +1586,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IReadOnlyList<MediaCacheRecord> records;
         try
         {
-            records = mediaCacheStore.GetAllRecords();
+            records = mediaCacheStore?.GetAllRecords() ?? [];
         }
         catch
         {
             records = [];
         }
 
-        if (records.Count == 0)
-        {
-            return (null, []);
-        }
-
-        var keys = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var keys = new SortedSet<string>(GetAllCatalogEntries().SelectMany(entry => entry.Properties)
+            .Where(pair => CatalogMetadataProperties.IsSearchableProperty(pair.Key, pair.Value))
+            .Select(pair => pair.Key), StringComparer.OrdinalIgnoreCase);
         var byEntry = new Dictionary<string, IReadOnlyList<MediaCacheRecord>>(StringComparer.Ordinal);
         foreach (var group in records
             .Where(static record => !string.IsNullOrWhiteSpace(record.EntryId))
@@ -1650,12 +1625,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         AdvancedCatalogSearchService.MetadataLookup lookup = document =>
         {
-            if (string.IsNullOrWhiteSpace(document.Id) || !byEntry.TryGetValue(document.Id, out var entryRecords))
-            {
-                return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-            }
-
-            return MediaEntryMetadataProjection.ProjectForSearch(document, entryRecords)
+            byEntry.TryGetValue(document.Id, out var entryRecords);
+            return MediaEntryMetadataProjection.ProjectForSearch(document, entryRecords ?? [])
                 .GroupBy(field => field.Key, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(
                     group => group.Key,
@@ -2291,11 +2262,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         var staged = store.GetStagedDocuments(sessionId);
         var cancellationToken = options?.CancellationToken ?? CancellationToken.None;
-        var result = await PublishWithMetadataAsync(staged, (enriched, publishMetadata) =>
+        var result = await PublishWithMetadataAsync(staged, enriched =>
         {
             if (catalogRepository is null)
             {
-                PublishImportedDocuments(enriched, cancellationToken, publishMetadata);
+                PublishImportedDocuments(enriched, cancellationToken);
                 store.DropSession(sessionId);
                 return new ScanPublishResult
                 {
@@ -2306,8 +2277,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             }
 
             return new CatalogScanPublisher().PublishStaged(
-                store, sessionId, catalogRepository, options, undoManager?.History, enriched, publishMetadata);
-        }, null, cancellationToken, sessionId, describeNewFiles: true, includeMetadata: includeMetadata);
+                store, sessionId, catalogRepository, options, undoManager?.History, enriched);
+        }, null, cancellationToken, describeNewFiles: true, includeMetadata: includeMetadata);
 
         UpdateUndoRedoState();
         RefreshTreeNodes();
@@ -2347,9 +2318,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        await PublishWithMetadataAsync(documents, (enriched, publishMetadata) =>
+        await PublishWithMetadataAsync(documents, enriched =>
         {
-            PublishImportedDocuments(enriched, cancellationToken, publishMetadata);
+            PublishImportedDocuments(enriched, cancellationToken);
             return true;
         }, progress, cancellationToken, describeNewFiles: true, traversal: traversal, includeMetadata: includeMetadata);
         InvalidatePreviewImageCache();
@@ -2387,10 +2358,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private async Task<T> PublishWithMetadataAsync<T>(
         IReadOnlyList<CatalogDocument> documents,
-        Func<IReadOnlyList<CatalogDocument>, Action?, T> publish,
+        Func<IReadOnlyList<CatalogDocument>, T> publish,
         IOperationProgress? progress,
         CancellationToken cancellationToken,
-        string? sessionId = null,
         Func<bool>? canPublish = null,
         bool describeNewFiles = false,
         ScanTraversalOptions? traversal = null,
@@ -2411,91 +2381,47 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 var preparedIds = prepared.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
                 var catalog = existing.Where(entry => !preparedIds.Contains(entry.Id)).Concat(prepared).ToArray();
                 var metadata = new ConcurrentDictionary<string, (PropertiesCollection Properties, IReadOnlyList<IndexedCatalogMember> Members)>(StringComparer.Ordinal);
-                var batchId = await StageMetadataAsync(prepared, catalog, progress, token, sessionId, traversal, metadata, includeMetadata);
-                try
+                await StageMetadataAsync(prepared, catalog, progress, token, traversal, metadata, includeMetadata);
+                token.ThrowIfCancellationRequested();
+                if (catalogRepository is not null)
                 {
-                    token.ThrowIfCancellationRequested();
-                    if (catalogRepository is not null)
+                    var current = new CatalogEntryMerger().Merge(documents, catalogRepository.GetAll());
+                    if (!current.Select(entry => (entry.Id, entry.ParentId))
+                        .SequenceEqual(prepared.Select(entry => (entry.Id, entry.ParentId))))
                     {
-                        var current = new CatalogEntryMerger().Merge(documents, catalogRepository.GetAll());
-                        if (!current.Select(entry => (entry.Id, entry.ParentId))
-                            .SequenceEqual(prepared.Select(entry => (entry.Id, entry.ParentId))))
-                        {
-                            if (batchId is not null) mediaCacheStore.DiscardBatch(batchId);
-                            continue;
-                        }
+                        continue;
                     }
-
-                    if (canPublish is not null && !canPublish())
-                    {
-                        if (batchId is not null) mediaCacheStore.DiscardBatch(batchId);
-                        return default!;
-                    }
-
-                    IReadOnlyList<MediaCacheRecord> stagedRecords =
-                        batchId is null ? [] : mediaCacheStore.GetStagedRecords(batchId);
-                    for (var index = 0; index < documents.Count; index++)
-                    {
-                        if (metadata.TryGetValue(prepared[index].Id, out var collected))
-                        {
-                            MediaMetadataService.ApplyCatalogProperties(documents[index].Properties, collected.Properties);
-                        }
-                    }
-
-                    var workItems = metadata.Where(item => item.Value.Members.Count > 0)
-                        .ToDictionary(item => item.Key, item => item.Value.Members, StringComparer.Ordinal);
-                    var enriched = IndexedCatalogEntries.AddToScan(documents, prepared, workItems, token);
-                    Action? publishMetadata = null;
-                    if (batchId is not null && catalogRepository is { } repository &&
-                        mediaCacheStore is CouchbaseMediaCacheStore couchbaseStore && couchbaseStore.UsesDatabase(repository.Collection.Database))
-                    {
-                        publishMetadata = () => mediaCacheStore.PublishBatch(batchId);
-                    }
-
-                    result = publish(enriched, publishMetadata);
-                    if (batchId is not null)
-                    {
-                        try
-                        {
-                            if (publishMetadata is null) mediaCacheStore.PublishBatch(batchId);
-                            InvalidateMediaCatalogEffects();
-                            try
-                            {
-                                ApplyPluginTags(stagedRecords, prepared);
-                                RefreshBrowserItemsForSelection();
-                            }
-                            catch (Exception exception)
-                            {
-                                progress?.ReportWarning(PresentationExceptionText.Describe(exception));
-                            }
-                        }
-                        catch (Exception exception)
-                        {
-                            progress?.ReportWarning(PresentationExceptionText.Describe(exception));
-                            try
-                            {
-                                mediaCacheStore.DiscardBatch(batchId);
-                            }
-                            catch (Exception discardException)
-                            {
-                                progress?.ReportWarning(PresentationExceptionText.Describe(discardException));
-                            }
-                        }
-                    }
-                    if (describeNewFiles && catalogMetadataWorkflow?.CanRunOptInLookup == true)
-                    {
-                        var existingIds = existing.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
-                        var published = result is ScanPublishResult scan ? scan.PublishedDocuments : prepared;
-                        addedFileIds = published.Where(entry => entry.Type == CatalogDocumentType.File &&
-                            preparedIds.Contains(entry.Id) && !existingIds.Contains(entry.Id)).Select(entry => entry.Id).ToArray();
-                    }
-                    break;
                 }
-                catch
+
+                if (canPublish is not null && !canPublish()) return default!;
+
+                for (var index = 0; index < documents.Count; index++)
                 {
-                    DiscardPendingMetadataBatch(batchId);
-                    throw;
+                    if (metadata.TryGetValue(prepared[index].Id, out var collected))
+                    {
+                        MediaMetadataService.ApplyCatalogProperties(documents[index].Properties, collected.Properties, prepared[index].Properties);
+                    }
                 }
+
+                var workItems = metadata.Where(item => item.Value.Members.Count > 0)
+                    .ToDictionary(item => item.Key, item => item.Value.Members, StringComparer.Ordinal);
+                var enriched = IndexedCatalogEntries.AddToScan(documents, prepared, workItems, token);
+                result = publish(enriched);
+                if (catalogRepository is { } repository)
+                {
+                    var publishedWithTags = metadata.Where(item => item.Value.Properties.ContainsKey(KnownPropertyKeys.Tags))
+                        .Select(item => repository.Get(item.Key)).OfType<CatalogDocument>().ToArray();
+                    if (ApplyPluginTags(publishedWithTags)) RefreshBrowserItemsForSelection();
+                }
+
+                if (describeNewFiles && catalogMetadataWorkflow?.CanRunOptInLookup == true)
+                {
+                    var existingIds = existing.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+                    var published = result is ScanPublishResult scan ? scan.PublishedDocuments : prepared;
+                    addedFileIds = published.Where(entry => entry.Type == CatalogDocumentType.File &&
+                        preparedIds.Contains(entry.Id) && !existingIds.Contains(entry.Id)).Select(entry => entry.Id).ToArray();
+                }
+                break;
             }
         }
         finally
@@ -2552,21 +2478,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void DiscardPendingMetadataBatch(string? batchId)
-    {
-        if (batchId is not null && !isDisposed &&
-            mediaCacheStore.GetBatch(batchId) is { IsDiscarded: false, IsPublished: false })
-        {
-            mediaCacheStore.DiscardBatch(batchId);
-        }
-    }
-
-    private async Task<string?> StageMetadataAsync(
+    private async Task StageMetadataAsync(
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<CatalogDocument> catalog,
         IOperationProgress? progress,
         CancellationToken cancellationToken,
-        string? sessionId,
         ScanTraversalOptions? traversal,
         ConcurrentDictionary<string, (PropertiesCollection Properties, IReadOnlyList<IndexedCatalogMember> Members)> metadata,
         bool includeMetadata = true)
@@ -2581,7 +2497,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 progress?.ReportWarning(LocalizationService.Current.Get(AppUiKeys.ScanMetadataSkippedWarning));
             }
 
-            return null;
+            return;
         }
 
         var byId = catalog.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
@@ -2593,116 +2509,98 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             documents.Any(entry => entry.Type != CatalogDocumentType.File);
         if (files.Count == 0 && !hasMediaRoots)
         {
-            return null;
+            return;
         }
 
-        string batchId;
-        try
+        if (scannedMediaService is not null && hasMediaRoots)
         {
-            batchId = mediaCacheStore.BeginBatch(sessionId).BatchId;
-        }
-        catch (Exception exception)
-        {
-            progress?.ReportWarning(PresentationExceptionText.Describe(exception));
-            return null;
-        }
-
-        try
-        {
-            if (scannedMediaService is not null && hasMediaRoots)
+            progress?.ReportStage(LocalizationService.Current.Get(TextKeys.ReadingMediaMetadata));
+            try
             {
-                progress?.ReportStage(LocalizationService.Current.Get(TextKeys.ReadingMediaMetadata));
-                try
+                await scannedMediaService.CollectAsync(documents,
+                    (document, properties) => metadata[document.Id] = (properties, []), cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                progress?.ReportWarning(PresentationExceptionText.Describe(exception));
+            }
+        }
+
+        async Task CollectFileAsync(CatalogDocument file, int index, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            progress?.ReportStage(LocalizationService.Current.Get(TextKeys.ReadingMediaMetadata),
+                stagePercentage: index * 100d / files.Count, stageCurrent: index, stageTotal: files.Count);
+            progress?.ReportItem(file.Name);
+            try
+            {
+                var itemProgress = progress is null ? null : new Progress<MediaProgress>(value =>
+                    progress.ReportStage(LocalizationService.Current.Get(TextKeys.ReadingMediaMetadata),
+                        stagePercentage: (index + Math.Clamp(value.Fraction, 0, 1)) * 100d / files.Count,
+                        stageCurrent: index, stageTotal: files.Count));
+                var thumbnailProgress = progress is IThumbnailProgress thumbnailTarget
+                    ? new Progress<MediaThumbnail>(thumbnail => _ = thumbnailTarget.ReportThumbnail(thumbnail))
+                    : null;
+                var properties = metadata.TryGetValue(file.Id, out var previous) ? previous.Properties : new PropertiesCollection();
+                var outcome = await service!.CollectAsync(file, catalog, itemProgress, token,
+                    thumbnailProgress: thumbnailProgress, operationProgress: progress, catalogProperties: properties);
+                if (properties.Count > 0 || outcome.Members.Count > 0)
                 {
-                    await scannedMediaService.CollectAsync(documents, catalog, batchId, cancellationToken);
+                    metadata[file.Id] = (properties, outcome.Members);
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+
+                if (outcome.SkipReason == MediaMetadataSkipReason.Failed)
                 {
-                    throw;
-                }
-                catch (Exception exception)
-                {
-                    progress?.ReportWarning(PresentationExceptionText.Describe(exception));
+                    progress?.ReportWarning(outcome.FailureReason ?? outcome.SkipReason.ToString(), itemPath: file.Name);
                 }
             }
-
-            async Task CollectFileAsync(CatalogDocument file, int index, CancellationToken token)
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                token.ThrowIfCancellationRequested();
-                progress?.ReportStage(LocalizationService.Current.Get(TextKeys.ReadingMediaMetadata),
-                    stagePercentage: index * 100d / files.Count, stageCurrent: index, stageTotal: files.Count);
-                progress?.ReportItem(file.Name);
-                try
-                {
-                    var itemProgress = progress is null ? null : new Progress<MediaProgress>(value =>
-                        progress.ReportStage(LocalizationService.Current.Get(TextKeys.ReadingMediaMetadata),
-                            stagePercentage: (index + Math.Clamp(value.Fraction, 0, 1)) * 100d / files.Count,
-                            stageCurrent: index, stageTotal: files.Count));
-                    var thumbnailProgress = progress is IThumbnailProgress thumbnailTarget
-                        ? new Progress<MediaThumbnail>(thumbnail => _ = thumbnailTarget.ReportThumbnail(thumbnail))
-                        : null;
-                    var properties = new PropertiesCollection();
-                    var outcome = await service!.CollectAsync(file, catalog, itemProgress, token, batchId, thumbnailProgress, progress, properties);
-                    if (properties.Count > 0 || outcome.Members.Count > 0)
-                    {
-                        metadata[file.Id] = (properties, outcome.Members);
-                    }
-
-                    if (outcome.SkipReason == MediaMetadataSkipReason.Failed)
-                    {
-                        progress?.ReportWarning(outcome.FailureReason ?? outcome.SkipReason.ToString(), itemPath: file.Name);
-                    }
-                }
-                catch (OperationCanceledException) when (token.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (Exception exception) when (exception is not OperationCanceledException)
-                {
-                    progress?.ReportWarning(PresentationExceptionText.Describe(exception), itemPath: file.Name);
-                }
+                throw;
             }
-
-            var metadataWorkers = traversal is null
-                ? 1
-                : ScanConcurrencyResolver.ResolveMetadataWorkers(
-                    traversal, Environment.ProcessorCount, cpuLoadSampler.Sample());
-
-            if (metadataWorkers <= 1 || files.Count <= 1)
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                for (var index = 0; index < files.Count; index++)
-                {
-                    await Task.Yield();
-                    await CollectFileAsync(files[index], index, cancellationToken);
-                }
+                progress?.ReportWarning(PresentationExceptionText.Describe(exception), itemPath: file.Name);
             }
-            else
-            {
-                var completedCount = 0;
-                await Parallel.ForEachAsync(
-                    files,
-                    new ParallelOptions
-                    {
-                        MaxDegreeOfParallelism = metadataWorkers,
-                        CancellationToken = cancellationToken
-                    },
-                    async (file, token) =>
-                    {
-                        var index = Interlocked.Increment(ref completedCount) - 1;
-                        await CollectFileAsync(file, index, token).ConfigureAwait(false);
-                    });
-            }
-
-            return batchId;
         }
-        catch
+
+        var metadataWorkers = traversal is null
+            ? 1
+            : ScanConcurrencyResolver.ResolveMetadataWorkers(
+                traversal, Environment.ProcessorCount, cpuLoadSampler.Sample());
+
+        if (metadataWorkers <= 1 || files.Count <= 1)
         {
-            if (!isDisposed) mediaCacheStore.DiscardBatch(batchId);
-            throw;
+            for (var index = 0; index < files.Count; index++)
+            {
+                await Task.Yield();
+                await CollectFileAsync(files[index], index, cancellationToken);
+            }
         }
+        else
+        {
+            var completedCount = 0;
+            await Parallel.ForEachAsync(
+                files,
+                new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = metadataWorkers,
+                    CancellationToken = cancellationToken
+                },
+                async (file, token) =>
+                {
+                    var index = Interlocked.Increment(ref completedCount) - 1;
+                    await CollectFileAsync(file, index, token).ConfigureAwait(false);
+                });
+        }
+
     }
 
-    private void PublishImportedDocuments(IReadOnlyList<CatalogDocument> documents, CancellationToken cancellationToken, Action? publishMetadata = null)
+    private void PublishImportedDocuments(IReadOnlyList<CatalogDocument> documents, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (documents.Count == 0)
@@ -2714,7 +2612,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (catalogRepository is not null)
         {
             var result = new CatalogScanPublisher().PublishDirect(documents, catalogRepository,
-                new ScanPublishOptions { CancellationToken = cancellationToken }, undoManager?.History, publishMetadata);
+                new ScanPublishOptions { CancellationToken = cancellationToken }, undoManager?.History);
             isUndoRecorded = result.IsUndoRecorded;
         }
         else if (inMemoryCatalogEntries is not null)

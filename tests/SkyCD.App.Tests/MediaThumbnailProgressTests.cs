@@ -117,7 +117,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         var provider = new PreviewCapability { HasCover = true };
         var service = new MediaMetadataService(new MediaExtensionManager([
             new MediaProvider("plugin.preview", "1.0.0", provider)
-        ]), store);
+        ]));
 
         Assert.True((await service.CollectAsync(entry, Catalog)).Stored);
 
@@ -134,7 +134,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
             new MediaProvider("plugin.preview", "1.0.0", new PreviewCapability()),
             new MediaProvider("plugin.tags", "1.0.0", new PreviewCapability { SchemaId = "fake.tags" }),
             new MediaProvider("plugin.audio", "1.0.0", new MetadataOnlyCapability())
-        ]), store);
+        ]));
         Assert.True(service.CanCollect);
 
         var reported = new List<MediaThumbnail>();
@@ -155,15 +155,16 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     }
 
     [Fact]
-    public async Task CollectAsync_CachesPreviewsFromAStandardPreviewOnlyProvider()
+    public async Task CollectAsync_StoresPreviewInCatalogProperties()
     {
         using var store = new InMemoryMediaCacheStore();
         var service = new MediaMetadataService(new MediaExtensionManager([
             new MediaProvider("plugin.preview", "1.0.0", new PreviewCapability())
-        ]), store);
+        ]));
 
         Assert.True(service.CanCollect);
         Assert.True((await service.CollectAsync(entry, Catalog)).Stored);
+        Assert.Empty(store.GetAllRecords());
         var resolver = new MediaPreviewResolver(store);
         Assert.True(resolver.TryReadPayload(resolver.Resolve(entry), out var stored));
         Assert.Equal(ThumbnailBytes, stored);
@@ -182,7 +183,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
             {
                 Extension = ".pdf"
             })
-        ]), store, fileSources: [firstSource, secondSource]);
+        ]), fileSources: [firstSource, secondSource]);
         var manual = new CatalogDocument
         {
             Id = "manual",
@@ -213,8 +214,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     {
         using var store = new InMemoryMediaCacheStore();
         var service = new MediaMetadataService(
-            new MediaExtensionManager([new MediaProvider("plugin.audio", "1.0.0", new MetadataOnlyCapability())]),
-            store);
+            new MediaExtensionManager([new MediaProvider("plugin.audio", "1.0.0", new MetadataOnlyCapability())]));
 
         var reported = new List<MediaThumbnail>();
 

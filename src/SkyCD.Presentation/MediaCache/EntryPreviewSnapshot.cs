@@ -28,6 +28,8 @@ public sealed record EntryPreviewSnapshot
 
     public MediaArtifactReference? Artifact { get; init; }
 
+    internal byte[]? CatalogImage { get; init; }
+
     /// <summary>Sanitized failure classification carried by the record; never plugin exception text.</summary>
     public string? FailureReason { get; init; }
 

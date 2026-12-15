@@ -115,7 +115,8 @@ public static class MediaEntryMetadataProjection
             {
                 var isFileTitle = entry.Type == CatalogDocumentType.File &&
                     string.Equals(key, "Title", StringComparison.OrdinalIgnoreCase);
-                if (value is null || (!isFileTitle && !MediaAnnotationPolicy.IsUserAnnotation(key)))
+                if (value is not (string or bool or long or double or DateTimeOffset) ||
+                    (!isFileTitle && !MediaAnnotationPolicy.IsUserAnnotation(key)))
                 {
                     continue;
                 }

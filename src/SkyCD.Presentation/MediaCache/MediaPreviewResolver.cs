@@ -25,24 +25,21 @@ public sealed class MediaPreviewResolver
         "application/xml"
     ];
 
-    private readonly IMediaCacheStore store;
+    private readonly IMediaCacheStore? store;
     private readonly TimeProvider timeProvider;
 
     public MediaPreviewResolver(
-        IMediaCacheStore store,
+        IMediaCacheStore? store = null,
         MediaPreviewDisplayPolicy? policy = null,
         TimeProvider? timeProvider = null)
     {
-        this.store = store ?? throw new ArgumentNullException(nameof(store));
+        this.store = store;
         Policy = policy ?? new MediaPreviewDisplayPolicy();
         this.timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>The bounds applied while resolving and decoding.</summary>
     public MediaPreviewDisplayPolicy Policy { get; }
-
-    /// <summary>The store this resolver reads from.</summary>
-    public IMediaCacheStore Store => store;
 
     /// <summary>
     /// Builds the display snapshot of one entry. Captured results win over stale ones, a payload above the
@@ -65,8 +62,14 @@ public sealed class MediaPreviewResolver
             return EntryPreviewSnapshot.NoSelection;
         }
 
-        var records = store.GetRecordsForEntry(entry.Id);
+        var records = store?.GetRecordsForEntry(entry.Id) ?? [];
         var fields = MediaEntryMetadataProjection.Project(entry, records);
+
+        if (ResolveCatalogImage(entry, fields, preferCover: true) is { } catalogImage)
+        {
+            return catalogImage;
+        }
+
 
         if (records.Count == 0)
         {
@@ -118,7 +121,7 @@ public sealed class MediaPreviewResolver
             var snapshot = BuildPayloadSnapshot(entry.Id, selected.Record, selected.Artifact, fields);
             if (markServed)
             {
-                store.Touch(selected.Record.Id, timeProvider.GetUtcNow());
+                store?.Touch(selected.Record.Id, timeProvider.GetUtcNow());
             }
 
             return snapshot;
@@ -146,7 +149,12 @@ public sealed class MediaPreviewResolver
             return null;
         }
 
-        var selected = OrderPreviewRecords(store.GetRecordsForEntry(entry.Id))
+        if (ResolveCatalogImage(entry, [], preferCover: false) is { } catalogImage)
+        {
+            return catalogImage;
+        }
+
+        var selected = OrderPreviewRecords(store?.GetRecordsForEntry(entry.Id) ?? [])
             .Where(record => record.State != MediaCacheRecordState.Missing)
             .SelectMany(record => record.Artifacts
                 .OrderBy(artifact => artifact.Key, StringComparer.Ordinal)
@@ -166,6 +174,12 @@ public sealed class MediaPreviewResolver
     public bool TryReadPayload(EntryPreviewSnapshot snapshot, out byte[] data)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.CatalogImage is { } image)
+        {
+            data = image;
+            return true;
+        }
+
         data = [];
 
         if (snapshot.RecordId is null || snapshot.Artifact is null)
@@ -173,7 +187,32 @@ public sealed class MediaPreviewResolver
             return false;
         }
 
-        return store.TryReadArtifact(snapshot.RecordId, snapshot.Artifact.Key, out data!);
+        return store is not null && store.TryReadArtifact(snapshot.RecordId, snapshot.Artifact.Key, out data!);
+    }
+
+    private EntryPreviewSnapshot? ResolveCatalogImage(CatalogDocument entry, IReadOnlyList<MediaMetadataFieldView> fields, bool preferCover)
+    {
+        if (CatalogMetadataProperties.ReadImage(entry.Properties, preferCover) is not { } image ||
+            image.Bytes.LongLength > Policy.MaxDecodedArtifactBytes)
+        {
+            return null;
+        }
+
+        return new EntryPreviewSnapshot
+        {
+            EntryId = entry.Id,
+            RecordId = MediaCacheHashing.Sha256Hex(image.Bytes),
+            State = MediaPreviewState.Ready,
+            PayloadKind = PreviewPayloadKind.Image,
+            CatalogImage = image.Bytes,
+            Artifact = new MediaArtifactReference
+            {
+                Key = image.Key,
+                ContentType = image.ContentType,
+                Length = image.Bytes.LongLength
+            },
+            Fields = fields
+        };
     }
 
     private EntryPreviewSnapshot BuildPayloadSnapshot(
@@ -186,7 +225,7 @@ public sealed class MediaPreviewResolver
         string? text = null;
         var truncated = false;
 
-        if (kind == PreviewPayloadKind.Text && store.TryReadArtifact(record.Id, artifact.Key, out var bytes))
+        if (kind == PreviewPayloadKind.Text && store is not null && store.TryReadArtifact(record.Id, artifact.Key, out var bytes))
         {
             (text, truncated) = DecodeBoundedText(bytes, Policy.MaxTextPreviewCharacters);
         }

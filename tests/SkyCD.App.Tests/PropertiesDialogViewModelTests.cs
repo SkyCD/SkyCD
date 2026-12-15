@@ -762,7 +762,7 @@ public class PropertiesDialogViewModelTests
             var workflow = new CatalogMetadataWorkflow(Catalog, Store, new SkyCD.Plugin.Host.Media.MediaExtensionManager([]));
             var fingerprint = MediaSourceFingerprint.ForCatalogEntry(Catalog.Get(entryId)!, Catalog.GetAll());
             workflow.SaveOnlineMetadata(entryId, fingerprint, new Dictionary<string, string> { ["Description"] = text },
-                [], DateTimeOffset.UtcNow);
+                []);
             return workflow;
         }
 

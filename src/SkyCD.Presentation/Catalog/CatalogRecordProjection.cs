@@ -49,6 +49,7 @@ internal static class CatalogRecordProjection
     internal static object? CopyPropertyValue(object? value) => value switch
     {
         JsonElement element => element.Clone(),
+        byte[] bytes => (byte[])bytes.Clone(),
         null or string or ValueType => value,
         _ => JsonSerializer.SerializeToElement(value)
     };

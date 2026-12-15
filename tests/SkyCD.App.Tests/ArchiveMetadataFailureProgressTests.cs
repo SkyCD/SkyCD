@@ -32,7 +32,7 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
     public void Dispose() => workspace.Dispose();
 
     [Fact]
-    public async Task CollectAsync_ReportsFailedArchiveMemberAndPreservesSuccessfulMemberCache()
+    public async Task CollectAsync_ReportsFailedArchiveMemberAndPreservesSuccessfulMemberProperties()
     {
         var archivePath = Path.Combine(workspace.Root, "partial.zip");
         File.WriteAllBytes(archivePath, [1, 2, 3, 4]);
@@ -53,8 +53,7 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
             new MediaProvider("fixture.text", "1.0.0", new TextCapability())
         ]);
         var sequence = new IndexWorkItemSequence(media, [new ArchiveWorkItemProvider()]);
-        using var store = new InMemoryMediaCacheStore();
-        var service = new MediaMetadataService(media, store, workItems: sequence);
+        var service = new MediaMetadataService(media, workItems: sequence);
 
         var outcome = await service.CollectAsync(entry, [entry]);
 
@@ -63,9 +62,8 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
         Assert.Contains("partial.zip", outcome.FailureReason);
         Assert.Contains("broken.txt", outcome.FailureReason);
         Assert.Contains("synthetic metadata failure", outcome.FailureReason);
-        var record = Assert.Single(store.GetRecordsForEntry(entry.Id));
-        Assert.Equal(MediaCacheRecordState.Captured, record.State);
-        Assert.Equal("readable", Assert.Single(record.Metadata).Text);
+        var member = Assert.Single(outcome.Members, item => item.CatalogProperties.Count > 0);
+        Assert.Contains("readable", member.CatalogProperties.Values);
     }
 
     [Theory]
@@ -126,7 +124,9 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
         Assert.Equal(new FileInfo(archivePath).Length, archive.Size);
         Assert.Equal(8, nested.Size);
         Assert.False(red.Properties.ContainsKey(KnownPropertyKeys.FullName));
-        Assert.Equal(includeTextProvider ? 2 : 0, viewModel.MediaCache.GetRecordsForEntry(archive.Id).Count);
+        Assert.Equal(includeTextProvider, red.Properties.ContainsKey("text"));
+        Assert.Equal(includeTextProvider, blue.Properties.ContainsKey("text"));
+        Assert.False(archive.Properties.ContainsKey("text"));
 
         var rootNode = Assert.Single(viewModel.TreeNodes);
         viewModel.SelectedTreeNode = rootNode;

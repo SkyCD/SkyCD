@@ -45,30 +45,22 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
     public void Dispose() => sandbox.Dispose();
 
     [Fact]
-    public async Task ScannedMediaMetadata_StagesRootAndMatchingChildWithCover()
+    public async Task ScannedMediaMetadata_CollectsRootAndMatchingChildWithCover()
     {
         var (root, entry) = BuildCatalogEntries();
         root.Properties[KnownPropertyKeys.RootDirectory] = Path.GetFullPath("fixture");
-        using var database = OpenDatabase();
-        using var store = MediaCacheStore.Create(database);
         var manager = new MediaTargetExtensionManager([new("plugin.fixture", "1.0", new ScannedMediaGatherer())]);
-        var service = new ScannedMediaMetadataService(manager, store);
-        CatalogDocument[] documents = [root, entry];
-        var batch = store.BeginBatch().BatchId;
+        var service = new ScannedMediaMetadataService(manager);
 
         Assert.Empty(await manager.CapturePropertiesAsync(new MediaTarget(MediaTargetKind.Volume), CancellationToken.None));
         Assert.True(service.CanCollect);
-        await service.CollectAsync(documents, documents, batch, CancellationToken.None);
+        await service.CollectAsync([root, entry],
+            (document, properties) => MediaMetadataService.ApplyCatalogProperties(document.Properties, properties),
+            CancellationToken.None);
 
-        Assert.Equal(2, store.GetStagedRecords(batch).Count);
-        Assert.Empty(store.GetRecordsForEntry(entry.Id));
-        store.PublishBatch(batch);
-        var rootRecord = Assert.Single(store.GetRecordsForEntry(root.Id));
-        var trackRecord = Assert.Single(store.GetRecordsForEntry(entry.Id));
-        Assert.Equal("Scanned medium", Assert.Single(rootRecord.Metadata).Text);
-        Assert.Contains(trackRecord.Metadata, field => field.Key == KnownPropertyKeys.Title && field.Text == "Scanned child");
-        Assert.True(store.TryReadArtifact(trackRecord.Id, KnownPropertyKeys.CoverImage, out var cover));
-        Assert.Equal(PreviewBytes, cover);
+        Assert.Contains("Scanned medium", root.Properties.Values);
+        Assert.Equal("Scanned child", entry.Properties[KnownPropertyKeys.Title]);
+        Assert.Equal(PreviewBytes, CatalogMetadataProperties.ReadImage(entry.Properties)?.Bytes);
     }
 
     private sealed class ScannedMediaGatherer : IMetadataGatherer
