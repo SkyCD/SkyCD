@@ -63,22 +63,18 @@ public sealed class MediaMetadataService
         {
             if (repository.Get(entryId) is { } current)
             {
-                repository.Save(entryId, ApplyCatalogProperties(current, updates));
+                ApplyCatalogProperties(current.Properties, updates);
+                repository.Save(entryId, current);
             }
         });
     }
 
-    internal static CatalogDocument ApplyCatalogProperties(CatalogDocument document, PropertiesCollection updates)
+    internal static void ApplyCatalogProperties(PropertiesCollection properties, PropertiesCollection updates)
     {
-        if (updates.Count == 0) return document;
-
-        var properties = new PropertiesCollection(document.Properties);
         foreach (var (key, value) in updates)
         {
             properties[key] = value;
         }
-
-        return document.WithProperties(properties);
     }
 
     public async Task<MediaMetadataOutcome> CollectAsync(

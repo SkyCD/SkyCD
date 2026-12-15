@@ -2434,13 +2434,17 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
                     IReadOnlyList<MediaCacheRecord> stagedRecords =
                         batchId is null ? [] : mediaCacheStore.GetStagedRecords(batchId);
-                    var withMetadata = documents.Select((document, index) =>
-                        metadata.TryGetValue(prepared[index].Id, out var collected)
-                            ? MediaMetadataService.ApplyCatalogProperties(document, collected.Properties)
-                            : document).ToArray();
+                    for (var index = 0; index < documents.Count; index++)
+                    {
+                        if (metadata.TryGetValue(prepared[index].Id, out var collected))
+                        {
+                            MediaMetadataService.ApplyCatalogProperties(documents[index].Properties, collected.Properties);
+                        }
+                    }
+
                     var workItems = metadata.Where(item => item.Value.Members.Count > 0)
                         .ToDictionary(item => item.Key, item => item.Value.Members, StringComparer.Ordinal);
-                    var enriched = IndexedCatalogEntries.AddToScan(withMetadata, prepared, workItems, token);
+                    var enriched = IndexedCatalogEntries.AddToScan(documents, prepared, workItems, token);
                     Action? publishMetadata = null;
                     if (batchId is not null && catalogRepository is { } repository &&
                         mediaCacheStore is CouchbaseMediaCacheStore couchbaseStore && couchbaseStore.UsesDatabase(repository.Collection.Database))
