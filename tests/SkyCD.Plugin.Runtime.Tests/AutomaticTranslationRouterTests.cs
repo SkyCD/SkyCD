@@ -17,7 +17,7 @@ public sealed class AutomaticTranslationRouterTests
     [Fact]
     public async Task RoutesConfiguredMethodsAndThinkingModelsBySeparateIds()
     {
-        var provider = new TranslationProvider();
+        var provider = new TranslationProvider { PaidConfigured = true };
         var thinking = new AiProvider(true);
         var ordinary = new AiProvider(false);
         DiscoveredPlugin[] active =
@@ -32,9 +32,8 @@ public sealed class AutomaticTranslationRouterTests
                 Capabilities = [provider, thinking, ordinary]
             }
         ];
-        IReadOnlyDictionary<string, string?> settings = new Dictionary<string, string?> { ["paid"] = "configured" };
         var ai = new PluginAIServices(() => active, NullLogger.Instance);
-        var router = new PluginAutomaticTranslationServices(() => active, _ => settings, ai, NullLogger.Instance);
+        var router = new PluginAutomaticTranslationServices(() => active, ai, NullLogger.Instance);
 
         Assert.Collection(router.Configured,
             free => Assert.Equal("provider/free", free.Id),
@@ -42,12 +41,11 @@ public sealed class AutomaticTranslationRouterTests
             model => Assert.Equal("ai:provider/thinking", model.Id));
 
         Assert.Equal("paid:hello:en:de", await router.TranslateAsync("provider/paid", "hello", "en", "de", default));
-        Assert.Same(settings, provider.ReceivedSettings);
         Assert.Equal("AI translation", await router.TranslateAsync("ai:provider/thinking", "hello", null, "de", default));
         Assert.Contains("German", thinking.Instructions);
         Assert.Null(ordinary.Instructions);
 
-        settings = new Dictionary<string, string?>();
+        provider.PaidConfigured = false;
         Assert.DoesNotContain(router.Configured, service => service.Id == "provider/paid");
         await Assert.ThrowsAsync<AutomaticTranslatorUnavailableException>(
             () => router.TranslateAsync("provider/paid", "hello", null, "de", default));
@@ -61,17 +59,14 @@ public sealed class AutomaticTranslationRouterTests
         public byte[] Icon => [];
         public IReadOnlyList<AutomaticTranslationMethod> Methods => [new("free", "Free"), new("paid", "Paid")];
 
-        public IReadOnlyDictionary<string, string?>? ReceivedSettings { get; private set; }
+        public bool PaidConfigured { get; set; }
 
-        public IReadOnlyList<string> GetConfiguredMethodIds(IReadOnlyDictionary<string, string?> settings) =>
-            settings.ContainsKey("paid") ? ["free", "paid"] : ["free"];
+        public IReadOnlyList<string> GetConfiguredMethodIds() =>
+            PaidConfigured ? ["free", "paid"] : ["free"];
 
-        public Task<string> TranslateAsync(string methodId, IReadOnlyDictionary<string, string?> settings,
-            string text, string? langFrom, string langTo, CancellationToken cancellationToken = default)
-        {
-            ReceivedSettings = settings;
-            return Task.FromResult($"{methodId}:{text}:{langFrom}:{langTo}");
-        }
+        public Task<string> TranslateAsync(string methodId, string text, string? langFrom, string langTo,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult($"{methodId}:{text}:{langFrom}:{langTo}");
     }
 
     private sealed class AiProvider(bool isThinking) : IArtifactIntelligentServicesProvider, IArtificialIntelligenceService

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -29,7 +28,7 @@ public sealed class TranslationIntegrationTests
         database.Connect("default", workspace.CreateDirectory("state"));
 
         var fixtureAssembly = Assembly.Load("SkyCD.Plugin.Sample.HostFixture");
-        var factory = new DiscoveredPluginFactory(getPluginSettings: _ => new Dictionary<string, string?>());
+        var factory = new DiscoveredPluginFactory();
         var manager = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), factory,
             new RepositoryManager(database).For<PluginDocument>());

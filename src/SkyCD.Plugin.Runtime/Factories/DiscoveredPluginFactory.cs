@@ -148,8 +148,7 @@ public sealed class DiscoveredPluginFactory
         UserConfigurationServiceResolver? resolveUserConfigurationService = null,
         Func<PluginCatalogServiceResolver?>? resolveCatalogServiceProvider = null,
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
-        Func<string, IRuntimeManager>? resolveRuntimeService = null,
-        Func<string, IReadOnlyDictionary<string, string?>>? getPluginSettings = null)
+        Func<string, IRuntimeManager>? resolveRuntimeService = null)
     {
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
@@ -157,7 +156,7 @@ public sealed class DiscoveredPluginFactory
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         aiServices = new PluginAIServices(() => enabledPlugins, this.loggerFactory.CreateLogger<PluginAIServices>());
-        automaticTranslations = new PluginAutomaticTranslationServices(() => enabledPlugins, getPluginSettings, aiServices,
+        automaticTranslations = new PluginAutomaticTranslationServices(() => enabledPlugins, aiServices,
             this.loggerFactory.CreateLogger<PluginAutomaticTranslationServices>());
         this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
         this.resolveFileFormatService = resolveFileFormatService;

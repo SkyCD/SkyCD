@@ -14,8 +14,7 @@ using SkyCD.SDK.Services;
 namespace SkyCD.Plugin.Runtime.Managers;
 
 internal sealed class PluginAutomaticTranslationServices(Func<DiscoveredPlugin[]> plugins,
-    Func<string, IReadOnlyDictionary<string, string?>>? getSettings, IArtifactIntelligentService aiServices,
-    ILogger logger)
+    IArtifactIntelligentService aiServices, ILogger logger)
 {
     private const string AiServicePrefix = "ai:";
     private static readonly AutomaticTranslationMethod AiMethod = new("ai", "AI");
@@ -43,7 +42,7 @@ internal sealed class PluginAutomaticTranslationServices(Func<DiscoveredPlugin[]
 
         var route = GetRoutes().FirstOrDefault(route => StringComparer.Ordinal.Equals(route.Id, serviceId))
             ?? throw new AutomaticTranslatorUnavailableException(serviceId);
-        return route.Provider.TranslateAsync(route.Method.Id, route.Settings, text, langFrom, langTo,
+        return route.Provider.TranslateAsync(route.Method.Id, text, langFrom, langTo,
             cancellationToken);
     }
 
@@ -66,26 +65,14 @@ internal sealed class PluginAutomaticTranslationServices(Func<DiscoveredPlugin[]
 
     private IEnumerable<Route> GetRoutes()
     {
-        if (getSettings is null)
-        {
-            yield break;
-        }
-
         foreach (var plugin in plugins())
         {
-            var providers = plugin.Capabilities.OfType<IAutomaticTranslatorCapability>().ToArray();
-            if (providers.Length == 0)
-            {
-                continue;
-            }
-
-            var settings = getSettings(plugin.Id);
-            foreach (var provider in providers)
+            foreach (var provider in plugin.Capabilities.OfType<IAutomaticTranslatorCapability>())
             {
                 AutomaticTranslationMethod[] methods;
                 try
                 {
-                    var configured = provider.GetConfiguredMethodIds(settings);
+                    var configured = provider.GetConfiguredMethodIds();
                     methods = provider.Methods.Where(method => configured.Contains(method.Id)).ToArray();
                 }
                 catch (Exception exception)
@@ -98,12 +85,11 @@ internal sealed class PluginAutomaticTranslationServices(Func<DiscoveredPlugin[]
                 foreach (var method in methods)
                 {
                     var id = $"{Uri.EscapeDataString(plugin.Id)}/{Uri.EscapeDataString(method.Id)}";
-                    yield return new Route(id, method, provider, settings);
+                    yield return new Route(id, method, provider);
                 }
             }
         }
     }
 
-    private sealed record Route(string Id, AutomaticTranslationMethod Method, IAutomaticTranslatorCapability Provider,
-        IReadOnlyDictionary<string, string?> Settings);
+    private sealed record Route(string Id, AutomaticTranslationMethod Method, IAutomaticTranslatorCapability Provider);
 }
