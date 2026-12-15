@@ -23,21 +23,21 @@
 20. When one plugin needs a service from another, use the existing plugin service container. Put the capability contract and any shared data types in `SkyCD.SDK`. Have the provider expose the capability and the consumer implement `IRequiredPluginConsumer` to resolve it from `IPluginServiceContainer`. Keep provider IDs in the plugins and avoid adding host-specific provider registrations, assembly-binding rules, or references to provider implementations for new dependencies.
 
 ## Project Structure (SkyCD)
-- `src/`: active v3 application code.
-- `src/SkyCD.App`: Avalonia desktop app entrypoint and views (`Program.cs`, `Views/*`).
-- `src/SkyCD.Presentation`: UI-facing view models and presentation logic.
-- `src/SkyCD.Domain`: core catalog domain model and validation logic.
-- `src/SkyCD.Application`: use-case abstractions and application-level contracts.
-- `src/SkyCD.Infrastructure`: persistence layer (EF Core `SkyCdDbContext`, repositories, migrations).
-- The [SkyCD.SDK repository](https://github.com/SkyCD/SkyCD.SDK) owns the plugin-authoring contracts consumed through the SkyCD GitHub Packages NuGet feed.
-- `src/SkyCD.Plugin.Runtime`: plugin discovery/loading and compatibility checks.
-- `src/SkyCD.Plugin.Host`: host-side plugin routing/execution services.
-- `Plugins/`: functional plugin implementations discovered from assembly metadata and capabilities.
-- `Plugins/Shared/`: source linked into multiple plugin projects instead of a standalone assembly.
-- The configuration, menu and modal samples are published in standalone repositories under the SkyCD organization.
-- `tests/`: xUnit test projects organized per module (`SkyCD.App.Tests`, `SkyCD.Infrastructure.Tests`, etc.).
-- `tools/`: CI/publishing scripts and migration CLI.
-- `docs/`: architecture, migration, plugin SDK, legal/license, and implementation guides.
+
+- `src/SkyCD.App`: Avalonia desktop entry point, views and platform integration.
+- `src/SkyCD.Presentation`: desktop view models and UI-facing workflows.
+- `src/SkyCD.UI`, `src/SkyCD.Icons`, and `src/SkyCD.Formatting`: UI resources, icon resolution and shared formatting.
+- `src/SkyCD.Core`: shared host services and Couchbase Lite registration. Persistence contracts and their Couchbase Lite implementation come from the published SkyCD database libraries.
+- `src/SkyCD.Documents`: host document models and catalog repository adapters.
+- `src/SkyCD.Cli`: command-line entry point and commands.
+- `src/SkyCD.Plugin.Runtime`: plugin discovery, loading and runtime management.
+- `src/SkyCD.Plugin.Host`: host-side plugin routing and execution.
+- `Plugins/`: bundled implementations and shared source; standalone plugins and the [plugin SDK](https://github.com/SkyCD/SkyCD.SDK) live in their own repositories.
+- `tests/`: test projects grouped by component, with shared fixtures in `SkyCD.TestSupport`.
+- `tools/`: build, validation, release and maintenance tools.
+- `docs/`: start with the [documentation index](docs/README.md).
+
+Each new SkyCD NuGet package must have its own repository. Implement and publish it from that repository.
 
 ## Plugin Configuration Forms
 - Define plugin-owned configuration and source setup form layouts in Avalonia XAML (`.axaml`), including fields, actions, and templates for repeated content. Use C# for view models, validation, persistence, and event handling.
