@@ -116,7 +116,7 @@ internal static class IndexedCatalogEntries
             var properties = new PropertiesCollection();
             if (!string.IsNullOrWhiteSpace(TextExcerpt))
             {
-                properties[CatalogDocument.TextExcerptPropertyKey] = TextExcerpt;
+                properties[KnownPropertyKeys.TextExcerpt] = TextExcerpt;
             }
             if (ModifiedUtc is { } modified)
             {

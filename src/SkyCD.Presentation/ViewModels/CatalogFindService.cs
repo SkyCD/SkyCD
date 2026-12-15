@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -81,7 +82,7 @@ public static class CatalogFindService
     {
         if (Matches(document.GetTextExcerpt(), query))
         {
-            return CatalogDocument.TextExcerptPropertyKey;
+            return KnownPropertyKeys.TextExcerpt;
         }
 
         if (fieldLookup is null) return null;

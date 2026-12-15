@@ -142,7 +142,7 @@ public sealed class MediaMetadataService
                 .Where(record => record.State == MediaCacheRecordState.Captured)
                 .OrderByDescending(record => record.Priority)
                 .SelectMany(record => record.Metadata)
-                .Where(value => value.Key == CatalogDocument.TextExcerptPropertyKey)
+                .Where(value => value.Key == KnownPropertyKeys.TextExcerpt)
                 .Select(value => value.Text)
                 .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
@@ -180,7 +180,7 @@ public sealed class MediaMetadataService
         {
             TextExcerpt = textExcerpt,
             Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc,
-                item.Properties?.GetValueOrDefault(CatalogDocument.TextExcerptPropertyKey) as string)).ToArray()
+                item.Properties?.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) as string)).ToArray()
         };
     }
 

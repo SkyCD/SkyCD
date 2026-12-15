@@ -562,7 +562,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     {
                         var properties = new PropertiesCollection(current.Properties)
                         {
-                            [CatalogDocument.TextExcerptPropertyKey] = excerpt
+                            [KnownPropertyKeys.TextExcerpt] = excerpt
                         };
                         repository.Save(current.Id, current.WithProperties(properties));
                     }
@@ -2429,7 +2429,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         if (prepared[index].GetTextExcerpt() is not { } excerpt) return document;
                         var properties = new PropertiesCollection(document.Properties)
                         {
-                            [CatalogDocument.TextExcerptPropertyKey] = excerpt
+                            [KnownPropertyKeys.TextExcerpt] = excerpt
                         };
                         return document.WithProperties(properties);
                     }).ToArray();
@@ -2617,7 +2617,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     var outcome = await service!.CollectAsync(file, catalog, itemProgress, token, batchId, thumbnailProgress, progress);
                     if (outcome.TextExcerpt is { } excerpt)
                     {
-                        file.Properties[CatalogDocument.TextExcerptPropertyKey] = excerpt;
+                        file.Properties[KnownPropertyKeys.TextExcerpt] = excerpt;
                     }
 
                     if (outcome.Members.Count > 0)

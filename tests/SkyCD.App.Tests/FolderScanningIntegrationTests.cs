@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -142,7 +143,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
             Started.TrySetResult();
             await gate.Task.WaitAsync(cancellationToken);
             await input.Stream.ReadAtLeastAsync(new byte[1], 1, throwOnEndOfStream: false, cancellationToken);
-            return Publish(properties, ("hash", "captured"), (CatalogDocument.TextExcerptPropertyKey, "searchable file body"));
+            return Publish(properties, ("hash", "captured"), (KnownPropertyKeys.TextExcerpt, "searchable file body"));
         }
     }
 
