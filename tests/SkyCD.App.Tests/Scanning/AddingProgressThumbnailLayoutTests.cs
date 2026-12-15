@@ -107,7 +107,7 @@ public sealed class AddingProgressThumbnailLayoutTests
 
     private static XElement WindowDocument()
     {
-        var xaml = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Views",
+        var xaml = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Views", "Scanning",
             "AddingProgressWindow.axaml"));
         return XDocument.Parse(xaml).Root!;
     }

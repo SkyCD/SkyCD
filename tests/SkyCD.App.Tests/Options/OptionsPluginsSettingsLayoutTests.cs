@@ -89,7 +89,7 @@ public sealed class OptionsPluginsSettingsLayoutTests
 
     private static XElement GetSettingsSection()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml");
         var document = XDocument.Parse(xaml);
         return Assert.Single(document.Descendants(),
             element => (string?)element.Attribute("IsVisible") == "{Binding ShowPluginsSettingsSection}");

@@ -58,7 +58,7 @@ public sealed class OptionsPluginPathFieldLayoutTests
     [Fact]
     public void FolderField_SpinnerRotatesThroughTheSharedSpinnerStyle()
     {
-        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml"));
+        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml"));
         var style = Assert.Single(document.Descendants(Avalonia + "Style"),
             element => (string?)element.Attribute("Selector") == "PathIcon.spinner");
 
@@ -86,7 +86,7 @@ public sealed class OptionsPluginPathFieldLayoutTests
 
     private static XElement GetFieldColumn()
     {
-        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml"));
+        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml"));
         var section = Assert.Single(document.Descendants(),
             element => (string?)element.Attribute("IsVisible") == "{Binding ShowPluginsSettingsSection}");
         return Assert.Single(section.Elements(Avalonia + "StackPanel"));

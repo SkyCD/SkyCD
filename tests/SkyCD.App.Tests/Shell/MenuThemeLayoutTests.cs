@@ -178,7 +178,7 @@ public sealed class MenuThemeLayoutTests
     [Fact]
     public void MainWindow_MenuBarAndContextMenusShareTheTheme()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
         var styles = ReadRepoFile("src", "SkyCD.App", "Styles", "MenuStyles.axaml");
 
         var themedTopLevel = Regex.Matches(xaml, "<MenuItem[^>]*ItemContainerTheme=\"\\{StaticResource AppMenuItemTheme\\}\"", RegexOptions.Singleline);
@@ -200,7 +200,7 @@ public sealed class MenuThemeLayoutTests
     [Fact]
     public void Separators_AreStillDashHeadersInTheViewModel()
     {
-        var viewModel = ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "MainWindowViewModel.cs");
+        var viewModel = ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "Shell", "MainWindowViewModel.cs");
 
         // The framework turns a "-" header into a real separator (non-focusable, not hit-testable),
         // so the separators and keyboard navigation must keep flowing through this contract.

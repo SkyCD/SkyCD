@@ -7,7 +7,7 @@ Code:
 
 - `src/SkyCD.Core/UndoRedo/` — the generic bounded history, action contract and capacity notifications
 - `src/SkyCD.Presentation/UndoRedo/` — catalog-specific manager, actions and cache pins
-- `src/SkyCD.Presentation/ViewModels/MainWindowViewModel.cs` — deletion snapshots, undo/redo commands,
+- `src/SkyCD.Presentation/ViewModels/Shell/MainWindowViewModel.cs` — deletion snapshots, undo/redo commands,
   retention reclaim
 - `src/SkyCD.Presentation/Staging/CatalogScanPublisher.cs` — publication reporting whether undo was recorded
 
@@ -167,7 +167,7 @@ to.
 
 ## Testing
 
-`tests/SkyCD.App.Tests/CatalogDeletionUndoIntegrationTests.cs` runs against a real Couchbase Lite database in
+`tests/SkyCD.App.Tests/Catalog/CatalogDeletionUndoIntegrationTests.cs` runs against a real Couchbase Lite database in
 a temp directory with a seeded four-level catalog, and covers: nested folder deletion restoring ids, parent
 links, size, status, tags and custom properties; multi-selection deletion of two subtrees; tree-pane
 deletion; redo after an unrelated re-selection; two full undo/redo cycles; a published import reversed as one

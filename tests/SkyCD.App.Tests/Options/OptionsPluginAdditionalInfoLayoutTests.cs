@@ -171,7 +171,7 @@ public sealed class OptionsPluginAdditionalInfoLayoutTests
 
     private static System.Collections.Generic.List<XElement> GetAdditionalInfoTabs()
     {
-        var xaml = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Views", "OptionsWindow.axaml"));
+        var xaml = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml"));
         return XDocument.Parse(xaml).Descendants()
             .Where(element => element.Name.LocalName == "TabItem" &&
                               ((string?)element.Attribute("Header"))?.Contains(AdditionalInfoHeader) == true)

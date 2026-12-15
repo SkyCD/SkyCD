@@ -9,7 +9,7 @@ public class MainWindowLayoutParityTests
     [Fact]
     public void MainWindow_MatchesLegacyInitialProportionsAndSplitter()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
 
         Assert.Contains("Width=\"503\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Height=\"273\"", xaml, StringComparison.Ordinal);
@@ -28,7 +28,7 @@ public class MainWindowLayoutParityTests
     [Fact]
     public void MainWindow_TreeView_ProvidesScrollingAndTooltips()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
 
         Assert.Contains("ScrollViewer.HorizontalScrollBarVisibility=\"Disabled\"", xaml, StringComparison.Ordinal);
         Assert.Contains("ScrollViewer.VerticalScrollBarVisibility=\"Auto\"", xaml, StringComparison.Ordinal);
@@ -55,7 +55,7 @@ public class MainWindowLayoutParityTests
     [Fact]
     public void MainWindow_RestoresSavedTreePaneWidth_WhenValid()
     {
-        var csCode = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindowBoundsResolver.cs");
+        var csCode = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindowBoundsResolver.cs");
 
         Assert.Contains("savedTreeWidth > 0", csCode, StringComparison.Ordinal);
         Assert.DoesNotContain("is >= 160", csCode, StringComparison.Ordinal);
@@ -64,8 +64,8 @@ public class MainWindowLayoutParityTests
     [Fact]
     public void MainWindow_Toolbar_UsesTheProjectGlyphDictionaryAndCompactStructure()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
-        var toolbarCommands = ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "MainWindowViewModel.Toolbar.cs");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
+        var toolbarCommands = ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "Toolbar", "MainWindowViewModel.Toolbar.cs");
 
         // Issue #933 replaced the three legacy PNGs with project-owned vector glyphs for every command.
         Assert.Contains("ToolbarIconKeys.NewCatalog", toolbarCommands, StringComparison.Ordinal);
@@ -107,8 +107,8 @@ public class MainWindowLayoutParityTests
     [Fact]
     public void MainWindow_Toolbar_AppliesLiveToggleStateFromViewModel()
     {
-        var wiring = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml.cs");
-        var appCode = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.Toolbar.cs");
+        var wiring = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml.cs");
+        var appCode = ReadRepoFile("src", "SkyCD.App", "Views", "Toolbar", "MainWindow.Toolbar.cs");
 
         // Issue #1004: a toggle changed from the menu or a shortcut updates the rendered button in place.
         Assert.Contains("IsToggle = descriptor.IsToggle", appCode, StringComparison.Ordinal);

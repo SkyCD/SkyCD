@@ -108,7 +108,7 @@ public sealed class AiDescriptionUiContractTests
     [Fact]
     public void OptionsWindow_LeavesProviderSettingsToPlugins()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml");
 
         // Issue #1340: the provider settings are a plugin configuration page, so the host
         // window no longer carries this section.

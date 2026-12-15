@@ -152,7 +152,7 @@ public sealed class AdvancedCatalogFindWindowLayoutTests
 
     private static string ReadWindowXaml()
     {
-        var path = Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Views", "AdvancedCatalogFindWindow.axaml");
+        var path = Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Views", "Search", "AdvancedCatalogFindWindow.axaml");
         return File.ReadAllText(path);
     }
 

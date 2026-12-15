@@ -9,7 +9,7 @@ public class MainWindowToolbarDividerTests
     [Fact]
     public void MainWindow_TopToolbarDivider_SpansTheWholeWidthBelowTheDock()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml").Replace("\r\n", "\n");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml").Replace("\r\n", "\n");
 
         Assert.Contains(
             "</ct:ToolbarDockPanel>\n\n        <Border DockPanel.Dock=\"Top\"\n                Height=\"1\"\n                Background=\"{DynamicResource ThemeBorderLowBrush}\" />",
@@ -20,8 +20,8 @@ public class MainWindowToolbarDividerTests
     [Fact]
     public void MainWindow_BottomToolbarDock_UsesAFullWidthDividerOnlyWhenItHostsToolbars()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
-        var code = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.Toolbar.cs");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
+        var code = ReadRepoFile("src", "SkyCD.App", "Views", "Toolbar", "MainWindow.Toolbar.cs");
 
         Assert.Contains("<Border x:Name=\"BottomToolbarDivider\"", xaml, StringComparison.Ordinal);
         Assert.Contains("BorderBrush=\"{DynamicResource ThemeBorderLowBrush}\"", xaml, StringComparison.Ordinal);

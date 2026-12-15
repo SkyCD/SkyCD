@@ -67,7 +67,7 @@ public class MainWindowDropTests
     }
 
     private static XElement GetWindow() =>
-        XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml")).Root!;
+        XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml")).Root!;
 
     private static XElement GetDropHint() =>
         Assert.Single(GetWindow().Descendants(Avalonia + "Border"),

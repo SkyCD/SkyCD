@@ -9,7 +9,7 @@ public class TreeRenameUiContractTests
     [Fact]
     public void MainWindow_Tree_ProvidesTheInlineRenameEditor()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
 
         Assert.Contains("Text=\"{Binding RenameText, Mode=TwoWay}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("IsVisible=\"{Binding IsRenaming}\"", xaml, StringComparison.Ordinal);
