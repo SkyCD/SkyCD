@@ -17,7 +17,6 @@ using SkyCD.Presentation.UndoRedo;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.Staging;
-using SkyCD.Presentation.MediaCache;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.TestSupport;
