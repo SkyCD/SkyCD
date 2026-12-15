@@ -104,11 +104,11 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             synchronization.Release();
         }
 
-        if (source is { Source: IRefreshableLiveSource refreshable } && source.Token.IsCurrent)
+        if (source is not null && source.Token.IsCurrent)
         {
-            await CatalogPropertyProtection.RunForPluginPropertiesAsync(refreshable as IHasSecretProperties, async () =>
+            await CatalogPropertyProtection.RunForPluginPropertiesAsync(source.Source as IHasSecretProperties, async () =>
             {
-                await refreshable.RefreshAsync(source.Token.FolderId, source.Token, progress, cancellationToken)
+                await source.Source.RefreshAsync(source.Token.FolderId, source.Token, progress, cancellationToken)
                     .ConfigureAwait(false);
                 return true;
             }).ConfigureAwait(false);

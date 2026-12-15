@@ -10,8 +10,8 @@ internal sealed class TemporaryMetadataSource(string path, string directory, str
     internal string Path { get; } = path;
     internal string ContentType { get; } = contentType;
 
-    internal static async Task<TemporaryMetadataSource?> DownloadAsync(string name,
-        Func<Stream, CancellationToken, Task<string?>> copy, CancellationToken cancellationToken)
+    internal static async Task<TemporaryMetadataSource?> DownloadAsync(string name, string contentType,
+        Func<CancellationToken, Task<Stream?>> open, Action downloading, CancellationToken cancellationToken)
     {
         var fileName = System.IO.Path.GetFileName(name);
         if (string.IsNullOrWhiteSpace(fileName) || fileName is "." or "..")
@@ -24,16 +24,17 @@ internal sealed class TemporaryMetadataSource(string path, string directory, str
         var completed = false;
         try
         {
-            string? contentType;
-            await using (var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            await using (var source = await open(cancellationToken).ConfigureAwait(false))
             {
-                contentType = await copy(target, cancellationToken).ConfigureAwait(false);
-            }
+                if (source is null)
+                {
+                    return null;
+                }
 
-            if (contentType is null)
-            {
-                return null;
+                downloading();
+                await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                    bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
             }
 
             completed = true;

@@ -247,17 +247,13 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     {
         public Task<bool> CanCopyFileAsync(CatalogRecord file, CancellationToken cancellationToken) => Task.FromResult(false);
 
-        public Task CopyFileAsync(CatalogRecord file, Stream destination,
-            CancellationToken cancellationToken) => throw new NotSupportedException();
-
         public bool CanInspect(CatalogRecord file) => Equals(file.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType), "application/pdf");
 
-        public async Task<string?> CopyForInspectionAsync(CatalogRecord file,
-            Stream destination, Action downloading, CancellationToken cancellationToken)
+        public Task<Stream?> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken,
+            bool forInspection = false)
         {
-            downloading();
-            await destination.WriteAsync(new byte[64], cancellationToken);
-            return (string?)file.Properties[KnownPropertyKeys.MimeType];
+            Assert.True(forInspection);
+            return Task.FromResult<Stream?>(new MemoryStream(new byte[64]));
         }
     }
 

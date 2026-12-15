@@ -71,9 +71,9 @@ public sealed class MediaMetadataService
         }
 
         using var download = inspection is { } source
-            ? await TemporaryMetadataSource.DownloadAsync(source.Record.Name, (stream, token) =>
-                source.Provider.CopyForInspectionAsync(source.Record, stream,
-                    () => ReportDownloadProgress(AppUiKeys.DownloadingForInspection), token), cancellationToken)
+            ? await TemporaryMetadataSource.DownloadAsync(source.Record.Name, source.MimeType,
+                token => source.Provider.OpenCatalogItemAsStreamAsync(source.Record, token, forInspection: true),
+                () => ReportDownloadProgress(AppUiKeys.DownloadingForInspection), cancellationToken)
                 .ConfigureAwait(false)
             : null;
         if (download is not null)
@@ -187,7 +187,7 @@ public sealed class MediaMetadataService
 
     internal bool CanInspect(CatalogDocument entry) => ResolveInspection(entry) is not null;
 
-    private (ICatalogFileSource Provider, CatalogRecord Record)? ResolveInspection(CatalogDocument entry)
+    private (ICatalogFileSource Provider, CatalogRecord Record, string MimeType)? ResolveInspection(CatalogDocument entry)
     {
         if (fileSources.Count == 0 || entry.Type != CatalogDocumentType.File ||
             FileMimeTypeResolver.Resolve(entry) is not { } expected || MediaMimeType.IsGeneric(expected) ||
@@ -209,7 +209,7 @@ public sealed class MediaMetadataService
         }
 
         var provider = fileSources.FirstOrDefault(source => source.CanInspect(record));
-        return provider is null ? null : (provider, record);
+        return provider is null ? null : (provider, record, expected);
     }
 
     /// <summary>

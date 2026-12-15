@@ -664,14 +664,14 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     private static IEnumerable<BrowserTreeNode> Flatten(IEnumerable<BrowserTreeNode> nodes) =>
         nodes.SelectMany(node => Flatten(node.Children).Prepend(node));
 
-    private sealed class TestRefreshableLiveSource : TestLiveSource, IRefreshableLiveSource
+    private sealed class TestRefreshableLiveSource : TestLiveSource
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public string? RefreshedFolder { get; private set; }
         public ICatalogMediaToken? RefreshedToken { get; private set; }
 
-        public Task RefreshAsync(string folderId, ICatalogMediaToken token, IProgress<int>? progress,
+        public override Task RefreshAsync(string folderId, ICatalogMediaToken token, IProgress<int>? progress,
             CancellationToken cancellationToken)
         {
             RefreshedFolder = folderId;
@@ -706,6 +706,9 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             Tokens.Add(token);
             return Task.CompletedTask;
         }
+
+        public virtual Task RefreshAsync(string folderId, ICatalogMediaToken token, IProgress<int>? progress,
+            CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
         {

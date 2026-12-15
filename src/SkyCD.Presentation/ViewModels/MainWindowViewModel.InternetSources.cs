@@ -5,6 +5,7 @@ using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Input;
@@ -62,7 +63,12 @@ public partial class MainWindowViewModel
             {
                 return new InternetSourceFile(document.Name, document.Size, parent)
                 {
-                    CopyLegacyFileAsync = (target, token) => provider.CopyFileAsync(fileRecord, target, token)
+                    CopyLegacyFileAsync = async (target, token) =>
+                    {
+                        await using var stream = await provider.OpenCatalogItemAsStreamAsync(fileRecord, token)
+                            .ConfigureAwait(false) ?? throw new FileNotFoundException(null, fileRecord.Name);
+                        await stream.CopyToAsync(target, token).ConfigureAwait(false);
+                    }
                 };
             }
         }
