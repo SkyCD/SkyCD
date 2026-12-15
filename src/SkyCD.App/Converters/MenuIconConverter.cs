@@ -1,7 +1,6 @@
 using System;
 using System.Globalization;
 using Avalonia.Data.Converters;
-using IconPacks.Avalonia;
 using SkyCD.App.Icons;
 using SkyCD.Presentation.ViewModels;
 
@@ -16,15 +15,8 @@ public sealed class MenuIconConverter : IValueConverter
             return value;
         }
 
-        return StatusIconResolver.TryResolveKind(statusIcon.IconGlyph, out var iconKind) && iconKind is not null
-            ? new PackIconControl
-            {
-                Kind = iconKind,
-                Width = 14,
-                Height = 14,
-                Foreground = StatusIconResolver.ResolveBrush(statusIcon.IconColor)
-            }
-            : null;
+        return StatusIconResolver.CreateControl(statusIcon.IconGlyph,
+            StatusIconResolver.ResolveBrush(statusIcon.IconColor), size: 14);
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

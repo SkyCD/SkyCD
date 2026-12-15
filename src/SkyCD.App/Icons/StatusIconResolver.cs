@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Avalonia.Media;
+using IconPacks.Avalonia;
 
 namespace SkyCD.App.Icons;
 
@@ -43,6 +44,23 @@ public static class StatusIconResolver
         }
 
         return false;
+    }
+
+    internal static PackIconControl? CreateControl(string? key, IBrush? brush = null, double? size = null)
+    {
+        if (!TryResolveKind(key, out var kind) || kind is null)
+            return null;
+
+        var icon = new PackIconControl { Kind = kind };
+        if (brush is not null)
+            icon.Foreground = brush;
+        if (size is { } dimension)
+        {
+            icon.Width = dimension;
+            icon.Height = dimension;
+        }
+
+        return icon;
     }
 
     public static IBrush ResolveBrush(string? color)

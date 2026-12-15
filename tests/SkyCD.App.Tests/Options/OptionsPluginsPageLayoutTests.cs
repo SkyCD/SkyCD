@@ -235,10 +235,12 @@ public sealed class OptionsPluginsPageLayoutTests
         Assert.Contains(glyphSlots, slot => (string?)slot.Attribute("Width") == "24");
         Assert.Contains(glyphSlots, slot => (string?)slot.Attribute("Width") == detailsSlot);
 
-        foreach (var slot in slots)
+        foreach (var slot in bitmapSlots)
         {
             var glyph = Assert.Single(slot.Descendants().OfType<XElement>(),
                 element => element.Name.LocalName == "PackIconControl");
+            var bitmap = Assert.Single(slot.Descendants().OfType<XElement>(),
+                element => element.Name.LocalName == "Image");
 
             if ((string?)slot.Attribute("Width") == detailsSlot)
             {
@@ -246,41 +248,30 @@ public sealed class OptionsPluginsPageLayoutTests
                 Assert.Equal("{DynamicResource SkyDetailsHeaderGlyphSize}", (string?)glyph.Attribute("Height"));
             }
 
-            if (ContainsPluginBitmap(slot))
-            {
-                var bitmap = Assert.Single(slot.Descendants().OfType<XElement>(),
-                    element => element.Name.LocalName == "Image");
-                Assert.Contains("PluginBitmapConverter", (string?)bitmap.Attribute("Source"));
-                Assert.Equal("HighQuality",
-                    (string?)bitmap.Attribute("RenderOptions.BitmapInterpolationMode"));
-                Assert.Contains("PackIconLucideKind.Puzzle", (string?)glyph.Attribute("Kind"));
-                Assert.Contains("!", (string?)glyph.Attribute("IsVisible"));
+            Assert.Contains("PluginBitmapConverter", (string?)bitmap.Attribute("Source"));
+            Assert.Equal("HighQuality", (string?)bitmap.Attribute("RenderOptions.BitmapInterpolationMode"));
+            Assert.Contains("PackIconLucideKind.Puzzle", (string?)glyph.Attribute("Kind"));
+            Assert.Contains("!", (string?)glyph.Attribute("IsVisible"));
 
-                if ((string?)slot.Attribute("Width") == "32")
-                {
-                    Assert.Contains("ListIcon", (string?)bitmap.Attribute("Source"));
-                    Assert.Contains("HasListBitmapIcon", (string?)bitmap.Attribute("IsVisible"));
-                    Assert.Contains("!HasListBitmapIcon", (string?)glyph.Attribute("IsVisible"));
-                }
-                else
-                {
-                    Assert.Contains("SelectedPlugin.Icon", (string?)bitmap.Attribute("Source"));
-                    Assert.Contains("HasBitmapIcon", (string?)bitmap.Attribute("IsVisible"));
-                    Assert.Contains("!SelectedPlugin.HasBitmapIcon", (string?)glyph.Attribute("IsVisible"));
-                }
+            if ((string?)slot.Attribute("Width") == "32")
+            {
+                Assert.Contains("ListIcon", (string?)bitmap.Attribute("Source"));
+                Assert.Contains("HasListBitmapIcon", (string?)bitmap.Attribute("IsVisible"));
+                Assert.Contains("!HasListBitmapIcon", (string?)glyph.Attribute("IsVisible"));
             }
             else
             {
-                var bitmap = Assert.Single(slot.Descendants().OfType<XElement>(),
-                    element => element.Name.LocalName == "Image");
-                Assert.Contains("PluginIconConverter", (string?)bitmap.Attribute("Source"));
-                Assert.Contains(".Source", (string?)bitmap.Attribute("IsVisible"));
-                Assert.Contains("IsNotNull", (string?)bitmap.Attribute("IsVisible"));
-                Assert.Contains("PluginGlyphConverter", (string?)glyph.Attribute("Kind"));
-                Assert.Contains("IconKey", (string?)glyph.Attribute("Kind"));
-                Assert.Contains(".Source", (string?)glyph.Attribute("IsVisible"));
-                Assert.Contains("IsNull", (string?)glyph.Attribute("IsVisible"));
+                Assert.Contains("SelectedPlugin.Icon", (string?)bitmap.Attribute("Source"));
+                Assert.Contains("HasBitmapIcon", (string?)bitmap.Attribute("IsVisible"));
+                Assert.Contains("!SelectedPlugin.HasBitmapIcon", (string?)glyph.Attribute("IsVisible"));
             }
+        }
+
+        foreach (var slot in glyphSlots)
+        {
+            var presenter = Assert.Single(slot.Elements());
+            Assert.Equal("ContentControl", presenter.Name.LocalName);
+            Assert.Contains("PluginIconConverter", (string?)presenter.Attribute("Content"));
         }
     }
 

@@ -7,6 +7,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using IconPacks.Avalonia;
+using IconPacks.Avalonia.Lucide;
 using SkyCD.App.Views;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Marketplace.Models;
@@ -70,13 +72,16 @@ public sealed class PluginMarketplaceOptionsTests
         }
     }
 
-    [AvaloniaFact]
-    public async Task Browse_ShowsPublisherArtworkInRowAndDetails()
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Browse_ShowsArtworkOrGlyphInRowAndDetails(bool hasArtwork)
     {
         var package = Package("acme.one", "1.2.0") with
         {
-            IconPng = Convert.FromBase64String(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+            Icon = "Lucide:Archive",
+            IconPng = hasArtwork ? Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==") : null
         };
         var service = new FakeMarketplaceService { Snapshot = SnapshotAt(package) };
         using var vm = CreateViewModel(service);
@@ -92,12 +97,23 @@ public sealed class PluginMarketplaceOptionsTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var artwork = window.GetVisualDescendants().OfType<Image>().ToArray();
+            var artwork = window.GetVisualDescendants().OfType<ContentControl>().ToArray();
             foreach (var name in new[] { "MarketplaceRowIcon", "MarketplaceDetailsIcon" })
             {
-                var image = Assert.Single(artwork, candidate => candidate.Name == name);
-                Assert.NotNull(image.Source);
-                Assert.True(image.IsVisible);
+                var slot = Assert.Single(artwork, candidate => candidate.Name == name);
+                if (hasArtwork)
+                {
+                    var image = Assert.IsType<Image>(slot.Content);
+                    Assert.NotNull(image.Source);
+                    Assert.True(image.IsVisible);
+                }
+                else
+                {
+                    var glyph = Assert.IsType<PackIconControl>(slot.Content);
+                    Assert.Equal(PackIconLucideKind.Archive, glyph.Kind);
+                    Assert.True(glyph.IsVisible);
+                    Assert.Equal(name == "MarketplaceRowIcon" ? 20d : 40d, glyph.Bounds.Width);
+                }
             }
         }
         finally

@@ -35,6 +35,18 @@
     </Design.DataContext>
 
     <Window.Styles>
+        <Style Selector="ContentControl.marketplace-row-icon iconPacks|PackIconControl">
+            <Setter Property="Margin" Value="{DynamicResource SkyInsetXxs}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="ContentControl.marketplace-details-icon iconPacks|PackIconControl">
+            <Setter Property="Width" Value="{DynamicResource SkyDetailsHeaderGlyphSize}" />
+            <Setter Property="Height" Value="{DynamicResource SkyDetailsHeaderGlyphSize}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource ThemeForegroundLowBrush}" />
+        </Style>
         <Style Selector="Border.runtime-version.invalid">
             <Setter Property="Focusable" Value="True" />
             <Setter Property="ToolTip.Placement" Value="Top" />
@@ -88,12 +100,9 @@
         <x:Double x:Key="RuntimeGridHeight">234</x:Double>
         <converters:CatalogIconConverter x:Key="IconConverter" />
         <converters:PluginIconConverter x:Key="PluginIconConverter" />
-        <converters:PluginGlyphConverter x:Key="PluginGlyphConverter" />
         <imaging:BitmapBytesConverter x:Key="PluginBitmapConverter" />
-        <converters:IconGlyphToSymbolConverter x:Key="IconGlyphToSymbolConverter" />
         <converters:LanguageFlagImageConverter x:Key="LanguageFlagImageConverter" />
         <converters:StatusBadgeIconConverter x:Key="StatusBadgeIconConverter" />
-        <converters:StatusIconTileConverter x:Key="StatusIconTileConverter" />
         <converters:ToolbarIconConverter x:Key="ToolbarIconConverter" />
     </Window.Resources>
 
@@ -562,17 +571,11 @@
                                                             <Grid ColumnDefinitions="Auto,*,Auto"
                                                                   ColumnSpacing="{DynamicResource SkySpaceSm}">
                                                                 <Panel Width="24" Height="24" VerticalAlignment="Center">
-                                                                    <Image x:Name="MarketplaceRowIcon"
-                                                                           Source="{Binding ., Converter={StaticResource PluginIconConverter}}"
-                                                                           IsVisible="{Binding #MarketplaceRowIcon.Source, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                                           RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                                    <iconPacks:PackIconControl
-                                                                        Kind="{Binding IconKey, Converter={StaticResource PluginGlyphConverter}}"
-                                                                        Width="20"
-                                                                        Height="20"
-                                                                        HorizontalAlignment="Center"
-                                                                        VerticalAlignment="Center"
-                                                                        IsVisible="{Binding #MarketplaceRowIcon.Source, Converter={x:Static ObjectConverters.IsNull}}" />
+                                                                    <ContentControl x:Name="MarketplaceRowIcon"
+                                                                                    Classes="marketplace-row-icon"
+                                                                                    HorizontalContentAlignment="Stretch"
+                                                                                    VerticalContentAlignment="Stretch"
+                                                                                    Content="{Binding ., Converter={StaticResource PluginIconConverter}}" />
                                                                 </Panel>
                                                                 <StackPanel Grid.Column="1"
                                                                             VerticalAlignment="Center"
@@ -824,18 +827,11 @@
                                            Width="{DynamicResource SkyDetailsHeaderIconSize}"
                                            Height="{DynamicResource SkyDetailsHeaderIconSize}"
                                            VerticalAlignment="Top">
-                                        <Image x:Name="MarketplaceDetailsIcon"
-                                               Source="{Binding SelectedMarketplacePlugin, Converter={StaticResource PluginIconConverter}}"
-                                               IsVisible="{Binding #MarketplaceDetailsIcon.Source, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                        <iconPacks:PackIconControl
-                                            Kind="{Binding SelectedMarketplacePlugin.IconKey, Converter={StaticResource PluginGlyphConverter}}"
-                                            Width="{DynamicResource SkyDetailsHeaderGlyphSize}"
-                                            Height="{DynamicResource SkyDetailsHeaderGlyphSize}"
-                                            HorizontalAlignment="Center"
-                                            VerticalAlignment="Center"
-                                            Foreground="{DynamicResource ThemeForegroundLowBrush}"
-                                            IsVisible="{Binding #MarketplaceDetailsIcon.Source, Converter={x:Static ObjectConverters.IsNull}}" />
+                                        <ContentControl x:Name="MarketplaceDetailsIcon"
+                                                        Classes="marketplace-details-icon"
+                                                        HorizontalContentAlignment="Stretch"
+                                                        VerticalContentAlignment="Stretch"
+                                                        Content="{Binding SelectedMarketplacePlugin, Converter={StaticResource PluginIconConverter}}" />
                                     </Panel>
                                     <StackPanel Grid.Column="1"
                                                 VerticalAlignment="Center"
@@ -1319,7 +1315,7 @@
                                                         <ContentControl Width="16" Height="16"
                                                                         HorizontalContentAlignment="Stretch"
                                                                         VerticalContentAlignment="Stretch"
-                                                                        Content="{Binding ., Converter={StaticResource StatusIconTileConverter}}" />
+                                                                        Content="{Binding ., Converter={StaticResource StatusBadgeIconConverter}, ConverterParameter=PickerTile}" />
                                                     </DataTemplate>
                                                 </multiSelect:MultiSelectDropdown.ItemTileTemplate>
                                             </multiSelect:MultiSelectDropdown>
