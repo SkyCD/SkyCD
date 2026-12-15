@@ -201,7 +201,7 @@ public sealed partial class MissingDataWindow : Window
             editor.Save(file.Id, inputs.ToDictionary(pair => pair.Key, pair => pair.Value.Text));
             if (sources is not null && providerInputs.Count > 0)
             {
-                var saved = editor.SaveProviderIds(file.Id, sources.SuggestionProviders,
+                var saved = editor.SaveProviderIds(file.Id, sources.Suggestions.Providers,
                     providerInputs.ToDictionary(pair => pair.Key, pair => pair.Value.Text));
                 if (saved.Count > 0)
                 {
@@ -236,7 +236,7 @@ public sealed partial class MissingDataWindow : Window
         pluginAttempted = true;
         var canEnrich = metadata?.IsAvailable == true;
         var canDescribe = descriptions?.GetProviderInfo().IsEnabled == true;
-        if (!canEnrich && !canDescribe && sources is not { SuggestionProviders.Count: > 0 })
+        if (!canEnrich && !canDescribe && sources is not { Suggestions.Providers.Count: > 0 })
         {
             pluginStatus = Text(AppUiKeys.MissingDataUnavailable);
             RenderStep();
@@ -248,16 +248,16 @@ public sealed partial class MissingDataWindow : Window
         RenderStep();
         try
         {
-            if (sources is { SuggestionProviders.Count: > 0 })
+            if (sources is { Suggestions.Providers.Count: > 0 })
             {
                 foreach (var file in files)
                 {
-                    var found = await editor.SuggestVideoMatchesAsync(file.Id, sources, CancellationToken.None);
+                    var found = await editor.SuggestVideoMatchesAsync(file.Id, sources.Suggestions, CancellationToken.None);
                     matches[file.Id] = found;
                     var automatic = found.Where(match => match.AutomaticMatch is not null)
                         .ToDictionary(match => match.Provider.ProviderIdProperty, match => match.AutomaticMatch?.ProviderId);
-                    editor.SaveProviderIds(file.Id, sources.SuggestionProviders, automatic);
-                    await editor.FetchProviderMetadataAsync(file.Id, sources, sources.SuggestionProviders, CancellationToken.None);
+                    editor.SaveProviderIds(file.Id, sources.Suggestions.Providers, automatic);
+                    await editor.FetchProviderMetadataAsync(file.Id, sources, sources.Suggestions.Providers, CancellationToken.None);
                 }
             }
 

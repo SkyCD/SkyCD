@@ -79,7 +79,7 @@ public sealed class UnifiedMetadataGathererTests
             var lookupTask = online.FetchAsync(["lookup"], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
                 TimeSpan.FromSeconds(5), CancellationToken.None);
 
-            var suggestionTask = online.SuggestAsync(suggestion, "Entry", new Dictionary<string, string>(),
+            var suggestionTask = online.Suggestions.SuggestAsync(suggestion, "Entry", new Dictionary<string, string>(),
                 CancellationToken.None);
 
             await cancel.CancelAsync();

@@ -65,7 +65,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
     }
 
     public async Task<IReadOnlyList<VideoProviderMatch>> SuggestVideoMatchesAsync(string entryId,
-        MediaExtensionManager sources, CancellationToken cancellationToken)
+        MetadataSuggestionsService suggestions, CancellationToken cancellationToken)
     {
         if (repository.Get(entryId) is not { } entry || !IsVideo(entry))
             return [];
@@ -89,9 +89,9 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
                 properties[key] = value;
         }
 
-        var missing = sources.SuggestionProviders.Where(provider => ReadCatalogValue(entry, provider.ProviderIdProperty) is null);
+        var missing = suggestions.Providers.Where(provider => ReadCatalogValue(entry, provider.ProviderIdProperty) is null);
         return await Task.WhenAll(missing.Select(async provider => new VideoProviderMatch(provider,
-            await sources.SuggestAsync(provider, entry.Name, properties, cancellationToken).ConfigureAwait(false)))).ConfigureAwait(false);
+            await suggestions.SuggestAsync(provider, entry.Name, properties, cancellationToken).ConfigureAwait(false)))).ConfigureAwait(false);
     }
 
     public bool IsProviderIdMissing(string entryId, IProvidesMetadataSuggestions provider) =>

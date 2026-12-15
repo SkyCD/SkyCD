@@ -12,12 +12,12 @@ namespace SkyCD.Plugin.Host.Media;
 
 public sealed partial class MediaExtensionManager
 {
-    private readonly Lazy<(MediaProvider[] Sources, MediaProvider[] Suggestions)> onlineSelection;
+    private readonly Lazy<(MediaProvider[] Sources, MediaProvider[] Suggestions)> lookupSelection;
 
-    private MediaProvider[] OnlineProviders => onlineSelection.Value.Sources;
-    private MediaProvider[] ProvidersWithSuggestions => onlineSelection.Value.Suggestions;
+    private MediaProvider[] LookupProviders => lookupSelection.Value.Sources;
+    internal MediaProvider[] ProvidersWithSuggestions => lookupSelection.Value.Suggestions;
 
-    private static (MediaProvider[] Sources, MediaProvider[] Suggestions) SelectOnlineProviders(
+    private static (MediaProvider[] Sources, MediaProvider[] Suggestions) SelectLookupProviders(
         IEnumerable<MediaProvider> providers)
     {
         var available = providers
@@ -46,47 +46,19 @@ public sealed partial class MediaExtensionManager
         return (available.Where(provider => admitted.Contains(Gatherer(provider).SourceId)).ToArray(), suggestions);
     }
 
-    /// <summary>True when at least one online metadata source is installed and enabled.</summary>
-    public bool HasSources => OnlineProviders.Length > 0;
+    /// <summary>True when at least one gatherer is available for metadata lookup.</summary>
+    public bool HasSources => LookupProviders.Length > 0;
 
     /// <summary>Source ids the host can serve right now, in a stable order.</summary>
     public IReadOnlyList<string> SourceIds =>
-        OnlineProviders.Select(static provider => Gatherer(provider).SourceId).ToArray();
+        LookupProviders.Select(static provider => Gatherer(provider).SourceId).ToArray();
 
     /// <summary>Known hosts of every available source, for recognizing a pasted source URL.</summary>
-    public IReadOnlyList<string> KnownHosts => OnlineProviders
+    public IReadOnlyList<string> KnownHosts => LookupProviders
         .SelectMany(static provider => Gatherer(provider).KnownHosts)
         .Where(static host => !string.IsNullOrWhiteSpace(host))
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .ToArray();
-
-    public IReadOnlyList<IProvidesMetadataSuggestions> SuggestionProviders =>
-        ProvidersWithSuggestions.Select(static provider => (IProvidesMetadataSuggestions)provider.Capability).ToArray();
-
-    public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(IProvidesMetadataSuggestions provider,
-        string fileName, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
-    {
-        var registered = ProvidersWithSuggestions.FirstOrDefault(candidate => ReferenceEquals(candidate.Capability, provider));
-        var priority = registered is not null ? Priority(registered)
-            : MetadataPluginPriority.Read(provider) ?? provider.GatheringPriority;
-        return MetadataQueue.EnqueueAsync(priority, SuggestCoreAsync, cancellationToken, background: true);
-
-        async Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestCoreAsync(CancellationToken token)
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(15));
-            try
-            {
-                return await provider.SuggestAsync(fileName, properties, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (!token.IsCancellationRequested)
-            {
-                logger?.LogWarning("Candidate suggestions from {SourceId} failed ({ExceptionType}).",
-                    provider.SourceId, exception.GetType().Name);
-                return [];
-            }
-        }
-    }
 
     public Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results,
         IReadOnlyDictionary<string, string> CollectedProperties)> FetchConfirmedAsync(IReadOnlyList<string> sourceIds,
@@ -97,7 +69,7 @@ public sealed partial class MediaExtensionManager
         IReadOnlyDictionary<string, string> CollectedProperties)> FetchAsync(IReadOnlyList<string> sourceIds,
         MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, TimeSpan timeout,
         CancellationToken cancellationToken, MetadataGatheringInput? file = null) =>
-        FetchAsync(OnlineProviders, sourceIds, target, language, properties, timeout, cancellationToken, file);
+        FetchAsync(LookupProviders, sourceIds, target, language, properties, timeout, cancellationToken, file);
 
     private async Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results,
         IReadOnlyDictionary<string, string> CollectedProperties)> FetchAsync(MediaProvider[] available, IReadOnlyList<string> sourceIds,
@@ -127,11 +99,11 @@ public sealed partial class MediaExtensionManager
             PropertiesCollectionSnapshot snapshot, CancellationToken token)
         {
             var sourceId = Gatherer(provider).SourceId;
-            logger?.LogInformation("Looking up online metadata using {SourceId} from {PluginId}.", sourceId, provider.PluginId);
+            logger?.LogInformation("Looking up metadata using {SourceId} from {PluginId}.", sourceId, provider.PluginId);
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeoutSource.CancelAfter(timeout);
             var deadlineToken = timeoutSource.Token;
-            var operation = Task.Run(() => GatherOnlineAsync(Gatherer(provider), snapshot, deadlineToken), deadlineToken);
+            var operation = Task.Run(() => GatherLookupAsync(Gatherer(provider), snapshot, deadlineToken), deadlineToken);
             try
             {
                 var result = await operation.WaitAsync(timeoutSource.Token).ConfigureAwait(false);
@@ -140,13 +112,13 @@ public sealed partial class MediaExtensionManager
                 results.Add(result);
                 var published = MetadataPropertyText.ToStrings(snapshot.ReadWrites());
                 Merge(merged, published);
-                logger?.LogInformation("Online metadata source {SourceId} returned {FactCount} facts.",
+                logger?.LogInformation("Metadata source {SourceId} returned {FactCount} facts.",
                     sourceId, published.Count);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 Observe(operation);
-                logger?.LogInformation("Online metadata lookup using {SourceId} was canceled.", sourceId);
+                logger?.LogInformation("Metadata lookup using {SourceId} was canceled.", sourceId);
                 throw;
             }
             catch (Exception exception)
@@ -154,14 +126,14 @@ public sealed partial class MediaExtensionManager
                 Observe(operation);
                 var timedOut = timeoutSource.IsCancellationRequested;
                 if (timedOut) snapshot.Discard();
-                logger?.LogWarning("Online metadata lookup using {SourceId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
+                logger?.LogWarning("Metadata lookup using {SourceId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
                     sourceId, timedOut, exception.GetType().Name);
                 PluginFailure.Publish(provider.Capability.GetType(), "online-metadata", exception);
                 if (!timedOut) Merge(merged, MetadataPropertyText.ToStrings(snapshot.ReadWrites()));
             }
         }
 
-        async Task<MetadataGatheringResult?> GatherOnlineAsync(IMetadataGatherer gatherer,
+        async Task<MetadataGatheringResult?> GatherLookupAsync(IMetadataGatherer gatherer,
             PropertiesCollectionSnapshot snapshot, CancellationToken token)
         {
             var mimeType = MetadataGathererInput.Prepare(snapshot, token,
@@ -183,7 +155,7 @@ public sealed partial class MediaExtensionManager
 
     private static IMetadataGatherer Gatherer(MediaProvider provider) => (IMetadataGatherer)provider.Capability;
 
-    private static int Priority(MediaProvider provider) =>
+    internal static int Priority(MediaProvider provider) =>
         provider.PriorityOverride ?? Gatherer(provider).GatheringPriority;
 
     /// <summary>Copies facts under first-wins precedence so an earlier source is never overwritten.</summary>

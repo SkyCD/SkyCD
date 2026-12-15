@@ -34,12 +34,14 @@ public sealed partial class MediaExtensionManager
 
     internal MetadataWorkQueue MetadataQueue { get; }
 
+    public MetadataSuggestionsService Suggestions { get; }
+
     public MediaExtensionManager(IEnumerable<MediaProvider> providers, MediaExecutionLimits? limits = null,
         Func<string, IReadOnlyDictionary<string, string?>>? settingsSource = null,
         ILogger<MediaExtensionManager>? logger = null, MetadataWorkQueue? metadataQueue = null)
     {
         this.providers = providers.Where(IsMetadataProvider).ToArray();
-        onlineSelection = new(() => SelectOnlineProviders(this.providers));
+        lookupSelection = new(() => SelectLookupProviders(this.providers));
         this.limits = limits ?? new MediaExecutionLimits();
         this.settingsSource = settingsSource;
         this.logger = logger;
@@ -49,6 +51,7 @@ public sealed partial class MediaExtensionManager
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.TimeoutMilliseconds);
         slots = new SemaphoreSlim(this.limits.Concurrency);
         MetadataQueue = metadataQueue ?? new MetadataWorkQueue(this.limits.Concurrency);
+        Suggestions = new MetadataSuggestionsService(this, logger);
     }
 
     public bool HasMetadataProviders => providers.Any(IsMetadataProvider);

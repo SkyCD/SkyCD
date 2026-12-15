@@ -12,7 +12,7 @@ using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
 
-public class MediaExtensionManagerOnlineTests
+public class MediaExtensionManagerLookupTests
 {
     private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(15);
 
