@@ -132,12 +132,9 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         }
 
         if (sourceIds.Count == 0) return;
-        var request = new OnlineMetadataRequest(null, null, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName)
-        {
-            Properties = properties
-        };
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll());
-        var run = await sources.FetchConfirmedAsync(sourceIds, request, cancellationToken).ConfigureAwait(false);
+        var run = await sources.FetchConfirmedAsync(sourceIds, MetadataTarget.Text(string.Empty),
+            CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, properties, cancellationToken).ConfigureAwait(false);
         new CatalogMetadataWorkflow(repository, store, sources).SaveOnlineMetadata(entryId, fingerprint, run,
             DateTimeOffset.UtcNow, preserveMissingFacts: true);
     }

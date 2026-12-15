@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Media;
 using static SkyCD.Presentation.MediaCache.CatalogDescriptionService;
 
@@ -21,11 +22,11 @@ public sealed class CatalogMetadataWorkflow
 
     private readonly CatalogDocumentRepository repository;
     private readonly IMediaCacheStore store;
-    private readonly IOnlineMetadataService sources;
+    private readonly ICatalogOnlineMetadataService sources;
     private readonly TimeSpan onlineMetadataTimeout;
 
     public CatalogMetadataWorkflow(CatalogDocumentRepository repository, IMediaCacheStore store,
-        IOnlineMetadataService sources, TimeSpan? onlineMetadataTimeout = null)
+        ICatalogOnlineMetadataService sources, TimeSpan? onlineMetadataTimeout = null)
     {
         this.repository = repository;
         this.store = store;
@@ -53,7 +54,7 @@ public sealed class CatalogMetadataWorkflow
         SaveOnlineMetadata(entryId, fingerprint, run, DateTimeOffset.UtcNow, preserveMissingFacts);
     }
 
-    private async Task<OnlineMetadataRun> GatherOnlineMetadataAsync(CatalogDocument entry, string fingerprint,
+    private async Task<CatalogOnlineMetadataRun> GatherOnlineMetadataAsync(CatalogDocument entry, string fingerprint,
         CancellationToken cancellationToken)
     {
         var contentType = FileMimeTypeResolver.Resolve(entry);
@@ -104,8 +105,8 @@ public sealed class CatalogMetadataWorkflow
         var title = Path.GetFileNameWithoutExtension(entry.Name);
         var query = match?.Title ?? (string.IsNullOrWhiteSpace(title) ? entry.Name : title);
         var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-        var catalogFile = entry.Type == CatalogDocumentType.File
-            ? new OnlineMetadataFile(contentType, new CatalogMetadataSource(entry.Size))
+        using var catalogFile = entry.Type == CatalogDocumentType.File
+            ? new MetadataGatheringInput(new CatalogMetadataSource(entry.Size)) { MimeType = contentType }
             : null;
         var wikipediaTitle = ReadCatalogText("Title") ?? properties.GetValueOrDefault("Title") ?? query;
         foreach (var key in new[] { "Genre", "Type" })
@@ -119,7 +120,7 @@ public sealed class CatalogMetadataWorkflow
             ? TaggedMediaLookup.Resolve(store, entry, fingerprint, contentType)
             : null;
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var results = new List<OnlineMetadataResult>();
+        var results = new List<CatalogOnlineMetadataResult>();
 
         foreach (var source in sourceIds)
         {
@@ -133,13 +134,10 @@ public sealed class CatalogMetadataWorkflow
             properties.Remove(KnownPropertyKeys.MimeType);
             var requestQuery = sourceId == "wikipedia" ? wikipediaTitle
                 : tagged is { } lookup && lookup.Source == sourceId ? lookup.Query : query;
-            var request = new OnlineMetadataRequest(requestQuery, null,
-                language.Length == 2 && language != "iv" ? language : "en")
-            {
-                File = sourceId is TaggedMediaLookup.MusicSource or TaggedMediaLookup.BookSource ? null : catalogFile,
-                Properties = new Dictionary<string, string>(properties, StringComparer.OrdinalIgnoreCase)
-            };
-            var run = await sources.FetchAsync([source], request, onlineMetadataTimeout, cancellationToken)
+            var file = sourceId is TaggedMediaLookup.MusicSource or TaggedMediaLookup.BookSource ? null : catalogFile;
+            var run = await sources.FetchAsync([source], MetadataTarget.Text(requestQuery),
+                language.Length == 2 && language != "iv" ? language : "en", properties, onlineMetadataTimeout,
+                cancellationToken, file)
                 .ConfigureAwait(false);
             if (run.CollectedProperties is { } collected)
             {
@@ -161,7 +159,7 @@ public sealed class CatalogMetadataWorkflow
             results.AddRange(run.Results);
         }
 
-        return new OnlineMetadataRun(facts, results);
+        return new CatalogOnlineMetadataRun(facts, results);
 
         string? ReadCatalogText(string key) =>
             entry.Properties.TryGetValue(key, out var value) && value is string text && !string.IsNullOrWhiteSpace(text)
@@ -179,7 +177,7 @@ public sealed class CatalogMetadataWorkflow
     /// URLs they fetched are kept in dedicated provenance fields, so the fetched URL never becomes a template fact.
     /// An empty pass replaces earlier facts instead of leaving a description to render stale values.
     /// </summary>
-    internal void SaveOnlineMetadata(string entryId, string sourceFingerprint, OnlineMetadataRun run,
+    internal void SaveOnlineMetadata(string entryId, string sourceFingerprint, CatalogOnlineMetadataRun run,
         DateTimeOffset capturedAtUtc, bool preserveMissingFacts = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entryId);

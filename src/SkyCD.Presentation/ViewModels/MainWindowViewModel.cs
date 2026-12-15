@@ -221,7 +221,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private MenuExtensionManager menuExtensionManager;
     private DescriptionExtensionManager descriptionExtensionManager = new([]);
-    private IOnlineMetadataService? onlineMetadataService;
+    private ICatalogOnlineMetadataService? onlineMetadataService;
     private AiDescriptionService? aiDescriptionService;
     private CatalogMetadataWorkflow? catalogMetadataWorkflow;
     private CancellationTokenSource? pluginCommandCancellation;
@@ -307,7 +307,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// were already captured stay readable both with and without a provider.
     /// </summary>
     public void RefreshDescriptionServices(DescriptionExtensionManager updatedManager,
-        IOnlineMetadataService? onlineMetadata = null)
+        ICatalogOnlineMetadataService? onlineMetadata = null)
     {
         descriptionExtensionManager = updatedManager ?? throw new ArgumentNullException(nameof(updatedManager));
         onlineMetadataService = onlineMetadata;

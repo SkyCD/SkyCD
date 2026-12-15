@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Presentation.MediaCache;
@@ -27,7 +28,7 @@ internal static class VideoIdentityCache
     internal static bool IsEpisode(string title) => EpisodePattern.IsMatch(title);
 
     internal static async Task<VideoMatch?> ResolveAsync(IMediaCacheStore store,
-        CatalogDocument entry, string fingerprint, string? contentType, IOnlineMetadataService sources, TimeSpan timeout,
+        CatalogDocument entry, string fingerprint, string? contentType, ICatalogOnlineMetadataService sources, TimeSpan timeout,
         CancellationToken cancellationToken)
     {
         if (!IsVideoFile(entry, contentType)) return null;
@@ -43,12 +44,9 @@ internal static class VideoIdentityCache
         }
 
         using var file = new OnlineMetadataFileSource(path, entry.Size);
-        var request = new OnlineMetadataRequest(null, null, "en")
-        {
-            File = new OnlineMetadataFile(contentType, file),
-            FilePath = path
-        };
-        var run = await sources.FetchAsync([IdentitySourceId], request, timeout, cancellationToken)
+        using var input = new MetadataGatheringInput(path, file) { MimeType = contentType };
+        var run = await sources.FetchAsync([IdentitySourceId], MetadataTarget.FilePath(path), "en",
+            new Dictionary<string, string>(), timeout, cancellationToken, input)
             .ConfigureAwait(false);
         if (ReadId(run.Facts, "ImdbId") is not { } episodeOrMovieId ||
             !run.Facts.TryGetValue("Title", out var title) || string.IsNullOrWhiteSpace(title))

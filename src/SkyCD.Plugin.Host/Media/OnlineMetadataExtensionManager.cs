@@ -26,7 +26,7 @@ public sealed record OnlineMetadataProvider(string PluginId, string PluginVersio
 /// instead of instantiating site parsers: it recognizes owned hosts, runs the requested sources in priority
 /// order, and isolates each source so one broken site cannot stop the others.
 /// </summary>
-public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
+public sealed class OnlineMetadataExtensionManager : ICatalogOnlineMetadataService
 {
     private readonly OnlineMetadataProvider[] providers;
     private readonly OnlineMetadataProvider[] suggestionProviders;
@@ -100,25 +100,27 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
         }
     }
 
-    public Task<OnlineMetadataRun> FetchConfirmedAsync(IReadOnlyList<string> sourceIds,
-        OnlineMetadataRequest request, CancellationToken cancellationToken) =>
-        FetchAsync(suggestionProviders, sourceIds, request, TimeSpan.FromSeconds(15), cancellationToken);
+    public Task<CatalogOnlineMetadataRun> FetchConfirmedAsync(IReadOnlyList<string> sourceIds,
+        MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken) =>
+        FetchAsync(suggestionProviders, sourceIds, target, language, properties, TimeSpan.FromSeconds(15), cancellationToken, null);
 
-    public Task<OnlineMetadataRun> FetchAsync(IReadOnlyList<string> sourceIds,
-        OnlineMetadataRequest request, TimeSpan timeout, CancellationToken cancellationToken) =>
-        FetchAsync(providers, sourceIds, request, timeout, cancellationToken);
+    public Task<CatalogOnlineMetadataRun> FetchAsync(IReadOnlyList<string> sourceIds,
+        MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, TimeSpan timeout,
+        CancellationToken cancellationToken, MetadataGatheringInput? file = null) =>
+        FetchAsync(providers, sourceIds, target, language, properties, timeout, cancellationToken, file);
 
-    private async Task<OnlineMetadataRun> FetchAsync(OnlineMetadataProvider[] available, IReadOnlyList<string> sourceIds,
-        OnlineMetadataRequest request, TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task<CatalogOnlineMetadataRun> FetchAsync(OnlineMetadataProvider[] available, IReadOnlyList<string> sourceIds,
+        MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, TimeSpan timeout,
+        CancellationToken cancellationToken, MetadataGatheringInput? file)
     {
         ArgumentNullException.ThrowIfNull(sourceIds);
-        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(target);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero);
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var results = new List<OnlineMetadataResult>();
-        var properties = MetadataPipeline.CreateCollection(MetadataPropertyText.FromStrings(request.Properties));
-        var pipeline = new MetadataPipeline(metadataQueue, properties);
+        var results = new List<CatalogOnlineMetadataResult>();
+        var collected = MetadataPipeline.CreateCollection(MetadataPropertyText.FromStrings(properties));
+        var pipeline = new MetadataPipeline(metadataQueue, collected);
 
         var selected = sourceIds
             .Select(sourceId => available.FirstOrDefault(candidate =>
@@ -128,7 +130,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             (editable, token) => RunProviderAsync(provider, editable, token))), cancellationToken);
 
         pipeline.Commit();
-        return new OnlineMetadataRun(merged, results) { CollectedProperties = MetadataPropertyText.ToStrings(properties) };
+        return new CatalogOnlineMetadataRun(merged, results) { CollectedProperties = MetadataPropertyText.ToStrings(collected) };
 
         async Task RunProviderAsync(OnlineMetadataProvider provider,
             PropertiesCollectionSnapshot snapshot, CancellationToken token)
@@ -138,7 +140,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeoutSource.CancelAfter(timeout);
             var deadlineToken = timeoutSource.Token;
-            var operation = Task.Run(() => OnlineMetadataLookup.FetchAsync(provider.Capability, request, snapshot,
+            var operation = Task.Run(() => OnlineMetadataLookup.FetchAsync(provider.Capability, target, language, file, snapshot,
                 deadlineToken), deadlineToken);
             try
             {
@@ -165,7 +167,7 @@ public sealed class OnlineMetadataExtensionManager : IOnlineMetadataService
                     sourceId, timedOut, exception.GetType().Name);
                 PluginFailure.Publish(provider.Capability.GetType(), "online-metadata", exception);
                 if (!timedOut) Merge(merged, OnlineMetadataLookup.ReadPublished(snapshot));
-                results.Add(OnlineMetadataResult.Failure(provider.Capability.SourceId, null,
+                results.Add(CatalogOnlineMetadataResult.Failure(provider.Capability.SourceId, null,
                     $"{exception.GetType().Name}: {exception.Message}"));
             }
         }

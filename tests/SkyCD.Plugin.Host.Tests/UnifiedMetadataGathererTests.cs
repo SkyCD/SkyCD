@@ -31,7 +31,7 @@ public sealed class UnifiedMetadataGathererTests
 
         var file = await fileManager.ProcessAsync(new MediaScanItem(".test", null, 1),
             _ => Task.FromResult<Stream>(new MemoryStream([42])), sourcePath: Path.GetFullPath("fixture.test"));
-        var lookup = await lookupManager.FetchAsync([gatherer.SourceId], new OnlineMetadataRequest("Entry", null, "en"),
+        var lookup = await lookupManager.FetchAsync([gatherer.SourceId], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
             TimeSpan.FromSeconds(5), CancellationToken.None);
         var root = await rootManager.CaptureAsync(new MediaTarget(MediaTargetKind.Volume, Name: "Root",
             Facts: new Dictionary<string, string?> { ["VolumeLabel"] = "Known label" }), CancellationToken.None);
@@ -74,7 +74,7 @@ public sealed class UnifiedMetadataGathererTests
                 _ => Task.FromResult<Stream>(new MemoryStream()), cancellationToken: cancel.Token);
             var fileTask = file.ProcessAsync(new MediaScanItem(".test", null, 0),
                 _ => Task.FromResult<Stream>(new MemoryStream()));
-            var lookupTask = lookup.FetchAsync(["lookup"], new OnlineMetadataRequest("Entry", null, "en"),
+            var lookupTask = lookup.FetchAsync(["lookup"], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
                 TimeSpan.FromSeconds(5), CancellationToken.None);
 
             await cancel.CancelAsync();
@@ -102,7 +102,7 @@ public sealed class UnifiedMetadataGathererTests
             new("outer", "1", new NestedLookupGatherer(nested))
         ], metadataQueue: queue);
 
-        var results = await outer.FetchAsync(["outer"], new OnlineMetadataRequest("Entry", null, "en"),
+        var results = await outer.FetchAsync(["outer"], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
             TimeSpan.FromSeconds(5), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.True(Assert.Single(results.Results).Succeeded);
@@ -202,7 +202,7 @@ public sealed class UnifiedMetadataGathererTests
         public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
-            var result = await nested.FetchAsync(["lookup"], new OnlineMetadataRequest(target.Value, null, "en"),
+            var result = await nested.FetchAsync(["lookup"], target, "en", new Dictionary<string, string>(),
                 TimeSpan.FromSeconds(5), cancellationToken);
             Assert.True(Assert.Single(result.Results).Succeeded);
             foreach (var (key, value) in result.Facts) properties[key] = value;
