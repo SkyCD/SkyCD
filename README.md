@@ -50,6 +50,9 @@ SkyCD stores local data in Couchbase Lite under the platform application data di
 - `catalog` collection: browser/catalog seed data.
 - `settings` collection: application options (window state, plugin path, language, UI preferences).
 
+The desktop saves the default catalog password in the operating system's credential store.
+On Linux, this requires `libsecret-tools` and an unlocked Secret Service such as GNOME Keyring.
+
 The [archived VB.NET/WinForms sources](https://github.com/SkyCD/SkyCD/tree/46e7c9fd11208d5f2405ae62088d601c3659c915/legacy) are available in Git history.
 
 ![](https://a.fsdn.com/con/app/proj/skycd/screenshots/94408.jpg)
