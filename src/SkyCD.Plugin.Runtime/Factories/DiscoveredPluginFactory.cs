@@ -156,7 +156,7 @@ public sealed class DiscoveredPluginFactory
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         aiServices = new PluginAIServices(() => enabledPlugins, this.loggerFactory.CreateLogger<PluginAIServices>());
-        automaticTranslations = new PluginAutomaticTranslationServices(() => enabledPlugins, aiServices,
+        automaticTranslations = new PluginAutomaticTranslationServices(() => enabledPlugins,
             this.loggerFactory.CreateLogger<PluginAutomaticTranslationServices>());
         this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
         this.resolveFileFormatService = resolveFileFormatService;
