@@ -1,0 +1,8 @@
+window:
+  general:
+    duplicate_native_json_property: "JSON kataloge viename įraše yra kelios savybės pavadinimu „{0}“."
+    duplicate_native_json_path: "JSON katalogo įrašai su savybėmis nurodo tą patį įrašą: „{0}“."
+    unrepresentable_native_json_path: "Negalima importuoti JSON katalogo kelio „{0}“: {1}."
+    native_json_invalid_path: "įrašas neturi pavadinimo arba tinkamo viso kelio"
+    native_json_invalid_parent: "įrašas neturi galimo pirminio įrašo"
+    native_json_file_path_conflict: "failas kelių hierarchijoje taip pat nurodytas kaip aplankas"

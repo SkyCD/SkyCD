@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Exceptions;

@@ -352,12 +352,6 @@ public static class AppUiKeys
     public const string DataLossContacts = "core.window.general.data_loss_contacts";
     public const string PluginImportWarnings = "core.window.plugins.import_warnings";
     public const string NativeJsonPropertiesImportedAsText = "core.window.general.native_json_properties_imported_as_text";
-    public const string DuplicateNativeJsonProperty = "core.window.general.duplicate_native_json_property";
-    public const string DuplicateNativeJsonPath = "core.window.general.duplicate_native_json_path";
-    public const string UnrepresentableNativeJsonPath = "core.window.general.unrepresentable_native_json_path";
-    public const string NativeJsonInvalidPath = "core.window.general.native_json_invalid_path";
-    public const string NativeJsonInvalidParent = "core.window.general.native_json_invalid_parent";
-    public const string NativeJsonFilePathConflict = "core.window.general.native_json_file_path_conflict";
 
     public const string CustomProperties = "core.window.general.custom_properties";
     public const string MimeTypes = "core.window.general.mime_types";

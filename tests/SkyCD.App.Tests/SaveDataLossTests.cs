@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog;
 using SkyCD.App.Localization;
 using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -195,7 +196,7 @@ public sealed class SaveDataLossTests
             repositories.For<CatalogDocument>());
 
         var restored = Assert.IsType<SkyCD.Documents.Repository.LocationDocumentRepository>(locationRepository);
-        var locationsService = new SkyCD.Presentation.Locations.CatalogLocationService(catalogRepository, restored);
+        var locationsService = new SkyCD.Core.Catalog.CatalogLocationService(catalogRepository, restored);
         Assert.Equal(3, restored.GetAll().Count);
         Assert.False(restored.Get("shelf")!.IsGeographic);
         var archive = Assert.IsType<LocationDocument>(restored.Get("archive"));

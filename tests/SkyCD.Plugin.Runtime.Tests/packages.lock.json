@@ -404,6 +404,14 @@
           "SkyCD.SDK": "[3.0.0-alpha.45]"
         }
       },
+      "SkyCD.Text.Encodings": {
+        "type": "Transitive",
+        "resolved": "1.0.0",
+        "contentHash": "TtWyKrU4egKeW3oU8JXgNhYLQCEuBBlHsHuaeAYkFrK/tn7anqPHjx8jMNCRvanqj1JGeWQVq6neScjIibs5Jw==",
+        "dependencies": {
+          "UTF.Unknown": "2.8.0"
+        }
+      },
       "SkyCD.Text.Formatting": {
         "type": "Transitive",
         "resolved": "1.0.0",
@@ -463,6 +471,11 @@
           "System.IO.Pipelines": "11.0.1",
           "System.Text.Encodings.Web": "11.0.1"
         }
+      },
+      "UTF.Unknown": {
+        "type": "Transitive",
+        "resolved": "2.8.0",
+        "contentHash": "bpDbg9Hjuenm/vMhxavOb/cLivRBQxhU4Dc6iRPPoEUM80qlAnRQ7c2niLQJPxLV/XBEGGhda5cNLkcQuHxULA=="
       },
       "xunit.abstractions": {
         "type": "Transitive",
@@ -525,7 +538,10 @@
           "DryIoc.dll": "[5.4.3, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.0, 0.1.0]",
           "SkyCD.Logging": "[0.1.0-alpha.1, )",
-          "SkyCD.Plugin.Runtime": "[1.0.0, )"
+          "SkyCD.Plugin.Runtime": "[1.0.0, )",
+          "SkyCD.SDK": "[3.0.0-alpha.80, 3.0.0-alpha.80]",
+          "SkyCD.Text.Encodings": "[1.0.0, )",
+          "SkyCD.UI.Localization": "[0.1.0-alpha.5, 0.1.0-alpha.5]"
         }
       },
       "skycd.documents": {

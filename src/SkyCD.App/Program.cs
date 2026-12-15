@@ -1,3 +1,4 @@
+using SkyCD.Core.Localization;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -28,6 +29,7 @@ sealed class Program
         }
 
         ComponentTranslations.Register(LocalizationService.Current);
+        CoreTranslations.Register(LocalizationService.Current);
         LocalizationService.Current.RegisterEmbeddedCoreCatalog(
             typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
         if (Environment.GetEnvironmentVariable("SKYCD_I18N_DIRECTORY") is { Length: > 0 } userLanguageDirectory)

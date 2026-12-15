@@ -678,7 +678,10 @@
           "DryIoc.dll": "[5.4.3, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.0, 0.1.0]",
           "SkyCD.Logging": "[0.1.0-alpha.1, )",
-          "SkyCD.Plugin.Runtime": "[1.0.0, )"
+          "SkyCD.Plugin.Runtime": "[1.0.0, )",
+          "SkyCD.SDK": "[3.0.0-alpha.80, 3.0.0-alpha.80]",
+          "SkyCD.Text.Encodings": "[1.0.0, )",
+          "SkyCD.UI.Localization": "[0.1.0-alpha.5, 0.1.0-alpha.5]"
         }
       },
       "skycd.documents": {

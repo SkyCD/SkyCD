@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog;
 using System.Collections.Generic;
 using System.Threading;
 using SkyCD.SDK.Capabilities.Catalog;

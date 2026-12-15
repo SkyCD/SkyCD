@@ -5,14 +5,44 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="SkyCD.UI.Localization" Version="[0.1.0-alpha.5]" />
+    <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
     <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.0]" />
     <ProjectReference Include="..\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyImportPathIdentity.cs" Link="Shared/FileFormatLoss/LegacyImportPathIdentity.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCaseLossNames.cs" Link="Shared/FileFormatLoss/LegacyCaseLossNames.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyPathCaseCollisions.cs" Link="Shared/FileFormatLoss/LegacyPathCaseCollisions.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacySizeNameLoss.cs" Link="Shared/FileFormatLoss/LegacySizeNameLoss.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyDecodedPaths.cs" Link="Shared/FileFormatLoss/LegacyDecodedPaths.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyScdBinaryPaths.cs" Link="Shared/FileFormatLoss/LegacyScdBinaryPaths.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\InvalidLegacyScdBinaryException.cs" Link="Shared/FileFormatLoss/InvalidLegacyScdBinaryException.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCommentPathException.cs" Link="Shared/FileFormatLoss/LegacyCommentPathException.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyNullPathException.cs" Link="Shared/FileFormatLoss/LegacyNullPathException.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyScdSize.cs" Link="Shared/FileFormatLoss/LegacyScdSize.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCatalogLine.cs" Link="Shared/FileFormatLoss/LegacyCatalogLine.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyRowPaths.cs" Link="Shared/FileFormatLoss/LegacyRowPaths.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyWriteErrorData.cs" Link="Shared/FileFormatLoss/LegacyWriteErrorData.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyHttpsPaths.cs" Link="Shared/FileFormatLoss/LegacyHttpsPaths.cs" />
+    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyHttpsDotSegmentException.cs" Link="Shared/FileFormatLoss/LegacyHttpsDotSegmentException.cs" />
+    <PackageReference Include="SkyCD.Text.Encodings" Version="1.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Translations/*.yaml" />
+    <Content Include="Translations/en-*.yaml" Link="Data/i18n/en/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Translations/lt-*.yaml" Link="Data/i18n/lt/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- Binds the single shared copy of the filter contracts owned by the AI content filter plugin. -->
   <ItemGroup>
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SkyCD.Plugin.Runtime.Tests" />
+    <InternalsVisibleTo Include="SkyCD.Presentation" />
+    <InternalsVisibleTo Include="SkyCD.App" />
+    <InternalsVisibleTo Include="SkyCD.App.Tests" />
+    <InternalsVisibleTo Include="SkyCD.Cli" />
+    <InternalsVisibleTo Include="SkyCD.UI.Tests" />
     <PackageReference Include="DryIoc.dll" Version="5.4.3" />
     <PackageReference Include="SkyCD.Logging" Version="0.1.0-alpha.1" />
   </ItemGroup>

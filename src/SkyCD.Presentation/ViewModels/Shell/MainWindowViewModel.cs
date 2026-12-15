@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog;
 using SkyCD.Core.Diagnostics;
 using SkyCD.SDK.Capabilities.Sources;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
@@ -48,7 +49,6 @@ using SkyCD.Core.BackgroundServices;
 using SkyCD.Presentation.Tags;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Plugin.Host.Catalog;
-using SkyCD.Presentation.Locations;
 using SkyCD.Presentation.Collections;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Scanning;
@@ -188,10 +188,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private List<DetailsColumnSettingDocument> detailsColumnSettings = DetailsColumnsCatalog.CreateDefaultSettings();
     private IReadOnlyList<MainMenuItemViewModel> detailsHeaderMenuItems = [];
     private static string DefaultStatusText => LocalizationService.Current.Get(TextKeys.Done);
-    private const string ItemStatusNamePropertyKey = "StatusName";
-    private const string ItemStatusIconGlyphPropertyKey = "StatusIconGlyph";
-    private const string ItemStatusIconColorPropertyKey = "StatusIconColor";
-    private const string ItemStatusIconTextPropertyKey = "StatusIconText";
 
     /// <summary>Record deletions between progress reports, so a large subtree keeps the bar moving.</summary>
 
@@ -3860,7 +3856,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 foreach (var target in targets)
                 {
-                    ApplyStatusMetadata(target, null);
+                    CatalogStatusMetadata.Apply(target, null);
                     target.UnresolvedAscdStatus = null;
                 }
 
@@ -3875,7 +3871,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     .ToArray();
                 foreach (var target in applicableTargets)
                 {
-                    ApplyStatusMetadata(target, status);
+                    CatalogStatusMetadata.Apply(target, status);
                     target.UnresolvedAscdStatus = null;
                 }
 
@@ -5842,27 +5838,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         return item.UnresolvedAscdStatus is null &&
-               item.Properties.TryGetValue(ItemStatusNamePropertyKey, out var value) &&
+               item.Properties.TryGetValue(CatalogStatusMetadata.ItemStatusNamePropertyKey, out var value) &&
                !string.IsNullOrWhiteSpace(value?.ToString());
-    }
-
-    public static void ApplyStatusMetadata(CatalogDocument target, StatusVariantDocument? status)
-    {
-        target.Status = status?.Name;
-        if (status is null)
-        {
-            target.Properties.Remove(ItemStatusNamePropertyKey);
-            target.Properties.Remove(ItemStatusIconGlyphPropertyKey);
-            target.Properties.Remove(ItemStatusIconColorPropertyKey);
-            target.Properties.Remove(ItemStatusIconTextPropertyKey);
-            return;
-        }
-
-        target.Properties[ItemStatusNamePropertyKey] = status.Name;
-        target.Properties[ItemStatusIconGlyphPropertyKey] = status.IconGlyph;
-        target.Properties[ItemStatusIconColorPropertyKey] =
-            string.IsNullOrWhiteSpace(status.IconColor) ? "#FFFFFF" : status.IconColor;
-        target.Properties[ItemStatusIconTextPropertyKey] = ResolveMenuStatusIconText(status.IconGlyph);
     }
 
     private static bool IsAssignedStatus(CatalogDocument? item, string? expectedStatusName)
@@ -5874,7 +5851,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         var assignedStatusName = !string.IsNullOrWhiteSpace(item.Status)
             ? item.Status
-            : item.UnresolvedAscdStatus is null && item.Properties.TryGetValue(ItemStatusNamePropertyKey, out var value)
+            : item.UnresolvedAscdStatus is null && item.Properties.TryGetValue(CatalogStatusMetadata.ItemStatusNamePropertyKey, out var value)
                 ? value?.ToString()
                 : null;
 
