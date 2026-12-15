@@ -16,7 +16,7 @@ New development is done in the main stack only.
 Primary entrypoints:
 - solution: `SkyCD.slnx`
 - CI workflow: `.github/workflows/ci.yml`
-- architecture docs: `docs/architecture/`
+- [documentation by purpose](docs/README.md)
 
 Useful local commands:
 ```powershell
@@ -46,7 +46,7 @@ platform's native assets and no native debug symbols, which keeps a Release buil
 `tests/**/bin`) removes it.
 
 ## Local persistence
-SkyCD desktop now stores local data in Couchbase Lite under `%APPDATA%/SkyCD`:
+SkyCD stores local data in Couchbase Lite under the platform application data directory (`%APPDATA%/SkyCD` on Windows). Set `SKYCD_DATABASE_DIRECTORY` to use a different directory.
 - `catalog` collection: browser/catalog seed data.
 - `settings` collection: application options (window state, plugin path, language, UI preferences).
 

@@ -1,5 +1,7 @@
 # SkyCD v3 Migration Blueprint
 
+> Historical design proposal. See the [current repository map](../../AGENTS.md#project-structure-skycd) for the implemented project structure and persistence stack.
+
 ## 1. Objective
 Migrate SkyCD from VB.NET/WinForms to C#/.NET 10/Avalonia as a cross-platform desktop app (Windows, macOS, Linux), with SQLite-first persistence and modern plugin contracts.
 
