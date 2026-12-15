@@ -38,6 +38,92 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
         }));
     }
 
+    internal Func<CatalogQueryPlan, IReadOnlyDictionary<string, string?>, CancellationToken, Task<int>> BindQueryUpdate()
+    {
+        var generation = catalog.Generation;
+        var repository = catalog.Repository;
+        return async (plan, values, cancellationToken) =>
+        {
+            if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
+            {
+                return Update(repository, generation, plan, values, cancellationToken);
+            }
+
+            return await Dispatcher.UIThread.InvokeAsync(
+                () => Update(repository, generation, plan, values, cancellationToken),
+                DispatcherPriority.Normal, cancellationToken);
+        };
+    }
+
+    private int Update(CatalogDocumentRepository? repository, int generation, CatalogQueryPlan plan,
+        IReadOnlyDictionary<string, string?> values, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (repository is null || !IsCurrent(repository, generation))
+        {
+            return 0;
+        }
+
+        var viewModel = ResolveViewModel();
+        var database = repository.Collection.Database;
+        var matched = 0;
+        var changed = false;
+        DatabaseGate.Run(database, () =>
+        {
+            if (!IsCurrent(repository, generation) || !viewModel.CanWriteLiveSources(repository))
+            {
+                return;
+            }
+
+            DatabaseGate.InBatch(database, () =>
+            {
+                using var query = plan.CreateQuery(repository.Collection,
+                    $"doc AS {CatalogDocumentRepository.QueryResultName}", ordered: false);
+                using var results = query.Execute();
+                foreach (var entry in repository.ReadQueryResults(results, cancellationToken))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    matched++;
+                    var properties = new PropertiesCollection(entry.Properties);
+                    var entryChanged = false;
+                    foreach (var (key, value) in values)
+                    {
+                        if (Equals(properties.GetValueOrDefault(key), value))
+                        {
+                            continue;
+                        }
+
+                        if (value is null)
+                        {
+                            properties.Remove(key);
+                        }
+                        else
+                        {
+                            properties[key] = value;
+                        }
+
+                        entryChanged = true;
+                    }
+
+                    if (entryChanged)
+                    {
+                        repository.Save(entry.Id, entry.WithProperties(properties));
+                        changed = true;
+                    }
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+            });
+        });
+
+        if (changed)
+        {
+            viewModel.RefreshAfterPluginItemPropertyEdit(repository, generation);
+        }
+
+        return matched;
+    }
+
     private bool IsCurrent(CatalogDocumentRepository repository, int generation) =>
         catalog.Generation == generation && ReferenceEquals(catalog.Repository, repository);
 

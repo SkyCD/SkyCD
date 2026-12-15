@@ -53,13 +53,13 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
     }
 
     public IEnumerable<CatalogRecord> ReadQueryRecords(Func<Collection, IQuery> createQuery,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken, string? pluginId = null) =>
         ReadQuery<IEnumerable<CatalogRecord>>(createQuery,
-            (repository, generation, results) => CaptureRecords(repository, generation, results, cancellationToken),
+            (repository, generation, results) => CaptureRecords(repository, generation, results, cancellationToken, pluginId),
             [], cancellationToken);
 
     private IEnumerable<CatalogRecord> CaptureRecords(CatalogDocumentRepository repository, int generation,
-        IResultSet results, CancellationToken cancellationToken)
+        IResultSet results, CancellationToken cancellationToken, string? pluginId)
     {
         var matches = repository.ReadQueryResults(results, cancellationToken);
         var documents = matches.ToDictionary(entry => entry.Id, CopyDocument, StringComparer.Ordinal);
@@ -98,7 +98,11 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
                 var document = documents[match.Id];
                 var projected = blobRecords.GetValueOrDefault(document.Id) ??
                     CatalogRecordProjection.Read(document, secretNames: secretNames, copyPropertyValues: true);
-                var record = projected with { Path = CatalogEntryProjection.BuildPath(document, documents) };
+                var record = projected with
+                {
+                    Path = CatalogEntryProjection.BuildPath(document, documents),
+                    PluginProperties = ProjectPluginProperties(projected, pluginId)
+                };
                 Captures.Add(record, capture);
                 yield return record;
             }
@@ -114,6 +118,19 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
 
             return document;
         }
+    }
+
+    private static IReadOnlyDictionary<string, string?> ProjectPluginProperties(CatalogRecord record, string? pluginId)
+    {
+        if (pluginId is null)
+        {
+            return record.PluginProperties;
+        }
+
+        var prefix = CatalogItemPropertyKey.GetPluginPrefix(pluginId);
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string?>(
+            record.Properties.Where(pair => pair.Value is string && pair.Key.StartsWith(prefix, StringComparison.Ordinal))
+                .ToDictionary(pair => pair.Key[prefix.Length..], pair => pair.Value as string, StringComparer.Ordinal));
     }
 
     private static CatalogDocument CopyDocument(CatalogDocument document) =>

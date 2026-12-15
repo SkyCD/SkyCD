@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.SDK.Extensions;
 using IResultSet = Couchbase.Lite.Query.IResultSet;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
@@ -10,9 +12,44 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : IQueryProvider
+internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader, string? pluginId = null,
+    Func<CatalogQueryPlan, IReadOnlyDictionary<string, string?>, CancellationToken, Task<int>>? update = null)
+    : IQueryProvider, ICatalogUpdateProvider
 {
     private const string Result = "queryResult";
+
+    internal string? PluginId => pluginId;
+
+    public Task<int> ExecuteUpdateAsync(Expression query,
+        IReadOnlyList<(Expression<Func<CatalogRecord, string?>> Property, string? Value)> assignments,
+        CancellationToken cancellationToken)
+    {
+        if (pluginId is null || update is null)
+        {
+            throw new NotSupportedException("This catalog query does not support updates.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var plan = CatalogQueryPlan.Parse(query, this);
+        plan.RequireUpdateShape();
+        var values = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var (property, value) in assignments)
+        {
+            var key = CatalogQueryTranslation.ReadPluginProperty(property.Body, property.Parameters[0], pluginId)
+                ?? throw new UnsupportedCatalogQueryException("an update selector outside PluginProperties");
+            if (!values.TryAdd(key, value))
+            {
+                throw new UnsupportedCatalogQueryException("multiple assignments to the same property");
+            }
+        }
+
+        if (values.Count == 0)
+        {
+            throw new UnsupportedCatalogQueryException("an update without assignments");
+        }
+
+        return update(plan, values, cancellationToken);
+    }
 
     public IQueryable CreateQuery(Expression expression)
     {
@@ -69,7 +106,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : IQuer
         {
             var records = reader.ReadQueryRecords(
                 collection => plan.CreateQuery(collection, $"doc AS {CatalogDocumentRepository.QueryResultName}", ordered: true),
-                cancellationToken);
+                cancellationToken, pluginId);
             return (IEnumerable<T>)records;
         }
 

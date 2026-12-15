@@ -1,3 +1,4 @@
+using SkyCD.SDK.Extensions;
 using SkyCD.Core.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
@@ -35,6 +36,50 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     private readonly AppDataSandbox sandbox = new();
 
     public void Dispose() => sandbox.Dispose();
+
+    [Fact]
+    public async Task CatalogQueryUpdatesOnlyMatchingPluginPropertiesInItsOriginalCatalog()
+    {
+        using var context = new TestContext();
+        using var viewModel = MainWindowViewModel.CreateNewCatalog(context.Repositories);
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        var loans = host.ForPlugin("skycd.loans");
+        var other = host.ForPlugin("skycd.other");
+        foreach (var id in new[] { "one", "two", "other" })
+        {
+            context.Catalog.Save(id, new CatalogDocument
+            {
+                Id = id,
+                Name = id == "other" ? "unselected" : "disc",
+                Type = CatalogDocumentType.Media
+            });
+        }
+
+        Assert.True(await (await other.OpenItemPropertyAsync("one", "loan_state"))!.TrySetAsync("private"));
+        var available = loans.QueryDocuments()
+            .Where(item => item.Name == "disc" && item.PluginProperties["loan_state"] == null);
+        Assert.Equal(2, await available.ExecuteUpdateAsync(setters => setters
+            .SetProperty(item => item.PluginProperties["loan_state"], "checked out")
+            .SetProperty(item => item.PluginProperties["loan_note"], "municipal library")));
+        Assert.Equal(0, await available.ExecuteUpdateAsync(setters =>
+            setters.SetProperty(item => item.PluginProperties["loan_state"], "stale")));
+        Assert.Equal("private", (await other.OpenItemPropertyAsync("one", "loan_state"))!.Value);
+        Assert.Null((await loans.OpenItemPropertyAsync("other", "loan_state"))!.Value);
+
+        var checkedOut = loans.QueryDocuments().Where(item => item.PluginProperties["loan_state"] == "checked out");
+        var records = await checkedOut.ToListAsync();
+        Assert.Equal(2, records.Count);
+        Assert.All(records, record => Assert.Equal("municipal library", record.PluginProperties["loan_note"]));
+        await Assert.ThrowsAnyAsync<NotSupportedException>(async () =>
+            await checkedOut.ExecuteUpdateAsync(setters => setters.SetProperty(
+                item => item.Name, "must not rename the item")));
+
+        state.Attach(null);
+        Assert.Equal(0, await checkedOut.ExecuteUpdateAsync(setters =>
+            setters.SetProperty(item => item.PluginProperties["loan_state"], null)));
+    }
 
     [Fact]
     public async Task PluginItemPropertyWritesAreScopedAndRejectStaleSnapshots()
