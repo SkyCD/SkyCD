@@ -1,12 +1,16 @@
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Ownership;
+using SkyCD.SDK.Capabilities.Menu;
 
 namespace Tests.PluginProvisioningProvider;
 
-public sealed class ProvisioningProviderCapability : IOwnershipProvider
+public sealed class ProvisioningProviderCapability : IMenuPluginCapability
 {
-    public Task SyncAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [];
+
+    public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
+        CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     public override string ToString() => GetType().Assembly.GetName().Version?.ToString() ?? string.Empty;
 }

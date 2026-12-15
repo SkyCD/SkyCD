@@ -24,7 +24,7 @@ Plugins/SkyCD.Plugin.<Kind>.<Subject>/
 
 1. Only capability entry types and plugin metadata belong in the project root. Capability entry
    types are the `IPlugin` implementation and types that directly implement a capability interface
-   (for example `IAccountConnector`, `IOwnershipProvider` or `ICliPluginCapability`). `AssemblyInfo.cs`
+   (for example `ILiveSource`, `IMetadataGatherer` or `ICliPluginCapability`). `AssemblyInfo.cs`
    assembly metadata also stays in the root. Everything else goes in a role folder.
 2. Each folder declares the matching namespace: `SkyCD.Plugin.<Kind>.<Subject>.<Folder>`.
    `RootNamespace` stays the project name and is never derived from role folders.

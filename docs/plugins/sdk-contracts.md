@@ -114,14 +114,6 @@ envelope so the catalog can be unlocked later.
     `IndexWorkItemSet` afterwards, so temporary files never outlive indexing, including on failure or cancellation.
   - Plugins return an empty set for inputs they do not handle; hosts never run contributed items without
     an enabled metadata provider.
-- `IOwnershipProvider` (`Capabilities.Ownership`)
-  - Synchronizes a store/library through `SyncAsync(CancellationToken)`.
-  - The desktop host calls it through `IAccountSession`, which extends this contract; there is no
-    standalone ownership UI.
-- `IAccountConnector` (`Capabilities.Accounts`)
-  - Connects a provider account through `ConnectAsync(CancellationToken)` and returns
-    `AccountConnectionResult` with success, an optional account identifier, and an optional error.
-  - Credentials stay with the connector and must never be returned in the result.
 - `IMetadataGatherer` (`Capabilities.Media`)
   - `Scopes` declares participation in file scans, media-root scans, explicit lookup, or
     more than one of those operations. File and root gatherers supply the matching descriptor.
