@@ -249,6 +249,12 @@ public partial class MainWindow : Window
             subscribedViewModel.LiveSourceDestinationRequested += OnLiveSourceDestinationRequested;
             var catalog = subscribedViewModel;
             catalog.UnlockCatalogPropertiesAsync = () => UnlockCatalogAsync(catalog);
+            catalog.ConfirmPluginMenuCommandAsync = async (confirmation, token) =>
+            {
+                token.ThrowIfCancellationRequested();
+                return await QuestionDialog.AskAsync(confirmation.Title, confirmation.Message,
+                    QuestionButtons.YesNo, icon: QuestionIcon.Question) == QuestionResult.Yes;
+            };
             subscribedViewModel.NewCatalogRequested += OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested += OnOpenCatalogRequested;
             subscribedViewModel.SaveCatalogAsRequested += OnSaveCatalogAsRequested;

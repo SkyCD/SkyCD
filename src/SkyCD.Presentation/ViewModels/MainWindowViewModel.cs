@@ -5211,6 +5211,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? Timeout.InfiniteTimeSpan
             : TimeSpan.FromSeconds(30);
 
+    public Func<MenuCommandConfirmation, CancellationToken, Task<bool>>? ConfirmPluginMenuCommandAsync { get; set; }
+
     internal async Task ExecutePluginMenuCommandAsync(string commandId)
     {
         if (string.Equals(commandId, SplitPluginCommandId, StringComparison.OrdinalIgnoreCase) && !CanSplitCatalog())
@@ -5255,7 +5257,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             };
 
             var result = await CatalogPropertyProtection.RunForPluginPropertiesAsync(menuOwner as IHasSecretProperties,
-                () => menuExtensionManager.ExecuteAsync(commandId, context, PluginMenuTimeout(commandId), cancellation.Token));
+                () => menuExtensionManager.ExecuteAsync(commandId, context, PluginMenuTimeout(commandId), cancellation.Token,
+                    ConfirmPluginMenuCommandAsync));
 
             if (result.TimedOut)
             {

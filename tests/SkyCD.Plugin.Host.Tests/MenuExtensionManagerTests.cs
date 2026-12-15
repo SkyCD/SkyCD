@@ -128,18 +128,45 @@ public class MenuExtensionManagerTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_InteractiveCommandUsesCallerCancellationWithoutTheDefaultTimeout()
+    public async Task ExecuteAsync_StartsTheTimeoutAfterConfirmation()
     {
-        using var cancellation = new CancellationTokenSource();
+        var confirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var manager = new MenuExtensionManager([new HealthyMenu(completion.Task, isInteractive: true)]);
+        var menu = new HealthyMenu(completion.Task, requiresConfirmation: true);
+        var manager = new MenuExtensionManager([menu]);
 
-        var execution = manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.Zero, cancellation.Token);
+        try
+        {
+            var execution = manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.FromMilliseconds(20),
+                confirm: (_, _) => confirmation.Task);
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
 
-        Assert.False(execution.IsCompleted);
-        cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution.WaitAsync(TimeSpan.FromSeconds(5)));
-        completion.SetResult();
+            Assert.False(execution.IsCompleted);
+            Assert.False(menu.Executed);
+            confirmation.SetResult(true);
+
+            var result = await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(menu.Executed);
+            Assert.True(menu.ConfirmationGranted);
+            Assert.True(result.TimedOut);
+        }
+        finally
+        {
+            confirmation.TrySetResult(false);
+            completion.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_DoesNotRunACommandWhenConfirmationIsDeclined()
+    {
+        var menu = new HealthyMenu(requiresConfirmation: true);
+        var manager = new MenuExtensionManager([menu]);
+
+        await manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.FromSeconds(1),
+            confirm: (_, _) => Task.FromResult(false));
+
+        Assert.False(menu.Executed);
     }
 
     private sealed class RecordingMenu(IReadOnlyCollection<MenuContribution> commands) : IMenuPluginCapability
@@ -165,12 +192,23 @@ public class MenuExtensionManagerTests
             CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
-    private sealed class HealthyMenu(Task? execution = null, bool isInteractive = false) : IMenuPluginCapability
+    private sealed class HealthyMenu(Task? execution = null, bool requiresConfirmation = false) : IMenuPluginCapability
     {
+        public bool Executed { get; private set; }
+        public bool ConfirmationGranted { get; private set; }
+
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
-            [new("healthy", "Healthy", "Tools", 5) { IsInteractive = isInteractive }];
+            [new("healthy", "Healthy", "Tools", 5)];
+
+        public MenuCommandConfirmation? GetMenuConfirmation(string commandId, MenuCommandContext context) =>
+            requiresConfirmation ? new MenuCommandConfirmation("Confirm", "Continue?") : null;
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) => execution ?? Task.CompletedTask;
+            CancellationToken cancellationToken = default)
+        {
+            Executed = true;
+            ConfirmationGranted = context.ConfirmationGranted;
+            return execution ?? Task.CompletedTask;
+        }
     }
 }

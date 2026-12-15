@@ -64,7 +64,8 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
         string commandId,
         MenuCommandContext context,
         TimeSpan timeout,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<MenuCommandConfirmation, CancellationToken, Task<bool>>? confirm = null)
     {
         var (matchingCapability, contribution) = FindBinding(commandId);
         if (matchingCapability is null || contribution is null)
@@ -76,11 +77,31 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
             };
         }
 
-        using var timeoutCts = new CancellationTokenSource(contribution.IsInteractive ? Timeout.InfiniteTimeSpan : timeout);
+        using var timeoutCts = new CancellationTokenSource();
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (matchingCapability.GetMenuConfirmation(contribution.CommandId, context) is { } confirmation)
+            {
+                if (confirm is null || !await confirm(confirmation, cancellationToken).WaitAsync(cancellationToken))
+                {
+                    return new MenuCommandExecutionResult { Success = true };
+                }
+
+                context = new MenuCommandContext
+                {
+                    ActiveCatalogId = context.ActiveCatalogId,
+                    SelectedNodeId = context.SelectedNodeId,
+                    Properties = context.Properties,
+                    HostApi = context.HostApi,
+                    ConfirmationGranted = true
+                };
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            timeoutCts.CancelAfter(timeout);
             logger?.LogInformation("Executing plugin menu command {CommandId} from {PluginType}.",
                 contribution.CommandId, matchingCapability.GetType().FullName);
             var execution = matchingCapability.ExecuteMenuCommandAsync(contribution.CommandId, context, linkedCts.Token);
