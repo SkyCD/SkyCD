@@ -15,7 +15,6 @@ using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
-using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;
@@ -743,22 +742,46 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
     }
 
     [Theory]
-    [InlineData("anidb", "anidb", "ScannedAniDbId")]
-    [InlineData("animenewsnetwork", "ann", "ScannedAnimeNewsNetworkId")]
-    public async Task CatalogRequest_PassesScannedAnimeIdentifier(
-        string sidecarProvider, string source, string propertyKey)
+    [InlineData("anidb", "AniDbId", true)]
+    [InlineData("ann", "AnimeNewsNetworkId", true)]
+    [InlineData("anidb", "ScannedAniDbId", false)]
+    [InlineData("ann", "ScannedAnimeNewsNetworkId", false)]
+    public async Task CatalogRequest_PassesCachedPluginAndLegacyAnimeIdentifiers(
+        string source, string propertyKey, bool fromPlugin)
     {
         using var stack = new Stack();
         using var store = StoreOf(stack);
-        using var workspace = new TestWorkspace();
         const string videoName = "Example Anime.mkv";
-        File.WriteAllBytes(Path.Combine(workspace.Root, videoName), [1]);
-        File.WriteAllText(Path.Combine(workspace.Root, "Example Anime.nfo"),
-            $"""<tvshow><uniqueid type="{sidecarProvider}">123</uniqueid></tvshow>""");
+        var entry = Entry("entry", videoName);
+        if (!fromPlugin)
+        {
+            entry.Properties[propertyKey] = "123";
+        }
 
-        var documents = new FolderCatalogScanner().Scan(new FolderScanOptions(workspace.Root));
-        var entry = Assert.Single(documents, doc => doc.Name == videoName);
         stack.Catalog.Save(entry.Id, entry);
+        if (fromPlugin)
+        {
+            var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry);
+            var now = DateTimeOffset.UtcNow;
+            var record = new MediaCacheRecord
+            {
+                Id = MediaCacheRecord.CreateId(fingerprint, "fixture.nfo", "1", "metadata", "nfo-sidecar", 1),
+                EntryId = entry.Id,
+                Fingerprint = fingerprint,
+                PluginId = "fixture.nfo",
+                PluginVersion = "1",
+                Capability = "metadata",
+                SchemaId = "nfo-sidecar",
+                SchemaVersion = 1,
+                State = MediaCacheRecordState.Captured,
+                CapturedAtUtc = now,
+                LastUsedAtUtc = now,
+                Metadata = [new MediaMetadataValueRecord { Key = propertyKey, Text = "123", Type = CachedMetadataType.Text }],
+                SchemaFields = [new MediaMetadataFieldRecord { Key = propertyKey, Type = CachedMetadataType.Text }]
+            };
+            store.Save(new MediaCachePayload(record.WithRecalculatedSizes()));
+        }
+
         var online = new MetadataFixture([], source);
         var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
 
