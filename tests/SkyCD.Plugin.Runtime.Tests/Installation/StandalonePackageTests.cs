@@ -3,7 +3,6 @@ using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using NuGet.Packaging;
-using SkyCD.Core.Plugins.Installation;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.TestSupport;
 using Xunit;

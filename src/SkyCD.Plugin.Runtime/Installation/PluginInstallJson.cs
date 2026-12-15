@@ -1,10 +1,9 @@
 using System;
 using System.IO;
 using System.Text.Json;
-using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
 
-namespace SkyCD.Core.Plugins.Installation;
+namespace SkyCD.Plugin.Runtime.Installation;
 
 /// <summary>
 /// Durable JSON documents for receipts and pending operations. Every document is written with an unknown

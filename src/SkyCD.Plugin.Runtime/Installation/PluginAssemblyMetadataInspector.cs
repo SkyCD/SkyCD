@@ -3,10 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
 
-namespace SkyCD.Core.Plugins.Installation;
+namespace SkyCD.Plugin.Runtime.Installation;
 
 /// <summary>
 /// Reads plugin identity from assembly metadata with <see cref="MetadataReader"/>: managed assemblies are opened

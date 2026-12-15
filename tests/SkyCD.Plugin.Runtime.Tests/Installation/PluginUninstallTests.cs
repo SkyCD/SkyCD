@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using SkyCD.Core.Plugins.Installation;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.TestSupport;
 using Xunit;
