@@ -102,6 +102,68 @@ public sealed class UnifiedMetadataGathererTests
         }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task TimedOutLookupHoldsItsSlotAndCannotRunAgainWhileOutstanding(int concurrency)
+    {
+        var queue = new MetadataWorkQueue(concurrency);
+        var slow = new UncooperativeLookup();
+        var other = new LookupGatherer(() => { });
+        var manager = new MediaExtensionManager([new("slow", "1", slow), new("other", "1", other)], metadataQueue: queue);
+
+        var first = Lookup(slow.SourceId, TimeSpan.FromSeconds(1));
+        try
+        {
+            await slow.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Empty((await first.WaitAsync(TimeSpan.FromSeconds(5))).Results);
+
+            if (concurrency == 1)
+            {
+                var next = Lookup(other.SourceId, TimeSpan.FromSeconds(5));
+                var check = Task.Delay(TimeSpan.FromMilliseconds(150));
+                Assert.Same(check, await Task.WhenAny(next, check));
+                slow.Release.TrySetResult();
+                Assert.Single((await next.WaitAsync(TimeSpan.FromSeconds(5))).Results);
+            }
+            else
+            {
+                var repeated = await Lookup(slow.SourceId, TimeSpan.FromSeconds(5)).WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.Empty(repeated.Results);
+                Assert.Equal(1, slow.Calls);
+                Assert.Single((await Lookup(other.SourceId, TimeSpan.FromSeconds(5))).Results);
+            }
+        }
+        finally
+        {
+            slow.Release.TrySetResult();
+        }
+
+        Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results,
+            IReadOnlyDictionary<string, string> CollectedProperties)> Lookup(string source, TimeSpan timeout) =>
+            manager.FetchAsync([source], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
+                timeout, CancellationToken.None);
+    }
+
+    private sealed class UncooperativeLookup : IMetadataGatherer
+    {
+        public string SourceId => "slow";
+        public string DisplayName => "Slow lookup";
+        public int Calls { get; private set; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, CancellationToken cancellationToken)
+        {
+            Calls++;
+            Started.TrySetResult();
+            await Release.Task;
+            properties["Title"] = "Too late";
+            return MetadataGatheringResult.Success(SourceId);
+        }
+    }
+
     [Fact]
     public async Task GathererCanAwaitAnotherLookupOnTheSameQueue()
     {

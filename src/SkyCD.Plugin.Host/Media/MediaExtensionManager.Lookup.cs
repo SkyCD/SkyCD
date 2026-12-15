@@ -85,6 +85,12 @@ public sealed partial class MediaExtensionManager
             PropertiesCollectionSnapshot snapshot, CancellationToken token)
         {
             var sourceId = Gatherer(provider).SourceId;
+            if (MetadataQueue.HasUnfinishedCall(provider.Capability))
+            {
+                logger?.LogDebug("Skipping lookup {SourceId} while a previous callback is still running.", sourceId);
+                return;
+            }
+
             logger?.LogInformation("Looking up metadata using {SourceId} from {PluginId}.", sourceId, provider.PluginId);
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeoutSource.CancelAfter(timeout);
@@ -103,13 +109,13 @@ public sealed partial class MediaExtensionManager
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                Observe(operation);
+                MetadataQueue.TrackUnfinishedCall(provider.Capability, operation);
                 logger?.LogInformation("Metadata lookup using {SourceId} was canceled.", sourceId);
                 throw;
             }
             catch (Exception exception)
             {
-                Observe(operation);
+                MetadataQueue.TrackUnfinishedCall(provider.Capability, operation);
                 var timedOut = timeoutSource.IsCancellationRequested;
                 if (timedOut) snapshot.Discard();
                 logger?.LogWarning("Metadata lookup using {SourceId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
