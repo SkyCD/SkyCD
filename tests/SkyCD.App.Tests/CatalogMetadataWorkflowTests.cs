@@ -340,8 +340,10 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal(1, gatherer.Calls);
     }
 
-    [Fact]
-    public async Task ExplicitAudioDescriptionReceivesTheAvailableSourceStream()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AudioDescriptionReceivesOriginalOnlyWhenExplicitlyAttached(bool attachOriginalFile)
     {
         using var stack = new Stack();
         using var workspace = new TestWorkspace();
@@ -355,8 +357,8 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
             new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
 
         Assert.True(await workflow.EnrichAsync(entry.Id, CancellationToken.None,
-            requestedField: KnownPropertyKeys.Description, includeOptIn: true));
-        Assert.Equal(entry.Name, gatherer.SeenFileName);
+            requestedField: KnownPropertyKeys.Description, includeOptIn: true, attachOriginalFile: attachOriginalFile));
+        Assert.Equal(attachOriginalFile ? entry.Name : null, gatherer.SeenFileName);
     }
 
     [Fact]
