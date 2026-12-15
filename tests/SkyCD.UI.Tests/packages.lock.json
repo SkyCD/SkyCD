@@ -1197,8 +1197,11 @@
       },
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
-        "resolved": "1.1.0",
-        "contentHash": "sfRde9QYiv+UaEXDsSsZmPPrC5GQWrPCqVrrvAp0JuFY9Mmdw0VhP2YEP7NwCzFlKaa8dAb1XJoQ17L/asLEqg=="
+        "resolved": "1.2.1",
+        "contentHash": "do7C7bNQrnywznex/dx2C5+oCV0CzM/oPw4CKbl0c3+bCt7zV3SpZJQDfI9Lb3PDkAGaDGbbBSiLcG3yoczUJQ==",
+        "dependencies": {
+          "GirCore.Gio-2.0": "[0.8.1]"
+        }
       },
       "SkyCD.Logging": {
         "type": "Transitive",
@@ -1615,7 +1618,6 @@
           "AvaloniaUI.DiagnosticsSupport": "[2.2.3, )",
           "Couchbase.Lite": "[4.1.3, )",
           "Flags.Icons.Avalonia": "[3.4.3, )",
-          "GirCore.Gio-2.0": "[0.8.1, )",
           "HarfBuzzSharp": "[8.3.1.5, )",
           "IconPacks.Avalonia": "[2.0.0, )",
           "IconifyBundle.Twemoji": "[0.3.1, )",
@@ -1626,6 +1628,7 @@
           "SkyCD.Database.CouchbaseLite": "[0.1.0, 0.1.0]",
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Formatting": "[1.0.0, )",
+          "SkyCD.IO.FileSystem": "[1.2.1, 1.2.1]",
           "SkyCD.Icons": "[1.0.0, )",
           "SkyCD.Lookup.Twemoji": "[0.1.0, )",
           "SkyCD.Plugin.Feature.Loans": "[1.0.0, )",
@@ -1732,7 +1735,7 @@
           "NuGet.Versioning": "[8.0.0, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.0, 0.1.0]",
           "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.IO.FileSystem": "[1.1.0, 1.1.0]",
+          "SkyCD.IO.FileSystem": "[1.2.1, 1.2.1]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.80, 3.0.0-alpha.80]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )",
