@@ -38,7 +38,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     public void Dispose() => sandbox.Dispose();
 
     [Fact]
-    public async Task CatalogQueryUpdatesOnlyMatchingPluginPropertiesInItsOriginalCatalog()
+    public async Task CatalogQueryUpdatesSharedPropertiesAcrossPluginsInItsOriginalCatalog()
     {
         using var context = new TestContext();
         using var viewModel = MainWindowViewModel.CreateNewCatalog(context.Repositories);
@@ -47,7 +47,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
         var loans = host.ForPlugin("skycd.loans");
         var other = host.ForPlugin("skycd.other");
-        foreach (var id in new[] { "one", "two", "other" })
+        foreach (var id in new[] { "one", "two", "three", "other" })
         {
             context.Catalog.Save(id, new CatalogDocument
             {
@@ -57,7 +57,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             });
         }
 
-        Assert.True(await (await other.OpenItemPropertyAsync("one", "loan_state"))!.TrySetAsync("private"));
+        Assert.True(await (await other.OpenItemPropertyAsync("one", "loan_state"))!.TrySetAsync("already set"));
         var available = loans.QueryDocuments()
             .Where(item => item.Name == "disc" && item.PluginProperties["loan_state"] == null);
         Assert.Equal(2, await available.ExecuteUpdateAsync(setters => setters
@@ -65,10 +65,11 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             .SetProperty(item => item.PluginProperties["loan_note"], "municipal library")));
         Assert.Equal(0, await available.ExecuteUpdateAsync(setters =>
             setters.SetProperty(item => item.PluginProperties["loan_state"], "stale")));
-        Assert.Equal("private", (await other.OpenItemPropertyAsync("one", "loan_state"))!.Value);
+        Assert.Equal("already set", (await loans.OpenItemPropertyAsync("one", "loan_state"))!.Value);
+        Assert.Equal("checked out", (await other.OpenItemPropertyAsync("two", "loan_state"))!.Value);
         Assert.Null((await loans.OpenItemPropertyAsync("other", "loan_state"))!.Value);
 
-        var checkedOut = loans.QueryDocuments().Where(item => item.PluginProperties["loan_state"] == "checked out");
+        var checkedOut = other.QueryDocuments().Where(item => item.PluginProperties["loan_state"] == "checked out");
         var records = await checkedOut.ToListAsync();
         Assert.Equal(2, records.Count);
         Assert.All(records, record => Assert.Equal("municipal library", record.PluginProperties["loan_note"]));
@@ -82,7 +83,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task PluginItemPropertyWritesAreScopedAndRejectStaleSnapshots()
+    public async Task SharedItemPropertyWritesRejectStaleSnapshotsAcrossPlugins()
     {
         using var context = new TestContext();
         using var viewModel = MainWindowViewModel.CreateNewCatalog(context.Repositories);
@@ -95,13 +96,13 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         Assert.Null(loans.OpenedCatalogPath);
         var first = await loans.OpenItemPropertyAsync("disc", "history");
-        var stale = await loans.OpenItemPropertyAsync("disc", "history");
+        var stale = await other.OpenItemPropertyAsync("disc", "history");
         Assert.NotNull(first);
         Assert.NotNull(stale);
         Assert.True(await first.TrySetAsync("loan"));
         Assert.True(viewModel.IsDirtyDocument);
         Assert.False(await stale.TrySetAsync("overwrite"));
-        Assert.Null((await other.OpenItemPropertyAsync("disc", "history"))!.Value);
+        Assert.Equal("loan", (await other.OpenItemPropertyAsync("disc", "history"))!.Value);
         Assert.Null(await loans.OpenItemPropertyAsync("missing", "history"));
 
         var current = await loans.OpenItemPropertyAsync("disc", "history");

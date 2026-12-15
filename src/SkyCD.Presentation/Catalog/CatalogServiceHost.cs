@@ -351,10 +351,10 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         public string? OpenedCatalogPath => host.OpenedCatalogPath;
 
         public Task<ICatalogItemProperty?> OpenItemPropertyAsync(string entryId, string name, CancellationToken cancellationToken = default) =>
-            host.itemProperties.OpenAsync(pluginId, entryId, name, cancellationToken);
+            host.itemProperties.OpenAsync(entryId, name, cancellationToken);
 
         public IQueryable<CatalogRecord> QueryDocuments() => new CatalogDocumentQuery<CatalogRecord>(
-            new CatalogQueryProvider(host.snapshots, pluginId, host.itemProperties.BindQueryUpdate()), null);
+            new CatalogQueryProvider(host.snapshots, host.itemProperties.BindQueryUpdate()), null);
 
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
             CancellationToken cancellationToken = default) =>

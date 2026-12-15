@@ -15,12 +15,12 @@ namespace SkyCD.Presentation.Catalog;
 
 internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<MainWindowViewModel> resolveViewModel)
 {
-    internal Task<ICatalogItemProperty?> OpenAsync(string pluginId, string entryId, string name,
+    internal Task<ICatalogItemProperty?> OpenAsync(string entryId, string name,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entryId);
         cancellationToken.ThrowIfCancellationRequested();
-        var key = CatalogItemPropertyKey.ForPlugin(pluginId, name);
+        var key = CatalogItemPropertyKey.ForName(name);
         var generation = catalog.Generation;
         if (catalog.Repository is not { } repository)
         {

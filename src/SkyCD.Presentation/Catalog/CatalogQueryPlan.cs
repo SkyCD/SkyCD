@@ -9,9 +9,9 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryPlan(string? pluginId)
+internal sealed class CatalogQueryPlan
 {
-    private readonly CatalogQueryTranslation translation = new(pluginId);
+    private readonly CatalogQueryTranslation translation = new();
     private readonly List<string> filters = [];
     private readonly List<string> sortKeys = [];
     private int activeSortKeys;
@@ -24,7 +24,7 @@ internal sealed class CatalogQueryPlan(string? pluginId)
 
     public static CatalogQueryPlan Parse(Expression expression, CatalogQueryProvider provider)
     {
-        var plan = new CatalogQueryPlan(provider.PluginId);
+        var plan = new CatalogQueryPlan();
         plan.Read(expression, provider);
         return plan;
     }

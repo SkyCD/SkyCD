@@ -12,19 +12,17 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader, string? pluginId = null,
+internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
     Func<CatalogQueryPlan, IReadOnlyDictionary<string, string?>, CancellationToken, Task<int>>? update = null)
     : IQueryProvider, ICatalogUpdateProvider
 {
     private const string Result = "queryResult";
 
-    internal string? PluginId => pluginId;
-
     public Task<int> ExecuteUpdateAsync(Expression query,
         IReadOnlyList<(Expression<Func<CatalogRecord, string?>> Property, string? Value)> assignments,
         CancellationToken cancellationToken)
     {
-        if (pluginId is null || update is null)
+        if (update is null)
         {
             throw new NotSupportedException("This catalog query does not support updates.");
         }
@@ -35,7 +33,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader, string?
         var values = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var (property, value) in assignments)
         {
-            var key = CatalogQueryTranslation.ReadPluginProperty(property.Body, property.Parameters[0], pluginId)
+            var key = CatalogQueryTranslation.ReadPluginProperty(property.Body, property.Parameters[0])
                 ?? throw new UnsupportedCatalogQueryException("an update selector outside PluginProperties");
             if (!values.TryAdd(key, value))
             {
@@ -106,7 +104,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader, string?
         {
             var records = reader.ReadQueryRecords(
                 collection => plan.CreateQuery(collection, $"doc AS {CatalogDocumentRepository.QueryResultName}", ordered: true),
-                cancellationToken, pluginId);
+                cancellationToken);
             return (IEnumerable<T>)records;
         }
 

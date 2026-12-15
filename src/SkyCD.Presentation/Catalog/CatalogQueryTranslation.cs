@@ -8,7 +8,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryTranslation(string? pluginId)
+internal sealed class CatalogQueryTranslation
 {
     private int parameterCount;
 
@@ -72,7 +72,7 @@ internal sealed class CatalogQueryTranslation(string? pluginId)
             expression = operand;
         }
 
-        if (pluginId is not null && ReadPluginProperty(expression, record, pluginId) is { } key)
+        if (ReadPluginProperty(expression, record) is { } key)
         {
             return $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Properties)}.`{key}`, NULL)";
         }
@@ -80,7 +80,7 @@ internal sealed class CatalogQueryTranslation(string? pluginId)
         return ReadField(expression, record) ?? Bind(ReadValue(expression));
     }
 
-    internal static string? ReadPluginProperty(Expression expression, ParameterExpression record, string pluginId)
+    internal static string? ReadPluginProperty(Expression expression, ParameterExpression record)
     {
         if (expression is MethodCallExpression
             {
@@ -89,7 +89,7 @@ internal sealed class CatalogQueryTranslation(string? pluginId)
                 Arguments.Count: 1
             } call && member.Expression == record && ReadValue(call.Arguments[0]) is string name)
         {
-            return CatalogItemPropertyKey.ForPlugin(pluginId, name);
+            return CatalogItemPropertyKey.ForName(name);
         }
 
         return null;
