@@ -74,7 +74,7 @@ public sealed class ScanNewItemMetadataTests : IDisposable
 
         var file = Assert.Single(harness.ViewModel.GetAllCatalogEntries(),
             entry => entry.Name == "notes.txt");
-        Assert.Empty(harness.ViewModel.MediaCache.GetRecordsForEntry(file.Id));
+        Assert.False(file.Properties.ContainsKey("text"));
         Assert.Contains(LocalizationService.Current.Get(AppUiKeys.ScanMetadataSkippedWarning), progress.Warnings);
     }
 
@@ -90,7 +90,7 @@ public sealed class ScanNewItemMetadataTests : IDisposable
 
         var file = Assert.Single(harness.ViewModel.GetAllCatalogEntries(),
             entry => entry.Name == "notes.txt");
-        Assert.NotEmpty(harness.ViewModel.MediaCache.GetRecordsForEntry(file.Id));
+        Assert.Equal("notes", file.Properties["text"]);
         Assert.DoesNotContain(LocalizationService.Current.Get(AppUiKeys.ScanMetadataSkippedWarning), progress.Warnings);
     }
 
@@ -109,7 +109,7 @@ public sealed class ScanNewItemMetadataTests : IDisposable
         Assert.NotNull(result);
         var file = Assert.Single(harness.ViewModel.GetAllCatalogEntries(),
             entry => entry.Name == "notes.txt");
-        Assert.Empty(harness.ViewModel.MediaCache.GetRecordsForEntry(file.Id));
+        Assert.False(file.Properties.ContainsKey("text"));
     }
 
     private sealed class Harness(string root) : IDisposable

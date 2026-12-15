@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,7 +28,7 @@ public partial class MainWindowViewModel
         }
 
         var map = new Dictionary<string, IReadOnlyList<MediaCacheRecord>>(StringComparer.Ordinal);
-        if (!isDisposed)
+        if (!isDisposed && mediaCacheStore is not null)
         {
             foreach (var group in mediaCacheStore.GetAllRecords().GroupBy(record => record.EntryId, StringComparer.Ordinal))
             {
@@ -55,9 +56,10 @@ public partial class MainWindowViewModel
         var records = GetRecordsByEntryId();
         foreach (var item in items)
         {
-            item.SetDisplayName(records.TryGetValue(item.Id, out var entryRecords)
-                ? MediaMetadataCatalogEffects.ResolveDisplayName(item, entryRecords)
-                : null);
+            item.SetDisplayName(item.Properties.GetValueOrDefault(KnownPropertyKeys.PreferredName) as string ??
+                (records.TryGetValue(item.Id, out var entryRecords)
+                    ? MediaMetadataCatalogEffects.ResolveDisplayName(item, entryRecords)
+                    : null));
         }
     }
 
@@ -65,31 +67,27 @@ public partial class MainWindowViewModel
     /// Creates and assigns tags published by a plugin for the files just added. An entry that already carries
     /// any tag is left alone, so a user's own tagging decisions are never revisited by a later scan.
     /// </summary>
-    private bool ApplyPluginTags(IReadOnlyList<MediaCacheRecord> records, IReadOnlyList<CatalogDocument> published)
+    private bool ApplyPluginTags(IReadOnlyList<CatalogDocument> published)
     {
-        if (tagService is null || records.Count == 0)
-        {
-            return false;
-        }
+        if (tagService is null) return false;
 
-        var files = published
-            .Where(entry => entry.Type == CatalogDocumentType.File)
-            .ToDictionary(entry => entry.Id, StringComparer.Ordinal);
         var tagIdsByName = tagService.GetTags()
             .Where(tag => !string.IsNullOrWhiteSpace(tag.Name) && !string.IsNullOrWhiteSpace(tag.Id))
             .GroupBy(tag => tag.Name!.Trim(), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First().Id, StringComparer.OrdinalIgnoreCase);
 
         var applied = false;
-        foreach (var group in records.GroupBy(record => record.EntryId, StringComparer.Ordinal))
+        foreach (var entry in published)
         {
-            if (!files.TryGetValue(group.Key, out var entry) || HasAnyTag(entry))
+            if (entry.Type != CatalogDocumentType.File || HasAnyTag(entry) ||
+                entry.Properties.GetValueOrDefault(KnownPropertyKeys.Tags) is not string tags)
             {
                 continue;
             }
 
-            var names = MediaMetadataCatalogEffects.ResolveTagNames(group.ToArray());
-            var tagIds = new List<string>(names.Count);
+            var names = tags.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Take(MediaMetadataCatalogEffects.MaxTagsPerEntry);
+            var tagIds = new List<string>();
             foreach (var name in names)
             {
                 if (!tagIdsByName.TryGetValue(name, out var tagId))
@@ -114,7 +112,7 @@ public partial class MainWindowViewModel
                 continue;
             }
 
-            tagService.AssignTags([group.Key], tagIds);
+            tagService.AssignTags([entry.Id], tagIds);
             applied = true;
         }
 

@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -520,33 +521,22 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
     // ---------------------------------------------------------------- preview artifact retention
 
     [Fact]
-    public async Task PreviewArtifacts_SurviveRetentionWhileHistoryCanStillRestoreTheEntry()
+    public void LegacyPreview_IsMigratedOnceWithoutRestoringClearedProperties()
     {
         using var context = new TestContext();
         context.SeedCatalog();
-        using var viewModel = context.CreateViewModel();
+        using var cache = new CouchbaseMediaCacheStore(context.Catalog.Collection.Database);
+        SavePreviewArtifact(cache, "interstellar");
 
-        SavePreviewArtifact(viewModel.MediaCache, "interstellar");
+        LegacyMediaMetadataMigration.Apply(context.Catalog);
+        var entry = Assert.IsType<CatalogDocument>(context.Catalog.Get("interstellar"));
+        Assert.True(CatalogMetadataProperties.ReadImage(entry.Properties) is not null,
+            entry.Properties.GetValueOrDefault(KnownPropertyKeys.Thumbnail)?.GetType().FullName ?? "Thumbnail missing");
 
-        viewModel.SelectedTreeNode = context.SelectTreeNode(viewModel, "movies");
-        viewModel.ActivePane = ActivePane.Browser;
-        viewModel.SelectedBrowserItems = new List<CatalogDocument>
-        {
-            viewModel.BrowserItems.Single(item => item.Id == "scifi")
-        };
-        await viewModel.DeleteItemCommand.ExecuteAsync(null);
-
-        Assert.Null(context.Catalog.Get("interstellar"));
-
-        // Orphaned by the catalog, but undo can still bring the entry back with the same id, name and
-        // ancestor chain, so its fingerprint still resolves and the artifact must not be reclaimed yet.
-        viewModel.ReclaimUnreferencedPreviewArtifacts();
-        Assert.NotEmpty(viewModel.MediaCache.GetRecordsForEntry("interstellar"));
-
-        // Once history lets go, the same pass reclaims it.
-        viewModel.UndoManager!.Clear();
-        viewModel.ReclaimUnreferencedPreviewArtifacts();
-        Assert.Empty(viewModel.MediaCache.GetRecordsForEntry("interstellar"));
+        entry.Properties.Remove(KnownPropertyKeys.Thumbnail);
+        context.Catalog.Save(entry.Id, entry);
+        LegacyMediaMetadataMigration.Apply(context.Catalog);
+        Assert.False(context.Catalog.Get(entry.Id)!.Properties.ContainsKey(KnownPropertyKeys.Thumbnail));
     }
 
     [Fact]
@@ -556,7 +546,9 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
         context.SeedCatalog();
         using var viewModel = context.CreateViewModel();
 
-        SavePreviewArtifact(viewModel.MediaCache, "interstellar");
+        var entry = Assert.IsType<CatalogDocument>(context.Catalog.Get("interstellar"));
+        entry.Properties[KnownPropertyKeys.Thumbnail] = new byte[] { 0xff, 0xd8, 0xff, 0xe0 };
+        context.Catalog.Save(entry.Id, entry);
 
         viewModel.SelectedTreeNode = context.SelectTreeNode(viewModel, "movies");
         viewModel.ActivePane = ActivePane.Browser;
@@ -567,7 +559,7 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
         await viewModel.DeleteItemCommand.ExecuteAsync(null);
         await viewModel.UndoCommand.ExecuteAsync(null);
 
-        var snapshot = new MediaPreviewResolver(viewModel.MediaCache).Resolve(context.Catalog.Get("interstellar")!);
+        var snapshot = new MediaPreviewResolver().Resolve(context.Catalog.Get("interstellar")!);
         Assert.True(snapshot.HasPayload);
     }
 
@@ -833,7 +825,7 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
 
     private static void SavePreviewArtifact(IMediaCacheStore store, string entryId)
     {
-        var payload = new byte[] { 1, 2, 3, 4, 5 };
+        var payload = new byte[] { 0xff, 0xd8, 0xff, 0xe0 };
         var fingerprint = $"fingerprint-{entryId}";
         var record = new MediaCacheRecord
         {
@@ -858,7 +850,7 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
             [
                 new MediaArtifactReference
                 {
-                    Key = "preview:0",
+                    Key = KnownPropertyKeys.Thumbnail,
                     ContentType = "image/jpeg",
                     Length = payload.Length,
                     Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payload)).ToLowerInvariant()
@@ -866,7 +858,7 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
             ]
         }.WithRecalculatedSizes();
 
-        store.Save(new MediaCachePayload(record, new Dictionary<string, byte[]> { ["preview:0"] = payload }));
+        store.Save(new MediaCachePayload(record, new Dictionary<string, byte[]> { [KnownPropertyKeys.Thumbnail] = payload }));
     }
 
     /// <summary>Owns the container, database and repositories for one test, and the catalog they hold.</summary>

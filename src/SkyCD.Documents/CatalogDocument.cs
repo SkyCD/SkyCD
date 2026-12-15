@@ -1,3 +1,4 @@
+using System;
 using SkyCD.SDK.Capabilities.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
@@ -50,6 +51,46 @@ public sealed class CatalogDocument
             properties = value;
             if (properties.TryGetValue(KnownPropertyKeys.ItemLocation, out var raw) && raw is not ItemLocation)
                 properties[KnownPropertyKeys.ItemLocation] = ReadStoredItemLocation(raw);
+            ReadStoredImage(KnownPropertyKeys.Thumbnail);
+            ReadStoredImage(KnownPropertyKeys.CoverImage);
+        }
+    }
+
+    private void ReadStoredImage(string key)
+    {
+        if (!properties.TryGetValue(key, out var raw)) return;
+        if (raw is System.Collections.Generic.IList<object?> storedBytes)
+        {
+            var decoded = new byte[storedBytes.Count];
+            for (var index = 0; index < decoded.Length; index++)
+            {
+                var value = storedBytes[index] switch
+                {
+                    byte item => item,
+                    int item => item,
+                    long item => item,
+                    _ => -1L
+                };
+                if (value is < byte.MinValue or > byte.MaxValue) return;
+                decoded[index] = (byte)value;
+            }
+
+            properties[key] = decoded;
+            return;
+        }
+
+        var encoded = raw switch
+        {
+            string text => text,
+            JsonElement { ValueKind: JsonValueKind.String } element => element.GetString(),
+            _ => null
+        };
+        if (string.IsNullOrEmpty(encoded) || encoded.Length % 4 != 0) return;
+
+        var bytes = new byte[encoded.Length / 4 * 3];
+        if (System.Convert.TryFromBase64String(encoded, bytes, out var written))
+        {
+            properties[key] = bytes.AsSpan(0, written).ToArray();
         }
     }
 

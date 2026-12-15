@@ -12,7 +12,7 @@ using SkyCD.Documents.Repository;
 
 namespace SkyCD.Presentation.MediaCache;
 
-public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMediaCacheStore store,
+public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMediaCacheStore? store = null,
     RequiredFieldRules? fieldRules = null)
 {
     private readonly RequiredFieldRules requiredFields = fieldRules ?? new();
@@ -27,7 +27,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
             return [];
         }
 
-        var records = store.GetRecordsForEntry(entryId);
+        var records = store?.GetRecordsForEntry(entryId) ?? [];
         var populated = records
             .Where(record => record.State is MediaCacheRecordState.Captured or MediaCacheRecordState.Stale
                 or MediaCacheRecordState.Missing)
@@ -68,7 +68,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
 
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll());
         var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var record in store.GetRecordsForEntry(entryId)
+        foreach (var record in (store?.GetRecordsForEntry(entryId) ?? [])
                      .Where(record => record.State == MediaCacheRecordState.Captured && record.Fingerprint == fingerprint)
                      .OrderByDescending(record => record.Priority))
         {

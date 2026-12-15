@@ -82,7 +82,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task FolderScan_CollectsMetadataBeforePublication_AndRescanReusesCapturedData()
+    public async Task FolderScan_PublishesGatheredCatalogPropertiesAndRegathersOnRescan()
     {
         File.WriteAllText(Path.Combine(scanTestDirectory, "hash.txt"), "hashable content");
         using var provider = new Container();
@@ -106,26 +106,26 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         await capability.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.False(adding.IsCompleted);
         Assert.Null(catalog.Get(firstFile.Id));
-        Assert.Empty(viewModel.MediaCache.GetRecordsForEntry(firstFile.Id));
         capability.Release();
         await adding.WaitAsync(TimeSpan.FromSeconds(10));
         var cataloged = Assert.IsType<CatalogDocument>(catalog.Get(firstFile.Id));
         Assert.Equal("searchable file body", cataloged.Properties[KnownPropertyKeys.TextExcerpt]);
-        Assert.False(cataloged.Properties.ContainsKey("hash"));
+        Assert.Equal("captured", cataloged.Properties["hash"]);
         var match = Assert.Single(CatalogFindService.Search(catalog.GetAll(), "searchable file body"));
         Assert.Equal(firstFile.Id, match.Document.Id);
         Assert.Equal(1, capability.Calls);
-        Assert.Equal(MediaCacheRecordState.Captured, Assert.Single(viewModel.MediaCache.GetRecordsForEntry(firstFile.Id)).State);
 
+        cataloged.Properties[KnownPropertyKeys.Comment] = "User comment";
+        catalog.Save(firstFile.Id, cataloged);
         var secondScan = scanner.Scan(scanOptions);
         var secondFile = Assert.Single(secondScan, entry => entry.Type == CatalogDocumentType.File);
         Assert.NotEqual(firstFile.Id, secondFile.Id);
         await viewModel.AddImportedDocumentsAsync(secondScan);
 
-        Assert.Equal(1, capability.Calls);
-        Assert.Equal(MediaCacheRecordState.Captured, Assert.Single(viewModel.MediaCache.GetRecordsForEntry(firstFile.Id)).State);
-        Assert.Empty(viewModel.MediaCache.GetRecordsForEntry(secondFile.Id));
-        Assert.Equal("searchable file body", catalog.Get(firstFile.Id)?.Properties[KnownPropertyKeys.TextExcerpt]);
+        Assert.Equal(2, capability.Calls);
+        var rescanned = Assert.IsType<CatalogDocument>(catalog.Get(firstFile.Id));
+        Assert.Equal("searchable file body", rescanned.Properties[KnownPropertyKeys.TextExcerpt]);
+        Assert.Equal("User comment", rescanned.Properties[KnownPropertyKeys.Comment]);
     }
 
     private sealed class CountingMetadataCapability : FixtureFileGatherer
@@ -144,7 +144,8 @@ public sealed class FolderScanningIntegrationTests : IDisposable
             Started.TrySetResult();
             await gate.Task.WaitAsync(cancellationToken);
             await input.Stream.ReadAtLeastAsync(new byte[1], 1, throwOnEndOfStream: false, cancellationToken);
-            return Publish(properties, ("hash", "captured"), (KnownPropertyKeys.TextExcerpt, "searchable file body"));
+            return Publish(properties, ("hash", "captured"), (KnownPropertyKeys.TextExcerpt, "searchable file body"),
+                (KnownPropertyKeys.Comment, "Plugin comment"));
         }
     }
 

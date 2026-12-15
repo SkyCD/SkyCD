@@ -1,4 +1,4 @@
-using SkyCD.SDK.Properties;
+using SkyCD.Presentation.MediaCache;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -80,9 +80,12 @@ public static class CatalogFindService
         string query,
         CatalogSearchFieldLookup? fieldLookup)
     {
-        if (Matches(document.Properties.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) as string, query))
+        foreach (var (key, value) in document.Properties)
         {
-            return KnownPropertyKeys.TextExcerpt;
+            if (CatalogMetadataProperties.IsSearchableProperty(key, value) && Matches(value?.ToString(), query))
+            {
+                return key;
+            }
         }
 
         if (fieldLookup is null) return null;
