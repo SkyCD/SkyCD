@@ -11,7 +11,6 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.Ownership;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;
@@ -41,7 +40,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
         pluginManager.Discover(_root, new Version(3, 0, 0));
 
         Assert.Contains(pluginManager.Plugins, plugin => plugin.Id == "tests.runtime.assembly-plugin");
-        Assert.Single(pluginManager.GetCapabilities<IOwnershipProvider>());
+        Assert.Single(pluginManager.GetCapabilities<ICatalogFileSource>());
         Assert.Single(pluginManager.GetCapabilities<ILiveSource>());
         Assert.NotEmpty(pluginManager.GetCapabilities<IFileReader>());
         var metadataCapabilities = pluginManager.GetCapabilities<IMetadataGatherer>();
@@ -54,7 +53,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
         pluginManager.SavePluginEnabledStates([("tests.runtime.assembly-plugin", false)]);
         pluginManager.Discover(_root, new Version(3, 0, 0));
 
-        Assert.Empty(pluginManager.GetCapabilities<IOwnershipProvider>());
+        Assert.Empty(pluginManager.GetCapabilities<ICatalogFileSource>());
         Assert.Empty(pluginManager.GetCapabilities<ILiveSource>());
         Assert.Empty(pluginManager.GetCapabilities<IFileReader>());
         Assert.Empty(pluginManager.GetCapabilities<IMetadataGatherer>());
@@ -77,13 +76,13 @@ public sealed class PluginManagerLoadingTests : IDisposable
 
         manager.Discover(pluginPath, hostVersion);
         Assert.True(Assert.Single(manager.GetPluginDescriptors()).IsEnabled);
-        Assert.Single(manager.GetCapabilities<IOwnershipProvider>());
+        Assert.Single(manager.GetCapabilities<ICatalogFileSource>());
         manager.SavePluginEnabledStates([(pluginId, false)]);
         manager.Discover(pluginPath, hostVersion);
         var disabled = Assert.Single(manager.GetPluginDescriptors());
         Assert.False(disabled.IsEnabled);
         Assert.True(disabled.IsAvailable);
-        Assert.Empty(manager.GetCapabilities<IOwnershipProvider>());
+        Assert.Empty(manager.GetCapabilities<ICatalogFileSource>());
 
         manager.Discover(missingPath, hostVersion);
         var unavailable = Assert.Single(manager.GetPluginDescriptors());
@@ -94,11 +93,11 @@ public sealed class PluginManagerLoadingTests : IDisposable
         var rediscovered = Assert.Single(manager.GetPluginDescriptors());
         Assert.False(rediscovered.IsEnabled);
         Assert.True(rediscovered.IsAvailable);
-        Assert.Empty(manager.GetCapabilities<IOwnershipProvider>());
+        Assert.Empty(manager.GetCapabilities<ICatalogFileSource>());
 
         manager.SavePluginEnabledStates([(pluginId, true)]);
         manager.Discover(pluginPath, hostVersion);
-        Assert.Single(manager.GetCapabilities<IOwnershipProvider>());
+        Assert.Single(manager.GetCapabilities<ICatalogFileSource>());
     }
 
     [Fact]
@@ -116,7 +115,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
         var descriptor = Assert.Single(manager.GetPluginDescriptors());
         Assert.False(descriptor.IsEnabled);
         Assert.True(descriptor.IsAvailable);
-        Assert.Empty(manager.GetCapabilities<IOwnershipProvider>());
+        Assert.Empty(manager.GetCapabilities<ICatalogFileSource>());
     }
 
     [Fact]

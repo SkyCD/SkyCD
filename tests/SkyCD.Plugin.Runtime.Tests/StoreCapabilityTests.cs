@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,7 +10,6 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Ownership;
 using SkyCD.Plugin.Runtime.Factories;
 using Xunit;
 
@@ -27,32 +27,39 @@ public sealed class StoreCapabilityTests
         using var container = new Container();
         plugin.RegisterPluginServices(container);
 
-        Assert.Same(store, container.ResolveMany<IOwnershipProvider>().Distinct().Single());
+        Assert.Same(store, container.ResolveMany<ICatalogFileSource>().Distinct().Single());
         Assert.Same(store, container.ResolveMany<ILiveSource>().Distinct().Single());
-        Assert.Same(store, container.Resolve<IOwnershipProvider>(serviceKey: typeof(IOwnershipProvider)));
+        Assert.Same(store, container.Resolve<ICatalogFileSource>(serviceKey: typeof(ICatalogFileSource)));
 
         using var cancellation = new CancellationTokenSource();
-        await container.ResolveMany<IOwnershipProvider>().Distinct().Single().SyncAsync(cancellation.Token);
+        var file = new CatalogRecord("file", "File", CatalogRecordKind.File);
+        await using var stream = await container.ResolveMany<ICatalogFileSource>().Distinct().Single()
+            .OpenCatalogItemAsStreamAsync(file, cancellation.Token);
+        Assert.True(stream.CanRead);
         var folder = new CatalogRecord("folder", "Store", CatalogRecordKind.Folder);
         var token = new TestMediaToken();
         await container.ResolveMany<ILiveSource>().Distinct().Single().RegisterAsync(folder, token, cancellation.Token);
 
-        Assert.Equal(new[] { "sync", "register" }, store.Calls);
+        Assert.Equal(new[] { "open", "register" }, store.Calls);
         Assert.All(store.Tokens, token => Assert.Equal(cancellation.Token, token));
         cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.SyncAsync(cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.OpenCatalogItemAsStreamAsync(file, cancellation.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.RegisterAsync(folder, token, cancellation.Token));
     }
 
     private sealed class TestMediaToken : ICatalogMediaToken;
 }
 
-public sealed class StoreCapability : IOwnershipProvider, ILiveSource
+public sealed class StoreCapability : ILiveSource
 {
     public List<string> Calls { get; } = [];
     public List<CancellationToken> Tokens { get; } = [];
 
-    public Task SyncAsync(CancellationToken cancellationToken = default) => RecordAsync("sync", cancellationToken);
+    public async Task<Stream> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken = default)
+    {
+        await RecordAsync("open", cancellationToken);
+        return new MemoryStream();
+    }
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.store"];

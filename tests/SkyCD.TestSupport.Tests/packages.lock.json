@@ -56,7 +56,7 @@
       "SkyCD.SDK": {
         "type": "Transitive",
         "resolved": "3.0.0-alpha.78",
-        "contentHash": "dupVrkRFItZU2o04L2h6baM4useKaDXEVB099yxtMIN/7CxQSokeqnHuvSgcLRQGuvzcuEkeTX/YFkdKT2KYBg=="
+        "contentHash": "c9HOQPrVHsO+tlKP6rfgLr2IF6o+cl4jTBGj22gjhlbWvvVyTFfO93GNbQKbeVBggNljTuYWJyiL4enBE9kfpQ=="
       },
       "SkyCD.Testing": {
         "type": "Transitive",
