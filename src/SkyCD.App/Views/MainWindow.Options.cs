@@ -73,8 +73,7 @@ public partial class MainWindow
             : options.Browser.DetailsColumns);
         LoadScanOptionsIntoDialog(e.Dialog, options);
         e.Dialog.SetMediaEjectionSupported(mediaEjector.IsPlatformSupported);
-        e.Dialog.SetAiDescriptionAvailable(ServiceProvider.Resolve<MediaExtensionManager>().LookupSources(includeOptIn: true).Any(source => source.IsOptIn &&
-            source.OutputPropertyKeys.Contains(KnownPropertyKeys.Description, StringComparer.OrdinalIgnoreCase)));
+        e.Dialog.SetAiDescriptionAvailable(ServiceProvider.Resolve<MediaExtensionManager>().LookupSources(includeOptIn: true).Any(source => source.IsOptIn));
         e.Dialog.SetAiScanExclusions(aiScanExclusionRepository.GetOrdered());
         e.Dialog.AiScanMaxFileSizeMegabytes = ToAiScanMaxFileSizeMegabytes(options.AiScanMaxFileSizeBytes);
         e.Dialog.InitializeMcpTools(options.ExposedMcpTools);

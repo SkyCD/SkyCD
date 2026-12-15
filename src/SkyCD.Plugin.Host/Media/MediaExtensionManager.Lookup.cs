@@ -29,6 +29,25 @@ public sealed partial class MediaExtensionManager
     public IEnumerable<IMetadataGatherer> LookupSources(bool includeOptIn) =>
         lookupProviders.Value.Select(Gatherer).Where(source => includeOptIn || !source.IsOptIn);
 
+    public bool CanRequestField(string key)
+    {
+        using var input = new MetadataGatheringInput { RequestedPropertyKeys = [key] };
+        return LookupSources(includeOptIn: true).Any(source => source.IsOptIn && CanGather(source));
+
+        bool CanGather(IMetadataGatherer source)
+        {
+            try
+            {
+                return source.IsSupported(input);
+            }
+            catch (Exception exception)
+            {
+                PluginFailure.Publish(source.GetType(), "metadata-selection", exception);
+                return false;
+            }
+        }
+    }
+
     public async Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results,
         IReadOnlyDictionary<string, string> CollectedProperties)> FetchAsync(IReadOnlyList<string> sourceIds,
         MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, TimeSpan timeout,

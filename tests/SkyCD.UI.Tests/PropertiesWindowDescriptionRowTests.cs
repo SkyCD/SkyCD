@@ -212,7 +212,6 @@ public class PropertiesWindowDescriptionRowTests
         public string SourceId => "description";
         public string DisplayName => "Description";
         public bool IsOptIn => true;
-        public IReadOnlyList<string> OutputPropertyKeys => [KnownPropertyKeys.Description];
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)

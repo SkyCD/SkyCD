@@ -252,7 +252,6 @@ public sealed class AiScanExclusionTests : IDisposable
         public string SourceId => "counting";
         public string DisplayName => "Counting";
         public bool IsOptIn => true;
-        public IReadOnlyList<string> OutputPropertyKeys => ["Description"];
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)

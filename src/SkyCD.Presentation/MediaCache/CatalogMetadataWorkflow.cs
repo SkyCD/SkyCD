@@ -45,12 +45,12 @@ public sealed class CatalogMetadataWorkflow
 
     public bool IsAvailable => sources.LookupSources(includeOptIn: true).Any();
 
-    public bool CanRequestField(string key) => sources.LookupSources(includeOptIn: true)
-        .Any(source => source.OutputPropertyKeys.Contains(key, StringComparer.OrdinalIgnoreCase));
+    public bool CanRequestField(string key) => sources.CanRequestField(key);
 
     public async Task<bool> EnrichAsync(string entryId, CancellationToken cancellationToken, bool preserveMissingFacts = false,
         string? requestedField = null, bool includeOptIn = false, bool attachOriginalFile = false,
-        IReadOnlyDictionary<string, string>? providerProperties = null, IReadOnlySet<string>? providerIds = null)
+        IReadOnlyDictionary<string, string>? providerProperties = null, IReadOnlySet<string>? providerIds = null,
+        IReadOnlyList<string>? missingFields = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entryId);
         cancellationToken.ThrowIfCancellationRequested();
@@ -63,7 +63,7 @@ public sealed class CatalogMetadataWorkflow
         FileMimeTypeResolver.SaveResolvedType(repository, entry, contentType);
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll());
         var run = await GatherOnlineMetadataAsync(entry, fingerprint, requestedField, includeOptIn,
-            attachOriginalFile, providerProperties, providerIds, cancellationToken).ConfigureAwait(false);
+            attachOriginalFile, providerProperties, providerIds, missingFields, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         if (repository.Get(entryId) is not { } current ||
             MediaSourceFingerprint.ForCatalogEntry(current, repository.GetAll()) != fingerprint)
@@ -79,7 +79,8 @@ public sealed class CatalogMetadataWorkflow
 
     private async Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results)> GatherOnlineMetadataAsync(CatalogDocument entry, string fingerprint,
         string? requestedField, bool includeOptIn, bool attachOriginalFile,
-        IReadOnlyDictionary<string, string>? providerProperties, IReadOnlySet<string>? providerIds, CancellationToken cancellationToken)
+        IReadOnlyDictionary<string, string>? providerProperties, IReadOnlySet<string>? providerIds,
+        IReadOnlyList<string>? missingFields, CancellationToken cancellationToken)
     {
         var contentType = FileMimeTypeResolver.Resolve(entry);
         if (requestedField is null && providerIds is null)
@@ -155,7 +156,7 @@ public sealed class CatalogMetadataWorkflow
         }
         var providers = sources.LookupSources(includeOptIn)
             .Where(source => (providerIds is null || providerIds.Contains(source.SourceId)) &&
-                (requestedField is null || source.OutputPropertyKeys.Contains(requestedField, StringComparer.OrdinalIgnoreCase)))
+                (requestedField is null || source.IsOptIn))
             .OrderBy(source => source.IsOptIn).ToArray();
         var sourceIds = providers.Select(source => source.SourceId).ToArray();
         var tagged = sourceIds.Any(source =>
@@ -169,9 +170,9 @@ public sealed class CatalogMetadataWorkflow
         var allowOptIn = optInPolicy?.Invoke().ShouldScan(entry.Size, contentType) ?? true;
         foreach (var provider in providers)
         {
-            string[] requestedKeys = requestedField is not null ? [requestedField] : provider.OutputPropertyKeys
+            string[] requestedKeys = requestedField is not null ? [requestedField] : (missingFields ?? [])
                 .Where(key => !properties.ContainsKey(key) && !populatedFields.Contains(key)).ToArray();
-            if (provider.IsOptIn && provider.OutputPropertyKeys.Count > 0 && (!allowOptIn || requestedKeys.Length == 0))
+            if (provider.IsOptIn && providerIds is null && (!allowOptIn || requestedKeys.Length == 0))
                 continue;
 
             var source = provider.SourceId;

@@ -277,7 +277,7 @@ public sealed partial class MissingDataWindow : Window
                         if (canEnrich)
                         {
                             await metadata!.EnrichAsync(id, cancellationToken, preserveMissingFacts: true,
-                                includeOptIn: true);
+                                includeOptIn: true, missingFields: editor.GetMissingFields(id));
                         }
                     }
                     catch (Exception)

@@ -114,8 +114,8 @@ threading, draft ownership, cancellation and headless use. Other capability sign
 
 ## SDK 3.0.0-alpha.80 catalog description fields (#3029)
 
-Use `IMetadataGatherer` for descriptions. Declare `KnownPropertyKeys.Description` in
-`OutputPropertyKeys` and write that property to the gatherer dictionary. Request-specific
+Use `IMetadataGatherer` for descriptions and write `KnownPropertyKeys.Description` to the
+gatherer dictionary. Request-specific
 inputs are supplied through `MetadataGatheringInput.RequestedPropertyKeys` and `Artifacts`.
 The SDK's earlier description generator, plan and host API contracts have been removed.
 

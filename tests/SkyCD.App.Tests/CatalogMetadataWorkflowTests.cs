@@ -177,7 +177,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         public string SourceId => "description";
         public string DisplayName => "Description";
         public bool IsOptIn => true;
-        public IReadOnlyList<string> OutputPropertyKeys => [KnownPropertyKeys.Description];
 
         public bool IsSupported(MetadataGatheringInput input) =>
             input.RequestedPropertyKeys.Contains(KnownPropertyKeys.Description, StringComparer.OrdinalIgnoreCase);
@@ -381,8 +380,10 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
             new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
 
-        await workflow.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: true, includeOptIn: true);
-        await workflow.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: true, includeOptIn: true);
+        await workflow.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: true, includeOptIn: true,
+            missingFields: [KnownPropertyKeys.Description]);
+        await workflow.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: true, includeOptIn: true,
+            missingFields: [KnownPropertyKeys.Description]);
 
         Assert.Equal(1, gatherer.Calls);
         Assert.Equal("Generated description", workflow.ReadField(entry.Id, KnownPropertyKeys.Description));

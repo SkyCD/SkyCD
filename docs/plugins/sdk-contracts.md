@@ -130,7 +130,7 @@ envelope so the catalog can be unlocked later.
     facts the host already knows. `Supports(MediaTarget)` lets one capability serve several kinds, and
     captures are merged into the root catalog entry by the scanning, folder, remote and disc flows.
 - For a provider that produces a catalog description on request, implement `IMetadataGatherer`,
-  declare `KnownPropertyKeys.Description` in `OutputPropertyKeys`, and write that property in
+  write `KnownPropertyKeys.Description` to the properties dictionary in
   `GatherAsync`. Set `IsOptIn` when the provider should run only on request, and use
   `MetadataGatheringInput.RequestedPropertyKeys` to distinguish targeted requests from general scans.
   The host stores the returned description with the other metadata facts.
