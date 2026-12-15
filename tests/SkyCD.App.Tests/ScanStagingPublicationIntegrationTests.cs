@@ -14,6 +14,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
+using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.Staging.Exceptions;
@@ -143,6 +144,44 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
         Assert.Equal(340L, reopened.CatalogRepository.Get("music")!.ChildrenCount);
         Assert.Equal(0L, reopened.CatalogRepository.Get("music")!.Size);
         Assert.Null(reopened.CatalogRepository.Get("rollback-new"));
+    }
+
+    [Fact]
+    public void MetadataPublicationFailure_RollsBackCatalogAndCacheTogether()
+    {
+        using var setup = OpenRepositories();
+        var repository = setup.CatalogRepository;
+        using var cache = new CouchbaseMediaCacheStore(repository.Collection.Database);
+        var document = new CatalogDocument { Id = "entry", Name = "Entry" };
+        var batch = cache.BeginBatch();
+        var record = new MediaCacheRecord
+        {
+            Id = "record",
+            EntryId = document.Id,
+            Fingerprint = "fingerprint",
+            PluginId = "fixture",
+            Capability = "metadata"
+        };
+        cache.Stage(batch.BatchId, new MediaCachePayload(record));
+
+        var publisher = new CatalogScanPublisher();
+        Assert.Throws<CatalogScanPublicationException>(() => publisher.PublishDirect(
+            [document], repository, null, null, () =>
+            {
+                cache.PublishBatch(batch.BatchId);
+                throw new InvalidOperationException("Publication interrupted");
+            }));
+
+        Assert.Null(repository.Get(document.Id));
+        Assert.Null(cache.GetRecord(record.Id));
+        Assert.False(cache.GetBatch(batch.BatchId)!.IsPublished);
+        Assert.Single(cache.GetStagedRecords(batch.BatchId));
+
+        publisher.PublishDirect([document], repository, null, null, () => cache.PublishBatch(batch.BatchId));
+
+        Assert.NotNull(repository.Get(document.Id));
+        Assert.NotNull(cache.GetRecord(record.Id));
+        Assert.True(cache.GetBatch(batch.BatchId)!.IsPublished);
     }
 
     [Fact]
