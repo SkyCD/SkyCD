@@ -1,7 +1,6 @@
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -110,16 +109,11 @@ internal static class IndexedCatalogEntries
         public bool IsDirectory { get; set; }
         public long Size { get; set; }
         public DateTimeOffset? ModifiedUtc { get; set; }
-        public IReadOnlyDictionary<string, object?> CatalogProperties { get; set; } =
-            ReadOnlyDictionary<string, object?>.Empty;
+        public PropertiesCollection CatalogProperties { get; set; } = new();
 
         public CatalogDocument ToDocument()
         {
-            var properties = new PropertiesCollection();
-            foreach (var (key, value) in CatalogProperties)
-            {
-                properties[key] = value;
-            }
+            var properties = new PropertiesCollection(CatalogProperties);
             if (ModifiedUtc is { } modified)
             {
                 properties[KnownPropertyKeys.LastWriteTime] = modified.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);

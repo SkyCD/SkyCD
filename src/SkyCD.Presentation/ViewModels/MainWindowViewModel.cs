@@ -533,10 +533,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         continue;
                     }
 
+                    var properties = new PropertiesCollection();
                     MediaMetadataOutcome outcome;
                     try
                     {
-                        outcome = await service.CollectAsync(entry, catalog, cancellationToken: cancellationToken)
+                        outcome = await service.CollectAsync(entry, catalog, cancellationToken: cancellationToken, catalogProperties: properties)
                             .ConfigureAwait(false);
                     }
                     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -559,7 +560,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     }
 
                     cancellationToken.ThrowIfCancellationRequested();
-                    MediaMetadataService.SaveCatalogProperties(repository, outcome);
+                    MediaMetadataService.SaveCatalogProperties(repository, entry.Id, properties);
                     queue.Remove(item.EntryId);
                     extracted++;
                 }
@@ -2393,7 +2394,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 var prepared = catalogRepository is null ? documents : new CatalogEntryMerger().Merge(documents, existing);
                 var preparedIds = prepared.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
                 var catalog = existing.Where(entry => !preparedIds.Contains(entry.Id)).Concat(prepared).ToArray();
-                var metadata = new ConcurrentDictionary<string, MediaMetadataOutcome>(StringComparer.Ordinal);
+                var metadata = new ConcurrentDictionary<string, (PropertiesCollection Properties, IReadOnlyList<IndexedCatalogMember> Members)>(StringComparer.Ordinal);
                 var batchId = await StageMetadataAsync(prepared, catalog, progress, token, sessionId, traversal, metadata, includeMetadata);
                 try
                 {
@@ -2418,8 +2419,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     IReadOnlyList<MediaCacheRecord> stagedRecords =
                         batchId is null ? [] : mediaCacheStore.GetStagedRecords(batchId);
                     var withMetadata = documents.Select((document, index) =>
-                        metadata.TryGetValue(prepared[index].Id, out var outcome)
-                            ? outcome.ApplyCatalogProperties(document)
+                        metadata.TryGetValue(prepared[index].Id, out var collected)
+                            ? MediaMetadataService.ApplyCatalogProperties(document, collected.Properties)
                             : document).ToArray();
                     var workItems = metadata.Where(item => item.Value.Members.Count > 0)
                         .ToDictionary(item => item.Key, item => item.Value.Members, StringComparer.Ordinal);
@@ -2531,7 +2532,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CancellationToken cancellationToken,
         string? sessionId,
         ScanTraversalOptions? traversal,
-        ConcurrentDictionary<string, MediaMetadataOutcome> metadata,
+        ConcurrentDictionary<string, (PropertiesCollection Properties, IReadOnlyList<IndexedCatalogMember> Members)> metadata,
         bool includeMetadata = true)
     {
         var service = mediaMetadataService;
@@ -2604,10 +2605,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     var thumbnailProgress = progress is IThumbnailProgress thumbnailTarget
                         ? new Progress<MediaThumbnail>(thumbnail => _ = thumbnailTarget.ReportThumbnail(thumbnail))
                         : null;
-                    var outcome = await service!.CollectAsync(file, catalog, itemProgress, token, batchId, thumbnailProgress, progress);
-                    if (outcome.CatalogProperties.Count > 0 || outcome.Members.Count > 0)
+                    var properties = new PropertiesCollection();
+                    var outcome = await service!.CollectAsync(file, catalog, itemProgress, token, batchId, thumbnailProgress, progress, properties);
+                    if (properties.Count > 0 || outcome.Members.Count > 0)
                     {
-                        metadata[file.Id] = outcome;
+                        metadata[file.Id] = (properties, outcome.Members);
                     }
 
                     if (outcome.SkipReason == MediaMetadataSkipReason.Failed)

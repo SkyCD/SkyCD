@@ -54,17 +54,31 @@ public sealed class MediaMetadataService
     public bool CanCollect => manager.HasMetadataProviders ||
                               workItems is { HasWorkItemProviders: true };
 
-    internal static void SaveCatalogProperties(CatalogDocumentRepository repository, MediaMetadataOutcome outcome)
+    internal static void SaveCatalogProperties(
+        CatalogDocumentRepository repository, string entryId, PropertiesCollection updates)
     {
-        if (outcome.CatalogProperties.Count == 0) return;
+        if (updates.Count == 0) return;
 
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
-            if (repository.Get(outcome.EntryId) is { } current)
+            if (repository.Get(entryId) is { } current)
             {
-                repository.Save(current.Id, outcome.ApplyCatalogProperties(current));
+                repository.Save(entryId, ApplyCatalogProperties(current, updates));
             }
         });
+    }
+
+    internal static CatalogDocument ApplyCatalogProperties(CatalogDocument document, PropertiesCollection updates)
+    {
+        if (updates.Count == 0) return document;
+
+        var properties = new PropertiesCollection(document.Properties);
+        foreach (var (key, value) in updates)
+        {
+            properties[key] = value;
+        }
+
+        return document.WithProperties(properties);
     }
 
     public async Task<MediaMetadataOutcome> CollectAsync(
@@ -74,7 +88,8 @@ public sealed class MediaMetadataService
         CancellationToken cancellationToken = default,
         string? batchId = null,
         IProgress<MediaThumbnail>? thumbnailProgress = null,
-        IOperationProgress? operationProgress = null)
+        IOperationProgress? operationProgress = null,
+        PropertiesCollection? catalogProperties = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -154,13 +169,25 @@ public sealed class MediaMetadataService
             }
 
             ApplyDetectedMimeType(entry, outcome.Records);
-            textExcerpt ??= outcome.Records
-                .Where(record => record.State == MediaCacheRecordState.Captured)
-                .OrderByDescending(record => record.Priority)
-                .SelectMany(record => record.Metadata)
-                .Where(value => value.Key == KnownPropertyKeys.TextExcerpt)
-                .Select(value => value.Text)
-                .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+            if (catalogProperties is not null && textExcerpt is null)
+            {
+                if (request.Item.Properties.TryGetValue(KnownPropertyKeys.TextExcerpt, out var gathered) &&
+                    gathered is string { Length: > 0 } excerpt)
+                {
+                    textExcerpt = excerpt;
+                }
+                else if (outcome.Reused)
+                {
+                    // A cache hit skips the gatherer and leaves its snapshot empty.
+                    textExcerpt = outcome.Records
+                        .Where(record => record.State == MediaCacheRecordState.Captured)
+                        .OrderByDescending(record => record.Priority)
+                        .SelectMany(record => record.Metadata)
+                        .Where(value => value.Key == KnownPropertyKeys.TextExcerpt)
+                        .Select(value => value.Text)
+                        .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+                }
+            }
 
             var failed = outcome.Records.FirstOrDefault(record => record.State == MediaCacheRecordState.Failed);
             if (failed is not null)
@@ -192,9 +219,13 @@ public sealed class MediaMetadataService
             : (stored
             ? new MediaMetadataOutcome(entry.Id, Stored: true, MediaMetadataSkipReason.None, FailureReason: null)
             : MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.NoProvider));
+        if (catalogProperties is not null && textExcerpt is not null)
+        {
+            catalogProperties[KnownPropertyKeys.TextExcerpt] = textExcerpt;
+        }
+
         return outcomeWithMetadata with
         {
-            CatalogProperties = CatalogPropertiesForExcerpt(textExcerpt),
             Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc,
                 CatalogPropertiesForExcerpt(item.Properties?.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) as string))).ToArray()
         };
@@ -443,9 +474,9 @@ public sealed class MediaMetadataService
     /// Replaces a content-neutral type with a type a detector published from the bytes. A specific stored type
     /// is never overwritten, and disagreement between detectors keeps the original.
     /// </summary>
-    private static IReadOnlyDictionary<string, object?> CatalogPropertiesForExcerpt(string? excerpt) =>
+    private static PropertiesCollection CatalogPropertiesForExcerpt(string? excerpt) =>
         string.IsNullOrWhiteSpace(excerpt)
-            ? ReadOnlyDictionary<string, object?>.Empty
+            ? new PropertiesCollection()
             : new PropertiesCollection { [KnownPropertyKeys.TextExcerpt] = excerpt };
 
     internal static void ApplyDetectedMimeType(CatalogDocument entry, IReadOnlyList<MediaCacheRecord> records)
@@ -495,25 +526,10 @@ public enum MediaMetadataSkipReason
     Failed
 }
 
-internal sealed record IndexedCatalogMember(string Name, long SizeBytes, DateTimeOffset? ModifiedUtc, IReadOnlyDictionary<string, object?> CatalogProperties);
+internal sealed record IndexedCatalogMember(string Name, long SizeBytes, DateTimeOffset? ModifiedUtc, PropertiesCollection CatalogProperties);
 
 public sealed record MediaMetadataOutcome(string EntryId, bool Stored, MediaMetadataSkipReason SkipReason, string? FailureReason)
 {
-    internal IReadOnlyDictionary<string, object?> CatalogProperties { get; init; } = ReadOnlyDictionary<string, object?>.Empty;
-
-    internal CatalogDocument ApplyCatalogProperties(CatalogDocument document)
-    {
-        if (CatalogProperties.Count == 0) return document;
-
-        var properties = new PropertiesCollection(document.Properties);
-        foreach (var (key, value) in CatalogProperties)
-        {
-            properties[key] = value;
-        }
-
-        return document.WithProperties(properties);
-    }
-
     internal IReadOnlyList<IndexedCatalogMember> Members { get; init; } = [];
 
     public static MediaMetadataOutcome Skipped(string entryId, MediaMetadataSkipReason reason) =>

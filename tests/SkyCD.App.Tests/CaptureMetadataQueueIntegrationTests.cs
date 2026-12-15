@@ -88,11 +88,8 @@ public sealed class CaptureMetadataQueueIntegrationTests : IDisposable
             Properties = new PropertiesCollection { ["user_note"] = "Keep this note" }
         });
 
-        var outcome = new MediaMetadataOutcome(entryId, true, MediaMetadataSkipReason.None, null)
-        {
-            CatalogProperties = new PropertiesCollection { [KnownPropertyKeys.TextExcerpt] = "Captured text" }
-        };
-        MediaMetadataService.SaveCatalogProperties(catalog, outcome);
+        var updates = new PropertiesCollection { [KnownPropertyKeys.TextExcerpt] = "Captured text" };
+        MediaMetadataService.SaveCatalogProperties(catalog, entryId, updates);
 
         var stored = Assert.IsType<CatalogDocument>(catalog.Get(entryId));
         Assert.Equal("Renamed after capture", stored.Name);
