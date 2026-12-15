@@ -68,7 +68,7 @@ public static class CatalogFindService
             return new CatalogFindResult(document, path, context);
         }
 
-        var matchedField = fieldLookup is null ? null : FindMatchingField(document, query, fieldLookup);
+        var matchedField = FindMatchingField(document, query, fieldLookup);
         return matchedField is null
             ? null
             : new CatalogFindResult(document, path, context) { MatchedField = matchedField };
@@ -77,8 +77,15 @@ public static class CatalogFindService
     internal static string? FindMatchingField(
         CatalogDocument document,
         string query,
-        CatalogSearchFieldLookup fieldLookup)
+        CatalogSearchFieldLookup? fieldLookup)
     {
+        if (Matches(document.GetTextExcerpt(), query))
+        {
+            return CatalogDocument.TextExcerptPropertyKey;
+        }
+
+        if (fieldLookup is null) return null;
+
         foreach (var field in fieldLookup(document))
         {
             if (Matches(field.Value, query) || Matches(field.Key, query))

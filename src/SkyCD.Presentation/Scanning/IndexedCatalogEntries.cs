@@ -97,6 +97,7 @@ internal static class IndexedCatalogEntries
             parent.IsDirectory = path.EndsWith('/');
             parent.Size = parent.IsDirectory ? 0 : item.SizeBytes;
             parent.ModifiedUtc = item.ModifiedUtc;
+            parent.TextExcerpt = item.TextExcerpt;
         }
     }
 
@@ -108,10 +109,15 @@ internal static class IndexedCatalogEntries
         public bool IsDirectory { get; set; }
         public long Size { get; set; }
         public DateTimeOffset? ModifiedUtc { get; set; }
+        public string? TextExcerpt { get; set; }
 
         public CatalogDocument ToDocument()
         {
             var properties = new PropertiesCollection();
+            if (!string.IsNullOrWhiteSpace(TextExcerpt))
+            {
+                properties[CatalogDocument.TextExcerptPropertyKey] = TextExcerpt;
+            }
             if (ModifiedUtc is { } modified)
             {
                 properties[KnownPropertyKeys.LastWriteTime] = modified.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);

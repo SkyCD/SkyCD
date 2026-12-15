@@ -265,7 +265,7 @@ public static class AdvancedCatalogSearchService
             AdvancedCatalogField.QuickFind => predicate.Operator == AdvancedCatalogOperator.Contains
                 && predicate.Value is string text && !string.IsNullOrWhiteSpace(text)
                 && (CatalogFindService.Matches(fullPath, text)
-                    || (quickFindLookup is not null && CatalogFindService.FindMatchingField(document, text, quickFindLookup) is not null)),
+                    || CatalogFindService.FindMatchingField(document, text, quickFindLookup) is not null),
             _ => false
         };
     }

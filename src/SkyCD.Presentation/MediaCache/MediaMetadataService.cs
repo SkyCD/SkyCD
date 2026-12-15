@@ -107,6 +107,7 @@ public sealed class MediaMetadataService
             return MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.SourceChanged);
         }
 
+        string? textExcerpt = null;
         var stored = false;
         MediaMetadataOutcome? failure = null;
         var pending = thumbnailProgress is null ? null : new FirstThumbnailForwarder(thumbnailProgress);
@@ -137,6 +138,13 @@ public sealed class MediaMetadataService
             }
 
             ApplyDetectedMimeType(entry, outcome.Records);
+            textExcerpt ??= outcome.Records
+                .Where(record => record.State == MediaCacheRecordState.Captured)
+                .OrderByDescending(record => record.Priority)
+                .SelectMany(record => record.Metadata)
+                .Where(value => value.Key == CatalogDocument.TextExcerptPropertyKey)
+                .Select(value => value.Text)
+                .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
             var failed = outcome.Records.FirstOrDefault(record => record.State == MediaCacheRecordState.Failed);
             if (failed is not null)
@@ -170,7 +178,9 @@ public sealed class MediaMetadataService
             : MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.NoProvider));
         return outcomeWithMetadata with
         {
-            Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc)).ToArray()
+            TextExcerpt = textExcerpt,
+            Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc,
+                item.Properties?.GetValueOrDefault(CatalogDocument.TextExcerptPropertyKey) as string)).ToArray()
         };
     }
 
@@ -464,10 +474,12 @@ public enum MediaMetadataSkipReason
     Failed
 }
 
-internal sealed record IndexedCatalogMember(string Name, long SizeBytes, DateTimeOffset? ModifiedUtc);
+internal sealed record IndexedCatalogMember(string Name, long SizeBytes, DateTimeOffset? ModifiedUtc, string? TextExcerpt = null);
 
 public sealed record MediaMetadataOutcome(string EntryId, bool Stored, MediaMetadataSkipReason SkipReason, string? FailureReason)
 {
+    internal string? TextExcerpt { get; init; }
+
     internal IReadOnlyList<IndexedCatalogMember> Members { get; init; } = [];
 
     public static MediaMetadataOutcome Skipped(string entryId, MediaMetadataSkipReason reason) =>

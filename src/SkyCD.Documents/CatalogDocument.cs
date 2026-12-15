@@ -39,6 +39,11 @@ public sealed class CatalogDocument
     /// <summary>A status name read from ASCD that has no matching local definition.</summary>
     public string? UnresolvedAscdStatus { get; set; }
 
+    // Shared wire key already emitted by the text and PDF plugins.
+    public const string TextExcerptPropertyKey = "TextExcerpt";
+
+    public string? GetTextExcerpt() => Properties.GetValueOrDefault(TextExcerptPropertyKey) as string;
+
     private static readonly JsonSerializerOptions LocationJsonOptions = new() { PropertyNameCaseInsensitive = true };
     private PropertiesCollection properties = new();
 

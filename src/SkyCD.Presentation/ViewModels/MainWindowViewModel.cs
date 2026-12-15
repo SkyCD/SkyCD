@@ -558,6 +558,15 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         continue;
                     }
 
+                    if (outcome.TextExcerpt is { } excerpt && repository.Get(entry.Id) is { } current)
+                    {
+                        var properties = new PropertiesCollection(current.Properties)
+                        {
+                            [CatalogDocument.TextExcerptPropertyKey] = excerpt
+                        };
+                        repository.Save(current.Id, current.WithProperties(properties));
+                    }
+
                     queue.Remove(item.EntryId);
                     extracted++;
                 }
@@ -2415,7 +2424,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
                     IReadOnlyList<MediaCacheRecord> stagedRecords =
                         batchId is null ? [] : mediaCacheStore.GetStagedRecords(batchId);
-                    var enriched = IndexedCatalogEntries.AddToScan(documents, prepared, workItems, token);
+                    var withExcerpts = documents.Select((document, index) =>
+                    {
+                        if (prepared[index].GetTextExcerpt() is not { } excerpt) return document;
+                        var properties = new PropertiesCollection(document.Properties)
+                        {
+                            [CatalogDocument.TextExcerptPropertyKey] = excerpt
+                        };
+                        return document.WithProperties(properties);
+                    }).ToArray();
+                    var enriched = IndexedCatalogEntries.AddToScan(withExcerpts, prepared, workItems, token);
                     result = publish(enriched);
                     if (batchId is not null)
                     {
@@ -2597,6 +2615,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         ? new Progress<MediaThumbnail>(thumbnail => _ = thumbnailTarget.ReportThumbnail(thumbnail))
                         : null;
                     var outcome = await service!.CollectAsync(file, catalog, itemProgress, token, batchId, thumbnailProgress, progress);
+                    if (outcome.TextExcerpt is { } excerpt)
+                    {
+                        file.Properties[CatalogDocument.TextExcerptPropertyKey] = excerpt;
+                    }
+
                     if (outcome.Members.Count > 0)
                     {
                         workItems[file.Id] = outcome.Members;
