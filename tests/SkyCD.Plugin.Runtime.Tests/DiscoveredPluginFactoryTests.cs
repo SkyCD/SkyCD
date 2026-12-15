@@ -340,6 +340,8 @@ public sealed class DiscoveredPluginFactoryTests
     {
         public string? OpenedCatalogPath => null;
 
+        public IQueryable<CatalogRecord> QueryDocuments() => Array.Empty<CatalogRecord>().AsQueryable();
+
         public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
