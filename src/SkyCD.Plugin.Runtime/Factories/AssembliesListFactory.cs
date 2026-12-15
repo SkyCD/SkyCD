@@ -88,8 +88,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
             var alreadyLoaded = AssemblyLoadContext.Default.Assemblies.FirstOrDefault(assembly =>
                 string.Equals(assembly.GetName().Name, assemblyName, StringComparison.OrdinalIgnoreCase) &&
                 assembly.ManifestModule.ModuleVersionId == moduleVersionId);
-            if (alreadyLoaded is not null && !string.Equals(
-                    assemblyName, "SkyCD.Plugin.Feature.GenDesc", StringComparison.OrdinalIgnoreCase))
+            if (alreadyLoaded is not null)
             {
                 assemblies.Add(alreadyLoaded);
                 continue;
