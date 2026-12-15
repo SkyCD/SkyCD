@@ -6,6 +6,7 @@ using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using Xunit;
@@ -74,11 +75,39 @@ public sealed class CatalogDocumentQueryTests : IDisposable
     }
 
     [Fact]
+    public async Task ComposesStandardLinqQueriesAndExecutesScalarResults()
+    {
+        Save("root", "Photos");
+        Save("a", "One.jpg", "root", 10);
+        Save("b", "Two.jpg", "root", 20);
+        Save("c", "Three.jpg", "root", 30);
+        var children = ChildrenOf(catalog.QueryDocuments(), "root");
+
+        var names = from record in children
+                    where record.Size > 10
+                    orderby record.Size descending
+                    select record.Name;
+
+        Assert.Equal(["Three.jpg", "Two.jpg"], await names.ToListAsync());
+        Assert.Equal([10L, 20L, 30L], children.Select(record => record.Size).ToArray());
+        Assert.Equal(2, children.Count(record => record.Size > 10));
+        Assert.Equal(1L, children.Skip(2).Take(5).LongCount());
+        Assert.False(children.Skip(3).Any());
+        Assert.True(children.Skip(2).Any());
+        Assert.Null(Assert.Single(catalog.QueryDocuments()
+            .Where(record => record.Id == "root").Select(record => record.ParentId).ToArray()));
+        Assert.ThrowsAny<NotSupportedException>(() => children.GroupBy(record => record.Name).ToArray());
+    }
+
+    private static IQueryable<CatalogRecord> ChildrenOf(IQueryable<CatalogRecord> source, string parentId) =>
+        source.Where(record => record.ParentId == parentId);
+
+    [Fact]
     public async Task RejectsUnsupportedQueriesAndHonorsCancellation()
     {
         await Assert.ThrowsAnyAsync<NotSupportedException>(async () =>
             await catalog.QueryDocuments().Where(record => record.Path == "/Photos").ToListAsync());
-        Assert.ThrowsAny<NotSupportedException>(() => catalog.QueryDocuments().Take(1).OrderBy(record => record.Name));
+        Assert.ThrowsAny<NotSupportedException>(() => catalog.QueryDocuments().Take(1).OrderBy(record => record.Name).ToArray());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await catalog.QueryDocuments().ToListAsync(new CancellationToken(canceled: true)));
 

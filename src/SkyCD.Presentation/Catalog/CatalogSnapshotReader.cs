@@ -55,68 +55,83 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         return Enumerate(snapshot, cancellationToken);
     }
 
-    public Task<IReadOnlyList<CatalogRecord>> ReadQueryAsync(Func<Collection, IQuery> createQuery,
+    public T ReadQuery<T>(Func<Collection, IQuery> createQuery,
+        Func<CatalogDocumentRepository, int, IResultSet, T> project, T emptyResult,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var repository = catalog.Repository;
         var generation = catalog.Generation;
         if (repository is null)
         {
-            return Task.FromResult<IReadOnlyList<CatalogRecord>>([]);
+            return emptyResult;
         }
 
-        return Task.Run(() => DatabaseGate.Run<IReadOnlyList<CatalogRecord>>(repository.Collection.Database, () =>
+        return DatabaseGate.Run(repository.Collection.Database, () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!ReferenceEquals(catalog.Repository, repository) || catalog.Generation != generation)
             {
-                return [];
+                return emptyResult;
             }
 
-            var documents = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
-            var records = new List<CatalogRecord>();
-            var secretNames = resolveSecretNames?.Invoke();
             using var query = createQuery(repository.Collection);
             using var results = query.Execute();
-            var capture = new Capture(repository, generation, documents);
-            foreach (var row in results)
+            cancellationToken.ThrowIfCancellationRequested();
+            return project(repository, generation, results);
+        });
+    }
+
+    public IReadOnlyList<CatalogRecord> ReadQueryRecords(Func<Collection, IQuery> createQuery,
+        CancellationToken cancellationToken) =>
+        ReadQuery<IReadOnlyList<CatalogRecord>>(createQuery,
+            (repository, generation, results) => ProjectRecords(repository, generation, results, cancellationToken),
+            [], cancellationToken);
+
+    private IReadOnlyList<CatalogRecord> ProjectRecords(CatalogDocumentRepository repository, int generation,
+        IResultSet results, CancellationToken cancellationToken)
+    {
+        var documents = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
+        var records = new List<CatalogRecord>();
+        var secretNames = resolveSecretNames?.Invoke();
+        var capture = new Capture(repository, generation, documents);
+        foreach (var row in results)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (row.GetString("id") is not { } id || ReadDocument(id) is not { } document)
+            {
+                continue;
+            }
+
+            // Fetch only ancestors needed to project the result page's virtual paths.
+            var parentId = document.ParentId;
+            for (var depth = 1; depth < 256 && !string.IsNullOrWhiteSpace(parentId)
+                && ReadDocument(parentId) is { } parent; depth++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (row.GetString("id") is not { } id || ReadDocument(id) is not { } document)
-                {
-                    continue;
-                }
-
-                // Fetch only ancestors needed to project the result page's virtual paths.
-                var parentId = document.ParentId;
-                for (var depth = 1; depth < 256 && !string.IsNullOrWhiteSpace(parentId)
-                    && ReadDocument(parentId) is { } parent; depth++)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    parentId = parent.ParentId;
-                }
-
-                var record = CatalogRecordProjection.Read(document, secretNames: secretNames, copyPropertyValues: true) with
-                {
-                    Path = CatalogEntryProjection.BuildPath(document, documents)
-                };
-                Captures.Add(record, capture);
-                records.Add(record);
+                parentId = parent.ParentId;
             }
 
-            return records.AsReadOnly();
-
-            CatalogDocument? ReadDocument(string id)
+            var record = CatalogRecordProjection.Read(document, secretNames: secretNames, copyPropertyValues: true) with
             {
-                if (!documents.TryGetValue(id, out var document) && repository.Get(id) is { } stored)
-                {
-                    document = CopyDocument(stored);
-                    documents.Add(id, document);
-                }
+                Path = CatalogEntryProjection.BuildPath(document, documents)
+            };
+            Captures.Add(record, capture);
+            records.Add(record);
+        }
 
-                return document;
+        return records.AsReadOnly();
+
+        CatalogDocument? ReadDocument(string id)
+        {
+            if (!documents.TryGetValue(id, out var document) && repository.Get(id) is { } stored)
+            {
+                document = CopyDocument(stored);
+                documents.Add(id, document);
             }
-        }), cancellationToken);
+
+            return document;
+        }
     }
 
     private static CatalogDocument CopyDocument(CatalogDocument document) =>
