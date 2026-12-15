@@ -50,7 +50,7 @@ SkyCD desktop now stores local data in Couchbase Lite under `%APPDATA%/SkyCD`:
 - `catalog` collection: browser/catalog seed data.
 - `settings` collection: application options (window state, plugin path, language, UI preferences).
 
-Legacy VB.NET/WinForms code is archived for reference/migration and is non-default for new feature work.
+The [archived VB.NET/WinForms sources](https://github.com/SkyCD/SkyCD/tree/46e7c9fd11208d5f2405ae62088d601c3659c915/legacy) are available in Git history.
 
 ![](https://a.fsdn.com/con/app/proj/skycd/screenshots/94408.jpg)
 

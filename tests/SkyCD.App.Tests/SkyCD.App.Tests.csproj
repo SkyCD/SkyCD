@@ -31,8 +31,8 @@
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj" />
     </ItemGroup>
     <ItemGroup>
-        <None Condition="'$(SkyCDNativeAscdProject)' != ''" Include="..\..\legacy\SkyCD\Samples\ftpz.ascd" Link="FormatFixtures\ftpz.ascd" CopyToOutputDirectory="PreserveNewest" />
-        <None Condition="'$(SkyCDNativeAscdProject)' != ''" Include="..\..\legacy\SkyCD\Samples\My Documents.ascd" Link="FormatFixtures\my-documents.ascd" CopyToOutputDirectory="PreserveNewest" />
+        <None Condition="'$(SkyCDNativeAscdProject)' != ''" Update="Fixtures\NativeAscd\ftpz.ascd" Link="FormatFixtures\ftpz.ascd" CopyToOutputDirectory="PreserveNewest" />
+        <None Condition="'$(SkyCDNativeAscdProject)' != ''" Update="Fixtures\NativeAscd\my-documents.ascd" Link="FormatFixtures\my-documents.ascd" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\SkyCD.Plugin.*.Tests\Fixtures\**\*" Link="FormatFixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <None Include="$(PkgSkyCD_UI_Components)/source/**/*" Link="ComponentSource/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
         <None Include="FormatFixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
