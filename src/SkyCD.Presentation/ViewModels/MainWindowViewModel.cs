@@ -69,15 +69,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         var previous = backgroundMediaSync;
         backgroundMediaSync = null;
-        if (value && catalogRepository is not null && !isDisposed && backgroundMediaSyncSuspension is null)
+        if (value && catalogRepository is not null && editSession is { } edit && !isDisposed && backgroundMediaSyncSuspension is null)
         {
             backgroundMediaSync = new BackgroundMediaSyncService(catalogRepository,
                 async (documents, token, canPublish) =>
                 {
                     var published = await PublishWithMetadataAsync(documents, (enriched, applyMetadata) =>
                     {
-                        var result = new CatalogScanPublisher().PublishDirect(enriched, catalogRepository,
-                            new ScanPublishOptions { CancellationToken = token }, undoManager?.History, applyMetadata);
+                        var result = edit.Publish(enriched, token, applyMetadata);
                         MarkCatalogEdited(result.IsUndoRecorded);
                         UpdateUndoRedoState();
                         RefreshTreeNodes();
@@ -147,7 +146,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly CatalogDocumentRepository? catalogRepository;
     private OpenCatalogState? openCatalogState;
     private CatalogFeatureExtensionManager? catalogFeatures;
-    private readonly CatalogUndoManager? undoManager;
+    private readonly CatalogEditSession? editSession;
     private readonly CatalogTagService? tagService;
     private readonly TagDocumentRepository? tagRepository;
     private readonly CatalogLocationService? locationService;
@@ -194,7 +193,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private const string ItemStatusIconTextPropertyKey = "StatusIconText";
 
     /// <summary>Record deletions between progress reports, so a large subtree keeps the bar moving.</summary>
-    private const int ProgressReportInterval = 100;
 
     public event EventHandler? AddToListRequested;
     public event EventHandler? NewCatalogRequested;
@@ -391,7 +389,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.catalogRepository = catalogRepository as CatalogDocumentRepository
                                  ?? throw new InvalidOperationException(
                                      "Catalog repository must be CatalogDocumentRepository.");
-        this.undoManager = undoManager;
+        editSession = new CatalogEditSession(this.catalogRepository, undoManager);
         this.tagRepository = CreateTagDocuments(this.catalogRepository);
         this.tagService = this.tagRepository is not null
             ? new CatalogTagService(this.catalogRepository, this.tagRepository)
@@ -1043,14 +1041,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// </summary>
     private void AttachHistoryNotifications()
     {
-        if (undoManager is null)
+        if (UndoManager is null)
         {
             return;
         }
 
-        undoManager.MarkAsSaved();
-        undoManager.ActionEvicted += OnHistoryActionEvicted;
-        undoManager.ActionRejected += OnHistoryActionRejected;
+        UndoManager.MarkAsSaved();
+        UndoManager.ActionEvicted += OnHistoryActionEvicted;
+        UndoManager.ActionRejected += OnHistoryActionRejected;
     }
 
     public void RefreshLocalization()
@@ -1083,14 +1081,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             selectedNode.Children.CollectionChanged -= OnSelectedTreeChildrenChanged;
         }
 
-        if (undoManager is not null)
+        if (UndoManager is not null)
         {
-            undoManager.ActionEvicted -= OnHistoryActionEvicted;
-            undoManager.ActionRejected -= OnHistoryActionRejected;
+            UndoManager.ActionEvicted -= OnHistoryActionEvicted;
+            UndoManager.ActionRejected -= OnHistoryActionRejected;
 
             // Disposing history disposes every retained action, which releases its cache pins. Doing this
             // here is what stops a discarded view model from pinning preview artifacts forever.
-            undoManager.Dispose();
+            UndoManager.Dispose();
         }
 
         mediaPreviewImages.Dispose();
@@ -1174,7 +1172,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// names for menu tooltips, and observe capacity events. Snapshot capture and replay stay internal to the
     /// recorded actions; this is configuration and visibility, not a way to push arbitrary edits.
     /// </remarks>
-    public CatalogUndoManager? UndoManager => undoManager;
+    public CatalogUndoManager? UndoManager => editSession?.UndoManager;
 
     private static MenuExtensionManager CreateEmptyMenuExtensionManager()
     {
@@ -1694,7 +1692,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         RefreshTreeNodes();
         RefreshBrowserItemsForSelection();
-        undoManager?.MarkAsSaved();
+        UndoManager?.MarkAsSaved();
         IsDirtyDocument = false;
         ShowTransientStatus(LocalizationService.Current.Get(TextKeys.CreatedANewCatalog));
     }
@@ -1702,12 +1700,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>Drops all undo/redo entries and releases the cache pins they held.</summary>
     private void ResetUndoHistory()
     {
-        if (undoManager is null)
+        if (UndoManager is null)
         {
             return;
         }
 
-        undoManager.Clear();
+        UndoManager.Clear();
         UpdateUndoRedoState();
     }
 
@@ -1757,7 +1755,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         SetProgress(80, LocalizationService.Current.Get(TextKeys.UpdatingBrowser));
         CompleteOperation();
 
-        undoManager?.MarkAsSaved();
+        UndoManager?.MarkAsSaved();
         IsDirtyDocument = false;
     }
 
@@ -1794,7 +1792,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CurrentCatalogPath = filePath;
         CurrentCatalogFormatId = formatId;
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.SavedCatalogTo, GetDisplayFileName(filePath)));
-        undoManager?.MarkAsSaved();
+        UndoManager?.MarkAsSaved();
         IsDirtyDocument = false;
     }
 
@@ -1825,7 +1823,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CurrentCatalogPath = filePath;
         CurrentCatalogFormatId = formatId;
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.SavedCatalogAs, GetDisplayFileName(filePath)));
-        undoManager?.MarkAsSaved();
+        UndoManager?.MarkAsSaved();
         IsDirtyDocument = false;
     }
 
@@ -1923,7 +1921,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                                     }
                                 }
 
-                                undoManager?.RecordPropertyChanges(updated, previous);
+                                UndoManager?.RecordPropertyChanges(updated, previous);
                                 changed = true;
                             }
                         }
@@ -1939,7 +1937,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             var tagged = catalogRepository.Get(selectedId);
                             if (tagged is not null)
                             {
-                                undoManager?.RecordTagsChange(tagged, oldTagIds, newTagIds);
+                                UndoManager?.RecordTagsChange(tagged, oldTagIds, newTagIds);
                             }
 
                             changed = true;
@@ -1981,53 +1979,39 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (!isUndoRecorded)
         {
-            undoManager?.History.InvalidateSavedRevision();
+            UndoManager?.History.InvalidateSavedRevision();
         }
 
-        IsDirtyDocument = undoManager?.IsDirty ?? true;
+        IsDirtyDocument = UndoManager?.IsDirty ?? true;
     }
 
     private void UpdateUndoRedoState()
     {
-        CanUndo = undoManager?.CanUndo ?? false;
-        CanRedo = undoManager?.CanRedo ?? false;
+        CanUndo = UndoManager?.CanUndo ?? false;
+        CanRedo = UndoManager?.CanRedo ?? false;
     }
 
     private void RunCatalogEdit(string displayName, Action apply)
     {
-        undoManager?.BeginTransaction(displayName);
-        try
-        {
-            if (catalogRepository is not null)
-            {
-                DatabaseGate.InBatch(catalogRepository.Collection.Database, apply);
-            }
-            else
-            {
-                apply();
-            }
-            undoManager?.CommitTransaction();
-        }
-        catch
-        {
-            undoManager?.RollbackTransaction();
-            throw;
-        }
+        if (editSession is { } edit)
+            edit.Apply(displayName, apply);
+        else
+            apply();
     }
 
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private async Task Undo()
     {
-        if (undoManager?.CanUndo != true)
+        if (UndoManager?.CanUndo != true)
         {
             return;
         }
 
-        var actionName = undoManager.UndoActionName;
+        var actionName = UndoManager.UndoActionName;
         var selectedIds = GetSelectedBrowserItems().Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
         try
         {
-            await undoManager.UndoAsync();
+            await UndoManager.UndoAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -2049,7 +2033,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RestoreHistorySelection(selectedIds);
         RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
-        IsDirtyDocument = undoManager.IsDirty;
+        IsDirtyDocument = UndoManager.IsDirty;
         openCatalogState?.NotifyLiveSourceFoldersChanged();
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.UndoCompleted, actionName ?? string.Empty));
     }
@@ -2057,16 +2041,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanRedo))]
     private async Task Redo()
     {
-        if (undoManager is null)
+        if (UndoManager is null)
         {
             return;
         }
 
-        var actionName = undoManager.RedoActionName;
+        var actionName = UndoManager.RedoActionName;
         var selectedIds = GetSelectedBrowserItems().Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
         try
         {
-            await undoManager.RedoAsync();
+            await UndoManager.RedoAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -2084,7 +2068,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RestoreHistorySelection(selectedIds);
         RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
-        IsDirtyDocument = undoManager.IsDirty;
+        IsDirtyDocument = UndoManager.IsDirty;
         openCatalogState?.NotifyLiveSourceFoldersChanged();
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.RedoCompleted, actionName ?? string.Empty));
     }
@@ -2145,7 +2129,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var cancellationToken = options?.CancellationToken ?? CancellationToken.None;
         var result = await PublishWithMetadataAsync(staged, (enriched, applyMetadata) =>
         {
-            if (catalogRepository is null)
+            if (editSession is not { } edit)
             {
                 PublishImportedDocuments(enriched, cancellationToken, applyMetadata);
                 store.DropSession(sessionId);
@@ -2157,8 +2141,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 };
             }
 
-            return new CatalogScanPublisher().PublishStaged(
-                store, sessionId, catalogRepository, options, undoManager?.History, enriched, applyMetadata);
+            return edit.PublishStaged(store, sessionId, options, enriched, applyMetadata);
         }, null, cancellationToken, describeNewFiles: true, includeMetadata: includeMetadata);
 
         UpdateUndoRedoState();
@@ -2538,10 +2521,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         var isUndoRecorded = false;
-        if (catalogRepository is not null)
+        if (editSession is { } edit)
         {
-            var result = new CatalogScanPublisher().PublishDirect(documents, catalogRepository,
-                new ScanPublishOptions { CancellationToken = cancellationToken }, undoManager?.History, applyMetadata);
+            var result = edit.Publish(documents, cancellationToken, applyMetadata);
             isUndoRecorded = result.IsUndoRecorded;
         }
         else if (inMemoryCatalogEntries is not null)
@@ -2731,11 +2713,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         // The removed set includes every descendant, which the selection alone does not: recording only the
         // selection is what made undoing a folder deletion restore the folder and lose its contents.
         IReadOnlyList<CatalogDocument> removedDocuments;
-        if (catalogRepository is not null)
+        if (editSession is { } edit)
         {
             StartOperation(LocalizationService.Current.Get(TextKeys.Deleting));
             removedDocuments = await Task.Run(() =>
-                    DeleteCatalogEntriesFromRepository(itemsToDelete, new DeletionProgressReporter(this)))
+                    edit.DeleteEntries(itemsToDelete, new DeletionProgressReporter(this)))
                 .ConfigureAwait(true);
             ForgetRemovedCatalogEntries(removedDocuments);
         }
@@ -2764,7 +2746,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         // A refusal only counts when there is a history to refuse it; the in-memory view model has none and
         // must keep reporting a plain deletion.
-        var deletionIsNotUndoable = undoManager is not null && !undoManager.RecordDeletion(removedDocuments);
+        var deletionIsNotUndoable = editSession?.RecordDeletion(removedDocuments) == false;
         UpdateUndoRedoState();
 
         // Remove deleted items from BrowserItems directly instead of calling RefreshBrowserItemsForSelection()
@@ -2835,16 +2817,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         // tree filters out of view and the browser cannot place — the user is told the delete was undone
         // while the tree shows nothing at all.
         IReadOnlyList<CatalogDocument> removedDocuments;
-        if (catalogRepository is not null)
+        if (editSession is { } edit)
         {
             StartOperation(LocalizationService.Current.Get(TextKeys.Deleting));
-            removedDocuments = await Task.Run<IReadOnlyList<CatalogDocument>>(() =>
-            {
-                var target = catalogRepository.Get(targetNode.Key);
-                return target is null
-                    ? []
-                    : DeleteCatalogEntriesFromRepository([target], new DeletionProgressReporter(this));
-            }).ConfigureAwait(true);
+            removedDocuments = await Task.Run(() =>
+                    edit.DeleteEntry(targetNode.Key, new DeletionProgressReporter(this)))
+                .ConfigureAwait(true);
             ForgetRemovedCatalogEntries(removedDocuments);
         }
         else if (inMemoryCatalogEntries is not null)
@@ -2867,7 +2845,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         // quietly replay some earlier, unrelated operation.
         var nodeHadNoRecord = removedDocuments.Count == 0;
         var deletionIsNotUndoable = nodeHadNoRecord ||
-                                    (undoManager is not null && !undoManager.RecordDeletion(removedDocuments));
+                                    (editSession?.RecordDeletion(removedDocuments) == false);
         UpdateUndoRedoState();
 
         DetachTreeNode(parentNode, targetNode);
@@ -2956,7 +2934,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// In-memory counterpart of <see cref="DeleteCatalogEntriesFromRepository"/>: expands to the full subtree
+    /// In-memory counterpart of <see cref="CatalogEditSession.DeleteEntries"/>: expands to the full subtree
     /// and returns what was removed, so the caller records a snapshot undo can actually restore.
     /// </summary>
     private async Task<IReadOnlyList<CatalogDocument>> DeleteCatalogEntriesFromInMemoryAsync(
@@ -3180,7 +3158,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             RunCatalogEdit(LocalizationService.Current.Get(TextKeys.Rename), () =>
             {
                 catalogRepository.Save(stored.Id, stored.WithName(newName));
-                undoManager?.RecordRename(stored, stored.Name, newName);
+                UndoManager?.RecordRename(stored, stored.Name, newName);
             });
             UpdateUndoRedoState();
             return true;
@@ -3372,7 +3350,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void RevealRestoredTreeNode()
     {
-        var restoredNode = undoManager?.History.LastCompletedAction?.AffectedEntryIds
+        var restoredNode = UndoManager?.History.LastCompletedAction?.AffectedEntryIds
             .Select(id => treeNodesByKey.GetValueOrDefault(id))
             .FirstOrDefault(node => node is not null);
         if (restoredNode is null)
@@ -3942,7 +3920,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     if (oldStatuses.TryGetValue(target, out var oldStatus))
                     {
-                        undoManager?.RecordStatusChange(target, oldStatus.Status, status.Name, oldStatus.UnresolvedAscdStatus);
+                        UndoManager?.RecordStatusChange(target, oldStatus.Status, status.Name, oldStatus.UnresolvedAscdStatus);
                     }
                 }
             }
@@ -3954,7 +3932,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     if (oldStatuses.TryGetValue(target, out var oldStatus))
                     {
-                        undoManager?.RecordStatusChange(target, oldStatus.Status, null, oldStatus.UnresolvedAscdStatus);
+                        UndoManager?.RecordStatusChange(target, oldStatus.Status, null, oldStatus.UnresolvedAscdStatus);
                     }
                 }
             }
@@ -3965,7 +3943,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 foreach (var target in targets)
                 {
                     catalogRepository.Save(target.Id, target);
-                    undoManager?.RecordPropertyChanges(target, oldProperties[target.Id]);
+                    UndoManager?.RecordPropertyChanges(target, oldProperties[target.Id]);
                 }
             }
 
@@ -4019,7 +3997,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (changes.Count > 0)
         {
-            undoManager?.RecordTagsBatchChange(changes);
+            UndoManager?.RecordTagsBatchChange(changes);
         }
 
         ShowTransientStatus(allAssigned
@@ -4055,7 +4033,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         var dialog = new TagsDialogViewModel(
             tagService,
-            undoManager,
+            UndoManager,
             catalogRepository,
             tagRepository,
             onChanged: () =>
@@ -4468,7 +4446,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 Status = stored.Status,
                 Properties = new PropertiesCollection(stored.Properties)
             });
-            undoManager?.RecordRename(stored, stored.Name, requestedName);
+            UndoManager?.RecordRename(stored, stored.Name, requestedName);
             RefreshTreeNodes();
             RefreshBrowserItemsForSelection();
             SelectedBrowserItem = BrowserItems.FirstOrDefault(item => item.Id == stored.Id);
@@ -5719,93 +5697,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return inMemoryEntries;
     }
 
-    /// <summary>
-    /// Deletes the given entries together with every descendant, and returns the complete set of documents
-    /// that was removed.
-    /// </summary>
-    /// <returns>
-    /// The authoritative snapshot of everything deleted, which is what undo has to restore. Returning it is
-    /// the point: the caller cannot reconstruct the descendant set afterwards, because the records are gone.
-    /// Documents are read from the repository rather than taken from the caller's list, so the snapshot holds
-    /// what was actually stored and not a view-model overlay copy.
-    /// </returns>
-    private IReadOnlyList<CatalogDocument> DeleteCatalogEntriesFromRepository(IReadOnlyList<CatalogDocument> items,
-        IProgress<int>? progress)
-    {
-        if (catalogRepository is null || items.Count == 0)
-        {
-            return [];
-        }
-
-        var itemIds = items
-            .Select(static entry => entry.Id)
-            .Where(static id => !string.IsNullOrWhiteSpace(id))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-
-        var descendants = catalogRepository.GetDescendantsOf(itemIds);
-        var descendantsById = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
-        foreach (var descendant in descendants)
-        {
-            if (!string.IsNullOrWhiteSpace(descendant.Id))
-            {
-                descendantsById.TryAdd(descendant.Id, descendant);
-            }
-        }
-
-        var allIdsToDelete = itemIds
-            .Concat(descendantsById.Keys)
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-
-        // The snapshot reuses the documents the descendant walk already loaded; only the selected roots need
-        // their own read. One Get per removed id was most of the UI time for a large subtree.
-        var rootsById = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
-        foreach (var item in items)
-        {
-            if (!string.IsNullOrWhiteSpace(item.Id))
-            {
-                rootsById[item.Id] = catalogRepository.Get(item.Id) ?? item;
-            }
-        }
-
-        var snapshot = new List<CatalogDocument>(allIdsToDelete.Length);
-        foreach (var id in allIdsToDelete)
-        {
-            if (rootsById.TryGetValue(id, out var root))
-            {
-                snapshot.Add(root);
-            }
-            else if (descendantsById.TryGetValue(id, out var descendant))
-            {
-                snapshot.Add(descendant);
-            }
-        }
-
-        var total = allIdsToDelete.Length;
-        var processed = 0;
-        DatabaseGate.InBatch(catalogRepository.Collection.Database, () =>
-        {
-            foreach (var id in allIdsToDelete)
-            {
-                using var descendantDocument = catalogRepository.Collection.GetDocument(id);
-                if (descendantDocument is not null)
-                {
-                    catalogRepository.Collection.Delete(descendantDocument);
-                }
-
-                processed++;
-                if (progress is not null && (processed % ProgressReportInterval == 0 || processed == total))
-                {
-                    progress.Report(Math.Clamp(processed * 100 / total, 0, 100));
-                }
-            }
-        });
-        catalogRepository.InvalidateSnapshot();
-
-        return snapshot;
-    }
-
     /// <summary>Applies catalog bookkeeping for documents already removed from the repository.</summary>
     private void ForgetRemovedCatalogEntries(IReadOnlyList<CatalogDocument> removedDocuments)
     {
@@ -6164,7 +6055,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             service.AddEntries(collectionId, targetIds);
         }
 
-        undoManager?.RecordCollectionEntriesChanged(
+        UndoManager?.RecordCollectionEntriesChanged(
             collectionRepository,
             collectionId,
             oldIds,
@@ -6271,7 +6162,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         try
         {
             var created = collectionService.CreateCollectionWithDefaultName(LocalizationService.Current.Get(AppUiKeys.NewCollection));
-            undoManager?.RecordCollectionCreated(collectionRepository, created);
+            UndoManager?.RecordCollectionCreated(collectionRepository, created);
             MarkCatalogEdited(isUndoRecorded: true);
             UpdateUndoRedoState();
             RefreshCollectionsMenuItems();
@@ -6318,7 +6209,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             BuildQuickFindCollectionQuery(text));
         if (created)
         {
-            undoManager?.RecordCollectionCreated(collectionRepository, collection);
+            UndoManager?.RecordCollectionCreated(collectionRepository, collection);
             MarkCatalogEdited(isUndoRecorded: true);
             UpdateUndoRedoState();
             RefreshCollectionsMenuItems();
@@ -6390,7 +6281,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         return new CollectionsDialogViewModel(
             collectionService,
-            undoManager,
+            UndoManager,
             catalogRepository,
             collectionRepository,
             selectedEntryIdsProvider: () => GetSelectedBrowserItems()
