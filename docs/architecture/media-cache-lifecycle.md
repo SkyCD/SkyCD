@@ -66,8 +66,8 @@ Artifact bytes are Couchbase Lite **blobs** on the record document under `blob:<
 so references stay valid across machines and can be verified without the original media.
 
 `InMemoryMediaCacheStore` implements the same contract for hosts without a catalog database and for tests.
-`MediaCacheStore.Create(database)` and `MediaCacheStore.Create(repositoryManager)` pick the backend, the
-same way `CatalogScanStagingStore` does. Both share `MediaCacheStoreBase`, which holds the lifecycle rules.
+`MediaCacheStore.Create(database)` and `MediaCacheStore.Create(repositoryManager)` pick the backend.
+Both share `MediaCacheStoreBase`, which holds the lifecycle rules.
 
 Writes are payload-preserving: saving a record without artifact bytes keeps the blobs already stored for
 the references it still declares. State changes therefore never drop a preview.
