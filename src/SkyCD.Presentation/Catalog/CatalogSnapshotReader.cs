@@ -54,18 +54,28 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         return Enumerate(snapshot, cancellationToken);
     }
 
-    internal CatalogRecord? GetDocument(string id)
+    internal async Task<CatalogRecord?> GetDocumentAsync(string id, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        var generation = catalog.Generation;
         var repository = catalog.Repository;
         if (repository is null)
         {
             return null;
         }
 
-        return DatabaseGate.Run<CatalogRecord?>(repository.Collection.Database, () =>
-            ReferenceEquals(catalog.Repository, repository) && repository.Get(id) is { } document
+        // Couchbase Lite's document lookup is synchronous, so run it off the caller's context.
+        var record = await Task.Run(() => DatabaseGate.Run<CatalogRecord?>(repository.Collection.Database, () =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return catalog.Generation == generation && ReferenceEquals(catalog.Repository, repository) &&
+                   repository.Get(id) is { } document
                 ? CatalogRecordProjection.Read(document, secretNames: resolveSecretNames?.Invoke(), copyPropertyValues: true)
-                : null);
+                : null;
+        }), cancellationToken).ConfigureAwait(false);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return catalog.Generation == generation ? record : null;
     }
 
     private static CatalogDocument CopyDocument(CatalogDocument document) =>

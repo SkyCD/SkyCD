@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.App.InternetSources;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
+using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
@@ -24,24 +25,30 @@ public partial class MainWindow
 {
     private const double InternetFileDragThreshold = 6;
     private (PointerPressedEventArgs Press, Point Origin, string FileId)? pendingInternetFileDrag;
+    private CancellationTokenSource? internetDragLookup;
     private bool internetFileDragActive;
 
     private void InitializeInternetFileDrag()
     {
         MainBrowserItemsView.AddHandler(PointerPressedEvent, OnInternetFilePointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnInternetFilePointerMoved, RoutingStrategies.Tunnel);
-        AddHandler(PointerReleasedEvent, (_, _) => pendingInternetFileDrag = null, RoutingStrategies.Tunnel);
-        Deactivated += (_, _) => pendingInternetFileDrag = null;
+        AddHandler(PointerReleasedEvent, (_, _) => CancelPendingInternetDrag(), RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => CancelPendingInternetDrag();
+    }
+
+    private void CancelPendingInternetDrag()
+    {
+        pendingInternetFileDrag = null;
+        internetDragLookup?.Cancel();
     }
 
     private void OnInternetFilePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        pendingInternetFileDrag = null;
+        CancelPendingInternetDrag();
         if (internetFileDragActive || e.Pointer.Type != PointerType.Mouse ||
             e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             e.Source is not Visual source || FindAncestor<TextBox>(source) is not null ||
-            FindAncestor<ListBoxItem>(source)?.DataContext is not CatalogDocument document ||
-            ResolveInternetDownload(document.Id) is null)
+            FindAncestor<ListBoxItem>(source)?.DataContext is not CatalogDocument { Type: CatalogDocumentType.File } document)
         {
             return;
         }
@@ -69,14 +76,30 @@ public partial class MainWindow
         }
 
         pendingInternetFileDrag = null;
-        if (ResolveInternetDownload(drag.FileId) is not { } file)
-        {
-            return;
-        }
-
-        e.Handled = true;
+        using var lookup = new CancellationTokenSource();
+        internetDragLookup = lookup;
         await RunUiActionAsync(async () =>
         {
+            InternetSourceFile? file;
+            try
+            {
+                file = await ResolveInternetDownloadAsync(drag.FileId, lookup.Token);
+                lookup.Token.ThrowIfCancellationRequested();
+            }
+            finally
+            {
+                if (ReferenceEquals(internetDragLookup, lookup))
+                {
+                    internetDragLookup = null;
+                }
+            }
+
+            if (file is null)
+            {
+                return;
+            }
+
+            e.Handled = true;
             internetFileDragActive = true;
             try
             {
@@ -134,9 +157,19 @@ public partial class MainWindow
         });
     }
 
-    private InternetSourceFile? ResolveInternetDownload(string fileId)
+    private async Task<InternetSourceFile?> ResolveInternetDownloadAsync(string fileId, CancellationToken cancellationToken)
     {
-        var file = subscribedViewModel?.GetInternetSourceFile(fileId);
+        if (subscribedViewModel is not { } viewModel)
+        {
+            return null;
+        }
+
+        var file = await viewModel.GetInternetSourceFileAsync(fileId, cancellationToken);
+        if (!ReferenceEquals(subscribedViewModel, viewModel))
+        {
+            return null;
+        }
+
         return file?.LiveFolderType is { } type && !pluginManager.GetCapabilities<ILiveSource>().Any(source =>
             source.Type == LiveSourceType.InternetSource && source is IRemoteCatalogFileSession && source.SupportedFolderTypes.Contains(type, StringComparer.Ordinal))
             ? null

@@ -321,7 +321,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             new CatalogRecord(transferPath, "asset.txt", CatalogRecordKind.File) { Path = "reports/asset.txt" });
         var directory = Assert.Single(context.Catalog.GetChildrenOf(first.Id));
         var entry = Assert.Single(context.Catalog.GetChildrenOf(directory.Id));
-        var download = Assert.IsType<InternetSourceFile>(viewModel.GetInternetSourceFile(entry.Id));
+        var download = Assert.IsType<InternetSourceFile>(await viewModel.GetInternetSourceFileAsync(entry.Id));
         Assert.True(download.CanDrop);
         using var stream = new MemoryStream();
 
@@ -472,10 +472,10 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             Assert.Equal("license key", CatalogPropertyProtection.Read("live_secret", stored.Properties["live_secret"]));
             var read = Assert.Single(await service.ReadDocumentsAsync().ToArrayAsync(), record => record.Id == stored.Id);
             Assert.False(read.Properties.ContainsKey("live_secret"));
-            var lookup = Assert.IsType<CatalogRecord>(service.GetDocument(stored.Id));
+            var lookup = Assert.IsType<CatalogRecord>(await service.GetDocumentAsync(stored.Id));
             Assert.Equal(read.ParentId, lookup.ParentId);
             Assert.False(lookup.Properties.ContainsKey("live_secret"));
-            Assert.Null(service.GetDocument("missing-record"));
+            Assert.Null(await service.GetDocumentAsync("missing-record"));
         }
         finally
         {
@@ -554,6 +554,40 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         await service.DeleteAsync(source.Tokens[1], entry.Id);
         Assert.Empty(context.Catalog.GetChildrenOf(folder.Id));
         Assert.Empty(failures);
+    }
+
+    [Fact]
+    public async Task DocumentLookupAwaitsTheDatabaseAndHonorsCancellation()
+    {
+        using var context = new TestContext();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        var service = host.ForPlugin("skycd.test");
+        var gateHeld = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var releaseGate = new ManualResetEventSlim();
+        using var cancellation = new CancellationTokenSource();
+        var holder = Task.Run(() => DatabaseGate.Run(context.Catalog.Collection.Database, () =>
+        {
+            gateHeld.SetResult();
+            Assert.True(releaseGate.Wait(TimeSpan.FromSeconds(5)));
+        }));
+
+        try
+        {
+            await gateHeld.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var lookup = service.GetDocumentAsync("library", cancellation.Token);
+            Assert.False(lookup.IsCompleted);
+            cancellation.Cancel();
+            releaseGate.Set();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => lookup);
+        }
+        finally
+        {
+            releaseGate.Set();
+            await holder;
+        }
     }
 
     [Theory]

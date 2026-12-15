@@ -1,4 +1,4 @@
-using System.Linq;
+using System.Threading;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
@@ -26,9 +26,10 @@ public partial class MainWindowViewModel
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } document &&
         InternetSourceRefreshSettings.SupportsRefresh(document) ? document : null;
 
-    public InternetSourceFile? GetInternetSourceFile(string id)
+    public async Task<InternetSourceFile?> GetInternetSourceFileAsync(string id, CancellationToken cancellationToken = default)
     {
-        if (isDisposed || IsCatalogLoading || FindCatalogDocument(id) is not { } document)
+        cancellationToken.ThrowIfCancellationRequested();
+        if (isDisposed || !IsCatalogInteractionEnabled || FindCatalogDocument(id) is not { } document)
         {
             return null;
         }
@@ -44,12 +45,29 @@ public partial class MainWindowViewModel
             return null;
         }
 
+        var generation = openCatalogState?.Generation;
+        var sources = catalogFileSources;
         var fileRecord = CatalogRecordProjection.Read(document, secretNames: catalogFileSecretNames);
-        var provider = catalogFileSources.FirstOrDefault(source => source.CanCopyFile(fileRecord));
-        return provider is null ? null : new InternetSourceFile(document.Name, document.Size, parent)
+        foreach (var provider in sources)
         {
-            CopyLegacyFileAsync = (target, token) => provider.CopyFileAsync(fileRecord, target, token)
-        };
+            var canCopy = await provider.CanCopyFileAsync(fileRecord, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (isDisposed || !IsCatalogInteractionEnabled || generation != openCatalogState?.Generation ||
+                !ReferenceEquals(sources, catalogFileSources))
+            {
+                return null;
+            }
+
+            if (canCopy)
+            {
+                return new InternetSourceFile(document.Name, document.Size, parent)
+                {
+                    CopyLegacyFileAsync = (target, token) => provider.CopyFileAsync(fileRecord, target, token)
+                };
+            }
+        }
+
+        return null;
     }
 
     public bool CanAddToCatalogParent(string? id)

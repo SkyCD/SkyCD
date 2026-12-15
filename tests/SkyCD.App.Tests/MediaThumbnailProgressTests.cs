@@ -245,7 +245,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
 
     private sealed class ManualFileSource : ICatalogFileSource
     {
-        public bool CanCopyFile(CatalogRecord file) => false;
+        public Task<bool> CanCopyFileAsync(CatalogRecord file, CancellationToken cancellationToken) => Task.FromResult(false);
 
         public Task CopyFileAsync(CatalogRecord file, Stream destination,
             CancellationToken cancellationToken) => throw new NotSupportedException();
