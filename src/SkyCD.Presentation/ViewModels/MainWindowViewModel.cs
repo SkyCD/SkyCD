@@ -2446,7 +2446,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             }
                         }
                     }
-                    if (describeNewFiles && catalogMetadataWorkflow?.CanRequestField(KnownPropertyKeys.Description) == true)
+                    if (describeNewFiles && catalogMetadataWorkflow?.CanRunOptInLookup == true)
                     {
                         var existingIds = existing.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
                         var published = result is ScanPublishResult scan ? scan.PublishedDocuments : prepared;
@@ -2473,7 +2473,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private async Task DescribeAddedFilesAsync(string[] entryIds, IOperationProgress? progress, CancellationToken cancellationToken)
     {
-        if (entryIds.Length == 0 || catalogMetadataWorkflow is not { } metadata || !metadata.CanRequestField(KnownPropertyKeys.Description) ||
+        if (entryIds.Length == 0 || catalogMetadataWorkflow is not { } metadata || !metadata.CanRunOptInLookup ||
             catalogRepository is not { } repository || cancellationToken.IsCancellationRequested)
             return;
 

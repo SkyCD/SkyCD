@@ -132,7 +132,7 @@ envelope so the catalog can be unlocked later.
 - For a provider that produces a catalog description on request, implement `IMetadataGatherer`,
   write `KnownPropertyKeys.Description` to the properties dictionary in
   `GatherAsync`. Set `IsOptIn` when the provider should run only on request, and use
-  `MetadataGatheringInput.RequestedPropertyKeys` to distinguish targeted requests from general scans.
+  the existing metadata dictionary for thumbnails and the source stream for audio.
   The host stores the returned description with the other metadata facts.
 
 ## Metadata plugin priority

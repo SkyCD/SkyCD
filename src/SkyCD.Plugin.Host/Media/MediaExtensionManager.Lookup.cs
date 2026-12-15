@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,9 +29,9 @@ public sealed partial class MediaExtensionManager
     public IEnumerable<IMetadataGatherer> LookupSources(bool includeOptIn) =>
         lookupProviders.Value.Select(Gatherer).Where(source => includeOptIn || !source.IsOptIn);
 
-    public bool CanRequestField(string key)
+    public bool CanRunOptInLookup()
     {
-        using var input = new MetadataGatheringInput { RequestedPropertyKeys = [key] };
+        using var input = new MetadataGatheringInput();
         return LookupSources(includeOptIn: true).Any(source => source.IsOptIn && CanGather(source));
 
         bool CanGather(IMetadataGatherer source)
@@ -53,7 +52,7 @@ public sealed partial class MediaExtensionManager
         IReadOnlyDictionary<string, string> CollectedProperties)> FetchAsync(IReadOnlyList<string> sourceIds,
         MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, TimeSpan timeout,
         CancellationToken cancellationToken, MetadataGatheringInput? file = null,
-        IReadOnlyDictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>? artifacts = null, IReadOnlyList<string>? requestedPropertyKeys = null,
+        IReadOnlyDictionary<string, byte[]>? cachedPreviews = null,
         bool throwOnFailure = false)
     {
         ArgumentNullException.ThrowIfNull(sourceIds);
@@ -63,7 +62,13 @@ public sealed partial class MediaExtensionManager
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<MetadataGatheringResult>();
-        var collected = MetadataPipeline.CreateCollection(MetadataPropertyText.FromStrings(properties));
+        var values = MetadataPropertyText.FromStrings(properties);
+        if (cachedPreviews is not null)
+        {
+            foreach (var (key, preview) in cachedPreviews)
+                values[key] = preview;
+        }
+        var collected = MetadataPipeline.CreateCollection(values);
         var pipeline = new MetadataPipeline(MetadataQueue, collected);
 
         var selected = sourceIds
@@ -126,17 +131,13 @@ public sealed partial class MediaExtensionManager
                 ? new MetadataGatheringInput
                 {
                     Path = location,
-                    MimeType = mimeType,
-                    RequestedPropertyKeys = requestedPropertyKeys ?? [],
-                    Artifacts = artifacts ?? ReadOnlyDictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>.Empty
+                    MimeType = mimeType
                 }
                 : new MetadataGatheringInput(file.Stream)
                 {
                     Path = file.Path ?? location,
                     MimeType = mimeType,
-                    FileName = file.FileName,
-                    RequestedPropertyKeys = requestedPropertyKeys ?? [],
-                    Artifacts = artifacts ?? ReadOnlyDictionary<string, IReadOnlyList<ReadOnlyMemory<byte>>>.Empty
+                    FileName = file.FileName
                 };
             return await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, token, input)
                 .ConfigureAwait(false);

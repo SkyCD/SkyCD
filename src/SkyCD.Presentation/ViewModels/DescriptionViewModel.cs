@@ -37,7 +37,7 @@ public sealed partial class DescriptionViewModel : ObservableObject
     public bool CanGenerate => CanShowGenerate && !IsBusy;
     public bool CanCopy => HasDescription;
     public bool CanClear => CanShowClear && !IsBusy;
-    public bool CanShowGenerate => catalogDescription is null && metadata?.CanRequestField(KnownPropertyKeys.Description) == true;
+    public bool CanShowGenerate => catalogDescription is null && metadata?.CanRunOptInLookup == true;
     public bool CanShowClear => catalogDescription is null &&
         metadata?.CanClearField(entryId, KnownPropertyKeys.Description) == true;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorText);

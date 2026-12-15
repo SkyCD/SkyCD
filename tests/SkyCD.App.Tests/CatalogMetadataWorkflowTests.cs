@@ -178,13 +178,14 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         public string DisplayName => "Description";
         public bool IsOptIn => true;
 
-        public bool IsSupported(MetadataGatheringInput input) =>
-            input.RequestedPropertyKeys.Contains(KnownPropertyKeys.Description, StringComparer.OrdinalIgnoreCase);
+        public bool IsSupported(MetadataGatheringInput input) => true;
 
         public int Calls { get; private set; }
         public string? SeenTitle { get; private set; }
         public string? SeenExcerpt { get; private set; }
-        public IReadOnlyList<ReadOnlyMemory<byte>> SeenImages { get; private set; } = [];
+        public byte[]? SeenThumbnail { get; private set; }
+        public byte[]? SeenCover { get; private set; }
+        public string? SeenFileName { get; private set; }
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
@@ -197,9 +198,11 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
             MetadataGatheringInput input, CancellationToken cancellationToken)
         {
             Calls++;
+            SeenFileName = input.FileName;
             SeenTitle = properties.TryGetValue("Title", out var title) ? title as string : null;
             SeenExcerpt = properties.TryGetValue("TextExcerpt", out var excerpt) ? excerpt as string : null;
-            SeenImages = input.Artifacts.GetValueOrDefault("image/png") ?? [];
+            SeenThumbnail = properties.TryGetValue(KnownPropertyKeys.Thumbnail, out var thumbnail) ? thumbnail as byte[] : null;
+            SeenCover = properties.TryGetValue(KnownPropertyKeys.CoverImage, out var cover) ? cover as byte[] : null;
             properties[KnownPropertyKeys.Description] = "Generated description";
             return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
@@ -316,17 +319,17 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
             [
                 new()
                 {
-                    Key = "Thumbnail", ContentType = "image/png", Length = image.Length,
+                    Key = KnownPropertyKeys.Thumbnail, ContentType = "image/png", Length = image.Length,
                     Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image))
                 },
                 new()
                 {
-                    Key = "Cover", ContentType = "image/png", Length = cover.Length,
+                    Key = KnownPropertyKeys.CoverImage, ContentType = "image/png", Length = cover.Length,
                     Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(cover))
                 }
             ]
         };
-        store.Save(new MediaCachePayload(record, new Dictionary<string, byte[]> { ["Thumbnail"] = image, ["Cover"] = cover }));
+        store.Save(new MediaCachePayload(record, new Dictionary<string, byte[]> { [KnownPropertyKeys.Thumbnail] = image, [KnownPropertyKeys.CoverImage] = cover }));
         var gatherer = new DescriptionGatherer();
         var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
             new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
@@ -341,9 +344,8 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal(1, gatherer.Calls);
         Assert.Equal("Example", gatherer.SeenTitle);
         Assert.Equal("Excerpt", gatherer.SeenExcerpt);
-        Assert.Equal(2, gatherer.SeenImages.Count);
-        Assert.Contains(gatherer.SeenImages, payload => payload.Span.SequenceEqual(image));
-        Assert.Contains(gatherer.SeenImages, payload => payload.Span.SequenceEqual(cover));
+        Assert.Equal(image, gatherer.SeenThumbnail);
+        Assert.Equal(cover, gatherer.SeenCover);
 
         var offline = new CatalogMetadataWorkflow(stack.Catalog, store, new MediaExtensionManager([]));
         Assert.Equal("Generated description", offline.ReadField(entry.Id, KnownPropertyKeys.Description));
@@ -375,6 +377,26 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         await dialog.Description.GenerateCommand.ExecuteAsync(null);
         Assert.Equal("Generated description", dialog.InfoProperties[dialog.DescriptionHeader]);
         Assert.Equal(1, gatherer.Calls);
+    }
+
+    [Fact]
+    public async Task ExplicitAudioDescriptionReceivesTheAvailableSourceStream()
+    {
+        using var stack = new Stack();
+        using var store = StoreOf(stack);
+        using var workspace = new TestWorkspace();
+        var entry = Entry("audio", "sample.mp3");
+        var path = Path.Combine(workspace.Root, entry.Name);
+        await File.WriteAllBytesAsync(path, new byte[entry.Size]);
+        entry.Properties[KnownPropertyKeys.FullName] = path;
+        stack.Catalog.Save(entry.Id, entry);
+        var gatherer = new DescriptionGatherer();
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
+            new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
+
+        Assert.True(await workflow.EnrichAsync(entry.Id, CancellationToken.None,
+            requestedField: KnownPropertyKeys.Description, includeOptIn: true));
+        Assert.Equal(entry.Name, gatherer.SeenFileName);
     }
 
     [Fact]

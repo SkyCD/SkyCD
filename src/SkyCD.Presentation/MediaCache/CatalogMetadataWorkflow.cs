@@ -45,7 +45,7 @@ public sealed class CatalogMetadataWorkflow
 
     public bool IsAvailable => sources.LookupSources(includeOptIn: true).Any();
 
-    public bool CanRequestField(string key) => sources.CanRequestField(key);
+    public bool CanRunOptInLookup => sources.CanRunOptInLookup();
 
     public async Task<bool> EnrichAsync(string entryId, CancellationToken cancellationToken, bool preserveMissingFacts = false,
         string? requestedField = null, bool includeOptIn = false, bool attachOriginalFile = false,
@@ -87,7 +87,7 @@ public sealed class CatalogMetadataWorkflow
             await CaptureOptInMetadataAsync(entry, cancellationToken).ConfigureAwait(false);
 
         var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var cachedArtifacts = new Dictionary<string, List<ReadOnlyMemory<byte>>>(StringComparer.OrdinalIgnoreCase);
+        var cachedPreviews = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         var remainingBytes = 4 * 1024 * 1024;
         var currentRecords = store.GetRecordsForEntry(entry.Id).Where(record =>
                 record.Fingerprint == fingerprint && record.State == MediaCacheRecordState.Captured)
@@ -113,27 +113,32 @@ public sealed class CatalogMetadataWorkflow
                 continue;
             foreach (var artifact in record.Artifacts)
             {
-                if (artifact.Length <= 0 || artifact.Length > remainingBytes ||
-                    !(artifact.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ||
-                      artifact.ContentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase)))
+                if (artifact.Length <= 0 || artifact.Length > remainingBytes || cachedPreviews.ContainsKey(artifact.Key) ||
+                    artifact.Key is not (KnownPropertyKeys.Thumbnail or KnownPropertyKeys.CoverImage) ||
+                    !artifact.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
                     continue;
                 if (store.TryReadArtifact(record.Id, artifact.Key, out var data) && data.Length <= remainingBytes &&
                     Convert.ToHexString(SHA256.HashData(data)).Equals(artifact.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!cachedArtifacts.TryGetValue(artifact.ContentType, out var payloads))
-                    {
-                        payloads = [];
-                        cachedArtifacts.Add(artifact.ContentType, payloads);
-                    }
-                    payloads.Add(data);
+                    cachedPreviews.Add(artifact.Key, data);
                     remainingBytes -= data.Length;
                 }
             }
         }
 
-        var artifacts = cachedArtifacts.ToDictionary(
-            static pair => pair.Key, static pair => (IReadOnlyList<ReadOnlyMemory<byte>>)pair.Value.AsReadOnly(),
-            StringComparer.OrdinalIgnoreCase);
+        if (requestedField is not null)
+            properties.Remove(requestedField);
+        else if (includeOptIn && populatedFields.Contains(KnownPropertyKeys.Description))
+        {
+            var storedDescription = entry.Properties.FirstOrDefault(property =>
+                property.Key.Equals(KnownPropertyKeys.Description, StringComparison.OrdinalIgnoreCase)).Value?.ToString();
+            if (string.IsNullOrWhiteSpace(storedDescription))
+                storedDescription = currentRecords.Select(record => ReadValue(record, KnownPropertyKeys.Description))
+                    .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+            if (!string.IsNullOrWhiteSpace(storedDescription))
+                properties.TryAdd(KnownPropertyKeys.Description, storedDescription);
+        }
+
         properties["FileName"] = entry.Name;
         foreach (var key in new[] { "ImdbId", "ScannedImdbId", "AniDbId", "ScannedAniDbId",
                      "AnimeNewsNetworkId", "ScannedAnimeNewsNetworkId" })
@@ -195,14 +200,17 @@ public sealed class CatalogMetadataWorkflow
             var requestQuery = providerIds is not null ? string.Empty : sourceId == "wikipedia" ? wikipediaTitle
                 : tagged is { } lookup && lookup.Source == sourceId ? lookup.Query : query;
             var file = sourceId is TaggedMediaLookup.MusicSource or TaggedMediaLookup.BookSource ? null : catalogFile;
-            using var original = provider.IsOptIn && attachOriginalFile ? OpenOriginalInput(entry, contentType) : null;
+            var mayReadAudio = contentType?.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) == true;
+            using var original = provider.IsOptIn && (attachOriginalFile || mayReadAudio)
+                ? OpenOriginalInput(entry, contentType)
+                : null;
             if (provider.IsOptIn && attachOriginalFile && original is null)
                 continue;
 
             var run = await sources.FetchAsync([source], MetadataTarget.Text(requestQuery),
                 language.Length == 2 && language != "iv" ? language : "en", properties,
                 provider.IsOptIn ? Timeout.InfiniteTimeSpan : onlineMetadataTimeout, cancellationToken, original ?? file,
-                provider.IsOptIn ? artifacts : null, requestedKeys, throwOnFailure: requestedField is not null)
+                provider.IsOptIn ? cachedPreviews : null, throwOnFailure: requestedField is not null)
                 .ConfigureAwait(false);
             if (original?.Path is { } path && !MatchesOriginal(entry, new FileInfo(path)))
                 continue;
@@ -217,7 +225,9 @@ public sealed class CatalogMetadataWorkflow
             foreach (var (key, value) in run.CollectedProperties) properties[key] = value;
             foreach (var (key, value) in run.Facts)
             {
-                if (requestedField is null || key.Equals(requestedField, StringComparison.OrdinalIgnoreCase))
+                if (requestedField is not null
+                    ? key.Equals(requestedField, StringComparison.OrdinalIgnoreCase)
+                    : !provider.IsOptIn || providerIds is not null || requestedKeys.Contains(key, StringComparer.OrdinalIgnoreCase))
                     facts.TryAdd(key, value);
             }
             results.AddRange(run.Results);
