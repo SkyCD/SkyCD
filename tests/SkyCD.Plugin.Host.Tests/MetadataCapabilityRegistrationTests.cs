@@ -19,7 +19,6 @@ public sealed class MetadataCapabilityRegistrationTests
     [Theory]
     [InlineData(nameof(IMetadataGatherer.SourceId))]
     [InlineData(nameof(IMetadataGatherer.GatheringPriority))]
-    [InlineData(nameof(IMetadataGatherer.KnownHosts))]
     public void RegistrationSkipsBrokenGathererAndReportsFailingMember(string member)
     {
         using var container = new Container();

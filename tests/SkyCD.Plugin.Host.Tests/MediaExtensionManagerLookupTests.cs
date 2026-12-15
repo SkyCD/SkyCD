@@ -59,7 +59,7 @@ public class MediaExtensionManagerLookupTests
     private static MetadataTarget Target() => MetadataTarget.Url("https://example.test/1");
 
     [Fact]
-    public void KnownHostsAreDistinctAndOrderedByPlugin()
+    public void SourceIdsAreOrderedByPlugin()
     {
         var manager = new MediaExtensionManager(
         [
@@ -71,8 +71,6 @@ public class MediaExtensionManagerLookupTests
         ]);
 
         Assert.Equal(["a", "b", "c"], manager.SourceIds);
-        Assert.Equal(["imdb.com", "wikipedia.org"], manager.KnownHosts);
-        Assert.True(manager.HasSources);
     }
 
     [Fact]
@@ -219,23 +217,18 @@ public class MediaExtensionManagerLookupTests
     }
 
     [Fact]
-    public async Task PrerequisiteMustBeEnabledAndHigherPriorityRunsFirst()
+    public async Task HigherPriorityRunsFirstRegardlessOfRequestedOrder()
     {
-        var metadata = Provider("imdb", Succeeds("imdb", null, "Title", "IMDb")) with
-        {
-            RequiredSourceId = "opensubtitles"
-        };
-        var identity = Provider("opensubtitles", Succeeds("opensubtitles", null, "Title", "OpenSubtitles")) with
+        var metadata = Provider("other", Succeeds("other", null, "Title", "Other title"));
+        var identity = Provider("preferred", Succeeds("preferred", null, "Title", "Preferred title")) with
         {
             PriorityOverride = 100
         };
-        Assert.Empty(new MediaExtensionManager([metadata]).SourceIds);
-
         var manager = new MediaExtensionManager([metadata, identity]);
-        var run = await manager.FetchAsync(["imdb", "opensubtitles"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
+        var run = await manager.FetchAsync(["other", "preferred"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
 
-        Assert.Equal(["opensubtitles", "imdb"], manager.SourceIds);
-        Assert.Equal(["opensubtitles", "imdb"], run.Results.Select(result => result.SourceId));
+        Assert.Equal(["preferred", "other"], manager.SourceIds);
+        Assert.Equal(["preferred", "other"], run.Results.Select(result => result.SourceId));
     }
 
     [Fact]

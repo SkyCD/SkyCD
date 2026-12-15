@@ -1,4 +1,5 @@
 using SkyCD.TestSupport;
+using DryIoc;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -62,11 +63,14 @@ public sealed class UnifiedMetadataGathererTests
         var file = new MediaExtensionManager([
             new MediaProvider("file", "1", new FileTitleGatherer(() => order.Add("file"))) { PriorityOverride = 10 }
         ], metadataQueue: queue);
-        var suggestion = new SuggestionGatherer(() => order.Add("suggestion"));
+        var suggestion = new SuggestionGatherer("supported", () => order.Add("suggestion"));
+        var unsupported = new SuggestionGatherer("unsupported", () => throw new InvalidOperationException(), supported: false);
+        using var services = new Container();
+        services.RegisterInstance<IProvidesMetadataSuggestions>(unsupported);
+        services.RegisterInstance<IProvidesMetadataSuggestions>(suggestion, ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
         var online = new MediaExtensionManager([
-            new MediaProvider("lookup", "1", new LookupGatherer(() => order.Add("lookup"))) { PriorityOverride = 90 },
-            new MediaProvider("suggestion", "1", suggestion) { PriorityOverride = 50 }
-        ], metadataQueue: queue);
+            new MediaProvider("lookup", "1", new LookupGatherer(() => order.Add("lookup"))) { PriorityOverride = 90 }
+        ], metadataQueue: queue, resolveSuggestions: () => services.Resolve<IEnumerable<IProvidesMetadataSuggestions>>());
         var rootTask = root.CaptureAsync(new MediaTarget(MediaTargetKind.Volume, Name: "Root"), CancellationToken.None);
         try
         {
@@ -79,7 +83,7 @@ public sealed class UnifiedMetadataGathererTests
             var lookupTask = online.FetchAsync(["lookup"], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
                 TimeSpan.FromSeconds(5), CancellationToken.None);
 
-            var suggestionTask = online.Suggestions.SuggestAsync(suggestion, "Entry", new Dictionary<string, string>(),
+            var suggestionTask = online.Suggestions.SuggestAsync("Entry", "application/test", new Dictionary<string, string>(),
                 CancellationToken.None);
 
             await cancel.CancelAsync();
@@ -89,6 +93,7 @@ public sealed class UnifiedMetadataGathererTests
             release.TrySetResult();
             await Task.WhenAll(rootTask, fileTask, lookupTask, suggestionTask).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal(["file", "lookup", "suggestion"], order);
+            Assert.Same(suggestion, Assert.Single(await suggestionTask).Provider);
         }
         finally
         {
@@ -231,11 +236,12 @@ public sealed class UnifiedMetadataGathererTests
         }
     }
 
-    private sealed class SuggestionGatherer(Action invoke) : IProvidesMetadataSuggestions
+    private sealed class SuggestionGatherer(string id, Action invoke, bool supported = true) : IProvidesMetadataSuggestions
     {
-        public string SourceId => "suggestion";
+        public string SourceId => id;
         public string DisplayName => "Suggestion";
-        public bool IsSupported(MetadataGatheringInput input) => input.FileName is null;
+        public int GatheringPriority => 50;
+        public bool IsSupported(MetadataGatheringInput input) => supported && input.MimeType == "application/test";
         public string ProviderIdProperty => "TestId";
 
         public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(string fileName,

@@ -24,7 +24,7 @@ public sealed partial class MissingDataWindow : Window
     private readonly AiDescriptionService? descriptions;
     private readonly CatalogMetadataWorkflow? metadata;
     private readonly Dictionary<string, TextBox> inputs = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, IReadOnlyList<VideoProviderMatch>> matches = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlyList<MetadataProviderMatch>> matches = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TextBox> providerInputs = new(StringComparer.OrdinalIgnoreCase);
     private readonly MediaExtensionManager? sources;
     private bool savedForClose;
@@ -162,7 +162,7 @@ public sealed partial class MissingDataWindow : Window
         }
     }
 
-    private void AddProviderInput(VideoProviderMatch match)
+    private void AddProviderInput(MetadataProviderMatch match)
     {
         var input = new LabeledTextBox { Label = Format(AppUiKeys.MissingDataProviderId, match.Provider.DisplayName) };
         if (match.Candidates.Count > 0)
@@ -252,7 +252,7 @@ public sealed partial class MissingDataWindow : Window
             {
                 foreach (var file in files)
                 {
-                    var found = await editor.SuggestVideoMatchesAsync(file.Id, sources.Suggestions, CancellationToken.None);
+                    var found = await editor.SuggestMetadataAsync(file.Id, sources.Suggestions, CancellationToken.None);
                     matches[file.Id] = found;
                     var automatic = found.Where(match => match.AutomaticMatch is not null)
                         .ToDictionary(match => match.Provider.ProviderIdProperty, match => match.AutomaticMatch?.ProviderId);

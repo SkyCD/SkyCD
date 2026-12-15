@@ -12,69 +12,24 @@ namespace SkyCD.Plugin.Host.Media;
 
 public sealed partial class MediaExtensionManager
 {
-    private readonly Lazy<(MediaProvider[] Sources, MediaProvider[] Suggestions)> lookupSelection;
+    private readonly Lazy<MediaProvider[]> lookupProviders;
 
-    private MediaProvider[] LookupProviders => lookupSelection.Value.Sources;
-    internal MediaProvider[] ProvidersWithSuggestions => lookupSelection.Value.Suggestions;
-
-    private static (MediaProvider[] Sources, MediaProvider[] Suggestions) SelectLookupProviders(
-        IEnumerable<MediaProvider> providers)
-    {
-        var available = providers
-            .Where(static provider => !string.IsNullOrWhiteSpace(Gatherer(provider).SourceId))
-            .OrderByDescending(Priority)
-            .ThenBy(static provider => provider.PluginId, StringComparer.Ordinal)
-            .ThenBy(static provider => provider.Capability.GetType().FullName, StringComparer.Ordinal)
-            .DistinctBy(static provider => Gatherer(provider).SourceId, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        var suggestions = available.Where(static provider => provider.Capability is IProvidesMetadataSuggestions).ToArray();
-        var admitted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var provider in available.Where(static provider => provider.RequiredSourceId is null))
-            admitted.Add(Gatherer(provider).SourceId);
-
-        bool changed;
-        do
-        {
-            changed = false;
-            foreach (var provider in available)
-            {
-                if (provider.RequiredSourceId is { } required && admitted.Contains(required))
-                    changed |= admitted.Add(Gatherer(provider).SourceId);
-            }
-        } while (changed);
-
-        return (available.Where(provider => admitted.Contains(Gatherer(provider).SourceId)).ToArray(), suggestions);
-    }
-
-    /// <summary>True when at least one gatherer is available for metadata lookup.</summary>
-    public bool HasSources => LookupProviders.Length > 0;
+    private static MediaProvider[] SelectLookupProviders(IEnumerable<MediaProvider> providers) => providers
+        .Where(static provider => !string.IsNullOrWhiteSpace(Gatherer(provider).SourceId))
+        .OrderByDescending(Priority)
+        .ThenBy(static provider => provider.PluginId, StringComparer.Ordinal)
+        .ThenBy(static provider => provider.Capability.GetType().FullName, StringComparer.Ordinal)
+        .DistinctBy(static provider => Gatherer(provider).SourceId, StringComparer.OrdinalIgnoreCase)
+        .ToArray();
 
     /// <summary>Source ids the host can serve right now, in a stable order.</summary>
     public IReadOnlyList<string> SourceIds =>
-        LookupProviders.Select(static provider => Gatherer(provider).SourceId).ToArray();
+        lookupProviders.Value.Select(static provider => Gatherer(provider).SourceId).ToArray();
 
-    /// <summary>Known hosts of every available source, for recognizing a pasted source URL.</summary>
-    public IReadOnlyList<string> KnownHosts => LookupProviders
-        .SelectMany(static provider => Gatherer(provider).KnownHosts)
-        .Where(static host => !string.IsNullOrWhiteSpace(host))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .ToArray();
-
-    public Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results,
-        IReadOnlyDictionary<string, string> CollectedProperties)> FetchConfirmedAsync(IReadOnlyList<string> sourceIds,
-        MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken) =>
-        FetchAsync(ProvidersWithSuggestions, sourceIds, target, language, properties, TimeSpan.FromSeconds(15), cancellationToken, null);
-
-    public Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results,
+    public async Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results,
         IReadOnlyDictionary<string, string> CollectedProperties)> FetchAsync(IReadOnlyList<string> sourceIds,
         MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, TimeSpan timeout,
-        CancellationToken cancellationToken, MetadataGatheringInput? file = null) =>
-        FetchAsync(LookupProviders, sourceIds, target, language, properties, timeout, cancellationToken, file);
-
-    private async Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results,
-        IReadOnlyDictionary<string, string> CollectedProperties)> FetchAsync(MediaProvider[] available, IReadOnlyList<string> sourceIds,
-        MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, TimeSpan timeout,
-        CancellationToken cancellationToken, MetadataGatheringInput? file)
+        CancellationToken cancellationToken, MetadataGatheringInput? file = null)
     {
         ArgumentNullException.ThrowIfNull(sourceIds);
         ArgumentNullException.ThrowIfNull(target);
@@ -86,7 +41,7 @@ public sealed partial class MediaExtensionManager
         var pipeline = new MetadataPipeline(MetadataQueue, collected);
 
         var selected = sourceIds
-            .Select(sourceId => available.FirstOrDefault(candidate =>
+            .Select(sourceId => lookupProviders.Value.FirstOrDefault(candidate =>
                 string.Equals(Gatherer(candidate).SourceId, sourceId, StringComparison.OrdinalIgnoreCase)))
             .OfType<MediaProvider>();
         await pipeline.RunAsync(selected.Select(provider => new MetadataStage(Priority(provider),
@@ -155,7 +110,7 @@ public sealed partial class MediaExtensionManager
 
     private static IMetadataGatherer Gatherer(MediaProvider provider) => (IMetadataGatherer)provider.Capability;
 
-    internal static int Priority(MediaProvider provider) =>
+    private static int Priority(MediaProvider provider) =>
         provider.PriorityOverride ?? Gatherer(provider).GatheringPriority;
 
     /// <summary>Copies facts under first-wins precedence so an earlier source is never overwritten.</summary>

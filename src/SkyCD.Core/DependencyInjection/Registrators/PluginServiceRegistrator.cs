@@ -213,8 +213,6 @@ public sealed class PluginServiceRegistrator
                     _ = gatherer.SourceId;
                     member = nameof(IMetadataGatherer.GatheringPriority);
                     _ = gatherer.GatheringPriority;
-                    member = nameof(IMetadataGatherer.KnownHosts);
-                    _ = gatherer.KnownHosts;
                     member = "assembly metadata";
                     providers.Add(new MediaProvider(plugin.Id, plugin.Version.ToString(), gatherer));
                 }
@@ -251,7 +249,8 @@ public sealed class PluginServiceRegistrator
                 metadataProviders.Value,
                 settingsSource: configurationStore is null ? null : configurationStore.GetSettings,
                 logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault),
-                metadataQueue: ProcessMetadataQueue),
+                metadataQueue: ProcessMetadataQueue,
+                resolveSuggestions: () => resolver.Resolve<IEnumerable<IProvidesMetadataSuggestions>>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<IndexWorkItemSequence>(resolver => new IndexWorkItemSequence(
