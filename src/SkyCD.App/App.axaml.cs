@@ -1,3 +1,4 @@
+using SkyCD.Core.Localization;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

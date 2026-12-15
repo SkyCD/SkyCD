@@ -1,3 +1,4 @@
+using SkyCD.Core.Localization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -28,7 +29,6 @@ using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Installation;

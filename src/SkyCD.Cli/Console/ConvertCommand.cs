@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog;
 using System;
 using System.IO;
 using System.Linq;
@@ -9,7 +10,6 @@ using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
 using SkyCD.Cli.Exceptions;
-using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.Plugin.Runtime.Managers;

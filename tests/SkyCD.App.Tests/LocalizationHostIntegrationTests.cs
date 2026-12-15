@@ -1,3 +1,4 @@
+using SkyCD.Core.Localization;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -47,6 +48,7 @@ public sealed class LocalizationHostIntegrationTests
 
         Assert.Equal(AppUiKeys.CatalogPasswordTitle, service.Get(AppUiKeys.CatalogPasswordTitle, english));
 
+        CoreTranslations.Register(service);
         service.RegisterEmbeddedCoreCatalog(typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
 
         Assert.Equal("Catalog password", service.Get(AppUiKeys.CatalogPasswordTitle, english));

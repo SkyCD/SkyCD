@@ -13,6 +13,8 @@
     <ItemGroup Condition="'$(SkyCDNativeAscdProject)' != ''">
         <ProjectReference Include="$(SkyCDNativeAscdProject)" />
         <Compile Include="$(SkyCDNativeAscdConformanceDirectory)/*.cs" Link="AscdConformance/%(Filename)%(Extension)" />
+        <Using Include="SkyCD.Core.Catalog" />
+        <Using Include="SkyCD.Core.Localization" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="coverlet.collector" Version="10.1.0" />

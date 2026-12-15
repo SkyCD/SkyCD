@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.SDK.Capabilities.Catalog;
 using System;
@@ -11,7 +12,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
-using SkyCD.Presentation.Locations;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Staging;
 using SkyCD.TestSupport;

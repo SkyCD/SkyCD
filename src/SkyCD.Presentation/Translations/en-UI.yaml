@@ -100,12 +100,6 @@ window:
       id_label: "{0} ID"
   general:
     native_json_properties_imported_as_text: "JSON property values imported as text to preserve their original contents: {0}."
-    duplicate_native_json_property: "The JSON catalog contains more than one property named '{0}' in the same entry."
-    duplicate_native_json_path: "Native JSON records with properties resolve to the same entry: ‘{0}’."
-    unrepresentable_native_json_path: "Cannot import the JSON catalog path ‘{0}’: {1}."
-    native_json_invalid_path: "the record has neither a name nor a valid full path"
-    native_json_invalid_parent: "the record has a missing or invalid parent"
-    native_json_file_path_conflict: "a file also appears as a folder in the path hierarchy"
     adding: "Adding"
     finished: "Finished"
     source_refresh: "Source Refresh"

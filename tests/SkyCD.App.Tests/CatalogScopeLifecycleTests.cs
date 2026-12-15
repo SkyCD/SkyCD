@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Catalog;
 using System.Collections.Generic;
 using System;

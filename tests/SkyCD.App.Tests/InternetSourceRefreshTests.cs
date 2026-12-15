@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog;
 using System.Threading;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Catalog;

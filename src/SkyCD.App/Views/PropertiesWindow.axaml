@@ -10,7 +10,7 @@
         xmlns:rt="clr-namespace:SkyCD.UI.Controls.RichText;assembly=SkyCD.UI.Components"
         xmlns:rating="clr-namespace:SkyCD.UI.Controls.Rating;assembly=SkyCD.UI.Components"
         xmlns:converters="clr-namespace:SkyCD.App.Converters"
-        xmlns:scanning="clr-namespace:SkyCD.Presentation.Scanning;assembly=SkyCD.Presentation"
+        xmlns:catalog="clr-namespace:SkyCD.Core.Catalog;assembly=SkyCD.Core"
         x:Class="SkyCD.App.Views.PropertiesWindow"
         x:DataType="vm:PropertiesDialogViewModel"
         Width="411"
@@ -228,7 +228,7 @@
                 <StackPanel Spacing="{DynamicResource SkySpaceXs}">
                     <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.InternetSourceSyncEvery}}" />
                     <input:SkyNumericUpDown Value="{Binding InternetSourceSyncMinutes}"
-                                            Minimum="1" Maximum="{x:Static scanning:InternetSourceRefreshSettings.MaximumIntervalMinutes}"
+                                            Minimum="1" Maximum="{x:Static catalog:InternetSourceRefreshSettings.MaximumIntervalMinutes}"
                                             Increment="1"
                                             AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.InternetSourceSyncEvery}}" />
                     <TextBlock Text="{Binding InternetSourceSyncError}" TextWrapping="Wrap"

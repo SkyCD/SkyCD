@@ -1,3 +1,4 @@
+using SkyCD.Core.Localization;
 using System;
 using Avalonia;
 using Avalonia.Headless;
@@ -19,6 +20,7 @@ public static class TestAppBuilder
     static TestAppBuilder()
     {
         ComponentTranslations.Register(LocalizationService.Current);
+        CoreTranslations.Register(LocalizationService.Current);
         LocalizationService.Current.RegisterEmbeddedCoreCatalog(
             typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
     }
