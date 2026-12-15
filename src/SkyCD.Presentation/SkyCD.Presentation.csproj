@@ -11,6 +11,7 @@
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacySizeNameLoss.cs" Link="Shared/FileFormatLoss/LegacySizeNameLoss.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyDecodedPaths.cs" Link="Shared/FileFormatLoss/LegacyDecodedPaths.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyScdBinaryPaths.cs" Link="Shared/FileFormatLoss/LegacyScdBinaryPaths.cs" />
+        <PackageReference Include="SkyCD.IO.OpticalDrives" Version="[1.0.0]" />
         <PackageReference Include="SkyCD.Text.Encodings" Version="1.0.0" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\InvalidLegacyScdBinaryException.cs" Link="Shared/FileFormatLoss/InvalidLegacyScdBinaryException.cs" />
         <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCommentPathException.cs" Link="Shared/FileFormatLoss/LegacyCommentPathException.cs" />
