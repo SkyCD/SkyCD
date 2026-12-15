@@ -43,10 +43,7 @@
     <InternalsVisibleTo Include="SkyCD.App.Tests" />
     <InternalsVisibleTo Include="SkyCD.Cli" />
     <InternalsVisibleTo Include="SkyCD.UI.Tests" />
-    <PackageReference Include="Ace4896.DBus.Services.Secrets" Version="1.6.0" />
-    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <PackageReference Include="DryIoc.dll" Version="5.4.3" />
     <PackageReference Include="SkyCD.Logging" Version="0.1.0-alpha.1" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
   </ItemGroup>
 </Project>
