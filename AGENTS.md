@@ -38,7 +38,6 @@
 - `tests/`: xUnit test projects organized per module (`SkyCD.App.Tests`, `SkyCD.Infrastructure.Tests`, etc.).
 - `tools/`: CI/publishing scripts and migration CLI.
 - `docs/`: architecture, migration, plugin SDK, legal/license, and implementation guides.
-- `legacy/`: archived VB.NET WinForms code; reference-only for migration context.
 
 ## Plugin Configuration Forms
 - Define plugin-owned configuration and source setup form layouts in Avalonia XAML (`.axaml`), including fields, actions, and templates for repeated content. Use C# for view models, validation, persistence, and event handling.

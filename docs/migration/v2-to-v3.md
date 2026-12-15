@@ -2,7 +2,7 @@
 
 ## Overview
 SkyCD v3 uses a new C#/.NET 10 architecture with EF Core + SQLite schema. Legacy v2 data can be migrated from `data.db`.
-In this repository, the legacy sample database is located at `legacy/SkyCD/data.db`.
+The [legacy sample database](https://github.com/SkyCD/SkyCD/blob/46e7c9fd11208d5f2405ae62088d601c3659c915/legacy/SkyCD/data.db) is available in Git history.
 
 ## What is Migrated
 - `list` table records grouped by `AID` -> one v3 `Catalog` per group

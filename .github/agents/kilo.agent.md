@@ -16,4 +16,3 @@ Policy:
 Execution guidelines:
 - Follow repository rules in `README.md`, `CONTRIBUTING.md`, and `AGENTS.md`.
 - Prefer main stack development (`src/`, `tests/`, `tools/`, `Plugins/samples/`).
-- Avoid introducing new feature work in `legacy/`.

@@ -1,7 +1,7 @@
 # Legacy `data.db` Migration Strategy (v2 -> v3)
 
 ## Scope
-This plan defines how legacy SQLite data from `legacy/SkyCD/data.db` is imported into the v3 EF Core model.
+This plan defines how legacy SQLite data from [legacy sample database](https://github.com/SkyCD/SkyCD/blob/46e7c9fd11208d5f2405ae62088d601c3659c915/legacy/SkyCD/data.db) is imported into the planned v3 EF Core model.
 
 ## Legacy Source
 - Table: `list`
