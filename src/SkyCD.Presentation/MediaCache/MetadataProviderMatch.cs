@@ -3,7 +3,7 @@ using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Presentation.MediaCache;
 
-public sealed record VideoProviderMatch(IProvidesMetadataSuggestions Provider,
+public sealed record MetadataProviderMatch(IProvidesMetadataSuggestions Provider,
     IReadOnlyList<OnlineMetadataCandidate> Candidates)
 {
     public OnlineMetadataCandidate? AutomaticMatch =>

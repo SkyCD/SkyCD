@@ -107,7 +107,7 @@ public partial class App : Avalonia.Application
                 mainWindowViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
                 RefreshMediaServices(mainWindowViewModel);
                 mainWindowViewModel.RefreshDescriptionServices(descriptionManager,
-                    ServiceProvider.Resolve<OnlineMetadataExtensionManager>());
+                    ServiceProvider.Resolve<MediaExtensionManager>());
                 mainWindowViewModel.RefreshContentFilterServices(
                     ServiceProvider.Resolve<ContentFilterExtensionManager>());
                 mainWindowViewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());

@@ -49,7 +49,7 @@ public sealed class MissingDataProviderTests
         var aniDb = new SuggestionProvider("anidb", "AniDbId", true, [new("23", "Cowboy Bebop", "TV", true, CanApplyAutomatically: true)]);
         var ann = new SuggestionProvider("ann", "AnimeNewsNetworkId", true,
             [new("12", "Cowboy Bebop", "1998 TV", true), new("13", "Cowboy Bebop", "2001 film", true)]);
-        var sources = new OnlineMetadataExtensionManager([
+        var sources = new MediaExtensionManager([
             new("imdb", "1", imdb), new("anidb", "1", aniDb), new("ann", "1", ann)
         ]);
 

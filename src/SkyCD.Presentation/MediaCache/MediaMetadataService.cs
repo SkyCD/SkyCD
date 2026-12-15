@@ -371,7 +371,7 @@ public sealed class MediaMetadataService
         public static WorkItemMetadataOutcome Empty { get; } = new(false, [], []);
     }
 
-    private static Task<Stream> OpenReadAsync(string path, CancellationToken cancellationToken)
+    internal static Task<Stream> OpenReadAsync(string path, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Stream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
