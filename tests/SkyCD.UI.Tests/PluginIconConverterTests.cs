@@ -23,6 +23,7 @@ public sealed class PluginIconConverterTests
     [InlineData("./icon.ico", true)]
     [InlineData(null, true)]
     [InlineData("Lucide:Archive", false)]
+    [InlineData("Lucide:missing-icon", false)]
     [InlineData(null, false)]
     public void Convert_UsesPublisherArtworkWhenAvailable(string? icon, bool hasBitmap)
     {
@@ -39,11 +40,13 @@ public sealed class PluginIconConverterTests
 
         if (hasBitmap)
         {
-            Assert.IsType<Bitmap>(result).Dispose();
+            Assert.IsType<Bitmap>(Assert.IsType<Image>(result).Source).Dispose();
         }
         else
         {
-            Assert.Null(result);
+            var glyph = Assert.IsType<PackIconControl>(result);
+            Assert.Equal(icon == "Lucide:Archive" ? PackIconLucideKind.Archive : PackIconLucideKind.Puzzle,
+                glyph.Kind);
         }
     }
 
@@ -54,7 +57,7 @@ public sealed class PluginIconConverterTests
 
         var icon = converter.Convert("ext:json", typeof(object), null, CultureInfo.InvariantCulture);
 
-        Assert.NotNull(icon);
+        Assert.NotNull(Assert.IsType<Image>(icon).Source);
     }
 
     [AvaloniaFact]

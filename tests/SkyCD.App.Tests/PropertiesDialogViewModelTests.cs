@@ -24,6 +24,24 @@ namespace SkyCD.App.Tests;
 public class PropertiesDialogViewModelTests
 {
     [Fact]
+    public void PreviewRefresh_PreservesCaseDistinctFieldsWithOneStoredMatch()
+    {
+        using var dialog = new PropertiesDialogViewModel("entry", "Entry", "icon", "",
+            new PropertiesCollection { ["Rating"] = "stored" });
+        var preview = new EntryPreviewViewModel(new MediaPreviewResolver());
+        dialog.InitializePreview(preview, new CatalogDocument { Id = "entry", Name = "Entry" });
+
+        preview.Fields =
+        [
+            new("Rating", "first", null, false, false) { Key = "Rating" },
+            new("RATING", "second", null, false, false) { Key = "RATING" }
+        ];
+
+        Assert.Contains(dialog.InfoRows, row => row.Value == "first");
+        Assert.Contains(dialog.InfoRows, row => row.Value == "second");
+    }
+
+    [Fact]
     public void Constructor_InitializesAllProperties()
     {
         var infoItems = new PropertiesCollection(new Dictionary<string, object?> { ["Size"] = "1024 KB" });

@@ -343,10 +343,14 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     {
         InfoProperties = BuildInfoProperties(out var storedKeys);
         var storedKeyGroups = storedKeys.Values.ToLookup(key => key, StringComparer.OrdinalIgnoreCase);
-        var captured = (Preview?.Fields ?? []).ToDictionary(field =>
+        var previewFields = Preview?.Fields ?? [];
+        var previewKeyGroups = previewFields.ToLookup(field => field.Key, StringComparer.OrdinalIgnoreCase);
+        var captured = previewFields.ToDictionary(field =>
         {
             var matchingKeys = storedKeyGroups[field.Key];
-            return matchingKeys.Count() == 1 ? matchingKeys.First() : field.Key;
+            return matchingKeys.Count() == 1 && previewKeyGroups[field.Key].Count() == 1
+                ? matchingKeys.First()
+                : field.Key;
         }, StringComparer.Ordinal);
         var rows = new List<PropertiesRow>(InfoProperties.Count + captured.Count);
         foreach (var (label, value) in InfoProperties)
