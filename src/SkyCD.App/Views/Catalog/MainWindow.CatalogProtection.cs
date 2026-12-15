@@ -2,12 +2,9 @@ using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Microsoft.Extensions.Logging;
-using SkyCD.Core.Security;
 using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.ViewModels;
@@ -18,42 +15,18 @@ namespace SkyCD.App.Views;
 
 public partial class MainWindow
 {
-    private static readonly byte[] CatalogPasswordPurpose = "SkyCD.CatalogProtection.DefaultPassword"u8.ToArray();
     private Task<bool>? unlockCatalogTask;
 
-    private static string ProtectCatalogPassword(string password)
-    {
-        var plaintext = Encoding.UTF8.GetBytes(password);
-        try
-        {
-            return Convert.ToBase64String(LocalDataProtectorFactory.Create().Protect(plaintext, CatalogPasswordPurpose));
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(plaintext);
-        }
-    }
+    private static ValueTask SaveCatalogPasswordAsync(string password) =>
+        CatalogPasswordStore.Open().SetAsync(CatalogPasswordStore.Key, password);
 
-    private void LoadCatalogPassword(AppOptionsDocument options)
+    private void LoadCatalogPassword()
     {
         CatalogPropertyProtection.DefaultPassword = null;
-        if (options.ProtectedCatalogPassword is not { Length: > 0 } saved)
-        {
-            return;
-        }
-
         try
         {
-            var plaintext = LocalDataProtectorFactory.Create().Unprotect(Convert.FromBase64String(saved),
-                CatalogPasswordPurpose);
-            try
-            {
-                CatalogPropertyProtection.DefaultPassword = Encoding.UTF8.GetString(plaintext);
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(plaintext);
-            }
+            CatalogPropertyProtection.DefaultPassword = Task.Run(() =>
+                CatalogPasswordStore.Open().GetAsync(CatalogPasswordStore.Key).AsTask()).GetAwaiter().GetResult();
         }
         catch (Exception exception)
         {
@@ -100,9 +73,7 @@ public partial class MainWindow
             return false;
         }
 
-        var options = LoadAppOptions();
-        options.ProtectedCatalogPassword = ProtectCatalogPassword(password);
-        SaveAppOptions(options);
+        await SaveCatalogPasswordAsync(password);
         CatalogPropertyProtection.DefaultPassword = password;
         return true;
     }

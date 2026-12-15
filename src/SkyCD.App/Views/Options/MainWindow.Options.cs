@@ -186,11 +186,6 @@ public partial class MainWindow
             }
             if (accepted == true)
             {
-                if (pendingCatalogPassword is not null)
-                {
-                    options.ProtectedCatalogPassword = ProtectCatalogPassword(pendingCatalogPassword);
-                }
-
                 var pluginStates = e.Dialog.Plugins
                     .Select(static plugin => (plugin.Id, plugin.IsEnabled))
                     .ToArray();
@@ -221,6 +216,7 @@ public partial class MainWindow
                 SaveAppOptions(options);
                 if (pendingCatalogPassword is not null)
                 {
+                    await SaveCatalogPasswordAsync(pendingCatalogPassword);
                     CatalogPropertyProtection.DefaultPassword = pendingCatalogPassword;
                     if (DataContext is MainWindowViewModel { HasLockedCatalogProperties: false })
                     {
