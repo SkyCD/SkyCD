@@ -24,7 +24,6 @@
                               '$(MSBuildProjectName)' == 'SkyCD.Cli' or
                               '$(MSBuildProjectName)' == 'SkyCD.Core' or
                               '$(MSBuildProjectName)' == 'SkyCD.Presentation' or
-                              '$(MSBuildProjectName)' == 'SkyCD.Plugin.Feature.GenDesc' or
                               '$(MSBuildProjectName)' == 'SkyCD.Plugin.Feature.Loans'">
         <!-- Published UI packages can pin an earlier SDK. The host SDK uses additive changes to support them. -->
         <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);NU1608</MSBuildWarningsNotAsErrors>
