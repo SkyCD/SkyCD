@@ -72,9 +72,9 @@
       },
       "SkyCD.UI.Components": {
         "type": "Direct",
-        "requested": "[0.1.0-alpha.14, 0.1.0-alpha.14]",
-        "resolved": "0.1.0-alpha.14",
-        "contentHash": "Hb3jrz7UodWQSzBJ+i7bisfU2ucniHmrYPQQvFib6KZuzfx+Qm//acc1IIcmbr2sNmr2e2m3gHlg2Zg5Z+FuqA==",
+        "requested": "[0.1.0-alpha.15, 0.1.0-alpha.15]",
+        "resolved": "0.1.0-alpha.15",
+        "contentHash": "G54n+92Jc1ZwRWYtxrGCiGc0nOsM7yIJJLnYwig0DAz5nrRzMQ6PvLNQfHIRWrBh1JtkiuI9Zxn4JbSNsdZiiQ==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
@@ -723,7 +723,7 @@
         "dependencies": {
           "Avalonia.Themes.Simple": "[12.1.6, )",
           "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
-          "SkyCD.UI.Components": "[0.1.0-alpha.14, 0.1.0-alpha.14]",
+          "SkyCD.UI.Components": "[0.1.0-alpha.15, 0.1.0-alpha.15]",
           "SkyCD.UI.Imaging": "[0.1.2, )"
         }
       }

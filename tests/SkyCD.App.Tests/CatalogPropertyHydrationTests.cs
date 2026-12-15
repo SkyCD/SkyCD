@@ -124,7 +124,7 @@ public sealed class CatalogPropertyHydrationTests
             Assert.Equal("4", document.Properties["Rating"]);
             using var dialog = new PropertiesDialogViewModel(document.Id, document.Name, "icon",
                 string.Empty, document.Properties);
-            Assert.Equal(StarRating.Unrated, dialog.Rating);
+            Assert.Equal(0, dialog.Rating);
             Assert.Equal("upper", document.Properties["I"]);
             Assert.Equal("lower", document.Properties["i"]);
             Assert.Equal("note", document.Properties["cOmMeNt"]);
@@ -152,7 +152,7 @@ public sealed class CatalogPropertyHydrationTests
                 ["Rating"] = "5"
             });
             using var ambiguousDialog = new PropertiesDialogViewModel("entry", "Entry", "icon", string.Empty, ambiguous);
-            Assert.Equal(StarRating.Unrated, ambiguousDialog.Rating);
+            Assert.Equal(0, ambiguousDialog.Rating);
 
             var canonical = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
             {
@@ -160,7 +160,7 @@ public sealed class CatalogPropertyHydrationTests
                 [KnownPropertyKeys.Rating] = string.Empty
             });
             using var clearedDialog = new PropertiesDialogViewModel("entry", "Entry", "icon", string.Empty, canonical);
-            Assert.Equal(StarRating.Unrated, clearedDialog.Rating);
+            Assert.Equal(0, clearedDialog.Rating);
         }
         finally
         {
@@ -499,7 +499,7 @@ public sealed class CatalogPropertyHydrationTests
             var updated = dialog.GetProperties();
             Assert.Equal("custom edit", updated["RATING"]);
             Assert.Equal(3, dialog.Rating);
-            Assert.Equal(3, StarRating.Parse(updated[KnownPropertyKeys.Rating]));
+            Assert.Equal("3", updated[KnownPropertyKeys.Rating]);
         }
         finally
         {
@@ -607,7 +607,7 @@ public sealed class CatalogPropertyHydrationTests
                     Assert.Equal(expected, request.Dialog.Rating);
                     if (clear)
                     {
-                        request.Dialog.Rating = StarRating.Unrated;
+                        request.Dialog.Rating = 0;
                     }
 
                     request.Complete(clear, request.Dialog.Comments);
