@@ -1,12 +1,12 @@
 using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Ownership;
+using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Provisioning;
 
 namespace Tests.PluginProvisioningConsumer;
 
 public sealed class ProvisioningConsumerCapability : IPluginCapability, IRequiredPluginConsumer
 {
-    public IOwnershipProvider? Injected { get; private set; }
+    public IMenuPluginCapability? Injected { get; private set; }
 
     public object? NamedInstance { get; private set; }
 
@@ -16,7 +16,7 @@ public sealed class ProvisioningConsumerCapability : IPluginCapability, IRequire
 
     public void InitializeRequiredPlugin(IPluginServiceContainer? provider)
     {
-        Injected = provider?.GetService<IOwnershipProvider>();
+        Injected = provider?.GetService<IMenuPluginCapability>();
         NamedInstance = provider?.GetService("test-service");
         Initializations++;
     }

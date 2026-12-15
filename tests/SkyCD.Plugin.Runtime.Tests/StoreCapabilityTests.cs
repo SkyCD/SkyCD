@@ -9,7 +9,6 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Ownership;
 using SkyCD.Plugin.Runtime.Factories;
 using Xunit;
 
@@ -27,32 +26,29 @@ public sealed class StoreCapabilityTests
         using var container = new Container();
         plugin.RegisterPluginServices(container);
 
-        Assert.Same(store, container.ResolveMany<IOwnershipProvider>().Distinct().Single());
         Assert.Same(store, container.ResolveMany<ILiveSource>().Distinct().Single());
-        Assert.Same(store, container.Resolve<IOwnershipProvider>(serviceKey: typeof(IOwnershipProvider)));
+        Assert.Same(store, container.Resolve<ILiveSource>(serviceKey: typeof(ILiveSource)));
 
         using var cancellation = new CancellationTokenSource();
-        await container.ResolveMany<IOwnershipProvider>().Distinct().Single().SyncAsync(cancellation.Token);
         var folder = new CatalogRecord("folder", "Store", CatalogRecordKind.Folder);
         var token = new TestMediaToken();
         await container.ResolveMany<ILiveSource>().Distinct().Single().RegisterAsync(folder, token, cancellation.Token);
 
-        Assert.Equal(new[] { "sync", "register" }, store.Calls);
+        await store.UnregisterAsync(token, cancellation.Token);
+
+        Assert.Equal(new[] { "register", "unregister" }, store.Calls);
         Assert.All(store.Tokens, token => Assert.Equal(cancellation.Token, token));
         cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.SyncAsync(cancellation.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.RegisterAsync(folder, token, cancellation.Token));
     }
 
     private sealed class TestMediaToken : ICatalogMediaToken;
 }
 
-public sealed class StoreCapability : IOwnershipProvider, ILiveSource
+public sealed class StoreCapability : ILiveSource
 {
     public List<string> Calls { get; } = [];
     public List<CancellationToken> Tokens { get; } = [];
-
-    public Task SyncAsync(CancellationToken cancellationToken = default) => RecordAsync("sync", cancellationToken);
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.store"];

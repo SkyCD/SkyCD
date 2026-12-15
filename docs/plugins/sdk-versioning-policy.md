@@ -168,9 +168,7 @@ moved next to the host code that owns them.
 
 `IActionProvider` shipped launch/install actions per item, but no host surface ever resolved the contract,
 so a plugin could publish actions the catalog never showed. Per-item host commands come only from
-`ICatalogFeaturePluginCapability` (`EntryCommandContribution`), and the shipped account connectors keep
-launch as their own `launch` CLI command. `IOwnershipProvider` stays: the desktop host calls
-`SyncAsync` through the `IAccountSession` capability that the account connectors implement.
+`ICatalogFeaturePluginCapability` (`EntryCommandContribution`).
 
 | Previous contract | SDK 3.0 replacement |
 |---|---|
