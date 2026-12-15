@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
@@ -49,6 +50,27 @@ public sealed class CatalogFindTests
         Assert.Equal(2, result.Count(match => match.Document.Name.Equals("sunset.jpg", System.StringComparison.OrdinalIgnoreCase)));
         Assert.Contains(result, match => match.FullPath.StartsWith("Disc A /", System.StringComparison.Ordinal));
         Assert.Contains(result, match => match.FullPath.StartsWith("Disc B /", System.StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SearchSnapshot_ReusesProjectedPathsAndKeepsMatchingAndOrder()
+    {
+        var entry = new CatalogDocument { Id = "entry", ParentId = "photos-a", Name = "Photo.jpg" };
+        entry.Properties["Note"] = "Restored from a backup";
+        CatalogDocument[] snapshot = [.. Documents, entry];
+
+        foreach (var query in new[] { "SUNSET", "Photos / Trips", "Restored from", "missing" })
+        {
+            Assert.Equal(CatalogFindService.Search(snapshot, query),
+                CatalogFindService.SearchSnapshot(snapshot, query, CancellationToken.None));
+        }
+
+        var first = CatalogFindService.SearchSnapshot(snapshot, "Trips", CancellationToken.None);
+        var next = CatalogFindService.SearchSnapshot(snapshot, "Trips /", CancellationToken.None);
+        Assert.Same(first.Single(result => result.Document.Id == "file-a").FullPath, Assert.Single(next).FullPath);
+
+        var updated = snapshot.Where(document => document.Id != "file-a").ToArray();
+        Assert.Empty(CatalogFindService.SearchSnapshot(updated, "Trips / Sunset", CancellationToken.None));
     }
 
     [Fact]
