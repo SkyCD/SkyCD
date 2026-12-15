@@ -19,8 +19,6 @@ public sealed class PluginCommandNotificationTests
     public void ContactsWaitsIndefinitelyWhileOrdinaryCommandsKeepTheirTimeLimit()
     {
         Assert.Equal(Timeout.InfiniteTimeSpan, MainWindowViewModel.PluginMenuTimeout("skycd.loans.contacts"));
-        Assert.Equal(Timeout.InfiniteTimeSpan, MainWindowViewModel.PluginMenuTimeout("magix.source.refresh"));
-        Assert.Equal(Timeout.InfiniteTimeSpan, MainWindowViewModel.PluginMenuTimeout("magix.source.sign_out"));
         Assert.Equal(TimeSpan.FromSeconds(30), MainWindowViewModel.PluginMenuTimeout("test.notify"));
     }
 

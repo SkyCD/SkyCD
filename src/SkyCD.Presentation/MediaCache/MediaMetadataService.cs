@@ -2,14 +2,17 @@ using SkyCD.Presentation.Localization;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Indexing;
@@ -27,22 +30,19 @@ public sealed class MediaMetadataService
     private readonly MediaExtractionScheduler scheduler;
     private readonly IndexWorkItemSequence? workItems;
     private readonly TimeProvider timeProvider;
-    private readonly HttpClient? remoteClient;
+    private readonly IReadOnlyList<ICatalogFileSource> fileSources;
+    private readonly IReadOnlySet<string>? secretNames;
 
     public MediaMetadataService(MediaExtensionManager manager, IMediaCacheStore store, TimeProvider? timeProvider = null,
-        IndexWorkItemSequence? workItems = null)
-        : this(manager, store, timeProvider, workItems, remoteClient: null)
-    {
-    }
-
-    internal MediaMetadataService(MediaExtensionManager manager, IMediaCacheStore store, TimeProvider? timeProvider,
-        IndexWorkItemSequence? workItems, HttpClient? remoteClient)
+        IndexWorkItemSequence? workItems = null, IReadOnlyList<ICatalogFileSource>? fileSources = null,
+        IReadOnlySet<string>? secretNames = null)
     {
         this.manager = manager ?? throw new ArgumentNullException(nameof(manager));
         scheduler = new MediaExtractionScheduler(manager, store, timeProvider);
         this.timeProvider = timeProvider ?? TimeProvider.System;
         this.workItems = workItems;
-        this.remoteClient = remoteClient;
+        this.fileSources = fileSources ?? [];
+        this.secretNames = secretNames;
     }
 
     /// <summary>
@@ -64,24 +64,15 @@ public sealed class MediaMetadataService
         ArgumentNullException.ThrowIfNull(catalog);
 
         var path = ReadString(entry.Properties, KnownPropertyKeys.FullName);
-        var inspectDownload = string.IsNullOrWhiteSpace(path) && MagixRemoteMetadataSource.CanRead(entry);
-        if (inspectDownload)
-        {
-            ReportDownloadProgress(AppUiKeys.CheckingDownloadType);
-        }
-
-        using var download = inspectDownload
-            ? await MagixRemoteMetadataSource.DownloadAsync(entry, cancellationToken,
-                () => ReportDownloadProgress(AppUiKeys.DownloadingForInspection), remoteClient).ConfigureAwait(false)
+        var inspection = string.IsNullOrWhiteSpace(path) ? ResolveInspection(entry) : null;
+        using var download = inspection is { } source
+            ? await TryDownloadForInspectionAsync(source.Record, source.MimeType, operationProgress, cancellationToken)
+                .ConfigureAwait(false)
             : null;
         if (download is not null)
         {
             path = download.Path;
             ReportDownloadProgress(TextKeys.ReadingMediaMetadata);
-        }
-        else if (inspectDownload)
-        {
-            ReportDownloadProgress(AppUiKeys.DownloadUnavailableForInspection);
         }
 
         void ReportDownloadProgress(string key) =>
@@ -181,6 +172,78 @@ public sealed class MediaMetadataService
         {
             Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc)).ToArray()
         };
+    }
+
+    internal bool CanTryRemoteInspection(CatalogDocument entry) =>
+        string.IsNullOrWhiteSpace(ReadString(entry.Properties, KnownPropertyKeys.FullName)) &&
+        GetInspectionMimeType(entry) is not null;
+
+    private (CatalogRecord Record, string MimeType)? ResolveInspection(CatalogDocument entry)
+    {
+        if (GetInspectionMimeType(entry) is not { } expected)
+        {
+            return null;
+        }
+
+        var record = CatalogRecordProjection.Read(entry, secretNames: secretNames);
+        if (!Equals(record.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType), expected))
+        {
+            var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal)
+            {
+                [KnownPropertyKeys.MimeType] = expected
+            };
+            record = record with { Properties = new ReadOnlyDictionary<string, object?>(properties) };
+        }
+
+        return (record, expected);
+    }
+
+    private string? GetInspectionMimeType(CatalogDocument entry)
+    {
+        if (fileSources.Count == 0 || entry.Type != CatalogDocumentType.File ||
+            FileMimeTypeResolver.Resolve(entry) is not { } expected || MediaMimeType.IsGeneric(expected) ||
+            WellKnownAiScanExclusions.ExecutableMimeTypes.Contains(expected, StringComparer.OrdinalIgnoreCase) ||
+            WellKnownAiScanExclusions.ExecutableMimeTypes.Contains(
+                FileMimeTypeResolver.FromExtension(Path.GetExtension(entry.Name)), StringComparer.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return expected;
+    }
+
+    private async Task<TemporaryMetadataSource?> TryDownloadForInspectionAsync(CatalogRecord record, string mimeType,
+        IOperationProgress? progress, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await TemporaryMetadataSource.DownloadAsync(record.Name, mimeType,
+                token => OpenInspectionStreamAsync(record, token),
+                () => progress?.ReportInfo(LocalizationService.Current.Get(AppUiKeys.DownloadingForInspection), record.Name),
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (CatalogFileSourceNotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<Stream> OpenInspectionStreamAsync(CatalogRecord record, CancellationToken cancellationToken)
+    {
+        foreach (var source in fileSources)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                return await source.OpenCatalogItemAsStreamAsync(record, cancellationToken).ConfigureAwait(false);
+            }
+            catch (CatalogFileSourceNotSupportedException)
+            {
+                // Give the remaining providers a chance to open the record.
+            }
+        }
+
+        throw new CatalogFileSourceNotSupportedException(record.Name);
     }
 
     /// <summary>

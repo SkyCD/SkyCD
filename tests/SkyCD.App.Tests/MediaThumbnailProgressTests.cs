@@ -1,10 +1,9 @@
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
-using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
@@ -170,32 +169,43 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         Assert.Equal(ThumbnailBytes, stored);
     }
 
-    [Fact]
-    public async Task CollectAsync_CachesMagixPdfPreviewFromGatheredProperties()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CollectAsync_TriesTheNextFileSourceWhenTheFirstDeclines(bool secondSourceOwnsFile)
     {
-        using var client = new HttpClient(new ManualDownloadHandler());
         using var store = new InMemoryMediaCacheStore();
+        var firstSource = new ManualFileSource(providesFile: false);
+        var secondSource = new ManualFileSource(providesFile: secondSourceOwnsFile);
         var service = new MediaMetadataService(new MediaExtensionManager([
             new MediaProvider("plugin.pdf.preview", "1.0.0", new PreviewCapability
             {
                 Extension = ".pdf"
             })
-        ]), store, timeProvider: null, workItems: null, remoteClient: client);
+        ]), store, fileSources: [firstSource, secondSource]);
         var manual = new CatalogDocument
         {
             Id = "manual",
             Name = "manual.pdf",
-            Properties = { ["AccountProvider"] = "magix", ["URL"] = "https://cdn.magix.com/manual.pdf" }
+            Type = CatalogDocumentType.File
         };
 
         var outcome = await service.CollectAsync(manual, [manual]);
 
-        Assert.True(outcome.Stored);
+        Assert.Equal(1, firstSource.Opens);
+        Assert.Equal(1, secondSource.Opens);
+        Assert.Equal(secondSourceOwnsFile, outcome.Stored);
+        Assert.False(manual.Properties.ContainsKey(KnownPropertyKeys.FullName));
+        if (!secondSourceOwnsFile)
+        {
+            Assert.Equal(MediaMetadataSkipReason.NoSourcePath, outcome.SkipReason);
+            return;
+        }
+
         var resolver = new MediaPreviewResolver(store);
         var preview = resolver.Resolve(manual);
         Assert.True(resolver.TryReadPayload(preview, out var stored));
         Assert.Equal(ThumbnailBytes, stored);
-        Assert.False(manual.Properties.ContainsKey(KnownPropertyKeys.FullName));
     }
 
     [Fact]
@@ -245,13 +255,17 @@ public sealed class MediaThumbnailProgressTests : IDisposable
                     (KnownPropertyKeys.Thumbnail, ThumbnailBytes)));
     }
 
-    private sealed class ManualDownloadHandler : HttpMessageHandler
+    private sealed class ManualFileSource(bool providesFile) : ICatalogFileSource
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        public int Opens { get; private set; }
+
+        public Task<Stream> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken)
         {
-            var content = new ByteArrayContent(request.Method == HttpMethod.Head ? [] : new byte[64]);
-            content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+            Opens++;
+            Assert.Equal("application/pdf", file.Properties[KnownPropertyKeys.MimeType]);
+            return providesFile
+                ? Task.FromResult<Stream>(new MemoryStream(new byte[64]))
+                : Task.FromException<Stream>(new CatalogFileSourceNotSupportedException(file.Name));
         }
     }
 

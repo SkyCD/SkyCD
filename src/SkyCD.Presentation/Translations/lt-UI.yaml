@@ -105,17 +105,12 @@ window:
       instructions: "Pasirinkite atitikmenį arba įveskite teikėjo ID. Jei norite praleisti teikėją, palikite ID lauką tuščią."
       hint: "Pasirinkite atitikmenį iš „{0}“"
       id_label: "„{0}“ ID"
-  add_to_list:
-    account_sign_in:
-      offline_hint: "MAGIX prisijungimas nepasiekiamas be tinklo ryšio."
   general:
     adding: "Pridedama"
     finished: "Baigta"
     source_refresh: "Šaltinio atnaujinimas"
     as_new_source_folder: "Kaip naują aplanką"
-    checking_download_type: "Tikrinamas atsisiuntimo failo tipas"
     downloading_for_inspection: "Atsisiunčiama analizei"
-    download_unavailable_for_inspection: "Nepavyko patikrinti atsisiuntimo failo"
     title_only: "Tik pavadinimas"
     title_only_media_hint: "Išsaugomas tik laikmenos pavadinimas, nenuskaitant disko, aplanko ar tinklo. Turinys lieka pažymėtas kaip nenuskaitytas."
     select_media_name: "Įveskite visą pasirinktos laikmenos pavadinimą:"

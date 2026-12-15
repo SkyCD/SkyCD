@@ -18,7 +18,6 @@ using SkyCD.Documents.Repository;
 using SkyCD.FileFormats;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Filtering;
-using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Exceptions;
@@ -29,7 +28,6 @@ using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
@@ -208,9 +206,7 @@ public partial class MainWindow
             {
                 newCatalog = MainWindowViewModel.CreateNewCatalog(window.repositoryManager);
                 newCatalog.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
-                newCatalog.RefreshMediaServices(ServiceProvider.Resolve<MediaExtensionManager>(),
-                    ServiceProvider.Resolve<IMediaTargetMetadataProvider>(),
-                    ServiceProvider.Resolve<IndexWorkItemSequence>());
+                App.RefreshMediaServices(newCatalog);
                 newCatalog.RefreshDescriptionServices(ServiceProvider.Resolve<DescriptionExtensionManager>(),
                     ServiceProvider.Resolve<OnlineMetadataExtensionManager>());
                 newCatalog.RefreshContentFilterServices(ServiceProvider.Resolve<ContentFilterExtensionManager>());
@@ -229,7 +225,7 @@ public partial class MainWindow
             CatalogPropertyProtection.CatalogPassword = null;
             CatalogPropertyProtection.NextSavePassword = null;
             window.openCatalogState.FormatMetadata = null;
-            newCatalog.AttachOpenCatalogState(window.openCatalogState);
+            newCatalog.AttachOpenCatalogState(window.openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
             window.DataContext = newCatalog;
             window.openCatalogState.AdvanceGeneration();
             await App.SynchronizeLiveSourcesAsync(window.pluginManager);
@@ -673,9 +669,7 @@ public partial class MainWindow
                     window.virtualCollectionRepository);
                 reloadedViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
                 reloadedViewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());
-                reloadedViewModel.RefreshMediaServices(ServiceProvider.Resolve<MediaExtensionManager>(),
-                    ServiceProvider.Resolve<IMediaTargetMetadataProvider>(),
-                    ServiceProvider.Resolve<IndexWorkItemSequence>());
+                App.RefreshMediaServices(reloadedViewModel);
                 var options = window.LoadAppOptions();
                 reloadedViewModel.ApplySessionState((BrowserViewMode)options.Browser.ViewMode, options.Browser.SortMode, options.IsStatusBarVisible,
                     options.Browser.SortDescending);
@@ -690,7 +684,7 @@ public partial class MainWindow
                 {
                     reloadedViewModel.StatusText = LocalizationService.Current.Format(AppUiKeys.PluginImportWarnings, string.Join("; ", importWarnings));
                 }
-                reloadedViewModel.AttachOpenCatalogState(window.openCatalogState);
+                reloadedViewModel.AttachOpenCatalogState(window.openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
                 window.openCatalogState.FormatMetadata = loadedMetadata;
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.

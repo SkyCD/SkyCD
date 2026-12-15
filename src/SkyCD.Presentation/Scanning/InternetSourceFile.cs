@@ -1,3 +1,6 @@
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using SkyCD.Documents;
@@ -8,13 +11,15 @@ using SkyCD.Presentation.ViewModels;
 namespace SkyCD.Presentation.Scanning;
 
 public sealed record InternetSourceFile(
-    string Name, long Size, CatalogDocument Source, string? Address)
+    string Name, long Size, CatalogDocument Source)
 {
     internal string? LiveDocumentId { get; init; }
 
     internal string? LiveFolderType { get; init; }
 
     internal int? CatalogGeneration { get; init; }
+
+    internal Func<Stream, CancellationToken, Task>? CopyLegacyFileAsync { get; init; }
 
     public bool CanDrop => LiveDocumentId is not null || InternetSourceRefreshSettings.IsEnabled(Source);
 
@@ -25,7 +30,7 @@ public sealed record InternetSourceFile(
             return null;
         }
 
-        return ResolveLiveFile(file, find) ?? ResolveMagixAsset(file, find);
+        return ResolveLiveFile(file, find);
     }
 
     private static InternetSourceFile? ResolveLiveFile(CatalogDocument file, Func<string, CatalogDocument?> find)
@@ -42,7 +47,7 @@ public sealed record InternetSourceFile(
         {
             if (parent.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty) is string folderType)
             {
-                return new InternetSourceFile(file.Name, file.Size, parent, Address: null)
+                return new InternetSourceFile(file.Name, file.Size, parent)
                 {
                     LiveDocumentId = file.Id,
                     LiveFolderType = folderType
@@ -59,28 +64,4 @@ public sealed record InternetSourceFile(
 
         return null;
     }
-
-    private static InternetSourceFile? ResolveMagixAsset(CatalogDocument file, Func<string, CatalogDocument?> find)
-    {
-        if (file.ParentId is not { } parentId || find(parentId) is not { } source ||
-            !InternetSourceRefreshSettings.IsAccount(source) ||
-            !Equals(source.Properties.GetValueOrDefault(InternetSourceRefreshSettings.LegacyAccountProviderKey), "magix") ||
-            !Equals(file.Properties.GetValueOrDefault(InternetSourceRefreshSettings.LegacyAccountProviderKey), "magix") ||
-            !Equals(file.Properties.GetValueOrDefault(InternetSourceRefreshSettings.LegacyAccountIdentifierKey),
-                source.Properties.GetValueOrDefault(InternetSourceRefreshSettings.LegacyAccountIdentifierKey)) ||
-            file.Properties.GetValueOrDefault("URL") is not string address || GetMagixDownloadUri(address) is null)
-        {
-            return null;
-        }
-
-        return new InternetSourceFile(file.Name, file.Size, source, address);
-    }
-
-    public static Uri? GetMagixDownloadUri(string? address) =>
-        Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
-        uri.IsDefaultPort && uri.Host.EndsWith(".magix.com", StringComparison.OrdinalIgnoreCase) &&
-        uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0 &&
-        System.IO.Path.GetExtension(uri.AbsolutePath).Length > 0
-            ? uri
-            : null;
 }

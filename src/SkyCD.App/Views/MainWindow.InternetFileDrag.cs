@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.App.InternetSources;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
+using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources;
@@ -40,8 +41,7 @@ public partial class MainWindow
         if (internetFileDragActive || e.Pointer.Type != PointerType.Mouse ||
             e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             e.Source is not Visual source || FindAncestor<TextBox>(source) is not null ||
-            FindAncestor<ListBoxItem>(source)?.DataContext is not CatalogDocument document ||
-            ResolveInternetDownload(document.Id) is null)
+            FindAncestor<ListBoxItem>(source)?.DataContext is not CatalogDocument { Type: CatalogDocumentType.File } document)
         {
             return;
         }
@@ -69,14 +69,14 @@ public partial class MainWindow
         }
 
         pendingInternetFileDrag = null;
-        if (ResolveInternetDownload(drag.FileId) is not { } file)
-        {
-            return;
-        }
-
-        e.Handled = true;
         await RunUiActionAsync(async () =>
         {
+            if (ResolveInternetDownload(drag.FileId) is not { } file)
+            {
+                return;
+            }
+
+            e.Handled = true;
             internetFileDragActive = true;
             try
             {
@@ -177,7 +177,7 @@ public partial class MainWindow
                 }
                 else
                 {
-                    await InternetSourceRefreshService.CopyInternetSourceFileAsync(file, target, cancellation.Token);
+                    await file.CopyLegacyFileAsync!(target, cancellation.Token);
                 }
                 bytes = target.Position;
             }

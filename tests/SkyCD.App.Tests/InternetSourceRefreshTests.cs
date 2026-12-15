@@ -1,3 +1,8 @@
+using System.Threading;
+using SkyCD.Plugin.Host.Media;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -164,41 +169,57 @@ public sealed class InternetSourceRefreshTests
         Assert.True(dialog.CanConfirm);
     }
 
-    [Theory]
-    [InlineData("https://downloads.magix.com/installer.exe", true)]
-    [InlineData("https://downloads.magix.com.attacker.invalid/installer.exe", false)]
-    [InlineData("https://user@downloads.magix.com/installer.exe", false)]
-    [InlineData("https://downloads.magix.com/installer.exe?token=secret", false)]
-    [InlineData("http://downloads.magix.com/installer.exe", false)]
-    public void InternetSourceFileOffersOnlyValidatedMagixAssets(string address, bool expected)
+    [Fact]
+    public async Task LegacyDownloadOpensTheProviderStreamOnlyAfterTheDrop()
     {
-        var root = new CatalogDocument
+        var account = new CatalogDocument
         {
-            Id = "magix-account",
+            Id = "legacy-account",
+            Name = "Account",
             Type = CatalogDocumentType.Folder,
-            Properties = new PropertiesCollection
+            Properties =
             {
-                ["AccountProvider"] = "magix",
-                ["AccountKey"] = "account"
+                [InternetSourceRefreshSettings.LegacyAccountProviderKey] = "test",
+                [InternetSourceRefreshSettings.LegacyAccountIdentifierKey] = "account"
             }
         };
         var file = new CatalogDocument
         {
-            Id = "installer",
-            ParentId = root.Id,
-            Name = "Installer.exe",
+            Id = "download",
+            Name = "installer.exe",
+            ParentId = account.Id,
             Type = CatalogDocumentType.File,
-            Properties = new PropertiesCollection(root.Properties)
-            {
-                ["URL"] = address,
-            }
+            Properties = { [KnownPropertyKeys.MimeType] = "application/x-msdownload" }
         };
+        using var catalog = MainWindowViewModel.CreateForInMemoryCatalog([account, file]);
+        var nonOwner = new LegacyStreamProvider(false);
+        var owner = new LegacyStreamProvider(true);
+        catalog.RefreshMediaServices(new MediaExtensionManager([]), fileSources: [nonOwner, owner]);
+        var transfer = Assert.IsType<InternetSourceFile>(catalog.GetInternetSourceFile(file.Id));
+        Assert.True(transfer.CanDrop);
+        Assert.Equal(0, nonOwner.Opens);
+        Assert.Equal(0, owner.Opens);
 
-        var download = InternetSourceFile.Resolve(file, id => id == root.Id ? root : null);
-        Assert.Equal(expected, download is not null);
-        if (download is not null)
+        using var destination = new MemoryStream();
+        await transfer.CopyLegacyFileAsync!(destination, CancellationToken.None);
+
+        Assert.Equal(1, nonOwner.Opens);
+        Assert.Equal(1, owner.Opens);
+        Assert.Equal(new byte[] { 42 }, destination.ToArray());
+        Assert.Equal("application/x-msdownload", file.Properties[KnownPropertyKeys.MimeType]);
+    }
+
+    private sealed class LegacyStreamProvider(bool ownsFile) : ICatalogFileSource
+    {
+        public int Opens { get; private set; }
+
+        public Task<Stream> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken)
         {
-            Assert.Equal(address, download.Address);
+            Assert.False(file.Properties.ContainsKey(KnownPropertyKeys.MimeType));
+            Opens++;
+            return ownsFile
+                ? Task.FromResult<Stream>(new MemoryStream([42]))
+                : Task.FromException<Stream>(new CatalogFileSourceNotSupportedException(file.Name));
         }
     }
 

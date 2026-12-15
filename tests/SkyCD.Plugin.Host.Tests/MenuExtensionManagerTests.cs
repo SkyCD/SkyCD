@@ -127,6 +127,50 @@ public class MenuExtensionManagerTests
         }
     }
 
+    [Fact]
+    public async Task ExecuteAsync_OnlyCountsTimeWhileTheOwnerCanAcceptInput()
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var manager = new MenuExtensionManager([new HealthyMenu(completion.Task)]);
+        var blocked = 1;
+        var execution = manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.FromMilliseconds(20),
+            isTimeoutSuspended: () => Volatile.Read(ref blocked) == 1);
+
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(150));
+            Assert.False(execution.IsCompleted);
+
+            Volatile.Write(ref blocked, 0);
+            var result = await execution.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(result.TimedOut);
+        }
+        finally
+        {
+            completion.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CanBeCanceledWhileTheOwnerIsBlocked()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var manager = new MenuExtensionManager([new HealthyMenu(completion.Task)]);
+        var execution = manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.FromMilliseconds(20),
+            cancellation.Token, isTimeoutSuspended: () => true);
+
+        try
+        {
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            completion.TrySetResult();
+        }
+    }
+
     private sealed class RecordingMenu(IReadOnlyCollection<MenuContribution> commands) : IMenuPluginCapability
     {
         public string? ExecutedId { get; private set; }
