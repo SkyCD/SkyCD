@@ -71,9 +71,7 @@ public static class AppUiKeys
     public const string InternetFileDownloading = "core.dialog.internet.file_downloading";
     public const string InternetFileInvalidName = "core.dialog.internet.file_invalid_name";
     public const string InternetFileDragUnavailable = "core.message.general.internet_file_drag_unavailable";
-    public const string CheckingDownloadType = "core.window.general.checking_download_type";
     public const string DownloadingForInspection = "core.window.general.downloading_for_inspection";
-    public const string DownloadUnavailableForInspection = "core.window.general.download_unavailable_for_inspection";
     public const string FromAccount = "core.dialog.add_item.from_account";
     public const string TitleOnly = "core.window.general.title_only";
     public const string TitleOnlyMediaHint = "core.window.general.title_only_media_hint";

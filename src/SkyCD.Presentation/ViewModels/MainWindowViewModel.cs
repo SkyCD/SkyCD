@@ -2542,7 +2542,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IReadOnlyList<CatalogDocument> files = service is null
             ? []
             : documents.Where(entry => (service.CanCollect && HasLocalSource(entry, byId)) ||
-                service.CanInspect(entry)).ToArray();
+                service.CanTryRemoteInspection(entry)).ToArray();
         IReadOnlyList<AudioCdDiscRoot> discs = audioCdService is null
             ? []
             : AudioCdMetadataService.FindDiscRoots(documents);

@@ -67,14 +67,22 @@ public partial class MainWindowViewModel
                 {
                     RequireCurrentCatalog();
                     token.ThrowIfCancellationRequested();
-                    await using var stream = await provider.OpenCatalogItemAsStreamAsync(fileRecord, token)
-                        .ConfigureAwait(false);
-                    RequireCurrentCatalog();
-                    if (stream is not null)
+                    Stream stream;
+                    try
                     {
-                        await stream.CopyToAsync(target, token).ConfigureAwait(false);
-                        return;
+                        stream = await provider.OpenCatalogItemAsStreamAsync(fileRecord, token).ConfigureAwait(false);
                     }
+                    catch (CatalogFileSourceNotSupportedException)
+                    {
+                        continue;
+                    }
+
+                    await using (stream.ConfigureAwait(false))
+                    {
+                        RequireCurrentCatalog();
+                        await stream.CopyToAsync(target, token).ConfigureAwait(false);
+                    }
+                    return;
                 }
 
                 throw new FileNotFoundException(null, fileRecord.Name);

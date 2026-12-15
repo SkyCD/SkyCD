@@ -169,16 +169,20 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         Assert.Equal(ThumbnailBytes, stored);
     }
 
-    [Fact]
-    public async Task CollectAsync_CachesPdfPreviewFromPluginFileSource()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CollectAsync_TriesTheNextFileSourceWhenTheFirstDeclines(bool secondSourceOwnsFile)
     {
         using var store = new InMemoryMediaCacheStore();
+        var firstSource = new ManualFileSource(providesFile: false);
+        var secondSource = new ManualFileSource(providesFile: secondSourceOwnsFile);
         var service = new MediaMetadataService(new MediaExtensionManager([
             new MediaProvider("plugin.pdf.preview", "1.0.0", new PreviewCapability
             {
                 Extension = ".pdf"
             })
-        ]), store, fileSources: [new ManualFileSource()]);
+        ]), store, fileSources: [firstSource, secondSource]);
         var manual = new CatalogDocument
         {
             Id = "manual",
@@ -188,12 +192,20 @@ public sealed class MediaThumbnailProgressTests : IDisposable
 
         var outcome = await service.CollectAsync(manual, [manual]);
 
-        Assert.True(outcome.Stored);
+        Assert.Equal(1, firstSource.Opens);
+        Assert.Equal(1, secondSource.Opens);
+        Assert.Equal(secondSourceOwnsFile, outcome.Stored);
+        Assert.False(manual.Properties.ContainsKey(KnownPropertyKeys.FullName));
+        if (!secondSourceOwnsFile)
+        {
+            Assert.Equal(MediaMetadataSkipReason.NoSourcePath, outcome.SkipReason);
+            return;
+        }
+
         var resolver = new MediaPreviewResolver(store);
         var preview = resolver.Resolve(manual);
         Assert.True(resolver.TryReadPayload(preview, out var stored));
         Assert.Equal(ThumbnailBytes, stored);
-        Assert.False(manual.Properties.ContainsKey(KnownPropertyKeys.FullName));
     }
 
     [Fact]
@@ -243,14 +255,17 @@ public sealed class MediaThumbnailProgressTests : IDisposable
                     (KnownPropertyKeys.Thumbnail, ThumbnailBytes)));
     }
 
-    private sealed class ManualFileSource : ICatalogFileSource
+    private sealed class ManualFileSource(bool providesFile) : ICatalogFileSource
     {
-        public bool CanInspect(CatalogRecord file) => Equals(file.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType), "application/pdf");
+        public int Opens { get; private set; }
 
-        public Task<Stream?> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken)
+        public Task<Stream> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken)
         {
+            Opens++;
             Assert.Equal("application/pdf", file.Properties[KnownPropertyKeys.MimeType]);
-            return Task.FromResult<Stream?>(new MemoryStream(new byte[64]));
+            return providesFile
+                ? Task.FromResult<Stream>(new MemoryStream(new byte[64]))
+                : Task.FromException<Stream>(new CatalogFileSourceNotSupportedException(file.Name));
         }
     }
 

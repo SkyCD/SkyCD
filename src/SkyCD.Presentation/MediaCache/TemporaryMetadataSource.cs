@@ -11,7 +11,7 @@ internal sealed class TemporaryMetadataSource(string path, string directory, str
     internal string ContentType { get; } = contentType;
 
     internal static async Task<TemporaryMetadataSource?> DownloadAsync(string name, string contentType,
-        Func<CancellationToken, Task<Stream?>> open, Action downloading, CancellationToken cancellationToken)
+        Func<CancellationToken, Task<Stream>> open, Action downloading, CancellationToken cancellationToken)
     {
         var fileName = System.IO.Path.GetFileName(name);
         if (string.IsNullOrWhiteSpace(fileName) || fileName is "." or "..")
@@ -19,19 +19,16 @@ internal sealed class TemporaryMetadataSource(string path, string directory, str
             return null;
         }
 
-        var directory = Directory.CreateTempSubdirectory("skycd-inspection-").FullName;
-        var path = System.IO.Path.Combine(directory, fileName);
+        string? directory = null;
+        string? path = null;
         var completed = false;
         try
         {
             await using (var source = await open(cancellationToken).ConfigureAwait(false))
             {
-                if (source is null)
-                {
-                    return null;
-                }
-
                 downloading();
+                directory = Directory.CreateTempSubdirectory("skycd-inspection-").FullName;
+                path = System.IO.Path.Combine(directory, fileName);
                 await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                     bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
                 await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
@@ -42,7 +39,7 @@ internal sealed class TemporaryMetadataSource(string path, string directory, str
         }
         finally
         {
-            if (!completed)
+            if (!completed && directory is not null)
             {
                 Delete(path, directory);
             }
@@ -51,11 +48,14 @@ internal sealed class TemporaryMetadataSource(string path, string directory, str
 
     public void Dispose() => Delete(Path, directory);
 
-    private static void Delete(string path, string directory)
+    private static void Delete(string? path, string directory)
     {
         try
         {
-            File.Delete(path);
+            if (path is not null)
+            {
+                File.Delete(path);
+            }
             Directory.Delete(directory);
         }
         catch (IOException)

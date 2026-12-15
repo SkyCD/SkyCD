@@ -213,13 +213,13 @@ public sealed class InternetSourceRefreshTests
     {
         public int Opens { get; private set; }
 
-        public bool CanInspect(CatalogRecord file) => false;
-
-        public Task<Stream?> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken)
+        public Task<Stream> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken)
         {
             Assert.False(file.Properties.ContainsKey(KnownPropertyKeys.MimeType));
             Opens++;
-            return Task.FromResult<Stream?>(ownsFile ? new MemoryStream([42]) : null);
+            return ownsFile
+                ? Task.FromResult<Stream>(new MemoryStream([42]))
+                : Task.FromException<Stream>(new CatalogFileSourceNotSupportedException(file.Name));
         }
     }
 
