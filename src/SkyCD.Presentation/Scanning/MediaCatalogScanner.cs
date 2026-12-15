@@ -96,10 +96,10 @@ public sealed class MediaCatalogScanner(
             PopulateMediaDriveProperties(rootProperties, driveInfo);
             PopulateMediaTargetMetadata(rootProperties, driveInfo, rootName, cancellationToken);
         }
-        else if (!hasFileSystem)
+        else if (driveInfo.DriveType == DriveType.CDRom)
         {
-            // These two keys identify the drive for media metadata capture; without a filesystem they are
-            // the only facts the entry can carry, so they do not depend on the optional media-info setting.
+            // Retain the source address and kind needed by scan metadata gatherers even when optional
+            // drive details are disabled.
             rootProperties[KnownPropertyKeys.RootDirectory] = driveInfo.RootDirectory;
             rootProperties[KnownPropertyKeys.DriveType] = driveInfo.DriveType.ToString();
         }

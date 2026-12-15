@@ -17,7 +17,7 @@ Four independently discovered capabilities in one assembly:
 |---|---|---|
 | Normalized tags and stream facts | `AudioMetadataPlugin : IMediaMetadataCapability` | `skycd.audio.metadata` v1 |
 | Embedded cover art | `AudioCoverArtPlugin : IMediaPreviewCapability` | `skycd.audio.preview` v1 |
-| Audio CD disc and track identification | `AudioCdMetadataPlugin : IMediaTargetMetadataCapability` | `skycd.audio-cd.disc` / `skycd.audio-cd.track` v1 |
+| Audio CD disc and track identification | `AudioCdMetadataPlugin : IMetadataGatherer` | `skycd.audio-cd.disc` / `skycd.audio-cd.track` v1 |
 | Audio CD Options page | `AudioCdConfigurationPlugin : IPluginConfigurationCapability` | `skycd.audio-cd.settings` |
 
 The file-level capabilities claim extensions `.mp3`, `.flac`, `.ogg`, `.oga`, `.m4a`, `.m4b` and MIME types
@@ -256,18 +256,13 @@ capture time by the host, so a change takes effect on the next scan without relo
 The plugin never writes the catalog. Records are staged into the media cache batch the scanning view model
 already manages, and published atomically with the file records:
 
-- The audio CD gatherer checks the medium in `IsSupported(MetadataGatheringInput)`. It writes disc properties
-  and enqueues each track as an `IndexWorkItem` with its known properties.
-- `MediaTargetExtensionManager` (`src/SkyCD.Plugin.Host/Media/`) — generic host manager: priority order,
-  per-plugin settings resolution, failure isolation through `PluginFailure.Publish`, cancellation passthrough,
-  registered as `IMediaTargetMetadataProvider`;
-- `AudioCdMetadataService` (`src/SkyCD.Presentation/MediaCache/`) — platform-neutral disc-root discovery,
-  artifact staging (`preview:0`), and per-entry fingerprints, mirroring the file metadata service;
-- `SystemMediaDriveProvider` / `MediaCatalogScanner` — on Unix an audio CD exists only as a device node;
-  sysfs and IOKit probes offer it for scanning, and the scanner catalogues it as a media root without
-  traversing a filesystem;
-- `MainWindowViewModel.StageMetadataAsync` runs the disc step before the file loop and reports failures as a
-  scan warning.
+- The audio CD gatherer recognizes optical roots and folders that expose virtual track files. It writes
+  disc metadata and matches identified track numbers to names exposed by the filesystem before enqueuing their metadata.
+- `MediaTargetExtensionManager` supplies the media root, the existing indexing queue, and each plugin's configuration.
+- `ScannedMediaMetadataService` stages root and child metadata against the matching catalog entries.
+  The scan publishes the batch with the catalog, including cover art for offline use.
+- `SystemMediaDriveProvider` and `MediaCatalogScanner` can offer Unix optical devices as scan roots even
+  when they expose no filesystem.
 
 ## Dependencies
 

@@ -10,7 +10,7 @@ namespace SkyCD.Plugin.Host.Media;
 internal static class MetadataTargetAdapter
 {
     internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer, MediaTarget target,
-        PropertiesCollectionSnapshot snapshot, IIndexWorkItemQueue queue, CancellationToken cancellationToken)
+        PropertiesCollectionSnapshot snapshot, IIndexWorkItemQueue? queue, CancellationToken cancellationToken)
     {
         var metadataTarget = ToTarget(target);
         using var input = new MetadataGatheringInput

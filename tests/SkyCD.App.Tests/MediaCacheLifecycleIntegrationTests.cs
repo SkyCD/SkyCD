@@ -18,6 +18,7 @@ using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.MediaCache.Exceptions;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.TestSupport;
 using Xunit;
@@ -42,6 +43,61 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
     private string BundleDirectory => Path.Combine(sandbox.Root, "bundle");
 
     public void Dispose() => sandbox.Dispose();
+
+    [Fact]
+    public async Task ScannedMediaMetadata_StagesRootAndMatchingChildWithCover()
+    {
+        var (root, entry) = BuildCatalogEntries();
+        root.Properties[KnownPropertyKeys.RootDirectory] = Path.GetFullPath("fixture");
+        using var database = OpenDatabase();
+        using var store = MediaCacheStore.Create(database);
+        var manager = new MediaTargetExtensionManager([new("plugin.fixture", "1.0", new ScannedMediaGatherer())]);
+        var service = new ScannedMediaMetadataService(manager, store);
+        CatalogDocument[] documents = [root, entry];
+        var batch = store.BeginBatch().BatchId;
+
+        Assert.Empty(await manager.CapturePropertiesAsync(new MediaTarget(MediaTargetKind.Volume), CancellationToken.None));
+        Assert.True(service.CanCollect);
+        await service.CollectAsync(documents, documents, batch, CancellationToken.None);
+
+        Assert.Equal(2, store.GetStagedRecords(batch).Count);
+        Assert.Empty(store.GetRecordsForEntry(entry.Id));
+        store.PublishBatch(batch);
+        var rootRecord = Assert.Single(store.GetRecordsForEntry(root.Id));
+        var trackRecord = Assert.Single(store.GetRecordsForEntry(entry.Id));
+        Assert.Equal("Scanned medium", Assert.Single(rootRecord.Metadata).Text);
+        Assert.Contains(trackRecord.Metadata, field => field.Key == KnownPropertyKeys.Title && field.Text == "Scanned child");
+        Assert.True(store.TryReadArtifact(trackRecord.Id, KnownPropertyKeys.CoverImage, out var cover));
+        Assert.Equal(PreviewBytes, cover);
+    }
+
+    private sealed class ScannedMediaGatherer : IMetadataGatherer
+    {
+        public string SourceId => "scanned.fixture";
+        public string DisplayName => "Scanned fixture";
+        public bool IsSupported(MetadataGatheringInput input) => input.MediaRoot is not null && input.IndexQueue is not null;
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            MetadataGatheringInput input, CancellationToken cancellationToken)
+        {
+            properties[KnownPropertyKeys.Title] = "Scanned medium";
+            input.IndexQueue!.Enqueue(new IndexWorkItemSet([
+                new IndexWorkItem("track.mp3", 0, static _ => Task.FromResult(Stream.Null))
+                {
+                    Properties = new Dictionary<string, object>
+                    {
+                        [KnownPropertyKeys.Title] = "Scanned child",
+                        [KnownPropertyKeys.CoverImage] = PreviewBytes
+                    }
+                },
+                new IndexWorkItem("unmatched", 0, static _ => Task.FromResult(Stream.Null))
+            ]));
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
+        }
+    }
 
     [Fact]
     public async Task CapturedPreviewsAndMetadata_SurviveReopen_WithoutSourceOrPlugins()
