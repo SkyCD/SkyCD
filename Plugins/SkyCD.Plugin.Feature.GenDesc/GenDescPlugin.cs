@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.Feature.GenDesc.Configuration;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Models;
@@ -54,13 +55,10 @@ public sealed class GenDescPlugin :
         new(typeof(GenDescPlugin).Assembly, "SkyCD.Plugin.Feature.GenDesc.Translations.");
 
     private readonly ITranslationService? translationService;
-    private volatile GenDescTranslation? configuredTranslator;
+    private volatile string? translatorId;
 
     public void ApplySettings(IReadOnlyDictionary<string, string?> settings) =>
-        configuredTranslator = translationService is not null &&
-            settings.GetValueOrDefault(GenDescAutomaticTranslator.Setting) is { Length: > 0 } id
-            ? new GenDescAutomaticTranslator(translationService, id).TranslateAsync
-            : null;
+        translatorId = settings.GetValueOrDefault(GenDescConfigurationPlugin.AutomaticTranslatorSetting);
 
     /// <summary>Overrides the user template directory in tests; production uses the shared default.</summary>
     internal string? TemplateDirectory { get; set; }
@@ -130,7 +128,8 @@ public sealed class GenDescPlugin :
         GenDescResult result;
         try
         {
-            var renderer = new GenDescRenderer(GenDescTemplatePaths.LoadAndSeed(TemplateDirectory), configuredTranslator);
+            var renderer = new GenDescRenderer(GenDescTemplatePaths.LoadAndSeed(TemplateDirectory),
+                translationService, translatorId);
             result = await renderer.RenderAsync(entry, kind, null, null, cancellationToken);
         }
         catch (Exception exception) when (exception is GenDescGenerationException or TemplateSyntaxException

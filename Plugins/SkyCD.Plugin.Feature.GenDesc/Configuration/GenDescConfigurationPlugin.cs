@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Automation;
-using SkyCD.Plugin.Feature.GenDesc.Rendering;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
@@ -34,6 +33,7 @@ public sealed class GenDescConfigurationPlugin(ITranslationService? translationS
     internal const string InfoFilesConfigurationId = "gendesc-info-files";
     internal const string PostDescriptionsConfigurationId = "gendesc-post-descriptions";
 
+    internal const string AutomaticTranslatorSetting = "automaticTranslator";
     internal const string AutomaticTranslatorConfigurationId = "gendesc-automatic-translator";
 
     /// <inheritdoc />
@@ -87,7 +87,7 @@ public sealed class GenDescConfigurationPlugin(ITranslationService? translationS
     private PluginConfigurationPage CreateTranslationPage(IReadOnlyDictionary<string, string?> currentSettings)
     {
         var draft = new Dictionary<string, string?>(currentSettings, StringComparer.OrdinalIgnoreCase);
-        var selectedId = draft.GetValueOrDefault(GenDescAutomaticTranslator.Setting);
+        var selectedId = draft.GetValueOrDefault(AutomaticTranslatorSetting);
         var choices = new List<TranslatorChoice> { new(null, GetText("window.options.automatic_translator.default")) };
         choices.AddRange((translationService?.ConfiguredAutomaticTranslators ?? [])
             .Select(service => new TranslatorChoice(service.Id, service.Name)));
@@ -112,7 +112,7 @@ public sealed class GenDescConfigurationPlugin(ITranslationService? translationS
             token.ThrowIfCancellationRequested();
             if (view?.TranslatorPicker.SelectedItem is TranslatorChoice selected)
             {
-                draft[GenDescAutomaticTranslator.Setting] = selected.Id;
+                draft[AutomaticTranslatorSetting] = selected.Id;
             }
 
             return Task.FromResult(new PluginConfigurationResult { Success = true, Settings = draft });

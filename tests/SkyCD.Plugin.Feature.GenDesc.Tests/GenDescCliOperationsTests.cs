@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
 using SkyCD.Plugin.Feature.GenDesc.Cli;
@@ -340,7 +339,13 @@ public class GenDescCliOperationsTests
             "## id=translated\n## kind=description\n## category=movie\n## lang=en\n## ext=.mkv\n{{ Plot | translate }}");
         var stdout = new StringWriter();
 
-        var exit = await new GenDescCliOperations(new RecordingTranslator().TranslateAsync).GenerateDescriptionAsync(
+        var translator = new TestAutomaticTranslator((text, language) =>
+        {
+            Assert.Equal("A short plot.", text);
+            Assert.Equal("en", language);
+            return "Trumpas siužetas.";
+        });
+        var exit = await new GenDescCliOperations(translator, TestAutomaticTranslator.Id).GenerateDescriptionAsync(
             Source(workspace), "translated", "en", null, ["Plot=A short plot."], false, stdout, new StringWriter(),
             directory);
 
@@ -363,15 +368,5 @@ public class GenDescCliOperationsTests
 
         Assert.Equal(GenDescCliExitCodes.CommandFailed, exit);
         Assert.Contains("Select an automatic translator in GenDesc Options", stderr.ToString());
-    }
-
-    private sealed class RecordingTranslator
-    {
-        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
-            CancellationToken cancellationToken)
-        {
-            Assert.Equal("A short plot.", Assert.Single(values));
-            return Task.FromResult<IReadOnlyList<string>>(["Trumpas siužetas."]);
-        }
     }
 }

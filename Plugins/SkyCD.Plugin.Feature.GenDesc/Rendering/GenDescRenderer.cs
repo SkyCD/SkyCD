@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Rendering;
 
@@ -20,12 +21,15 @@ public sealed class GenDescRenderer
 {
     private const int MaxTranslationBatches = 16;
     private readonly TemplateStore store;
-    private readonly GenDescTranslation? translator;
+    private readonly ITranslationService? translationService;
+    private readonly string? translatorId;
 
-    public GenDescRenderer(TemplateStore store, GenDescTranslation? translator = null)
+    public GenDescRenderer(TemplateStore store, ITranslationService? translationService = null,
+        string? translatorId = null)
     {
         this.store = store ?? throw new ArgumentNullException(nameof(store));
-        this.translator = translator;
+        this.translationService = translationService;
+        this.translatorId = translatorId;
     }
 
     public GenDescResult Render(GenDescEntryContext context, string kind, string? language = null,
@@ -60,7 +64,7 @@ public sealed class GenDescRenderer
                 return draft;
             }
 
-            if (translator is null)
+            if (translationService is null || string.IsNullOrWhiteSpace(translatorId))
             {
                 throw new GenDescGenerationException("the template requires an automatic translator selected in GenDesc Options",
                     "translation_required");
@@ -72,27 +76,18 @@ public sealed class GenDescRenderer
                     "translation_batch_limit", MaxTranslationBatches);
             }
 
-            var inputs = new List<string>(pending);
-            IReadOnlyList<string> outputs;
             try
             {
-                outputs = await translator(inputs, draft.Template.Language, cancellationToken)
-                    .ConfigureAwait(false);
+                foreach (var value in pending)
+                {
+                    var output = await translationService.DoAutomaticTranslatationAsync(
+                        translatorId, value, draft.Template.Language, cancellationToken).ConfigureAwait(false);
+                    translated.Add(value, output);
+                }
             }
             catch (InvalidOperationException exception)
             {
                 throw new GenDescGenerationException(exception);
-            }
-
-            if (outputs.Count != inputs.Count)
-            {
-                throw new GenDescGenerationException("the translation provider returned an unexpected number of results",
-                    "translation_result_count");
-            }
-
-            for (var index = 0; index < inputs.Count; index++)
-            {
-                translated.Add(inputs[index], outputs[index]);
             }
 
             templateId = draft.Template.Id;

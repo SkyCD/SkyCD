@@ -106,7 +106,6 @@ message:
       translation_batch_limit: "the template exceeded {0} translation batches"
       translation_required: "Select an automatic translator in GenDesc Options."
       translation_failed: "the translation provider did not complete the request"
-      translation_result_count: "the translation provider returned an unexpected number of results"
       unterminated_block: "unterminated '{0}' block, a matching '{1}' is required"
   general:
     template_error_line: "Line {0}: {1}"

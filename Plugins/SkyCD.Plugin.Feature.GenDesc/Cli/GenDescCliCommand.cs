@@ -1,9 +1,8 @@
 using SkyCD.SDK.Services;
 using System.Collections.Generic;
 using CommandDotNet;
-using SkyCD.Plugin.Feature.GenDesc.Rendering;
+using SkyCD.Plugin.Feature.GenDesc.Configuration;
 using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.SDK.Capabilities.Cli;
 
@@ -21,11 +20,9 @@ public sealed class GenDescCliCommand(ITranslationService? translationService = 
 
     public void ApplySettings(IReadOnlyDictionary<string, string?> settings)
     {
-        GenDescTranslation? translator = translationService is not null &&
-            settings.GetValueOrDefault(GenDescAutomaticTranslator.Setting) is { Length: > 0 } id
-            ? new GenDescAutomaticTranslator(translationService, id).TranslateAsync
-            : null;
-        Nfo.InitializeTranslation(translator);
-        Description.InitializeTranslation(translator);
+        var translatorId = settings.GetValueOrDefault(GenDescConfigurationPlugin.AutomaticTranslatorSetting);
+        var operations = new GenDescCliOperations(translationService, translatorId);
+        Nfo.SetOperations(operations);
+        Description.SetOperations(operations);
     }
 }
