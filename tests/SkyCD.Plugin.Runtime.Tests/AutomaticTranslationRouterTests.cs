@@ -8,7 +8,6 @@ using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.SDK.Capabilities.AutoTranslation;
-using SkyCD.SDK.Capabilities.Configuration;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -66,10 +65,6 @@ public sealed class AutomaticTranslationRouterTests
 
         public IReadOnlyList<string> GetConfiguredMethodIds(IReadOnlyDictionary<string, string?> settings) =>
             settings.ContainsKey("paid") ? ["free", "paid"] : ["free"];
-
-        public Task<PluginConfigurationPage?> GetFormFieldsAsync(string methodId,
-            IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PluginConfigurationPage?>(null);
 
         public Task<string> TranslateAsync(string methodId, IReadOnlyDictionary<string, string?> settings,
             string text, string? langFrom, string langTo, CancellationToken cancellationToken = default)
