@@ -8,7 +8,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
+using SkyCD.Documents.Collections;
+using SkyCD.Documents.Repository;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -50,6 +53,19 @@ public sealed class MediaMetadataService
     /// </summary>
     public bool CanCollect => manager.HasMetadataProviders ||
                               workItems is { HasWorkItemProviders: true };
+
+    internal static void SaveCatalogProperties(CatalogDocumentRepository repository, MediaMetadataOutcome outcome)
+    {
+        if (outcome.CatalogProperties.Count == 0) return;
+
+        DatabaseGate.InBatch(repository.Collection.Database, () =>
+        {
+            if (repository.Get(outcome.EntryId) is { } current)
+            {
+                repository.Save(current.Id, outcome.ApplyCatalogProperties(current));
+            }
+        });
+    }
 
     public async Task<MediaMetadataOutcome> CollectAsync(
         CatalogDocument entry,
@@ -178,9 +194,9 @@ public sealed class MediaMetadataService
             : MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.NoProvider));
         return outcomeWithMetadata with
         {
-            TextExcerpt = textExcerpt,
+            CatalogProperties = CatalogPropertiesForExcerpt(textExcerpt),
             Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc,
-                item.Properties?.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) as string)).ToArray()
+                CatalogPropertiesForExcerpt(item.Properties?.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) as string))).ToArray()
         };
     }
 
@@ -427,6 +443,11 @@ public sealed class MediaMetadataService
     /// Replaces a content-neutral type with a type a detector published from the bytes. A specific stored type
     /// is never overwritten, and disagreement between detectors keeps the original.
     /// </summary>
+    private static IReadOnlyDictionary<string, object?> CatalogPropertiesForExcerpt(string? excerpt) =>
+        string.IsNullOrWhiteSpace(excerpt)
+            ? ReadOnlyDictionary<string, object?>.Empty
+            : new PropertiesCollection { [KnownPropertyKeys.TextExcerpt] = excerpt };
+
     internal static void ApplyDetectedMimeType(CatalogDocument entry, IReadOnlyList<MediaCacheRecord> records)
     {
         if (entry.Type != CatalogDocumentType.File || records.Count == 0)
@@ -474,11 +495,24 @@ public enum MediaMetadataSkipReason
     Failed
 }
 
-internal sealed record IndexedCatalogMember(string Name, long SizeBytes, DateTimeOffset? ModifiedUtc, string? TextExcerpt = null);
+internal sealed record IndexedCatalogMember(string Name, long SizeBytes, DateTimeOffset? ModifiedUtc, IReadOnlyDictionary<string, object?> CatalogProperties);
 
 public sealed record MediaMetadataOutcome(string EntryId, bool Stored, MediaMetadataSkipReason SkipReason, string? FailureReason)
 {
-    internal string? TextExcerpt { get; init; }
+    internal IReadOnlyDictionary<string, object?> CatalogProperties { get; init; } = ReadOnlyDictionary<string, object?>.Empty;
+
+    internal CatalogDocument ApplyCatalogProperties(CatalogDocument document)
+    {
+        if (CatalogProperties.Count == 0) return document;
+
+        var properties = new PropertiesCollection(document.Properties);
+        foreach (var (key, value) in CatalogProperties)
+        {
+            properties[key] = value;
+        }
+
+        return document.WithProperties(properties);
+    }
 
     internal IReadOnlyList<IndexedCatalogMember> Members { get; init; } = [];
 

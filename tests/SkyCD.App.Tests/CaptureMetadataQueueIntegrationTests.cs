@@ -5,7 +5,10 @@ using DryIoc;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
+using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
+using SkyCD.Presentation.MediaCache;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -70,6 +73,31 @@ public sealed class CaptureMetadataQueueIntegrationTests : IDisposable
         var reopened = (CaptureMetadataQueueRepository)context.Repositories.For<CaptureMetadataQueueDocument>();
 
         Assert.Equal("entry-1", Assert.Single(reopened.GetPending()).EntryId);
+    }
+
+    [Fact]
+    public void SaveCatalogProperties_MergesPluginOutputIntoCurrentEntry()
+    {
+        using var context = new TestContext();
+        var catalog = (CatalogDocumentRepository)context.Repositories.For<CatalogDocument>();
+        const string entryId = "entry-1";
+        catalog.Save(entryId, new CatalogDocument
+        {
+            Id = entryId,
+            Name = "Renamed after capture",
+            Properties = new PropertiesCollection { ["user_note"] = "Keep this note" }
+        });
+
+        var outcome = new MediaMetadataOutcome(entryId, true, MediaMetadataSkipReason.None, null)
+        {
+            CatalogProperties = new PropertiesCollection { [KnownPropertyKeys.TextExcerpt] = "Captured text" }
+        };
+        MediaMetadataService.SaveCatalogProperties(catalog, outcome);
+
+        var stored = Assert.IsType<CatalogDocument>(catalog.Get(entryId));
+        Assert.Equal("Renamed after capture", stored.Name);
+        Assert.Equal("Keep this note", stored.Properties["user_note"]);
+        Assert.Equal("Captured text", stored.Properties[KnownPropertyKeys.TextExcerpt]);
     }
 
     private sealed class TestContext : IDisposable

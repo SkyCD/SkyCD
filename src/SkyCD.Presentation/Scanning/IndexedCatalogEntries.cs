@@ -1,6 +1,7 @@
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -97,7 +98,7 @@ internal static class IndexedCatalogEntries
             parent.IsDirectory = path.EndsWith('/');
             parent.Size = parent.IsDirectory ? 0 : item.SizeBytes;
             parent.ModifiedUtc = item.ModifiedUtc;
-            parent.TextExcerpt = item.TextExcerpt;
+            parent.CatalogProperties = item.CatalogProperties;
         }
     }
 
@@ -109,14 +110,15 @@ internal static class IndexedCatalogEntries
         public bool IsDirectory { get; set; }
         public long Size { get; set; }
         public DateTimeOffset? ModifiedUtc { get; set; }
-        public string? TextExcerpt { get; set; }
+        public IReadOnlyDictionary<string, object?> CatalogProperties { get; set; } =
+            ReadOnlyDictionary<string, object?>.Empty;
 
         public CatalogDocument ToDocument()
         {
             var properties = new PropertiesCollection();
-            if (!string.IsNullOrWhiteSpace(TextExcerpt))
+            foreach (var (key, value) in CatalogProperties)
             {
-                properties[KnownPropertyKeys.TextExcerpt] = TextExcerpt;
+                properties[key] = value;
             }
             if (ModifiedUtc is { } modified)
             {

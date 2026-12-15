@@ -558,15 +558,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         continue;
                     }
 
-                    if (outcome.TextExcerpt is { } excerpt && repository.Get(entry.Id) is { } current)
-                    {
-                        var properties = new PropertiesCollection(current.Properties)
-                        {
-                            [KnownPropertyKeys.TextExcerpt] = excerpt
-                        };
-                        repository.Save(current.Id, current.WithProperties(properties));
-                    }
-
+                    cancellationToken.ThrowIfCancellationRequested();
+                    MediaMetadataService.SaveCatalogProperties(repository, outcome);
                     queue.Remove(item.EntryId);
                     extracted++;
                 }
@@ -2400,8 +2393,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 var prepared = catalogRepository is null ? documents : new CatalogEntryMerger().Merge(documents, existing);
                 var preparedIds = prepared.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
                 var catalog = existing.Where(entry => !preparedIds.Contains(entry.Id)).Concat(prepared).ToArray();
-                var workItems = new ConcurrentDictionary<string, IReadOnlyList<IndexedCatalogMember>>(StringComparer.Ordinal);
-                var batchId = await StageMetadataAsync(prepared, catalog, progress, token, sessionId, traversal, workItems, includeMetadata);
+                var metadata = new ConcurrentDictionary<string, MediaMetadataOutcome>(StringComparer.Ordinal);
+                var batchId = await StageMetadataAsync(prepared, catalog, progress, token, sessionId, traversal, metadata, includeMetadata);
                 try
                 {
                     token.ThrowIfCancellationRequested();
@@ -2424,16 +2417,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
                     IReadOnlyList<MediaCacheRecord> stagedRecords =
                         batchId is null ? [] : mediaCacheStore.GetStagedRecords(batchId);
-                    var withExcerpts = documents.Select((document, index) =>
-                    {
-                        if (prepared[index].Properties.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) is not string excerpt) return document;
-                        var properties = new PropertiesCollection(document.Properties)
-                        {
-                            [KnownPropertyKeys.TextExcerpt] = excerpt
-                        };
-                        return document.WithProperties(properties);
-                    }).ToArray();
-                    var enriched = IndexedCatalogEntries.AddToScan(withExcerpts, prepared, workItems, token);
+                    var withMetadata = documents.Select((document, index) =>
+                        metadata.TryGetValue(prepared[index].Id, out var outcome)
+                            ? outcome.ApplyCatalogProperties(document)
+                            : document).ToArray();
+                    var workItems = metadata.Where(item => item.Value.Members.Count > 0)
+                        .ToDictionary(item => item.Key, item => item.Value.Members, StringComparer.Ordinal);
+                    var enriched = IndexedCatalogEntries.AddToScan(withMetadata, prepared, workItems, token);
                     result = publish(enriched);
                     if (batchId is not null)
                     {
@@ -2541,7 +2531,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CancellationToken cancellationToken,
         string? sessionId,
         ScanTraversalOptions? traversal,
-        ConcurrentDictionary<string, IReadOnlyList<IndexedCatalogMember>> workItems,
+        ConcurrentDictionary<string, MediaMetadataOutcome> metadata,
         bool includeMetadata = true)
     {
         var service = mediaMetadataService;
@@ -2615,14 +2605,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         ? new Progress<MediaThumbnail>(thumbnail => _ = thumbnailTarget.ReportThumbnail(thumbnail))
                         : null;
                     var outcome = await service!.CollectAsync(file, catalog, itemProgress, token, batchId, thumbnailProgress, progress);
-                    if (outcome.TextExcerpt is { } excerpt)
+                    if (outcome.CatalogProperties.Count > 0 || outcome.Members.Count > 0)
                     {
-                        file.Properties[KnownPropertyKeys.TextExcerpt] = excerpt;
-                    }
-
-                    if (outcome.Members.Count > 0)
-                    {
-                        workItems[file.Id] = outcome.Members;
+                        metadata[file.Id] = outcome;
                     }
 
                     if (outcome.SkipReason == MediaMetadataSkipReason.Failed)
