@@ -14,13 +14,13 @@ namespace SkyCD.Presentation.Catalog;
 
 internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
     Func<CatalogQueryPlan, IReadOnlyDictionary<string, string?>, CancellationToken, Task<int>>? update = null)
-    : IQueryProvider, ICatalogUpdateProvider
+    : IQueryProvider
 {
     private const string Result = "queryResult";
 
     internal string ValidateTextProperty(string name) => reader.ValidateTextProperty(name);
 
-    public Task<int> ExecuteUpdateAsync(Expression query,
+    private Task<int> ExecuteUpdateAsync(Expression query,
         IReadOnlyList<(Expression<Func<CatalogRecord, object?>> Property, string? Value)> assignments,
         CancellationToken cancellationToken)
     {
@@ -65,6 +65,19 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
 
     public object Execute(Expression expression)
     {
+        if (expression is MethodCallExpression updateCall &&
+            updateCall.Method.DeclaringType == typeof(CatalogQueryExtensions) &&
+            updateCall.Method.Name == nameof(CatalogQueryExtensions.ExecuteUpdateAsync) &&
+            updateCall.Arguments.Count == 3 &&
+            updateCall.Arguments[1] is ConstantExpression
+            {
+                Value: (Expression<Func<CatalogRecord, object?>> Property, string? Value)[] assignments
+            } &&
+            updateCall.Arguments[2] is ConstantExpression { Value: CancellationToken cancellationToken })
+        {
+            return ExecuteUpdateAsync(updateCall.Arguments[0], assignments, cancellationToken);
+        }
+
         if (expression is not MethodCallExpression call || call.Method.DeclaringType != typeof(Queryable)
             || call.Arguments.Count is < 1 or > 2)
         {
