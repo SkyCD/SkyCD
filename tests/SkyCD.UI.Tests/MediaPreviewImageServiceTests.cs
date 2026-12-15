@@ -34,7 +34,7 @@ public sealed class MediaPreviewImageServiceTests
         var entry = ImageEntry();
         entry.Properties["skycd.thumbnail"] = RepositoryPng();
 
-        using var images = new MediaPreviewImageService(new MediaPreviewResolver());
+        using var images = new MediaPreviewImageService();
         var snapshot = new MediaPreviewResolver().Resolve(entry);
 
         var decoded = await images.GetImageAsync(snapshot);
@@ -55,7 +55,7 @@ public sealed class MediaPreviewImageServiceTests
         entry.Properties["skycd.thumbnail"] = new byte[] { 0xff, 0xd8, 0xff, 0 };
 
         var resolver = new MediaPreviewResolver();
-        using var images = new MediaPreviewImageService(resolver, decoder: new FaultingDecoder());
+        using var images = new MediaPreviewImageService(decoder: new FaultingDecoder());
         var snapshot = resolver.Resolve(entry);
 
         await Assert.ThrowsAsync<MediaPreviewDecodeException>(() => images.GetImageAsync(snapshot));
@@ -69,7 +69,7 @@ public sealed class MediaPreviewImageServiceTests
         entry.Properties["skycd.thumbnail"] = new byte[] { 0xff, 0xd8, 0xff, 0 };
 
         var resolver = new MediaPreviewResolver();
-        using var images = new MediaPreviewImageService(resolver, decoder: new FaultingDecoder());
+        using var images = new MediaPreviewImageService(decoder: new FaultingDecoder());
         using var preview = new EntryPreviewViewModel(resolver, images);
 
         await preview.ShowAsync(entry);
@@ -87,7 +87,7 @@ public sealed class MediaPreviewImageServiceTests
         entry.Properties["skycd.thumbnail"] = RepositoryPng();
 
         var resolver = new MediaPreviewResolver();
-        using var images = new MediaPreviewImageService(resolver, decoder: new EmptyDecoder());
+        using var images = new MediaPreviewImageService(decoder: new EmptyDecoder());
         using var preview = new EntryPreviewViewModel(resolver, images);
 
         await preview.ShowAsync(entry);
@@ -104,7 +104,7 @@ public sealed class MediaPreviewImageServiceTests
         entry.Properties["skycd.thumbnail"] = RepositoryPng();
 
         var resolver = new MediaPreviewResolver();
-        using var images = new MediaPreviewImageService(resolver);
+        using var images = new MediaPreviewImageService();
         using var preview = new EntryPreviewViewModel(resolver, images);
 
         await preview.ShowAsync(entry);
@@ -131,7 +131,7 @@ public sealed class MediaPreviewImageServiceTests
         withPreview.Properties["skycd.thumbnail"] = RepositoryPng();
 
         var resolver = new MediaPreviewResolver();
-        using var images = new MediaPreviewImageService(resolver);
+        using var images = new MediaPreviewImageService();
         var provider = new CatalogThumbnailProvider(resolver, images);
 
         var thumbnail = await provider.GetThumbnailAsync(withPreview, CancellationToken.None);
@@ -163,7 +163,7 @@ public sealed class MediaPreviewImageServiceTests
         Assert.False(File.Exists(disconnected.Properties["FullName"]!.ToString()));
 
         var resolver = new MediaPreviewResolver();
-        using var images = new MediaPreviewImageService(resolver);
+        using var images = new MediaPreviewImageService();
         var provider = new CatalogThumbnailProvider(resolver, images);
 
         Assert.NotNull(await provider.GetThumbnailAsync(disconnected, CancellationToken.None));
@@ -176,7 +176,7 @@ public sealed class MediaPreviewImageServiceTests
         entry.Properties["skycd.thumbnail"] = RepositoryPng();
 
         var resolver = new MediaPreviewResolver();
-        using var images = new MediaPreviewImageService(resolver);
+        using var images = new MediaPreviewImageService();
         var provider = new CatalogThumbnailProvider(resolver, images);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();

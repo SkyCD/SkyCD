@@ -175,6 +175,26 @@ public sealed class MediaThumbnailProgressTests : IDisposable
         Assert.Empty(reported);
     }
 
+    [Fact]
+    public async Task CollectAsync_DoesNotOpenARemoteSourceWithoutConsumers()
+    {
+        var source = new ManualFileSource(true);
+        var service = new MediaMetadataService(new MediaExtensionManager([]), fileSources: [source]);
+        var file = new CatalogDocument
+        {
+            Id = "remote",
+            Name = "remote.mp4",
+            Type = CatalogDocumentType.File,
+            Size = 64
+        };
+
+        Assert.False(service.CanTryRemoteInspection(file));
+        var result = await service.CollectAsync(file, [file]);
+
+        Assert.Equal(MediaMetadataSkipReason.NoProvider, result.SkipReason);
+        Assert.Equal(0, source.Opens);
+    }
+
     private IReadOnlyList<CatalogDocument> Catalog => [root, entry];
 
     private static Task<Stream> OpenSource(CancellationToken cancellationToken) =>

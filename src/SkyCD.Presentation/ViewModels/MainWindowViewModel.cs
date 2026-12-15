@@ -406,7 +406,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.shouldSeedDefaultCatalog = shouldSeedDefaultCatalog;
 
         mediaPreviewResolver = new MediaPreviewResolver();
-        mediaPreviewImages = new MediaPreviewImageService(mediaPreviewResolver);
+        mediaPreviewImages = new MediaPreviewImageService();
         browserThumbnailProvider = new CatalogThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         this.collectionService = this.collectionRepository is not null
             ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
@@ -992,7 +992,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         shouldSeedDefaultCatalog = false;
 
         mediaPreviewResolver = new MediaPreviewResolver();
-        mediaPreviewImages = new MediaPreviewImageService(mediaPreviewResolver);
+        mediaPreviewImages = new MediaPreviewImageService();
         browserThumbnailProvider = new CatalogThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
 
         treeNodes.Clear();
