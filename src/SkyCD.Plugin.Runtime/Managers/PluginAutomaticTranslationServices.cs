@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,23 +7,16 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.SDK.Capabilities.AutoTranslation;
-using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
 internal sealed class PluginAutomaticTranslationServices(Func<DiscoveredPlugin[]> plugins,
-    IArtifactIntelligentService aiServices, ILogger logger)
+    ILogger logger)
 {
-    private const string AiServicePrefix = "ai:";
-    private static readonly AutomaticTranslationMethod AiMethod = new("ai", "AI");
-
     public IReadOnlyList<ConfiguredAutomaticTranslator> Configured =>
         GetRoutes().Select(route => new ConfiguredAutomaticTranslator(route.Id,
-            route.Method.Name, route.Provider.Name, route.Method, route.Provider.Icon))
-            .Concat(aiServices.AvailableServices.Values.Where(service => service.IsThinking == true)
-                .Select(service => new ConfiguredAutomaticTranslator(AiServicePrefix + service.Id, service.Name,
-                    service.Name, AiMethod, service.Icon))).ToArray();
+            route.Method.Name, route.Provider.Name, route.Method, route.Provider.Icon)).ToArray();
 
     public Task<string> TranslateAsync(string serviceId, string text, string? langFrom, string langTo,
         CancellationToken cancellationToken)
@@ -34,33 +26,10 @@ internal sealed class PluginAutomaticTranslationServices(Func<DiscoveredPlugin[]
         ArgumentNullException.ThrowIfNull(text);
         ArgumentException.ThrowIfNullOrWhiteSpace(langTo);
 
-        if (serviceId.StartsWith(AiServicePrefix, StringComparison.Ordinal))
-        {
-            return TranslateWithAiAsync(serviceId[AiServicePrefix.Length..], text, langFrom, langTo,
-                cancellationToken);
-        }
-
         var route = GetRoutes().FirstOrDefault(route => StringComparer.Ordinal.Equals(route.Id, serviceId))
             ?? throw new AutomaticTranslatorUnavailableException(serviceId);
         return route.Provider.TranslateAsync(route.Method.Id, text, langFrom, langTo,
             cancellationToken);
-    }
-
-    private async Task<string> TranslateWithAiAsync(string aiServiceId, string text, string? langFrom, string langTo,
-        CancellationToken cancellationToken)
-    {
-        if (!aiServices.AvailableServices.TryGetValue(aiServiceId, out var service) || service.IsThinking != true)
-        {
-            throw new AutomaticTranslatorUnavailableException(AiServicePrefix + aiServiceId);
-        }
-
-        var target = CultureInfo.GetCultureInfo(langTo).EnglishName;
-        var source = langFrom is null ? "Detect the source language." :
-            $"The source language is {CultureInfo.GetCultureInfo(langFrom).EnglishName}.";
-        var instructions = $"Translate the supplied plain text to {target}. {source} Return only the translation.";
-        var result = await aiServices.AskAsync(aiServiceId, text, instructions, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-        return string.IsNullOrWhiteSpace(result.Text) ? throw new AiEmptyResultException() : result.Text;
     }
 
     private IEnumerable<Route> GetRoutes()

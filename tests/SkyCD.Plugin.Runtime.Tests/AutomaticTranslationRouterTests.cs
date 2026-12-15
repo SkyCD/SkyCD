@@ -15,7 +15,7 @@ namespace SkyCD.Plugin.Runtime.Tests;
 public sealed class AutomaticTranslationRouterTests
 {
     [Fact]
-    public async Task RoutesConfiguredMethodsAndThinkingModelsBySeparateIds()
+    public async Task RoutesConfiguredMethodsWithoutAddingBuiltInAiRoutes()
     {
         var provider = new TranslationProvider { PaidConfigured = true };
         var thinking = new AiProvider(true);
@@ -32,18 +32,15 @@ public sealed class AutomaticTranslationRouterTests
                 Capabilities = [provider, thinking, ordinary]
             }
         ];
-        var ai = new PluginAIServices(() => active, NullLogger.Instance);
-        var router = new PluginAutomaticTranslationServices(() => active, ai, NullLogger.Instance);
+        var router = new PluginAutomaticTranslationServices(() => active, NullLogger.Instance);
 
         Assert.Collection(router.Configured,
             free => Assert.Equal("provider/free", free.Id),
-            paid => Assert.Equal("provider/paid", paid.Id),
-            model => Assert.Equal("ai:provider/thinking", model.Id));
+            paid => Assert.Equal("provider/paid", paid.Id));
 
         Assert.Equal("paid:hello:en:de", await router.TranslateAsync("provider/paid", "hello", "en", "de", default));
-        Assert.Equal("AI translation", await router.TranslateAsync("ai:provider/thinking", "hello", null, "de", default));
-        Assert.Contains("German", thinking.Instructions);
-        Assert.Null(ordinary.Instructions);
+        await Assert.ThrowsAsync<AutomaticTranslatorUnavailableException>(
+            () => router.TranslateAsync("ai:provider/thinking", "hello", null, "de", default));
 
         provider.PaidConfigured = false;
         Assert.DoesNotContain(router.Configured, service => service.Id == "provider/paid");
@@ -81,13 +78,9 @@ public sealed class AutomaticTranslationRouterTests
         public byte[] Icon => [];
         public string ProcessingLocation => "local";
         public IReadOnlyList<string> AttachmentMediaTypes => [];
-        public string? Instructions { get; private set; }
 
         public Task<AIResponse> AskAsync(string text, string? instructions = null, AttachedFile[]? files = null,
             CancellationToken cancellationToken = default)
-        {
-            Instructions = instructions;
-            return Task.FromResult(new AIResponse("AI translation"));
-        }
+            => Task.FromResult(new AIResponse("AI translation"));
     }
 }
