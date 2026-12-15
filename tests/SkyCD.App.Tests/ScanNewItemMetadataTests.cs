@@ -10,6 +10,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
+using SkyCD.Documents.Repository;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
@@ -112,6 +113,43 @@ public sealed class ScanNewItemMetadataTests : IDisposable
         Assert.False(file.Properties.ContainsKey("text"));
     }
 
+    [Fact]
+    public async Task CancelledRescanCanRetryWithoutChangingStagedDocumentsOrAnnotations()
+    {
+        using var harness = CreateHarness();
+        var options = new FolderScanOptions(harness.Root, TargetParentId: null);
+        await harness.ViewModel.AddImportedDocumentsAsync(harness.Scanner.Scan(options), includeMetadata: false);
+        var original = Assert.Single(harness.ViewModel.GetAllCatalogEntries(), entry => entry.Name == "notes.txt");
+        var documents = harness.Scanner.Scan(options);
+        var stagedFile = Assert.Single(documents, entry => entry.Name == "notes.txt");
+        Assert.NotEqual(original.Id, stagedFile.Id);
+        using var staging = new InMemoryScanStagingStore();
+        var session = staging.CreateSession();
+        staging.StageDocuments(session.SessionId, documents);
+        using var cancellation = new CancellationTokenSource();
+        harness.Capability.BeforePublish = () => cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => harness.ViewModel.PublishStagedScanAsync(
+            staging, session.SessionId, new ScanPublishOptions { CancellationToken = cancellation.Token }));
+        Assert.NotNull(staging.GetSession(session.SessionId));
+        Assert.False(harness.Repository.Get(original.Id)!.Properties.ContainsKey("text"));
+        Assert.False(stagedFile.Properties.ContainsKey("text"));
+
+        harness.Capability.BeforePublish = () =>
+        {
+            var edited = harness.Repository.Get(original.Id)!;
+            edited.Properties["Comment"] = "Edited during the rescan";
+            harness.Repository.Save(edited.Id, edited);
+        };
+        await harness.ViewModel.PublishStagedScanAsync(staging, session.SessionId);
+        var saved = Assert.Single(harness.ViewModel.GetAllCatalogEntries(), entry => entry.Name == "notes.txt");
+        Assert.Equal(original.Id, saved.Id);
+        Assert.Equal(original.ParentId, saved.ParentId);
+        Assert.Equal("notes", saved.Properties["text"]);
+        Assert.Equal("Edited during the rescan", saved.Properties["Comment"]);
+        Assert.False(stagedFile.Properties.ContainsKey("text"));
+    }
+
     private sealed class Harness(string root) : IDisposable
     {
         public AppDataSandbox Sandbox { get; } = new();
@@ -123,12 +161,15 @@ public sealed class ScanNewItemMetadataTests : IDisposable
         public MainWindowViewModel ViewModel { get; private set; } = null!;
 
         public FolderCatalogScanner Scanner { get; } = new();
+        public TextCapability Capability { get; } = new();
+        public CatalogDocumentRepository Repository =>
+            (CatalogDocumentRepository)Provider.Resolve<RepositoryManager>().For<CatalogDocument>();
 
         public Harness Initialize()
         {
             new CouchbaseServiceRegistrator().RegisterServices(Provider);
             ViewModel = MainWindowViewModel.CreateNewCatalog(Provider.Resolve<RepositoryManager>());
-            var media = new MediaExtensionManager([new MediaProvider("fixture.text", "1.0.0", new TextCapability())]);
+            var media = new MediaExtensionManager([new MediaProvider("fixture.text", "1.0.0", Capability)]);
             ViewModel.RefreshMediaServices(media);
             return this;
         }
@@ -151,6 +192,8 @@ public sealed class ScanNewItemMetadataTests : IDisposable
 
     private sealed class TextCapability : FixtureFileGatherer
     {
+        public Action? BeforePublish { get; set; }
+
         public override TestFileGathererOptions FileOutput { get; } = new TestFileGathererOptions("fixture.text", 1) { Extensions = [".txt"] };
 
         public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
@@ -158,7 +201,8 @@ public sealed class ScanNewItemMetadataTests : IDisposable
         {
             var length = (long)properties["Length"];
             await input.Stream.ReadExactlyAsync(new byte[length], cancellationToken);
-            return Publish(properties, ("text", "notes"));
+            BeforePublish?.Invoke();
+            return Publish(properties, ("text", "notes"), ("Comment", "Plugin comment"));
         }
     }
 

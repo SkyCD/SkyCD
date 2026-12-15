@@ -112,7 +112,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository,
 
         if (sourceIds.Count == 0) return;
         await new CatalogMetadataWorkflow(repository, sources, TimeSpan.FromSeconds(15))
-            .EnrichAsync(entryId, cancellationToken, preserveMissingFacts: true, includeOptIn: true,
+            .EnrichAsync(entryId, cancellationToken, includeOptIn: true,
                 providerProperties: properties,
                 providerIds: sourceIds).ConfigureAwait(false);
     }

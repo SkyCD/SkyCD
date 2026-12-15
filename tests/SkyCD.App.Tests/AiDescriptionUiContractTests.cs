@@ -259,8 +259,7 @@ public sealed class AiDescriptionUiContractTests
         {
             var workflow = new CatalogMetadataWorkflow(Catalog, new SkyCD.Plugin.Host.Media.MediaExtensionManager([]));
             var fingerprint = MediaSourceFingerprint.ForCatalogEntry(Catalog.Get(entryId)!, Catalog.GetAll());
-            workflow.SaveOnlineMetadata(entryId, fingerprint, new Dictionary<string, string> { ["Description"] = text },
-                []);
+            workflow.SaveOnlineMetadata(entryId, fingerprint, new Dictionary<string, string> { ["Description"] = text });
             return workflow;
         }
 

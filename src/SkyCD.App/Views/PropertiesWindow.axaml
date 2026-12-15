@@ -241,7 +241,6 @@
                                      StatusText="{Binding Preview.StatusText}"
                                      StateMessage="{Binding Preview.StateMessage}"
                                      PreviewImage="{Binding Preview.PreviewImage}"
-                                     PreviewText="{Binding Preview.PreviewText}"
                                      PreviewAutomationName="{Binding Preview.PreviewAutomationName}" />
             </TabItem>
         </TabControl>

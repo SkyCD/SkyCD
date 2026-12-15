@@ -286,6 +286,47 @@ public sealed class CollectionAssignmentTests : IDisposable
     }
 
     [Fact]
+    public void SavedCollectionMatchesTextExcerptsAndStoredDuplicateHashes()
+    {
+        using var stack = CreateStack();
+        var first = Entry("first");
+        first.Properties[KnownPropertyKeys.TextExcerpt] = "A catalog excerpt";
+        first.Properties["Crc32"] = "0x12345678";
+        stack.Catalog.Save(first.Id, first);
+
+        var second = Entry("second");
+        second.Properties["Crc32"] = "0x12345678";
+        stack.Catalog.Save(second.Id, second);
+
+        var unrelated = Entry("unrelated");
+        unrelated.Properties[KnownPropertyKeys.TextExcerpt] = "A catalog excerpt";
+        unrelated.Properties["Crc32"] = "0x87654321";
+        stack.Catalog.Save(unrelated.Id, unrelated);
+
+        var query = new AdvancedCatalogQuery
+        {
+            DuplicateFilter = DuplicateFilterMode.Duplicates,
+            HashAlgorithm = ComparisonAlgorithm.Crc32,
+            Root = new CatalogQueryGroup
+            {
+                Predicates =
+                [
+                    new AdvancedCatalogPredicate
+                    {
+                        Field = AdvancedCatalogField.Metadata,
+                        Key = KnownPropertyKeys.TextExcerpt,
+                        Operator = AdvancedCatalogOperator.Contains,
+                        Value = "catalog excerpt"
+                    }
+                ]
+            }
+        };
+        var collection = stack.Service.CreateDynamicCollection("Matching excerpts", query);
+
+        Assert.Equal(first.Id, Assert.Single(stack.Service.ResolveEntries(collection.Id, out _)).Id);
+    }
+
+    [Fact]
     public void DynamicCollection_DisplaysAndFiltersAllMatchesOutsideTheSavedSearchPage()
     {
         using var stack = CreateStack();

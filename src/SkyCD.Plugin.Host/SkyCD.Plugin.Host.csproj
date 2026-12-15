@@ -3,6 +3,9 @@
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
     </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="SkyCD.Presentation" />
+    </ItemGroup>
     <!-- The host binds the single shared copy of the filter contracts owned by the AI content filter plugin. -->
     <ItemGroup>
     </ItemGroup>
