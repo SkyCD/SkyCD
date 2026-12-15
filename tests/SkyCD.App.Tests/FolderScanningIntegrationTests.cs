@@ -111,6 +111,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         await adding.WaitAsync(TimeSpan.FromSeconds(10));
         var cataloged = Assert.IsType<CatalogDocument>(catalog.Get(firstFile.Id));
         Assert.Equal("searchable file body", cataloged.Properties[KnownPropertyKeys.TextExcerpt]);
+        Assert.False(cataloged.Properties.ContainsKey("hash"));
         var match = Assert.Single(CatalogFindService.Search(catalog.GetAll(), "searchable file body"));
         Assert.Equal(firstFile.Id, match.Document.Id);
         Assert.Equal(1, capability.Calls);

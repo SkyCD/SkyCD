@@ -134,16 +134,17 @@ public sealed class MediaMetadataService
             return MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.SourceChanged);
         }
 
-        string? textExcerpt = null;
         var stored = false;
         MediaMetadataOutcome? failure = null;
         var pending = thumbnailProgress is null ? null : new FirstThumbnailForwarder(thumbnailProgress);
         var name = entry.Name ?? Path.GetFileName(path);
         foreach (var selection in new[] { MediaProviderSelection.Standard, MediaProviderSelection.OptInMetadata })
         {
+            var destination = catalogProperties is { Count: 0 } ? catalogProperties : null;
             var request = MediaExtractionRequest.ForCatalogEntry(
                 entry, token => OpenReadAsync(path, token), catalog, batchId: batchId, providerSelection: selection,
-                temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length);
+                temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length,
+                properties: destination);
             if (manager.ResolveProviders(request.Item, selection, request.SourcePath).Count == 0)
             {
                 continue;
@@ -160,29 +161,15 @@ public sealed class MediaMetadataService
                 .ConfigureAwait(false);
             if (outcome.SourceUnavailable)
             {
+                destination?.Clear();
                 failure ??= MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.SourceUnavailable);
                 continue;
             }
 
             ApplyDetectedMimeType(entry, outcome.Records);
-            if (catalogProperties is not null && textExcerpt is null)
+            if (destination is not null)
             {
-                if (request.Item.Properties.TryGetValue(KnownPropertyKeys.TextExcerpt, out var gathered) &&
-                    gathered is string { Length: > 0 } excerpt)
-                {
-                    textExcerpt = excerpt;
-                }
-                else if (outcome.Reused)
-                {
-                    // A cache hit skips the gatherer and leaves its snapshot empty.
-                    textExcerpt = outcome.Records
-                        .Where(record => record.State == MediaCacheRecordState.Captured)
-                        .OrderByDescending(record => record.Priority)
-                        .SelectMany(record => record.Metadata)
-                        .Where(value => value.Key == KnownPropertyKeys.TextExcerpt)
-                        .Select(value => value.Text)
-                        .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-                }
+                RetainCatalogProperties(destination, outcome);
             }
 
             var failed = outcome.Records.FirstOrDefault(record => record.State == MediaCacheRecordState.Failed);
@@ -215,11 +202,6 @@ public sealed class MediaMetadataService
             : (stored
             ? new MediaMetadataOutcome(entry.Id, Stored: true, MediaMetadataSkipReason.None, FailureReason: null)
             : MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.NoProvider));
-        if (catalogProperties is not null && textExcerpt is not null)
-        {
-            catalogProperties[KnownPropertyKeys.TextExcerpt] = textExcerpt;
-        }
-
         return outcomeWithMetadata with
         {
             Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc,
@@ -470,6 +452,29 @@ public sealed class MediaMetadataService
     /// Replaces a content-neutral type with a type a detector published from the bytes. A specific stored type
     /// is never overwritten, and disagreement between detectors keeps the original.
     /// </summary>
+    private static void RetainCatalogProperties(PropertiesCollection properties, MediaExtractionOutcome outcome)
+    {
+        foreach (var key in properties.Keys.Where(key =>
+                     !string.Equals(key, KnownPropertyKeys.TextExcerpt, StringComparison.OrdinalIgnoreCase)).ToArray())
+        {
+            properties.Remove(key);
+        }
+
+        if (properties.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) is string { Length: > 0 }) return;
+        properties.Remove(KnownPropertyKeys.TextExcerpt);
+        if (!outcome.Reused) return;
+
+        // A cache hit skips the gatherer and leaves its snapshot empty.
+        var cachedExcerpt = outcome.Records
+            .Where(record => record.State == MediaCacheRecordState.Captured)
+            .OrderByDescending(record => record.Priority)
+            .SelectMany(record => record.Metadata)
+            .Where(value => value.Key == KnownPropertyKeys.TextExcerpt)
+            .Select(value => value.Text)
+            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+        if (cachedExcerpt is not null) properties[KnownPropertyKeys.TextExcerpt] = cachedExcerpt;
+    }
+
     private static PropertiesCollection CatalogPropertiesForExcerpt(string? excerpt) =>
         string.IsNullOrWhiteSpace(excerpt)
             ? new PropertiesCollection()
