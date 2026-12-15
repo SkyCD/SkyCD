@@ -22,18 +22,24 @@ public sealed partial class MediaExtensionManager
         .DistinctBy(static provider => Gatherer(provider).SourceId, StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
-    /// <summary>Source ids the host can serve right now, in a stable order.</summary>
+    /// <summary>Source ids for a general lookup, in a stable order.</summary>
     public IReadOnlyList<string> SourceIds =>
-        lookupProviders.Value.Select(static provider => Gatherer(provider).SourceId).ToArray();
+        LookupSources(includeOptIn: false).Select(static source => source.SourceId).ToArray();
+
+    public IEnumerable<IMetadataGatherer> LookupSources(bool includeOptIn) =>
+        lookupProviders.Value.Select(Gatherer).Where(source => includeOptIn || !source.IsOptIn);
 
     public async Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results,
         IReadOnlyDictionary<string, string> CollectedProperties)> FetchAsync(IReadOnlyList<string> sourceIds,
         MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, TimeSpan timeout,
-        CancellationToken cancellationToken, MetadataGatheringInput? file = null)
+        CancellationToken cancellationToken, MetadataGatheringInput? file = null,
+        IReadOnlyList<MetadataInputArtifact>? artifacts = null, IReadOnlyList<string>? requestedPropertyKeys = null,
+        bool throwOnFailure = false)
     {
         ArgumentNullException.ThrowIfNull(sourceIds);
         ArgumentNullException.ThrowIfNull(target);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero);
+        if (timeout != Timeout.InfiniteTimeSpan)
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero);
 
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var results = new List<MetadataGatheringResult>();
@@ -84,6 +90,7 @@ public sealed partial class MediaExtensionManager
                 logger?.LogWarning("Metadata lookup using {SourceId} failed (timeout: {TimedOut}, exception: {ExceptionType}).",
                     sourceId, timedOut, exception.GetType().Name);
                 PluginFailure.Publish(provider.Capability.GetType(), "online-metadata", exception);
+                if (throwOnFailure) throw new MetadataGatheringFailedException(provider.PluginId, sourceId, exception);
                 if (!timedOut) Merge(merged, MetadataPropertyText.ToStrings(snapshot.ReadWrites()));
             }
         }
@@ -96,12 +103,20 @@ public sealed partial class MediaExtensionManager
                 ("Length", file?.Stream.CanSeek == true ? file.Stream.Length : null));
             var location = target.Kind is MetadataTargetKind.FilePath or MetadataTargetKind.Url ? target.Value : null;
             using var input = file is null
-                ? new MetadataGatheringInput { Path = location, MimeType = mimeType }
+                ? new MetadataGatheringInput
+                {
+                    Path = location,
+                    MimeType = mimeType,
+                    RequestedPropertyKeys = requestedPropertyKeys ?? [],
+                    Artifacts = artifacts ?? []
+                }
                 : new MetadataGatheringInput(file.Stream)
                 {
                     Path = file.Path ?? location,
                     MimeType = mimeType,
-                    FileName = file.FileName
+                    FileName = file.FileName,
+                    RequestedPropertyKeys = requestedPropertyKeys ?? [],
+                    Artifacts = artifacts ?? []
                 };
             return await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, token, input)
                 .ConfigureAwait(false);

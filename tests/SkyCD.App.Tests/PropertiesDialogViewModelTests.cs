@@ -94,8 +94,6 @@ public class PropertiesDialogViewModelTests
         Assert.True(vm.HasDescription);
         Assert.NotNull(vm.Description);
         Assert.Equal("Imported description", vm.Description!.DescriptionText);
-        Assert.False(vm.Description.IsAiSourced);
-        Assert.False(vm.Description.HasActions);
         Assert.Equal("Imported description", vm.GetProperties()["Description"]);
         var row = Assert.Single(vm.InfoProperties, item =>
             string.Equals(item.Key, vm.DescriptionHeader, StringComparison.CurrentCultureIgnoreCase));
@@ -204,8 +202,7 @@ public class PropertiesDialogViewModelTests
 
         Assert.True(vm.HasDescription);
         Assert.NotNull(vm.Description);
-        Assert.True(vm.Description!.IsAiSourced);
-        Assert.True(vm.Description.HasActions);
+        Assert.True(vm.Description!.CanClear);
         Assert.Equal(["Description", "Size"], vm.InfoProperties.Keys);
         Assert.Equal("Generated text", vm.InfoProperties[vm.DescriptionHeader]);
         Assert.Equal("Generated text", vm.Description.DescriptionText);
@@ -224,7 +221,7 @@ public class PropertiesDialogViewModelTests
 
         Assert.Equal(["Description", "Size"], vm.InfoProperties.Keys);
         Assert.Equal("Imported description", vm.InfoProperties[vm.DescriptionHeader]);
-        Assert.False(vm.Description!.IsAiSourced);
+        Assert.False(vm.Description!.CanClear);
         Assert.Equal("Imported description", vm.Description.DescriptionText);
     }
 
@@ -752,7 +749,7 @@ public class PropertiesDialogViewModelTests
 
         public CouchbaseMediaCacheStore Store { get; }
 
-        public AiDescriptionService Service(string entryId, string text)
+        public CatalogMetadataWorkflow Service(string entryId, string text)
         {
             Catalog.Save(entryId, new CatalogDocument
             {
@@ -762,12 +759,11 @@ public class PropertiesDialogViewModelTests
                 Size = 1,
                 Properties = new PropertiesCollection()
             });
-            var descriptions = new CatalogDescriptionService(Catalog, Store);
-            var context = descriptions.Build(entryId, new());
-            descriptions.Save(context, new GeneratedDescription(
-                text, "agent", "model", "1.0.0", "prompt", "English",
-                "content-based AI description", "local-inference", DateTimeOffset.UtcNow));
-            return new AiDescriptionService(Catalog, Store);
+            var workflow = new CatalogMetadataWorkflow(Catalog, Store, new SkyCD.Plugin.Host.Media.MediaExtensionManager([]));
+            var fingerprint = MediaSourceFingerprint.ForCatalogEntry(Catalog.Get(entryId)!, Catalog.GetAll());
+            workflow.SaveOnlineMetadata(entryId, fingerprint, new Dictionary<string, string> { ["Description"] = text },
+                [], DateTimeOffset.UtcNow);
+            return workflow;
         }
 
         public void Dispose()

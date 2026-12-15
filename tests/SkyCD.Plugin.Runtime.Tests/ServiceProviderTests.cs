@@ -29,10 +29,10 @@ public sealed class ServiceProviderTests
     }
 
     [Fact]
-    public void Resolve_ReturnsDescriptionExtensionManager()
+    public void Resolve_ReturnsMediaExtensionManager()
     {
         ServiceProvider.ReregisterPluginsService();
-        var manager = ServiceProvider.Resolve<SkyCD.Plugin.Host.Media.DescriptionExtensionManager>();
+        var manager = ServiceProvider.Resolve<SkyCD.Plugin.Host.Media.MediaExtensionManager>();
 
         Assert.NotNull(manager);
     }

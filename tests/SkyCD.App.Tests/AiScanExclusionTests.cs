@@ -106,7 +106,7 @@ public sealed class AiScanExclusionTests : IDisposable
     }
 
     [Fact]
-    public async Task AiDescriptionService_SkipsExcludedAndOversizedEntries()
+    public async Task MetadataWorkflow_SkipsExcludedAndOversizedOptInRequests()
     {
         using var provider = new Container();
         new CouchbaseServiceRegistrator().RegisterServices(provider);
@@ -119,16 +119,16 @@ public sealed class AiScanExclusionTests : IDisposable
 
         var capability = new CountingCapability();
         var policy = new AiScanPolicy(WellKnownAiScanExclusions.GetDefaultExcludedMimeTypes(), maxFileSizeBytes: 1024);
-        var service = new AiDescriptionService(catalog, store, capability, () => policy);
+        var service = new CatalogMetadataWorkflow(catalog, store,
+            new SkyCD.Plugin.Host.Media.MediaExtensionManager(
+                [new SkyCD.Plugin.Host.Media.MediaProvider("counting", "1", capability)]), optInPolicy: () => policy);
 
-        var excluded = await service.GenerateAsync("excluded", regenerate: true, CancellationToken.None);
-        var oversized = await service.GenerateAsync("oversized", regenerate: true, CancellationToken.None);
-        Assert.True(excluded.Skipped);
-        Assert.True(oversized.Skipped);
+        await service.EnrichAsync("excluded", CancellationToken.None, requestedField: "Description", includeOptIn: true);
+        await service.EnrichAsync("oversized", CancellationToken.None, requestedField: "Description", includeOptIn: true);
         Assert.Equal(0, capability.Calls);
 
-        var allowed = await service.GenerateAsync("allowed", regenerate: true, CancellationToken.None);
-        Assert.False(allowed.Skipped);
+        await service.EnrichAsync("allowed", CancellationToken.None, requestedField: "Description", includeOptIn: true);
+        Assert.Equal("generated", service.ReadField("allowed", "Description"));
         Assert.Equal(1, capability.Calls);
     }
 
@@ -246,28 +246,21 @@ public sealed class AiScanExclusionTests : IDisposable
         Assert.True(resetRaised);
     }
 
-    private sealed class CountingCapability : IDescriptionGeneratorCapability, IDescriptionGenerationPlanner
+    private sealed class CountingCapability : IMetadataGatherer
     {
-        private int calls;
+        public int Calls { get; private set; }
+        public string SourceId => "counting";
+        public string DisplayName => "Counting";
+        public bool IsOptIn => true;
+        public IReadOnlyList<string> OutputPropertyKeys => ["Description"];
 
-        public int Calls => Volatile.Read(ref calls);
-
-        public string ImplementationId => "counting";
-
-        public string ImplementationName => "Counting";
-
-
-        public Task<GeneratedDescription> GenerateAsync(DescriptionContext context, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
-            Interlocked.Increment(ref calls);
-            return Task.FromResult(new GeneratedDescription(
-                "generated", "fake-agent", "fake-model", "1.0.0", "prompt-v1", "English",
-                "content-based AI description", "cloud", DateTimeOffset.UtcNow));
+            Calls++;
+            properties["Description"] = "generated";
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
-
-        public DescriptionGenerationPlan GetPlan() => new(
-            true, "fake-provider", "2.0.0", "fake-model", "cloud",
-            new DescriptionContextOptions(Filename: true));
     }
 
     public void Dispose() => sandbox.Dispose();

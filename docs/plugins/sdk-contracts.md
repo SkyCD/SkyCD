@@ -129,14 +129,11 @@ envelope so the catalog can be unlocked later.
     plugin-filled source folder), a nullable `Location` (path, UNC path or URL), the root name and the
     facts the host already knows. `Supports(MediaTarget)` lets one capability serve several kinds, and
     captures are merged into the root catalog entry by the scanning, folder, remote and disc flows.
-- `IDescriptionGeneratorCapability` (`Capabilities.Media`)
-  - Carries a stable `ImplementationId`, a user-facing `ImplementationName`, the generated-metadata
-    `Schema` and `GenerateAsync(DescriptionContext, CancellationToken)`.
-  - One contract covers template-backed and AI-backed generators; whether a generator calls a model is an
-    implementation detail. The host persists `ImplementationId` to pick among installed generators, so keep
-    it stable, and shows `ImplementationName` in the Options implementation picker.
-  - `IDescriptionGenerationPlanner.GetPlan()` stays optional and provider-neutral: it discloses the
-    configured provider and context limits without contacting it.
+- For a provider that produces a catalog description on request, implement `IMetadataGatherer`,
+  declare `KnownPropertyKeys.Description` in `OutputPropertyKeys`, and write that property in
+  `GatherAsync`. Set `IsOptIn` when the provider should run only on request, and use
+  `MetadataGatheringInput.RequestedPropertyKeys` to distinguish targeted requests from general scans.
+  The host stores the returned description with the other metadata facts.
 
 ## Metadata plugin priority
 

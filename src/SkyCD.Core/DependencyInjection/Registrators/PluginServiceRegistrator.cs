@@ -258,12 +258,6 @@ public sealed class PluginServiceRegistrator
                 metadataProviders.Value.Select(static provider => (IMetadataGatherer)provider.Capability)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        registrator.RegisterInstance(new DescriptionExtensionManager(plugins.SelectMany(plugin =>
-                plugin.Capabilities.OfType<IDescriptionGeneratorCapability>()),
-            capability => plugins.FirstOrDefault(plugin =>
-                plugin.Capabilities.Any(candidate => ReferenceEquals(candidate, capability)))?.Id),
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-
         // Aggregate enabled filter plugins.
         registrator.RegisterInstance(new ContentFilterExtensionManager(plugins.SelectMany(plugin =>
             plugin.Capabilities.OfType<IContentFilterCapability>())),
