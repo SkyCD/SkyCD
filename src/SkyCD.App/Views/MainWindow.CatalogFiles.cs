@@ -108,22 +108,6 @@ public partial class MainWindow
             DuplicateCatalogEntryIdException duplicate =>
                 localization.Format(TextKeys.CatalogOpenDuplicateEntry, duplicate.EntryId),
             InvalidCatalogPayloadException => localization.Get(TextKeys.CatalogOpenUnsupportedPayload),
-            InvalidHistoricalAscdPathException invalid =>
-                localization.Format(TextKeys.CatalogOpenInvalidHistoricalPath, invalid.EntryPath),
-            DuplicateHistoricalAscdPathException duplicate =>
-                localization.Format(TextKeys.CatalogOpenDuplicateHistoricalPath, duplicate.EntryPath),
-            UnsupportedHistoricalAscdPropertyException unsupported =>
-                localization.Format(TextKeys.CatalogOpenUnsupportedHistoricalProperty, unsupported.PropertyName),
-            InvalidHistoricalAscdParentException parent => localization.Format(
-                TextKeys.CatalogOpenInvalidHistoricalParent, parent.EntryId, parent.ParentId,
-                localization.Get(parent.Reason switch
-                {
-                    InvalidHistoricalAscdParentException.Missing => TextKeys.CatalogOpenHistoricalParentMissing,
-                    InvalidHistoricalAscdParentException.NotContainer => TextKeys.CatalogOpenHistoricalParentNotContainer,
-                    InvalidHistoricalAscdParentException.PathConflict => TextKeys.CatalogOpenHistoricalParentPathConflict,
-                    InvalidHistoricalAscdParentException.Cycle => TextKeys.CatalogOpenHistoricalParentCycle,
-                    _ => TextKeys.CatalogOpenHistoricalParentInvalid
-                })),
             _ => DescribeCatalogFileFailure(failure) ?? localization.DescribeException(failure.InnerException ?? failure)
         };
     }
@@ -329,8 +313,7 @@ public partial class MainWindow
                 await ShowCatalogOpenErrorAsync(localPath, ex);
             }
             catch (Exception ex) when (ex is DuplicateCatalogEntryIdException or InvalidCatalogPayloadException
-                or InvalidHistoricalAscdPathException or DuplicateHistoricalAscdPathException
-                or UnsupportedHistoricalAscdPropertyException or InvalidHistoricalAscdParentException)
+                or InvalidImportedPathException or DuplicateImportedPathException or InvalidImportedParentException)
             {
                 vm.StatusText = LocalizationService.Current.Format(TextKeys.FailedToOpenCatalog, DescribeCatalogOpenError(ex));
                 await ShowCatalogOpenErrorAsync(localPath, ex);

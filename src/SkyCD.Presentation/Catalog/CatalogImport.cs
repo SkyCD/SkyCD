@@ -3,15 +3,12 @@ using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
-using System.Xml;
-using System.Xml.Linq;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
@@ -93,13 +90,17 @@ internal static class CatalogImport
             entries = BuildStructuredEntries(structuredImport.Records.Select(BuildFileImportRow).ToArray(),
                 isAscd || isJson ? reportPropertyFallback : null, nativeJson: isJson, legacyRootSentinel: false);
         }
+        else if (isAscd)
+        {
+            throw new InvalidCatalogPayloadException();
+        }
         else if (isJson)
         {
             return ExtractCatalogEntriesCore(payload, reportPropertyFallback, nativeJson: true);
         }
         else
         {
-            entries = ExtractCatalogEntriesCore(payload, isAscd ? reportPropertyFallback : null);
+            entries = ExtractCatalogEntriesCore(payload, reportPropertyFallback: null);
         }
         if (isAscd)
         {
@@ -346,22 +347,21 @@ internal static class CatalogImport
             {
                 return BuildPathBearingEntries(rows, reportPropertyFallback, nativeJson: true);
             }
-            catch (DuplicateHistoricalAscdPathException exception)
+            catch (DuplicateImportedPathException exception)
             {
                 throw new DuplicateNativeJsonPathException(exception.EntryPath);
             }
-            catch (InvalidHistoricalAscdPathException exception)
+            catch (InvalidImportedPathException exception)
             {
                 throw new UnrepresentableNativeJsonPathException(exception.EntryPath, AppUiKeys.NativeJsonInvalidPath);
             }
-            catch (InvalidHistoricalAscdParentException exception)
+            catch (InvalidImportedParentException exception)
             {
                 throw new UnrepresentableNativeJsonPathException(exception.EntryId, AppUiKeys.NativeJsonInvalidParent);
             }
         }
 
-        if (rows.Any(IsHistoricalAscdRow) ||
-            rows.Any(row => row.GetValueOrDefault("properties") is IReadOnlyDictionary<string, JsonElement>) &&
+        if (rows.Any(row => row.GetValueOrDefault("properties") is IReadOnlyDictionary<string, JsonElement>) &&
             rows.Any(row => !string.IsNullOrWhiteSpace(ReadString(row, "fullPath"))))
         {
             return BuildPathBearingEntries(rows, reportPropertyFallback, nativeJson: false);
@@ -377,9 +377,6 @@ internal static class CatalogImport
 
         return BuildStructuredEntries(rows, reportPropertyFallback, nativeJson);
     }
-
-    private static bool IsHistoricalAscdRow(Dictionary<string, object?> row) =>
-        LegacyAscdPropertyValueCodec.IsHistoricalPropertiesMarkup(ReadString(row, "properties"));
 
     private static IReadOnlyList<CatalogDocument> BuildPathBearingEntries(
         IReadOnlyList<Dictionary<string, object?>> rows, Action? reportPropertyFallback, bool nativeJson)
@@ -426,7 +423,7 @@ internal static class CatalogImport
 
             if (string.IsNullOrWhiteSpace(path))
             {
-                throw new InvalidHistoricalAscdPathException(path);
+                throw new InvalidImportedPathException(path);
             }
 
             var size = ReadLong(row, "size", "sizeBytes");
@@ -485,7 +482,7 @@ internal static class CatalogImport
 
             if (!allHavePaths)
             {
-                ApplyHistoricalAscdPathParents(entries, pathTerminalParents);
+                ApplyImportedPathParents(entries, pathTerminalParents);
             }
 
             retainedIds.UnionWith(pathTerminalParents.Keys);
@@ -525,7 +522,7 @@ internal static class CatalogImport
         }).ToArray();
     }
 
-    private static void ApplyHistoricalAscdPathParents(
+    private static void ApplyImportedPathParents(
         Dictionary<string, CatalogDocument> entries, IReadOnlyDictionary<string, string?> pathTerminalParents)
     {
         foreach (var (id, requestedParent) in pathTerminalParents)
@@ -538,18 +535,18 @@ internal static class CatalogImport
             var entry = entries[id];
             if (!entries.TryGetValue(parentId, out var parent))
             {
-                throw new InvalidHistoricalAscdParentException(id, parentId, InvalidHistoricalAscdParentException.Missing);
+                throw new InvalidImportedParentException(id, parentId, InvalidImportedParentException.Missing);
             }
 
             if (parent.Type == CatalogDocumentType.NetworkResource)
             {
-                throw new InvalidHistoricalAscdParentException(id, parentId, InvalidHistoricalAscdParentException.NotContainer);
+                throw new InvalidImportedParentException(id, parentId, InvalidImportedParentException.NotContainer);
             }
 
             if (entry.ParentId is { } pathParent && !pathParent.Equals(parentId, StringComparison.Ordinal) &&
                 pathTerminalParents.ContainsKey(pathParent))
             {
-                throw new InvalidHistoricalAscdParentException(id, parentId, InvalidHistoricalAscdParentException.PathConflict);
+                throw new InvalidImportedParentException(id, parentId, InvalidImportedParentException.PathConflict);
             }
 
             // An explicit parent can replace synthetic scaffolding created by the path.
@@ -568,18 +565,18 @@ internal static class CatalogImport
             {
                 if (!chain.Add(currentId))
                 {
-                    throw new InvalidHistoricalAscdParentException(id, firstParent, InvalidHistoricalAscdParentException.Cycle);
+                    throw new InvalidImportedParentException(id, firstParent, InvalidImportedParentException.Cycle);
                 }
 
                 if (!entries.TryGetValue(currentId, out var current))
                 {
-                    throw new InvalidHistoricalAscdParentException(id, currentId, InvalidHistoricalAscdParentException.Missing);
+                    throw new InvalidImportedParentException(id, currentId, InvalidImportedParentException.Missing);
                 }
 
                 if (current.ParentId is { } parentId && entries.TryGetValue(parentId, out var parent) &&
                     parent.Type == CatalogDocumentType.NetworkResource)
                 {
-                    throw new InvalidHistoricalAscdParentException(id, parentId, InvalidHistoricalAscdParentException.NotContainer);
+                    throw new InvalidImportedParentException(id, parentId, InvalidImportedParentException.NotContainer);
                 }
 
                 currentId = current.ParentId;
@@ -701,9 +698,7 @@ internal static class CatalogImport
         var properties = rawProps is not null
             ? ReadPropertyBag(new PropertiesCollection(), rawProps, reportPropertyFallback, nativeJson)
             : new PropertiesCollection();
-        var xml = rawProps is JsonElement { ValueKind: JsonValueKind.String } text ? text.GetString() : rawProps as string;
-        if (nativeJson || rawProps is IReadOnlyDictionary<string, JsonElement> ||
-            xml is not null && IsAscdPropertyXml(xml))
+        if (nativeJson || rawProps is IReadOnlyDictionary<string, JsonElement>)
         {
             if (string.IsNullOrWhiteSpace(status) && string.IsNullOrWhiteSpace(icon))
             {
@@ -742,15 +737,10 @@ internal static class CatalogImport
     private static SkyCD.Documents.Collections.PropertiesCollection ReadPropertyBag(
         SkyCD.Documents.Collections.PropertiesCollection target, object rawProps, Action? reportPropertyFallback, bool nativeJson)
     {
-        if (rawProps is JsonElement { ValueKind: JsonValueKind.String } text)
-        {
-            rawProps = text.GetString() ?? string.Empty;
-        }
-
-        if (rawProps is IReadOnlyDictionary<string, JsonElement> ascdProperties)
+        if (rawProps is IReadOnlyDictionary<string, JsonElement> typedProperties)
         {
             var exact = new Dictionary<string, object?>(StringComparer.Ordinal);
-            foreach (var (key, property) in ascdProperties)
+            foreach (var (key, property) in typedProperties)
             {
                 if (NativeJsonPropertyValue.TryRead(property, out var value))
                 {
@@ -817,54 +807,8 @@ internal static class CatalogImport
                 }
             }
         }
-        else if (rawProps is string xml && IsAscdPropertyXml(xml))
-        {
-            try
-            {
-                using var input = new StringReader(xml);
-                using var reader = XmlReader.Create(input, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
-                var root = XElement.Load(reader);
-                if (root.Name == "ArrayOfScdPropertyItem")
-                {
-                    return new PropertiesCollection(LegacyAscdPropertyValueCodec.ReadOriginalProperties(root));
-                }
-
-                if (root.Name != "properties")
-                {
-                    return target;
-                }
-
-                var exact = new Dictionary<string, object?>(StringComparer.Ordinal);
-                var historical = (string?)root.Attribute(LegacyAscdPropertyValueCodec.HistoricalJsonObjectAttribute) == "1";
-                var saveNames = historical ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : null;
-                var storedNames = historical ? new HashSet<string>(StringComparer.CurrentCultureIgnoreCase) : null;
-                foreach (var property in root.Elements("property"))
-                {
-                    if ((string?)property.Attribute("name") is { Length: > 0 } name &&
-                        (string?)property.Attribute("value") is { } value)
-                    {
-                        if (historical && (!saveNames!.Add(name) || !storedNames!.Add(name)))
-                        {
-                            throw new UnsupportedHistoricalAscdPropertyException(name);
-                        }
-
-                        exact[name] = LegacyAscdPropertyValueCodec.ReadProperty(property, value);
-                    }
-                }
-
-                return new SkyCD.Documents.Collections.PropertiesCollection(exact);
-            }
-            catch (XmlException)
-            {
-                // Older catalogs may contain opaque or malformed optional property data.
-            }
-        }
         return target;
     }
-
-    private static bool IsAscdPropertyXml(string xml) =>
-        xml.TrimStart().StartsWith("<properties", StringComparison.Ordinal) ||
-        LegacyAscdPropertyValueCodec.IsOriginalPropertiesMarkup(xml);
 
     private static IReadOnlyList<CatalogDocument> BuildEntriesFromPaths(IReadOnlyList<PathEntry> pathEntries,
         IDictionary<string, string?>? ownedParents = null, IReadOnlyList<PathEntry>? anchors = null,
@@ -889,7 +833,7 @@ internal static class CatalogImport
             {
                 if (pathEntry.Properties is not null)
                 {
-                    throw new InvalidHistoricalAscdPathException(pathEntry.Path);
+                    throw new InvalidImportedPathException(pathEntry.Path);
                 }
 
                 continue;
@@ -909,16 +853,16 @@ internal static class CatalogImport
                 {
                     if (entries.TryGetValue(id, out var existing) && existing.Type == CatalogDocumentType.NetworkFolder)
                     {
-                        if (HasHistoricalPathMetadata(pathEntry))
+                        if (HasPathMetadata(pathEntry))
                         {
-                            throw new DuplicateHistoricalAscdPathException(pathEntry.Path);
+                            throw new DuplicateImportedPathException(pathEntry.Path);
                         }
 
                         isOwnedTerminal = false;
                     }
                     else
                     {
-                        isOwnedTerminal = RegisterHistoricalPathTerminal(ownedTerminals, id, pathEntry);
+                        isOwnedTerminal = RegisterPathTerminal(ownedTerminals, id, pathEntry);
                     }
                 }
 
@@ -973,7 +917,7 @@ internal static class CatalogImport
 
                 if (!ownedTerminals.TryAdd(id, (anchor.SourceId, SourceParentId: null, HasMetadata: true)))
                 {
-                    throw new DuplicateHistoricalAscdPathException(anchor.Path);
+                    throw new DuplicateImportedPathException(anchor.Path);
                 }
 
                 matchedAnchorIds.Add(anchor.SourceId!);
@@ -1041,14 +985,14 @@ internal static class CatalogImport
             Properties = document.Properties
         };
 
-    private static bool HasHistoricalPathMetadata(PathEntry entry) =>
+    private static bool HasPathMetadata(PathEntry entry) =>
         entry.Properties is { Count: > 0 } || !string.IsNullOrWhiteSpace(entry.SourceId) || entry.SourceParentId is not null ||
         !string.IsNullOrWhiteSpace(entry.Icon) || entry.ContentsState != CatalogContentsState.Known;
 
-    private static bool RegisterHistoricalPathTerminal(
+    private static bool RegisterPathTerminal(
         Dictionary<string, (string? SourceId, string? SourceParentId, bool HasMetadata)> terminals, string id, PathEntry entry)
     {
-        var hasMetadata = HasHistoricalPathMetadata(entry);
+        var hasMetadata = HasPathMetadata(entry);
         if (terminals.TryAdd(id, (entry.SourceId, entry.SourceParentId, hasMetadata)))
         {
             return true;
@@ -1056,7 +1000,7 @@ internal static class CatalogImport
 
         if (hasMetadata || terminals[id].HasMetadata)
         {
-            throw new DuplicateHistoricalAscdPathException(entry.Path);
+            throw new DuplicateImportedPathException(entry.Path);
         }
 
         // Ordinary path aliases keep their existing first-record-wins behavior.
@@ -1089,7 +1033,7 @@ internal static class CatalogImport
         }
 
         var resourceNodeId = CreateHttpsResourceId(domainNodeId, pathEntry.Path);
-        if (pathEntry.Properties is not null && !RegisterHistoricalPathTerminal(ownedTerminals, resourceNodeId, pathEntry))
+        if (pathEntry.Properties is not null && !RegisterPathTerminal(ownedTerminals, resourceNodeId, pathEntry))
         {
             return;
         }
