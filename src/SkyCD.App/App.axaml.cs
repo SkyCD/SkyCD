@@ -102,12 +102,9 @@ public partial class App : Avalonia.Application
                 openCatalogState.LiveSourceFoldersChanged += OnLiveSourceFoldersChanged;
                 var mainWindowViewModel = appServiceProvider.Resolve<MainWindowViewModel>();
                 mainWindowViewModel.AttachOpenCatalogState(openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
-                var descriptionManager = ServiceProvider.Resolve<DescriptionExtensionManager>();
-                descriptionManager.SelectImplementation(options.AiDescriptionImplementation);
                 mainWindowViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
                 RefreshMediaServices(mainWindowViewModel);
-                mainWindowViewModel.RefreshDescriptionServices(descriptionManager,
-                    ServiceProvider.Resolve<MediaExtensionManager>());
+                mainWindowViewModel.RefreshMetadataWorkflow(ServiceProvider.Resolve<MediaExtensionManager>());
                 mainWindowViewModel.RefreshContentFilterServices(
                     ServiceProvider.Resolve<ContentFilterExtensionManager>());
                 mainWindowViewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());

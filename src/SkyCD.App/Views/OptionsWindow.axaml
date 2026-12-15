@@ -2461,22 +2461,6 @@
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="{DynamicResource SkySpaceSm}">
-                                <Grid
-                                      ColumnSpacing="{DynamicResource SkySpaceSm}"
-                                      IsVisible="{Binding ShowAiDescriptionImplementationSection}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="{StaticResource SkyFormLabelWidth}" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.AiImplementation}}"
-                                               VerticalAlignment="Center" />
-                                    <input:LabeledSelect Grid.Column="1"
-                                                         ItemsSource="{Binding AiDescriptionImplementations}"
-                                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.AiImplementation}}"
-                                                         SelectedValue="{Binding SelectedAiDescriptionImplementation}"
-                                                         DisplayMemberBinding="{ReflectionBinding Name}" />
-                                </Grid>
-
                                 <StackPanel Spacing="{DynamicResource SkySpaceSm}">
                                     <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.AiScanSettings}}" FontWeight="SemiBold" />
                                     <Grid ColumnSpacing="{DynamicResource SkySpaceSm}">

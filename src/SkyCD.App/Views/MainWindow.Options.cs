@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -72,10 +73,7 @@ public partial class MainWindow
             : options.Browser.DetailsColumns);
         LoadScanOptionsIntoDialog(e.Dialog, options);
         e.Dialog.SetMediaEjectionSupported(mediaEjector.IsPlatformSupported);
-        e.Dialog.SetAiDescriptionAvailable(pluginManager.GetCapabilities<IDescriptionGeneratorCapability>().Any());
-        e.Dialog.SetAiDescriptionImplementations(
-            ServiceProvider.Resolve<DescriptionExtensionManager>().Implementations,
-            options.AiDescriptionImplementation);
+        e.Dialog.SetAiDescriptionAvailable(ServiceProvider.Resolve<MediaExtensionManager>().LookupSources(includeOptIn: true).Any(source => source.IsOptIn));
         e.Dialog.SetAiScanExclusions(aiScanExclusionRepository.GetOrdered());
         e.Dialog.AiScanMaxFileSizeMegabytes = ToAiScanMaxFileSizeMegabytes(options.AiScanMaxFileSizeBytes);
         e.Dialog.InitializeMcpTools(options.ExposedMcpTools);
@@ -223,8 +221,6 @@ public partial class MainWindow
                 options.IsMarketplaceSectionExpanded = e.Dialog.IsMarketplaceSectionExpanded;
                 options.Browser.DetailsColumns = e.Dialog.GetDetailsColumns().ToList();
                 options.AiScanMaxFileSizeBytes = e.Dialog.AiScanMaxFileSizeMegabytes * 1024L * 1024L;
-                options.AiDescriptionImplementation = e.Dialog.SelectedAiDescriptionImplementation?.Id
-                                                      ?? options.AiDescriptionImplementation;
                 if (DataContext is MainWindowViewModel currentToolbar)
                 {
                     currentToolbar.SaveToolbarSettings(options);
@@ -520,8 +516,7 @@ public partial class MainWindow
                 pluginRuntimeSynchronizer.ReinjectHostApis();
                 if (refreshRuntimeConsumers)
                 {
-                    RefreshPluginRuntimeConsumers(ServiceProvider.Resolve<FileFormatManager>(),
-                        appOptionsRepository.GetOrCreateAppOptions().AiDescriptionImplementation);
+                    RefreshPluginRuntimeConsumers(ServiceProvider.Resolve<FileFormatManager>());
                 }
                 await PopulateInstalledPluginsAsync(dialogVm, discovery.Discovered, descriptors, cancellationToken);
 

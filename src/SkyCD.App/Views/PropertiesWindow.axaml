@@ -117,7 +117,7 @@
                                    KeyDown="OnInfoPropertiesKeyDown"
                                    PropertyHeader="{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}"
                                    ValueHeader="{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}">
-                    <!-- The description row shows the unified value with its source annotation and AI actions. -->
+                    <!-- The description row shows the unified value with its source annotation and metadata actions. -->
                     <cp:PropertiesList.ValueCellTemplate>
                         <DataTemplate x:DataType="cp:PropertiesRow">
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
@@ -146,22 +146,25 @@
                                                FontSize="{DynamicResource SkyFontCaption}"
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource ThemeForegroundLowBrush}" />
-                                    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
-                                        <Button Content="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.GenerateButtonText}"
+                                    <WrapPanel Orientation="Horizontal"
+                                               ItemsAlignment="End"
+                                               ItemSpacing="{DynamicResource SkySpaceXs}"
+                                               LineSpacing="{DynamicResource SkySpaceXs}">
+                                        <Button Classes="text-action"
+                                                Content="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.GenerateButtonText}"
                                                 Command="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.GenerateCommand}"
                                                 IsVisible="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanShowGenerate}"
-                                                IsEnabled="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanGenerate}"
-                                                Padding="{DynamicResource SkyControlPaddingTight}" />
-                                        <Button Content="{i18n:Translate {x:Static appLoc:AppUiKeys.CopyDescription}}"
+                                                IsEnabled="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanGenerate}" />
+                                        <Button Classes="text-action"
+                                                Content="{i18n:Translate {x:Static appLoc:AppUiKeys.CopyDescription}}"
                                                 Command="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CopyCommand}"
-                                                IsEnabled="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanCopy}"
-                                                Padding="{DynamicResource SkyControlPaddingTight}" />
-                                        <Button Content="{i18n:Translate {x:Static componentText:UiKeys.Clear}}"
+                                                IsEnabled="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanCopy}" />
+                                        <Button Classes="text-action"
+                                                Content="{i18n:Translate {x:Static componentText:UiKeys.Clear}}"
                                                 Command="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.ClearCommand}"
                                                 IsVisible="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanShowClear}"
-                                                IsEnabled="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanClear}"
-                                                Padding="{DynamicResource SkyControlPaddingTight}" />
-                                    </StackPanel>
+                                                IsEnabled="{Binding $parent[Window].((vm:PropertiesDialogViewModel)DataContext).Description.CanClear}" />
+                                    </WrapPanel>
                                 </StackPanel>
                                 <TextBlock Text="{Binding Hint}"
                                            IsVisible="{Binding HasHint}"

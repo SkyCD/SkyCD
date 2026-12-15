@@ -112,6 +112,12 @@ threading, draft ownership, cancellation and headless use. Other capability sign
 - Runtime discovers capabilities by implemented interfaces inheriting `IPluginCapability`.
 - Incompatible plugins are skipped, not crashed.
 
+## SDK 3.0.0-alpha.80 catalog description fields (#3029)
+
+Use `IMetadataGatherer` for descriptions and write `KnownPropertyKeys.Description` to the
+gatherer dictionary. Cached thumbnails use the standard metadata key, and audio is read from the source stream.
+The SDK's earlier description generator, plan and host API contracts have been removed.
+
 ## SDK 3.0 description generator unification (#1341)
 
 Generated descriptions and the Options implementation identity now share one capability. Replace

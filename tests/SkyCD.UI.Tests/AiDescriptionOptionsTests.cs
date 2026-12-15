@@ -21,8 +21,6 @@ public sealed class AiDescriptionOptionsTests
     {
         using var viewModel = new OptionsDialogViewModel(["English"]);
         viewModel.SetAiDescriptionAvailable(true);
-        viewModel.SetAiDescriptionImplementations(
-            [new("acp", "ACP"), new("provider", "AI provider")], "acp");
         viewModel.SelectedTabIndex = viewModel.SettingCategories.ToList()
             .FindIndex(category => category.Id == "ai-description");
         var window = new OptionsWindow { DataContext = viewModel, Width = 900, Height = 700 };
@@ -37,7 +35,7 @@ public sealed class AiDescriptionOptionsTests
             var scope = window.GetVisualDescendants().OfType<ScrollViewer>()
                 .Single(scroll => scroll.Name == "AiDescriptionSettingsScrollViewer");
             var widths = SettingsRowLabelWidths(scope);
-            Assert.True(widths.Length >= 2, $"Expected the description settings rows, found {widths.Length}.");
+            Assert.NotEmpty(widths);
             Assert.All(widths, width => Assert.InRange(width, 187.5, 188.5));
             Assert.Single(widths.Distinct().ToArray());
         }

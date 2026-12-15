@@ -1,4 +1,7 @@
 message:
+  description:
+    missing_result: "Nė vienas metaduomenų teikėjas nepateikė aprašymo."
+    generate_failed: "Nepavyko sugeneruoti aprašymo: {0}"
   shell:
     done: "Atlikta."
     type: "Tipas"
@@ -232,18 +235,6 @@ message:
     saved_search_collection_name: "Paieška: {0}"
     collection_saved_search_created: "Išsaugota paieška „{0}“."
     collection_saved_search_opened: "Atverta išsaugota paieška „{0}“."
-    ai_description_batch_no_targets: "Pasirinkite bent vieną katalogo failą aprašymams generuoti."
-    ai_description_provider: "Teikėjas: {0} {1}; apdorojimo vieta: {2}. Vieta nurodyta konfigūracijoje ir nėra patvirtinta privatumo ar sąnaudų garantija."
-    ai_description_disabled: "AI aprašymų generavimas išjungtas: {0}"
-    ai_description_context: "Kontekstas, naudojamas aiškiam generavimui: {0}."
-    ai_description_provenance: "Sugeneravo {0} ({1}) {2}; papildinys {3}, užklausa {4}, kalba {5}, vieta {6}."
-    ai_description_failed_state: "Paskutinis generavimas nepavyko: {0}"
-    ai_description_generate_failed: "AI aprašymo generavimas nepavyko: {0}"
-    ai_description_batch_item_count: "Pasirinkta elementų: {0}."
-    ai_description_batch_progress: "Generuojama {0} iš {1}: {2}..."
-    ai_description_batch_summary: "Sugeneruota {0}, praleista {1}, nepavyko {2}, atšaukta {3}."
-    ai_description_batch_cancelled: "AI aprašymų paketas atšauktas."
-    ai_description_batch_failed: "AI aprašymų paketas nepavyko: {0}"
     all_rules_need_pattern: "Kiekvienai nuskaitymo išimčių taisyklei reikia šablono."
     all_mime_types_need_value: "Kiekvienam neįtraukiamam MIME tipui reikia reikšmės."
     network_online: "Tinklas pasiekiamas"

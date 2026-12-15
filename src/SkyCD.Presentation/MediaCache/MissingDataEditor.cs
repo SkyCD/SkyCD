@@ -36,10 +36,6 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
             .Select(value => value.Key)
             .Concat(entry.Properties.Where(pair => HasValue(pair.Value)).Select(pair => pair.Key))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (populated.Contains(CatalogDescriptionService.DescriptionFieldKey))
-        {
-            populated.Add("Description");
-        }
 
         var type = requiredFields.ResolveFileType(entry);
         FileMimeTypeResolver.SaveResolvedType(repository, entry, type);
@@ -125,7 +121,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         if (requiredFields.ResolveFileType(entry) is { } mimeType)
             properties[KnownPropertyKeys.MimeType] = mimeType;
 
-        var sourceIds = new List<string>();
+        var sourceIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var provider in providers)
         {
             if (ReadCatalogValue(entry, provider.ProviderIdProperty) is not { } id) continue;
@@ -134,11 +130,10 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         }
 
         if (sourceIds.Count == 0) return;
-        var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll());
-        var run = await sources.FetchAsync(sourceIds, MetadataTarget.Text(string.Empty),
-            CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, properties, TimeSpan.FromSeconds(15), cancellationToken).ConfigureAwait(false);
-        new CatalogMetadataWorkflow(repository, store, sources).SaveOnlineMetadata(entryId, fingerprint, run.Facts, run.Results,
-            DateTimeOffset.UtcNow, preserveMissingFacts: true);
+        await new CatalogMetadataWorkflow(repository, store, sources, TimeSpan.FromSeconds(15))
+            .EnrichAsync(entryId, cancellationToken, preserveMissingFacts: true, includeOptIn: true,
+                providerProperties: properties,
+                providerIds: sourceIds).ConfigureAwait(false);
     }
 
     private static string? ReadCatalogValue(CatalogDocument entry, string key) =>

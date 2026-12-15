@@ -21,7 +21,6 @@ public sealed partial class MissingDataWindow : Window
 {
     private readonly CatalogDocument[] files;
     private readonly MissingDataEditor editor;
-    private readonly AiDescriptionService? descriptions;
     private readonly CatalogMetadataWorkflow? metadata;
     private readonly Dictionary<string, TextBox> inputs = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, IReadOnlyList<MetadataProviderMatch>> matches = new(StringComparer.Ordinal);
@@ -33,12 +32,11 @@ public sealed partial class MissingDataWindow : Window
     private bool pluginAttempted;
     private string pluginStatus = string.Empty;
 
-    public MissingDataWindow(CatalogDocument[] files, MissingDataEditor editor, AiDescriptionService? descriptions,
+    public MissingDataWindow(CatalogDocument[] files, MissingDataEditor editor,
         CatalogMetadataWorkflow? metadata = null, MediaExtensionManager? sources = null)
     {
         this.files = files;
         this.editor = editor;
-        this.descriptions = descriptions;
         this.metadata = metadata;
         this.sources = sources;
         InitializeComponent();
@@ -235,8 +233,7 @@ public sealed partial class MissingDataWindow : Window
     {
         pluginAttempted = true;
         var canEnrich = metadata?.IsAvailable == true;
-        var canDescribe = descriptions?.GetProviderInfo().IsEnabled == true;
-        if (!canEnrich && !canDescribe && sources is not { Suggestions.Providers.Count: > 0 })
+        if (!canEnrich && sources is not { Suggestions.Providers.Count: > 0 })
         {
             pluginStatus = Text(AppUiKeys.MissingDataUnavailable);
             RenderStep();
@@ -279,12 +276,8 @@ public sealed partial class MissingDataWindow : Window
                     {
                         if (canEnrich)
                         {
-                            await metadata!.EnrichAsync(id, cancellationToken, preserveMissingFacts: true);
-                        }
-                        if (canDescribe)
-                        {
-                            await descriptions!.GenerateAsync(id, regenerate: true, cancellationToken,
-                                fillMissingData: true);
+                            await metadata!.EnrichAsync(id, cancellationToken, preserveMissingFacts: true,
+                                includeOptIn: true, missingFields: editor.GetMissingFields(id));
                         }
                     }
                     catch (Exception)

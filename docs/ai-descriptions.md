@@ -10,7 +10,7 @@ set the output language and instructions, and choose which kinds of cached conte
 The selector shows each service’s Location, where it processes the prompts and attachments you send. Choose **No service selected**
 to disable generation.
 
-Use **Generate** from the entry's Properties dialog. Generation uses the permitted cached context,
+Use **Generate** from the entry's Properties dialog or use **Fill Missing Data** to complete missing metadata. Both actions use the standard metadata workflow. Generation uses the permitted cached context,
 and metadata-only generation requires explicit opt-in. When an import supplies an original file,
 the plugin can read up to 4 MiB of UTF-8 text or supported image and audio data. The provider receives
 only the submitted bytes or text. The catalog saves the result only while its source snapshot still matches.

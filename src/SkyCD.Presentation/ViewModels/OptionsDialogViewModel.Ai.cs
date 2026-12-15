@@ -19,12 +19,6 @@ public partial class OptionsDialogViewModel
 
     public ObservableCollection<AiScanExclusionItemViewModel> AiScanExclusions { get; } = [];
 
-    public ObservableCollection<AiDescriptionImplementationChoice> AiDescriptionImplementations { get; } = [];
-
-    [ObservableProperty] private AiDescriptionImplementationChoice? selectedAiDescriptionImplementation;
-
-    public bool ShowAiDescriptionImplementationSection => AiDescriptionImplementations.Count > 1;
-
     [ObservableProperty] private AiScanExclusionItemViewModel? selectedAiScanExclusion;
 
     [ObservableProperty] private string aiDescriptionAlertMessage = string.Empty;
@@ -43,24 +37,6 @@ public partial class OptionsDialogViewModel
         IsCurrentCategoryVisibleInSearch;
 
     public event EventHandler? ResetAiScanExclusionsRequested;
-
-    /// <summary>Loads the installed implementations and restores the host-selected one when still available.</summary>
-    public void SetAiDescriptionImplementations(IEnumerable<AiDescriptionImplementationChoice> implementations,
-        string? selectedId)
-    {
-        AiDescriptionImplementations.Clear();
-        foreach (var implementation in implementations.DistinctBy(
-                     static implementation => implementation.Id, StringComparer.OrdinalIgnoreCase))
-        {
-            AiDescriptionImplementations.Add(implementation);
-        }
-
-        SelectedAiDescriptionImplementation = AiDescriptionImplementations.FirstOrDefault(implementation =>
-                                                string.Equals(implementation.Id, selectedId,
-                                                    StringComparison.OrdinalIgnoreCase))
-                                            ?? AiDescriptionImplementations.FirstOrDefault();
-        OnPropertyChanged(nameof(ShowAiDescriptionImplementationSection));
-    }
 
     /// <summary>Shows or hides the AI description category; the settings apply only while its plugin is installed.</summary>
     public void SetAiDescriptionAvailable(bool available)
