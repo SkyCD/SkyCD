@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -20,23 +19,26 @@ public sealed class PluginAIServicesTests
         var second = new RecordingProvider { IsThinking = true, ContextWindow = 3_000_000_000L };
         DiscoveredPlugin[] active = [Plugin("first", first), Plugin("second", second)];
         var catalog = new PluginAIServices(() => active, NullLogger.Instance);
-        var services = catalog.AvailableAIServiceProviders;
-        Assert.Equal(["first/shared%2Fmodel", "second/shared%2Fmodel"], services.Select(service => service.Id));
-        Assert.Null(services[0].IsThinking);
-        Assert.Equal(0L, services[0].ContextWindow);
-        Assert.True(services[1].IsThinking);
-        Assert.Equal(3_000_000_000L, services[1].ContextWindow);
+        var services = catalog.AvailableServices;
+        const string firstId = "first/shared%2Fmodel";
+        const string secondId = "second/shared%2Fmodel";
+        Assert.Equal([firstId, secondId], services.Keys);
+        Assert.Null(services[firstId].IsThinking);
+        Assert.Equal(0L, services[firstId].ContextWindow);
+        Assert.True(services[secondId].IsThinking);
+        Assert.Equal(3_000_000_000L, services[secondId].ContextWindow);
         var image = new AttachedFile("image/png", new byte[] { 1, 2, 3 });
 
-        var result = await services[1].AskAsync("A photo", "Describe this image.", [image]);
+        var result = await catalog.AskAsync(secondId, "A photo", "Describe this image.", [image]);
 
         Assert.Equal("Image description", result.Text);
         Assert.Null(first.Files);
         Assert.Same(image, Assert.Single(second.Files!));
 
         active = [active[0]];
-        Assert.Single(catalog.AvailableAIServiceProviders);
-        Assert.Throws<AiTargetUnavailableException>(() => { _ = services[1].AskAsync("stale"); });
+        Assert.Single(catalog.AvailableServices);
+        Assert.Throws<AiTargetUnavailableException>(() => { _ = catalog.AskAsync(secondId, "stale"); });
+        Assert.Throws<AiTargetUnavailableException>(() => { _ = services[secondId].AskAsync("stale"); });
     }
 
     private static DiscoveredPlugin Plugin(string id, IArtifactIntelligentServicesProvider capability) => new()

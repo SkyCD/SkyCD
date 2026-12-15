@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,24 +27,26 @@ public sealed class StoreCapabilityTests
         using var container = new Container();
         plugin.RegisterPluginServices(container);
 
-        Assert.Same(store, container.ResolveMany<ICatalogFileSource>().Distinct().Single());
         Assert.Same(store, container.ResolveMany<ILiveSource>().Distinct().Single());
+        Assert.Same(store, container.Resolve<ILiveSource>(serviceKey: typeof(ILiveSource)));
         Assert.Same(store, container.Resolve<ICatalogFileSource>(serviceKey: typeof(ICatalogFileSource)));
 
         using var cancellation = new CancellationTokenSource();
-        var file = new CatalogRecord("file", "File", CatalogRecordKind.File);
-        await using var stream = await container.ResolveMany<ICatalogFileSource>().Distinct().Single()
-            .OpenCatalogItemAsStreamAsync(file, cancellation.Token);
-        Assert.True(stream.CanRead);
         var folder = new CatalogRecord("folder", "Store", CatalogRecordKind.Folder);
         var token = new TestMediaToken();
         await container.ResolveMany<ILiveSource>().Distinct().Single().RegisterAsync(folder, token, cancellation.Token);
 
-        Assert.Equal(new[] { "open", "register" }, store.Calls);
+        var file = new CatalogRecord("file", "File", CatalogRecordKind.File);
+        await using var stream = await container.ResolveMany<ICatalogFileSource>().Distinct().Single()
+            .OpenCatalogItemAsStreamAsync(file, cancellation.Token);
+        Assert.True(stream.CanRead);
+        await store.UnregisterAsync(token, cancellation.Token);
+
+        Assert.Equal(new[] { "register", "open", "unregister" }, store.Calls);
         Assert.All(store.Tokens, token => Assert.Equal(cancellation.Token, token));
         cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.OpenCatalogItemAsStreamAsync(file, cancellation.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.RegisterAsync(folder, token, cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.OpenCatalogItemAsStreamAsync(file, cancellation.Token));
     }
 
     private sealed class TestMediaToken : ICatalogMediaToken;
@@ -54,12 +56,6 @@ public sealed class StoreCapability : ILiveSource
 {
     public List<string> Calls { get; } = [];
     public List<CancellationToken> Tokens { get; } = [];
-
-    public async Task<Stream> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken = default)
-    {
-        await RecordAsync("open", cancellationToken);
-        return new MemoryStream();
-    }
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.store"];
@@ -73,6 +69,12 @@ public sealed class StoreCapability : ILiveSource
 
     public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) =>
         RecordAsync("unregister", cancellationToken);
+
+    public async Task<Stream> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken = default)
+    {
+        await RecordAsync("open", cancellationToken);
+        return new MemoryStream();
+    }
 
     private Task RecordAsync(string operation, CancellationToken token)
     {

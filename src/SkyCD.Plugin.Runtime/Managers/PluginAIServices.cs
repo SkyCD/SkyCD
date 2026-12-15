@@ -1,28 +1,40 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
 internal sealed class PluginAIServices(Func<IReadOnlyCollection<DiscoveredPlugin>> getPlugins, ILogger logger)
-    : IArtifactIntelligentServicesProvider
+    : IArtifactIntelligentService
 {
-    public IReadOnlyList<IArtificialIntelligenceService> AvailableAIServiceProviders => GetServices()
-        .Select(route => (IArtificialIntelligenceService)new QualifiedService(route.Id, route.Service, AskAsync))
-        .ToArray();
+    public IReadOnlyDictionary<string, IArtificialIntelligenceService> AvailableServices
+    {
+        get
+        {
+            var services = new Dictionary<string, IArtificialIntelligenceService>(StringComparer.Ordinal);
+            foreach (var route in GetServices())
+            {
+                services.TryAdd(route.Id, new QualifiedService(route.Id, route.Service, AskAsync));
+            }
 
-    private Task<AIResponse> AskAsync(string id, string text, string? instructions, AttachedFile[]? files,
-        CancellationToken cancellationToken)
+            return new ReadOnlyDictionary<string, IArtificialIntelligenceService>(services);
+        }
+    }
+
+    public Task<AIResponse> AskAsync(string aiServiceId, string text, string? instructions = null,
+        AttachedFile[]? files = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         foreach (var route in GetServices())
         {
-            if (route.Id == id)
+            if (route.Id == aiServiceId)
                 return route.Service.AskAsync(text, instructions, files, cancellationToken);
         }
 

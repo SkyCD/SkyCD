@@ -48,6 +48,18 @@ public sealed class DiscoveredPluginFactoryTests
     }
 
     [Fact]
+    public void BuildFromAssembly_InjectsTheAiServiceCatalog()
+    {
+        var factory = new DiscoveredPluginFactory();
+        var assembly = Assembly.GetExecutingAssembly();
+        var first = Assert.Single(factory.BuildFromAssembly(assembly).Capabilities.OfType<AiServiceCapability>());
+        var second = Assert.Single(factory.BuildFromAssembly(assembly).Capabilities.OfType<AiServiceCapability>());
+
+        Assert.Same(first.Services, second.Services);
+        Assert.Empty(first.Services.AvailableServices);
+    }
+
+    [Fact]
     public void BuildFromAssembly_InjectsTemporaryFileServiceAndCleansUpSidecars()
     {
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
@@ -220,6 +232,7 @@ public sealed class DiscoveredPluginFactoryTests
     [InlineData(typeof(TranslationCapability), true)]
     [InlineData(typeof(RegistersTranslationCatalog), true)]
     [InlineData(typeof(CatalogServiceCapability), true)]
+    [InlineData(typeof(AiServiceCapability), true)]
     [InlineData(typeof(OptionalCatalogServiceCapability), true)]
     [InlineData(typeof(OptionalOptionsGatherer), true)]
     [InlineData(typeof(UnsupportedCapability), false)]
@@ -350,6 +363,11 @@ public sealed class DiscoveredPluginFactoryTests
 
         public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private sealed class AiServiceCapability(IArtifactIntelligentService services) : IPluginCapability
+    {
+        public IArtifactIntelligentService Services { get; } = services;
     }
 
     private sealed class CatalogServiceCapability(ICatalogService catalog) : IPluginCapability
