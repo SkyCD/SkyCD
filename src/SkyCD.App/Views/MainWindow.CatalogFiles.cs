@@ -208,7 +208,7 @@ public partial class MainWindow
                 newCatalog.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
                 App.RefreshMediaServices(newCatalog);
                 newCatalog.RefreshDescriptionServices(ServiceProvider.Resolve<DescriptionExtensionManager>(),
-                    ServiceProvider.Resolve<OnlineMetadataExtensionManager>());
+                    ServiceProvider.Resolve<MediaExtensionManager>());
                 newCatalog.RefreshContentFilterServices(ServiceProvider.Resolve<ContentFilterExtensionManager>());
                 newCatalog.ApplySessionState(vm.CurrentViewMode, vm.CurrentSortMode, vm.IsStatusBarVisible, vm.IsSortDescending);
                 newCatalog.ApplyDetailsColumnSettings(vm.GetDetailsColumnSettings());

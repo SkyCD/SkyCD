@@ -33,7 +33,7 @@ public partial class MainWindow
             viewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());
             App.RefreshMediaServices(viewModel);
             viewModel.RefreshDescriptionServices(descriptionManager,
-                ServiceProvider.Resolve<OnlineMetadataExtensionManager>());
+                ServiceProvider.Resolve<MediaExtensionManager>());
             viewModel.RefreshContentFilterServices(ServiceProvider.Resolve<ContentFilterExtensionManager>());
         }
 

@@ -21,7 +21,7 @@ public sealed record MediaProvider(string PluginId, string PluginVersion, IPlugi
 }
 
 /// <summary>Runs only providers supplied by the existing enabled/compatible plugin pipeline.</summary>
-public sealed class MediaExtensionManager
+public sealed partial class MediaExtensionManager
 {
     private readonly MediaProvider[] providers;
     private readonly MediaExecutionLimits limits;
@@ -31,11 +31,15 @@ public sealed class MediaExtensionManager
 
     internal MetadataWorkQueue MetadataQueue { get; }
 
+    public MetadataSuggestionsService Suggestions { get; }
+
     public MediaExtensionManager(IEnumerable<MediaProvider> providers, MediaExecutionLimits? limits = null,
         Func<string, IReadOnlyDictionary<string, string?>>? settingsSource = null,
-        ILogger<MediaExtensionManager>? logger = null, MetadataWorkQueue? metadataQueue = null)
+        ILogger<MediaExtensionManager>? logger = null, MetadataWorkQueue? metadataQueue = null,
+        Func<IEnumerable<IProvidesMetadataSuggestions>>? resolveSuggestions = null)
     {
-        this.providers = providers.Where(provider => IsMetadataProvider(provider)).ToArray();
+        this.providers = providers.Where(IsMetadataProvider).ToArray();
+        lookupProviders = new(() => SelectLookupProviders(this.providers));
         this.limits = limits ?? new MediaExecutionLimits();
         this.settingsSource = settingsSource;
         this.logger = logger;
@@ -45,6 +49,9 @@ public sealed class MediaExtensionManager
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.TimeoutMilliseconds);
         slots = new SemaphoreSlim(this.limits.Concurrency);
         MetadataQueue = metadataQueue ?? new MetadataWorkQueue(this.limits.Concurrency);
+        Suggestions = new MetadataSuggestionsService(MetadataQueue,
+            resolveSuggestions ?? (() => this.providers.Select(provider => provider.Capability).OfType<IProvidesMetadataSuggestions>()),
+            logger);
     }
 
     public bool HasMetadataProviders => providers.Any(IsMetadataProvider);

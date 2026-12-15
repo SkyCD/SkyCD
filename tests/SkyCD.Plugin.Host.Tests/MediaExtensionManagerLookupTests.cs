@@ -12,7 +12,7 @@ using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
 
-public class OnlineMetadataExtensionManagerTests
+public class MediaExtensionManagerLookupTests
 {
     private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(15);
 
@@ -46,7 +46,7 @@ public class OnlineMetadataExtensionManagerTests
             MetadataGatheringInput input, CancellationToken cancellationToken) => fetch(properties, input, cancellationToken);
     }
 
-    private static OnlineMetadataProvider Provider(string pluginId, IMetadataGatherer capability) =>
+    private static MediaProvider Provider(string pluginId, IMetadataGatherer capability) =>
         new(pluginId, "1.0.0", capability);
 
     private static StubSource Succeeds(string sourceId, string? url, string key, string value) =>
@@ -56,12 +56,12 @@ public class OnlineMetadataExtensionManagerTests
             return Task.FromResult(MetadataGatheringResult.Success(sourceId, url));
         });
 
-    private static OnlineMetadataRequest Request() => new("film", "https://example.test/1", "en");
+    private static MetadataTarget Target() => MetadataTarget.Url("https://example.test/1");
 
     [Fact]
-    public void KnownHostsAreDistinctAndOrderedByPlugin()
+    public void SourceIdsAreOrderedByPlugin()
     {
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("b", Succeeds("b", null, "Title", "B")),
             Provider("a", new StubSource("a", (_, _, _) => Task.FromResult(MetadataGatheringResult.Skip("a")),
@@ -71,20 +71,18 @@ public class OnlineMetadataExtensionManagerTests
         ]);
 
         Assert.Equal(["a", "b", "c"], manager.SourceIds);
-        Assert.Equal(["imdb.com", "wikipedia.org"], manager.KnownHosts);
-        Assert.True(manager.HasSources);
     }
 
     [Fact]
     public async Task EarlierSourceWinsWhenBothSetTheSameFact()
     {
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("b", Succeeds("b", "https://b.test/1", "Title", "From B")),
             Provider("a", Succeeds("a", "https://a.test/1", "Title", "From A"))
         ]);
 
-        var run = await manager.FetchAsync(["a", "b"], Request(), LookupTimeout, CancellationToken.None);
+        var run = await manager.FetchAsync(["a", "b"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
 
         Assert.Equal("From A", run.Facts["Title"]);
         Assert.Collection(run.Results,
@@ -96,9 +94,8 @@ public class OnlineMetadataExtensionManagerTests
     public async Task HigherPrioritySourcePassesItsFactsAndTheFileToTheNextSource()
     {
         using var stream = new MemoryStream();
-        var file = new OnlineMetadataFile("video/mp4", stream);
-        var request = Request() with { File = file };
-        var first = Provider("first", Succeeds("first", null, "ImdbId", "tt0133093")) with { Priority = 100 };
+        using var file = new MetadataGatheringInput(stream) { MimeType = "video/mp4" };
+        var first = Provider("first", Succeeds("first", null, "ImdbId", "tt0133093")) with { PriorityOverride = 100 };
         var next = Provider("next", new StubSource("next", (properties, input, _) =>
         {
             Assert.Same(stream, input.Stream);
@@ -107,20 +104,21 @@ public class OnlineMetadataExtensionManagerTests
             properties["Title"] = "The Matrix";
             return Task.FromResult(MetadataGatheringResult.Success("next"));
         }));
-        var manager = new OnlineMetadataExtensionManager([next, first]);
+        var manager = new MediaExtensionManager([next, first]);
 
-        var run = await manager.FetchAsync(["next", "first"], request, LookupTimeout, CancellationToken.None);
+        var run = await manager.FetchAsync(["next", "first"], Target(), "en", new Dictionary<string, string>(),
+            LookupTimeout, CancellationToken.None, file);
 
-        Assert.All(run.Results, result => Assert.True(result.Succeeded));
+        Assert.Equal(2, run.Results.Count);
         Assert.Equal("The Matrix", run.Facts["Title"]);
     }
 
     [Fact]
     public async Task ProviderOutputContainsOnlyItsOwnSurvivingWrites()
     {
-        var request = Request();
-        request.Properties["Inherited"] = "untouched";
-        request.Properties["Confirmed"] = "same value";
+        var initial = new Dictionary<string, string>();
+        initial["Inherited"] = "untouched";
+        initial["Confirmed"] = "same value";
         var provider = new StubSource("provider", (properties, _, _) =>
         {
             Assert.Equal("untouched", properties["Inherited"]);
@@ -130,11 +128,12 @@ public class OnlineMetadataExtensionManagerTests
             properties.Remove("Removed");
             return Task.FromResult(MetadataGatheringResult.Success("provider"));
         });
-        var manager = new OnlineMetadataExtensionManager([Provider("provider", provider)]);
+        var manager = new MediaExtensionManager([Provider("provider", provider)]);
 
-        var run = await manager.FetchAsync(["provider"], request, LookupTimeout, CancellationToken.None);
+        var run = await manager.FetchAsync(["provider"], Target(), "en", initial, LookupTimeout, CancellationToken.None);
 
-        Assert.Collection(Assert.Single(run.Results).Facts, fact =>
+        Assert.Single(run.Results);
+        Assert.Collection(run.Facts, fact =>
         {
             Assert.Equal("Confirmed", fact.Key);
             Assert.Equal("same value", fact.Value);
@@ -162,11 +161,11 @@ public class OnlineMetadataExtensionManagerTests
             properties["Count"] = 10L;
             return Task.FromResult(MetadataGatheringResult.Success("next"));
         });
-        var manager = new OnlineMetadataExtensionManager([Provider("first", first), Provider("next", next)]);
+        var manager = new MediaExtensionManager([Provider("first", first), Provider("next", next)]);
 
-        var run = await manager.FetchAsync(["first", "next"], Request(), LookupTimeout, CancellationToken.None);
+        var run = await manager.FetchAsync(["first", "next"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
 
-        Assert.All(run.Results, result => Assert.True(result.Succeeded));
+        Assert.Equal(2, run.Results.Count);
         Assert.NotNull(run.CollectedProperties);
         Assert.Equal("longer text", run.CollectedProperties[KnownPropertyKeys.Comment]);
         Assert.Equal("Archive; photos; video", run.CollectedProperties[KnownPropertyKeys.Tags]);
@@ -177,8 +176,8 @@ public class OnlineMetadataExtensionManagerTests
     [Fact]
     public async Task PublishedPropertiesCarryForwardWhenProviderThrows()
     {
-        var request = Request();
-        request.Properties["Obsolete"] = "old";
+        var initial = new Dictionary<string, string>();
+        initial["Obsolete"] = "old";
         var first = Provider("first", new StubSource("first", (properties, _, _) =>
         {
             properties.Remove("Obsolete");
@@ -187,7 +186,7 @@ public class OnlineMetadataExtensionManagerTests
             return Task.FromResult(MetadataGatheringResult.Success("first"));
         })) with
         {
-            Priority = 20
+            PriorityOverride = 20
         };
         var failed = Provider("failed", new StubSource("failed", (properties, _, _) =>
         {
@@ -195,7 +194,7 @@ public class OnlineMetadataExtensionManagerTests
             throw new HttpRequestException("Lookup failed after publishing the director.");
         })) with
         {
-            Priority = 10
+            PriorityOverride = 10
         };
         var last = Provider("last", new StubSource("last", (properties, _, _) =>
         {
@@ -205,55 +204,47 @@ public class OnlineMetadataExtensionManagerTests
             properties["Year"] = "1999";
             return Task.FromResult(MetadataGatheringResult.Success("last"));
         }));
-        var manager = new OnlineMetadataExtensionManager([last, failed, first]);
+        var manager = new MediaExtensionManager([last, failed, first]);
 
-        var run = await manager.FetchAsync(["last", "failed", "first"], request, LookupTimeout, CancellationToken.None);
+        var run = await manager.FetchAsync(["last", "failed", "first"], Target(), "en", initial, LookupTimeout, CancellationToken.None);
 
-        Assert.False(run.Results[1].Succeeded);
-        Assert.True(run.Results[2].Succeeded);
+        Assert.Equal(["first", "last"], run.Results.Select(result => result.SourceId));
         Assert.Equal("The Wachowskis", run.Facts["Director"]);
         Assert.Equal("The Wachowskis", run.CollectedProperties!["Director"]);
         Assert.Equal("tt0133093", run.CollectedProperties["ImdbId"]);
         Assert.False(run.CollectedProperties.ContainsKey("Obsolete"));
-        Assert.Equal("old", request.Properties["Obsolete"]);
+        Assert.Equal("old", initial["Obsolete"]);
     }
 
     [Fact]
-    public async Task PrerequisiteMustBeEnabledAndHigherPriorityRunsFirst()
+    public async Task HigherPriorityRunsFirstRegardlessOfRequestedOrder()
     {
-        var metadata = Provider("imdb", Succeeds("imdb", null, "Title", "IMDb")) with
+        var metadata = Provider("other", Succeeds("other", null, "Title", "Other title"));
+        var identity = Provider("preferred", Succeeds("preferred", null, "Title", "Preferred title")) with
         {
-            RequiredSourceId = "opensubtitles"
+            PriorityOverride = 100
         };
-        var identity = Provider("opensubtitles", Succeeds("opensubtitles", null, "Title", "OpenSubtitles")) with
-        {
-            Priority = 100
-        };
-        Assert.Empty(new OnlineMetadataExtensionManager([metadata]).SourceIds);
+        var manager = new MediaExtensionManager([metadata, identity]);
+        var run = await manager.FetchAsync(["other", "preferred"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
 
-        var manager = new OnlineMetadataExtensionManager([metadata, identity]);
-        var run = await manager.FetchAsync(["imdb", "opensubtitles"], Request(), LookupTimeout, CancellationToken.None);
-
-        Assert.Equal(["opensubtitles", "imdb"], manager.SourceIds);
-        Assert.Equal(["opensubtitles", "imdb"], run.Results.Select(result => result.SourceId));
+        Assert.Equal(["preferred", "other"], manager.SourceIds);
+        Assert.Equal(["preferred", "other"], run.Results.Select(result => result.SourceId));
     }
 
     [Fact]
     public async Task AFailingSourceDoesNotBlockTheOthers()
     {
         var bad = new StubSource("bad", (_, _, _) => throw new HttpRequestException("boom"));
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("a", bad),
             Provider("b", Succeeds("good", "https://good.test/1", "Title", "Good"))
         ]);
 
-        var run = await manager.FetchAsync(["bad", "good"], Request(), LookupTimeout, CancellationToken.None);
+        var run = await manager.FetchAsync(["bad", "good"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
 
         Assert.Equal("Good", run.Facts["Title"]);
-        Assert.Collection(run.Results,
-            result => { Assert.Equal("bad", result.SourceId); Assert.False(result.Succeeded); Assert.NotNull(result.Error); },
-            result => { Assert.Equal("good", result.SourceId); Assert.True(result.Succeeded); });
+        Assert.Equal("good", Assert.Single(run.Results).SourceId);
     }
 
     [Fact]
@@ -264,18 +255,17 @@ public class OnlineMetadataExtensionManagerTests
             await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, token);
             return MetadataGatheringResult.Success("slow");
         });
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("a", slow),
             Provider("b", Succeeds("good", "https://good.test/1", "Title", "Good"))
         ]);
 
-        var run = await manager.FetchAsync(["slow", "good"], Request(), TimeSpan.FromMilliseconds(50),
+        var run = await manager.FetchAsync(["slow", "good"], Target(), "en", new Dictionary<string, string>(), TimeSpan.FromMilliseconds(50),
             CancellationToken.None);
 
         Assert.Equal("Good", run.Facts["Title"]);
-        Assert.False(run.Results[0].Succeeded);
-        Assert.True(run.Results[1].Succeeded);
+        Assert.Equal("good", Assert.Single(run.Results).SourceId);
     }
 
     [Fact]
@@ -299,13 +289,12 @@ public class OnlineMetadataExtensionManagerTests
             Assert.False(properties.ContainsKey("Late"));
             return MetadataGatheringResult.Success("next");
         });
-        var manager = new OnlineMetadataExtensionManager([Provider("a", slow), Provider("b", next)]);
+        var manager = new MediaExtensionManager([Provider("a", slow), Provider("b", next)]);
 
-        var run = await manager.FetchAsync(["slow", "next"], Request(), TimeSpan.FromSeconds(1),
+        var run = await manager.FetchAsync(["slow", "next"], Target(), "en", new Dictionary<string, string>(), TimeSpan.FromSeconds(1),
             CancellationToken.None);
 
-        Assert.False(run.Results[0].Succeeded);
-        Assert.True(run.Results[1].Succeeded);
+        Assert.Equal("next", Assert.Single(run.Results).SourceId);
         Assert.False(run.Facts.ContainsKey("Partial"));
         Assert.False(run.CollectedProperties!.ContainsKey("Partial"));
     }
@@ -314,13 +303,13 @@ public class OnlineMetadataExtensionManagerTests
     public async Task SourcesAreProcessedInTheRequestedOrderOnly()
     {
         var seen = new List<string>();
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("a", new StubSource("a", (_, _, _) => { seen.Add("a"); return Task.FromResult(MetadataGatheringResult.Skip("a")); })),
             Provider("b", new StubSource("b", (_, _, _) => { seen.Add("b"); return Task.FromResult(MetadataGatheringResult.Skip("b")); }))
         ]);
 
-        await manager.FetchAsync(["b", "a"], Request(), LookupTimeout, CancellationToken.None);
+        await manager.FetchAsync(["b", "a"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
 
         Assert.Equal(["b", "a"], seen);
     }
@@ -329,7 +318,7 @@ public class OnlineMetadataExtensionManagerTests
     public async Task UnknownSourceIdIsSkippedWithoutFetching()
     {
         var fetched = false;
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("a", new StubSource("a", (_, _, _) =>
             {
@@ -338,7 +327,7 @@ public class OnlineMetadataExtensionManagerTests
             }))
         ]);
 
-        var run = await manager.FetchAsync(["missing"], Request(), LookupTimeout, CancellationToken.None);
+        var run = await manager.FetchAsync(["missing"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, CancellationToken.None);
 
         Assert.Empty(run.Results);
         Assert.False(fetched);
@@ -349,7 +338,7 @@ public class OnlineMetadataExtensionManagerTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        var manager = new OnlineMetadataExtensionManager(
+        var manager = new MediaExtensionManager(
         [
             Provider("a", new StubSource("a", async (_, _, token) =>
             {
@@ -359,6 +348,6 @@ public class OnlineMetadataExtensionManagerTests
         ]);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            manager.FetchAsync(["a"], Request(), LookupTimeout, cancellation.Token));
+            manager.FetchAsync(["a"], Target(), "en", new Dictionary<string, string>(), LookupTimeout, cancellation.Token));
     }
 }

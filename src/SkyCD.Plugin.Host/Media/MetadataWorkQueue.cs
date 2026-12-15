@@ -9,7 +9,7 @@ namespace SkyCD.Plugin.Host.Media;
 public sealed class MetadataWorkQueue
 {
     private readonly object gate = new();
-    private readonly PriorityQueue<IJob, (long Priority, long Arrival)> pending = new();
+    private readonly PriorityQueue<IJob, (bool Background, long Priority, long Arrival)> pending = new();
     private readonly AsyncLocal<Execution?> current = new();
     private readonly int concurrency;
     private long arrival;
@@ -22,7 +22,7 @@ public sealed class MetadataWorkQueue
     }
 
     internal async Task<T> EnqueueAsync<T>(int priority, Func<CancellationToken, Task<T>> run,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool background = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -36,7 +36,7 @@ public sealed class MetadataWorkQueue
             static (state, _) => ((Job<T>)state!).CancelIfPending(), job);
         lock (gate)
         {
-            pending.Enqueue(job, (-(long)priority, arrival++));
+            pending.Enqueue(job, (background, -(long)priority, arrival++));
             if (workers < concurrency)
             {
                 workers++;

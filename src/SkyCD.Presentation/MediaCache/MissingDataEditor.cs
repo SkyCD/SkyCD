@@ -64,10 +64,10 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         repository.Save(updated.Id, updated);
     }
 
-    public async Task<IReadOnlyList<VideoProviderMatch>> SuggestVideoMatchesAsync(string entryId,
-        OnlineMetadataExtensionManager sources, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<MetadataProviderMatch>> SuggestMetadataAsync(string entryId,
+        MetadataSuggestionsService suggestions, CancellationToken cancellationToken)
     {
-        if (repository.Get(entryId) is not { } entry || !IsVideo(entry))
+        if (repository.Get(entryId) is not { } entry)
             return [];
 
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll());
@@ -89,9 +89,9 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
                 properties[key] = value;
         }
 
-        var missing = sources.SuggestionProviders.Where(provider => ReadCatalogValue(entry, provider.ProviderIdProperty) is null);
-        return await Task.WhenAll(missing.Select(async provider => new VideoProviderMatch(provider,
-            await sources.SuggestAsync(provider, entry.Name, properties, cancellationToken).ConfigureAwait(false)))).ConfigureAwait(false);
+        var matches = await suggestions.SuggestAsync(entry.Name, requiredFields.ResolveFileType(entry), properties,
+            cancellationToken, provider => ReadCatalogValue(entry, provider.ProviderIdProperty) is null).ConfigureAwait(false);
+        return matches.Select(match => new MetadataProviderMatch(match.Provider, match.Candidates)).ToArray();
     }
 
     public bool IsProviderIdMissing(string entryId, IProvidesMetadataSuggestions provider) =>
@@ -100,7 +100,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
     public IReadOnlyList<IProvidesMetadataSuggestions> SaveProviderIds(string entryId,
         IReadOnlyList<IProvidesMetadataSuggestions> providers, IReadOnlyDictionary<string, string?> values)
     {
-        if (repository.Get(entryId) is not { } entry || !IsVideo(entry)) return [];
+        if (repository.Get(entryId) is not { } entry) return [];
 
         var edits = providers.Where(provider => ReadCatalogValue(entry, provider.ProviderIdProperty) is null &&
             values.TryGetValue(provider.ProviderIdProperty, out var value) && HasValue(value)).ToArray();
@@ -113,16 +113,18 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         return edits;
     }
 
-    public async Task FetchProviderMetadataAsync(string entryId, OnlineMetadataExtensionManager sources,
+    public async Task FetchProviderMetadataAsync(string entryId, MediaExtensionManager sources,
         IReadOnlyList<IProvidesMetadataSuggestions> providers, CancellationToken cancellationToken)
     {
-        if (repository.Get(entryId) is not { } entry || !IsVideo(entry)) return;
+        if (repository.Get(entryId) is not { } entry) return;
 
         var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            [KnownPropertyKeys.MimeType] = requiredFields.ResolveFileType(entry)!,
             ["FileName"] = entry.Name
         };
+        if (requiredFields.ResolveFileType(entry) is { } mimeType)
+            properties[KnownPropertyKeys.MimeType] = mimeType;
+
         var sourceIds = new List<string>();
         foreach (var provider in providers)
         {
@@ -132,18 +134,12 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         }
 
         if (sourceIds.Count == 0) return;
-        var request = new OnlineMetadataRequest(null, null, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName)
-        {
-            Properties = properties
-        };
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll());
-        var run = await sources.FetchConfirmedAsync(sourceIds, request, cancellationToken).ConfigureAwait(false);
-        new CatalogMetadataWorkflow(repository, store, sources).SaveOnlineMetadata(entryId, fingerprint, run,
+        var run = await sources.FetchAsync(sourceIds, MetadataTarget.Text(string.Empty),
+            CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, properties, TimeSpan.FromSeconds(15), cancellationToken).ConfigureAwait(false);
+        new CatalogMetadataWorkflow(repository, store, sources).SaveOnlineMetadata(entryId, fingerprint, run.Facts, run.Results,
             DateTimeOffset.UtcNow, preserveMissingFacts: true);
     }
-
-    private bool IsVideo(CatalogDocument entry) =>
-        requiredFields.ResolveFileType(entry)?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
 
     private static string? ReadCatalogValue(CatalogDocument entry, string key) =>
         entry.Properties.TryGetValue(key, out var value) && HasValue(value) ? value!.ToString()?.Trim() : null;

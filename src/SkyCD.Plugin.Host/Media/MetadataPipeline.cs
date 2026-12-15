@@ -26,7 +26,8 @@ internal sealed class MetadataPipeline(MetadataWorkQueue queue, IDictionary<stri
         return properties;
     }
 
-    internal async Task RunAsync(IEnumerable<MetadataStage> stages, CancellationToken cancellationToken)
+    internal async Task RunAsync(IEnumerable<MetadataStage> stages, CancellationToken cancellationToken,
+        bool background = false)
     {
         foreach (var stage in stages.OrderByDescending(stage => stage.Priority))
         {
@@ -37,7 +38,7 @@ internal sealed class MetadataPipeline(MetadataWorkQueue queue, IDictionary<stri
                 token.ThrowIfCancellationRequested();
                 provider.Commit();
                 return true;
-            }, cancellationToken).ConfigureAwait(false);
+            }, cancellationToken, background).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
         }
     }
