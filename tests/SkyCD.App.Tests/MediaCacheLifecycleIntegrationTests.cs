@@ -55,7 +55,7 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         CatalogDocument[] documents = [root, entry];
         var batch = store.BeginBatch().BatchId;
 
-        Assert.Empty(await manager.CaptureAsync(new MediaTarget(MediaTargetKind.Volume), CancellationToken.None));
+        Assert.Empty(await manager.CapturePropertiesAsync(new MediaTarget(MediaTargetKind.Volume), CancellationToken.None));
         Assert.True(service.CanCollect);
         await service.CollectAsync(documents, documents, batch, CancellationToken.None);
 
@@ -70,11 +70,11 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         Assert.Equal(PreviewBytes, cover);
     }
 
-    private sealed class ScannedMediaGatherer : IScannedMediaMetadataGatherer
+    private sealed class ScannedMediaGatherer : IMetadataGatherer
     {
         public string SourceId => "scanned.fixture";
         public string DisplayName => "Scanned fixture";
-        public bool IsSupported(MetadataGatheringInput input) => input.MediaRoot?.ScannedChildNames is not null;
+        public bool IsSupported(MetadataGatheringInput input) => input.MediaRoot is not null && input.IndexQueue is not null;
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
@@ -82,10 +82,9 @@ public sealed class MediaCacheLifecycleIntegrationTests : IDisposable
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             MetadataGatheringInput input, CancellationToken cancellationToken)
         {
-            var name = Assert.Single(input.MediaRoot!.ScannedChildNames!);
             properties[KnownPropertyKeys.Title] = "Scanned medium";
             input.IndexQueue!.Enqueue(new IndexWorkItemSet([
-                new IndexWorkItem(name, 0, static _ => Task.FromResult(Stream.Null))
+                new IndexWorkItem("track.mp3", 0, static _ => Task.FromResult(Stream.Null))
                 {
                     Properties = new Dictionary<string, object>
                     {

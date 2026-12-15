@@ -19,7 +19,7 @@ public sealed class ScannedMediaMetadataService(IMediaTargetMetadataProvider pro
 {
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
 
-    public bool CanCollect => provider.HasScannedMediaProviders;
+    public bool CanCollect => provider.HasProviders;
 
     public async Task CollectAsync(IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<CatalogDocument> catalog, string batchId, CancellationToken cancellationToken)
@@ -44,13 +44,13 @@ public sealed class ScannedMediaMetadataService(IMediaTargetMetadataProvider pro
             }
 
             if (string.IsNullOrWhiteSpace(target.Location)) continue;
-            var captures = await provider.CaptureAsync(target with
-            {
-                ScannedChildNames = children.Select(group => group.Key).ToArray()
-            }, cancellationToken).ConfigureAwait(false);
+            var captures = await provider.CaptureAsync(target, cancellationToken).ConfigureAwait(false);
 
             foreach (var captured in captures)
             {
+                // Root-only providers have already supplied their properties during traversal.
+                if (captured.IndexedItems.Count == 0) continue;
+
                 if (captured.Properties.Count > 0)
                     Stage(root, captured, captured.Capture.SchemaId, captured.Properties);
                 foreach (var item in captured.IndexedItems)

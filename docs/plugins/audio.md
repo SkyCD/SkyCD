@@ -17,7 +17,7 @@ Four independently discovered capabilities in one assembly:
 |---|---|---|
 | Normalized tags and stream facts | `AudioMetadataPlugin : IMediaMetadataCapability` | `skycd.audio.metadata` v1 |
 | Embedded cover art | `AudioCoverArtPlugin : IMediaPreviewCapability` | `skycd.audio.preview` v1 |
-| Audio CD disc and track identification | `AudioCdMetadataPlugin : IScannedMediaMetadataGatherer` | `skycd.audio-cd.disc` / `skycd.audio-cd.track` v1 |
+| Audio CD disc and track identification | `AudioCdMetadataPlugin : IMetadataGatherer` | `skycd.audio-cd.disc` / `skycd.audio-cd.track` v1 |
 | Audio CD Options page | `AudioCdConfigurationPlugin : IPluginConfigurationCapability` | `skycd.audio-cd.settings` |
 
 The file-level capabilities claim extensions `.mp3`, `.flac`, `.ogg`, `.oga`, `.m4a`, `.m4b` and MIME types
@@ -257,9 +257,8 @@ The plugin never writes the catalog. Records are staged into the media cache bat
 already manages, and published atomically with the file records:
 
 - The audio CD gatherer recognizes optical roots and folders that expose virtual track files. It writes
-  disc metadata and matches identified track numbers to scanned child names before enqueuing their metadata.
-- `MediaTargetExtensionManager` routes scan requests to `IScannedMediaMetadataGatherer` implementations
-  and supplies each plugin's configuration.
+  disc metadata and matches identified track numbers to names exposed by the filesystem before enqueuing their metadata.
+- `MediaTargetExtensionManager` supplies the media root, the existing indexing queue, and each plugin's configuration.
 - `ScannedMediaMetadataService` stages root and child metadata against the matching catalog entries.
   The scan publishes the batch with the catalog, including cover art for offline use.
 - `SystemMediaDriveProvider` and `MediaCatalogScanner` can offer Unix optical devices as scan roots even

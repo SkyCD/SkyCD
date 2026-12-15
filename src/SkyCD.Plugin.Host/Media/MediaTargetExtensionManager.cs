@@ -45,17 +45,23 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
 
     public bool HasProviders => providers.Length > 0;
 
-    public bool HasScannedMediaProviders => providers.Any(provider => provider.Capability is IScannedMediaMetadataGatherer);
+    public Task<IReadOnlyList<MediaTargetProviderCapture>> CapturePropertiesAsync(MediaTarget target,
+        CancellationToken cancellationToken) =>
+        CaptureAsync(target, includeIndexing: false, cancellationToken);
 
-    public async Task<IReadOnlyList<MediaTargetProviderCapture>> CaptureAsync(MediaTarget target,
-        CancellationToken cancellationToken)
+    public Task<IReadOnlyList<MediaTargetProviderCapture>> CaptureAsync(MediaTarget target,
+        CancellationToken cancellationToken) =>
+        CaptureAsync(target, includeIndexing: true, cancellationToken);
+
+    private async Task<IReadOnlyList<MediaTargetProviderCapture>> CaptureAsync(MediaTarget target,
+        bool includeIndexing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
 
         var captures = new List<MediaTargetProviderCapture>();
         var pipeline = new MetadataPipeline(metadataQueue, MetadataPipeline.CreateCollection(target.Facts?.Where(pair => pair.Value is not null)
             .Select(pair => new KeyValuePair<string, object>(pair.Key, pair.Value!))));
-        await pipeline.RunAsync(OrderedProviders(target.ScannedChildNames is not null, cancellationToken).Select(candidate =>
+        await pipeline.RunAsync(OrderedProviders(cancellationToken).Select(candidate =>
             new MetadataStage(candidate.Priority, (editable, token) => CaptureProviderAsync(candidate.Provider, editable, token))),
             cancellationToken).ConfigureAwait(false);
         pipeline.Commit();
@@ -77,7 +83,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
                 Settings = ResolveSettings(provider.PluginId),
                 Facts = facts.Count == 0 && target.Facts is null ? null : facts
             };
-            await using var queue = new WorkItemQueue();
+            await using var queue = includeIndexing ? new WorkItemQueue() : null;
             try
             {
                 var result = await MetadataTargetAdapter.GatherAsync(provider.Capability, providerTarget, snapshot, queue, token)
@@ -86,7 +92,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
 
                 var gatherer = provider.Capability;
                 var capture = new MediaRootOutput(gatherer.SourceId);
-                var indexed = await workItems.IndexAsync(queue.CreateSet(), token).ConfigureAwait(false);
+                var indexed = queue is null ? [] : await workItems.IndexAsync(queue.CreateSet(), token).ConfigureAwait(false);
                 captures.Add(new MediaTargetProviderCapture(provider.PluginId, provider.PluginVersion,
                     provider.ImplementationType.FullName ?? provider.PluginId, capture)
                 {
@@ -124,14 +130,12 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
         }
     }
 
-    private IEnumerable<(MediaTargetProvider Provider, int Priority)> OrderedProviders(bool scan, CancellationToken cancellationToken)
+    private IEnumerable<(MediaTargetProvider Provider, int Priority)> OrderedProviders(CancellationToken cancellationToken)
     {
         var candidates = new List<(MediaTargetProvider Provider, int Priority)>();
         foreach (var provider in providers)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if ((provider.Capability is IScannedMediaMetadataGatherer) != scan) continue;
-
             try
             {
                 candidates.Add((provider, provider.PriorityOverride ?? provider.Capability.GatheringPriority));

@@ -31,8 +31,9 @@ public interface IMediaTargetMetadataProvider
     /// <summary>Gets whether any media target provider is registered and enabled.</summary>
     bool HasProviders { get; }
 
-    /// <summary>Gets whether a provider gathers cacheable metadata for scanned media.</summary>
-    bool HasScannedMediaProviders => false;
+    /// <summary>Captures immediate root properties without requesting indexed children.</summary>
+    Task<IReadOnlyList<MediaTargetProviderCapture>> CapturePropertiesAsync(MediaTarget target,
+        CancellationToken cancellationToken) => CaptureAsync(target, cancellationToken);
 
     /// <summary>Captures the medium through every supporting provider; empty when none identifies it.</summary>
     Task<IReadOnlyList<MediaTargetProviderCapture>> CaptureAsync(MediaTarget target,

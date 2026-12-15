@@ -79,7 +79,7 @@ public static class MediaTargetFactory
         {
             // Traversal is synchronous, so scans already run on a worker thread; waiting here keeps captured
             // values on the scan result instead of publishing a second time.
-            var captures = provider.CaptureAsync(target, cancellationToken)
+            var captures = provider.CapturePropertiesAsync(target, cancellationToken)
                 .ConfigureAwait(false).GetAwaiter().GetResult();
             var seenKeys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var capture in captures)
