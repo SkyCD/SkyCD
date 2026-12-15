@@ -228,9 +228,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     // database so a restart resumes whatever a capture wrote but nothing extracted yet.
     private const int MaxCaptureMetadataAttempts = 3;
     private CaptureMetadataQueueRepository? captureMetadataQueue;
-    private CancellationTokenSource? captureQueueLifetime;
-    private readonly object captureQueueGate = new();
-    private Task? captureQueueTask;
+    private readonly CaptureMetadataDrain captureMetadataDrain = new();
 
     // Ancestor counts after a deletion run off the UI thread; cancelling this stops them when the view
     // model closes so a recount cannot write into a repository the catalog owner has already released.
@@ -457,22 +455,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         state.Path = CurrentCatalogPath;
     }
 
-    private void RequestCaptureMetadataExtraction()
-    {
-        CancellationToken token;
-        lock (captureQueueGate)
-        {
-            if (captureQueueTask is { IsCompleted: false })
-            {
-                return;
-            }
-
-            captureQueueLifetime?.Dispose();
-            captureQueueLifetime = new CancellationTokenSource();
-            token = captureQueueLifetime.Token;
-            captureQueueTask = Task.Run(() => DrainCaptureMetadataQueueAsync(token), token);
-        }
-    }
+    private void RequestCaptureMetadataExtraction() =>
+        _ = captureMetadataDrain.Request(DrainCaptureMetadataQueueAsync);
 
     private async Task DrainCaptureMetadataQueueAsync(CancellationToken cancellationToken)
     {
@@ -607,16 +591,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 StatusText = status;
             }
         });
-    }
-
-    private void StopCaptureMetadataQueue()
-    {
-        lock (captureQueueGate)
-        {
-            captureQueueLifetime?.Cancel();
-            captureQueueLifetime = null;
-            captureQueueTask = null;
-        }
     }
 
     /// <summary>Gets whether captured files can be written into an open, writable catalog right now.</summary>
@@ -1073,7 +1047,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         pluginCommandCancellation?.Cancel();
         RefreshCommand.Cancel();
         metadataLifetime.Cancel();
-        StopCaptureMetadataQueue();
+        captureMetadataDrain.Stop();
         sizeMaintenanceLifetime.Cancel();
         sizeMaintenanceLifetime.Dispose();
         _ = SuspendBackgroundMediaSyncAsync();
@@ -1676,7 +1650,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public void CompleteNewCatalog()
     {
-        StopCaptureMetadataQueue();
+        captureMetadataDrain.Stop();
         inMemoryCatalogEntries?.Clear();
         commentsByObjectKey.Clear();
         addedItemsByNodeKey.Clear();

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Couchbase.Lite;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
@@ -95,6 +96,83 @@ public sealed class CaptureMetadataQueueIntegrationTests : IDisposable
         Assert.Equal("Renamed after capture", stored.Name);
         Assert.Equal("Keep this note", stored.Properties["user_note"]);
         Assert.Equal("Captured text", stored.Properties[KnownPropertyKeys.TextExcerpt]);
+    }
+
+    [Fact]
+    public async Task EnqueueWhileWorkerIsExiting_RequestsAnotherDrain()
+    {
+        using var context = new TestContext();
+        var drain = new CaptureMetadataDrain();
+        var firstReadEmpty = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishFirstPass = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var worker = drain.Request(async token =>
+        {
+            var entries = context.Queue.GetPending();
+            if (++calls == 1)
+            {
+                Assert.Empty(entries);
+                firstReadEmpty.SetResult();
+                await finishFirstPass.Task.WaitAsync(token);
+            }
+            else
+            {
+                context.Queue.Remove(Assert.Single(entries).EntryId);
+            }
+        });
+
+        try
+        {
+            await firstReadEmpty.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            context.Queue.Enqueue("late-entry", DateTimeOffset.UtcNow);
+            Assert.Same(worker, drain.Request(_ => Task.CompletedTask));
+            finishFirstPass.SetResult();
+
+            await worker.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(2, calls);
+            Assert.False(context.Queue.HasPending());
+        }
+        finally
+        {
+            drain.Stop();
+        }
+    }
+
+    [Fact]
+    public async Task Stop_DropsTheOldWakeUpAndAllowsANewWorker()
+    {
+        var drain = new CaptureMetadataDrain();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var first = drain.Request(async token =>
+        {
+            calls++;
+            using var registration = token.Register(() => cancelled.TrySetResult());
+            entered.TrySetResult();
+            await finish.Task;
+        });
+
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Same(first, drain.Request(_ => Task.CompletedTask));
+            drain.Stop();
+            await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var next = drain.Request(_ => Task.CompletedTask);
+            Assert.NotSame(first, next);
+            await next.WaitAsync(TimeSpan.FromSeconds(5));
+            finish.SetResult();
+            await first.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(1, calls);
+        }
+        finally
+        {
+            finish.TrySetResult();
+            drain.Stop();
+        }
     }
 
     private sealed class TestContext : IDisposable
