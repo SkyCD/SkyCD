@@ -147,44 +147,6 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void MetadataPublicationFailure_RollsBackCatalogAndCacheTogether()
-    {
-        using var setup = OpenRepositories();
-        var repository = setup.CatalogRepository;
-        using var cache = new CouchbaseMediaCacheStore(repository.Collection.Database);
-        var document = new CatalogDocument { Id = "entry", Name = "Entry" };
-        var batch = cache.BeginBatch();
-        var record = new MediaCacheRecord
-        {
-            Id = "record",
-            EntryId = document.Id,
-            Fingerprint = "fingerprint",
-            PluginId = "fixture",
-            Capability = "metadata"
-        };
-        cache.Stage(batch.BatchId, new MediaCachePayload(record));
-
-        var publisher = new CatalogScanPublisher();
-        Assert.Throws<CatalogScanPublicationException>(() => publisher.PublishDirect(
-            [document], repository, null, null, () =>
-            {
-                cache.PublishBatch(batch.BatchId);
-                throw new InvalidOperationException("Publication interrupted");
-            }));
-
-        Assert.Null(repository.Get(document.Id));
-        Assert.Null(cache.GetRecord(record.Id));
-        Assert.False(cache.GetBatch(batch.BatchId)!.IsPublished);
-        Assert.Single(cache.GetStagedRecords(batch.BatchId));
-
-        publisher.PublishDirect([document], repository, null, null, () => cache.PublishBatch(batch.BatchId));
-
-        Assert.NotNull(repository.Get(document.Id));
-        Assert.NotNull(cache.GetRecord(record.Id));
-        Assert.True(cache.GetBatch(batch.BatchId)!.IsPublished);
-    }
-
-    [Fact]
     public void CanceledPublication_PreservesCatalogAndStagedSessionWithoutUndo()
     {
         using var setup = InitializeRepositories();

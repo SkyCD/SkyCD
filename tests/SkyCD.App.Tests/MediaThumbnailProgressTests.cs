@@ -70,50 +70,8 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     }
 
     [Fact]
-    public async Task ProcessAsync_ReportsTheCapturedPreviewArtifactOnce()
-    {
-        using var store = new InMemoryMediaCacheStore();
-        var scheduler = new MediaExtractionScheduler(
-            new MediaExtensionManager([new MediaProvider("plugin.preview", "1.0.0", new PreviewCapability())]),
-            store);
-        var reported = new List<MediaThumbnail>();
-
-        var outcome = await scheduler.ProcessAsync(
-            MediaExtractionRequest.ForCatalogEntry(entry, OpenSource, Catalog),
-            thumbnailProgress: new SyncProgress<MediaThumbnail>(reported.Add));
-
-        Assert.True(outcome.Published);
-        var thumbnail = Assert.Single(reported);
-        Assert.Equal("poster.mp4", thumbnail.Name);
-        Assert.Equal("image/png", thumbnail.ContentType);
-        Assert.Equal(ThumbnailBytes, thumbnail.Data);
-
-        var record = Assert.Single(store.GetRecordsForEntry(EntryId));
-        Assert.True(store.TryReadArtifact(record.Id, KnownPropertyKeys.Thumbnail, out var stored));
-        Assert.Equal(ThumbnailBytes, stored);
-    }
-
-    [Fact]
-    public void TextFallbackFromTheThumbnailPropertyIsStoredAsPlainText()
-    {
-        var properties = new Dictionary<string, object> { [KnownPropertyKeys.Thumbnail] = "Plain text preview" };
-        var result = new MediaProviderResult("text", "1.0", "preview", null, properties,
-            Failed: false, TimedOut: false);
-        var record = new MediaCacheRecord();
-
-        var payloads = MediaExtractionScheduler.ReadArtifacts(result, record, 100);
-
-        var artifact = Assert.Single(record.Artifacts);
-        Assert.Equal(KnownPropertyKeys.Thumbnail, artifact.Key);
-        Assert.Equal("text/plain", artifact.ContentType);
-        Assert.Equal("Plain text preview"u8.ToArray(), payloads![KnownPropertyKeys.Thumbnail]);
-        Assert.Empty(MediaMetadataValueRecord.FromProperties(properties));
-    }
-
-    [Fact]
     public async Task PreviewKeepsCoverAndThumbnailAndUsesEachForItsSurface()
     {
-        using var store = new InMemoryMediaCacheStore();
         var provider = new PreviewCapability { HasCover = true };
         var service = new MediaMetadataService(new MediaExtensionManager([
             new MediaProvider("plugin.preview", "1.0.0", provider)
@@ -121,15 +79,14 @@ public sealed class MediaThumbnailProgressTests : IDisposable
 
         Assert.True((await service.CollectAsync(entry, Catalog)).Stored);
 
-        var resolver = new MediaPreviewResolver(store);
-        Assert.Equal(KnownPropertyKeys.CoverImage, resolver.Resolve(entry).Artifact?.Key);
-        Assert.Equal(KnownPropertyKeys.Thumbnail, resolver.ResolveThumbnail(entry)?.Artifact?.Key);
+        var resolver = new MediaPreviewResolver();
+        Assert.Equal(entry.Properties[KnownPropertyKeys.CoverImage], resolver.Resolve(entry).ImageBytes);
+        Assert.Equal(entry.Properties[KnownPropertyKeys.Thumbnail], resolver.ResolveThumbnail(entry)?.ImageBytes);
     }
 
     [Fact]
     public async Task CollectAsync_ReportsAtMostOneThumbnailPerEntry()
     {
-        using var store = new InMemoryMediaCacheStore();
         var service = new MediaMetadataService(new MediaExtensionManager([
             new MediaProvider("plugin.preview", "1.0.0", new PreviewCapability()),
             new MediaProvider("plugin.tags", "1.0.0", new PreviewCapability { SchemaId = "fake.tags" }),
@@ -157,17 +114,14 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     [Fact]
     public async Task CollectAsync_StoresPreviewInCatalogProperties()
     {
-        using var store = new InMemoryMediaCacheStore();
         var service = new MediaMetadataService(new MediaExtensionManager([
             new MediaProvider("plugin.preview", "1.0.0", new PreviewCapability())
         ]));
 
         Assert.True(service.CanCollect);
         Assert.True((await service.CollectAsync(entry, Catalog)).Stored);
-        Assert.Empty(store.GetAllRecords());
-        var resolver = new MediaPreviewResolver(store);
-        Assert.True(resolver.TryReadPayload(resolver.Resolve(entry), out var stored));
-        Assert.Equal(ThumbnailBytes, stored);
+        var resolver = new MediaPreviewResolver();
+        Assert.Equal(ThumbnailBytes, resolver.Resolve(entry).ImageBytes);
     }
 
     [Theory]
@@ -175,7 +129,6 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     [InlineData(false)]
     public async Task CollectAsync_TriesTheNextFileSourceWhenTheFirstDeclines(bool secondSourceOwnsFile)
     {
-        using var store = new InMemoryMediaCacheStore();
         var firstSource = new ManualFileSource(providesFile: false);
         var secondSource = new ManualFileSource(providesFile: secondSourceOwnsFile);
         var service = new MediaMetadataService(new MediaExtensionManager([
@@ -203,16 +156,14 @@ public sealed class MediaThumbnailProgressTests : IDisposable
             return;
         }
 
-        var resolver = new MediaPreviewResolver(store);
+        var resolver = new MediaPreviewResolver();
         var preview = resolver.Resolve(manual);
-        Assert.True(resolver.TryReadPayload(preview, out var stored));
-        Assert.Equal(ThumbnailBytes, stored);
+        Assert.Equal(ThumbnailBytes, preview.ImageBytes);
     }
 
     [Fact]
     public async Task CollectAsync_ReportsNothingWhenNoPreviewIsProduced()
     {
-        using var store = new InMemoryMediaCacheStore();
         var service = new MediaMetadataService(
             new MediaExtensionManager([new MediaProvider("plugin.audio", "1.0.0", new MetadataOnlyCapability())]));
 

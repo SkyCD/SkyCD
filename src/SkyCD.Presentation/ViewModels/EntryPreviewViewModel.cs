@@ -1,6 +1,7 @@
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media;
@@ -163,7 +164,7 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
             // selection change. Only the decode runs asynchronously.
             snapshot = resolver.Resolve(entry);
 
-            if (snapshot.PayloadKind == PreviewPayloadKind.Image && images is not null)
+            if (snapshot.HasPayload && images is not null)
             {
                 CurrentSnapshot = snapshot;
                 Fields = BuildFieldRows(snapshot.Fields);
@@ -224,63 +225,21 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
         StatusText = ResolveStatusText(snapshot.State);
         Fields = BuildFieldRows(snapshot.Fields);
 
-        PreviewImage = snapshot.PayloadKind == PreviewPayloadKind.Image ? image : null;
-        PreviewText = snapshot.PayloadKind == PreviewPayloadKind.Text ? snapshot.TextPreview : null;
+        PreviewImage = image;
+        PreviewText = null;
         PreviewAutomationName = image is not null
             ? LocalizationService.Current.Format(PreviewKeys.PreviewImageAutomation, name ?? string.Empty)
             : null;
-        StateMessage = ResolveStateMessage(snapshot, PreviewImage, PreviewText);
+        StateMessage = ResolveStateMessage(snapshot, PreviewImage);
     }
 
     private IReadOnlyList<MediaPreviewFieldRow> BuildFieldRows(IReadOnlyList<MediaMetadataFieldView> views)
     {
-        if (views.Count == 0)
-        {
-            return [];
-        }
-
-        var rows = new List<MediaPreviewFieldRow>(views.Count);
-        foreach (var view in views)
-        {
-            if (view.IsFailed)
-            {
-                rows.Add(new MediaPreviewFieldRow(
-                    MediaMetadataValueFormatter.ResolveLabel(view.Key, view.PluginId),
-                    LocalizationService.Current.Get(AppPreviewKeys.ValueNotAvailable),
-                    LocalizationService.Current.Get(AppPreviewKeys.FailedValueHint),
-                    IsStale: false,
-                    view.IsUserEdited,
-                    IsFailed: true,
-                    IsCopyable: false)
-                { Key = view.Key });
-                continue;
-            }
-
-            rows.Add(new MediaPreviewFieldRow(
-                MediaMetadataValueFormatter.ResolveLabel(view.Key, view.PluginId),
-                MediaMetadataValueFormatter.FormatProperty(view.Key, view.Value, view.Type, view.Unit, valueLocalizer),
-                ResolveHint(view),
-                view.IsFromStaleRecord,
-                view.IsUserEdited,
-                IsCopyable: view.Value is not null)
-            { Key = view.Key });
-        }
-
-        return rows;
-    }
-
-    private string? ResolveHint(MediaMetadataFieldView view)
-    {
-        if (view.IsUserEdited)
-        {
-            return view.CapturedValue is null
-                ? LocalizationService.Current.Get(AppPreviewKeys.OriginUserEdited)
-                : LocalizationService.Current.Format(
-                    AppPreviewKeys.CapturedValueHint,
-                    MediaMetadataValueFormatter.FormatProperty(view.Key, view.CapturedValue, view.Type, view.Unit, valueLocalizer));
-        }
-
-        return view.IsFromStaleRecord ? LocalizationService.Current.Get(AppPreviewKeys.StaleValueHint) : null;
+        return views.Select(view => new MediaPreviewFieldRow(
+            MediaMetadataValueFormatter.ResolveLabel(view.Key, null),
+            MediaMetadataValueFormatter.FormatProperty(view.Key, view.Value, view.Type, null, valueLocalizer),
+            Hint: null, IsStale: false, IsUserEdited: false, IsCopyable: true)
+        { Key = view.Key }).ToArray();
     }
 
     private static string ResolveStatusText(MediaPreviewState state) => LocalizationService.Current.Get(state switch
@@ -296,14 +255,9 @@ public partial class EntryPreviewViewModel : ObservableObject, IDisposable
         _ => AppPreviewKeys.StateUnavailable
     });
 
-    private static string? ResolveStateMessage(EntryPreviewSnapshot snapshot, IImage? image, string? text)
+    private static string? ResolveStateMessage(EntryPreviewSnapshot snapshot, IImage? image)
     {
-        if (snapshot.PayloadKind == PreviewPayloadKind.Image && image is not null)
-        {
-            return null;
-        }
-
-        if (snapshot.PayloadKind == PreviewPayloadKind.Text && !string.IsNullOrEmpty(text))
+        if (snapshot.HasPayload && image is not null)
         {
             return null;
         }

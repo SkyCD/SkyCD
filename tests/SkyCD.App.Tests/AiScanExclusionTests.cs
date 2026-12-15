@@ -112,14 +112,13 @@ public sealed class AiScanExclusionTests : IDisposable
         new CouchbaseServiceRegistrator().RegisterServices(provider);
         var repositories = provider.Resolve<RepositoryManager>();
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-        using var store = new CouchbaseMediaCacheStore(catalog.Collection.Database);
         catalog.Save("excluded", Entry("excluded", "setup.exe"));
         catalog.Save("oversized", Entry("oversized", "huge.txt", size: 2048));
         catalog.Save("allowed", Entry("allowed", "notes.txt"));
 
         var capability = new CountingCapability();
         var policy = new AiScanPolicy(WellKnownAiScanExclusions.GetDefaultExcludedMimeTypes(), maxFileSizeBytes: 1024);
-        var service = new CatalogMetadataWorkflow(catalog, store,
+        var service = new CatalogMetadataWorkflow(catalog,
             new SkyCD.Plugin.Host.Media.MediaExtensionManager(
                 [new SkyCD.Plugin.Host.Media.MediaProvider("counting", "1", capability)]), optInPolicy: () => policy);
 

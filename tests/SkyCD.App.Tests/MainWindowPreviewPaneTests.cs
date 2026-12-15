@@ -43,23 +43,10 @@ public sealed class MainWindowPreviewPaneTests
     [InlineData("edited comment")]
     public void Properties_ShowsCapturedFieldsEvenWithoutPreviewContent(string? editedComment)
     {
-        using var store = MediaCacheStore.Create();
-        SaveMetadataRecord(store, TrackId);
-        var track = new CatalogDocument
-        {
-            Id = TrackId,
-            ParentId = MediaRootId,
-            Name = "track.mp3",
-            Type = CatalogDocumentType.File,
-            Size = 64
-        };
-        if (editedComment is not null)
-        {
-            track.Properties["comments"] = editedComment;
-        }
+        var track = TrackWithComment(editedComment ?? "captured comment");
 
         var catalog = Catalog.Select(document => document.Id == TrackId ? track : document).ToArray();
-        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(catalog, mediaCacheStore: store);
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(catalog);
         viewModel.SelectedTreeNode = viewModel.TreeNodes.Single(node => node.Key == MediaRootId);
         viewModel.SelectedBrowserItem = track;
         PropertiesDialogViewModel? requestedDialog = null;
@@ -79,16 +66,14 @@ public sealed class MainWindowPreviewPaneTests
         Assert.True(row.IsCopyable);
         Assert.Equal(field.Hint, row.Hint);
         var savedProperties = dialog.GetProperties();
-        Assert.Equal(editedComment, savedProperties.GetValueOrDefault("comments"));
+        Assert.Equal(editedComment ?? "captured comment", savedProperties.GetValueOrDefault("comments"));
     }
 
     [Fact]
     public async Task FindDialog_SearchesCapturedMetadataThroughTheGenericFieldProvider()
     {
-        using var store = MediaCacheStore.Create();
-        SaveMetadataRecord(store, TrackId);
-
-        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(Catalog, mediaCacheStore: store);
+        var documents = Catalog.Select(document => document.Id == TrackId ? TrackWithComment("captured comment") : document).ToArray();
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(documents);
         using var find = viewModel.CreateCatalogFindDialogViewModel();
 
         find.Query = "captured comment";
@@ -96,7 +81,7 @@ public sealed class MainWindowPreviewPaneTests
 
         var match = Assert.Single(find.Results);
         Assert.Equal(TrackId, match.Document.Id);
-        Assert.Equal("Comments", match.MatchedField);
+        Assert.Equal("comments", match.MatchedField);
     }
 
     [Fact]
@@ -105,15 +90,13 @@ public sealed class MainWindowPreviewPaneTests
         using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(Catalog);
 
         Assert.NotNull(viewModel.BrowserThumbnailProvider);
-        Assert.IsType<MediaCacheThumbnailProvider>(viewModel.BrowserThumbnailProvider);
+        Assert.IsType<CatalogThumbnailProvider>(viewModel.BrowserThumbnailProvider);
     }
 
     [Fact]
-    public void Selection_ResolvesSynchronously_SoNoQueryCanOutliveTheStore()
+    public void Selection_ResolvesStoredPropertiesSynchronously()
     {
-        using var store = MediaCacheStore.Create();
-        SaveMetadataRecord(store, TrackId);
-        using var preview = new EntryPreviewViewModel(new MediaPreviewResolver(store));
+        using var preview = new EntryPreviewViewModel(new MediaPreviewResolver());
 
         // Show is fire-and-forget from the UI thread. The store read has to be finished when it returns,
         // otherwise a background query can still be running after the catalog database is closed.
@@ -124,10 +107,9 @@ public sealed class MainWindowPreviewPaneTests
     }
 
     [Fact]
-    public void EntryWithoutCacheRecords_ResolvesSynchronously()
+    public void EntryWithoutMetadata_ResolvesSynchronously()
     {
-        using var store = MediaCacheStore.Create();
-        using var preview = new EntryPreviewViewModel(new MediaPreviewResolver(store));
+        using var preview = new EntryPreviewViewModel(new MediaPreviewResolver());
 
         preview.Show(Catalog.Single(document => document.Id == "file-plain-1"));
 
@@ -136,13 +118,11 @@ public sealed class MainWindowPreviewPaneTests
     }
 
     [Fact]
-    public async Task ThumbnailRequests_ResolveSynchronouslyAgainstTheStore()
+    public async Task ThumbnailRequestsWithoutAnImageCompleteSynchronously()
     {
-        using var store = MediaCacheStore.Create();
-        SaveMetadataRecord(store, TrackId);
-        var resolver = new MediaPreviewResolver(store);
+        var resolver = new MediaPreviewResolver();
         using var images = new MediaPreviewImageService(resolver);
-        var provider = new MediaCacheThumbnailProvider(resolver, images);
+        var provider = new CatalogThumbnailProvider(resolver, images);
 
         var request = provider.GetThumbnailAsync(Catalog.Single(document => document.Id == TrackId), default);
 
@@ -151,27 +131,10 @@ public sealed class MainWindowPreviewPaneTests
         Assert.Null(await request);
     }
 
-    private static void SaveMetadataRecord(IMediaCacheStore store, string entryId)
+    private static CatalogDocument TrackWithComment(string comment)
     {
-        var fingerprint = $"fingerprint-{entryId}";
-        var record = new MediaCacheRecord
-        {
-            Id = MediaCacheRecord.CreateId(fingerprint, "plugin.audio", "1.0.0", "Metadata", "fake.audio", 1),
-            EntryId = entryId,
-            Fingerprint = fingerprint,
-            PluginId = "plugin.audio",
-            PluginVersion = "1.0.0",
-            Capability = "Metadata",
-            SchemaId = "fake.audio",
-            SchemaVersion = 1,
-            State = MediaCacheRecordState.Captured,
-            CapturedAtUtc = DateTimeOffset.UtcNow,
-            LastUsedAtUtc = DateTimeOffset.UtcNow,
-            SourceLength = 64,
-            Metadata = [new MediaMetadataValueRecord { Key = "Comments", Type = CachedMetadataType.Text, Text = "captured comment" }],
-            SchemaFields = [new MediaMetadataFieldRecord { Key = "Comments", Type = CachedMetadataType.Text }]
-        }.WithRecalculatedSizes();
-
-        store.Save(new MediaCachePayload(record));
+        var track = Catalog.Single(document => document.Id == TrackId).WithName("track.mp3");
+        track.Properties["comments"] = comment;
+        return track;
     }
 }

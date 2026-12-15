@@ -742,12 +742,10 @@ public class PropertiesDialogViewModelTests
             new CouchbaseServiceRegistrator().RegisterServices(container);
             var repositories = container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-            Store = new CouchbaseMediaCacheStore(Catalog.Collection.Database);
         }
 
         public CatalogDocumentRepository Catalog { get; }
 
-        public CouchbaseMediaCacheStore Store { get; }
 
         public CatalogMetadataWorkflow Service(string entryId, string text)
         {
@@ -759,7 +757,7 @@ public class PropertiesDialogViewModelTests
                 Size = 1,
                 Properties = new PropertiesCollection()
             });
-            var workflow = new CatalogMetadataWorkflow(Catalog, Store, new SkyCD.Plugin.Host.Media.MediaExtensionManager([]));
+            var workflow = new CatalogMetadataWorkflow(Catalog, new SkyCD.Plugin.Host.Media.MediaExtensionManager([]));
             var fingerprint = MediaSourceFingerprint.ForCatalogEntry(Catalog.Get(entryId)!, Catalog.GetAll());
             workflow.SaveOnlineMetadata(entryId, fingerprint, new Dictionary<string, string> { ["Description"] = text },
                 []);
@@ -768,7 +766,6 @@ public class PropertiesDialogViewModelTests
 
         public void Dispose()
         {
-            Store.Dispose();
             container.Dispose();
             sandbox.Dispose();
         }

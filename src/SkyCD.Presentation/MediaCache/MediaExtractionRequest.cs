@@ -18,28 +18,15 @@ namespace SkyCD.Presentation.MediaCache;
 /// </summary>
 public sealed class MediaExtractionRequest
 {
-    public required string EntryId { get; init; }
-
-    public required string Fingerprint { get; init; }
-
     public required MediaScanItem Item { get; init; }
 
     public required Func<CancellationToken, Task<Stream>> OpenSource { get; init; }
 
     /// <summary>
     /// Local path of the source while a scan has it available. Only OS metadata providers receive it, and
-    /// it is never stored; without it those providers are skipped rather than cached as failures.
+    /// it is never stored; without it those providers are skipped during collection.
     /// </summary>
     public string? SourcePath { get; init; }
-
-    /// <summary>
-    /// An existing batch to stage into, normally the batch of the running scan so results are published
-    /// together with the catalog entries. When null the scheduler opens and publishes its own batch.
-    /// </summary>
-    public string? BatchId { get; init; }
-
-    /// <summary>Re-extract even when a current captured record already exists.</summary>
-    public bool ForceRefresh { get; init; }
 
     /// <summary>
     /// Which matching providers this pass may execute. The default keeps whole-file hashing out of
@@ -48,13 +35,11 @@ public sealed class MediaExtractionRequest
     public SkyCD.Plugin.Host.Media.MediaProviderSelection ProviderSelection { get; init; } =
         SkyCD.Plugin.Host.Media.MediaProviderSelection.Standard;
 
-    /// <summary>Builds a request from a catalog entry, deriving the fingerprint and source facts.</summary>
+    /// <summary>Builds a request from a catalog entry, using the catalog source facts.</summary>
     public static MediaExtractionRequest ForCatalogEntry(
         CatalogDocument entry,
         Func<CancellationToken, Task<Stream>> openSource,
         IReadOnlyList<CatalogDocument>? catalog = null,
-        string? batchId = null,
-        bool forceRefresh = false,
         SkyCD.Plugin.Host.Media.MediaProviderSelection providerSelection =
             SkyCD.Plugin.Host.Media.MediaProviderSelection.Standard,
         string? temporarySourcePath = null,
@@ -73,8 +58,6 @@ public sealed class MediaExtractionRequest
             ?? FileMimeTypeResolver.Resolve(entry);
         return new MediaExtractionRequest
         {
-            EntryId = entry.Id,
-            Fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, catalog),
             Item = new MediaScanItem(MediaSourceFingerprint.GetExtension(entry), contentType, sourceSize ?? entry.Size,
                 GroupKey: GroupKeyFor(entry))
             {
@@ -83,8 +66,6 @@ public sealed class MediaExtractionRequest
             },
             OpenSource = openSource,
             SourcePath = temporarySourcePath ?? sourcePath,
-            BatchId = batchId,
-            ForceRefresh = forceRefresh,
             ProviderSelection = providerSelection
         };
     }

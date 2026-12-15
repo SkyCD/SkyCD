@@ -19,17 +19,9 @@ namespace SkyCD.Presentation.UndoRedo
         {
             _catalogRepository = catalogRepository ?? throw new ArgumentNullException(nameof(catalogRepository));
             _history = new UndoRedoHistory(maxHistorySize);
-            CachePins = new CatalogHistoryCachePins();
         }
 
         public UndoRedoHistory History => _history;
-
-        /// <summary>
-        /// Entries whose cached previews must survive retention because history can still restore them.
-        /// Pass <see cref="CatalogHistoryCachePins.IsPinned"/> into the cache's <c>entryExists</c> predicate so
-        /// a deleted-but-undoable entry is not treated as orphaned.
-        /// </summary>
-        public CatalogHistoryCachePins CachePins { get; }
 
         /// <summary>Largest single snapshot the history will keep; zero means unlimited.</summary>
         public long MaxActionFootprintBytes
@@ -230,7 +222,7 @@ namespace SkyCD.Presentation.UndoRedo
         {
             if (documents == null || documents.Count == 0) return true;
             return _history.PushAction(new Actions.DeleteCatalogAction(
-                _catalogRepository, documents, CachePins));
+                _catalogRepository, documents));
         }
 
         public void RecordAddition(IReadOnlyList<CatalogDocument> documents)

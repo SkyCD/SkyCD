@@ -25,7 +25,7 @@ public partial class MainWindowViewModel
         var files = GetSelectedBrowserItems().Where(item => item.Type == CatalogDocumentType.File).ToArray();
         if (files.Length > 0)
         {
-            FillMissingDataRequested?.Invoke(files, new MissingDataEditor(catalogRepository, mediaCacheStore),
+            FillMissingDataRequested?.Invoke(files, new MissingDataEditor(catalogRepository),
                 catalogMetadataWorkflow);
         }
     }

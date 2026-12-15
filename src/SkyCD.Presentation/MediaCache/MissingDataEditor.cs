@@ -12,12 +12,12 @@ using SkyCD.Documents.Repository;
 
 namespace SkyCD.Presentation.MediaCache;
 
-public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMediaCacheStore? store = null,
+public sealed class MissingDataEditor(CatalogDocumentRepository repository,
     RequiredFieldRules? fieldRules = null)
 {
     private readonly RequiredFieldRules requiredFields = fieldRules ?? new();
 
-    public MissingDataEditor WithRules(RequiredFieldRules rules) => new(repository, store, rules);
+    public MissingDataEditor WithRules(RequiredFieldRules rules) => new(repository, rules);
 
     public IReadOnlyList<string> GetMissingFields(string entryId)
     {
@@ -27,14 +27,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
             return [];
         }
 
-        var records = store?.GetRecordsForEntry(entryId) ?? [];
-        var populated = records
-            .Where(record => record.State is MediaCacheRecordState.Captured or MediaCacheRecordState.Stale
-                or MediaCacheRecordState.Missing)
-            .SelectMany(record => record.Metadata)
-            .Where(value => HasValue(value.GetPayload()))
-            .Select(value => value.Key)
-            .Concat(entry.Properties.Where(pair => HasValue(pair.Value)).Select(pair => pair.Key))
+        var populated = entry.Properties.Where(pair => HasValue(pair.Value)).Select(pair => pair.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var type = requiredFields.ResolveFileType(entry);
@@ -66,19 +59,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         if (repository.Get(entryId) is not { } entry)
             return [];
 
-        var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, repository.GetAll());
         var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var record in (store?.GetRecordsForEntry(entryId) ?? [])
-                     .Where(record => record.State == MediaCacheRecordState.Captured && record.Fingerprint == fingerprint)
-                     .OrderByDescending(record => record.Priority))
-        {
-            foreach (var field in record.Metadata)
-            {
-                if (Convert.ToString(field.GetPayload(), CultureInfo.InvariantCulture) is { } value && HasValue(value))
-                    properties.TryAdd(field.Key, value);
-            }
-        }
-
         foreach (var (key, payload) in entry.Properties)
         {
             if (Convert.ToString(payload, CultureInfo.InvariantCulture) is { } value && HasValue(value))
@@ -130,7 +111,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository, IMed
         }
 
         if (sourceIds.Count == 0) return;
-        await new CatalogMetadataWorkflow(repository, store, sources, TimeSpan.FromSeconds(15))
+        await new CatalogMetadataWorkflow(repository, sources, TimeSpan.FromSeconds(15))
             .EnrichAsync(entryId, cancellationToken, preserveMissingFacts: true, includeOptIn: true,
                 providerProperties: properties,
                 providerIds: sourceIds).ConfigureAwait(false);

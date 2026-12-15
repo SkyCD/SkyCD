@@ -320,11 +320,8 @@ public sealed class LocationAssignmentTests : IDisposable
     }
 
     [Fact]
-    public void LocationId_IsAUserAnnotationAndSurvivesRescanMerge()
+    public void LocationId_SurvivesRescanMerge()
     {
-        Assert.True(MediaAnnotationPolicy.IsUserAnnotation("LocationId"));
-        Assert.True(MediaAnnotationPolicy.IsUserAnnotation(KnownPropertyKeys.ItemLocation));
-
         var staged = new[]
         {
             new CatalogDocument

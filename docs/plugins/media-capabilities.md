@@ -41,9 +41,8 @@ late exceptions and disposes its stream then. This is in-process cooperative iso
 a security sandbox: terminating arbitrary plugin CPU work or bounding plugin allocations
 requires a separate process. Plugins must honor cancellation and avoid retaining source access.
 
-The host stores results durably and keeps them available offline; plugins hold no state of their
-own. See `docs/architecture/media-cache-lifecycle.md` for how a descriptor's schema id and version
-key the stored result, and why bumping the schema version is what invalidates cached data.
+The host publishes gathered properties to the catalog entry so they remain available offline.
+Gatherers own any caching they require. See [catalog metadata and preview persistence](../architecture/media-cache-lifecycle.md).
 
 ## Shared extensions and format probes
 
