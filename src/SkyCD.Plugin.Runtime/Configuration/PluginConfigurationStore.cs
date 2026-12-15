@@ -22,34 +22,7 @@ public sealed class PluginConfigurationStore(IRepository<PluginConfigurationDocu
             return new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         }
 
-        var document = repository.Get(pluginId);
-        return document is null ? GetLegacyTranslationSettings(pluginId) : ReadSettings(document);
-    }
-
-    private IReadOnlyDictionary<string, string?> GetLegacyTranslationSettings(string pluginId)
-    {
-        string[] keys = pluginId switch
-        {
-            "skycd.autotranslation.google" => ["google.apiKey"],
-            "skycd.autotranslation.deepl" => ["deepl-free.apiKey", "deepl-pro.apiKey"],
-            "skycd.autotranslation.microsoft" => ["azure.apiKey", "azure.region"],
-            _ => []
-        };
-        if (keys.Length == 0)
-        {
-            return new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        }
-
-        var legacy = ReadSettings(repository.Get("skycd.translation"));
-        var result = legacy.Where(setting => keys.Contains(setting.Key, StringComparer.OrdinalIgnoreCase))
-            .ToDictionary(setting => setting.Key, setting => setting.Value, StringComparer.OrdinalIgnoreCase);
-        if (legacy.GetValueOrDefault("backend") is { } backend &&
-            (keys.Contains(backend + ".apiKey") || (pluginId == "skycd.autotranslation.google" && backend == "google-web")))
-        {
-            result["backend"] = backend;
-        }
-
-        return result;
+        return ReadSettings(repository.Get(pluginId));
     }
 
     private static IReadOnlyDictionary<string, string?> ReadSettings(PluginConfigurationDocument? document) =>
