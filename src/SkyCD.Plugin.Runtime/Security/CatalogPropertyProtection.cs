@@ -59,6 +59,8 @@ public static class CatalogPropertyProtection
             ? RunWithPasswordAsync(password, plugin.SecretPropertiesNames, action)
             : action();
 
+    public const string EnvelopePrefix = EncryptedPropertyService.Prefix;
+
     public static bool IsEncrypted(object? value) => Service.IsPropertyEncrypted(value);
 
     public static bool CanUnlock(IEnumerable<KeyValuePair<string, object?>> properties, string? password,

@@ -59,27 +59,27 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         Assert.True(await (await other.OpenItemPropertyAsync("one", "loan_state"))!.TrySetAsync("already set"));
         var available = loans.QueryDocuments()
-            .Where(item => item.Name == "disc" && item.PluginProperties["loan_state"] == null);
+            .Where(item => item.Name == "disc" && (string?)item.Properties["loan_state"] == null);
         Assert.Equal(2, await available.ExecuteUpdateAsync(setters => setters
-            .SetProperty(item => item.PluginProperties["loan_state"], "checked out")
-            .SetProperty(item => item.PluginProperties["loan_note"], "municipal library")));
+            .SetProperty(item => item.Properties["loan_state"], "checked out")
+            .SetProperty(item => item.Properties["loan_note"], "municipal library")));
         Assert.Equal(0, await available.ExecuteUpdateAsync(setters =>
-            setters.SetProperty(item => item.PluginProperties["loan_state"], "stale")));
+            setters.SetProperty(item => item.Properties["loan_state"], "stale")));
         Assert.Equal("already set", (await loans.OpenItemPropertyAsync("one", "loan_state"))!.Value);
         Assert.Equal("checked out", (await other.OpenItemPropertyAsync("two", "loan_state"))!.Value);
         Assert.Null((await loans.OpenItemPropertyAsync("other", "loan_state"))!.Value);
 
-        var checkedOut = other.QueryDocuments().Where(item => item.PluginProperties["loan_state"] == "checked out");
+        var checkedOut = other.QueryDocuments().Where(item => (string?)item.Properties["loan_state"] == "checked out");
         var records = await checkedOut.ToListAsync();
         Assert.Equal(2, records.Count);
-        Assert.All(records, record => Assert.Equal("municipal library", record.PluginProperties["loan_note"]));
+        Assert.All(records, record => Assert.Equal("municipal library", record.Properties["loan_note"]));
         await Assert.ThrowsAnyAsync<NotSupportedException>(async () =>
             await checkedOut.ExecuteUpdateAsync(setters => setters.SetProperty(
                 item => item.Name, "must not rename the item")));
 
         state.Attach(null);
         Assert.Equal(0, await checkedOut.ExecuteUpdateAsync(setters =>
-            setters.SetProperty(item => item.PluginProperties["loan_state"], null)));
+            setters.SetProperty(item => item.Properties["loan_state"], null)));
     }
 
     [Fact]

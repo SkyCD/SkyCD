@@ -25,6 +25,9 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
     internal static Capture? GetCapture(CatalogRecord record) =>
         Captures.TryGetValue(record, out var capture) ? capture : null;
 
+    internal string ValidateTextProperty(string name) =>
+        CatalogItemPropertyStore.ValidateTextProperty(name, resolveSecretNames?.Invoke());
+
     public T ReadQuery<T>(Func<Collection, IQuery> createQuery,
         Func<CatalogDocumentRepository, int, IResultSet, T> project, T emptyResult,
         CancellationToken cancellationToken)
@@ -98,11 +101,7 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
                 var document = documents[match.Id];
                 var projected = blobRecords.GetValueOrDefault(document.Id) ??
                     CatalogRecordProjection.Read(document, secretNames: secretNames, copyPropertyValues: true);
-                var record = projected with
-                {
-                    Path = CatalogEntryProjection.BuildPath(document, documents),
-                    PluginProperties = ProjectPluginProperties(projected)
-                };
+                var record = projected with { Path = CatalogEntryProjection.BuildPath(document, documents) };
                 Captures.Add(record, capture);
                 yield return record;
             }
@@ -118,14 +117,6 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
 
             return document;
         }
-    }
-
-    private static IReadOnlyDictionary<string, string?> ProjectPluginProperties(CatalogRecord record)
-    {
-        const string prefix = CatalogItemPropertyKey.Prefix;
-        return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string?>(
-            record.Properties.Where(pair => pair.Value is string && pair.Key.StartsWith(prefix, StringComparison.Ordinal))
-                .ToDictionary(pair => pair.Key[prefix.Length..], pair => pair.Value as string, StringComparer.Ordinal));
     }
 
     private static CatalogDocument CopyDocument(CatalogDocument document) =>

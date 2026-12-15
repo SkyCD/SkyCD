@@ -3,12 +3,13 @@ using System.Linq.Expressions;
 using System.Reflection;
 using Parameters = Couchbase.Lite.Query.Parameters;
 using SkyCD.Documents;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryTranslation
+internal sealed class CatalogQueryTranslation(Func<string, string> validateTextProperty)
 {
     private int parameterCount;
 
@@ -72,24 +73,28 @@ internal sealed class CatalogQueryTranslation
             expression = operand;
         }
 
-        if (ReadPluginProperty(expression, record) is { } key)
+        if (expression is UnaryExpression { NodeType: ExpressionType.Convert, Type: var type, Operand: var property }
+            && type == typeof(string) && ReadTextProperty(property, record) is { } name)
         {
-            return $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Properties)}.`{key}`, NULL)";
+            var key = validateTextProperty(name);
+            var field = $"doc.{nameof(CatalogDocument.Properties)}.`{key}`";
+            var protectedPattern = Bind(CatalogPropertyProtection.EnvelopePrefix + "%");
+            return $"(CASE WHEN ISSTRING({field}) AND NOT ({field} LIKE {protectedPattern}) THEN {field} ELSE NULL END)";
         }
 
         return ReadField(expression, record) ?? Bind(ReadValue(expression));
     }
 
-    internal static string? ReadPluginProperty(Expression expression, ParameterExpression record)
+    internal static string? ReadTextProperty(Expression expression, ParameterExpression record)
     {
         if (expression is MethodCallExpression
             {
                 Method.Name: "get_Item",
-                Object: MemberExpression { Member.Name: nameof(CatalogRecord.PluginProperties) } member,
+                Object: MemberExpression { Member.Name: nameof(CatalogRecord.Properties) } member,
                 Arguments.Count: 1
             } call && member.Expression == record && ReadValue(call.Arguments[0]) is string name)
         {
-            return CatalogItemPropertyKey.ForName(name);
+            return name;
         }
 
         return null;

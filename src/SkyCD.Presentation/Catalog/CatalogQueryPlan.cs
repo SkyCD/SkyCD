@@ -9,9 +9,9 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryPlan
+internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty)
 {
-    private readonly CatalogQueryTranslation translation = new();
+    private readonly CatalogQueryTranslation translation = new(validateTextProperty);
     private readonly List<string> filters = [];
     private readonly List<string> sortKeys = [];
     private int activeSortKeys;
@@ -24,7 +24,7 @@ internal sealed class CatalogQueryPlan
 
     public static CatalogQueryPlan Parse(Expression expression, CatalogQueryProvider provider)
     {
-        var plan = new CatalogQueryPlan();
+        var plan = new CatalogQueryPlan(provider.ValidateTextProperty);
         plan.Read(expression, provider);
         return plan;
     }

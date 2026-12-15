@@ -26,7 +26,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     Func<IReadOnlySet<string>>? resolveSecretNames = null, AppBackgroundServiceHost? backgroundServiceHost = null)
 {
     private readonly AppBackgroundServiceHost backgroundServices = backgroundServiceHost ?? new([]);
-    private readonly CatalogItemPropertyStore itemProperties = new(catalog, resolveViewModel);
+    private readonly CatalogItemPropertyStore itemProperties = new(catalog, resolveViewModel, resolveSecretNames);
     private readonly CatalogSnapshotReader snapshots = new(catalog, resolveSecretNames);
     private readonly CatalogRecordReplacement replacement = new(catalog);
     private readonly SemaphoreSlim synchronization = new(1, 1);

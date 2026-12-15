@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -7,20 +8,23 @@ using Avalonia.Threading;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
+using SkyCD.Core.Catalog;
+using SkyCD.Plugin.Runtime.Security;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<MainWindowViewModel> resolveViewModel)
+internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<MainWindowViewModel> resolveViewModel,
+    Func<IReadOnlySet<string>>? resolveSecretNames)
 {
     internal Task<ICatalogItemProperty?> OpenAsync(string entryId, string name,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entryId);
         cancellationToken.ThrowIfCancellationRequested();
-        var key = CatalogItemPropertyKey.ForName(name);
+        var key = ValidateTextProperty(name, resolveSecretNames?.Invoke());
         var generation = catalog.Generation;
         if (catalog.Repository is not { } repository)
         {
@@ -29,7 +33,8 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
 
         return Task.FromResult(DatabaseGate.Run<ICatalogItemProperty?>(repository.Collection.Database, () =>
         {
-            if (!IsCurrent(repository, generation) || repository.Get(entryId) is not { } entry)
+            if (!IsCurrent(repository, generation) || repository.Get(entryId) is not { } entry ||
+                !IsEditableText(entry.Properties.GetValueOrDefault(key)))
             {
                 return null;
             }
@@ -37,6 +42,27 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
             return new Snapshot(this, repository, generation, entryId, key, entry.Properties.GetValueOrDefault(key) as string);
         }));
     }
+
+    internal static string ValidateTextProperty(string name, IReadOnlySet<string>? secretNames)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!char.IsAsciiLetterLower(name[0]) ||
+            name.Any(character => !char.IsAsciiLetterLower(character) && !char.IsAsciiDigit(character) && character != '_'))
+        {
+            throw new ArgumentException("Expected a lower snake case property name.", nameof(name));
+        }
+
+        if (name == KnownPropertyKeys.FullName || InternetSourceRefreshSettings.IsCredentialStorageProperty(name) ||
+            secretNames?.Contains(name) == true)
+        {
+            throw new ArgumentException("The catalog property is protected by the host.", nameof(name));
+        }
+
+        return name;
+    }
+
+    private static bool IsEditableText(object? value) =>
+        value is null || value is string && !CatalogPropertyProtection.IsEncrypted(value);
 
     internal Func<CatalogQueryPlan, IReadOnlyDictionary<string, string?>, CancellationToken, Task<int>> BindQueryUpdate()
     {
@@ -83,6 +109,11 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
                 foreach (var entry in repository.ReadQueryResults(results, cancellationToken))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (values.Keys.Any(key => !IsEditableText(entry.Properties.GetValueOrDefault(key))))
+                    {
+                        continue;
+                    }
+
                     matched++;
                     var properties = new PropertiesCollection(entry.Properties);
                     var entryChanged = false;

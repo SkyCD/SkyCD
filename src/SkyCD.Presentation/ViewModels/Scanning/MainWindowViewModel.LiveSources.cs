@@ -91,7 +91,6 @@ public partial class MainWindowViewModel
         {
             if (string.IsNullOrWhiteSpace(key) ||
                 key.StartsWith("skycd.live_source_", StringComparison.OrdinalIgnoreCase) ||
-                key.StartsWith(CatalogItemPropertyKey.Prefix, StringComparison.OrdinalIgnoreCase) ||
                 InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
                 CatalogPropertyProtection.IsEncrypted(value))
             {
@@ -198,7 +197,6 @@ public partial class MainWindowViewModel
             {
                 if (key.Equals(KnownPropertyKeys.FullName, StringComparison.OrdinalIgnoreCase) ||
                     key.StartsWith("skycd.live_source_", StringComparison.OrdinalIgnoreCase) ||
-                    key.StartsWith(CatalogItemPropertyKey.Prefix, StringComparison.OrdinalIgnoreCase) ||
                     InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
                     CatalogPropertyProtection.IsEncrypted(value))
                 {
@@ -262,7 +260,6 @@ public partial class MainWindowViewModel
             {
                 if (!key.StartsWith("skycd.", StringComparison.Ordinal) ||
                     key.StartsWith("skycd.live_source_", StringComparison.OrdinalIgnoreCase) ||
-                    key.StartsWith(CatalogItemPropertyKey.Prefix, StringComparison.OrdinalIgnoreCase) ||
                     InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
                     CatalogPropertyProtection.IsEncrypted(value))
                 {

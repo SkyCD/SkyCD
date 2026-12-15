@@ -18,8 +18,10 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
 {
     private const string Result = "queryResult";
 
+    internal string ValidateTextProperty(string name) => reader.ValidateTextProperty(name);
+
     public Task<int> ExecuteUpdateAsync(Expression query,
-        IReadOnlyList<(Expression<Func<CatalogRecord, string?>> Property, string? Value)> assignments,
+        IReadOnlyList<(Expression<Func<CatalogRecord, object?>> Property, string? Value)> assignments,
         CancellationToken cancellationToken)
     {
         if (update is null)
@@ -33,8 +35,9 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
         var values = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var (property, value) in assignments)
         {
-            var key = CatalogQueryTranslation.ReadPluginProperty(property.Body, property.Parameters[0])
-                ?? throw new UnsupportedCatalogQueryException("an update selector outside PluginProperties");
+            var name = CatalogQueryTranslation.ReadTextProperty(property.Body, property.Parameters[0])
+                ?? throw new UnsupportedCatalogQueryException("an update selector outside Properties");
+            var key = ValidateTextProperty(name);
             if (!values.TryAdd(key, value))
             {
                 throw new UnsupportedCatalogQueryException("multiple assignments to the same property");
