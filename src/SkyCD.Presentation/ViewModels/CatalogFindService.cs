@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -68,7 +69,7 @@ public static class CatalogFindService
             return new CatalogFindResult(document, path, context);
         }
 
-        var matchedField = fieldLookup is null ? null : FindMatchingField(document, query, fieldLookup);
+        var matchedField = FindMatchingField(document, query, fieldLookup);
         return matchedField is null
             ? null
             : new CatalogFindResult(document, path, context) { MatchedField = matchedField };
@@ -77,8 +78,15 @@ public static class CatalogFindService
     internal static string? FindMatchingField(
         CatalogDocument document,
         string query,
-        CatalogSearchFieldLookup fieldLookup)
+        CatalogSearchFieldLookup? fieldLookup)
     {
+        if (Matches(document.Properties.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) as string, query))
+        {
+            return KnownPropertyKeys.TextExcerpt;
+        }
+
+        if (fieldLookup is null) return null;
+
         foreach (var field in fieldLookup(document))
         {
             if (Matches(field.Value, query) || Matches(field.Key, query))

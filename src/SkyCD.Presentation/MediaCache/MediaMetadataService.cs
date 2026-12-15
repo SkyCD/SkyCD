@@ -8,7 +8,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
+using SkyCD.Documents.Collections;
+using SkyCD.Documents.Repository;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -51,6 +54,29 @@ public sealed class MediaMetadataService
     public bool CanCollect => manager.HasMetadataProviders ||
                               workItems is { HasWorkItemProviders: true };
 
+    internal static void SaveCatalogProperties(
+        CatalogDocumentRepository repository, string entryId, PropertiesCollection updates)
+    {
+        if (updates.Count == 0) return;
+
+        DatabaseGate.InBatch(repository.Collection.Database, () =>
+        {
+            if (repository.Get(entryId) is { } current)
+            {
+                ApplyCatalogProperties(current.Properties, updates);
+                repository.Save(entryId, current);
+            }
+        });
+    }
+
+    internal static void ApplyCatalogProperties(PropertiesCollection properties, PropertiesCollection updates)
+    {
+        foreach (var (key, value) in updates)
+        {
+            properties[key] = value;
+        }
+    }
+
     public async Task<MediaMetadataOutcome> CollectAsync(
         CatalogDocument entry,
         IReadOnlyList<CatalogDocument> catalog,
@@ -58,7 +84,8 @@ public sealed class MediaMetadataService
         CancellationToken cancellationToken = default,
         string? batchId = null,
         IProgress<MediaThumbnail>? thumbnailProgress = null,
-        IOperationProgress? operationProgress = null)
+        IOperationProgress? operationProgress = null,
+        PropertiesCollection? catalogProperties = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(catalog);
@@ -113,9 +140,11 @@ public sealed class MediaMetadataService
         var name = entry.Name ?? Path.GetFileName(path);
         foreach (var selection in new[] { MediaProviderSelection.Standard, MediaProviderSelection.OptInMetadata })
         {
+            var destination = catalogProperties is { Count: 0 } ? catalogProperties : null;
             var request = MediaExtractionRequest.ForCatalogEntry(
                 entry, token => OpenReadAsync(path, token), catalog, batchId: batchId, providerSelection: selection,
-                temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length);
+                temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length,
+                properties: destination);
             if (manager.ResolveProviders(request.Item, selection, request.SourcePath).Count == 0)
             {
                 continue;
@@ -132,11 +161,16 @@ public sealed class MediaMetadataService
                 .ConfigureAwait(false);
             if (outcome.SourceUnavailable)
             {
+                destination?.Clear();
                 failure ??= MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.SourceUnavailable);
                 continue;
             }
 
             ApplyDetectedMimeType(entry, outcome.Records);
+            if (destination is not null)
+            {
+                RetainCatalogProperties(destination, outcome);
+            }
 
             var failed = outcome.Records.FirstOrDefault(record => record.State == MediaCacheRecordState.Failed);
             if (failed is not null)
@@ -170,7 +204,8 @@ public sealed class MediaMetadataService
             : MediaMetadataOutcome.Skipped(entry.Id, MediaMetadataSkipReason.NoProvider));
         return outcomeWithMetadata with
         {
-            Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc)).ToArray()
+            Members = workItemOutcome.Items.Select(item => new IndexedCatalogMember(item.Name, item.SizeBytes, item.ModifiedUtc,
+                CatalogPropertiesForExcerpt(item.Properties?.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) as string))).ToArray()
         };
     }
 
@@ -417,6 +452,34 @@ public sealed class MediaMetadataService
     /// Replaces a content-neutral type with a type a detector published from the bytes. A specific stored type
     /// is never overwritten, and disagreement between detectors keeps the original.
     /// </summary>
+    private static void RetainCatalogProperties(PropertiesCollection properties, MediaExtractionOutcome outcome)
+    {
+        foreach (var key in properties.Keys.Where(key =>
+                     !string.Equals(key, KnownPropertyKeys.TextExcerpt, StringComparison.OrdinalIgnoreCase)).ToArray())
+        {
+            properties.Remove(key);
+        }
+
+        if (properties.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) is string { Length: > 0 }) return;
+        properties.Remove(KnownPropertyKeys.TextExcerpt);
+        if (!outcome.Reused) return;
+
+        // A cache hit skips the gatherer and leaves its snapshot empty.
+        var cachedExcerpt = outcome.Records
+            .Where(record => record.State == MediaCacheRecordState.Captured)
+            .OrderByDescending(record => record.Priority)
+            .SelectMany(record => record.Metadata)
+            .Where(value => value.Key == KnownPropertyKeys.TextExcerpt)
+            .Select(value => value.Text)
+            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+        if (cachedExcerpt is not null) properties[KnownPropertyKeys.TextExcerpt] = cachedExcerpt;
+    }
+
+    private static PropertiesCollection CatalogPropertiesForExcerpt(string? excerpt) =>
+        string.IsNullOrWhiteSpace(excerpt)
+            ? new PropertiesCollection()
+            : new PropertiesCollection { [KnownPropertyKeys.TextExcerpt] = excerpt };
+
     internal static void ApplyDetectedMimeType(CatalogDocument entry, IReadOnlyList<MediaCacheRecord> records)
     {
         if (entry.Type != CatalogDocumentType.File || records.Count == 0)
@@ -464,7 +527,7 @@ public enum MediaMetadataSkipReason
     Failed
 }
 
-internal sealed record IndexedCatalogMember(string Name, long SizeBytes, DateTimeOffset? ModifiedUtc);
+internal sealed record IndexedCatalogMember(string Name, long SizeBytes, DateTimeOffset? ModifiedUtc, PropertiesCollection CatalogProperties);
 
 public sealed record MediaMetadataOutcome(string EntryId, bool Stored, MediaMetadataSkipReason SkipReason, string? FailureReason)
 {

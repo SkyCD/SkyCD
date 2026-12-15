@@ -52,7 +52,8 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
         CatalogDocumentRepository repository,
         ScanPublishOptions? options,
         UndoRedoHistory? undoHistory,
-        IReadOnlyList<CatalogDocument>? enrichedDocuments = null)
+        IReadOnlyList<CatalogDocument>? enrichedDocuments = null,
+        Action? publishMetadata = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
@@ -79,7 +80,8 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
             session.GenerationId,
             repository,
             options,
-            undoHistory);
+            undoHistory,
+            publishMetadata);
 
         session.Status = ScanStagingSessionStatus.Committed;
         session.IsIncomplete = result.IsIncomplete;
@@ -94,7 +96,15 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
         IReadOnlyList<CatalogDocument> documents,
         CatalogDocumentRepository repository,
         ScanPublishOptions? options = null,
-        UndoRedoHistory? undoHistory = null)
+        UndoRedoHistory? undoHistory = null) =>
+        PublishDirect(documents, repository, options, undoHistory, null);
+
+    internal ScanPublishResult PublishDirect(
+        IReadOnlyList<CatalogDocument> documents,
+        CatalogDocumentRepository repository,
+        ScanPublishOptions? options,
+        UndoRedoHistory? undoHistory,
+        Action? publishMetadata)
     {
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(repository);
@@ -107,7 +117,8 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
             generationId,
             repository,
             options,
-            undoHistory);
+            undoHistory,
+            publishMetadata);
     }
 
     public ScanPublishResult? CancelSession(
@@ -211,7 +222,8 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
         string generationId,
         CatalogDocumentRepository repository,
         ScanPublishOptions options,
-        UndoRedoHistory? undoHistory)
+        UndoRedoHistory? undoHistory,
+        Action? publishMetadata)
     {
         options.CancellationToken.ThrowIfCancellationRequested();
 
@@ -276,6 +288,8 @@ public sealed class CatalogScanPublisher(CatalogEntryMerger? entryMerger = null)
                         repository.Save(doc.Id, doc);
                     }
                 }
+                options.CancellationToken.ThrowIfCancellationRequested();
+                publishMetadata?.Invoke();
                 options.CancellationToken.ThrowIfCancellationRequested();
             });
         }

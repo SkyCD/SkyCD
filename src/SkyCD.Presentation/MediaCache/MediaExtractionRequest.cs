@@ -58,7 +58,8 @@ public sealed class MediaExtractionRequest
         SkyCD.Plugin.Host.Media.MediaProviderSelection providerSelection =
             SkyCD.Plugin.Host.Media.MediaProviderSelection.Standard,
         string? temporarySourcePath = null,
-        long? sourceSize = null)
+        long? sourceSize = null,
+        IDictionary<string, object?>? properties = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(openSource);
@@ -77,7 +78,8 @@ public sealed class MediaExtractionRequest
             Item = new MediaScanItem(MediaSourceFingerprint.GetExtension(entry), contentType, sourceSize ?? entry.Size,
                 GroupKey: GroupKeyFor(entry))
             {
-                FileName = entry.Name
+                FileName = entry.Name,
+                Properties = properties ?? new SkyCD.SDK.Properties.PropertiesCollection()
             },
             OpenSource = openSource,
             SourcePath = temporarySourcePath ?? sourcePath,

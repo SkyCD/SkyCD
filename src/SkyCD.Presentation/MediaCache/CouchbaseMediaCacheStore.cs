@@ -38,6 +38,8 @@ public sealed class CouchbaseMediaCacheStore : MediaCacheStoreBase
         batchesCollection = GetOrCreateCollection(database, BatchesCollectionName);
     }
 
+    internal bool UsesDatabase(CblDatabase other) => ReferenceEquals(database, other);
+
     protected override MediaCacheRecord? ReadRecord(string recordId)
     {
         using var document = recordsCollection.GetDocument(recordId);

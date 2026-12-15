@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -39,7 +40,9 @@ public sealed class MediaCacheSearchFieldProvider : ICatalogSearchFieldProvider
                 return [];
             }
 
+            var hasExcerpt = document.Properties.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) is string;
             return MediaEntryMetadataProjection.ProjectForSearch(document, records)
+                .Where(field => !hasExcerpt || field.Key != KnownPropertyKeys.TextExcerpt)
                 .Select(field => new CatalogSearchField(
                     MediaMetadataValueFormatter.ResolveLabel(field.Key, field.PluginId),
                     MediaMetadataValueFormatter.FormatProperty(field.Key, field.Value, field.Type, field.Unit)))

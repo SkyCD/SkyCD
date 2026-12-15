@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -108,7 +109,11 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         Assert.Empty(viewModel.MediaCache.GetRecordsForEntry(firstFile.Id));
         capability.Release();
         await adding.WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.NotNull(catalog.Get(firstFile.Id));
+        var cataloged = Assert.IsType<CatalogDocument>(catalog.Get(firstFile.Id));
+        Assert.Equal("searchable file body", cataloged.Properties[KnownPropertyKeys.TextExcerpt]);
+        Assert.False(cataloged.Properties.ContainsKey("hash"));
+        var match = Assert.Single(CatalogFindService.Search(catalog.GetAll(), "searchable file body"));
+        Assert.Equal(firstFile.Id, match.Document.Id);
         Assert.Equal(1, capability.Calls);
         Assert.Equal(MediaCacheRecordState.Captured, Assert.Single(viewModel.MediaCache.GetRecordsForEntry(firstFile.Id)).State);
 
@@ -120,7 +125,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         Assert.Equal(1, capability.Calls);
         Assert.Equal(MediaCacheRecordState.Captured, Assert.Single(viewModel.MediaCache.GetRecordsForEntry(firstFile.Id)).State);
         Assert.Empty(viewModel.MediaCache.GetRecordsForEntry(secondFile.Id));
-        Assert.NotNull(catalog.Get(firstFile.Id));
+        Assert.Equal("searchable file body", catalog.Get(firstFile.Id)?.Properties[KnownPropertyKeys.TextExcerpt]);
     }
 
     private sealed class CountingMetadataCapability : FixtureFileGatherer
@@ -139,7 +144,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
             Started.TrySetResult();
             await gate.Task.WaitAsync(cancellationToken);
             await input.Stream.ReadAtLeastAsync(new byte[1], 1, throwOnEndOfStream: false, cancellationToken);
-            return Publish(properties, ("hash", "captured"));
+            return Publish(properties, ("hash", "captured"), (KnownPropertyKeys.TextExcerpt, "searchable file body"));
         }
     }
 
