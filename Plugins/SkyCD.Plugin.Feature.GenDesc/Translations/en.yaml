@@ -20,6 +20,10 @@ common:
   reload: "Discard edits…"
 window:
   options:
+    automatic_translator:
+      title: "Automatic translator"
+      default: "Use existing Translation plugin setting"
+      unavailable: "Unavailable translator ({0})"
     copied: "Copied to clipboard."
     no_selection: "Select one local file first."
     info_files_title: "Info files"

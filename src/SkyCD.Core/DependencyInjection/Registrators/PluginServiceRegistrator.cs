@@ -81,7 +81,8 @@ public sealed class PluginServiceRegistrator
                 resolveUserConfigurationService: resolver.Resolve<UserConfigurationServiceResolver>(IfUnresolved.ReturnDefault),
                 resolveCatalogServiceProvider: () => resolver.Resolve<PluginCatalogServiceResolver>(IfUnresolved.ReturnDefault),
                 resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault),
-                resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId)),
+                resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
+                getPluginSettings: pluginId => resolver.Resolve<PluginConfigurationStore>().GetSettings(pluginId)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
+using SkyCD.SDK.Capabilities.AutoTranslation;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
@@ -20,6 +21,7 @@ using SkyCD.SDK.Attributes;
 using SkyCD.Plugin.Runtime.Logging;
 using PluginLogger = SkyCD.SDK.Capabilities.Logging.ILogger;
 using SkyCD.SDK.Localization;
+using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Exceptions;
@@ -62,6 +64,7 @@ public sealed class DiscoveredPluginFactory
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
         GetCapabilityConstructor(capabilityType, parameter =>
             IsContract(parameter.ParameterType, typeof(ITranslationRegistry)) ||
+            IsContract(parameter.ParameterType, typeof(ITranslationService)) ||
             IsSatisfiableContract(parameter) ||
             ConstructorServices.Any(service => IsContract(parameter.ParameterType, service.Contract))) is not null;
 
@@ -133,9 +136,10 @@ public sealed class DiscoveredPluginFactory
         new HostPluginLogger(loggerFactory.CreateLogger($"SkyCD.Plugins.{pluginId}"));
 
     private readonly PluginAIServices aiServices;
-    private volatile DiscoveredPlugin[] aiProviderPlugins = [];
+    private readonly AutomaticTranslationRouter automaticTranslations;
+    private volatile DiscoveredPlugin[] enabledPlugins = [];
 
-    internal void UpdateAIProviders(DiscoveredPlugin[] enabledPlugins) => aiProviderPlugins = enabledPlugins;
+    internal void UpdateEnabledPlugins(DiscoveredPlugin[] plugins) => enabledPlugins = plugins;
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
@@ -150,14 +154,17 @@ public sealed class DiscoveredPluginFactory
         UserConfigurationServiceResolver? resolveUserConfigurationService = null,
         Func<PluginCatalogServiceResolver?>? resolveCatalogServiceProvider = null,
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
-        Func<string, IRuntimeManager>? resolveRuntimeService = null)
+        Func<string, IRuntimeManager>? resolveRuntimeService = null,
+        Func<string, IReadOnlyDictionary<string, string?>>? getPluginSettings = null)
     {
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDataStorage = resolveDataStorage;
         this.resolveTranslations = resolveTranslations;
         this.loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
-        aiServices = new PluginAIServices(() => aiProviderPlugins, this.loggerFactory.CreateLogger<PluginAIServices>());
+        aiServices = new PluginAIServices(() => enabledPlugins, this.loggerFactory.CreateLogger<PluginAIServices>());
+        automaticTranslations = new AutomaticTranslationRouter(() => enabledPlugins, getPluginSettings, aiServices,
+            this.loggerFactory.CreateLogger<AutomaticTranslationRouter>());
         this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
         this.resolveFileFormatService = resolveFileFormatService;
         this.resolveCatalogServiceProvider = resolveCatalogServiceProvider;
@@ -318,7 +325,7 @@ public sealed class DiscoveredPluginFactory
                 try
                 {
                     var constructor = GetCapabilityConstructor(type, parameter =>
-                        parameter.ParameterType == typeof(ITranslationRegistry) ||
+                        IsTranslationService(parameter.ParameterType) ||
                         services.ContainsKey(parameter.ParameterType) ||
                         IsSatisfiableContract(parameter));
                     if (constructor is null)
@@ -327,9 +334,9 @@ public sealed class DiscoveredPluginFactory
                     }
 
                     var registry = new ConstructorTranslationRegistry(
-                        () => (ITranslationProvider)translationProvider());
+                        () => (ITranslationProvider)translationProvider(), automaticTranslations);
                     var instance = constructor.Invoke(constructor.GetParameters().Select(parameter =>
-                        parameter.ParameterType == typeof(ITranslationRegistry)
+                        IsTranslationService(parameter.ParameterType)
                             ? registry
                             : services.TryGetValue(parameter.ParameterType, out var resolve)
                                 ? resolve()
@@ -367,8 +374,19 @@ public sealed class DiscoveredPluginFactory
             .ToList();
     }
 
-    private sealed class ConstructorTranslationRegistry(Func<ITranslationProvider> resolveTranslations) : ITranslationRegistry
+    private static bool IsTranslationService(Type type) =>
+        type == typeof(ITranslationRegistry) || type == typeof(ITranslationService);
+
+    private sealed class ConstructorTranslationRegistry(Func<ITranslationProvider> resolveTranslations,
+        AutomaticTranslationRouter automaticTranslations) : ITranslationService
     {
+        public IReadOnlyList<ConfiguredAutomaticTranslator> ConfiguredAutomaticTranslators =>
+            automaticTranslations.Configured;
+
+        public Task<string> DoAutomaticTranslatationAsync(string serviceId, string text, string? langFrom, string langTo,
+            CancellationToken cancellationToken = default) =>
+            automaticTranslations.TranslateAsync(serviceId, text, langFrom, langTo, cancellationToken);
+
         public List<EmbeddedTranslationCatalog> Catalogs { get; } = [];
 
         public string Get(string key) => resolveTranslations().Get(key);

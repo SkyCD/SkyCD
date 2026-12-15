@@ -17,6 +17,7 @@ using SkyCD.SDK.Capabilities.Menu;
 using Avalonia.Controls;
 using SkyCD.UI.Dialogs;
 using SkyCD.SDK.Localization;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Services;
 using SkyCD.UI.Localization;
 
@@ -30,18 +31,19 @@ namespace SkyCD.Plugin.Feature.GenDesc;
 /// </summary>
 public sealed class GenDescPlugin :
     IMenuPluginCapability,
-    IRequiredPluginConsumer
+    IRequiredPluginConsumer, IPluginSettingsConsumer
 {
     private readonly ITranslationProvider text;
     internal Func<string, double, double, Func<Action, Control>, Task> ShowContentAsync { get; init; } = ContentDialog.ShowAsync;
     private readonly ICatalogService? catalogService;
 
     public GenDescPlugin(ITranslationRegistry? registry = null,
-        ICatalogService? catalogService = null)
+        ICatalogService? catalogService = null, ITranslationService? translationService = null)
     {
         text = registry is null ? new ScopedTranslationProvider(GenDescKeys.Text) : registry;
         registry?.RegisterCatalog(Catalogs);
         this.catalogService = catalogService;
+        this.translationService = translationService;
     }
 
     private const string NfoCommandId = "skycd.gendesc.nfo";
@@ -52,6 +54,14 @@ public sealed class GenDescPlugin :
         new(typeof(GenDescPlugin).Assembly, "SkyCD.Plugin.Feature.GenDesc.Translations.");
 
     private ITranslator? translator;
+    private readonly ITranslationService? translationService;
+    private volatile ITranslator? configuredTranslator;
+
+    public void ApplySettings(IReadOnlyDictionary<string, string?> settings) =>
+        configuredTranslator = translationService is not null &&
+            settings.GetValueOrDefault(GenDescAutomaticTranslator.Setting) is { Length: > 0 } id
+            ? new GenDescAutomaticTranslator(translationService, id)
+            : null;
 
     internal const string TranslationProviderId = "skycd.translation";
 
@@ -128,7 +138,7 @@ public sealed class GenDescPlugin :
         GenDescResult result;
         try
         {
-            var renderer = new GenDescRenderer(GenDescTemplatePaths.LoadAndSeed(TemplateDirectory), translator);
+            var renderer = new GenDescRenderer(GenDescTemplatePaths.LoadAndSeed(TemplateDirectory), configuredTranslator ?? translator);
             result = await renderer.RenderAsync(entry, kind, null, null, cancellationToken);
         }
         catch (Exception exception) when (exception is GenDescGenerationException or TemplateSyntaxException

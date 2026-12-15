@@ -20,6 +20,10 @@ common:
   reload: "Atmesti pakeitimus…"
 window:
   options:
+    automatic_translator:
+      title: "Automatinis vertėjas"
+      default: "Naudoti esamą vertimo papildinio nustatymą"
+      unavailable: "Nepasiekiamas vertėjas ({0})"
     copied: "Nukopijuota į iškarpinę."
     no_selection: "Pirmiausia pasirinkite vieną vietinį failą."
     info_files_title: "Info failai"
