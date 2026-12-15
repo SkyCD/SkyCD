@@ -46,7 +46,10 @@ public class MenuExtensionManagerTests
             var single = Assert.Single(contributions);
             Assert.Equal("healthy", single.CommandId);
             // Other plugin types in this assembly publish to the same static event in parallel.
-            Assert.Contains(failures, failure => failure.Operation == "menu");
+            lock (failures)
+            {
+                Assert.Contains(failures, failure => failure.Operation == "menu");
+            }
         }
         finally
         {
