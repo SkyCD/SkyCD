@@ -52,13 +52,13 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         });
     }
 
-    public IReadOnlyList<CatalogRecord> ReadQueryRecords(Func<Collection, IQuery> createQuery,
+    public List<CatalogRecord> ReadQueryRecords(Func<Collection, IQuery> createQuery,
         CancellationToken cancellationToken) =>
-        ReadQuery<IReadOnlyList<CatalogRecord>>(createQuery,
+        ReadQuery<List<CatalogRecord>>(createQuery,
             (repository, generation, results) => ProjectRecords(repository, generation, results, cancellationToken),
             [], cancellationToken);
 
-    private IReadOnlyList<CatalogRecord> ProjectRecords(CatalogDocumentRepository repository, int generation,
+    private List<CatalogRecord> ProjectRecords(CatalogDocumentRepository repository, int generation,
         IResultSet results, CancellationToken cancellationToken)
     {
         var matches = repository.ReadQueryResults(results, cancellationToken);
@@ -88,7 +88,7 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
             records.Add(record);
         }
 
-        return records.AsReadOnly();
+        return records;
 
         CatalogDocument? ReadDocument(string id)
         {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading;
+using System.Threading.Tasks;
 using IResultSet = Couchbase.Lite.Query.IResultSet;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
@@ -10,7 +11,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : IQueryProvider
+internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : ICatalogQueryProvider
 {
     private const string Result = "queryResult";
 
@@ -61,7 +62,10 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : IQuer
 
     public TResult Execute<TResult>(Expression expression) => (TResult)Execute(expression);
 
-    public IReadOnlyList<T> Read<T>(Expression expression, CancellationToken cancellationToken)
+    public Task<List<T>> MaterializeAsync<T>(Expression expression, CancellationToken cancellationToken) =>
+        Task.Run(() => Materialize<T>(expression, cancellationToken), cancellationToken);
+
+    public List<T> Materialize<T>(Expression expression, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var plan = CatalogQueryPlan.Parse(expression, this);
@@ -70,7 +74,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : IQuer
             var records = reader.ReadQueryRecords(
                 collection => plan.CreateQuery(collection, $"doc AS {CatalogDocumentRepository.QueryResultName}", ordered: true),
                 cancellationToken);
-            return (IReadOnlyList<T>)(object)records;
+            return (List<T>)(object)records;
         }
 
         if (plan.Projection is not { } projection || (typeof(T) != typeof(string) && typeof(T) != typeof(long)))
@@ -78,12 +82,12 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : IQuer
             throw new UnsupportedCatalogQueryException("this result type");
         }
 
-        return reader.ReadQuery<IReadOnlyList<T>>(
+        return reader.ReadQuery<List<T>>(
             collection => plan.CreateQuery(collection, $"{projection} AS {Result}", ordered: true),
             (_, _, results) => ReadValues<T>(results, cancellationToken), [], cancellationToken);
     }
 
-    private static IReadOnlyList<T> ReadValues<T>(IResultSet results, CancellationToken cancellationToken)
+    private static List<T> ReadValues<T>(IResultSet results, CancellationToken cancellationToken)
     {
         var values = new List<T>();
         foreach (var row in results)
