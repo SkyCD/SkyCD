@@ -26,6 +26,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     Func<IReadOnlySet<string>>? resolveSecretNames = null, AppBackgroundServiceHost? backgroundServiceHost = null)
 {
     private readonly AppBackgroundServiceHost backgroundServices = backgroundServiceHost ?? new([]);
+    private readonly CatalogItemPropertyStore itemProperties = new(catalog, resolveViewModel);
     private readonly CatalogSnapshotReader snapshots = new(catalog, resolveSecretNames);
     private readonly CatalogRecordReplacement replacement = new(catalog);
     private readonly SemaphoreSlim synchronization = new(1, 1);
@@ -348,6 +349,9 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     private sealed class PluginCatalogService(CatalogServiceHost host, string pluginId) : ICatalogService
     {
         public string? OpenedCatalogPath => host.OpenedCatalogPath;
+
+        public Task<ICatalogItemProperty?> OpenItemPropertyAsync(string entryId, string name, CancellationToken cancellationToken = default) =>
+            host.itemProperties.OpenAsync(pluginId, entryId, name, cancellationToken);
 
         public IQueryable<CatalogRecord> QueryDocuments() => new CatalogDocumentQuery<CatalogRecord>(new CatalogQueryProvider(host.snapshots), null);
 

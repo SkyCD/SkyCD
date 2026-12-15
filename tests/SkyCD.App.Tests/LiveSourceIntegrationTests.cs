@@ -37,6 +37,36 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     public void Dispose() => sandbox.Dispose();
 
     [Fact]
+    public async Task PluginItemPropertyWritesAreScopedAndRejectStaleSnapshots()
+    {
+        using var context = new TestContext();
+        using var viewModel = MainWindowViewModel.CreateNewCatalog(context.Repositories);
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        context.Catalog.Save("disc", new CatalogDocument { Id = "disc", Name = "Disc", Type = CatalogDocumentType.Media });
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        var loans = host.ForPlugin("skycd.loans");
+        var other = host.ForPlugin("skycd.other");
+
+        Assert.Null(loans.OpenedCatalogPath);
+        var first = await loans.OpenItemPropertyAsync("disc", "history");
+        var stale = await loans.OpenItemPropertyAsync("disc", "history");
+        Assert.NotNull(first);
+        Assert.NotNull(stale);
+        Assert.True(await first.TrySetAsync("loan"));
+        Assert.True(viewModel.IsDirtyDocument);
+        Assert.False(await stale.TrySetAsync("overwrite"));
+        Assert.Null((await other.OpenItemPropertyAsync("disc", "history"))!.Value);
+        Assert.Null(await loans.OpenItemPropertyAsync("missing", "history"));
+
+        var current = await loans.OpenItemPropertyAsync("disc", "history");
+        Assert.Equal("loan", current!.Value);
+        state.Attach(null);
+        Assert.False(await current.TrySetAsync(null));
+        Assert.Null(await loans.OpenItemPropertyAsync("disc", "history"));
+    }
+
+    [Fact]
     public async Task CreatingLiveSourceInEmptyCatalogDoesNotCreateLibraryRecord()
     {
         using var context = new TestContext();
