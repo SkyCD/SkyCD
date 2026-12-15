@@ -6,10 +6,9 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Discovery;
-using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
 
-namespace SkyCD.Core.Plugins.Installation;
+namespace SkyCD.Plugin.Runtime.Installation;
 
 internal sealed record PluginPackagePlan(
     string PluginId,

@@ -1,4 +1,4 @@
-using SkyCD.Core.Plugins.Installation;
+using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
 using SkyCD.TestSupport;
 using Xunit;

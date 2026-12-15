@@ -3,7 +3,7 @@ using SkyCD.IO.FileSystem.Enums;
 using SkyCD.IO.FileSystem.Exceptions;
 using FsPath = SkyCD.IO.FileSystem.Path;
 
-namespace SkyCD.Core.Plugins.Installation;
+namespace SkyCD.Plugin.Runtime.Installation;
 
 internal static class PluginPackageEntryNames
 {

@@ -7,11 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using AsyncKeyedLock;
 using Microsoft.Extensions.Logging;
-using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
 
-namespace SkyCD.Core.Plugins.Installation;
+namespace SkyCD.Plugin.Runtime.Installation;
 
 /// <summary>
 /// Catalog plugin installer: stages packages outside plugin discovery, activates exactly one pending
