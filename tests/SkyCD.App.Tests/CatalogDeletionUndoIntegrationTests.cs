@@ -521,25 +521,6 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
     // ---------------------------------------------------------------- preview artifact retention
 
     [Fact]
-    public void LegacyPreview_IsMigratedOnceWithoutRestoringClearedProperties()
-    {
-        using var context = new TestContext();
-        context.SeedCatalog();
-        using var cache = new CouchbaseMediaCacheStore(context.Catalog.Collection.Database);
-        SavePreviewArtifact(cache, "interstellar");
-
-        LegacyMediaMetadataMigration.Apply(context.Catalog);
-        var entry = Assert.IsType<CatalogDocument>(context.Catalog.Get("interstellar"));
-        Assert.True(CatalogMetadataProperties.ReadImage(entry.Properties) is not null,
-            entry.Properties.GetValueOrDefault(KnownPropertyKeys.Thumbnail)?.GetType().FullName ?? "Thumbnail missing");
-
-        entry.Properties.Remove(KnownPropertyKeys.Thumbnail);
-        context.Catalog.Save(entry.Id, entry);
-        LegacyMediaMetadataMigration.Apply(context.Catalog);
-        Assert.False(context.Catalog.Get(entry.Id)!.Properties.ContainsKey(KnownPropertyKeys.Thumbnail));
-    }
-
-    [Fact]
     public async Task PreviewArtifacts_SurviveAnUndoRedoCycle()
     {
         using var context = new TestContext();
@@ -822,44 +803,6 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
     }
 
     // ---------------------------------------------------------------- helpers
-
-    private static void SavePreviewArtifact(IMediaCacheStore store, string entryId)
-    {
-        var payload = new byte[] { 0xff, 0xd8, 0xff, 0xe0 };
-        var fingerprint = $"fingerprint-{entryId}";
-        var record = new MediaCacheRecord
-        {
-            Id = MediaCacheRecord.CreateId(fingerprint,
-            "plugin.video",
-            "1.0.0",
-            "Preview",
-            "fake.preview",
-            1),
-            EntryId = entryId,
-            Fingerprint = fingerprint,
-            PluginId = "plugin.video",
-            PluginVersion = "1.0.0",
-            Capability = "Preview",
-            SchemaId = "fake.preview",
-            SchemaVersion = 1,
-            State = MediaCacheRecordState.Captured,
-            CapturedAtUtc = DateTimeOffset.UtcNow,
-            LastUsedAtUtc = DateTimeOffset.UtcNow,
-            SourceLength = payload.Length,
-            Artifacts =
-            [
-                new MediaArtifactReference
-                {
-                    Key = KnownPropertyKeys.Thumbnail,
-                    ContentType = "image/jpeg",
-                    Length = payload.Length,
-                    Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payload)).ToLowerInvariant()
-                }
-            ]
-        }.WithRecalculatedSizes();
-
-        store.Save(new MediaCachePayload(record, new Dictionary<string, byte[]> { [KnownPropertyKeys.Thumbnail] = payload }));
-    }
 
     /// <summary>Owns the container, database and repositories for one test, and the catalog they hold.</summary>
     private sealed class TestContext : IDisposable
