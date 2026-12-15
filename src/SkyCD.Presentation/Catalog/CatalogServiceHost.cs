@@ -302,8 +302,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     {
         public string? OpenedCatalogPath => host.OpenedCatalogPath;
 
-        public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
-            host.snapshots.Read(cancellationToken);
+        public IQueryable<CatalogRecord> QueryDocuments() => new CatalogDocumentQuery<CatalogRecord>(new CatalogQueryProvider(host.snapshots), null);
 
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
             CancellationToken cancellationToken = default) =>

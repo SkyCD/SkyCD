@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using Couchbase.Lite.Query;
 using SkyCD.Couchbase.Repository;
 using SkyCD.Documents.Enum;
 
@@ -7,6 +9,11 @@ namespace SkyCD.Documents.Repository;
 
 public class CatalogDocumentRepository : TreeRepository<CatalogDocument>
 {
+    public const string QueryResultName = "queryDocument";
+
+    public IReadOnlyList<CatalogDocument> ReadQueryResults(IResultSet results, CancellationToken cancellationToken) =>
+        ReadResults(results, QueryResultName, cancellationToken);
+
     public Func<CatalogDocument, CatalogDocument>? PrepareForStorage { get; set; }
 
     public override void Save(string id, CatalogDocument value) =>

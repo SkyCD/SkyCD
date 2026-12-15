@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Threading;
+using IResultSet = Couchbase.Lite.Query.IResultSet;
+using SkyCD.Documents.Repository;
+using SkyCD.Presentation.Exceptions;
+using SkyCD.SDK.Capabilities.Catalog;
+
+namespace SkyCD.Presentation.Catalog;
+
+internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : IQueryProvider
+{
+    private const string Result = "queryResult";
+
+    public IQueryable CreateQuery(Expression expression)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        var elementType = expression.Type.GetGenericArguments().Single();
+        var queryType = typeof(CatalogDocumentQuery<>).MakeGenericType(elementType);
+        return (IQueryable)Activator.CreateInstance(queryType, this, expression)!;
+    }
+
+    public IQueryable<T> CreateQuery<T>(Expression expression) =>
+        new CatalogDocumentQuery<T>(this, expression);
+
+    public object Execute(Expression expression)
+    {
+        if (expression is not MethodCallExpression call || call.Method.DeclaringType != typeof(Queryable)
+            || call.Arguments.Count is < 1 or > 2)
+        {
+            throw new UnsupportedCatalogQueryException("this LINQ execution expression");
+        }
+
+        if (call.Method.Name is not (nameof(Queryable.Count) or nameof(Queryable.LongCount) or nameof(Queryable.Any)))
+        {
+            throw new UnsupportedCatalogQueryException($"the LINQ operator '{call.Method.Name}'");
+        }
+
+        var plan = CatalogQueryPlan.Parse(call.Arguments[0], this);
+        if (call.Arguments.Count == 2)
+        {
+            plan.AddFilter(CatalogQueryPlan.ReadLambda(call.Arguments[1]));
+        }
+
+        if (call.Method.Name == nameof(Queryable.Any))
+        {
+            // The database can stop after the first match in the requested range.
+            plan.RestrictToFirst();
+            return reader.ReadQuery(collection => plan.CreateQuery(collection, $"1 AS {Result}", ordered: true),
+                (_, _, results) => results.Any(), false, CancellationToken.None);
+        }
+
+        var count = reader.ReadQuery(
+            collection => plan.CreateQuery(collection, $"COUNT(*) AS {Result}", ordered: false),
+            (_, _, results) => results.Single().GetLong(Result), 0L, CancellationToken.None);
+        count = Math.Min(Math.Max(0, count - plan.Offset), plan.Limit ?? long.MaxValue);
+        return call.Method.Name == nameof(Queryable.Count) ? (object)checked((int)count) : count;
+    }
+
+    public TResult Execute<TResult>(Expression expression) => (TResult)Execute(expression);
+
+    public IEnumerable<T> Read<T>(Expression expression, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var plan = CatalogQueryPlan.Parse(expression, this);
+        if (plan.Projection is null && typeof(T) == typeof(CatalogRecord))
+        {
+            var records = reader.ReadQueryRecords(
+                collection => plan.CreateQuery(collection, $"doc AS {CatalogDocumentRepository.QueryResultName}", ordered: true),
+                cancellationToken);
+            return (IEnumerable<T>)records;
+        }
+
+        if (plan.Projection is not { } projection || (typeof(T) != typeof(string) && typeof(T) != typeof(long)))
+        {
+            throw new UnsupportedCatalogQueryException("this result type");
+        }
+
+        return reader.ReadQuery<List<T>>(
+            collection => plan.CreateQuery(collection, $"{projection} AS {Result}", ordered: true),
+            (_, _, results) => ReadValues<T>(results, cancellationToken), [], cancellationToken);
+    }
+
+    private static List<T> ReadValues<T>(IResultSet results, CancellationToken cancellationToken)
+    {
+        var values = new List<T>();
+        foreach (var row in results)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            object? value = typeof(T) == typeof(long) ? row.GetLong(Result) : row.GetString(Result);
+            values.Add((T)value!);
+        }
+
+        return values;
+    }
+}
