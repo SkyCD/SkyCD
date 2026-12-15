@@ -305,6 +305,8 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
             host.snapshots.Read(cancellationToken);
 
+        public ICatalogDocumentQuery QueryDocuments() => new CatalogDocumentQuery(host.snapshots);
+
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
             CancellationToken cancellationToken = default) =>
             Task.FromException(new UnauthorizedAccessException("Replacing the catalog is reserved for the host."));

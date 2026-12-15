@@ -20,9 +20,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.75, 3.0.0-alpha.75]",
-        "resolved": "3.0.0-alpha.75",
-        "contentHash": "IKSixgtDm0g+aGIHR4QvxKsHJqHUbzqmz8mfzfSkHgbVfiipVoBC3U29wt0LT0i/XhsCs3QscCtKK8yhYct9xA=="
+        "requested": "[3.0.0-alpha.76, 3.0.0-alpha.76]",
+        "resolved": "3.0.0-alpha.76",
+        "contentHash": "AB3BN7aimR/nJDoMwiDsMg3j1ipAjvSMjybglF82drtCadcP2PeQPpFq1RpTyQZX9P+DMs45Z2cncSjsqqNAFQ=="
       },
       "xunit": {
         "type": "Direct",
@@ -487,7 +487,7 @@
           "Couchbase.Lite": "[4.1.3, )",
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Couchbase": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.75, 3.0.0-alpha.75]",
+          "SkyCD.SDK": "[3.0.0-alpha.76, 3.0.0-alpha.76]",
           "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]"
         }
       },
@@ -495,20 +495,20 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.75, 3.0.0-alpha.75]"
+          "SkyCD.SDK": "[3.0.0-alpha.76, 3.0.0-alpha.76]"
         }
       },
       "skycd.plugin.host.configurationfixture": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.75, 3.0.0-alpha.75]"
+          "SkyCD.SDK": "[3.0.0-alpha.76, 3.0.0-alpha.76]"
         }
       },
       "skycd.plugin.host.settingsfixture": {
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.1.6, )",
-          "SkyCD.SDK": "[3.0.0-alpha.75, 3.0.0-alpha.75]"
+          "SkyCD.SDK": "[3.0.0-alpha.76, 3.0.0-alpha.76]"
         }
       },
       "skycd.plugin.runtime": {
@@ -523,7 +523,7 @@
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.75, 3.0.0-alpha.75]",
+          "SkyCD.SDK": "[3.0.0-alpha.76, 3.0.0-alpha.76]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )",
           "System.Text.Json": "[11.0.1, )",
           "Zio": "[0.25.0, )"
@@ -532,7 +532,7 @@
       "skycd.testsupport": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.75, 3.0.0-alpha.75]",
+          "SkyCD.SDK": "[3.0.0-alpha.76, 3.0.0-alpha.76]",
           "SkyCD.Testing": "[3.0.0-alpha.3, 3.0.0-alpha.3]"
         }
       }
