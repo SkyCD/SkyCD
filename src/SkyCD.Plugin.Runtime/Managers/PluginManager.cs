@@ -133,7 +133,7 @@ public sealed class PluginManager(
         availablePlugins = discovery.Discovered;
         plugins.Import(discovery.Discovered, descriptors);
         var enabledPlugins = plugins.ToArray();
-        discoveredPluginFactory.UpdateAIProviders(enabledPlugins);
+        discoveredPluginFactory.UpdateEnabledPlugins(enabledPlugins);
         PluginsChanged?.Invoke(this, EventArgs.Empty);
         logger.LogInformation("Applied plugin discovery results with {EnabledCount} enabled plugins.", enabledPlugins.Length);
     }

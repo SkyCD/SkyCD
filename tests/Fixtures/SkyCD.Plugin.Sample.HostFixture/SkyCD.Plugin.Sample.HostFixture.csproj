@@ -7,7 +7,6 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="CommandDotNet" Version="8.1.1" />
-        <PackageReference Include="SkyCD.Plugin.Feature.Translation.Contracts" Version="[0.2.0]" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
     </ItemGroup>
 </Project>

@@ -11,17 +11,11 @@
           "JetBrains.Annotations": "2024.3.0"
         }
       },
-      "SkyCD.Plugin.Feature.Translation.Contracts": {
-        "type": "Direct",
-        "requested": "[0.2.0, 0.2.0]",
-        "resolved": "0.2.0",
-        "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
-      },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.78, 3.0.0-alpha.78]",
-        "resolved": "3.0.0-alpha.78",
-        "contentHash": "c9HOQPrVHsO+tlKP6rfgLr2IF6o+cl4jTBGj22gjhlbWvvVyTFfO93GNbQKbeVBggNljTuYWJyiL4enBE9kfpQ=="
+        "requested": "[3.0.0-alpha.79, 3.0.0-alpha.79]",
+        "resolved": "3.0.0-alpha.79",
+        "contentHash": "kyRt2UjJfw4B5/Vh3jeRknpHN6i4WXA121QLVB+rbsOd11++vIwZCwtOQ5erDQ0wiDYLeaEcq1UWAXj4KeVLTw=="
       },
       "JetBrains.Annotations": {
         "type": "Transitive",

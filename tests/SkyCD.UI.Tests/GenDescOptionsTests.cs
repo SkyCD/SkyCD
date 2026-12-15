@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -12,7 +14,10 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Loading;
+using SkyCD.SDK.Capabilities.AutoTranslation;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Localization;
+using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.SearchTextBox;
 using Xunit;
@@ -21,6 +26,52 @@ namespace SkyCD.UI.Tests;
 
 public sealed class GenDescOptionsTests
 {
+    [AvaloniaFact]
+    public async Task TranslatorChoiceIsSavedInGenDescSettings()
+    {
+        var directory = Path.Combine(AppContext.BaseDirectory, "PluginFixtures", "GenDesc");
+        var context = new PluginLoadContext(directory);
+        try
+        {
+            var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
+            var capabilityType = Assert.Single(assembly.GetTypes(),
+                type => typeof(IPluginConfigurationCapability).IsAssignableFrom(type) && !type.IsAbstract);
+            var service = new TranslatorChoices();
+            var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(
+                Activator.CreateInstance(capabilityType, service));
+            using var page = await capability.CreatePageAsync(new PluginConfigurationRequest
+            {
+                ConfigurationId = "gendesc-automatic-translator"
+            });
+            var control = Assert.IsAssignableFrom<UserControl>(page.Content);
+            var picker = Assert.IsType<ComboBox>(control.FindControl<ComboBox>("TranslatorPicker"));
+            Assert.Equal(3, picker.Items.Count);
+            picker.SelectedIndex = 2;
+
+            var saved = await page.AcceptAsync();
+            Assert.True(saved.Success);
+            Assert.Equal("deepl/free", saved.Settings["automaticTranslator"]);
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    private sealed class TranslatorChoices : ITranslationService
+    {
+        public IReadOnlyList<ConfiguredAutomaticTranslator> ConfiguredAutomaticTranslators { get; } =
+        [
+            new("google/web", "Google Translate", "Google", new("web", "Unofficial"), []),
+            new("deepl/free", "DeepL API Free", "DeepL", new("free", "Free"), [])
+        ];
+
+        public void RegisterCatalog(EmbeddedTranslationCatalog catalog) { }
+
+        public Task<string> DoAutomaticTranslatationAsync(string serviceId, string text, string? langFrom, string langTo,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
     [AvaloniaFact]
     public async Task TemplateTreeUsesCatalogTreeRowMetrics()
     {

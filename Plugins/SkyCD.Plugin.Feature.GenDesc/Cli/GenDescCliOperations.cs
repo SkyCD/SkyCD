@@ -5,16 +5,17 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
-using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
 using SkyCD.Plugin.Feature.GenDesc.Rendering;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 
 /// <summary>Host-independent implementation behind the GenDesc CLI commands.</summary>
-internal sealed class GenDescCliOperations
+internal sealed class GenDescCliOperations(ITranslationService? translationService = null,
+    string? translatorId = null)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -23,10 +24,6 @@ internal sealed class GenDescCliOperations
     };
 
     private static readonly UTF8Encoding Utf8NoBom = new(false);
-
-    private readonly ITranslator? translator;
-
-    public GenDescCliOperations(ITranslator? translator = null) => this.translator = translator;
 
     public async Task<int> GenerateNfoAsync(
         string file,
@@ -207,7 +204,7 @@ internal sealed class GenDescCliOperations
                 }
             }
 
-            var renderer = new GenDescRenderer(store, translator);
+            var renderer = new GenDescRenderer(store, translationService, translatorId);
             var rendered = await renderer.RenderAsync(mergedContext, kind, language, templateId);
             return new RenderAttempt(sourcePath, rendered.Text, rendered, GenDescCliExitCodes.Success);
         }

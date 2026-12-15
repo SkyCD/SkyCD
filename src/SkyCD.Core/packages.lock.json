@@ -303,15 +303,10 @@
         "resolved": "2.1.0",
         "contentHash": "rmQcrFXgcrqT9M6+xdxAK/JWx1vFuCRT8fTdce4ALdze2/8N5yMRW9Vmkresw+JpL+JC8zuC1HfDkrfVgBUIqA=="
       },
-      "SkyCD.Plugin.Feature.Translation.Contracts": {
-        "type": "Transitive",
-        "resolved": "0.2.0",
-        "contentHash": "Li+3w5IKjYFbmQjKTJQhoJokHn72Rz0d34it0JydUZfbxA4flk29b972CyNEOd/46K04SL/R5xxpFF8FtHFzOg=="
-      },
       "SkyCD.SDK": {
         "type": "Transitive",
-        "resolved": "3.0.0-alpha.78",
-        "contentHash": "c9HOQPrVHsO+tlKP6rfgLr2IF6o+cl4jTBGj22gjhlbWvvVyTFfO93GNbQKbeVBggNljTuYWJyiL4enBE9kfpQ=="
+        "resolved": "3.0.0-alpha.79",
+        "contentHash": "kyRt2UjJfw4B5/Vh3jeRknpHN6i4WXA121QLVB+rbsOd11++vIwZCwtOQ5erDQ0wiDYLeaEcq1UWAXj4KeVLTw=="
       },
       "SkyCD.Text.Formatting": {
         "type": "Transitive",
@@ -380,7 +375,7 @@
           "Couchbase.Lite": "[4.1.3, )",
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Couchbase": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.78, 3.0.0-alpha.78]",
+          "SkyCD.SDK": "[3.0.0-alpha.79, 3.0.0-alpha.79]",
           "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]"
         }
       },
@@ -388,7 +383,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.78, 3.0.0-alpha.78]"
+          "SkyCD.SDK": "[3.0.0-alpha.79, 3.0.0-alpha.79]"
         }
       },
       "skycd.plugin.runtime": {
@@ -401,9 +396,8 @@
           "NuGet.Versioning": "[8.0.0, )",
           "SkyCD.Couchbase": "[1.0.0, )",
           "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.Plugin.Feature.Translation.Contracts": "[0.2.0, 0.2.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.78, 3.0.0-alpha.78]",
+          "SkyCD.SDK": "[3.0.0-alpha.79, 3.0.0-alpha.79]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )",
           "System.Text.Json": "[11.0.1, )",
           "Zio": "[0.25.0, )"

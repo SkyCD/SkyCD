@@ -128,7 +128,7 @@ public sealed class OptionsContributedPageLayoutTests
         var catalog = new OpenCatalogState { Path = "test-catalog" };
         catalog.Attach(repository);
 
-        var registry = new TestTranslationRegistry(new ScopedTranslationProvider(LoansKeys.Text));
+        var registry = new TestTranslationRegistry(key => LoansKeys.Text.Get(key), (key, args) => LoansKeys.Text.Format(key, args));
         var plugin = new LoansPlugin(TestUserConfigurationService.Instance, registry: registry);
         plugin.InitializeCatalogRepository(catalog);
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);

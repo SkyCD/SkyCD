@@ -2,7 +2,6 @@ using System;
 using System.Threading.Tasks;
 using CommandDotNet;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
-using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.SDK.Capabilities.Cli;
 
 namespace SkyCD.Plugin.Feature.GenDesc.Cli;
@@ -11,8 +10,8 @@ namespace SkyCD.Plugin.Feature.GenDesc.Cli;
 [Command("description", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_description.description")]
 public sealed class GenDescDescriptionCommand : ICliPluginCapability, ISupportsJsonOutput
 {
-    private ITranslator? translator;
-    internal void InitializeTranslation(ITranslator? value) => translator = value;
+    private volatile GenDescCliOperations operations = new();
+    internal void SetOperations(GenDescCliOperations value) => operations = value;
     public bool JsonOutput { get; set; }
 
     [DefaultCommand]
@@ -26,6 +25,6 @@ public sealed class GenDescDescriptionCommand : ICliPluginCapability, ISupportsJ
         string? mime = null,
         [Option("fact", Description = GenDescKeys.CatalogNamespace + ".message.cli_help.gen_desc_description.fact")]
         string[]? facts = null) =>
-        new GenDescCliOperations(translator).GenerateDescriptionAsync(file, template, language, mime, facts,
+        operations.GenerateDescriptionAsync(file, template, language, mime, facts,
             JsonOutput, Console.Out, Console.Error);
 }

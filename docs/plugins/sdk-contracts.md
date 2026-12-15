@@ -15,7 +15,7 @@ The package contains only the plugin-authoring surface:
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
   (`ICatalogService`, `IHostCommandApi`, `IPluginDatabaseService`);
-  plugin translations use constructor-injected `ITranslationRegistry`, while the host localizer lives in `SkyCD.UI.Localization`;
+  plugin translations use constructor-injected `ITranslationService`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
 The package deliberately contains **no third-party helper types**. SkiaSharp, XmpCore, Avalonia and
@@ -44,10 +44,8 @@ the upgraded host. See the [SDK migration guide](https://github.com/SkyCD/SkyCD.
   assembly identity for provisioning.
 - `src/`: application internals only. Nothing under `src/` is a plugin reference.
 
-GenDesc references `SkyCD.Plugin.Feature.Translation.Contracts` and uses the SDK's
-`IRequiredPluginConsumer` hook. Install
-[`SkyCD.Plugin.Feature.Translation`](https://github.com/SkyCD/SkyCD.Plugin.Feature.Translation)
-through the installer or marketplace. GenDesc activates when the installed provider is enabled.
+GenDesc uses the SDK's `ITranslationService` to enumerate configured automatic translators and route
+requests to the translator selected in its Options page. Providers implement `IAutomaticTranslatorCapability`.
 
 ## Plugin-to-plugin capability provisioning
 
@@ -59,7 +57,7 @@ and exposes the service contract the consumer asks for.
 - The host hands each enabled consumer an `IPluginServiceContainer` backed by the provider plugin's own DI
   container; the consumer calls `GetService<TService>()` for the contract it depends on. The host never
   scans, ranks or falls back to another plugin, so the package graph alone decides the provider.
-  GenDesc uses this hook through `ITranslationConsumer`.
+  Automatic translation consumers use the host translation service.
 - The provider id counts as a plugin requirement, like `[assembly: RequiredPlugin("provider.id")]`: the
   consumer is not activated while that plugin is missing, disabled or itself gated, and a provider enabled
   later is picked up on the next discovery pass.

@@ -13,7 +13,7 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Loading;
-using SkyCD.Plugin.Feature.Translation.Contracts;
+using SkyCD.SDK.Services;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
@@ -144,7 +144,7 @@ public sealed class PluginLoadContextTests : IDisposable
     [InlineData(typeof(CatalogDocumentRepository))]
     [InlineData(typeof(DatabaseManager))]
     [InlineData(typeof(Collection))]
-    [InlineData(typeof(ITranslator))]
+    [InlineData(typeof(ITranslationService))]
     public void BundledSharedAssembly_UsesHostAssembly(Type sharedType)
     {
         var pluginDir = workspace.CreateDirectory("shared-host");

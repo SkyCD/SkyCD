@@ -119,12 +119,12 @@ public sealed class LocalizationCatalogTests
         Assert.Equal("„GenDesc“ nepavyko sugeneruoti rezultato: vertimo teikėjui nepavyko įvykdyti užklausos.",
             GenDescKeys.DescribeException(exception, localizer));
 
-        const string providerNamespace = "plugins.feature.translation";
+        var assemblyName = diagnostic.GetType().Assembly.GetName().Name!;
+        var providerNamespace = TranslationNamespace.FromAssemblyName(assemblyName, assemblyName);
         var key = ExceptionTranslationKey.FromType(diagnostic.GetType());
         localizer.Register(providerNamespace, culture => culture == "lt"
             ? $"{key}: Vertimo užklausos laikas baigėsi."
             : null);
-        localizer.RegisterPluginNamespace(GenDescPlugin.TranslationProviderId, providerNamespace);
 
         Assert.Equal("Vertimo užklausos laikas baigėsi.", GenDescKeys.DescribeException(exception, localizer));
     }

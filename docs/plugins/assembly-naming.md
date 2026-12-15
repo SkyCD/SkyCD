@@ -32,6 +32,7 @@ Feature / domain roles — what the plugin adds to the application when it is no
 | `Feature` | User-facing catalog tools and workflows that hang off a host surface (menu, modal, embedded window) but are features in their own right, such as motion-capture import or the web browser. |
 | `InternetSource` | Internet-backed catalog sources, including account connectors. |
 | `Ai` | Description generation implementations and providers. |
+| `AutoTranslation` | Automatic translation providers implementing `IAutomaticTranslatorCapability`. Provider settings pages belong to the same assembly. |
 | `Volume` | Media metadata that only applies to mounted volumes and optical data discs, implemented through `IMediaTargetMetadataCapability` with a volume-only `Supports`. |
 | `Sample` | Sample plugins. `<Subject>` names the capability it demonstrates (`Sample.Menu`, `Sample.Modal`, `Sample.Config`). |
 

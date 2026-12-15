@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Feature.Translation.Contracts;
+using SkyCD.Plugin.Feature.GenDesc.Configuration;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
 using SkyCD.Plugin.Feature.GenDesc.Models;
@@ -12,11 +12,11 @@ using SkyCD.Plugin.Feature.GenDesc.Rendering;
 using SkyCD.Plugin.Feature.GenDesc.ViewModels;
 using SkyCD.Plugin.Feature.GenDesc.Views;
 using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Capabilities.Menu;
 using Avalonia.Controls;
 using SkyCD.UI.Dialogs;
 using SkyCD.SDK.Localization;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Services;
 using SkyCD.UI.Localization;
 
@@ -30,18 +30,21 @@ namespace SkyCD.Plugin.Feature.GenDesc;
 /// </summary>
 public sealed class GenDescPlugin :
     IMenuPluginCapability,
-    IRequiredPluginConsumer
+    IPluginSettingsConsumer
 {
-    private readonly ITranslationProvider text;
+    private string GetText(string key) => translationService?.Get(key) ?? GenDescKeys.Text.Get(key);
+
+    private string FormatText(string key, params object[] arguments) =>
+        translationService?.Format(key, arguments) ?? GenDescKeys.Text.Format(key, arguments);
     internal Func<string, double, double, Func<Action, Control>, Task> ShowContentAsync { get; init; } = ContentDialog.ShowAsync;
     private readonly ICatalogService? catalogService;
 
-    public GenDescPlugin(ITranslationRegistry? registry = null,
+    public GenDescPlugin(ITranslationService? registry = null,
         ICatalogService? catalogService = null)
     {
-        text = registry is null ? new ScopedTranslationProvider(GenDescKeys.Text) : registry;
         registry?.RegisterCatalog(Catalogs);
         this.catalogService = catalogService;
+        translationService = registry;
     }
 
     private const string NfoCommandId = "skycd.gendesc.nfo";
@@ -51,14 +54,11 @@ public sealed class GenDescPlugin :
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(GenDescPlugin).Assembly, "SkyCD.Plugin.Feature.GenDesc.Translations.");
 
-    private ITranslator? translator;
+    private readonly ITranslationService? translationService;
+    private volatile string? translatorId;
 
-    internal const string TranslationProviderId = "skycd.translation";
-
-    string IRequiredPluginConsumer.ProviderId => TranslationProviderId;
-
-    void IRequiredPluginConsumer.InitializeRequiredPlugin(IPluginServiceContainer? provider) =>
-        translator = provider?.GetService<ITranslator>();
+    public void ApplySettings(IReadOnlyDictionary<string, string?> settings) =>
+        translatorId = settings.GetValueOrDefault(GenDescConfigurationPlugin.AutomaticTranslatorSetting);
 
     /// <summary>Overrides the user template directory in tests; production uses the shared default.</summary>
     internal string? TemplateDirectory { get; set; }
@@ -66,8 +66,8 @@ public sealed class GenDescPlugin :
     /// <inheritdoc />
     public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
     [
-        new(NfoCommandId, text.Get(GenDescKeys.GenerateNfo), FileMenuLocation, 10, true),
-        new(DescriptionCommandId, text.Get(GenDescKeys.GenerateDescription),
+        new(NfoCommandId, GetText(GenDescKeys.GenerateNfo), FileMenuLocation, 10, true),
+        new(DescriptionCommandId, GetText(GenDescKeys.GenerateDescription),
             FileMenuLocation, 20, true)
     ];
 
@@ -89,13 +89,13 @@ public sealed class GenDescPlugin :
             : null;
         if (entryId is null)
         {
-            await NotifyAsync(context, text.Get(GenDescKeys.NoSelection), cancellationToken);
+            await NotifyAsync(context, GetText(GenDescKeys.NoSelection), cancellationToken);
             return;
         }
 
         if (catalogService is null)
         {
-            await NotifyAsync(context, text.Get(GenDescKeys.HostUnavailable), cancellationToken);
+            await NotifyAsync(context, GetText(GenDescKeys.HostUnavailable), cancellationToken);
             return;
         }
 
@@ -110,14 +110,14 @@ public sealed class GenDescPlugin :
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            await NotifyAsync(context, text.Format(GenDescKeys.GenerationFailed,
+            await NotifyAsync(context, FormatText(GenDescKeys.GenerationFailed,
                 exception.Message), cancellationToken);
             return;
         }
 
         if (record is not { Kind: CatalogRecordKind.File })
         {
-            await NotifyAsync(context, text.Get(GenDescKeys.FileUnavailable), cancellationToken);
+            await NotifyAsync(context, GetText(GenDescKeys.FileUnavailable), cancellationToken);
             return;
         }
 
@@ -128,13 +128,14 @@ public sealed class GenDescPlugin :
         GenDescResult result;
         try
         {
-            var renderer = new GenDescRenderer(GenDescTemplatePaths.LoadAndSeed(TemplateDirectory), translator);
+            var renderer = new GenDescRenderer(GenDescTemplatePaths.LoadAndSeed(TemplateDirectory),
+                translationService, translatorId);
             result = await renderer.RenderAsync(entry, kind, null, null, cancellationToken);
         }
         catch (Exception exception) when (exception is GenDescGenerationException or TemplateSyntaxException
                                               or IOException or UnauthorizedAccessException)
         {
-            await NotifyAsync(context, text.Format(GenDescKeys.GenerationFailed,
+            await NotifyAsync(context, FormatText(GenDescKeys.GenerationFailed,
                 GenDescKeys.DescribeException(exception)), cancellationToken);
             return;
         }
@@ -166,10 +167,10 @@ public sealed class GenDescPlugin :
     private async Task SaveNfoAsync(MenuCommandContext context, GenDescEntryContext entry, GenDescResult result,
         CancellationToken cancellationToken)
     {
-        var title = text.Get(GenDescKeys.SaveNfoTitle) + " - " + entry.FileName;
+        var title = GetText(GenDescKeys.SaveNfoTitle) + " - " + entry.FileName;
         var suggestedName = Path.GetFileNameWithoutExtension(entry.FileName) + ".nfo";
         var viewModel = new NfoSaveDialogViewModel(title, suggestedName, result.Text,
-            path => NotifyAsync(context, text.Format(GenDescKeys.NfoSaved, path),
+            path => NotifyAsync(context, FormatText(GenDescKeys.NfoSaved, path),
                 cancellationToken));
         await ShowContentAsync(title, 520, 240,
             close => new NfoSaveDialogView(viewModel, close));
@@ -177,7 +178,7 @@ public sealed class GenDescPlugin :
 
     private async Task ShowDescriptionAsync(GenDescEntryContext entry, GenDescResult result)
     {
-        var title = text.Get(GenDescKeys.DescriptionTitle) + " - " + entry.FileName;
+        var title = GetText(GenDescKeys.DescriptionTitle) + " - " + entry.FileName;
         await ShowContentAsync(title, 640, 520,
             close => new DescriptionDialogView(title, result.Text, close));
     }

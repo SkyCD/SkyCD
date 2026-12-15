@@ -23,18 +23,40 @@ public sealed class PluginConfigurationStore(IRepository<PluginConfigurationDocu
         }
 
         var document = repository.Get(pluginId);
-        if (document?.Settings is null)
+        return document is null ? GetLegacyTranslationSettings(pluginId) : ReadSettings(document);
+    }
+
+    private IReadOnlyDictionary<string, string?> GetLegacyTranslationSettings(string pluginId)
+    {
+        string[] keys = pluginId switch
+        {
+            "skycd.autotranslation.google" => ["google.apiKey"],
+            "skycd.autotranslation.deepl" => ["deepl-free.apiKey", "deepl-pro.apiKey"],
+            "skycd.autotranslation.microsoft" => ["azure.apiKey", "azure.region"],
+            _ => []
+        };
+        if (keys.Length == 0)
         {
             return new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         }
 
-        return document.Settings
-            .Where(static setting => !string.IsNullOrWhiteSpace(setting.Key))
-            .ToDictionary(
-                static setting => setting.Key,
-                static setting => setting.Value?.ToString(),
-                StringComparer.OrdinalIgnoreCase);
+        var legacy = ReadSettings(repository.Get("skycd.translation"));
+        var result = legacy.Where(setting => keys.Contains(setting.Key, StringComparer.OrdinalIgnoreCase))
+            .ToDictionary(setting => setting.Key, setting => setting.Value, StringComparer.OrdinalIgnoreCase);
+        if (legacy.GetValueOrDefault("backend") is { } backend &&
+            (keys.Contains(backend + ".apiKey") || (pluginId == "skycd.autotranslation.google" && backend == "google-web")))
+        {
+            result["backend"] = backend;
+        }
+
+        return result;
     }
+
+    private static IReadOnlyDictionary<string, string?> ReadSettings(PluginConfigurationDocument? document) =>
+        document?.Settings?.Where(static setting => !string.IsNullOrWhiteSpace(setting.Key))
+            .ToDictionary(static setting => setting.Key, static setting => setting.Value?.ToString(),
+                StringComparer.OrdinalIgnoreCase)
+        ?? new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Persists the settings accepted by the user for the given plugin.

@@ -389,7 +389,11 @@ public partial class App : Avalonia.Application
         ServiceProvider.RegisterInstance<PluginMenuExceptionTranslator>(
             (pluginId, exception) => LocalizationService.Current.FindExceptionTranslation(exception, pluginId));
         ServiceProvider.RegisterInstance<PluginTranslationResolver>(
-            namespaceName => new ScopedTranslationProvider(LocalizationService.Current.ForNamespace(namespaceName)));
+            namespaceName =>
+                    {
+                        var scope = LocalizationService.Current.ForNamespace(namespaceName);
+                        return (key => scope.Get(key), (key, arguments) => scope.Format(key, arguments));
+                    });
         ServiceProvider.RegisterInstance<INetworkAvailability>(NetworkAvailability.Current);
         return ServiceProvider.RegisterChildContainer(static registrator =>
         {

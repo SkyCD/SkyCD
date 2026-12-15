@@ -32,6 +32,7 @@ $allowedKinds = @(
     "Feature",
     "InternetSource",
     "Ai",
+    "AutoTranslation",
     "Volume",
     "Sample"
 )

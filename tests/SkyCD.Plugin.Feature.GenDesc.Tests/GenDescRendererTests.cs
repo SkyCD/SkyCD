@@ -3,8 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
-using System.Threading;
-using SkyCD.Plugin.Feature.Translation.Contracts;
 using SkyCD.Plugin.Feature.GenDesc.Exceptions;
 using SkyCD.Plugin.Feature.GenDesc.Models;
 using SkyCD.Plugin.Feature.GenDesc.Parsing;
@@ -28,7 +26,8 @@ public class GenDescRendererTests
         Assert.Contains("A short plot.", new GenDescRenderer(Store(template)).Render(context, template.Kind, "lt").Text);
         Assert.Empty(provider.Values);
 
-        var result = await new GenDescRenderer(Store(template), provider).RenderAsync(context, template.Kind, "lt", null);
+        var result = await new GenDescRenderer(Store(template), new TestAutomaticTranslator(provider.Translate), TestAutomaticTranslator.Id)
+            .RenderAsync(context, template.Kind, "lt", null);
         Assert.Equal("Example Movie\nTrumpas siužetas.\nTrumpas siužetas.", result.Text);
         Assert.Equal("A short plot.", Assert.Single(provider.Values));
         Assert.Equal("lt", provider.Language);
@@ -47,7 +46,8 @@ public class GenDescRendererTests
         var context = MovieContext(("Genre", "Science Fiction"), ("Plot", "A short plot."));
         var provider = new RecordingTranslator();
 
-        var result = await new GenDescRenderer(Store(template), provider).RenderAsync(context, template.Kind, "lt", null);
+        var result = await new GenDescRenderer(Store(template), new TestAutomaticTranslator(provider.Translate), TestAutomaticTranslator.Id)
+            .RenderAsync(context, template.Kind, "lt", null);
 
         Assert.Equal("Mokslinė fantastika: Trumpas siužetas.", result.Text.Trim());
         Assert.Equal(new[] { "Science Fiction", "A short plot." }, provider.Values);
@@ -60,7 +60,8 @@ public class GenDescRendererTests
             body: "{{ Plot | translate }}");
         var context = MovieContext(("Plot", "A short plot."));
         var providerFailure = new InvalidOperationException("Provider diagnostic detail.");
-        var renderer = new GenDescRenderer(Store(template), new FailingTranslator(providerFailure));
+        var translator = new TestAutomaticTranslator((_, _) => throw providerFailure);
+        var renderer = new GenDescRenderer(Store(template), translator, TestAutomaticTranslator.Id);
 
         var failure = await Assert.ThrowsAsync<GenDescGenerationException>(() =>
             renderer.RenderAsync(context, template.Kind, "lt", null));
@@ -69,31 +70,24 @@ public class GenDescRendererTests
         Assert.DoesNotContain(providerFailure.Message, failure.Message);
     }
 
-    private sealed class FailingTranslator(InvalidOperationException failure) : ITranslator
-    {
-        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
-            CancellationToken cancellationToken) =>
-            Task.FromException<IReadOnlyList<string>>(failure);
-    }
-
-    private sealed class RecordingTranslator : ITranslator
+    private sealed class RecordingTranslator
     {
         public List<string> Values { get; } = [];
         public string? Language { get; private set; }
 
-        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> values, string language,
-            CancellationToken cancellationToken)
+        public string Translate(string value, string language)
         {
-            Values.AddRange(values);
+            Values.Add(value);
             Language = language;
-            return Task.FromResult<IReadOnlyList<string>>(Assert.Single(values) switch
+            return value switch
             {
-                "Science Fiction" => ["Mokslinė fantastika"],
-                "A short plot." => ["Trumpas siužetas."],
-                var value => throw new ArgumentException($"Unexpected translation input '{value}'.")
-            });
+                "Science Fiction" => "Mokslinė fantastika",
+                "A short plot." => "Trumpas siužetas.",
+                _ => throw new ArgumentException($"Unexpected translation input '{value}'.")
+            };
         }
     }
+
     private static TemplateStore Store(params TemplateInfo[] templates) => new(templates);
 
     private static TemplateInfo Template(string id, string kind, string category, string language = "en",

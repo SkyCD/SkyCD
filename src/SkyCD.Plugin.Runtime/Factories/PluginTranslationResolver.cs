@@ -1,6 +1,7 @@
-using SkyCD.SDK.Localization;
+using System;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
-/// <summary>Resolves the host lookup service for a plugin translation namespace.</summary>
-public delegate ITranslationProvider? PluginTranslationResolver(string namespaceName);
+/// <summary>Resolves catalog lookup delegates for a plugin translation namespace.</summary>
+public delegate (Func<string, string> Get, Func<string, object[], string> Format)? PluginTranslationResolver(
+    string namespaceName);
