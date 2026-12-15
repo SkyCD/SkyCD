@@ -109,7 +109,16 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         catch (CatalogSaveIOException destinationError) when (commitElevated is not null)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var staging = Directory.CreateTempSubdirectory("skycd-elevate-");
+            DirectoryInfo staging;
+            try
+            {
+                staging = Directory.CreateTempSubdirectory("skycd-elevate-");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                throw new CatalogSaveStagingException(Path.GetTempPath(), exception, destinationError);
+            }
+
             var stagedFile = Path.Combine(staging.FullName, Path.GetFileName(destination));
             try
             {
@@ -122,14 +131,9 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                     throw;
                 }
             }
-            catch (CatalogSaveStagingException stagingError)
-            {
-                throw new CatalogSaveStagingException(stagingError.DirectoryPath, stagingError, destinationError);
-            }
             finally
             {
-                ElevatedCatalogSave.DeleteTemporaryFile(stagedFile);
-                try { staging.Delete(); }
+                try { staging.Delete(recursive: true); }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
             }
         }
