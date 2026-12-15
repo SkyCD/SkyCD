@@ -7,6 +7,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Extensions;
 using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using Xunit;
