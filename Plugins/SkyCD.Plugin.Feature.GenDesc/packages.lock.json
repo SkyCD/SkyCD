@@ -74,7 +74,7 @@
         "type": "Direct",
         "requested": "[0.1.0-alpha.14, 0.1.0-alpha.14]",
         "resolved": "0.1.0-alpha.14",
-        "contentHash": "EXsqkEH4aCSNuJzO7Pj7fe3kAtxXtuO1V2T7TovPKtwUf1RQU+oJXz6PyAlu7HwiLSdsB337Q6lJ54wE+CtWRw==",
+        "contentHash": "PrY/67L91qN1MCa00e5KK8lCu3TPVyYCAgH1YhM/4rQnjM9D3CVqMpk3sh5C5HG65+dehmc3RK1DsqtX2Gyv0Q==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
