@@ -39,8 +39,6 @@ public sealed class CatalogDocument
     /// <summary>A status name read from ASCD that has no matching local definition.</summary>
     public string? UnresolvedAscdStatus { get; set; }
 
-    public string? GetTextExcerpt() => Properties.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) as string;
-
     private static readonly JsonSerializerOptions LocationJsonOptions = new() { PropertyNameCaseInsensitive = true };
     private PropertiesCollection properties = new();
 

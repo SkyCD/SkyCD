@@ -2426,7 +2426,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         batchId is null ? [] : mediaCacheStore.GetStagedRecords(batchId);
                     var withExcerpts = documents.Select((document, index) =>
                     {
-                        if (prepared[index].GetTextExcerpt() is not { } excerpt) return document;
+                        if (prepared[index].Properties.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) is not string excerpt) return document;
                         var properties = new PropertiesCollection(document.Properties)
                         {
                             [KnownPropertyKeys.TextExcerpt] = excerpt

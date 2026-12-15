@@ -110,7 +110,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         capability.Release();
         await adding.WaitAsync(TimeSpan.FromSeconds(10));
         var cataloged = Assert.IsType<CatalogDocument>(catalog.Get(firstFile.Id));
-        Assert.Equal("searchable file body", cataloged.GetTextExcerpt());
+        Assert.Equal("searchable file body", cataloged.Properties[KnownPropertyKeys.TextExcerpt]);
         var match = Assert.Single(CatalogFindService.Search(catalog.GetAll(), "searchable file body"));
         Assert.Equal(firstFile.Id, match.Document.Id);
         Assert.Equal(1, capability.Calls);
@@ -124,7 +124,7 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         Assert.Equal(1, capability.Calls);
         Assert.Equal(MediaCacheRecordState.Captured, Assert.Single(viewModel.MediaCache.GetRecordsForEntry(firstFile.Id)).State);
         Assert.Empty(viewModel.MediaCache.GetRecordsForEntry(secondFile.Id));
-        Assert.Equal("searchable file body", catalog.Get(firstFile.Id)?.GetTextExcerpt());
+        Assert.Equal("searchable file body", catalog.Get(firstFile.Id)?.Properties[KnownPropertyKeys.TextExcerpt]);
     }
 
     private sealed class CountingMetadataCapability : FixtureFileGatherer

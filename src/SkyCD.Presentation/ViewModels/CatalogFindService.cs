@@ -80,7 +80,7 @@ public static class CatalogFindService
         string query,
         CatalogSearchFieldLookup? fieldLookup)
     {
-        if (Matches(document.GetTextExcerpt(), query))
+        if (Matches(document.Properties.GetValueOrDefault(KnownPropertyKeys.TextExcerpt) as string, query))
         {
             return KnownPropertyKeys.TextExcerpt;
         }
