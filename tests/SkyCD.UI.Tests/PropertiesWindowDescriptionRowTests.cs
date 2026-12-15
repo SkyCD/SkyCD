@@ -1,5 +1,7 @@
 using SkyCD.Presentation.Localization;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Threading;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -11,8 +13,15 @@ using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
+using SkyCD.Documents;
 using SkyCD.Documents.Collections;
+using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Host.Media;
+using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities.Media;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Properties;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -127,7 +136,7 @@ public class PropertiesWindowDescriptionRowTests
             Assert.Null(viewModel.Description);
 
             viewModel.Description = new DescriptionViewModel(
-                "Stored text from a later read", service: null, "item");
+                "Stored text from a later read", metadata: null, "item");
             Dispatcher.UIThread.RunJobs();
 
             // The control rebuilds from the view model’s rows; the row appears once, first, with its value.
@@ -140,6 +149,75 @@ public class PropertiesWindowDescriptionRowTests
         finally
         {
             window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task DescriptionActionsFitThePropertiesWindowWithLocalizedLabels()
+    {
+        var previousCulture = LocalizationService.Current.CurrentCulture;
+        using var workspace = new TestWorkspace();
+        using var database = new Couchbase.Lite.Database("description",
+            new Couchbase.Lite.DatabaseConfiguration { Directory = workspace.Root });
+        var collection = database.GetDefaultCollection();
+        var repository = new CatalogDocumentRepository();
+        repository.Initialize(typeof(CatalogDocument), collection.Name, collection);
+        var entry = new CatalogDocument { Id = "item", Name = "pavyzdys.txt" };
+        repository.Save(entry.Id, entry);
+        using var store = new InMemoryMediaCacheStore();
+        var workflow = new CatalogMetadataWorkflow(repository, store,
+            new MediaExtensionManager([new MediaProvider("test-provider", "1", new DescriptionGatherer())]));
+
+        LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo("lt"));
+        try
+        {
+            var (window, viewModel, list) = ShowProperties(new PropertiesCollection());
+            try
+            {
+                viewModel.InitializeDescription(workflow, entry.Id);
+                Dispatcher.UIThread.RunJobs();
+
+                var description = Assert.IsType<DescriptionViewModel>(viewModel.Description);
+                Assert.Contains(list.GetVisualDescendants().OfType<Button>(), button =>
+                    button.IsEffectivelyVisible && button.IsEnabled && Equals(button.Command, description.GenerateCommand));
+
+                await description.GenerateCommand.ExecuteAsync(null);
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal("Pavyzdinis sugeneruotas aprašymas.", description.DescriptionText);
+                var actions = list.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible &&
+                    (Equals(button.Command, description.GenerateCommand) || Equals(button.Command, description.CopyCommand) ||
+                     Equals(button.Command, description.ClearCommand))).ToArray();
+                Assert.Equal(3, actions.Length);
+                Assert.All(actions, button =>
+                {
+                    var point = button.TranslatePoint(new Point(button.Bounds.Width, 0), window);
+                    Assert.NotNull(point);
+                    Assert.InRange(point.Value.X, 0, window.Bounds.Width);
+                });
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            LocalizationService.Current.SetCulture(previousCulture);
+        }
+    }
+
+    private sealed class DescriptionGatherer : IMetadataGatherer
+    {
+        public string SourceId => "description";
+        public string DisplayName => "Description";
+        public bool IsOptIn => true;
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
+        {
+            properties[KnownPropertyKeys.Description] = "Pavyzdinis sugeneruotas aprašymas.";
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
 

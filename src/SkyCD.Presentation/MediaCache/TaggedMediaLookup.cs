@@ -41,14 +41,14 @@ internal static class TaggedMediaLookup
 
     private static TaggedMediaQuery? ReadQuery(MediaCacheRecord record, bool isMusic, bool isComic)
     {
-        var title = CatalogDescriptionService.ReadValue(record, "Title")?.Trim();
-        if (isComic && string.IsNullOrEmpty(title)) title = CatalogDescriptionService.ReadValue(record, "Series")?.Trim();
+        var title = CatalogMetadataWorkflow.ReadValue(record, "Title")?.Trim();
+        if (isComic && string.IsNullOrEmpty(title)) title = CatalogMetadataWorkflow.ReadValue(record, "Series")?.Trim();
         var creator = isComic
-            ? ComicCreators(CatalogDescriptionService.ReadValue(record, "Writer"))
-            : CatalogDescriptionService.ReadValue(record, isMusic ? "Artist" : "Authors")?.Trim();
+            ? ComicCreators(CatalogMetadataWorkflow.ReadValue(record, "Writer"))
+            : CatalogMetadataWorkflow.ReadValue(record, isMusic ? "Artist" : "Authors")?.Trim();
         var identifier = isMusic
             ? ReadRecordingId(record)
-            : isComic ? null : TaggedMediaQuery.Isbn(CatalogDescriptionService.ReadValue(record, "Identifier"));
+            : isComic ? null : TaggedMediaQuery.Isbn(CatalogMetadataWorkflow.ReadValue(record, "Identifier"));
         return identifier is not null || (title is { Length: > 0 and <= 512 } && creator is { Length: > 0 and <= 512 })
             ? new TaggedMediaQuery(identifier, title, creator)
             : null;
@@ -62,6 +62,6 @@ internal static class TaggedMediaLookup
     }
 
     private static string? ReadRecordingId(MediaCacheRecord record) =>
-        Guid.TryParseExact(CatalogDescriptionService.ReadValue(record, "MusicBrainzRecordingId"), "D", out var id) &&
+        Guid.TryParseExact(CatalogMetadataWorkflow.ReadValue(record, "MusicBrainzRecordingId"), "D", out var id) &&
         id != Guid.Empty ? id.ToString("D") : null;
 }

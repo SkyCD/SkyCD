@@ -181,7 +181,6 @@ public static class AppUiKeys
     public const string EnableAiDescriptionPlugin = "core.window.general.enable_ai_description_plugin";
     public const string AiGroup = "core.window.general.ai_group";
     public const string UiGroup = "core.window.general.ui_group";
-    public const string AiImplementation = "core.window.general.ai_implementation";
     public const string AiProvider = "core.window.general.ai_provider";
     public const string AiProviderCategory = "core.window.general.ai_provider_category";
     public const string AiProviderAddress = "core.window.general.ai_provider_address";
@@ -523,14 +522,12 @@ public static class AppUiKeys
     public const string AiDescription = "core.window.general.ai_description";
     public const string Description = "core.dialog.description.field";
     public const string DescriptionEmpty = "core.dialog.description.empty";
+    public const string DescriptionMetadataSource = "core.dialog.description.metadata_source";
     public const string DescriptionCatalogSource = "core.dialog.description.catalog_source";
     public const string AiDescriptionShort = "core.window.general.ai_description_short";
     public const string Generate = "core.menu.catalog.generate";
     public const string Regenerate = "core.window.general.regenerate";
     public const string CopyDescription = "core.window.general.copy_description";
-    public const string AiDescriptionCurrent = "core.window.general.ai_description_current";
-    public const string AiDescriptionStale = "core.window.general.ai_description_stale";
-    public const string AiDescriptionUnavailable = "core.message.general.ai_description_unavailable";
     public const string DestinationLocalInference = "core.window.general.destination_local_inference";
     public const string DestinationCloud = "core.window.general.destination_cloud";
     public const string DestinationUnknown = "core.window.general.destination_unknown";

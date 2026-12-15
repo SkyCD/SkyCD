@@ -1,5 +1,6 @@
 using SkyCD.Presentation.Localization;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using DryIoc;
@@ -164,25 +165,18 @@ public sealed class AiDescriptionUiContractTests
             foreach (var key in new[]
                      {
                          "ai_description:", "catalog_source:",
-                         "regenerate:", "ai_description_stale:", "destination_unknown:"
+                         "regenerate:", "description:", "destination_unknown:"
                      })
             {
                 Assert.Contains(key, ui, StringComparison.Ordinal);
             }
 
-            foreach (var key in new[]
-                     {
-                         "ai_description_provider:",
-                         "ai_description_provenance:", "ai_description_batch_summary:"
-                     })
-            {
-                Assert.Contains(key, text, StringComparison.Ordinal);
-            }
+            Assert.Contains("generate_failed:", text, StringComparison.Ordinal);
 
             Assert.DoesNotContain("text.GenerateAiDescriptions:", text, StringComparison.Ordinal);
             Assert.DoesNotContain("text.AiDescriptionAdoptConfirmation:", text, StringComparison.Ordinal);
 
-            Assert.Contains("ai_description:", metadata, StringComparison.Ordinal);
+            Assert.Contains("description:", metadata, StringComparison.Ordinal);
         }
     }
 
@@ -223,8 +217,6 @@ public sealed class AiDescriptionUiContractTests
         Assert.NotNull(dialog.Description);
         Assert.Equal("Imported description", dialog.Description!.DescriptionText);
         Assert.Equal(DescriptionCatalogSourceText, dialog.Description.SourceText);
-        Assert.False(dialog.Description.IsAiSourced);
-        Assert.False(dialog.Description.HasActions);
         Assert.True(dialog.InfoProperties.ContainsKey("Size"));
 
         // Exactly one description row, carrying the stored value; AI text never replaces it.
@@ -265,14 +257,13 @@ public sealed class AiDescriptionUiContractTests
 
         public CouchbaseMediaCacheStore Store { get; }
 
-        public AiDescriptionService Service(string entryId, string text)
+        public CatalogMetadataWorkflow Service(string entryId, string text)
         {
-            var descriptions = new CatalogDescriptionService(Catalog, Store);
-            var context = descriptions.Build(entryId, new());
-            descriptions.Save(context, new GeneratedDescription(
-                text, "agent", "model", "1.0.0", "prompt", "English",
-                "content-based AI description", "local-inference", DateTimeOffset.UtcNow));
-            return new AiDescriptionService(Catalog, Store);
+            var workflow = new CatalogMetadataWorkflow(Catalog, Store, new SkyCD.Plugin.Host.Media.MediaExtensionManager([]));
+            var fingerprint = MediaSourceFingerprint.ForCatalogEntry(Catalog.Get(entryId)!, Catalog.GetAll());
+            workflow.SaveOnlineMetadata(entryId, fingerprint, new Dictionary<string, string> { ["Description"] = text },
+                [], DateTimeOffset.UtcNow);
+            return workflow;
         }
 
         public void Dispose()

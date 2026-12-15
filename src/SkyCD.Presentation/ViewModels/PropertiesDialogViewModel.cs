@@ -186,7 +186,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// Attaches the offline AI description actions to the unified description field. Imported or
     /// user-entered catalog text keeps winning; AI output only fills an empty description.
     /// </summary>
-    public void InitializeDescription(AiDescriptionService service, string entryId)
+    public void InitializeDescription(CatalogMetadataWorkflow service, string entryId)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentException.ThrowIfNullOrWhiteSpace(entryId);
@@ -227,7 +227,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     {
         // The row template binds to the nested surface directly, while the row itself is rebuilt from
         // InfoProperties, which carries the projected description text.
-        if (e.PropertyName is nameof(DescriptionViewModel.DescriptionText) or nameof(DescriptionViewModel.HasDescription))
+        if (e.PropertyName is nameof(DescriptionViewModel.DescriptionText) or nameof(DescriptionViewModel.HasDescription)
+            or nameof(DescriptionViewModel.CanShowGenerate))
         {
             NotifyDescriptionStateChanged();
         }
@@ -423,7 +424,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             excludedKeys.Add(sizeKey);
         }
 
-        if (Description is { HasDescription: true })
+        var showDescription = Description is { HasDescription: true } or { CanShowGenerate: true };
+        if (showDescription)
         {
             reservedLabels.Add(KnownPropertyKeys.Description);
             reservedLabels.Add(header);
@@ -436,7 +438,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         }
 
         var rows = NormalizeInfoProperties(sourceProperties, valueLocalizer, excludedKeys, reservedLabels, out storedKeys);
-        if (Description is { HasDescription: true } description)
+        if (showDescription && Description is { } description)
         {
             var label = rows.ContainsKey(header) ? KnownPropertyKeys.Description : header;
             rows.Add(label, description.DescriptionText);

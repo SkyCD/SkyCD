@@ -220,9 +220,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public event EventHandler? RenameRequested;
 
     private MenuExtensionManager menuExtensionManager;
-    private DescriptionExtensionManager descriptionExtensionManager = new([]);
-    private MediaExtensionManager? onlineMetadataService;
-    private AiDescriptionService? aiDescriptionService;
+    private MediaExtensionManager? metadataExtensionManager;
     private CatalogMetadataWorkflow? catalogMetadataWorkflow;
     private CancellationTokenSource? pluginCommandCancellation;
     private MediaMetadataService? mediaMetadataService;
@@ -302,29 +300,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TreeContextMenuItems));
     }
 
-    /// <summary>
-    /// Rebinds the AI description capability after plugins are discovered or reloaded. Descriptions that
-    /// were already captured stay readable both with and without a provider.
-    /// </summary>
-    public void RefreshDescriptionServices(DescriptionExtensionManager updatedManager,
-        MediaExtensionManager? onlineMetadata = null)
+    public void RefreshMetadataWorkflow(MediaExtensionManager metadata)
     {
-        descriptionExtensionManager = updatedManager ?? throw new ArgumentNullException(nameof(updatedManager));
-        onlineMetadataService = onlineMetadata;
-        RebuildDescriptionService();
+        metadataExtensionManager = metadata;
+        RebuildMetadataWorkflow();
         RebuildMenuItems();
         OnPropertyChanged(nameof(ToolsMenuItems));
         RefreshTopMenuState();
     }
 
-    private void RebuildDescriptionService()
+    private void RebuildMetadataWorkflow()
     {
-        aiDescriptionService = catalogRepository is null
-            ? null
-            : new AiDescriptionService(catalogRepository, mediaCacheStore, descriptionExtensionManager.Capability,
-                aiScanPolicyFactory, descriptionExtensionManager.ActivePluginId);
-        catalogMetadataWorkflow = catalogRepository is not null && onlineMetadataService is not null
-            ? new CatalogMetadataWorkflow(catalogRepository, mediaCacheStore, onlineMetadataService)
+        catalogMetadataWorkflow = catalogRepository is not null && metadataExtensionManager is not null
+            ? new CatalogMetadataWorkflow(catalogRepository, mediaCacheStore, metadataExtensionManager, optInPolicy: aiScanPolicyFactory)
             : null;
     }
 
@@ -451,7 +439,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTopMenuState();
         localizationSubscription = LocalizationObserver.Observe(this, static vm => vm.RefreshLocalization());
         AttachHistoryNotifications();
-        RebuildDescriptionService();
+        RebuildMetadataWorkflow();
 
         try
         {
@@ -2458,7 +2446,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                             }
                         }
                     }
-                    if (describeNewFiles && aiDescriptionService is not null)
+                    if (describeNewFiles && catalogMetadataWorkflow?.CanRunOptInLookup == true)
                     {
                         var existingIds = existing.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
                         var published = result is ScanPublishResult scan ? scan.PublishedDocuments : prepared;
@@ -2485,33 +2473,46 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private async Task DescribeAddedFilesAsync(string[] entryIds, IOperationProgress? progress, CancellationToken cancellationToken)
     {
-        if (entryIds.Length == 0 || aiDescriptionService is not { } service || cancellationToken.IsCancellationRequested)
+        if (entryIds.Length == 0 || catalogMetadataWorkflow is not { } metadata || !metadata.CanRunOptInLookup ||
+            catalogRepository is not { } repository || cancellationToken.IsCancellationRequested)
             return;
 
+        var localization = LocalizationService.Current;
+        var stage = localization.Get(AppUiKeys.AiDescriptionBatch);
+        progress?.ReportStage(stage, stageCurrent: 0, stageTotal: entryIds.Length);
+        var completed = 0;
         try
         {
-            if (!service.GetProviderInfo().IsEnabled) return;
-
-            var localization = LocalizationService.Current;
-            var stage = localization.Get(AppUiKeys.AiDescriptionBatch);
-            progress?.ReportStage(stage, stageCurrent: 0, stageTotal: entryIds.Length);
-            IProgress<AiDescriptionBatchProgress>? descriptionProgress = progress is null ? null :
-                new Progress<AiDescriptionBatchProgress>(item => progress.ReportItem(item.Item.Name,
-                    stagePercentage: 100.0 * item.Completed / item.Total, stageCurrent: item.Completed, stageTotal: item.Total));
-            var result = await Task.Run(() => service.GenerateBatchAsync(entryIds, regenerate: false,
-                descriptionProgress, cancellationToken, attachOriginalFiles: true));
-            var summary = localization.Format(TextKeys.AiDescriptionBatchSummary, result.GeneratedCount,
-                result.SkippedCount, result.FailedCount, result.CancelledCount);
-            if (result.FailedCount > 0) progress?.ReportWarning(summary, stage: stage);
-            else progress?.ReportInfo(summary, stage: stage);
+            await Parallel.ForEachAsync(entryIds, new ParallelOptions
+            {
+                MaxDegreeOfParallelism = 2,
+                CancellationToken = cancellationToken
+            }, async (entryId, token) =>
+            {
+                var entry = repository.Get(entryId);
+                try
+                {
+                    if (entry is not null && !entry.Properties.Any(property =>
+                            property.Key.Equals(KnownPropertyKeys.Description, StringComparison.OrdinalIgnoreCase) &&
+                            !string.IsNullOrWhiteSpace(property.Value?.ToString())) &&
+                        metadata.ReadField(entryId, KnownPropertyKeys.Description) is null)
+                    {
+                        await metadata.EnrichAsync(entryId, token, requestedField: KnownPropertyKeys.Description,
+                            includeOptIn: true, attachOriginalFile: true);
+                    }
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    progress?.ReportWarning(PresentationExceptionText.Describe(exception), stage: stage);
+                }
+                var count = Interlocked.Increment(ref completed);
+                progress?.ReportItem(entry?.Name ?? entryId, stagePercentage: 100.0 * count / entryIds.Length,
+                    stageCurrent: count, stageTotal: entryIds.Length);
+            });
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // The catalog publication has already completed.
-        }
-        catch (Exception exception)
-        {
-            progress?.ReportWarning(LocalizationService.Current.Format(TextKeys.AiDescriptionBatchFailed, PresentationExceptionText.Describe(exception)));
         }
     }
 
@@ -4343,9 +4344,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     tagService.GetEntryTagIds(SelectedBrowserItem.Id));
             }
 
-            if (aiDescriptionService is not null)
+            if (catalogMetadataWorkflow is not null)
             {
-                dialog.InitializeDescription(aiDescriptionService, SelectedBrowserItem.Id);
+                dialog.InitializeDescription(catalogMetadataWorkflow, SelectedBrowserItem.Id);
             }
 
             AttachDetailsTabs(dialog, initialDetailsTabKey);
@@ -5289,34 +5290,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         finally { pluginCommandCancellation = null; }
     }
 
-    private sealed class ViewModelHostCommandApi(MainWindowViewModel viewModel) : IDescriptionHostApi
+    private sealed class ViewModelHostCommandApi(MainWindowViewModel viewModel) : IHostCommandApi
     {
-        private readonly string? catalogPath = viewModel.CurrentCatalogPath;
-        private readonly string? descriptionEntryId = viewModel.GetSelectedBrowserItems() is { Count: 1 } selected ? selected[0].Id : null;
-
         /// <summary>Gets whether the command issued a notification that must outlive its completion status.</summary>
         public bool Notified { get; private set; }
-
-        public Task<DescriptionContext> GetDescriptionContextAsync(DescriptionContextOptions options, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (viewModel.isDisposed || catalogPath != viewModel.CurrentCatalogPath || descriptionEntryId is null || viewModel.catalogRepository is null)
-                throw new DescriptionContextChangedException();
-            return Task.FromResult(new CatalogDescriptionService(viewModel.catalogRepository, viewModel.mediaCacheStore).Build(descriptionEntryId, options));
-        }
-
-        public async Task SaveGeneratedDescriptionAsync(DescriptionContext context, GeneratedDescription description, CancellationToken cancellationToken)
-        {
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (viewModel.isDisposed || catalogPath != viewModel.CurrentCatalogPath || descriptionEntryId != context.EntryId || viewModel.catalogRepository is null)
-                    throw new DescriptionContextChangedException();
-                new CatalogDescriptionService(viewModel.catalogRepository, viewModel.mediaCacheStore).Save(context, description);
-                viewModel.MarkCatalogEdited(isUndoRecorded: false);
-                viewModel.RefreshBrowserItemsForSelection();
-            });
-        }
 
         public Task NavigateToNodeAsync(long nodeId, CancellationToken cancellationToken = default)
         {

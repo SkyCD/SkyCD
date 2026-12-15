@@ -25,10 +25,9 @@ using Xunit;
 namespace SkyCD.App.Tests;
 
 /// <summary>
-/// Issue #462: AI descriptions must be readable and searchable offline, must never generate as a side
-/// effect of reading, must stay separate from user comments, and explicit passes must be cancellable.
+/// Exercises metadata gathering, field requests, and persistence through the catalog workflow.
 /// </summary>
-public sealed class AiDescriptionTests : IDisposable
+public sealed class CatalogMetadataWorkflowTests : IDisposable
 {
     private readonly AppDataSandbox sandbox = new();
 
@@ -116,13 +115,13 @@ public sealed class AiDescriptionTests : IDisposable
             now.AddSeconds(1), preserveMissingFacts: true);
 
         var record = Assert.Single(store.GetRecordsForEntry(movie.Id));
-        Assert.Equal("Earlier title", CatalogDescriptionService.ReadValue(record, "Title"));
-        Assert.Equal("Drama", CatalogDescriptionService.ReadValue(record, "Genre"));
-        Assert.Equal("New director", CatalogDescriptionService.ReadValue(record, "Director"));
-        Assert.Equal("imdb, wikipedia", CatalogDescriptionService.ReadValue(record,
-            CatalogDescriptionService.OnlineMetadataSourcesKey));
+        Assert.Equal("Earlier title", CatalogMetadataWorkflow.ReadValue(record, "Title"));
+        Assert.Equal("Drama", CatalogMetadataWorkflow.ReadValue(record, "Genre"));
+        Assert.Equal("New director", CatalogMetadataWorkflow.ReadValue(record, "Director"));
+        Assert.Equal("imdb, wikipedia", CatalogMetadataWorkflow.ReadValue(record,
+            CatalogMetadataWorkflow.OnlineMetadataSourcesKey));
         Assert.Equal("https://imdb.test/title/1 https://wikipedia.test/wiki/Film",
-            CatalogDescriptionService.ReadValue(record, CatalogDescriptionService.OnlineMetadataSourceUrlsKey));
+            CatalogMetadataWorkflow.ReadValue(record, CatalogMetadataWorkflow.OnlineMetadataSourceUrlsKey));
         var editor = new MissingDataEditor(stack.Catalog, store);
         Assert.Equal(new[] { "Description" }, editor.GetMissingFields(movie.Id));
     }
@@ -173,52 +172,40 @@ public sealed class AiDescriptionTests : IDisposable
         Assert.Empty(editor.GetMissingFields(mp4.Id));
     }
 
-    private static void SaveDescription(Stack stack, IMediaCacheStore store, string entryId, string text,
-        string destination = "local-inference")
+    private sealed class DescriptionGatherer : IMetadataGatherer
     {
-        var descriptions = new CatalogDescriptionService(stack.Catalog, store);
-        var context = descriptions.Build(entryId, new(Filename: true, Metadata: true, Text: true));
-        descriptions.Save(context, new GeneratedDescription(
-            text, "fake-agent", "fake-model", "1.0.0", "prompt-v1", "English",
-            "content-based AI description", destination, DateTimeOffset.UtcNow));
-    }
+        public string SourceId => "description";
+        public string DisplayName => "Description";
+        public bool IsOptIn => true;
 
-    private sealed class FakeCapability : IDescriptionGeneratorCapability, IDescriptionGenerationPlanner
-    {
-        private readonly Func<DescriptionContext, CancellationToken, Task<GeneratedDescription>>? generate;
-        private readonly DescriptionGenerationPlan plan;
-        private int calls;
+        public bool IsSupported(MetadataGatheringInput input) => true;
 
-        public FakeCapability(
-            Func<DescriptionContext, CancellationToken, Task<GeneratedDescription>>? generate = null,
-            DescriptionGenerationPlan? plan = null)
+        public int Calls { get; private set; }
+        public string? SeenTitle { get; private set; }
+        public string? SeenExcerpt { get; private set; }
+        public byte[]? SeenThumbnail { get; private set; }
+        public byte[]? SeenCover { get; private set; }
+        public string? SeenFileName { get; private set; }
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
-            this.generate = generate;
-            this.plan = plan ?? new DescriptionGenerationPlan(
-                true, "fake-provider", "2.0.0", "fake-model", "cloud",
-                new DescriptionContextOptions(Filename: true, Metadata: true));
+            using var input = new MetadataGatheringInput();
+            return GatherAsync(target, properties, input, cancellationToken);
         }
 
-        public int Calls => Volatile.Read(ref calls);
-
-        public string ImplementationId => "fake";
-
-        public string ImplementationName => "Fake";
-
-
-        public Task<GeneratedDescription> GenerateAsync(DescriptionContext context, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+            MetadataGatheringInput input, CancellationToken cancellationToken)
         {
-            var call = Interlocked.Increment(ref calls);
-            return generate is null
-                ? Task.FromResult(Describe($"generated-{call}"))
-                : generate(context, cancellationToken);
+            Calls++;
+            SeenFileName = input.FileName;
+            SeenTitle = properties.TryGetValue("Title", out var title) ? title as string : null;
+            SeenExcerpt = properties.TryGetValue("TextExcerpt", out var excerpt) ? excerpt as string : null;
+            SeenThumbnail = properties.TryGetValue(KnownPropertyKeys.Thumbnail, out var thumbnail) ? thumbnail as byte[] : null;
+            SeenCover = properties.TryGetValue(KnownPropertyKeys.CoverImage, out var cover) ? cover as byte[] : null;
+            properties[KnownPropertyKeys.Description] = "Generated description";
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
-
-        public DescriptionGenerationPlan GetPlan() => plan;
-
-        public static GeneratedDescription Describe(string text) => new(
-            text, "fake-agent", "fake-model", "1.0.0", "prompt-v1", "English",
-            "content-based AI description", "cloud", DateTimeOffset.UtcNow);
     }
 
     private static (MetadataGatheringResult Result, (string Key, string Value)[] Facts) Ok(
@@ -305,320 +292,131 @@ public sealed class AiDescriptionTests : IDisposable
 
     private static Dictionary<string, string?> Fields(IMediaCacheStore store, string entryId)
     {
-        var record = Assert.Single(store.GetRecordsForEntry(entryId), CatalogDescriptionService.IsOnlineMetadataRecord);
+        var record = Assert.Single(store.GetRecordsForEntry(entryId), CatalogMetadataWorkflow.IsOnlineMetadataRecord);
         return record.Metadata.ToDictionary(field => field.Key, field => field.Text, StringComparer.Ordinal);
     }
 
     [Fact]
-    public void StoredDescription_ReadsOffline_WithProvenanceSeparateFromComments()
+    public async Task TargetedMetadataUsesCachedContextAndStoresDescriptionWithoutEditingComments()
     {
         using var stack = new Stack();
-        using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-        var entry = Entry("offline", comment: "User comment");
+        using var store = StoreOf(stack);
+        var entry = Entry("entry", "sample.txt", "User comment");
         stack.Catalog.Save(entry.Id, entry);
-        SaveDescription(stack, store, entry.Id, "Stored generated description");
-
-        var service = new AiDescriptionService(stack.Catalog, store, capability: null);
-        var details = service.Read(entry.Id);
-
-        Assert.Equal(AiDescriptionState.Current, details.State);
-        Assert.Equal("Stored generated description", details.Text);
-        Assert.Equal("fake-agent", details.Agent);
-        Assert.Equal("fake-model", details.Model);
-        Assert.Equal("1.0.0", details.PluginVersion);
-        Assert.Equal("prompt-v1", details.PromptVersion);
-        Assert.Equal("English", details.Language);
-        Assert.Equal("local-inference", details.ProcessingDestination);
-        Assert.NotNull(details.GeneratedAtUtc);
-        Assert.False(service.GetProviderInfo().IsPluginAvailable);
-
-        var projection = MediaEntryMetadataProjection.Project(
-            stack.Catalog.Get(entry.Id), store.GetRecordsForEntry(entry.Id));
-        var description = Assert.Single(projection, field => field.Key == CatalogDescriptionService.DescriptionFieldKey);
-        Assert.Equal("Stored generated description", description.Value);
-        Assert.Equal(MediaMetadataOrigin.Captured, description.Origin);
-        var comment = Assert.Single(projection, field => field.Key == "Comment");
-        Assert.Equal("User comment", comment.Value);
-        Assert.Equal(MediaMetadataOrigin.UserEdited, comment.Origin);
-
-        var searchFields = new MediaCacheSearchFieldProvider(store).OpenLookup()(entry).ToArray();
-        Assert.Contains(searchFields, field => field.Value == "Stored generated description" && field.Key != "Comment");
-        Assert.Contains(searchFields, field => field.Key == "Comment" && field.Value == "User comment");
-        Assert.Equal("User comment", stack.Catalog.Get(entry.Id)!.Properties["Comment"]);
-    }
-
-    [Fact]
-    public void ReadingAndSearching_NeverInvokesTheProvider()
-    {
-        using var stack = new Stack();
-        using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-        stack.Catalog.Save("read-only", Entry("read-only"));
-        SaveDescription(stack, store, "read-only", "Already captured");
-
-        var capability = new FakeCapability((_, _) => throw new InvalidOperationException("provider must not run"));
-        var service = new AiDescriptionService(stack.Catalog, store, capability);
-        var details = service.Read("read-only");
-        _ = service.GetProviderInfo();
-        _ = MediaEntryMetadataProjection.Project(stack.Catalog.Get("read-only"), store.GetRecordsForEntry("read-only"));
-        _ = new MediaCacheSearchFieldProvider(store).OpenLookup()(stack.Catalog.Get("read-only")!).ToArray();
-
-        Assert.Equal("Already captured", details.Text);
-        Assert.Equal(0, capability.Calls);
-    }
-
-    [Fact]
-    public async Task ExplicitGeneration_SkipsUnchanged_AndRegeneratesOnlyWhenAsked()
-    {
-        using var stack = new Stack();
-        using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-        stack.Catalog.Save("entry", Entry("entry"));
-        var capability = new FakeCapability();
-        var service = new AiDescriptionService(stack.Catalog, store, capability);
-
-        var first = await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
-        Assert.False(first.Skipped);
-        Assert.Equal("generated-1", first.Details.Text);
-        Assert.Equal(1, capability.Calls);
-
-        var second = await service.GenerateAsync("entry", regenerate: false, CancellationToken.None);
-        Assert.True(second.Skipped);
-        Assert.Equal("generated-1", second.Details.Text);
-        Assert.Equal(1, capability.Calls);
-
-        var third = await service.GenerateAsync("entry", regenerate: true, CancellationToken.None);
-        Assert.False(third.Skipped);
-        Assert.Equal("generated-2", third.Details.Text);
-        Assert.Equal(2, capability.Calls);
-        Assert.Equal(AiDescriptionState.Current, third.Details.State);
-    }
-
-    [Fact]
-    public void ChangedEntry_MarksDescriptionStale_ButKeepsItReadable()
-    {
-        using var stack = new Stack();
-        using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-        stack.Catalog.Save("entry", Entry("entry", name: "Original"));
-        SaveDescription(stack, store, "entry", "Description of the original");
-
-        var changed = Entry("entry", name: "Renamed");
-        stack.Catalog.Save("entry", changed);
-
-        var details = new AiDescriptionService(stack.Catalog, store).Read("entry");
-        Assert.Equal(AiDescriptionState.Stale, details.State);
-        Assert.True(details.HasText);
-        Assert.Equal("Description of the original", details.Text);
-    }
-
-    [Fact]
-    public async Task FailedGeneration_SurfacesErrorAndKeepsEarlierDescription()
-    {
-        using var stack = new Stack();
-        using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-        stack.Catalog.Save("entry", Entry("entry", comment: "User comment"));
-        SaveDescription(stack, store, "entry", "Earlier accepted");
-        var capability = new FakeCapability((_, _) =>
-            Task.FromException<GeneratedDescription>(new InvalidOperationException("agent crashed")));
-        var service = new AiDescriptionService(stack.Catalog, store, capability);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => service.GenerateAsync("entry", regenerate: true, CancellationToken.None));
-        Assert.Equal("Earlier accepted", service.Read("entry").Text);
-        Assert.Equal("User comment", stack.Catalog.Get("entry")!.Properties["Comment"]);
-
-        var viewModel = new DescriptionViewModel(catalogDescription: null, service: service, entryId: "entry");
-        await viewModel.GenerateCommand.ExecuteAsync(null);
-        Assert.True(viewModel.HasError);
-        Assert.Contains("agent crashed", viewModel.ErrorText, StringComparison.Ordinal);
-        Assert.Equal("Earlier accepted", viewModel.DescriptionText);
-        Assert.Equal("User comment", stack.Catalog.Get("entry")!.Properties["Comment"]);
-    }
-
-    [Fact]
-    public async Task SingleAndBatchFailuresUseTheOwningDescriptionPluginCatalog()
-    {
-        const string pluginId = "sample.description-failure";
-        const string catalog = "plugins.sample.description-failure";
-        const string message = "The description provider could not open its input.";
-        const string diagnostic = "private provider diagnostic";
-        var localizer = LocalizationService.Current;
-        localizer.Register(catalog, culture => culture == "en" ? """
-            exceptions:
-              system:
-                io:
-                  io_exception: "The description provider could not open its input."
-            """ : null);
-        try
+        var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, stack.Catalog.GetAll());
+        byte[] image = [137, 80, 78, 71, 13, 10, 26, 10];
+        byte[] cover = [137, 80, 78, 71, 0, 0, 0, 1];
+        var record = new MediaCacheRecord
         {
-            using var stack = new Stack();
-            using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-            stack.Catalog.Save("entry", Entry("entry"));
-            var exception = new IOException(diagnostic);
-            var capability = new FakeCapability((_, _) => Task.FromException<GeneratedDescription>(exception));
-            var manager = new DescriptionExtensionManager([capability], _ => pluginId);
-            var service = new AiDescriptionService(stack.Catalog, store, manager.Capability, pluginId: manager.ActivePluginId);
+            Id = "scanner-result",
+            EntryId = entry.Id,
+            Fingerprint = fingerprint,
+            PluginId = "scanner",
+            Capability = "metadata",
+            State = MediaCacheRecordState.Captured,
+            Metadata = [new() { Key = "TextExcerpt", Type = CachedMetadataType.Text, Text = "Excerpt" }],
+            Artifacts =
+            [
+                new()
+                {
+                    Key = KnownPropertyKeys.Thumbnail, ContentType = "image/png", Length = image.Length,
+                    Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image))
+                },
+                new()
+                {
+                    Key = KnownPropertyKeys.CoverImage, ContentType = "image/png", Length = cover.Length,
+                    Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(cover))
+                }
+            ]
+        };
+        store.Save(new MediaCachePayload(record, new Dictionary<string, byte[]> { [KnownPropertyKeys.Thumbnail] = image, [KnownPropertyKeys.CoverImage] = cover }));
+        var gatherer = new DescriptionGatherer();
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
+            new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
+        workflow.SaveOnlineMetadata(entry.Id, fingerprint, new Dictionary<string, string> { ["Title"] = "Example" },
+            [], DateTimeOffset.UtcNow);
 
-            var failure = await Assert.ThrowsAsync<IOException>(() =>
-                service.GenerateAsync("entry", regenerate: true, CancellationToken.None));
-            Assert.Same(exception, failure);
-            var viewModel = new DescriptionViewModel(catalogDescription: null, service: service, entryId: "entry");
-            await viewModel.GenerateCommand.ExecuteAsync(null);
-            Assert.Contains(message, viewModel.ErrorText, StringComparison.Ordinal);
-            Assert.DoesNotContain(diagnostic, viewModel.ErrorText, StringComparison.Ordinal);
+        Assert.Null(workflow.ReadField(entry.Id, KnownPropertyKeys.Description));
+        Assert.Equal(0, gatherer.Calls);
+        await workflow.EnrichAsync(entry.Id, CancellationToken.None, requestedField: KnownPropertyKeys.Description,
+            includeOptIn: true);
 
-            var batch = await service.GenerateBatchAsync(["entry"], regenerate: true, progress: null, CancellationToken.None);
-            Assert.Equal(message, Assert.Single(batch.Items).Error);
-        }
-        finally
-        {
-            localizer.Unregister(catalog);
-        }
+        Assert.Equal(1, gatherer.Calls);
+        Assert.Equal("Example", gatherer.SeenTitle);
+        Assert.Equal("Excerpt", gatherer.SeenExcerpt);
+        Assert.Equal(image, gatherer.SeenThumbnail);
+        Assert.Equal(cover, gatherer.SeenCover);
+
+        var offline = new CatalogMetadataWorkflow(stack.Catalog, store, new MediaExtensionManager([]));
+        Assert.Equal("Generated description", offline.ReadField(entry.Id, KnownPropertyKeys.Description));
+        Assert.Equal("User comment", stack.Catalog.Get(entry.Id)!.Properties[KnownPropertyKeys.Comment]);
+        Assert.False(stack.Catalog.Get(entry.Id)!.Properties.ContainsKey(KnownPropertyKeys.Description));
+
+        offline.ClearField(entry.Id, KnownPropertyKeys.Description);
+        Assert.Null(offline.ReadField(entry.Id, KnownPropertyKeys.Description));
+        Assert.Equal("Example", offline.ReadField(entry.Id, "Title"));
+        Assert.Equal(1, gatherer.Calls);
     }
 
     [Fact]
-    public async Task CatalogDescription_WinsOverStoredAiText_AndIsNotRegenerated()
+    public async Task PropertiesOffersGenerationForAnEmptyDescription()
     {
         using var stack = new Stack();
-        using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-        var entry = Entry("entry", comment: "Existing comment");
-        entry.Properties["Description"] = "Imported description";
-        stack.Catalog.Save("entry", entry);
-        SaveDescription(stack, store, "entry", "Generated text");
-        var capability = new FakeCapability((_, _) =>
-            Task.FromException<GeneratedDescription>(new InvalidOperationException("generation must not run")));
-        var service = new AiDescriptionService(stack.Catalog, store, capability);
+        using var store = StoreOf(stack);
+        var entry = Entry("entry");
+        stack.Catalog.Save(entry.Id, entry);
+        var gatherer = new DescriptionGatherer();
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
+            new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
+        var dialog = new PropertiesDialogViewModel(entry.Id, entry.Name, string.Empty, string.Empty, entry.Properties);
 
-        var viewModel = new DescriptionViewModel("Imported description", service, "entry");
+        dialog.InitializeDescription(workflow, entry.Id);
 
-        Assert.True(viewModel.HasDescription);
-        Assert.False(viewModel.IsAiSourced);
-        Assert.Equal("Imported description", viewModel.DescriptionText);
-        Assert.False(viewModel.CanGenerate);
-        Assert.False(viewModel.CanClear);
-
-        await viewModel.GenerateCommand.ExecuteAsync(null);
-
-        Assert.Equal(0, capability.Calls);
-        Assert.Equal("Imported description", stack.Catalog.Get("entry")!.Properties["Description"]);
-        Assert.Equal("Generated text", service.Read("entry").Text);
-        Assert.Equal("Existing comment", stack.Catalog.Get("entry")!.Properties["Comment"]);
+        Assert.Contains(dialog.DescriptionHeader, dialog.InfoProperties.Keys);
+        Assert.True(dialog.Description!.CanGenerate);
+        await dialog.Description.GenerateCommand.ExecuteAsync(null);
+        Assert.Equal("Generated description", dialog.InfoProperties[dialog.DescriptionHeader]);
+        Assert.Equal(1, gatherer.Calls);
     }
 
     [Fact]
-    public void AiDescription_FillsEmptyDescription_AndCopyOrClearLeaveCommentsAlone()
+    public async Task ExplicitAudioDescriptionReceivesTheAvailableSourceStream()
     {
         using var stack = new Stack();
-        using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-        stack.Catalog.Save("entry", Entry("entry", comment: "Existing comment"));
-        SaveDescription(stack, store, "entry", "Generated text");
-        var service = new AiDescriptionService(stack.Catalog, store);
+        using var store = StoreOf(stack);
+        using var workspace = new TestWorkspace();
+        var entry = Entry("audio", "sample.mp3");
+        var path = Path.Combine(workspace.Root, entry.Name);
+        await File.WriteAllBytesAsync(path, new byte[entry.Size]);
+        entry.Properties[KnownPropertyKeys.FullName] = path;
+        stack.Catalog.Save(entry.Id, entry);
+        var gatherer = new DescriptionGatherer();
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
+            new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
 
-        var viewModel = new DescriptionViewModel(catalogDescription: null, service: service, entryId: "entry");
-        string? copied = null;
-        viewModel.CopyRequested += text => copied = text;
-
-        Assert.True(viewModel.IsAiSourced);
-        Assert.Equal("Generated text", viewModel.DescriptionText);
-        Assert.Contains("fake-agent", viewModel.SourceText, StringComparison.Ordinal);
-
-        viewModel.CopyCommand.Execute(null);
-        Assert.Equal("Generated text", copied);
-        Assert.Equal("Existing comment", stack.Catalog.Get("entry")!.Properties["Comment"]);
-
-        viewModel.ClearCommand.Execute(null);
-        Assert.False(viewModel.HasDescription);
-        Assert.Null(service.Read("entry").Text);
-        Assert.Equal("Existing comment", stack.Catalog.Get("entry")!.Properties["Comment"]);
+        Assert.True(await workflow.EnrichAsync(entry.Id, CancellationToken.None,
+            requestedField: KnownPropertyKeys.Description, includeOptIn: true));
+        Assert.Equal(entry.Name, gatherer.SeenFileName);
     }
 
     [Fact]
-    public async Task Batch_ReportsPerItemOutcomes_WithBoundedConcurrency()
+    public async Task FillMissingMetadataSkipsPreviouslyPopulatedOptInFields()
     {
         using var stack = new Stack();
-        using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-        foreach (var id in new[] { "a", "b", "c", "d" })
-        {
-            stack.Catalog.Save(id, Entry(id));
-        }
+        using var store = StoreOf(stack);
+        var entry = Entry("entry");
+        stack.Catalog.Save(entry.Id, entry);
+        var gatherer = new DescriptionGatherer();
+        var workflow = new CatalogMetadataWorkflow(stack.Catalog, store,
+            new MediaExtensionManager([new MediaProvider("description", "1", gatherer)]));
 
-        var running = 0;
-        var observed = 0;
-        var capability = new FakeCapability(async (context, cancellationToken) =>
-        {
-            var current = Interlocked.Increment(ref running);
-            InterlockedMax(ref observed, current);
-            await Task.Delay(80, cancellationToken);
-            Interlocked.Decrement(ref running);
-            if (context.EntryId == "b")
-            {
-                throw new InvalidOperationException("per-item failure");
-            }
+        await workflow.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: true, includeOptIn: true,
+            missingFields: [KnownPropertyKeys.Description]);
+        await workflow.EnrichAsync(entry.Id, CancellationToken.None, preserveMissingFacts: true, includeOptIn: true,
+            missingFields: [KnownPropertyKeys.Description]);
 
-            return FakeCapability.Describe("generated for " + context.EntryId);
-        });
-        var service = new AiDescriptionService(stack.Catalog, store, capability);
-
-        var result = await service.GenerateBatchAsync(["a", "b", "c", "d"], regenerate: false, progress: null, CancellationToken.None);
-
-        Assert.Equal(4, result.Items.Count);
-        Assert.Equal(3, result.GeneratedCount);
-        Assert.Equal(1, result.FailedCount);
-        var failure = Assert.Single(result.Items, item => item.Outcome == AiDescriptionBatchItemOutcome.Failed);
-        Assert.Equal("b", failure.EntryId);
-        Assert.Contains("per-item failure", failure.Error, StringComparison.Ordinal);
-        Assert.True(observed <= AiDescriptionService.MaxBatchConcurrency, $"observed {observed} concurrent calls");
-        Assert.Equal("generated for a", service.Read("a").Text);
-        Assert.Equal(AiDescriptionState.Unavailable, service.Read("b").State);
-    }
-
-    [Fact]
-    public async Task Batch_SkipsUnchangedEntries_UnlessRegenerationIsRequested()
-    {
-        using var stack = new Stack();
-        using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-        stack.Catalog.Save("a", Entry("a"));
-        stack.Catalog.Save("b", Entry("b"));
-        SaveDescription(stack, store, "a", "Existing description");
-        var capability = new FakeCapability();
-        var service = new AiDescriptionService(stack.Catalog, store, capability);
-
-        var result = await service.GenerateBatchAsync(["a", "b"], regenerate: false, progress: null, CancellationToken.None);
-
-        Assert.Equal(1, result.SkippedCount);
-        Assert.Equal(1, result.GeneratedCount);
-        Assert.Equal("Existing description", service.Read("a").Text);
-        Assert.Equal(1, capability.Calls);
-    }
-
-    [Fact]
-    public async Task CancelledBatch_MarksUnfinishedItemsCancelled_AndLeavesEarlierDescriptions()
-    {
-        using var stack = new Stack();
-        using var store = new CouchbaseMediaCacheStore(stack.Catalog.Collection.Database);
-        foreach (var id in new[] { "a", "b", "c", "d" })
-        {
-            stack.Catalog.Save(id, Entry(id));
-        }
-
-        stack.Catalog.Save("a", Entry("a", comment: "User comment"));
-        SaveDescription(stack, store, "a", "Earlier accepted");
-        var capability = new FakeCapability(async (context, cancellationToken) =>
-        {
-            await Task.Delay(400, cancellationToken);
-            return FakeCapability.Describe("generated for " + context.EntryId);
-        });
-        var service = new AiDescriptionService(stack.Catalog, store, capability);
-        using var cancellation = new CancellationTokenSource();
-
-        var run = service.GenerateBatchAsync(["a", "b", "c", "d"], regenerate: false, progress: null,
-            cancellation.Token);
-        await Task.Delay(60);
-        cancellation.Cancel();
-        var result = await run;
-
-        Assert.Contains(result.Items, item => item.Outcome == AiDescriptionBatchItemOutcome.Cancelled);
-        Assert.DoesNotContain(result.Items, item => item.Outcome == AiDescriptionBatchItemOutcome.Failed);
-        Assert.Equal("Earlier accepted", service.Read("a").Text);
-        Assert.Equal("User comment", stack.Catalog.Get("a")!.Properties["Comment"]);
+        Assert.Equal(1, gatherer.Calls);
+        Assert.Equal("Generated description", workflow.ReadField(entry.Id, KnownPropertyKeys.Description));
     }
 
     [Fact]
@@ -643,54 +441,6 @@ public sealed class AiDescriptionTests : IDisposable
     }
 
     [Fact]
-    public async Task DescriptionGeneration_UsesPersistedFactsWithoutMetadataLookup()
-    {
-        using var stack = new Stack();
-        using var store = StoreOf(stack);
-        var entry = Entry("entry", name: "entry.mkv");
-        entry.Properties["ScannedImdbId"] = "665202";
-        stack.Catalog.Save("entry", entry);
-        DescriptionContext? observed = null;
-        var capability = new FakeCapability((context, _) =>
-        {
-            observed = context;
-            return Task.FromResult(FakeCapability.Describe("generated"));
-        });
-        var online = new MetadataFixture(
-        [
-            Ok("imdb", "https://www.imdb.test/title/1", ("Title", "The Film"), ("Genre", "Drama")),
-            Ok("wikipedia", "https://en.wikipedia.test/wiki/Film", ("Plot", "A plot."))
-        ], "imdb", "wikipedia");
-        var service = new CatalogMetadataWorkflow(stack.Catalog, store, online.Manager);
-
-        await service.EnrichAsync("entry", CancellationToken.None);
-
-        Assert.Equal(0, capability.Calls);
-        var descriptions = new AiDescriptionService(stack.Catalog, store, capability);
-        var outcome = await descriptions.GenerateAsync("entry", regenerate: true, CancellationToken.None);
-
-        Assert.False(outcome.Skipped);
-        Assert.NotNull(observed);
-        Assert.Contains(observed!.Parts, part => part.Kind == CatalogDescriptionService.OnlineMetadataPartKind
-            && part.Text == "Title: The Film");
-        Assert.Equal("entry", online.LastTarget!.Value);
-        Assert.False(string.IsNullOrWhiteSpace(online.LastLanguage));
-        Assert.Equal(["wikipedia"], online.LastSourceIds);
-        Assert.Equal(2, online.Calls);
-
-        var fields = Fields(store, "entry");
-        Assert.Equal("The Film", fields["Title"]);
-        Assert.Equal("Drama", fields["Genre"]);
-        Assert.Equal("A plot.", fields["Plot"]);
-        Assert.Equal("imdb, wikipedia", fields[CatalogDescriptionService.OnlineMetadataSourcesKey]);
-        var record = Assert.Single(store.GetRecordsForEntry("entry"), CatalogDescriptionService.IsOnlineMetadataRecord);
-        Assert.Contains("imdb.test", fields[CatalogDescriptionService.OnlineMetadataSourceUrlsKey]);
-        Assert.DoesNotContain(record.Metadata
-                .Where(field => field.Key != CatalogDescriptionService.OnlineMetadataSourceUrlsKey),
-            field => field.Text?.Contains("imdb.test", StringComparison.Ordinal) == true);
-    }
-
-    [Fact]
     public async Task OnlyCompletedGatherersContributeProvenance()
     {
         using var stack = new Stack();
@@ -708,8 +458,8 @@ public sealed class AiDescriptionTests : IDisposable
 
         var fields = Fields(store, "entry");
         Assert.Equal("From Wiki", fields["Title"]);
-        Assert.Equal("wikipedia", fields[CatalogDescriptionService.OnlineMetadataSourcesKey]);
-        Assert.DoesNotContain("imdb.test", fields[CatalogDescriptionService.OnlineMetadataSourceUrlsKey]);
+        Assert.Equal("wikipedia", fields[CatalogMetadataWorkflow.OnlineMetadataSourcesKey]);
+        Assert.DoesNotContain("imdb.test", fields[CatalogMetadataWorkflow.OnlineMetadataSourceUrlsKey]);
     }
 
     [Fact]
@@ -730,7 +480,7 @@ public sealed class AiDescriptionTests : IDisposable
         stopwatch.Stop();
 
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(5), $"lookup took {stopwatch.Elapsed}");
-        var record = Assert.Single(store.GetRecordsForEntry("entry"), CatalogDescriptionService.IsOnlineMetadataRecord);
+        var record = Assert.Single(store.GetRecordsForEntry("entry"), CatalogMetadataWorkflow.IsOnlineMetadataRecord);
         Assert.DoesNotContain(record.Metadata, field => field.Key == "Title");
     }
 

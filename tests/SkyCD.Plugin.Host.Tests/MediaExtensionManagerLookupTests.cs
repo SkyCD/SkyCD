@@ -33,6 +33,8 @@ public class MediaExtensionManagerLookupTests
 
         public string DisplayName => SourceId;
 
+        public bool IsOptIn { get; init; }
+
         public IReadOnlyList<string> KnownHosts { get; }
 
         public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
@@ -71,6 +73,31 @@ public class MediaExtensionManagerLookupTests
         ]);
 
         Assert.Equal(["a", "b", "c"], manager.SourceIds);
+    }
+
+    [Fact]
+    public async Task OptInSourceRequiresExplicitSelection()
+    {
+        var optIn = new StubSource("opt-in", (properties, _, _) =>
+        {
+            properties["Description"] = "Generated";
+            return Task.FromResult(MetadataGatheringResult.Success("opt-in"));
+        })
+        {
+            IsOptIn = true
+        };
+        var manager = new MediaExtensionManager(
+        [
+            Provider("first", Succeeds("standard", null, "Title", "Example")),
+            Provider("second", optIn)
+        ]);
+
+        Assert.Equal(["standard"], manager.SourceIds);
+
+        var run = await manager.FetchAsync(["opt-in"], Target(), "en", new Dictionary<string, string>(),
+            LookupTimeout, CancellationToken.None);
+
+        Assert.Equal("Generated", run.Facts["Description"]);
     }
 
     [Fact]

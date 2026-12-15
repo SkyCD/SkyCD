@@ -17,23 +17,19 @@ public partial class MainWindow
     private void SyncPluginRuntimeState()
     {
         var options = appOptionsRepository.GetOrCreateAppOptions();
-        RefreshPluginRuntimeConsumers(pluginRuntimeSynchronizer.Synchronize(options.PluginPath),
-            options.AiDescriptionImplementation);
+        RefreshPluginRuntimeConsumers(pluginRuntimeSynchronizer.Synchronize(options.PluginPath));
     }
 
-    private void RefreshPluginRuntimeConsumers(FileFormatManager manager, string? descriptionImplementation)
+    private void RefreshPluginRuntimeConsumers(FileFormatManager manager)
     {
         fileFormatManager = manager;
-        var descriptionManager = ServiceProvider.Resolve<DescriptionExtensionManager>();
-        descriptionManager.SelectImplementation(descriptionImplementation);
 
         if (DataContext is MainWindowViewModel viewModel)
         {
             viewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
             viewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());
             App.RefreshMediaServices(viewModel);
-            viewModel.RefreshDescriptionServices(descriptionManager,
-                ServiceProvider.Resolve<MediaExtensionManager>());
+            viewModel.RefreshMetadataWorkflow(ServiceProvider.Resolve<MediaExtensionManager>());
             viewModel.RefreshContentFilterServices(ServiceProvider.Resolve<ContentFilterExtensionManager>());
         }
 

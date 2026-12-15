@@ -1,5 +1,6 @@
 using System;
 using SkyCD.Documents;
+using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Scanning;
 using SkyCD.UI.Localization;
 
@@ -11,6 +12,11 @@ public static class PresentationExceptionText
     public static string Describe(Exception exception, ILocalizationService? localizer = null)
     {
         localizer ??= LocalizationService.Current;
+        if (exception is MetadataGatheringFailedException { InnerException: { } cause } failure)
+        {
+            return localizer.FindExceptionTranslation(cause, failure.PluginId) ?? cause.Message;
+        }
+
         object[] arguments = exception switch
         {
             CollectionDuplicateNameException duplicate => [duplicate.Name],
