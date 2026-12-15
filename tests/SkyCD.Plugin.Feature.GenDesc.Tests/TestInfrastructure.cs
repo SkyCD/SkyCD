@@ -1,6 +1,7 @@
 using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Feature.GenDesc.Localization;
@@ -55,17 +56,7 @@ internal sealed class FakeCatalogService : ICatalogService
 
     public string? OpenedCatalogPath => null;
 
-    public async IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        foreach (var record in records)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return record;
-        }
-
-        await Task.CompletedTask;
-    }
+    public IQueryable<CatalogRecord> QueryDocuments() => records.AsQueryable();
 
     public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();

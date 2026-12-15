@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
-using System.Threading.Tasks;
 using Couchbase.Lite;
+using Couchbase.Lite.Query;
 using SkyCD.Couchbase;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
@@ -24,88 +24,99 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
     internal static Capture? GetCapture(CatalogRecord record) =>
         Captures.TryGetValue(record, out var capture) ? capture : null;
 
-    public IAsyncEnumerable<CatalogRecord> Read(CancellationToken cancellationToken)
+    public T ReadQuery<T>(Func<Collection, IQuery> createQuery,
+        Func<CatalogDocumentRepository, int, IResultSet, T> project, T emptyResult,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var repository = catalog.Repository;
-        if (repository is null)
-        {
-            return AsyncEnumerable.Empty<CatalogRecord>();
-        }
-
-        var snapshot = DatabaseGate.Run<CatalogRecord[]>(repository.Collection.Database, () =>
-        {
-            if (!ReferenceEquals(catalog.Repository, repository))
-            {
-                return [];
-            }
-
-            var generation = catalog.Generation;
-            var entries = repository.GetAll().ToDictionary(entry => entry.Id, CopyDocument, StringComparer.Ordinal);
-            var records = CaptureRecords(entries, resolveSecretNames?.Invoke(), cancellationToken);
-            var capture = new Capture(repository, generation, entries);
-            foreach (var record in records)
-            {
-                Captures.Add(record, capture);
-            }
-
-            return records;
-        });
-        return Enumerate(snapshot, cancellationToken);
-    }
-
-    internal async Task<CatalogRecord?> GetDocumentAsync(string id, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
         var generation = catalog.Generation;
-        var repository = catalog.Repository;
         if (repository is null)
         {
-            return null;
+            return emptyResult;
         }
 
-        // Couchbase Lite's document lookup is synchronous, so run it off the caller's context.
-        var record = await Task.Run(() => DatabaseGate.Run<CatalogRecord?>(repository.Collection.Database, () =>
+        return DatabaseGate.Run(repository.Collection.Database, () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return catalog.Generation == generation && ReferenceEquals(catalog.Repository, repository) &&
-                   repository.Get(id) is { } document
-                ? CatalogRecordProjection.Read(document, secretNames: resolveSecretNames?.Invoke(), copyPropertyValues: true)
-                : null;
-        }), cancellationToken).ConfigureAwait(false);
+            if (!ReferenceEquals(catalog.Repository, repository) || catalog.Generation != generation)
+            {
+                return emptyResult;
+            }
 
-        cancellationToken.ThrowIfCancellationRequested();
-        return catalog.Generation == generation ? record : null;
+            using var query = createQuery(repository.Collection);
+            using var results = query.Execute();
+            cancellationToken.ThrowIfCancellationRequested();
+            return project(repository, generation, results);
+        });
+    }
+
+    public IEnumerable<CatalogRecord> ReadQueryRecords(Func<Collection, IQuery> createQuery,
+        CancellationToken cancellationToken) =>
+        ReadQuery<IEnumerable<CatalogRecord>>(createQuery,
+            (repository, generation, results) => CaptureRecords(repository, generation, results, cancellationToken),
+            [], cancellationToken);
+
+    private IEnumerable<CatalogRecord> CaptureRecords(CatalogDocumentRepository repository, int generation,
+        IResultSet results, CancellationToken cancellationToken)
+    {
+        var matches = repository.ReadQueryResults(results, cancellationToken);
+        var documents = matches.ToDictionary(entry => entry.Id, CopyDocument, StringComparer.Ordinal);
+        var blobRecords = new Dictionary<string, CatalogRecord>(StringComparer.Ordinal);
+        var secretNames = resolveSecretNames?.Invoke();
+        var capture = new Capture(repository, generation, documents);
+        foreach (var match in matches)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var document = documents[match.Id];
+
+            // Fetch only ancestors needed to project the result page's virtual paths.
+            var parentId = document.ParentId;
+            for (var depth = 1; depth < 256 && !string.IsNullOrWhiteSpace(parentId)
+                && ReadDocument(parentId) is { } parent; depth++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                parentId = parent.ParentId;
+            }
+
+            // Blob content can require the database, so project those records while it is available.
+            if (document.Properties.Values.Any(value => value is Blob))
+            {
+                blobRecords.Add(document.Id, CatalogRecordProjection.Read(document,
+                    secretNames: secretNames, copyPropertyValues: true));
+            }
+        }
+
+        return ProjectRecords();
+
+        IEnumerable<CatalogRecord> ProjectRecords()
+        {
+            foreach (var match in matches)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var document = documents[match.Id];
+                var projected = blobRecords.GetValueOrDefault(document.Id) ??
+                    CatalogRecordProjection.Read(document, secretNames: secretNames, copyPropertyValues: true);
+                var record = projected with { Path = CatalogEntryProjection.BuildPath(document, documents) };
+                Captures.Add(record, capture);
+                yield return record;
+            }
+        }
+
+        CatalogDocument? ReadDocument(string id)
+        {
+            if (!documents.TryGetValue(id, out var document) && repository.Get(id) is { } stored)
+            {
+                document = CopyDocument(stored);
+                documents.Add(id, document);
+            }
+
+            return document;
+        }
     }
 
     private static CatalogDocument CopyDocument(CatalogDocument document) =>
         document.WithProperties(new PropertiesCollection(document.Properties.ToDictionary(
             property => property.Key, property => property.Value is Blob ? property.Value : CatalogRecordProjection.CopyPropertyValue(property.Value),
             StringComparer.Ordinal)));
-
-    internal static CatalogRecord[] CaptureRecords(IReadOnlyDictionary<string, CatalogDocument> documents,
-        IReadOnlySet<string>? secretNames, CancellationToken cancellationToken)
-    {
-        var records = new List<CatalogRecord>(documents.Count);
-        foreach (var document in documents.Values)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            records.Add(CatalogRecordProjection.Read(document, secretNames: secretNames, copyPropertyValues: true) with
-            {
-                Path = CatalogEntryProjection.BuildPath(document, documents)
-            });
-        }
-
-        return records.ToArray();
-    }
-
-    internal static async IAsyncEnumerable<CatalogRecord> Enumerate(CatalogRecord[] records,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        await foreach (var record in records.ToAsyncEnumerable().WithCancellation(cancellationToken))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return record;
-        }
-    }
 }
