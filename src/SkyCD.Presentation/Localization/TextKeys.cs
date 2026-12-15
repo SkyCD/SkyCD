@@ -160,15 +160,6 @@ public static class TextKeys
     public const string FailedToReadSelectedCatalog = "core.message.shell.failed_to_read_selected_catalog";
     public const string CatalogOpenDuplicateEntry = "core.window.catalog.open_duplicate_entry";
     public const string CatalogOpenUnsupportedPayload = "core.window.catalog.open_unsupported_payload";
-    public const string CatalogOpenInvalidHistoricalPath = "core.window.catalog.open_invalid_historical_path";
-    public const string CatalogOpenDuplicateHistoricalPath = "core.window.catalog.open_duplicate_historical_path";
-    public const string CatalogOpenUnsupportedHistoricalProperty = "core.window.catalog.open_unsupported_historical_property";
-    public const string CatalogOpenInvalidHistoricalParent = "core.window.catalog.open_invalid_historical_parent";
-    public const string CatalogOpenHistoricalParentMissing = "core.window.catalog.open_historical_parent_missing";
-    public const string CatalogOpenHistoricalParentNotContainer = "core.window.catalog.open_historical_parent_not_container";
-    public const string CatalogOpenHistoricalParentPathConflict = "core.window.catalog.open_historical_parent_path_conflict";
-    public const string CatalogOpenHistoricalParentCycle = "core.window.catalog.open_historical_parent_cycle";
-    public const string CatalogOpenHistoricalParentInvalid = "core.window.catalog.open_historical_parent_invalid";
     public const string FailedToOpenCatalog = "core.message.shell.failed_to_open_catalog";
     public const string SaveCatalog = "core.message.shell.save_catalog";
     public const string FailedToSaveCatalog = "core.message.shell.failed_to_save_catalog";
