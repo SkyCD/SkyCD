@@ -1,4 +1,4 @@
-namespace SkyCD.Presentation.Scanning;
+namespace SkyCD.Core.Diagnostics;
 
 /// <summary>
 /// Samples machine-wide CPU utilization (all processes) as a fraction in <c>0..1</c>.
