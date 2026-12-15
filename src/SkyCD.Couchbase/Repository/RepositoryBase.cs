@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading;
 using Couchbase.Lite;
 using Couchbase.Lite.Query;
 using Microsoft.Extensions.Logging;
@@ -137,7 +138,11 @@ public abstract class RepositoryBase<TDocument> : RepositoryBase, IRepository<TD
     /// Materializes the rows of a <c>SelectResult.All()</c> query into documents. Rows are keyed by the
     /// collection name, so the same projection serves whole-collection and filtered queries.
     /// </summary>
-    protected IReadOnlyList<TDocument> ReadResults(IResultSet results)
+    protected IReadOnlyList<TDocument> ReadResults(IResultSet results) =>
+        ReadResults(results, Collection.Name, CancellationToken.None);
+
+    protected static IReadOnlyList<TDocument> ReadResults(IResultSet results, string resultName,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(results);
 
@@ -145,7 +150,8 @@ public abstract class RepositoryBase<TDocument> : RepositoryBase, IRepository<TD
 
         foreach (var row in results)
         {
-            var dictionary = row.GetDictionary(Collection.Name);
+            cancellationToken.ThrowIfCancellationRequested();
+            var dictionary = row.GetDictionary(resultName);
             if (dictionary is null)
             {
                 continue;

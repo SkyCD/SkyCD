@@ -4,6 +4,7 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Threading;
 using IResultSet = Couchbase.Lite.Query.IResultSet;
+using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
 
@@ -67,7 +68,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : IQuer
         if (plan.Projection is null && typeof(T) == typeof(CatalogRecord))
         {
             var records = reader.ReadQueryRecords(
-                collection => plan.CreateQuery(collection, "META(doc).id AS id", ordered: true),
+                collection => plan.CreateQuery(collection, $"doc AS {CatalogDocumentRepository.QueryResultName}", ordered: true),
                 cancellationToken);
             return (IReadOnlyList<T>)(object)records;
         }

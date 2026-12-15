@@ -58,18 +58,6 @@ internal sealed class FakeCatalogService : ICatalogService
 
     public IQueryable<CatalogRecord> QueryDocuments() => records.AsQueryable();
 
-    public async IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        foreach (var record in records)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return record;
-        }
-
-        await Task.CompletedTask;
-    }
-
     public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
