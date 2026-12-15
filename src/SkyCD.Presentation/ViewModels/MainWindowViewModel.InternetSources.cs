@@ -1,10 +1,12 @@
-using System.Threading;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Capabilities.Sources;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -27,9 +29,8 @@ public partial class MainWindowViewModel
         !isDisposed && !IsCatalogLoading && FindCatalogDocument(id) is { } document &&
         InternetSourceRefreshSettings.SupportsRefresh(document) ? document : null;
 
-    public async Task<InternetSourceFile?> GetInternetSourceFileAsync(string id, CancellationToken cancellationToken = default)
+    public InternetSourceFile? GetInternetSourceFile(string id)
     {
-        cancellationToken.ThrowIfCancellationRequested();
         if (isDisposed || !IsCatalogInteractionEnabled || FindCatalogDocument(id) is not { } document)
         {
             return null;
@@ -41,7 +42,8 @@ public partial class MainWindowViewModel
         }
 
         if (catalogFileSources.Count == 0 || document.Type != CatalogDocumentType.File ||
-            document.ParentId is not { } parentId || FindCatalogDocument(parentId) is not { } parent)
+            document.ParentId is not { } parentId || FindCatalogDocument(parentId) is not { } parent ||
+            !InternetSourceRefreshSettings.IsAccount(parent))
         {
             return null;
         }
@@ -49,31 +51,43 @@ public partial class MainWindowViewModel
         var generation = openCatalogState?.Generation;
         var sources = catalogFileSources;
         var fileRecord = CatalogRecordProjection.Read(document, secretNames: catalogFileSecretNames);
-        foreach (var provider in sources)
+        if (fileRecord.Properties.ContainsKey(KnownPropertyKeys.MimeType))
         {
-            var canCopy = await provider.CanCopyFileAsync(fileRecord, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (isDisposed || !IsCatalogInteractionEnabled || generation != openCatalogState?.Generation ||
-                !ReferenceEquals(sources, catalogFileSources))
-            {
-                return null;
-            }
-
-            if (canCopy)
-            {
-                return new InternetSourceFile(document.Name, document.Size, parent)
-                {
-                    CopyLegacyFileAsync = async (target, token) =>
-                    {
-                        await using var stream = await provider.OpenCatalogItemAsStreamAsync(fileRecord, token)
-                            .ConfigureAwait(false) ?? throw new FileNotFoundException(null, fileRecord.Name);
-                        await stream.CopyToAsync(target, token).ConfigureAwait(false);
-                    }
-                };
-            }
+            // The MIME property in an open request is a validation constraint. User downloads have no such constraint.
+            var properties = new Dictionary<string, object?>(fileRecord.Properties, StringComparer.Ordinal);
+            properties.Remove(KnownPropertyKeys.MimeType);
+            fileRecord = fileRecord with { Properties = new ReadOnlyDictionary<string, object?>(properties) };
         }
 
-        return null;
+        return new InternetSourceFile(document.Name, document.Size, parent)
+        {
+            CopyLegacyFileAsync = async (target, token) =>
+            {
+                foreach (var provider in sources)
+                {
+                    RequireCurrentCatalog();
+                    token.ThrowIfCancellationRequested();
+                    await using var stream = await provider.OpenCatalogItemAsStreamAsync(fileRecord, token)
+                        .ConfigureAwait(false);
+                    RequireCurrentCatalog();
+                    if (stream is not null)
+                    {
+                        await stream.CopyToAsync(target, token).ConfigureAwait(false);
+                        return;
+                    }
+                }
+
+                throw new FileNotFoundException(null, fileRecord.Name);
+            }
+        };
+
+        void RequireCurrentCatalog()
+        {
+            if (isDisposed || generation != openCatalogState?.Generation || !ReferenceEquals(sources, catalogFileSources))
+            {
+                throw new InvalidCatalogMediaTokenException();
+            }
+        }
     }
 
     public bool CanAddToCatalogParent(string? id)

@@ -72,7 +72,7 @@ public sealed class MediaMetadataService
 
         using var download = inspection is { } source
             ? await TemporaryMetadataSource.DownloadAsync(source.Record.Name, source.MimeType,
-                token => source.Provider.OpenCatalogItemAsStreamAsync(source.Record, token, forInspection: true),
+                token => source.Provider.OpenCatalogItemAsStreamAsync(source.Record, token),
                 () => ReportDownloadProgress(AppUiKeys.DownloadingForInspection), cancellationToken)
                 .ConfigureAwait(false)
             : null;

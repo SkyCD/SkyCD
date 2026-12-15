@@ -25,26 +25,19 @@ public partial class MainWindow
 {
     private const double InternetFileDragThreshold = 6;
     private (PointerPressedEventArgs Press, Point Origin, string FileId)? pendingInternetFileDrag;
-    private CancellationTokenSource? internetDragLookup;
     private bool internetFileDragActive;
 
     private void InitializeInternetFileDrag()
     {
         MainBrowserItemsView.AddHandler(PointerPressedEvent, OnInternetFilePointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnInternetFilePointerMoved, RoutingStrategies.Tunnel);
-        AddHandler(PointerReleasedEvent, (_, _) => CancelPendingInternetDrag(), RoutingStrategies.Tunnel);
-        Deactivated += (_, _) => CancelPendingInternetDrag();
-    }
-
-    private void CancelPendingInternetDrag()
-    {
-        pendingInternetFileDrag = null;
-        internetDragLookup?.Cancel();
+        AddHandler(PointerReleasedEvent, (_, _) => pendingInternetFileDrag = null, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => pendingInternetFileDrag = null;
     }
 
     private void OnInternetFilePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        CancelPendingInternetDrag();
+        pendingInternetFileDrag = null;
         if (internetFileDragActive || e.Pointer.Type != PointerType.Mouse ||
             e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             e.Source is not Visual source || FindAncestor<TextBox>(source) is not null ||
@@ -76,25 +69,9 @@ public partial class MainWindow
         }
 
         pendingInternetFileDrag = null;
-        using var lookup = new CancellationTokenSource();
-        internetDragLookup = lookup;
         await RunUiActionAsync(async () =>
         {
-            InternetSourceFile? file;
-            try
-            {
-                file = await ResolveInternetDownloadAsync(drag.FileId, lookup.Token);
-                lookup.Token.ThrowIfCancellationRequested();
-            }
-            finally
-            {
-                if (ReferenceEquals(internetDragLookup, lookup))
-                {
-                    internetDragLookup = null;
-                }
-            }
-
-            if (file is null)
+            if (ResolveInternetDownload(drag.FileId) is not { } file)
             {
                 return;
             }
@@ -157,19 +134,9 @@ public partial class MainWindow
         });
     }
 
-    private async Task<InternetSourceFile?> ResolveInternetDownloadAsync(string fileId, CancellationToken cancellationToken)
+    private InternetSourceFile? ResolveInternetDownload(string fileId)
     {
-        if (subscribedViewModel is not { } viewModel)
-        {
-            return null;
-        }
-
-        var file = await viewModel.GetInternetSourceFileAsync(fileId, cancellationToken);
-        if (!ReferenceEquals(subscribedViewModel, viewModel))
-        {
-            return null;
-        }
-
+        var file = subscribedViewModel?.GetInternetSourceFile(fileId);
         return file?.LiveFolderType is { } type && !pluginManager.GetCapabilities<ILiveSource>().Any(source =>
             source.Type == LiveSourceType.InternetSource && source is IRemoteCatalogFileSession && source.SupportedFolderTypes.Contains(type, StringComparer.Ordinal))
             ? null

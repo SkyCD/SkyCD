@@ -245,14 +245,11 @@ public sealed class MediaThumbnailProgressTests : IDisposable
 
     private sealed class ManualFileSource : ICatalogFileSource
     {
-        public Task<bool> CanCopyFileAsync(CatalogRecord file, CancellationToken cancellationToken) => Task.FromResult(false);
-
         public bool CanInspect(CatalogRecord file) => Equals(file.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType), "application/pdf");
 
-        public Task<Stream?> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken,
-            bool forInspection = false)
+        public Task<Stream?> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken)
         {
-            Assert.True(forInspection);
+            Assert.Equal("application/pdf", file.Properties[KnownPropertyKeys.MimeType]);
             return Task.FromResult<Stream?>(new MemoryStream(new byte[64]));
         }
     }

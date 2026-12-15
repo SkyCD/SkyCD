@@ -321,7 +321,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             new CatalogRecord(transferPath, "asset.txt", CatalogRecordKind.File) { Path = "reports/asset.txt" });
         var directory = Assert.Single(context.Catalog.GetChildrenOf(first.Id));
         var entry = Assert.Single(context.Catalog.GetChildrenOf(directory.Id));
-        var download = Assert.IsType<InternetSourceFile>(await viewModel.GetInternetSourceFileAsync(entry.Id));
+        var download = Assert.IsType<InternetSourceFile>(viewModel.GetInternetSourceFile(entry.Id));
         Assert.True(download.CanDrop);
         using var stream = new MemoryStream();
 
