@@ -47,7 +47,7 @@ and the shared #429 query service (`AdvancedCatalogQuery`,
 
 ## Tests
 
-`tests/SkyCD.App.Tests/AdvancedCatalogFindDialogTests.cs` covers AND/OR
+`tests/SkyCD.App.Tests/Search/AdvancedCatalogFindDialogTests.cs` covers AND/OR
 composition, no matches, empty-filter list-all, validation blocking with retry,
 superseded-search generation guard, cancel keeping previous results, paging
 (250 entries over 3 pages), sorting, kind scoping, custom-property and

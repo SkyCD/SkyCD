@@ -13,7 +13,7 @@ public sealed class MainWindowStartupRestoreTests
     [Fact]
     public void StartupRestore_PaintsTheShellBeforeLoadingPluginsAndTheLastCatalog()
     {
-        var opened = ExtractMethod(ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.Lifecycle.cs"),
+        var opened = ExtractMethod(ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.Lifecycle.cs"),
             "private async Task OpenedAsync(");
 
         var beginLoad = opened.IndexOf("vm.BeginCatalogLoad();", StringComparison.Ordinal);
@@ -35,7 +35,7 @@ public sealed class MainWindowStartupRestoreTests
     public void FeatureDataChanges_DoNotRebuildTheViewWhileTheCatalogLoads()
     {
         var handler = ExtractMethod(
-            ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "MainWindowViewModel.cs"),
+            ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "Shell", "MainWindowViewModel.cs"),
             "private void OnCatalogFeatureDataChanged(");
 
         var loadingGuard = handler.IndexOf("if (IsCatalogLoading)", StringComparison.Ordinal);

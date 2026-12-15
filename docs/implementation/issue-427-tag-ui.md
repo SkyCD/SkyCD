@@ -53,7 +53,7 @@ Enter/Space activation, dialog buttons and lists are tab-navigable).
 
 - `tests/SkyCD.App.Tests/TagDefinitionUndoTests.cs`: create/rename/delete/
   merge with undo/redo round-trips against real Couchbase repos.
-- `tests/SkyCD.App.Tests/AdvancedCatalogTagSearchTests.cs`: multi-value
+- `tests/SkyCD.App.Tests/Search/AdvancedCatalogTagSearchTests.cs`: multi-value
   matching semantics (Contains/OneOf/IsPresent/IsMissing/NotEquals/Equals).
 - `tests/SkyCD.UI.Tests/TagManagementViewTests.cs`: headless UI — tri-state
   icons for mixed selection, bulk add/remove without touching unrelated

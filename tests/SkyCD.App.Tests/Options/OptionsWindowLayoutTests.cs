@@ -16,7 +16,7 @@ public class OptionsWindowLayoutTests
     [Fact]
     public void Sidebar_WrapsLongCategoryNames()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml");
         var document = XDocument.Parse(xaml);
 
         var sidebarItem = Assert.Single(document.Descendants(Avalonia + "TextBlock"),
@@ -29,7 +29,7 @@ public class OptionsWindowLayoutTests
     [InlineData("ScanExclusionRules", "scanExclusionRuleRepository")]
     public void ConfirmedResetLoadsTheDraftAndPersistsOnlyOnOptionsAcceptance(string section, string repository)
     {
-        var source = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.Options.cs");
+        var source = ReadRepoFile("src", "SkyCD.App", "Views", "Options", "MainWindow.Options.cs");
         var reset = source.IndexOf($"private async Task Reset{section}RequestedAsync(", StringComparison.Ordinal);
         Assert.True(reset >= 0);
         var end = source.IndexOf("\n    }", reset, StringComparison.Ordinal);
@@ -50,7 +50,7 @@ public class OptionsWindowLayoutTests
     [Fact]
     public void OptionsWindow_OmitsTheSharedBreadcrumb()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml");
 
         Assert.DoesNotContain("CurrentCategoryPath", xaml, StringComparison.Ordinal);
     }
@@ -147,7 +147,7 @@ public class OptionsWindowLayoutTests
 
     private static XElement GetCustomPropertiesSection()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml");
         var document = XDocument.Parse(xaml);
 
         return Assert.Single(document.Descendants(),
@@ -260,7 +260,7 @@ public class OptionsWindowLayoutTests
 
     private static XElement GetToolbarSection()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml");
         var document = XDocument.Parse(xaml);
 
         return Assert.Single(document.Descendants(),
@@ -441,7 +441,7 @@ public class OptionsWindowLayoutTests
     [Fact]
     public void CollectionsSection_UsesSharedListLayoutWithTwoListsAndToolbarActions()
     {
-        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml"));
+        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml"));
         var section = Assert.Single(document.Descendants(),
             element => (string?)element.Attribute("IsVisible") == "{Binding ShowCollectionsSection}");
 
@@ -509,7 +509,7 @@ public class OptionsWindowLayoutTests
     [Fact]
     public void RootGrid_KeepsSaveCancelFooterOutOfTheContentRow()
     {
-        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml"));
+        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml"));
         var rootGrid = Assert.Single(document.Root!.Elements(Avalonia + "Grid"));
 
         Assert.Equal("*,Auto", (string?)rootGrid.Attribute("RowDefinitions"));
@@ -528,7 +528,7 @@ public class OptionsWindowLayoutTests
 
     private static XElement GetSection(string visibilityFlag)
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml");
         var document = XDocument.Parse(xaml);
 
         return Assert.Single(document.Descendants(),

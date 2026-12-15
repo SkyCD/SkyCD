@@ -14,7 +14,7 @@ public class SaveCatalogAsUiContractTests
     [Fact]
     public void MainWindow_DataContextSubscription_WiresSaveCatalogAsRequestedExactlyOnce()
     {
-        var codeBehind = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml.cs");
+        var codeBehind = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml.cs");
 
         Assert.Equal(
             1,

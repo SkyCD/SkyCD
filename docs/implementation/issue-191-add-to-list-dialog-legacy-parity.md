@@ -24,5 +24,5 @@ This creates visual inconsistency versus other dialogs and legacy UI expectation
 - Colors no longer use the previous custom beige surface treatment.
 
 ## Implementation Notes
-- Updated `src/SkyCD.App/Views/AddToListWindow.axaml`.
+- Updated `src/SkyCD.App/Views/Scanning/AddToListWindow.axaml`.
 - No ViewModel or command logic changes required.

@@ -14,7 +14,7 @@ public sealed class PreviewPaneUiContractTests
     [Fact]
     public void Properties_HostsPreviewInAConditionalTab()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
 
         Assert.DoesNotContain("MediaPreviewPane", xaml, StringComparison.Ordinal);
         xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
@@ -33,7 +33,7 @@ public sealed class PreviewPaneUiContractTests
     [Fact]
     public void MainWindow_BrowserList_UsesTheCachedThumbnailProvider()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
 
         Assert.Contains("ThumbnailProvider=\"{Binding BrowserThumbnailProvider}\"", xaml, StringComparison.Ordinal);
     }
@@ -41,7 +41,7 @@ public sealed class PreviewPaneUiContractTests
     [Fact]
     public void QuickFind_DividerAppearsOnlyBetweenTheBarAndBrowser()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
         var quickFindIndex = xaml.IndexOf("IsVisible=\"{Binding IsQuickFilterOpen}\"", StringComparison.Ordinal);
         var browserIndex = xaml.IndexOf("<cl:BrowserItemsView", StringComparison.Ordinal);
 
@@ -59,7 +59,7 @@ public sealed class PreviewPaneUiContractTests
     [Fact]
     public void QuickFind_ShowsWhichCapturedFieldMatched()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
 
         Assert.Contains("Text=\"{Binding MatchedField}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("IsVisible=\"{Binding HasMatchedField}\"", xaml, StringComparison.Ordinal);

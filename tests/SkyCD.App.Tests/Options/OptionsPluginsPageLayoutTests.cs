@@ -303,7 +303,7 @@ public sealed class OptionsPluginsPageLayoutTests
     /// </summary>
     private static XElement GetPluginsPage()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "OptionsWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Options", "OptionsWindow.axaml");
         var document = XDocument.Parse(xaml);
         var page = Assert.Single(document.Descendants(),
             element => (string?)element.Attribute("IsVisible") == "{Binding ShowPluginListSection}");

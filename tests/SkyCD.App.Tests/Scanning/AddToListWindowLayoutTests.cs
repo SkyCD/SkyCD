@@ -175,7 +175,7 @@ public class AddToListWindowLayoutTests
     {
         // Issue #1099: every source mode shows its own colored artwork from the shared Twemoji pipeline,
         // instead of the monochrome line glyphs introduced with #1061.
-        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "AddToListWindow.axaml"));
+        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "Scanning", "AddToListWindow.axaml"));
         var buttons = document.Descendants(Avalonia + "Button")
             .Where(button => ((string?)button.Attribute("Classes") ?? string.Empty)
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries)
@@ -209,7 +209,7 @@ public class AddToListWindowLayoutTests
     [Fact]
     public void Layout_UsesDesignTokensForSpacing()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "AddToListWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Scanning", "AddToListWindow.axaml");
 
         foreach (var token in new[]
                  {
@@ -239,7 +239,7 @@ public class AddToListWindowLayoutTests
 
     private static XElement GetRootGrid()
     {
-        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "AddToListWindow.axaml"));
+        var document = XDocument.Parse(ReadRepoFile("src", "SkyCD.App", "Views", "Scanning", "AddToListWindow.axaml"));
         return Assert.Single(document.Root!.Elements(Avalonia + "Grid"));
     }
 

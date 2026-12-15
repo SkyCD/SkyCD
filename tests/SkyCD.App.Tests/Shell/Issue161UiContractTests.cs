@@ -11,7 +11,7 @@ public class Issue161UiContractTests
     [Fact]
     public void MainWindow_UsesSharedClassicToolbar()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
 
         Assert.Contains("<ct:ClassicToolbar", xaml, StringComparison.Ordinal);
         Assert.Contains("<cl:BrowserItemsView", xaml, StringComparison.Ordinal);
@@ -25,8 +25,8 @@ public class Issue161UiContractTests
         var itemInterface = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Toolbars", "IClassicToolbarItem.cs");
         var buttonType = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbarButton.cs");
         var separatorType = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbarSeparator.cs");
-        var appXaml = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.axaml");
-        var appCode = ReadRepoFile("src", "SkyCD.App", "Views", "MainWindow.Toolbar.cs");
+        var appXaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
+        var appCode = ReadRepoFile("src", "SkyCD.App", "Views", "Toolbar", "MainWindow.Toolbar.cs");
 
         Assert.Contains("ItemsSource=\"{Binding Items, ElementName=Root}\"", controlXaml, StringComparison.Ordinal);
         Assert.Contains("AvaloniaList<IClassicToolbarItem>", controlCode, StringComparison.Ordinal);
