@@ -1,4 +1,5 @@
 using System;
+using SkyCD.Core.Localization;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Scanning;

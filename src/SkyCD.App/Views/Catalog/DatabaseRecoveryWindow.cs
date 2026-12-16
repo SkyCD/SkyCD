@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using SkyCD.Core.Localization;
 using SkyCD.UI.Localization;
 using Avalonia.Controls;
 using Avalonia.Layout;

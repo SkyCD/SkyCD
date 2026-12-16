@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Core.Localization;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.Localization;

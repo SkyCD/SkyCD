@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SkyCD.Core.Localization;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Presentation.Plugins;

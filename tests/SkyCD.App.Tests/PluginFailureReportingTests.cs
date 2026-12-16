@@ -1,3 +1,4 @@
+using SkyCD.Core.Localization;
 using SkyCD.TestSupport;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;

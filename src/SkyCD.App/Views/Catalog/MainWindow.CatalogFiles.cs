@@ -1,3 +1,4 @@
+using SkyCD.Core.Localization;
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.Core.Catalog;
 using SkyCD.App.Localization;
