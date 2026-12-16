@@ -1,8 +1,8 @@
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -39,7 +39,7 @@ public sealed class OptionsListPersistenceTests
 
             statuses.EnsureDefaultStatuses();
             rules.EnsureDefaultRules();
-            OpenCatalogWithLoansEnabled(database);
+            OpenCatalog(database);
 
             Assert.Empty(statuses.GetAll());
             Assert.Empty(rules.GetAll());
@@ -56,19 +56,17 @@ public sealed class OptionsListPersistenceTests
             Assert.Equal(statuses.CreateDefaultEntries().Count, statuses.GetOrdered().Count);
             Assert.Equal(rules.CreateDefaultEntries().Count, rules.GetOrdered().Count);
 
-            OpenCatalogWithLoansEnabled(database);
-            Assert.Contains(statuses.GetOrdered(), status => status.Id == "status-loaned-out");
+            OpenCatalog(database);
+            Assert.Equal(statuses.CreateDefaultEntries().Count, statuses.GetOrdered().Count);
         }
     }
 
-    private static void OpenCatalogWithLoansEnabled(DatabaseManager database)
+    private static void OpenCatalog(DatabaseManager database)
     {
         var repositories = new RepositoryManager(database);
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-        var state = new OpenCatalogState();
-        var plugin = new LoansPlugin(TestUserConfigurationService.Instance);
-        plugin.InitializeCatalogRepository(state);
-        state.Attach(catalog);
+        using var viewModel = MainWindowViewModel.CreateForRepository(catalog);
+        viewModel.AttachOpenCatalogState(new OpenCatalogState());
     }
 
     private static (StatusVariantDocumentRepository Statuses, ScanExclusionRuleDocumentRepository Rules) OpenLists(DatabaseManager database)

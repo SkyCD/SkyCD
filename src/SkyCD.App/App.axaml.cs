@@ -303,13 +303,10 @@ public partial class App : Avalonia.Application
         }
     }
 
-    // Hands each plugin capability the host-owned APIs before its services are used. Failures are isolated per
-    // capability so one bad plugin cannot stop the others from receiving their APIs. Re-discovery creates new
-    // capability instances, so hosts must call this again after every plugin runtime sync.
+    // Refresh MIME registrations for the current plugin discovery snapshot.
     internal void InitializePluginConsumers(PluginManager pluginManager)
     {
-        var catalogProvider = (ICatalogRepositoryProvider)appServiceProvider!.Resolve<OpenCatalogState>();
-        var mimeTypes = appServiceProvider.Resolve<MimeTypeRegistry>();
+        var mimeTypes = appServiceProvider!.Resolve<MimeTypeRegistry>();
         var options = (AppOptionsDocumentRepository)appServiceProvider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
         mimeTypes.SetOverrides(options.GetOrCreateAppOptions().MimeTypeMappings ?? []);
         mimeTypes.Refresh(pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities));
@@ -318,14 +315,6 @@ public partial class App : Avalonia.Application
         {
             try { consumer.InitializeMimeTypeRegistry(mimeTypes); }
             catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "mime-types", exception); }
-        }
-        foreach (var plugin in pluginManager.Plugins)
-        {
-            foreach (var consumer in plugin.Capabilities.OfType<ICatalogRepositoryConsumer>())
-            {
-                try { consumer.InitializeCatalogRepository(catalogProvider); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "catalog", exception); }
-            }
         }
     }
 

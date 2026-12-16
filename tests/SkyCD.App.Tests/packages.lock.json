@@ -24,6 +24,12 @@
           "Microsoft.TestPlatform.TestHost": "18.11.0"
         }
       },
+      "SkyCD.Plugin.Feature.Loans": {
+        "type": "Direct",
+        "requested": "[0.1.0, 0.1.0]",
+        "resolved": "0.1.0",
+        "contentHash": "wqjXOEurWkRKCHC7eNG733Ym3oQAyVHKLz50qhG+HkI3YAHfgnYqXssJ6HYWWmeHBj514rARxIkE5ETXIdh8KQ=="
+      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.83, 3.0.0-alpha.83]",
@@ -1463,11 +1469,6 @@
           "Vanara.PInvoke.Kernel32": "5.0.8"
         }
       },
-      "vCardLib.dll": {
-        "type": "Transitive",
-        "resolved": "6.3.2",
-        "contentHash": "t0EynAcq1IhhLmFIkVeiIHt1Rj2XVH2qGcPaHi2VrRVLYEcMRZQmJ9BcYN3h6GhYN+TSHANRzMLgFIk4AHji1A=="
-      },
       "xunit.abstractions": {
         "type": "Transitive",
         "resolved": "2.0.3",
@@ -1547,7 +1548,6 @@
           "SkyCD.IO.FileSystem": "[1.2.1, 1.2.1]",
           "SkyCD.Icons": "[1.0.0, )",
           "SkyCD.Lookup.Twemoji": "[0.1.0, )",
-          "SkyCD.Plugin.Feature.Loans": "[1.0.0, )",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.Resource.Icons.LlmBackends": "[0.2.0, )",
@@ -1605,21 +1605,6 @@
           "SkyCD.Files.IconResolver": "[0.1.0, 0.1.0]",
           "SkyCD.Media.Imaging": "[0.1.1, 0.1.1]",
           "SkyCD.UI.Imaging": "[0.1.2, )"
-        }
-      },
-      "skycd.plugin.feature.loans": {
-        "type": "Project",
-        "dependencies": {
-          "Avalonia": "[12.1.6, )",
-          "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "Couchbase.Lite": "[4.1.3, )",
-          "SkyCD.Database.CouchbaseLite": "[0.1.0, 0.1.0]",
-          "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.Presentation": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.83, 3.0.0-alpha.83]",
-          "SkyCD.Text.Encodings": "[1.0.0, )",
-          "SkyCD.UI.Components": "[0.1.0-alpha.15, 0.1.0-alpha.15]",
-          "vCardLib.dll": "[6.3.2, )"
         }
       },
       "skycd.plugin.host": {

@@ -10,7 +10,7 @@ namespace SkyCD.Plugin.Runtime.Tests;
 public sealed class PluginMetadataTests
 {
     [Fact]
-    public void EveryFirstPartyPluginDeclaresHumanReadableTitleAndDescription()
+    public void EveryInTreePluginDeclaresHumanReadableTitleAndDescription()
     {
         var pluginsRoot = Path.Combine(FindRepositoryRoot(), "Plugins");
         var projectFiles = Directory
@@ -18,8 +18,6 @@ public sealed class PluginMetadataTests
             .Where(static path => Path.GetFileName(path).StartsWith("SkyCD.Plugin.", StringComparison.Ordinal))
             .Where(static path => !IsBuildOutput(path))
             .ToArray();
-
-        Assert.NotEmpty(projectFiles);
 
         var failures = new List<string>();
         foreach (var projectFile in projectFiles)

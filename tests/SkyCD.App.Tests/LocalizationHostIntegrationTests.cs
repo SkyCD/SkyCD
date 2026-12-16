@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Versioning;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Runtime.Factories;
@@ -14,6 +15,7 @@ using SkyCD.SDK.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
+using SkyCD.TestSupport;
 using SkyCD.Presentation.Localization;
 using Xunit;
 
@@ -67,7 +69,11 @@ public sealed class LocalizationHostIntegrationTests
         {
             service.SetCulture(CultureInfo.GetCultureInfo("en"));
             ILocalizationScope? injected = null;
+            using var workspace = new TestWorkspace();
+            using var database = new DatabaseManager();
+            database.Connect("default", workspace.Root);
             using var container = new Container();
+            container.RegisterInstance(database, setup: Setup.With(preventDisposal: true));
             container.RegisterInstance(new HostVersionProvider());
             new PluginServiceRegistrator().RegisterServices(container);
             var factory = container.Resolve<DiscoveredPluginFactory>();

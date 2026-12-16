@@ -33,7 +33,6 @@ public sealed class OptionsPluginRefreshIntegrationTests
 {
     private const string LoansPluginId = "skycd.loans";
     private const string LoansConfigurationId = "contacts";
-    private const string LoansAssemblyFileName = "SkyCD.Plugin.Feature.Loans.dll";
 
     [AvaloniaFact]
     public async Task OpenOptions_UsesRuntimeSnapshot_AndExplicitRefreshStillDiscoversPlugins()
@@ -41,12 +40,12 @@ public sealed class OptionsPluginRefreshIntegrationTests
         using var sandbox = new AppDataSandbox();
         using var services = SkyCD.App.App.CreateAppServiceProvider();
 
-        // A real first-party plug-in the runtime discovers, loads and activates. Only the entry assembly is
-        // copied; its shared dependencies resolve from the host's default load context, matching how the
-        // plug-in runtime loads a configured folder.
         var pluginFolder = Directory.CreateDirectory(Path.Combine(sandbox.Root, "plugins")).FullName;
-        File.Copy(Path.Combine(AppContext.BaseDirectory, LoansAssemblyFileName),
-            Path.Combine(pluginFolder, LoansAssemblyFileName), overwrite: true);
+        var fixture = Path.Combine(AppContext.BaseDirectory, "PluginFixtures", "Loans");
+        foreach (var file in Directory.EnumerateFiles(fixture))
+        {
+            File.Copy(file, Path.Combine(pluginFolder, Path.GetFileName(file)));
+        }
 
         var optionsRepository =
             (AppOptionsDocumentRepository)services.Resolve<RepositoryManager>().For<AppOptionsDocument>();
@@ -55,6 +54,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
         optionsRepository.Save(AppOptionsDocument.DocumentId, options);
 
         var pluginManager = services.Resolve<PluginManager>();
+        pluginManager.SavePluginEnabledStates([(LoansPluginId, true)]);
         pluginManager.Discover(pluginFolder, services.Resolve<HostVersionProvider>().Current);
         ServiceProvider.ReregisterPluginsService();
         var runtimeChanges = 0;
