@@ -61,6 +61,24 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
             .ToList();
     }
 
+    /// <summary>Evaluates a contribution's availability and isolates faults in the plugin callback.</summary>
+    public bool CanExecute(MenuContribution contribution, MenuCommandAvailabilityContext context)
+    {
+        try
+        {
+            return contribution.CanExecute?.Invoke(context) ?? true;
+        }
+        catch (Exception exception)
+        {
+            if (GetCommandOwner(contribution.CommandId) is { } owner)
+            {
+                PluginFailure.Publish(owner.GetType(), "menu", exception);
+            }
+
+            return false;
+        }
+    }
+
     public async Task<MenuCommandExecutionResult> ExecuteAsync(
         string commandId,
         MenuCommandContext context,
@@ -178,6 +196,9 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
 
     /// <summary>Returns the unique capability that owns an admitted menu command.</summary>
     public IMenuPluginCapability? GetCommandOwner(string commandId) => FindBinding(commandId).Capability;
+
+    /// <summary>Returns the contribution for an admitted menu command.</summary>
+    public MenuContribution? GetCommandContribution(string commandId) => FindBinding(commandId).Contribution;
 
     private (IMenuPluginCapability? Capability, MenuContribution? Contribution) FindBinding(string commandId) =>
         _bindings.FirstOrDefault(binding =>

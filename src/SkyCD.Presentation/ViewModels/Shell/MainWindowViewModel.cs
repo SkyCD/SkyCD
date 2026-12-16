@@ -4885,7 +4885,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 Header = contribution.Title,
                 Description = contribution.Description,
                 Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(commandId)),
-                IsEnabled = CanExecuteFilePluginContribution(contribution)
+                IsEnabled = CanExecutePluginMenuContribution(contribution)
             });
         }
 
@@ -4894,24 +4894,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private static string FilePluginMenuKey(string commandId) => "file_plugin_" + commandId;
 
-    private const string SplitPluginCommandId = "skycd.split";
     private bool hasRewritableFormat = true;
 
-    private bool CanExecuteFilePluginContribution(MenuContribution contribution) =>
-        string.Equals(contribution.CommandId, SplitPluginCommandId, StringComparison.OrdinalIgnoreCase)
-            ? CanSplitCatalog()
-            : !contribution.RequiresWritableFormat || IsSaveAsEnabled;
+    private bool CanExecutePluginMenuContribution(MenuContribution contribution,
+        IReadOnlyList<CatalogRecord>? selection = null) =>
+        (!contribution.RequiresWritableFormat || IsSaveAsEnabled) &&
+        (!contribution.RequiresLocalFile || IsSelectedLocalFile()) &&
+        IsPluginMenuEntryCommandEnabled(contribution.CommandId) &&
+        (contribution.CanExecute is null || menuExtensionManager.CanExecute(contribution,
+            new MenuCommandAvailabilityContext(selection ?? GetFeatureSelection(), HasCatalogEntries())));
 
-    private bool CanSplitCatalog()
-    {
-        if (isDisposed || IsCatalogLoading || !IsSaveAsEnabled)
-        {
-            return false;
-        }
-
-        IReadOnlyList<CatalogDocument>? entries = catalogRepository?.GetAll() ?? inMemoryCatalogEntries;
-        return entries is { Count: > 0 };
-    }
+    private bool HasCatalogEntries() =>
+        !isDisposed && !IsCatalogLoading &&
+        (catalogRepository is { } repository ? repository.Collection.Count > 0 : inMemoryCatalogEntries is { Count: > 0 });
 
     private IReadOnlyList<MainMenuItemViewModel> GetToolsMenuItems()
     {
@@ -4944,7 +4939,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     Key = contribution.CommandId,
                     Header = contribution.Title,
                     Description = contribution.Description,
-                    Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
+                    Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId)),
+                    IsEnabled = CanExecutePluginMenuContribution(contribution)
                 });
             }
         }
@@ -4952,50 +4948,26 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return toolsMenuItems;
     }
 
-    private static readonly HashSet<string> CatalogDescriptionCommands = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "skycd.gendesc.nfo",
-        "skycd.gendesc.description"
-    };
-
-    // Plugin commands that wait on a dialog or on external work run uncancellable by timeout; they own their
-    // progress reporting and cancel affordance, so the ordinary plugin budget would abort them mid-interaction.
-    private static readonly HashSet<string> InteractivePluginCommands = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "motion-detector.capture",
-        "skycd.loans.contacts",
-        SplitPluginCommandId
-    };
-
-    internal static TimeSpan PluginMenuTimeout(string commandId) =>
-        CatalogDescriptionCommands.Contains(commandId) || InteractivePluginCommands.Contains(commandId)
-            ? Timeout.InfiniteTimeSpan
-            : TimeSpan.FromSeconds(30);
-
     public Func<bool>? IsPluginMenuTimeoutSuspended { get; set; }
 
     internal async Task ExecutePluginMenuCommandAsync(string commandId)
     {
-        if (string.Equals(commandId, SplitPluginCommandId, StringComparison.OrdinalIgnoreCase) && !CanSplitCatalog())
+        var contribution = menuExtensionManager.GetCommandContribution(commandId);
+        var selection = GetFeatureSelection();
+        if (contribution is null || !CanExecutePluginMenuContribution(contribution, selection))
         {
             return;
         }
 
-        var isCatalogDescriptionCommand = CatalogDescriptionCommands.Contains(commandId);
-        var entryId = isCatalogDescriptionCommand
-            ? GetSelectedDescriptionFile()?.Id
+        var entryId = selection is [var selected] ? selected.Id
             : ActivePane == ActivePane.Tree ? SelectedTreeNode?.Key : SelectedBrowserItem?.Id ?? SelectedTreeNode?.Key;
-        if (isCatalogDescriptionCommand && string.IsNullOrWhiteSpace(entryId))
-        {
-            return;
-        }
 
         var menuOwner = menuExtensionManager.GetCommandOwner(commandId);
         var owner = menuOwner as ICatalogFeaturePluginCapability;
         var features = catalogFeatures;
         if (owner is not null && features?.GetOwnedEntryCommand(owner, commandId) is { AppliesTo: not null } entryCommand)
         {
-            await features.ExecuteOwnedEntryCommandAsync(owner, entryCommand.CommandId, GetFeatureSelection());
+            await features.ExecuteOwnedEntryCommandAsync(owner, entryCommand.CommandId, selection);
             return;
         }
 
@@ -5010,7 +4982,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             var context = new MenuCommandContext
             {
                 ActiveCatalogId = null,
-                SelectedNodeId = null,
+                Selection = selection,
                 Properties = entryId is { Length: > 0 }
                     ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["EntryId"] = entryId }
                     : null,
@@ -5018,7 +4990,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             };
 
             var result = await CatalogPropertyProtection.RunForPluginPropertiesAsync(menuOwner as IHasSecretProperties,
-                () => menuExtensionManager.ExecuteAsync(commandId, context, PluginMenuTimeout(commandId), cancellation.Token,
+                () => menuExtensionManager.ExecuteAsync(commandId, context, TimeSpan.FromSeconds(30), cancellation.Token,
                     IsPluginMenuTimeoutSuspended));
 
             if (result.TimedOut)
@@ -5089,7 +5061,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return result;
     }
 
-    private void RefreshTopMenuState()
+    internal void RefreshTopMenuState()
     {
         RefreshToolbarCommandState();
         lock (viewRefreshLock)
@@ -5121,40 +5093,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         SetMenuEnabled(byKey, "file_open", IsOpenEnabled);
         SetMenuEnabled(byKey, "file_save_as", IsSaveAsEnabled);
         SetMenuEnabled(byKey, "file_export", IsExportEnabled);
-        foreach (var contribution in menuExtensionManager.GetMenuContributions("File")
-                     .Where(static contribution => contribution.RequiresWritableFormat))
-        {
-            SetMenuEnabled(byKey, FilePluginMenuKey(contribution.CommandId), CanExecuteFilePluginContribution(contribution));
-        }
-
-        var fileContributions = menuExtensionManager.GetMenuContributions("File");
-        var localFileCommands = fileContributions
-            .Where(contribution => contribution.RequiresLocalFile && !CatalogDescriptionCommands.Contains(contribution.CommandId))
-            .ToArray();
-        if (localFileCommands.Length > 0)
-        {
-            var selectedLocalFile = IsSelectedLocalFile();
-            foreach (var contribution in localFileCommands)
-            {
-                SetMenuEnabled(byKey, FilePluginMenuKey(contribution.CommandId), selectedLocalFile);
-            }
-        }
         foreach (var command in catalogFeatures?.GetEntryCommands() ?? [])
         {
-            var enabled = CanExecuteFeatureCommand(command);
-            SetMenuEnabled(byKey, command.CommandId, enabled);
-            if (command.AppliesTo is not null)
-            {
-                SetMenuEnabled(byKey, FilePluginMenuKey(command.CommandId),
-                    enabled && (!localFileCommands.Any(item => item.CommandId == command.CommandId) || IsSelectedLocalFile()));
-            }
+            SetMenuEnabled(byKey, command.CommandId, CanExecuteFeatureCommand(command));
         }
-
-        if (fileContributions.Any(contribution => CatalogDescriptionCommands.Contains(contribution.CommandId)))
+        foreach (var contribution in menuExtensionManager.GetMenuContributions())
         {
-            var descriptionFileSelected = GetSelectedDescriptionFile() is not null;
-            foreach (var commandId in CatalogDescriptionCommands)
-                SetMenuEnabled(byKey, FilePluginMenuKey(commandId), descriptionFileSelected);
+            var key = string.Equals(contribution.Location, "File", StringComparison.OrdinalIgnoreCase)
+                ? FilePluginMenuKey(contribution.CommandId) : contribution.CommandId;
+            if (byKey.TryGetValue(key, out var item))
+            {
+                item.IsEnabled = CanExecutePluginMenuContribution(contribution);
+            }
         }
 
         SetMenuItems(byKey, "edit_status", BuildStatusMenuItems());
@@ -5316,13 +5266,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>True when exactly one local file is selected, which is what file-scoped plugin commands require.</summary>
     private bool IsSelectedLocalFile()
     {
-        var document = ActivePane == ActivePane.Tree ? null : SelectedBrowserItem;
-        if (ActivePane == ActivePane.Tree && SelectedTreeNode?.Key is { Length: > 0 } key)
-        {
-            document = (catalogRepository is not null ? catalogRepository.GetAll() : inMemoryCatalogEntries ?? [])
-                .FirstOrDefault(entry => entry.Id == key);
-        }
-
+        var document = GetSelectedCatalogFile();
         if (document is null)
         {
             return false;
@@ -5334,7 +5278,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return HasLocalSource(document, catalog);
     }
 
-    private CatalogDocument? GetSelectedDescriptionFile()
+    private CatalogDocument? GetSelectedCatalogFile()
     {
         if (ActivePane != ActivePane.Tree)
         {
@@ -5363,7 +5307,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<CatalogRecord> GetFeatureSelection() =>
         ActivePane == ActivePane.Tree
-            ? GetSelectedCatalogRecord() is { } entry ? [entry] : []
+            ? GetSelectedTreeDocument() is { } entry ? [ToCatalogRecord(entry)] : []
             : GetSelectedBrowserItems().Select(ToCatalogRecord).ToArray();
 
     private bool CanExecuteFeatureCommand(EntryCommandContribution command) =>
@@ -5452,7 +5396,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool IsPluginMenuEntryCommandEnabled(string commandId) =>
         menuExtensionManager.GetCommandOwner(commandId) is not ICatalogFeaturePluginCapability owner
-        || catalogFeatures?.GetOwnedEntryCommand(owner, commandId) is not { AppliesTo: not null } command
+        || catalogFeatures?.GetOwnedEntryCommand(owner, commandId) is not { } command
         || CanExecuteFeatureCommand(command);
 
     private IReadOnlyList<MainMenuItemViewModel> BuildFeatureMenuGroups()
@@ -5481,7 +5425,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         Key = contribution.CommandId,
                         Header = contribution.Title,
                         Description = contribution.Description,
-                        IsEnabled = IsPluginMenuEntryCommandEnabled(contribution.CommandId),
+                        IsEnabled = CanExecutePluginMenuContribution(contribution),
                         Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
                     })
                 ]
