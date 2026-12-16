@@ -1,5 +1,4 @@
 using SkyCD.SDK.Properties;
-using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -30,9 +29,8 @@ using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
-using SkyCD.UI.Components.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.Plugin.Runtime.Security;
 

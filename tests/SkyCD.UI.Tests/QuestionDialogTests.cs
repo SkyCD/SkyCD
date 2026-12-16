@@ -17,7 +17,6 @@ using SkyCD.App;
 using SkyCD.App.Views;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 using Xunit;

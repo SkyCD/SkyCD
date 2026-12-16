@@ -23,7 +23,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Tags;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.UI.Dialogs;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.Presentation.Localization;

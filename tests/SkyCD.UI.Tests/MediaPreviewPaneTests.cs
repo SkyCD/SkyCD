@@ -1,4 +1,3 @@
-using SkyCD.Presentation.Localization;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
@@ -11,7 +10,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using SkyCD.UI.Controls.Preview;
-using SkyCD.UI.Components.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -173,14 +172,23 @@ public class MediaPreviewPaneTests
     public void HeaderAndFieldList_CarryLocalizedAutomationNames()
     {
         var pane = new MediaPreviewPane { State = MediaPreviewState.Ready };
-        Dispatcher.UIThread.RunJobs();
+        var window = new Window { Content = pane };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(LocalizationService.Current.Get(PreviewKeys.EntryNameAutomation),
-            AutomationProperties.GetName(pane.FindControl<TextBlock>("EntryNameText")!));
-        Assert.Equal(LocalizationService.Current.Get(PreviewKeys.StateAutomation),
-            AutomationProperties.GetName(pane.FindControl<TextBlock>("StateText")!));
-        Assert.Equal(LocalizationService.Current.Get(PreviewKeys.FieldsAutomation),
-            AutomationProperties.GetName(FieldsList(pane)));
+            Assert.Equal(LocalizationService.Current.Get(PreviewKeys.EntryNameAutomation),
+                AutomationProperties.GetName(pane.FindControl<TextBlock>("EntryNameText")!));
+            Assert.Equal(LocalizationService.Current.Get(PreviewKeys.StateAutomation),
+                AutomationProperties.GetName(pane.FindControl<TextBlock>("StateText")!));
+            Assert.Equal(LocalizationService.Current.Get(PreviewKeys.FieldsAutomation),
+                AutomationProperties.GetName(FieldsList(pane)));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static ListBox FieldsList(MediaPreviewPane pane) => pane.FindControl<ListBox>("FieldsList")!;

@@ -15,7 +15,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Inputs;
-using SkyCD.UI.Components.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

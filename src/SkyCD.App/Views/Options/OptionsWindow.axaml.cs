@@ -19,7 +19,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
 
 namespace SkyCD.App.Views;

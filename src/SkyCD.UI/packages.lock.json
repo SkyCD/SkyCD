@@ -19,18 +19,16 @@
       },
       "SkyCD.UI.Components": {
         "type": "Direct",
-        "requested": "[0.1.0-alpha.15, 0.1.0-alpha.15]",
-        "resolved": "0.1.0-alpha.15",
-        "contentHash": "G54n+92Jc1ZwRWYtxrGCiGc0nOsM7yIJJLnYwig0DAz5nrRzMQ6PvLNQfHIRWrBh1JtkiuI9Zxn4JbSNsdZiiQ==",
+        "requested": "[0.1.0-alpha.16, 0.1.0-alpha.16]",
+        "resolved": "0.1.0-alpha.16",
+        "contentHash": "83H3BV0aU/FrV/xMswHHQMP6l1U6z029fTK8r26EyROAsnVCV+gW/5JycSXFjOph4kusTUjd14KVNSohYKyHhg==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
           "IconPacks.Avalonia.Core": "2.0.0",
           "IconPacks.Avalonia.Lucide": "2.0.0",
           "SkyCD.Lookup.Twemoji": "0.1.0",
-          "SkyCD.SDK": "[3.0.0-alpha.79]",
           "SkyCD.UI.Imaging": "0.1.2",
-          "SkyCD.UI.Localization": "[0.1.0-alpha.5]",
           "SkyCD.UI.Sounds": "[0.1.0]"
         }
       },
@@ -43,6 +41,20 @@
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
           "Svg.Controls.Skia.Avalonia": "12.0.0.13"
+        }
+      },
+      "SkyCD.UI.Localization": {
+        "type": "Direct",
+        "requested": "[0.1.0-alpha.5, 0.1.0-alpha.5]",
+        "resolved": "0.1.0-alpha.5",
+        "contentHash": "lQMr8axlmHNuV6zZXQJ/9zZuXzEKSLzellfGAxlYoMjMUuaVXnz05xzVco+3SQ9F2WAziePvzrTEY0VOwqQBDA==",
+        "dependencies": {
+          "Avalonia": "12.1.6",
+          "I18Next.Net": "2.0.0",
+          "I18Next.Net.Yaml": "2.0.0",
+          "SkyCD.SDK": "[3.0.0-alpha.79]",
+          "SmartFormat": "3.6.2",
+          "YamlDotNet": "18.1.0"
         }
       },
       "Avalonia": {
@@ -216,19 +228,6 @@
         "type": "Transitive",
         "resolved": "3.0.0-alpha.79",
         "contentHash": "kyRt2UjJfw4B5/Vh3jeRknpHN6i4WXA121QLVB+rbsOd11++vIwZCwtOQ5erDQ0wiDYLeaEcq1UWAXj4KeVLTw=="
-      },
-      "SkyCD.UI.Localization": {
-        "type": "Transitive",
-        "resolved": "0.1.0-alpha.5",
-        "contentHash": "lQMr8axlmHNuV6zZXQJ/9zZuXzEKSLzellfGAxlYoMjMUuaVXnz05xzVco+3SQ9F2WAziePvzrTEY0VOwqQBDA==",
-        "dependencies": {
-          "Avalonia": "12.1.6",
-          "I18Next.Net": "2.0.0",
-          "I18Next.Net.Yaml": "2.0.0",
-          "SkyCD.SDK": "[3.0.0-alpha.79]",
-          "SmartFormat": "3.6.2",
-          "YamlDotNet": "18.1.0"
-        }
       },
       "SkyCD.UI.Sounds": {
         "type": "Transitive",
