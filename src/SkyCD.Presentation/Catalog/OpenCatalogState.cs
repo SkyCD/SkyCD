@@ -6,10 +6,10 @@ using SkyCD.Documents.Repository;
 namespace SkyCD.Presentation.Catalog;
 
 /// <summary>
-/// Tracks the catalog repository and on-disk path for the currently open catalog so host API adapters and
-/// feature plugins can project entries and open plugin storage without depending on a specific window.
+/// Tracks the catalog repository and on-disk path for the currently open catalog so host API adapters can
+/// project entries and open plugin storage without depending on a specific window.
 /// </summary>
-public sealed class OpenCatalogState : ICatalogRepositoryProvider
+public sealed class OpenCatalogState
 {
     private string? path;
     private int generation;
@@ -43,8 +43,6 @@ public sealed class OpenCatalogState : ICatalogRepositoryProvider
     internal event EventHandler? LiveSourceFoldersChanged;
 
     internal void NotifyLiveSourceFoldersChanged() => LiveSourceFoldersChanged?.Invoke(this, EventArgs.Empty);
-
-    string? ICatalogRepositoryProvider.CatalogPath => path;
 
     internal void NotifyDocumentsReplaced(Action<Type, Exception> reportFailure)
     {

@@ -4,15 +4,14 @@
         <ImplicitUsings>disable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
-        <!-- xUnit v3 makes this test assembly the process entry assembly, so HostVersionProvider reads its
-             version as the host version. Mirror the app's 3.0.0 or every first-party plug-in
-             (MinHostVersion 3.0.0) is spuriously host-incompatible and never loads in integration tests. -->
-        <AssemblyVersion>3.0.0.0</AssemblyVersion>
+        <!-- xUnit v3 runs this assembly as the entry point. Match the app version for plugin discovery. -->
+        <AssemblyVersion>3.0.3.0</AssemblyVersion>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.6"/>
         <PackageReference Include="coverlet.collector" Version="10.1.0"/>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0"/>
+        <PackageReference Include="SkyCD.Plugin.Feature.Loans" Version="[0.1.0]" GeneratePathProperty="true" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <!-- Avalonia.Headless.XUnit 12.1.4 requires the xUnit 3.2.2 extensibility API. -->
         <PackageReference Include="xunit.v3" Version="[3.2.2]"/>
@@ -24,8 +23,11 @@
         <ProjectReference Include="../SkyCD.Plugin.Host.Tests/Fixtures/SkyCD.Plugin.Host.SettingsFixture/SkyCD.Plugin.Host.SettingsFixture.csproj" />
         <PackageReference Include="SkyCD.UI.Components" Version="[$(SkyCdUiComponentsVersion)]" />
         <ProjectReference Include="..\..\src\SkyCD.Presentation\SkyCD.Presentation.csproj"/>
-        <ProjectReference Include="..\..\Plugins\SkyCD.Plugin.Feature.Loans\SkyCD.Plugin.Feature.Loans.csproj"/>
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj"/>
+    </ItemGroup>
+    <ItemGroup>
+        <None Include="$(PkgSkyCD_Plugin_Feature_Loans)/lib/$(TargetFramework)/*"
+              Link="PluginFixtures/Loans/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
     <!-- The views read their Twemoji artwork from the app's output (IconifyBundle Disk mode), which is not
          copied for a referencing project; mirror it so a window the tests instantiate paints its icons. -->

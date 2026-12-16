@@ -23,8 +23,7 @@
     <PropertyGroup Condition="'$(MSBuildProjectName)' == 'SkyCD.App' or
                               '$(MSBuildProjectName)' == 'SkyCD.Cli' or
                               '$(MSBuildProjectName)' == 'SkyCD.Core' or
-                              '$(MSBuildProjectName)' == 'SkyCD.Presentation' or
-                              '$(MSBuildProjectName)' == 'SkyCD.Plugin.Feature.Loans'">
+                              '$(MSBuildProjectName)' == 'SkyCD.Presentation'">
         <!-- Published UI packages can pin an earlier SDK. The host SDK uses additive changes to support them. -->
         <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);NU1608</MSBuildWarningsNotAsErrors>
     </PropertyGroup>

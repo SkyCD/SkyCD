@@ -12,6 +12,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Couchbase.Lite;
+using SkyCD.Core.Storage;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
@@ -19,6 +20,7 @@ using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Views;
 using SkyCD.Presentation.Catalog;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Menu;
@@ -40,7 +42,7 @@ public sealed class OptionsContributedPageLayoutTests
     [AvaloniaTheory]
     [InlineData(false, 1.0)]
     [InlineData(true, 2.0)]
-    public void LoansEditor_ExposesEmptyHistoryAndNamesSavedLoanRows(bool dark, double scaling)
+    public async Task LoansEditor_ExposesEmptyHistoryAndNamesSavedLoanRows(bool dark, double scaling)
     {
         const string localizationNamespace = "plugins.feature.loans";
         using var workspace = new TestWorkspace();
@@ -50,7 +52,9 @@ public sealed class OptionsContributedPageLayoutTests
         repository.Initialize(typeof(CatalogDocument), collection.Name, collection);
         var entry = new CatalogDocument { Id = "entry", Name = "Fixture" };
         repository.Save(entry.Id, entry);
-        var service = CatalogLoanService.Open(repository);
+        using var catalogViewModel = MainWindowViewModel.CreateForRepository(repository);
+        var storage = new AppPluginStorageApi(database, "skycd.loans");
+        var service = new CatalogLoanService(OpenPluginCatalog(catalogViewModel), storage);
         var contacts = new ContactsDialogViewModel(service);
         contacts.AddContactCommand.Execute(null);
         contacts.ContactName = "Živilė Example";
@@ -97,7 +101,7 @@ public sealed class OptionsContributedPageLayoutTests
             }
 
             model.SelectedBorrower = Assert.Single(model.Borrowers);
-            model.MarkLentCommand.Execute(null);
+            await model.MarkLentCommand.ExecuteAsync(null);
             Dispatcher.UIThread.RunJobs();
             Assert.Empty(model.Error);
             Assert.False(empty.IsEffectivelyVisible);
@@ -126,12 +130,12 @@ public sealed class OptionsContributedPageLayoutTests
         var collection = database.GetDefaultCollection();
         var repository = new CatalogDocumentRepository();
         repository.Initialize(typeof(CatalogDocument), collection.Name, collection);
-        var catalog = new OpenCatalogState { Path = "test-catalog" };
-        catalog.Attach(repository);
+        using var catalogViewModel = MainWindowViewModel.CreateForRepository(repository);
+        var catalog = OpenPluginCatalog(catalogViewModel);
+        var storage = new AppPluginStorageApi(database, "skycd.loans");
 
         var registry = new TestTranslationRegistry(key => LoansKeys.Text.Get(key), (key, args) => LoansKeys.Text.Format(key, args));
-        var plugin = new LoansPlugin(TestUserConfigurationService.Instance, registry: registry);
-        plugin.InitializeCatalogRepository(catalog);
+        var plugin = new LoansPlugin(TestUserConfigurationService.Instance, registry, catalog, storage);
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);
         var configuration = Assert.Single(capability.Configurations);
         Assert.Equal("contacts", configuration.ConfigurationId);
@@ -238,6 +242,13 @@ public sealed class OptionsContributedPageLayoutTests
         Assert.Equal("contacts", page.ConfigurationId);
         Assert.Equal(page.ConfigurationId, service.PageId);
         Assert.Equal(cancellation.Token, service.CancellationToken);
+    }
+
+    private static ICatalogService OpenPluginCatalog(MainWindowViewModel viewModel)
+    {
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        return new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception).ForPlugin("skycd.loans");
     }
 
     private sealed class ConfigurationNavigation : IUserConfigurationService

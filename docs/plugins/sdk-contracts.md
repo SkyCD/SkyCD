@@ -241,7 +241,7 @@ without opening a dialog.
   renders its own empty/unavailable states; the host stays feature-agnostic.
 
 See [the Locations plugin](https://github.com/SkyCD/SkyCD.Plugin.Feature.Locations/blob/main/src/SkyCD.Plugin.Feature.Locations/LocationsPlugin.cs) and
-`Plugins/SkyCD.Plugin.Feature.Loans/LoansPlugin.cs` for reference implementations.
+[the standalone Loans plugin](https://github.com/SkyCD/SkyCD.Plugin.Feature.Loans) for reference implementations.
 
 ## Catalog data-loss preflight (SDK 3.0)
 

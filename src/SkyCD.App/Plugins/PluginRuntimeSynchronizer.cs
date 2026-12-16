@@ -70,8 +70,7 @@ public sealed class PluginRuntimeSynchronizer(
     public void ReinjectHostApis()
     {
         ServiceProvider.ReregisterPluginsService();
-        // Without re-injection the fresh instances would resolve from the new container without the host
-        // APIs (catalog repository, dialogs, storage) they depend on.
+        // The MIME registry needs the consumers from the new discovery snapshot.
         (Application.Current as App)?.InitializePluginConsumers(pluginManager);
         ActivatePlugins(pluginManager);
     }
