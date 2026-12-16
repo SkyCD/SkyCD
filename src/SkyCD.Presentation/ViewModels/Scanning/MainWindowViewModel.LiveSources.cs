@@ -489,6 +489,15 @@ public partial class MainWindowViewModel
         }
     }
 
+    internal void RefreshAfterPluginItemPropertyEdit(CatalogDocumentRepository repository, int generation)
+    {
+        if (openCatalogState?.Generation == generation && ReferenceEquals(catalogRepository, repository))
+        {
+            MarkCatalogEdited(isUndoRecorded: false);
+            RefreshBrowserItemsForSelection(preserveViewport: true);
+        }
+    }
+
     internal bool CanWriteLiveSources(CatalogDocumentRepository repository) =>
         ReferenceEquals(catalogRepository, repository) && IsCaptureCatalogOpen &&
         hasRewritableFormat && !HasLockedCatalogProperties;

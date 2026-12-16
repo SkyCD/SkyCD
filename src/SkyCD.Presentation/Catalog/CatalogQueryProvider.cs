@@ -2,7 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Text.Json;
 using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.SDK.Extensions;
+using SkyCD.Core.Catalog;
 using IResultSet = Couchbase.Lite.Query.IResultSet;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
@@ -10,9 +14,50 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : IQueryProvider
+internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
+    Func<CatalogQueryPlan, IReadOnlyDictionary<string, object?>, CancellationToken, Task<int>>? update = null)
+    : IQueryProvider
 {
     private const string Result = "queryResult";
+
+    internal string ValidateTextProperty(string name) => reader.ValidateTextProperty(name);
+
+    private Task<int> ExecuteUpdateAsync(Expression query,
+        IReadOnlyList<(Expression<Func<CatalogRecord, object?>> Property, object? Value)> assignments,
+        CancellationToken cancellationToken)
+    {
+        if (update is null)
+        {
+            throw new NotSupportedException("This catalog query does not support updates.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var plan = CatalogQueryPlan.Parse(query, this);
+        plan.RequireUpdateShape();
+        var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var (property, value) in assignments)
+        {
+            var name = CatalogQueryTranslation.ReadTextProperty(property.Body, property.Parameters[0])
+                ?? throw new UnsupportedCatalogQueryException("an update selector outside Properties");
+            var key = ValidateTextProperty(name);
+            var json = value is JsonElement element ? element : JsonSerializer.SerializeToElement(value);
+            if (!NativeJsonPropertyValue.TryRead(json, out var stored))
+            {
+                throw new UnsupportedCatalogQueryException("a property value that cannot be stored as JSON");
+            }
+            if (!values.TryAdd(key, stored))
+            {
+                throw new UnsupportedCatalogQueryException("multiple assignments to the same property");
+            }
+        }
+
+        if (values.Count == 0)
+        {
+            throw new UnsupportedCatalogQueryException("an update without assignments");
+        }
+
+        return update(plan, values, cancellationToken);
+    }
 
     public IQueryable CreateQuery(Expression expression)
     {
@@ -27,6 +72,19 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader) : IQuer
 
     public object Execute(Expression expression)
     {
+        if (expression is MethodCallExpression updateCall &&
+            updateCall.Method.DeclaringType == typeof(CatalogQueryExtensions) &&
+            updateCall.Method.Name == nameof(CatalogQueryExtensions.ExecuteUpdateAsync) &&
+            updateCall.Arguments.Count == 3 &&
+            updateCall.Arguments[1] is ConstantExpression
+            {
+                Value: (Expression<Func<CatalogRecord, object?>> Property, object? Value)[] assignments
+            } &&
+            updateCall.Arguments[2] is ConstantExpression { Value: CancellationToken cancellationToken })
+        {
+            return ExecuteUpdateAsync(updateCall.Arguments[0], assignments, cancellationToken);
+        }
+
         if (expression is not MethodCallExpression call || call.Method.DeclaringType != typeof(Queryable)
             || call.Arguments.Count is < 1 or > 2)
         {

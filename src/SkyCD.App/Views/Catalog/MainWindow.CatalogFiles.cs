@@ -595,7 +595,7 @@ public partial class MainWindow
             var previousStatus = vm.BeginCatalogLoad();
             var progress = new Progress<int>(vm.ReportCatalogLoadProgress);
             MainWindowViewModel? reloadedViewModel = null;
-            IReadOnlyList<string> importWarnings = [];
+            IReadOnlyList<CatalogRecord> imported = [];
             var nativeJsonPropertyFallbackCount = 0;
             // Import hooks reach plugin storage through the open-catalog state, so the repository and path must
             // be visible before the load callback runs. Update them on the UI thread to keep plugin event
@@ -628,20 +628,14 @@ public partial class MainWindow
                                 hasLockedProperties = protectedProperties.Length > 0 && password is null;
                             }, afterCommit: window.openCatalogState.AdvanceGeneration);
 
-                        // The plugin sees the entries after they are written, so its own storage and warnings stay
-                        // a plugin concern; the host only folds the warnings into the status line.
+                        // Capture entries for plugin import hooks after the new catalog becomes active.
                         var byId = entries
                             .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
                             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-                        var imported = entries.Select(entry => CatalogRecordProjection.Read(entry) with
+                        imported = entries.Select(entry => CatalogRecordProjection.Read(entry) with
                         {
                             Path = CatalogEntryProjection.BuildPath(entry, byId)
                         }).ToArray();
-                        importWarnings = ServiceProvider.Resolve<CatalogImportExtensionManager>()
-                            .RunAsync(imported, TimeSpan.FromSeconds(30))
-                            .GetAwaiter()
-                            .GetResult()
-                            .Warnings;
                         importProgress.Report(90);
                         return new MainWindowViewModel(window.repositoryManager);
                     }, progress),
@@ -661,20 +655,24 @@ public partial class MainWindow
                 options.LastOpenedCatalogPath = localPath;
                 window.SaveAppOptions(options);
                 reloadedViewModel.CompleteOpenCatalog();
-                if (importWarnings.Count > 0)
-                {
-                    reloadedViewModel.StatusText = LocalizationService.Current.Format(AppUiKeys.PluginImportWarnings, string.Join("; ", importWarnings));
-                }
                 reloadedViewModel.AttachOpenCatalogState(window.openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
                 window.openCatalogState.FormatMetadata = loadedMetadata;
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
+                var outcome = await ServiceProvider.Resolve<CatalogImportExtensionManager>()
+                    .RunAsync(imported, TimeSpan.FromSeconds(30));
+                if (outcome.Warnings.Count > 0 && window.DataContext is MainWindowViewModel activeCatalog)
+                {
+                    activeCatalog.StatusText = LocalizationService.Current.Format(AppUiKeys.PluginImportWarnings,
+                        string.Join("; ", outcome.Warnings));
+                }
+
                 await App.SynchronizeLiveSourcesAsync(window.pluginManager);
                 window.openCatalogState.NotifyDocumentsReplaced((source, exception) =>
                     window.logger.LogError(exception, "Catalog change notification failed for {Subscriber}.", source.FullName));
                 window.logger.LogInformation("Opened catalog ({Extension}) with {ImportWarningCount} plugin import warnings and {FallbackCount} property fallbacks.",
-                    extension, importWarnings.Count, nativeJsonPropertyFallbackCount);
+                    extension, outcome.Warnings.Count, nativeJsonPropertyFallbackCount);
                 if (nativeJsonPropertyFallbackCount > 0)
                 {
                     var localization = LocalizationService.Current;

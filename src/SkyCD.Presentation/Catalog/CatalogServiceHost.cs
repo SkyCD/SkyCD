@@ -23,9 +23,11 @@ namespace SkyCD.Presentation.Catalog;
 /// <summary>Owns the catalog services and live source registrations exposed by the desktop host.</summary>
 public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindowViewModel> resolveViewModel,
     Action<Type, Exception> reportFailure,
-    Func<IReadOnlySet<string>>? resolveSecretNames = null, AppBackgroundServiceHost? backgroundServiceHost = null)
+    Func<IReadOnlySet<string>>? resolveSecretNames = null, AppBackgroundServiceHost? backgroundServiceHost = null,
+    Func<Task<bool>>? ensurePassword = null)
 {
     private readonly AppBackgroundServiceHost backgroundServices = backgroundServiceHost ?? new([]);
+    private readonly CatalogItemPropertyStore itemProperties = new(catalog, resolveViewModel, resolveSecretNames, ensurePassword);
     private readonly CatalogSnapshotReader snapshots = new(catalog, resolveSecretNames);
     private readonly CatalogRecordReplacement replacement = new(catalog);
     private readonly SemaphoreSlim synchronization = new(1, 1);
@@ -349,7 +351,8 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     {
         public string? OpenedCatalogPath => host.OpenedCatalogPath;
 
-        public IQueryable<CatalogRecord> QueryDocuments() => new CatalogDocumentQuery<CatalogRecord>(new CatalogQueryProvider(host.snapshots), null);
+        public IQueryable<CatalogRecord> QueryDocuments() => new CatalogDocumentQuery<CatalogRecord>(
+            new CatalogQueryProvider(host.snapshots, host.itemProperties.BindQueryUpdate()), null);
 
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
             CancellationToken cancellationToken = default) =>

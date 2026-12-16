@@ -11,7 +11,7 @@ namespace SkyCD.Plugin.Runtime.Security;
 
 internal sealed class EncryptedPropertyService : IEncryptedPropertyService
 {
-    private const string Prefix = "skycd:protected:v1:";
+    internal const string Prefix = "skycd:protected:v1:";
     private const int SaltSize = 16;
     private const int NonceSize = 12;
     private const int TagSize = 16;
@@ -74,6 +74,14 @@ internal sealed class EncryptedPropertyService : IEncryptedPropertyService
         }
 
         return value;
+    }
+
+    internal object? PrepareCatalogProperty(string name, object? value)
+    {
+        var prepared = Prepare(name, value);
+        return ReferenceEquals(prepared, value)
+            ? CatalogObjectProtection.Transform(name, value, Prepare)
+            : prepared;
     }
 
     public object? Prepare(string propertyName, object? value)

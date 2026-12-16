@@ -1,3 +1,4 @@
+using SkyCD.SDK.Extensions;
 using SkyCD.Core.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
@@ -35,6 +36,60 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     private readonly AppDataSandbox sandbox = new();
 
     public void Dispose() => sandbox.Dispose();
+
+    [Fact]
+    public async Task CatalogQueryUpdatesSharedPropertiesAcrossPluginsInItsOriginalCatalog()
+    {
+        using var context = new TestContext();
+        using var viewModel = MainWindowViewModel.CreateNewCatalog(context.Repositories);
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        var loans = host.ForPlugin("skycd.loans");
+        var other = host.ForPlugin("skycd.other");
+        foreach (var id in new[] { "one", "two", "three", "other" })
+        {
+            context.Catalog.Save(id, new CatalogDocument
+            {
+                Id = id,
+                Name = id == "other" ? "unselected" : "disc",
+                Type = CatalogDocumentType.Media
+            });
+        }
+
+        Assert.Equal(1, await other.QueryDocuments().Where(item => item.Id == "one")
+            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Properties["loan_state"], "already set")));
+        var available = loans.QueryDocuments()
+            .Where(item => item.Name == "disc" && (string?)item.Properties["loan_state"] == null);
+        Assert.Equal(2, await available.ExecuteUpdateAsync(setters => setters
+            .SetProperty(item => item.Properties["loan_state"], "checked out")
+            .SetProperty(item => item.Properties["loan_note"], "municipal library")));
+        Assert.Equal(0, await available.ExecuteUpdateAsync(setters =>
+            setters.SetProperty(item => item.Properties["loan_state"], "stale")));
+        Assert.Equal("already set", (await loans.GetDocumentAsync("one"))!.Properties.GetValueOrDefault("loan_state"));
+        Assert.Equal("checked out", (await other.GetDocumentAsync("two"))!.Properties.GetValueOrDefault("loan_state"));
+        Assert.Null((await loans.GetDocumentAsync("other"))!.Properties.GetValueOrDefault("loan_state"));
+
+        var history = System.Text.Json.JsonSerializer.SerializeToElement(new { loanDate = "2026-12-16" });
+        var item = other.QueryDocuments().Where(record => record.Id == "one");
+        Assert.Equal(1, await item.ExecuteUpdateAsync(setters =>
+            setters.SetProperty(record => record.Properties["loan_history"], history)));
+        var stored = (await loans.GetDocumentAsync("one"))!.Properties["loan_history"];
+        Assert.Equal("2026-12-16", System.Text.Json.JsonSerializer.SerializeToElement(stored)
+            .GetProperty("loanDate").GetString());
+
+        var checkedOut = other.QueryDocuments().Where(item => (string?)item.Properties["loan_state"] == "checked out");
+        var records = await checkedOut.ToListAsync();
+        Assert.Equal(2, records.Count);
+        Assert.All(records, record => Assert.Equal("municipal library", record.Properties["loan_note"]));
+        await Assert.ThrowsAnyAsync<NotSupportedException>(async () =>
+            await checkedOut.ExecuteUpdateAsync(setters => setters.SetProperty(
+                item => item.Name, "must not rename the item")));
+
+        state.Attach(null);
+        Assert.Equal(0, await checkedOut.ExecuteUpdateAsync(setters =>
+            setters.SetProperty(item => item.Properties["loan_state"], null)));
+    }
 
     [Fact]
     public async Task CreatingLiveSourceInEmptyCatalogDoesNotCreateLibraryRecord()

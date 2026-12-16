@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Threading;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Documents.Collections;
+using SkyCD.Documents.Repository;
+using SkyCD.Core.Catalog;
+using SkyCD.Plugin.Runtime.Security;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.Presentation.ViewModels;
+
+namespace SkyCD.Presentation.Catalog;
+
+internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<MainWindowViewModel> resolveViewModel,
+    Func<IReadOnlySet<string>>? resolveSecretNames, Func<Task<bool>>? ensurePassword)
+{
+    internal static string ValidateTextProperty(string name, IReadOnlySet<string>? secretNames)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!char.IsAsciiLetterLower(name[0]) ||
+            name.Any(character => !char.IsAsciiLetterLower(character) && !char.IsAsciiDigit(character) && character != '_'))
+        {
+            throw new ArgumentException("Expected a lower snake case property name.", nameof(name));
+        }
+
+        if (name == KnownPropertyKeys.FullName || InternetSourceRefreshSettings.IsCredentialStorageProperty(name) ||
+            secretNames?.Contains(name) == true)
+        {
+            throw new ArgumentException("The catalog property is protected by the host.", nameof(name));
+        }
+
+        return name;
+    }
+
+    internal Func<CatalogQueryPlan, IReadOnlyDictionary<string, object?>, CancellationToken, Task<int>> BindQueryUpdate()
+    {
+        var generation = catalog.Generation;
+        var repository = catalog.Repository;
+        return async (plan, values, cancellationToken) =>
+        {
+            if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
+            {
+                return await ApplyAsync(plan, values, cancellationToken);
+            }
+
+            var pending = await Dispatcher.UIThread.InvokeAsync(
+                () => ApplyAsync(plan, values, cancellationToken), DispatcherPriority.Normal, cancellationToken);
+            return await pending;
+        };
+
+        async Task<int> ApplyAsync(CatalogQueryPlan plan, IReadOnlyDictionary<string, object?> values,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (repository is null || !IsCurrent(repository, generation))
+            {
+                return 0;
+            }
+
+            if (ensurePassword is not null && resolveSecretNames?.Invoke() is { } secretNames &&
+                values.Any(property => CatalogPropertyProtection.HasPlaintextSecretField(property.Key, property.Value, secretNames)) &&
+                !await ensurePassword())
+            {
+                return 0;
+            }
+
+            return Update(repository, generation, plan, values, cancellationToken);
+        }
+    }
+
+    private int Update(CatalogDocumentRepository? repository, int generation, CatalogQueryPlan plan,
+        IReadOnlyDictionary<string, object?> values, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (repository is null || !IsCurrent(repository, generation))
+        {
+            return 0;
+        }
+
+        var viewModel = ResolveViewModel();
+        var database = repository.Collection.Database;
+        var matched = 0;
+        var changed = false;
+        DatabaseGate.Run(database, () =>
+        {
+            if (!IsCurrent(repository, generation) || !viewModel.CanWriteLiveSources(repository))
+            {
+                return;
+            }
+
+            DatabaseGate.InBatch(database, () =>
+            {
+                using var query = plan.CreateQuery(repository.Collection,
+                    $"doc AS {CatalogDocumentRepository.QueryResultName}", ordered: false);
+                using var results = query.Execute();
+                foreach (var entry in repository.ReadQueryResults(results, cancellationToken))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (values.Keys.Any(key => IsLocked(key, entry.Properties.GetValueOrDefault(key))))
+                    {
+                        continue;
+                    }
+
+                    matched++;
+                    var properties = new PropertiesCollection(entry.Properties);
+                    var entryChanged = false;
+                    foreach (var (key, value) in values)
+                    {
+                        if (Equals(properties.GetValueOrDefault(key), value))
+                        {
+                            continue;
+                        }
+
+                        if (value is null)
+                        {
+                            properties.Remove(key);
+                        }
+                        else
+                        {
+                            properties[key] = value;
+                        }
+
+                        entryChanged = true;
+                    }
+
+                    if (entryChanged)
+                    {
+                        repository.Save(entry.Id, entry.WithProperties(properties));
+                        changed = true;
+                    }
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+            });
+        });
+
+        if (changed)
+        {
+            viewModel.RefreshAfterPluginItemPropertyEdit(repository, generation);
+        }
+
+        return matched;
+    }
+
+    private static bool IsLocked(string key, object? value) =>
+        CatalogPropertyProtection.IsEncrypted(value) ||
+        CatalogPropertyProtection.ContainsEncryptedField(key, value) &&
+        !CatalogPropertyProtection.CanUnlock([new(key, value)], CatalogPropertyProtection.CatalogPassword);
+
+    private bool IsCurrent(CatalogDocumentRepository repository, int generation) =>
+        catalog.Generation == generation && ReferenceEquals(catalog.Repository, repository);
+
+    private MainWindowViewModel ResolveViewModel() => resolveViewModel();
+}

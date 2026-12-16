@@ -25,6 +25,9 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
     internal static Capture? GetCapture(CatalogRecord record) =>
         Captures.TryGetValue(record, out var capture) ? capture : null;
 
+    internal string ValidateTextProperty(string name) =>
+        CatalogItemPropertyStore.ValidateTextProperty(name, resolveSecretNames?.Invoke());
+
     public T ReadQuery<T>(Func<Collection, IQuery> createQuery,
         Func<CatalogDocumentRepository, int, IResultSet, T> project, T emptyResult,
         CancellationToken cancellationToken)

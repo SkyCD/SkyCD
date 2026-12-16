@@ -28,7 +28,7 @@ internal static class CatalogRecordProjection
                 continue;
             }
 
-            var value = readSourceConfiguration ? CatalogPropertyProtection.Read(key, stored) : stored;
+            var value = readSourceConfiguration ? CatalogPropertyProtection.Read(key, stored) : CatalogPropertyProtection.ReadObjectFields(key, stored);
             if (CatalogPropertyProtection.IsEncrypted(value))
             {
                 if (readSourceConfiguration)
