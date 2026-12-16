@@ -11,9 +11,6 @@
     <ProjectReference Include="..\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="SkyCD.Text.Encodings" Version="1.0.0" />
-  </ItemGroup>
-  <ItemGroup>
     <EmbeddedResource Include="Translations/*.yaml" />
     <Content Include="Translations/en-*.yaml" Link="Data/i18n/en/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Translations/lt-*.yaml" Link="Data/i18n/lt/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
