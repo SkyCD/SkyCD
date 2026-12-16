@@ -29,47 +29,6 @@ public sealed class LegacyPathCaseCollisionTests
     private const string CaseLoss = "Paths merged on reopen because their capitalization differs";
     private const string SizeNameLoss = "Paths changed because names resemble legacy size prefixes";
 
-    [Theory]
-    [InlineData("legacy-scd", "[1 Bytes]", -1L, true)]
-    [InlineData("legacy-cscd", "[1 Bytes]   report", -1L, true)]
-    [InlineData("legacy-scd-binary", "[1 Bytes]   report", -1L, true)]
-    [InlineData("legacy-scd", "huge", long.MaxValue, true)]
-    [InlineData("legacy-cscd", "huge", long.MaxValue, true)]
-    [InlineData("legacy-scd", "[1 Bytes] report\nreport", 24L, false)]
-    [InlineData("legacy-cscd", "first\rfolder\\file", 24L, false)]
-    public async Task LegacySaveReportsHostFallbackWarningsWhenTheWriterProvidesNoAssessment(
-        string formatId, string name, long size, bool expectsLoss)
-    {
-        using var workspace = new TestWorkspace();
-        var target = workspace.GetPath("catalog.scd");
-        var formats = new FileFormatManager([new LegacyWriterFixture(formatId)]);
-        CatalogDocument[] documents = [new() { Id = "file", Name = name, Size = size }];
-
-        var reportedSizeLoss = false;
-        var saved = await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
-        {
-            reportedSizeLoss = System.Linq.Enumerable.Any(preview.Items, item => item.Name == SizeNameLoss);
-            return Task.FromResult(!reportedSizeLoss);
-        }, selectedFormatId: formatId);
-
-        Assert.Equal(expectsLoss, reportedSizeLoss);
-        Assert.Equal(!expectsLoss, saved);
-        Assert.Equal(!expectsLoss, File.Exists(target));
-    }
-
-    private sealed class LegacyWriterFixture(string formatId) : IFileWriter
-    {
-        public FileFormatDescriptor SupportedFormat =>
-            new(formatId, "Legacy writer fixture", [".scd"], [], false, true);
-
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
-        {
-            await using var target = new FileStream(destinationPath, FileMode.CreateNew);
-            return target.Length;
-        }
-    }
-
 #if MARKETPLACE_CONFORMANCE
     [Theory]
     [InlineData("legacy-scd", ".scd")]
@@ -89,7 +48,7 @@ public sealed class LegacyPathCaseCollisionTests
         var error = await Assert.ThrowsAnyAsync<Exception>(() => new CatalogSaveService(formats)
             .SaveAsync(target, documents, [], confirmLoss: null, selectedFormatId: formatId));
 
-        Assert.Equal("..", error.Data["SkyCD.FileFormats.Legacy.HttpsDotSegment"]);
+        Assert.Contains("HTTPS", error.Message);
         Assert.False(File.Exists(target));
     }
 

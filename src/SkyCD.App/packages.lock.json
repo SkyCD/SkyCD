@@ -1168,7 +1168,7 @@
       "SkyCD.UI.Components": {
         "type": "Transitive",
         "resolved": "0.1.0-alpha.16",
-        "contentHash": "W9fLXkAVTeZdghbkhnd45rzataNF/TFWrq4RXhIGUVHvvtaj4P10Xyd9t0eRNazUxNkkbvmZmjVU8tr6kLpU8Q==",
+        "contentHash": "83H3BV0aU/FrV/xMswHHQMP6l1U6z029fTK8r26EyROAsnVCV+gW/5JycSXFjOph4kusTUjd14KVNSohYKyHhg==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
@@ -1449,7 +1449,6 @@
           "SkyCD.Logging": "[0.1.0-alpha.1, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.83, 3.0.0-alpha.83]",
-          "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI.Localization": "[0.1.0-alpha.5, 0.1.0-alpha.5]"
         }
       },

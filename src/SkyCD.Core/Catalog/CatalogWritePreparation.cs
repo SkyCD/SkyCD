@@ -6,7 +6,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
-using SkyCD.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -43,28 +42,8 @@ internal static class CatalogWritePreparation
         {
             Path = rows[index].GetValueOrDefault("path") as string
         });
-        var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
+        return await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
             records.ToAsyncEnumerable(), lossScopeItems, cancellationToken).ConfigureAwait(false);
-        var loss = reportedLoss.ToList();
-        var legacyLoss = new List<FileFormatDataLossItem>();
-        if (LegacyPathCaseCollisions.SupportsFormat(formatId))
-        {
-            var caseCollisions = new LegacyPathCaseCollisions();
-            caseCollisions.AddPart(rows, formatId, cancellationToken);
-            legacyLoss.AddRange(caseCollisions.CreateLossItems());
-            var sizeNames = new LegacySizeNameLoss();
-            sizeNames.AddPart(rows, formatId, cancellationToken);
-            if (sizeNames.CreateLossItem() is { } sizeLoss)
-            {
-                legacyLoss.Add(sizeLoss);
-            }
-        }
-
-        // Older installed writers rely on the host's assessment. Use their fallback only
-        // for diagnostics that the selected writer did not already report.
-        loss.AddRange(legacyLoss.Where(fallback => !reportedLoss.Any(item =>
-            item.Category == fallback.Category && item.Name.Equals(fallback.Name, StringComparison.OrdinalIgnoreCase))));
-        return loss;
     }
 
     private static Dictionary<string, object?> BuildMetadata(

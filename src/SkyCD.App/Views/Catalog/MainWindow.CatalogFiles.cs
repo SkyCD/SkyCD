@@ -17,7 +17,6 @@ using SkyCD.Core.DependencyInjection;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
-using SkyCD.FileFormats;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Media;
@@ -432,7 +431,7 @@ public partial class MainWindow
             {
                 window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToSaveCatalog,
-                    DescribeCatalogFileFailure(ex) ?? CatalogWriteErrorText.Describe(ex)));
+                    DescribeCatalogFileFailure(ex) ?? LocalizationService.Current.DescribeException(ex)));
                 return false;
             }
         }
@@ -525,7 +524,7 @@ public partial class MainWindow
             {
                 window.logger.LogError(ex, "Catalog export failed for {Destination}.", targetPath);
                 await ShowExportErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToExportCatalog,
-                    DescribeCatalogFileFailure(ex) ?? CatalogWriteErrorText.Describe(ex)), ex);
+                    DescribeCatalogFileFailure(ex) ?? LocalizationService.Current.DescribeException(ex)), ex);
             }
         }
 
