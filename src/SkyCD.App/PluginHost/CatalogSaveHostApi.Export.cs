@@ -118,7 +118,7 @@ public sealed partial class CatalogSaveHostApi
             IReadOnlyList<CatalogEntry> selected, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var output = BuildOutput(formatId, selected);
+            var output = BuildOutput(selected);
             var records = output.Records.Select(record => record with
             {
                 Properties = record.Properties.ToDictionary(
@@ -134,11 +134,10 @@ public sealed partial class CatalogSaveHostApi
             secretNames.Contains(key) || InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
             CatalogPropertyProtection.IsEncrypted(value);
 
-        private CatalogFileOutput BuildOutput(string formatId, IReadOnlyList<CatalogEntry> entries)
+        private CatalogFileOutput BuildOutput(IReadOnlyList<CatalogEntry> entries)
         {
             var documents = ResolveDocuments(entries, sourceIndex);
-            var rows = CatalogSaveSnapshot.BuildStandaloneRows(formatId, documents, entries, sourceIndex);
-            return CatalogWritePreparation.BuildOutput(documents, rows,
+            return CatalogWritePreparation.BuildStandaloneOutput(documents, sourceIndex,
                 scope.Tags, scope.Locations.Count > 0 ? scope.Locations : null);
         }
 
@@ -146,7 +145,7 @@ public sealed partial class CatalogSaveHostApi
             string destination, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var output = BuildOutput(formatId, entries);
+            var output = BuildOutput(entries);
             var path = Path.GetFullPath(destination);
             var stagingPath = Path.Combine(Path.GetDirectoryName(path)!, $".skycd-part-{Guid.NewGuid():N}");
             var staging = OperatingSystem.IsWindows() ? Directory.CreateDirectory(stagingPath) :

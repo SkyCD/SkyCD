@@ -63,6 +63,46 @@ internal static class CatalogWritePreparation
         return metadata;
     }
 
+    internal static CatalogFileOutput BuildStandaloneOutput(
+        IReadOnlyList<CatalogDocument> documents,
+        IReadOnlyDictionary<string, CatalogDocument> sourceById,
+        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
+    {
+        var rows = CatalogSaveSnapshot.BuildStandaloneRows(documents);
+        var output = BuildOutput(documents, rows, tagDefinitions, locationDefinitions);
+        var includedIds = documents.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
+        return output with
+        {
+            Records = output.Records.Select((record, index) =>
+            {
+                var parentId = documents[index].ParentId;
+                return parentId is null || includedIds.Contains(parentId)
+                    ? record
+                    : record with { OmittedAncestors = CollectOmittedAncestors(parentId, sourceById) };
+            })
+        };
+    }
+
+    private static IReadOnlyList<CatalogRecordAncestor> CollectOmittedAncestors(
+        string parentId, IReadOnlyDictionary<string, CatalogDocument> sourceById)
+    {
+        var ancestors = new Stack<CatalogRecordAncestor>();
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        string? currentId = parentId;
+        while (currentId is not null)
+        {
+            if (!visited.Add(currentId) || !sourceById.TryGetValue(currentId, out var ancestor))
+            {
+                return [];
+            }
+
+            ancestors.Push(new(ancestor.Name, (CatalogRecordKind)ancestor.Type));
+            currentId = ancestor.ParentId;
+        }
+
+        return ancestors.ToArray();
+    }
+
     internal static CatalogFileOutput BuildOutput(
         IReadOnlyList<CatalogDocument> documents, List<Dictionary<string, object?>> rows,
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
