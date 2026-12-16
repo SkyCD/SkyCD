@@ -11,21 +11,6 @@
     <ProjectReference Include="..\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyImportPathIdentity.cs" Link="Shared/FileFormatLoss/LegacyImportPathIdentity.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCaseLossNames.cs" Link="Shared/FileFormatLoss/LegacyCaseLossNames.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyPathCaseCollisions.cs" Link="Shared/FileFormatLoss/LegacyPathCaseCollisions.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacySizeNameLoss.cs" Link="Shared/FileFormatLoss/LegacySizeNameLoss.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyDecodedPaths.cs" Link="Shared/FileFormatLoss/LegacyDecodedPaths.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyScdBinaryPaths.cs" Link="Shared/FileFormatLoss/LegacyScdBinaryPaths.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\InvalidLegacyScdBinaryException.cs" Link="Shared/FileFormatLoss/InvalidLegacyScdBinaryException.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCommentPathException.cs" Link="Shared/FileFormatLoss/LegacyCommentPathException.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyNullPathException.cs" Link="Shared/FileFormatLoss/LegacyNullPathException.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyScdSize.cs" Link="Shared/FileFormatLoss/LegacyScdSize.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyCatalogLine.cs" Link="Shared/FileFormatLoss/LegacyCatalogLine.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyRowPaths.cs" Link="Shared/FileFormatLoss/LegacyRowPaths.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyWriteErrorData.cs" Link="Shared/FileFormatLoss/LegacyWriteErrorData.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyHttpsPaths.cs" Link="Shared/FileFormatLoss/LegacyHttpsPaths.cs" />
-    <Compile Include="..\..\Plugins\Shared\FileFormatLoss\LegacyHttpsDotSegmentException.cs" Link="Shared/FileFormatLoss/LegacyHttpsDotSegmentException.cs" />
     <PackageReference Include="SkyCD.Text.Encodings" Version="1.0.0" />
   </ItemGroup>
   <ItemGroup>
