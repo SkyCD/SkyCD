@@ -218,6 +218,50 @@ public sealed class CatalogSaveHostApiTests
             await WriteAsync(writer, filename, new[] { records[0], first }.ToAsyncEnumerable(), workspace.GetPath("mixed.json")));
     }
 
+    [Fact]
+    public async Task SelectionAssessmentPassesOriginalParentToWriter()
+    {
+        using var workspace = new TestWorkspace();
+        using var databaseManager = new DatabaseManager();
+        using var database = databaseManager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(databaseManager);
+        var repository = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
+        repository.Save("parent", new CatalogDocument { Id = "parent", Name = "Folder", Type = CatalogDocumentType.Folder });
+        repository.Save("child", new CatalogDocument { Id = "child", Name = "note.txt", ParentId = "parent" });
+        var state = new OpenCatalogState();
+        state.Attach(repository);
+        var catalog = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception).ForPlugin("export-test");
+        var selected = catalog.ReadDocumentsAsync().Where(record => record.Id == "child");
+        var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            repositories.For<PluginDocument>());
+        var formats = new FileFormatManager([new ParentAssessmentWriter()]);
+        var writer = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats)
+            .FileFormats.GetWriter("parent-assessment");
+
+        var losses = await writer.AssessDataLossAsync("selection.txt", selected);
+
+        Assert.Contains(losses, loss => loss.Name == FileFormatDataLossFields.ParentId && loss.Sample == "parent");
+    }
+
+    private sealed class ParentAssessmentWriter : IFileWriter
+    {
+        public FileFormatDescriptor SupportedFormat => new("parent-assessment", "Parent assessment", [".txt"], [], false, true);
+
+        public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+            IAsyncEnumerable<CatalogRecord> records, System.Threading.CancellationToken cancellationToken)
+        {
+            var record = Assert.Single(await records.ToArrayAsync(cancellationToken));
+            Assert.Null(record.Path);
+            return [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.ParentId, 1, record.ParentId)];
+        }
+
+        public Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+            IReadOnlyDictionary<string, object?>? metadata, System.Threading.CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
     private static Task<long> WriteAsync(IFileWriter writer, string fileName,
         IAsyncEnumerable<CatalogRecord> records, string path) =>
         writer.WriteAsync(path, records);

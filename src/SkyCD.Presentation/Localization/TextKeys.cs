@@ -162,7 +162,6 @@ public static class TextKeys
     public const string FailedToOpenCatalog = "core.message.shell.failed_to_open_catalog";
     public const string SaveCatalog = "core.message.shell.save_catalog";
     public const string FailedToSaveCatalog = "core.message.shell.failed_to_save_catalog";
-    public const string LegacyHttpsDotSegment = "core.message.shell.legacy_https_dot_segment";
     public const string FailedToSaveCatalogAccessDenied = "core.message.shell.failed_to_save_catalog_access_denied";
     public const string FailedToSaveCatalogAccessDeniedUnix = "core.message.shell.failed_to_save_catalog_access_denied_unix";
     public const string FailedToSaveCatalogStaging = "core.message.shell.failed_to_save_catalog_staging";

@@ -1,11 +1,8 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.FileFormats;
-using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Core.Catalog;
 
@@ -16,31 +13,9 @@ namespace SkyCD.Core.Catalog;
 public static class CatalogSaveSnapshot
 {
     public static List<Dictionary<string, object?>> BuildStandaloneRows(
-        string formatId, IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry> entries,
-        IReadOnlyDictionary<string, CatalogDocument>? sourceById = null)
+        IReadOnlyList<CatalogDocument> documents)
     {
-        var rows = BuildRows(documents, entries);
-        // Path-only legacy writers use the missing parent ID to recover the full catalog path.
-        if (formatId.ToLowerInvariant() is "legacy-scd" or "legacy-scd-binary" or "legacy-cscd")
-        {
-            if (sourceById is not null)
-            {
-                var includedIds = documents.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
-                for (var index = 0; index < documents.Count; index++)
-                {
-                    var document = documents[index];
-                    if (document.ParentId is { } parent && !includedIds.Contains(parent) &&
-                        ResolveDetachedHttpsPath(document, sourceById) is { } sourcePath)
-                    {
-                        var properties = (Dictionary<string, object?>)rows[index]["properties"]!;
-                        properties.TryAdd(KnownPropertyKeys.FullName, sourcePath);
-                    }
-                }
-            }
-
-            return rows;
-        }
-
+        var rows = BuildRows(documents);
         var ids = documents.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
         var childCounts = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var document in documents)
@@ -70,44 +45,10 @@ public static class CatalogSaveSnapshot
         return rows;
     }
 
-    private static string? ResolveDetachedHttpsPath(CatalogDocument document,
-        IReadOnlyDictionary<string, CatalogDocument> sourceById)
-    {
-        var segments = new Stack<string>();
-        var visited = new HashSet<string>(StringComparer.Ordinal);
-        var current = document;
-        while (visited.Add(current.Id))
-        {
-            var allowExplicitUrl = current.ParentId is null ||
-                current.Type is CatalogDocumentType.NetworkFolder or CatalogDocumentType.NetworkResource;
-            if (LegacyHttpsPaths.Compose(string.Empty, current.Name, allowExplicitUrl) is { } resolved)
-            {
-                while (segments.TryPop(out var segment))
-                {
-                    resolved = LegacyHttpsPaths.Compose(resolved, segment, allowExplicitUrl: false)!;
-                }
-
-                return resolved;
-            }
-
-            segments.Push(current.Name);
-            if (current.ParentId is not { } parent || !sourceById.TryGetValue(parent, out var ancestor))
-            {
-                break;
-            }
-
-            current = ancestor;
-        }
-
-        return null;
-    }
-
     public static List<Dictionary<string, object?>> BuildRows(
-        IReadOnlyList<CatalogDocument> documents, IReadOnlyList<CatalogEntry>? entries = null)
+        IReadOnlyList<CatalogDocument> documents)
     {
         var rows = new List<Dictionary<string, object?>>(documents.Count);
-        var includedIds = entries is null ? null : documents.Select(static document => document.Id)
-            .ToHashSet(StringComparer.Ordinal);
         for (var index = 0; index < documents.Count; index++)
         {
             var document = documents[index];
@@ -137,11 +78,6 @@ public static class CatalogSaveSnapshot
             if (properties.TryGetValue("Path", out var path) && path?.ToString() is { Length: > 0 } pathText)
             {
                 row["path"] = pathText;
-            }
-
-            if (entries is not null && document.ParentId is { } parentId && !includedIds!.Contains(parentId))
-            {
-                row["path"] = entries[index].Path;
             }
 
             rows.Add(row);
