@@ -26,14 +26,13 @@
       },
       "SkyCD.UI.Localization": {
         "type": "Direct",
-        "requested": "[0.1.0-alpha.5, 0.1.0-alpha.5]",
-        "resolved": "0.1.0-alpha.5",
-        "contentHash": "lQMr8axlmHNuV6zZXQJ/9zZuXzEKSLzellfGAxlYoMjMUuaVXnz05xzVco+3SQ9F2WAziePvzrTEY0VOwqQBDA==",
+        "requested": "[0.1.0-alpha.6, 0.1.0-alpha.6]",
+        "resolved": "0.1.0-alpha.6",
+        "contentHash": "C8VmOmbcoLIMXE8J2WZwh18Saqm4C2cYj8t17/YR9xLK56D14WO3iOT6RswUMPQITqphMYgaPLRjLORQVq+dBg==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "I18Next.Net": "2.0.0",
           "I18Next.Net.Yaml": "2.0.0",
-          "SkyCD.SDK": "[3.0.0-alpha.79]",
           "SmartFormat": "3.6.2",
           "YamlDotNet": "18.1.0"
         }
@@ -422,6 +421,7 @@
           "SkyCD.IO.FileSystem": "[1.2.1, 1.2.1]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.83, 3.0.0-alpha.83]",
+          "SkyCD.UI.Localization": "[0.1.0-alpha.6, 0.1.0-alpha.6]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )",
           "System.Security.Cryptography.Pkcs": "[10.0.15, )",
           "System.Text.Json": "[11.0.1, )",

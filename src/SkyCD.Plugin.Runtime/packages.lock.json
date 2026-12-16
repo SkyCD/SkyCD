@@ -89,6 +89,19 @@
         "resolved": "3.0.0-alpha.83",
         "contentHash": "F3bEdMYND2lHKdw+L08iOshfysGFqJwp7QweKa5Vmkf6qc/9EtKTWRW+fmRZab2CugsnIUOkY4IjlES7loVbMA=="
       },
+      "SkyCD.UI.Localization": {
+        "type": "Direct",
+        "requested": "[0.1.0-alpha.6, 0.1.0-alpha.6]",
+        "resolved": "0.1.0-alpha.6",
+        "contentHash": "C8VmOmbcoLIMXE8J2WZwh18Saqm4C2cYj8t17/YR9xLK56D14WO3iOT6RswUMPQITqphMYgaPLRjLORQVq+dBg==",
+        "dependencies": {
+          "Avalonia": "12.1.6",
+          "I18Next.Net": "2.0.0",
+          "I18Next.Net.Yaml": "2.0.0",
+          "SmartFormat": "3.6.2",
+          "YamlDotNet": "18.1.0"
+        }
+      },
       "System.Reflection.MetadataLoadContext": {
         "type": "Direct",
         "requested": "[10.0.15, )",
@@ -157,6 +170,28 @@
         "type": "Transitive",
         "resolved": "3.0.10",
         "contentHash": "yZIhtw8sYuvsONzQbZxWpR60tMWYHXoo0DL6nyOqSFiU5POjBTSEyWFpTQtJEZuy+oqiYTXKXY/Mjx7KnqIQFw=="
+      },
+      "I18Next.Net": {
+        "type": "Transitive",
+        "resolved": "2.0.0",
+        "contentHash": "ZRVBC8Wq9do1EmUnnyWZAj9tTWlzKrhfC8CbyERNja54kNasG5aKCr4wJezDpGFUCcH5f0mug9bBJQSRKaM8Kg==",
+        "dependencies": {
+          "I18Next.Net.Abstractions": "2.0.0"
+        }
+      },
+      "I18Next.Net.Abstractions": {
+        "type": "Transitive",
+        "resolved": "2.0.0",
+        "contentHash": "U+ne64FqVdwVIK/NzpvR+PH0+s3uwxg2pIEAP29oiUvkON8pdRkXXz4WQBiBdaGXYQy11ZreJBF7HoopS8exLA=="
+      },
+      "I18Next.Net.Yaml": {
+        "type": "Transitive",
+        "resolved": "2.0.0",
+        "contentHash": "u8rdVlFRYujQhIMz/wNBWOBdmw2TfR4De6tSg9/H79JD08KdL65Ctdx+toaOv+VJ8JyieW87O7TfLTeebg1yDQ==",
+        "dependencies": {
+          "I18Next.Net": "2.0.0",
+          "YamlDotNet": "18.1.0"
+        }
       },
       "IconifyBundle": {
         "type": "Transitive",
@@ -229,6 +264,14 @@
           "Humanizer.Core": "3.0.10"
         }
       },
+      "SmartFormat": {
+        "type": "Transitive",
+        "resolved": "3.6.2",
+        "contentHash": "LMgV9QqRhYn+mBkGurpAf7U5LOJJ1MviD9s0MjN/DXn7BdUNWRzhgNmqzjDdrEQBoYaKjS2VkEYlcJQx560BaQ==",
+        "dependencies": {
+          "ZString": "2.6.0"
+        }
+      },
       "System.Diagnostics.DiagnosticSource": {
         "type": "Transitive",
         "resolved": "11.0.0",
@@ -248,6 +291,16 @@
         "type": "Transitive",
         "resolved": "11.0.1",
         "contentHash": "v392Ljqdp5GlxJocaEJ+h0md6vf/7aBhSAYki0rMXw4KzZDkhFT6QdVy8njfdrl8T5Xy48GDa0QB0UTgYYzG8g=="
+      },
+      "YamlDotNet": {
+        "type": "Transitive",
+        "resolved": "18.1.0",
+        "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
+      },
+      "ZString": {
+        "type": "Transitive",
+        "resolved": "2.6.0",
+        "contentHash": "XE8a+11nZg0LRaf+RGABEWaHIf8yGd5w8v/Ra1iWxMBmAVzwuKbW7G21mS0U7w7sh1lYcgckInWGgnz4qyET8A=="
       },
       "skycd.documents": {
         "type": "Project",

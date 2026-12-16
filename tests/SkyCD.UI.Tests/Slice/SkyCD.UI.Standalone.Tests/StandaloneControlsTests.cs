@@ -42,6 +42,7 @@ public sealed class StandaloneControlsTests
         Assert.NotSame(typeof(RichTextEditor).Assembly, typeof(LocalizationService).Assembly);
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.App.dll")));
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.Presentation.dll")));
+        Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.SDK.dll")));
         Assert.False(AssetLoader.Exists(new Uri("avares://SkyCD.UI.Components/Assets/skycd.ico")));
 
         var question = new QuestionDialog("Example", "Continue?");

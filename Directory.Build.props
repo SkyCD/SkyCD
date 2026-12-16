@@ -3,7 +3,7 @@
         <!-- Keep the assembly file name identical to the project name so it can never silently diverge. -->
         <AssemblyName>$(MSBuildProjectName)</AssemblyName>
         <SkyCdSdkVersion>3.0.0-alpha.83</SkyCdSdkVersion>
-        <SkyCdUiComponentsVersion>0.1.0-alpha.15</SkyCdUiComponentsVersion>
+        <SkyCdUiComponentsVersion>0.1.0-alpha.16</SkyCdUiComponentsVersion>
         <!-- Emit packages.lock.json for every project so the Trivy license scan can read resolved dependencies. -->
         <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
         <!--
