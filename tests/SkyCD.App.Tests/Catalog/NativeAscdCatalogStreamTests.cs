@@ -14,6 +14,7 @@ using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestFixtures;
@@ -24,6 +25,50 @@ namespace SkyCD.App.Tests;
 
 public sealed partial class NativeAscdCatalogStreamTests
 {
+    [Fact]
+    public async Task NativeCatalogKeepsObjectFieldsProtectedAfterSaveAndReload()
+    {
+        const string property = "portable_data";
+        const string password = "catalog password";
+        using var workspace = new TestWorkspace();
+        using var database = new DatabaseManager();
+        using var connection = database.Connect("default", workspace.GetPath("profile"));
+        var repositories = new RepositoryManager(database);
+        var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()],
+            secretPropertyProviders: [new ProtectedObjectFields()], protectionPassword: () => password);
+        var file = workspace.GetPath("protected.ascd");
+        CatalogDocument[] documents =
+        [
+            new()
+            {
+                Id = "entry",
+                Name = "Entry",
+                Type = CatalogDocumentType.File,
+                Properties = new PropertiesCollection
+                {
+                    [property] = new Dictionary<string, object?>
+                    {
+                        ["date"] = "2026-12-16",
+                        ["private"] = new Dictionary<string, object?> { ["note"] = "private content" }
+                    }
+                }
+            }
+        ];
+
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(file, documents, [],
+            _ => Task.FromResult(true), selectedFormatId: "legacy-ascd"));
+        var record = Assert.Single(await LoadAsync(formats, file, repositories));
+        var stored = record.Properties[property];
+        Assert.True(CatalogPropertyProtection.ContainsEncryptedField(property, stored));
+        Assert.False(CatalogPropertyProtection.CanUnlock([new(property, stored)], "wrong password"));
+        Assert.True(CatalogPropertyProtection.CanUnlock([new(property, stored)], password));
+    }
+
+    private sealed class ProtectedObjectFields : IHasSecretProperties
+    {
+        public string[] SecretPropertiesNames => ["portable_data.private"];
+    }
+
     [Fact]
     public async Task HostSaveAndLoad_RoundTripsRecordTreeAndDefinitionsThroughNativeCodec()
     {
