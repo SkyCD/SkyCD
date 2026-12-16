@@ -4982,7 +4982,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             var context = new MenuCommandContext
             {
                 ActiveCatalogId = null,
-                SelectedNodeId = null,
                 Selection = selection,
                 Properties = entryId is { Length: > 0 }
                     ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["EntryId"] = entryId }
