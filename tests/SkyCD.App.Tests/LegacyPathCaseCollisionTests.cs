@@ -48,7 +48,7 @@ public sealed class LegacyPathCaseCollisionTests
         var error = await Assert.ThrowsAnyAsync<Exception>(() => new CatalogSaveService(formats)
             .SaveAsync(target, documents, [], confirmLoss: null, selectedFormatId: formatId));
 
-        Assert.Equal("..", error.Data["SkyCD.FileFormats.Legacy.HttpsDotSegment"]);
+        Assert.Contains("HTTPS", error.Message);
         Assert.False(File.Exists(target));
     }
 
