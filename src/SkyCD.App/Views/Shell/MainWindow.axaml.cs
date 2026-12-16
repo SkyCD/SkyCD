@@ -481,26 +481,6 @@ public partial class MainWindow : Window
             MainStatusBar.IsNetworkOnline ? TextKeys.NetworkOnline : TextKeys.NetworkOffline);
     }
 
-    private void RefreshMcpStatusIndicator()
-    {
-        if (Application.Current is not App app)
-        {
-            MainStatusBar.IsMcpStatusVisible = true;
-            MainStatusBar.McpStatusColor = "#9CA3AF";
-            MainStatusBar.McpStatusTooltip = LocalizationService.Current.Get(TextKeys.MCPServerUnavailable);
-            return;
-        }
-
-        var options = LoadAppOptions();
-        MainStatusBar.IsMcpStatusVisible = options.IsMcpStatusIconVisible;
-
-        var (isRunning, baseUrl) = app.GetMcpStatus();
-        MainStatusBar.McpStatusColor = isRunning ? "#22C55E" : "#9CA3AF";
-        MainStatusBar.McpStatusTooltip = isRunning
-            ? LocalizationService.Current.Format(TextKeys.MCPServerRunningAt, baseUrl ?? string.Empty)
-            : LocalizationService.Current.Get(TextKeys.MCPServerStopped);
-    }
-
     private async Task RunUiActionAsync(Func<Task> action, [CallerMemberName] string handler = "")
     {
         try

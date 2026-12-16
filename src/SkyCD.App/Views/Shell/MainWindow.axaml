@@ -90,6 +90,7 @@
 
         <cs:StatusBar x:Name="MainStatusBar"
                       DockPanel.Dock="Bottom"
+                      IsMcpStatusVisible="False"
                       IsVisible="{Binding IsStatusBarShown}"
                       StatusText="{Binding DisplayStatusText}"
                       SecondaryStatusText="{Binding QuickFindStatus}"

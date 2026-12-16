@@ -257,8 +257,6 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Equal("scan-completion", builtIns[8].Id);
         Assert.Equal("scan-new-item", builtIns[9].Id);
         Assert.Equal("toolbar", builtIns[11].Id);
-        Assert.Equal("mcp", builtIns[12].Id);
-        Assert.Equal("mcp-tools", builtIns[13].Id);
         vm.SelectedSettingCategory = category;
         Assert.False(vm.ShowPluginListSection);
         Assert.True(vm.ShowPluginSettingsSection);
@@ -281,16 +279,16 @@ public sealed class PluginOptionsTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void BuiltInIndexes_KeepToolbarAndMcpBeforePluginCategories()
+    public void BuiltInIndexes_KeepToolbarBeforePluginCategories()
     {
         using var vm = CreateViewModel();
         var withoutAi = vm.SettingCategories.ToList();
-        Assert.Equal([0, 1, 3, 4, -1, -1, 6, 17, 14, 16, 15, 18, 7, 9, 2],
-            withoutAi.Take(15).Select(category => category.BuiltInIndex));
+        Assert.Equal([0, 1, 3, 4, -1, -1, 6, 17, 14, 16, 15, 18, 7, 9],
+            withoutAi.Take(14).Select(category => category.BuiltInIndex));
         Assert.Equal(["plugins", "language", "statuses", "custom-properties", "required-fields", "runtimes", "scan",
-            "scan-exclusions", "scan-rules", "scan-performance", "scan-completion", "scan-new-item", "details-columns", "toolbar", "mcp"],
-            withoutAi.Take(15).Select(category => category.Id));
-        Assert.All(withoutAi.Skip(16), category => Assert.Equal(-1, category.BuiltInIndex));
+            "scan-exclusions", "scan-rules", "scan-performance", "scan-completion", "scan-new-item", "details-columns", "toolbar"],
+            withoutAi.Take(14).Select(category => category.Id));
+        Assert.All(withoutAi.Skip(14), category => Assert.Equal(-1, category.BuiltInIndex));
 
     }
 
@@ -355,39 +353,6 @@ public sealed class PluginOptionsTests : IDisposable
         vm.SettingsSearchText = "Metadata";
         Assert.Empty(vm.SidebarEntries);
         Assert.Null(vm.SelectedSidebarEntry);
-    }
-
-    [AvaloniaFact]
-    public void SettingsSearch_FindsIndividualLabelsAndClearsHighlights()
-    {
-        using var vm = CreateViewModel();
-        var window = new OptionsWindow { DataContext = vm };
-        window.Show();
-        try
-        {
-            var label = LocalizationService.Current.Get(AppUiKeys.ShowStatusIcon);
-            vm.SettingsSearchText = label;
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.Equal("mcp", vm.SelectedSettingCategory?.Id);
-            var match = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
-                control => control.IsEffectivelyVisible && control.Text == label);
-            Assert.Contains("optionsSearchMatch", match.Classes);
-            var outline = Assert.IsType<Border>(AdornerLayer.GetAdorner(match));
-            Assert.False(outline.IsHitTestVisible);
-            Assert.NotNull(outline.BorderBrush);
-            var contextLabel = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(),
-                control => control.IsEffectivelyVisible && control.Text == LocalizationService.Current.Get(AppUiKeys.Port));
-            Assert.Contains("optionsSearchContext", contextLabel.Classes);
-
-            vm.SettingsSearchText = string.Empty;
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.DoesNotContain("optionsSearchMatch", match.Classes);
-            Assert.Null(AdornerLayer.GetAdorner(match));
-            Assert.DoesNotContain("optionsSearchContext", contextLabel.Classes);
-        }
-        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -470,42 +435,6 @@ public sealed class PluginOptionsTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void AiGroup_KeyboardNavigation_MovesBetweenChildren()
-    {
-        using var vm = CreateViewModel();
-        var server = vm.SidebarEntries.Single(entry => entry.Category?.Id == "mcp");
-        var tools = vm.SidebarEntries.Single(entry => entry.Category?.Id == "mcp-tools");
-        var serverIndex = vm.SidebarEntries.IndexOf(server);
-        var header = vm.SidebarEntries[serverIndex - 1];
-        Assert.True(header.IsGroupHeader);
-        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.AiGroup), header.Title);
-        Assert.Equal(serverIndex + 1, vm.SidebarEntries.IndexOf(tools));
-
-        var window = new OptionsWindow { DataContext = vm };
-        window.Show();
-        try
-        {
-            var list = window.FindControl<ListBox>("SettingsCategoriesList")!;
-            list.ScrollIntoView(serverIndex);
-            Dispatcher.UIThread.RunJobs();
-            list.SelectedIndex = serverIndex;
-            Dispatcher.UIThread.RunJobs();
-            var container = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(serverIndex));
-            container.Focus();
-
-            window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal("mcp-tools", vm.SelectedSettingCategory?.Id);
-            Assert.False(vm.SelectedSidebarEntry!.IsGroupHeader);
-
-            window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal("mcp", vm.SelectedSettingCategory?.Id);
-        }
-        finally { window.Close(); }
-    }
-
-    [AvaloniaFact]
     public void UiGroup_KeyboardNavigation_SkipsHeaderAndMovesBetweenChildren()
     {
         using var vm = CreateViewModel();
@@ -571,7 +500,7 @@ public sealed class PluginOptionsTests : IDisposable
             Assert.Equal(category.Id, vm.SelectedSettingCategory?.Id);
             Assert.Same(category.PluginPage, vm.SelectedPluginPage);
             vm.RestoreSettingCategory("missing-plugin-page", 2);
-            Assert.Equal("mcp", vm.SelectedSettingCategory?.Id);
+            Assert.Equal("plugins", vm.SelectedSettingCategory?.Id);
             vm.RestoreSettingCategory(category.Id, 2);
             Assert.Same(category.PluginPage, vm.SelectedPluginPage);
         }

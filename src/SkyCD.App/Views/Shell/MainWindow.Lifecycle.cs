@@ -62,8 +62,6 @@ public partial class MainWindow
             await app.BackgroundServicesStarted;
         }
 
-        RefreshMcpStatusIndicator();
-
         isSessionStateLoaded = true;
     }
 

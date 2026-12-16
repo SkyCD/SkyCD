@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.Enum;
-using SkyCD.Cli.Mcp;
+using SkyCD.Cli.Automation;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 #if MARKETPLACE_CONFORMANCE
@@ -21,22 +21,24 @@ using Xunit;
 
 namespace SkyCD.Cli.Tests;
 
-public sealed class CliMcpBridgeTests
+public sealed class CliCommandServiceTests
 {
     [Fact]
-    public async Task ListTools_IncludesBuiltInCommands()
+    public async Task ListCommands_IncludesBuiltInCommands()
     {
-        var bridge = new CliMcpBridge();
+        var bridge = new CliCommandService();
 
-        var tools = await bridge.ListToolsAsync();
+        var tools = await bridge.ListCommandsAsync();
 
-        Assert.Contains(tools, tool => tool.Name.Equals("skycd.open", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(tools, tool => tool.Name.Equals("skycd.convert", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(tools, tool => tool.Name.Equals("skycd.fileformats.list", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(tools, tool => tool.Name.Equals("skycd.plugins.list", StringComparison.OrdinalIgnoreCase));
-        Assert.All(tools, tool => Assert.StartsWith("http://127.0.0.1:", tool.Url, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(tools, tool => tool.CommandPath.Equals("open", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(tools, tool => tool.CommandPath.Equals("convert", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(tools, tool => tool.CommandPath.Equals("fileformats list", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(tools, tool => tool.CommandPath.Equals("plugins list", StringComparison.OrdinalIgnoreCase));
 
-        var openTool = Assert.Single(tools, tool => tool.Name.Equals("skycd.open", StringComparison.OrdinalIgnoreCase));
+        Assert.All(CliHost.GetSystemCommandPaths(), path =>
+            Assert.Contains(tools, command => command.CommandPath.Equals(path, StringComparison.OrdinalIgnoreCase)));
+
+        var openTool = Assert.Single(tools, tool => tool.CommandPath.Equals("open", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("catalog file", openTool.Description);
         Assert.Equal("Open command result.", openTool.OutputSchema["description"]?.GetValue<string>());
         Assert.NotNull(openTool.OutputSchema["properties"]?["file"]);
@@ -47,7 +49,7 @@ public sealed class CliMcpBridgeTests
 #if MARKETPLACE_CONFORMANCE
     [InlineData(true)]
 #endif
-    public async Task InvokeTool_ExecutesAnAdvertisedPluginCommand(bool marketplace)
+    public async Task Execute_ExecutesAnAdvertisedPluginCommand(bool marketplace)
     {
         using var workspace = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -67,21 +69,21 @@ public sealed class CliMcpBridgeTests
         File.Copy(assemblyPath, Path.Combine(pluginPath, Path.GetFileName(assemblyPath)));
         var version = new Version(3, 0, 0);
         var pluginId = marketplace ? "SkyCD.Plugin.Accounts" : "skycd.translation";
-        var toolName = marketplace ? "skycd.licenses" : "skycd.fixture-records";
+        var toolName = marketplace ? "licenses" : "fixture-records";
         var collection = marketplace ? "licenses" : "records";
         manager.Discover(pluginPath, version);
 
-        var bridge = new CliMcpBridge((stdout, stderr) => new CliHost(stdout, stderr, manager));
+        var bridge = new CliCommandService(manager);
         try
         {
-            var tools = await bridge.ListToolsAsync();
-            var tool = Assert.Single(tools, item => item.Name == toolName);
+            var tools = await bridge.ListCommandsAsync();
+            var tool = Assert.Single(tools, item => item.CommandPath == toolName);
             var input = new Dictionary<string, JsonNode?>
             {
                 ["args"] = marketplace ? new JsonArray("--store", workspace.GetPath("inventory.json")) : new JsonArray()
             };
 
-            var result = await bridge.InvokeToolAsync(tool.Name, input);
+            var result = await bridge.ExecuteAsync(tool.CommandPath, input);
 
             Assert.True(result.Success, result.Error);
             Assert.Empty(Assert.IsType<JsonArray>(result.Data?[collection]));
@@ -89,8 +91,8 @@ public sealed class CliMcpBridgeTests
             manager.SavePluginEnabledStates([(pluginId, false)]);
             manager.Discover(pluginPath, version);
 
-            Assert.DoesNotContain(await bridge.ListToolsAsync(), item => item.Name == tool.Name);
-            var disabled = await bridge.InvokeToolAsync(tool.Name, input);
+            Assert.DoesNotContain(await bridge.ListCommandsAsync(), item => item.CommandPath == tool.CommandPath);
+            var disabled = await bridge.ExecuteAsync(tool.CommandPath, input);
             Assert.False(disabled.Success);
             Assert.Equal((int)CliExitCodes.InvalidArguments, disabled.ExitCode);
         }
@@ -101,15 +103,15 @@ public sealed class CliMcpBridgeTests
     }
 
     [Fact]
-    public async Task InvokeTool_Open_ReturnsStructuredSuccess()
+    public async Task Execute_Open_ReturnsStructuredSuccess()
     {
         using var workspace = new TestWorkspace();
         var tempDirectory = workspace.Root;
         var inputPath = Path.Combine(tempDirectory, "catalog.ascd");
         await CliHostTests.WriteAscdFixtureAsync(inputPath);
 
-        var bridge = new CliMcpBridge();
-        var result = await bridge.InvokeToolAsync("skycd.open", new Dictionary<string, JsonNode?>
+        var bridge = new CliCommandService();
+        var result = await bridge.ExecuteAsync("open", new Dictionary<string, JsonNode?>
         {
             ["file"] = inputPath,
             ["format"] = "legacy-ascd"
@@ -125,23 +127,23 @@ public sealed class CliMcpBridgeTests
     }
 
     [Fact]
-    public async Task InvokeTool_UnknownTool_ReturnsNormalizedError()
+    public async Task Execute_UnknownTool_ReturnsNormalizedError()
     {
-        var bridge = new CliMcpBridge();
+        var bridge = new CliCommandService();
 
-        var result = await bridge.InvokeToolAsync("skycd.unknown");
+        var result = await bridge.ExecuteAsync("unknown");
 
         Assert.False(result.Success);
         Assert.Equal((int)CliExitCodes.InvalidArguments, result.ExitCode);
-        Assert.Contains("Unknown tool", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Unknown command", result.Error, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public async Task InvokeTool_PluginsList_ReturnsStructuredJsonWithoutRawOutput()
+    public async Task Execute_PluginsList_ReturnsStructuredJsonWithoutRawOutput()
     {
-        var bridge = new CliMcpBridge();
+        var bridge = new CliCommandService();
 
-        var result = await bridge.InvokeToolAsync("skycd.plugins.list");
+        var result = await bridge.ExecuteAsync("plugins list");
 
         Assert.True(result.Success);
         Assert.Equal((int)CliExitCodes.Success, result.ExitCode);
@@ -152,11 +154,11 @@ public sealed class CliMcpBridgeTests
     }
 
     [Fact]
-    public async Task InvokeTool_FileFormatsList_ReturnsParsedJsonArrayNotStringOutput()
+    public async Task Execute_FileFormatsList_ReturnsParsedJsonArrayNotStringOutput()
     {
-        var bridge = new CliMcpBridge();
+        var bridge = new CliCommandService();
 
-        var result = await bridge.InvokeToolAsync("skycd.fileformats.list");
+        var result = await bridge.ExecuteAsync("fileformats list");
 
         Assert.True(result.Success);
         Assert.Equal((int)CliExitCodes.Success, result.ExitCode);

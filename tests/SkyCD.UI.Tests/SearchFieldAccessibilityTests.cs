@@ -11,10 +11,10 @@ namespace SkyCD.UI.Tests;
 public sealed class SearchFieldAccessibilityTests
 {
     [AvaloniaTheory]
-    [InlineData("en", "Media, folder, or file path", "Search Options categories", "Search tools")]
-    [InlineData("lt", "Laikmenos, aplanko arba failo kelias", "Ieškoti parinkčių kategorijų", "Ieškoti įrankių")]
+    [InlineData("en", "Media, folder, or file path", "Search Options categories")]
+    [InlineData("lt", "Laikmenos, aplanko arba failo kelias", "Ieškoti parinkčių kategorijų")]
     public void SearchFieldsExposeLocalizedAutomationNames(
-        string culture, string catalogName, string categoriesName, string toolsName)
+        string culture, string catalogName, string categoriesName)
     {
         var localization = LocalizationService.Current;
         var originalCulture = localization.CurrentCulture;
@@ -26,7 +26,6 @@ public sealed class SearchFieldAccessibilityTests
 
             AssertAutomationName(find, "QueryTextBox", catalogName);
             AssertAutomationName(options, "SettingsSearchBox", categoriesName);
-            AssertAutomationName(options, "McpToolSearchBox", toolsName);
         }
         finally
         {

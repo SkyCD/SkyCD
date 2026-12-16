@@ -9,109 +9,90 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using CommandDotNet;
-using SkyCD.Cli.Console;
-using SkyCD.Cli.Console.FileFormats;
-using SkyCD.Cli.Console.Plugins;
 using SkyCD.Cli.Enum;
-using SkyCD.SDK.Capabilities.Mcp;
+using SkyCD.Plugin.Runtime.Discovery;
+using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.SDK.Capabilities.Cli;
 
-namespace SkyCD.Cli.Mcp;
+namespace SkyCD.Cli.Automation;
 
-public sealed class CliMcpBridge : IMcpToolProvider
+public sealed class CliCommandService : ICliCommandService
 {
-    private static readonly IReadOnlyDictionary<string, Type> BuiltInCommandTypeMap = BuildBuiltInCommandTypeMap();
+    private static readonly IReadOnlyDictionary<string, Type> BuiltInCommandTypeMap = CliHost.GetSystemCommandTypes()
+        .ToDictionary(command => command.Path, command => command.Type, StringComparer.OrdinalIgnoreCase);
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
     };
-    private readonly string mcpBaseUrl;
-    private readonly Func<TextWriter, TextWriter, CliHost> createHost;
+    private readonly PluginManager? pluginManager;
 
-    public CliMcpBridge(string? mcpBaseUrl = null)
-        : this(static (stdout, stderr) => new CliHost(stdout, stderr), mcpBaseUrl)
+    public CliCommandService(PluginManager? pluginManager = null)
     {
+        this.pluginManager = pluginManager;
     }
 
-    internal CliMcpBridge(Func<TextWriter, TextWriter, CliHost> createHost, string? mcpBaseUrl = null)
+    public Task<IReadOnlyList<CliCommandDescriptor>> ListCommandsAsync(CancellationToken cancellationToken = default)
     {
-        this.mcpBaseUrl = ResolveMcpBaseUrl(mcpBaseUrl);
-        this.createHost = createHost;
-    }
-
-    public async Task<IReadOnlyList<CliMcpToolDescriptor>> ListToolsAsync(CancellationToken cancellationToken = default)
-    {
-        var commands = await DiscoverCommandsAsync(cancellationToken);
-        return commands
-            .Select(command => BuildDescriptor(command.Key) with { Description = command.Value })
-            .DistinctBy(static tool => tool.Name, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static tool => tool.Name, StringComparer.OrdinalIgnoreCase)
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyList<CliCommandDescriptor> descriptors = DiscoverCommands()
+            .OrderBy(command => command.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(command => BuildDescriptor(command.Key, command.Value))
             .ToArray();
+        return Task.FromResult(descriptors);
     }
 
-    public async Task<CliMcpToolExecutionResult> InvokeToolAsync(
-        string toolName,
-        IReadOnlyDictionary<string, JsonNode?>? input = null,
+    public async Task<CliCommandResult> ExecuteAsync(
+        string commandPath,
+        IReadOnlyDictionary<string, JsonNode?>? arguments = null,
         CancellationToken cancellationToken = default)
     {
-        if (!TryToolNameToCommandPath(toolName, out var commandPath))
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!DiscoverCommands().TryGetValue(commandPath, out var commandType))
         {
-            return UnknownTool(toolName);
+            return UnknownCommand(commandPath);
         }
 
-        string? registeredPluginPath = null;
-        if (!BuiltInCommandTypeMap.ContainsKey(commandPath))
+        if (CliHost.HasSubcommands(commandType) && arguments?.ContainsKey("args") == true)
         {
-            if (CliHost.GetSystemCommandPaths().Contains(commandPath))
-            {
-                return UnknownTool(toolName);
-            }
-
-            var commands = await DiscoverCommandsAsync(cancellationToken);
-            registeredPluginPath = commands.Keys.FirstOrDefault(path =>
-                string.Equals(CommandPathToToolName(path), toolName.Trim(), StringComparison.OrdinalIgnoreCase));
-            if (registeredPluginPath is null)
-            {
-                return UnknownTool(toolName);
-            }
-
-            commandPath = registeredPluginPath;
+            return new CliCommandResult(false, (int)CliExitCodes.InvalidArguments, null,
+                "Invoke a subcommand by its full command path.");
         }
 
-        var args = BuildCliArgs(commandPath, input);
-        var stdout = new StringWriter();
-        var stderr = new StringWriter();
-        var host = createHost(stdout, stderr);
-        var result = registeredPluginPath is null
+        var args = BuildCliArgs(commandPath, commandType, arguments);
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+        var host = pluginManager is null ? new CliHost(stdout, stderr) : new CliHost(stdout, stderr, pluginManager);
+        var result = BuiltInCommandTypeMap.ContainsKey(commandPath)
             ? await host.TryRunAsync(args, cancellationToken)
-            : await host.TryRunRegisteredCommandAsync(registeredPluginPath, args, cancellationToken);
+            : await host.TryRunRegisteredCommandAsync(commandPath, args, cancellationToken);
         if (!result.Handled)
         {
-            return UnknownTool(toolName);
+            return UnknownCommand(commandPath);
         }
 
         var errorText = stderr.ToString().Trim();
         if (result.ExitCode != CliExitCodes.Success)
         {
-            return new CliMcpToolExecutionResult(
+            return new CliCommandResult(
                 Success: false,
                 ExitCode: (int)result.ExitCode,
                 Data: null,
                 Error: string.IsNullOrWhiteSpace(errorText) ? "Command failed." : errorText)
             {
-                ClientError = GetCatalogValidationMessage(toolName, result.ExitCode, errorText)
+                ClientError = GetCatalogValidationMessage(commandPath, result.ExitCode, errorText)
             };
         }
 
         var outputText = stdout.ToString();
         var data = NormalizeToolOutput(commandPath, outputText);
-        return new CliMcpToolExecutionResult(
+        return new CliCommandResult(
             Success: true,
             ExitCode: (int)result.ExitCode,
             Data: data,
             Error: null);
     }
 
-    private static string? GetCatalogValidationMessage(string toolName, CliExitCodes exitCode, string errorText)
+    private static string? GetCatalogValidationMessage(string commandPath, CliExitCodes exitCode, string errorText)
     {
         if (exitCode != CliExitCodes.InvalidArguments)
         {
@@ -119,43 +100,43 @@ public sealed class CliMcpBridge : IMcpToolProvider
         }
 
         var firstErrorLine = errorText.Split('\n', 2)[0].TrimEnd('\r');
-        return (toolName, firstErrorLine) switch
+        return (commandPath.ToLowerInvariant(), firstErrorLine) switch
         {
-            ("skycd.open", "Missing required argument: <file>") => "Provide the required file argument.",
-            ("skycd.open", { } error) when error.StartsWith("File not found:", StringComparison.Ordinal) =>
+            ("open", "Missing required argument: <file>") => "Provide the required file argument.",
+            ("open", { } error) when error.StartsWith("File not found:", StringComparison.Ordinal) =>
                 "The specified catalog file does not exist.",
-            ("skycd.convert", "Missing required options: --in <file> --out <file>") =>
+            ("convert", "Missing required options: --in <file> --out <file>") =>
                 "Provide both the in and out options.",
-            ("skycd.convert", { } error) when error.StartsWith("Input file not found:", StringComparison.Ordinal) =>
+            ("convert", { } error) when error.StartsWith("Input file not found:", StringComparison.Ordinal) =>
                 "The specified input catalog file does not exist.",
             _ => null
         };
     }
 
-    private static CliMcpToolExecutionResult UnknownTool(string toolName) =>
+    private static CliCommandResult UnknownCommand(string commandPath) =>
         new(Success: false, ExitCode: (int)CliExitCodes.InvalidArguments, Data: null,
-            Error: $"Unknown tool '{toolName}'.");
+            Error: $"Unknown command '{commandPath}'.");
 
-    private CliMcpToolDescriptor BuildDescriptor(string commandPath)
+    private static CliCommandDescriptor BuildDescriptor(string commandPath, Type commandType)
     {
-        var toolName = CommandPathToToolName(commandPath);
-        var toolUrl = BuildToolUrl(commandPath);
-        if (!BuiltInCommandTypeMap.TryGetValue(commandPath, out var commandType))
+        var schema = CreateInputSchemaFromCommandType(commandType);
+        if (schema["properties"] is JsonObject properties)
         {
-            return new CliMcpToolDescriptor(
-                toolName,
-                toolUrl,
-                commandPath,
-                CreateGenericInputSchema(),
-                CreateGenericOutputSchema());
+            if (CliHost.HasSubcommands(commandType))
+            {
+                properties.Remove("args");
+            }
+            else if (!BuiltInCommandTypeMap.ContainsKey(commandPath))
+            {
+                properties["args"] = CreateGenericInputSchema()["properties"]?["args"]?.DeepClone();
+            }
         }
 
-        return new CliMcpToolDescriptor(
-            toolName,
-            toolUrl,
-            commandPath,
-            CreateInputSchemaFromCommandType(commandType),
-            CreateOutputSchema(commandPath));
+        return new CliCommandDescriptor(commandPath, schema, CreateOutputSchema(commandPath))
+        {
+            Description = CliText.ResolveHelp(commandType.GetCustomAttribute<CommandAttribute>()?.Description,
+                CultureInfo.GetCultureInfo("en"))
+        };
     }
 
     private static JsonObject CreateOutputSchema(string commandPath)
@@ -175,7 +156,7 @@ public sealed class CliMcpBridge : IMcpToolProvider
         return new JsonObject
         {
             ["type"] = "object",
-            ["description"] = "Normalized MCP command result.",
+            ["description"] = "Normalized CLI command result.",
             ["properties"] = new JsonObject
             {
                 ["success"] = new JsonObject { ["type"] = "boolean" },
@@ -316,7 +297,7 @@ public sealed class CliMcpBridge : IMcpToolProvider
         };
     }
 
-    private static string[] BuildCliArgs(string commandPath, IReadOnlyDictionary<string, JsonNode?>? input)
+    private static string[] BuildCliArgs(string commandPath, Type commandType, IReadOnlyDictionary<string, JsonNode?>? input)
     {
         var args = commandPath.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToList();
@@ -342,10 +323,7 @@ public sealed class CliMcpBridge : IMcpToolProvider
             return args.ToArray();
         }
 
-        if (BuiltInCommandTypeMap.TryGetValue(commandPath, out var commandType))
-        {
-            AppendTypedArguments(args, commandType, input);
-        }
+        AppendTypedArguments(args, commandType, input);
 
         args.Add("--json");
         return args.ToArray();
@@ -424,48 +402,13 @@ public sealed class CliMcpBridge : IMcpToolProvider
         return true;
     }
 
-    private async Task<IReadOnlyDictionary<string, string?>> DiscoverCommandsAsync(CancellationToken cancellationToken)
+    private IReadOnlyDictionary<string, Type> DiscoverCommands()
     {
-        var commands = BuiltInCommandTypeMap.ToDictionary(
-            static command => command.Key,
-            static command => CliText.ResolveHelp(command.Value.GetCustomAttribute<CommandAttribute>()?.Description,
-                CultureInfo.GetCultureInfo("en")),
-            StringComparer.OrdinalIgnoreCase);
-
-        var stdout = new StringWriter();
-        var stderr = new StringWriter();
-        var host = createHost(stdout, stderr);
-        var result = await host.TryRunAsync(["plugins", "list", "--json"], cancellationToken);
-        if (result.ExitCode != CliExitCodes.Success)
+        var commands = new Dictionary<string, Type>(BuiltInCommandTypeMap, StringComparer.OrdinalIgnoreCase);
+        using var registry = CliHost.CreateCommandRegistry(pluginManager?.Plugins ?? Array.Empty<DiscoveredPlugin>());
+        foreach (var command in registry.RegisteredCommands)
         {
-            return commands;
-        }
-
-        var rootNode = TryParseJson(stdout.ToString());
-        if (rootNode is null)
-        {
-            return commands;
-        }
-
-        if (rootNode["cliCommands"] is not JsonArray cliCommands)
-        {
-            return commands;
-        }
-
-        foreach (var node in cliCommands)
-        {
-            if (node is JsonValue value && value.TryGetValue<string>(out var commandPath)
-                                       && !string.IsNullOrWhiteSpace(commandPath))
-            {
-                var path = commandPath.Trim();
-                if (CliHost.GetSystemCommandPaths().Contains(path))
-                {
-                    continue;
-                }
-
-                var description = (rootNode["cliCommandDescriptions"] as JsonObject)?[path]?.GetValue<string>();
-                commands.TryAdd(path, description);
-            }
+            commands.TryAdd(command.CommandPath, command.CommandInstance.GetType());
         }
 
         return commands;
@@ -521,70 +464,6 @@ public sealed class CliMcpBridge : IMcpToolProvider
             ["success"] = true,
             ["command"] = commandPath,
             ["output"] = trimmed
-        };
-    }
-
-    private static bool TryToolNameToCommandPath(string toolName, out string commandPath)
-    {
-        commandPath = string.Empty;
-        if (!toolName.StartsWith("skycd.", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        var suffix = toolName["skycd.".Length..].Trim();
-        if (string.IsNullOrWhiteSpace(suffix))
-        {
-            return false;
-        }
-
-        commandPath = suffix.Replace('.', ' ');
-        return true;
-    }
-
-    private static string CommandPathToToolName(string commandPath)
-    {
-        return $"skycd.{commandPath.Replace(' ', '.')}";
-    }
-
-    private string BuildToolUrl(string commandPath)
-    {
-        var path = commandPath.Replace(' ', '/');
-        return $"{mcpBaseUrl.TrimEnd('/')}/tools/{path}";
-    }
-
-    private static string ResolveMcpBaseUrl(string? overrideBaseUrl)
-    {
-        if (!string.IsNullOrWhiteSpace(overrideBaseUrl))
-        {
-            return overrideBaseUrl.Trim();
-        }
-
-        var envBaseUrl = Environment.GetEnvironmentVariable("SKYCD_MCP_BASE_URL");
-        if (!string.IsNullOrWhiteSpace(envBaseUrl))
-        {
-            return envBaseUrl.Trim();
-        }
-
-        var envPort = Environment.GetEnvironmentVariable("SKYCD_MCP_PORT");
-        if (int.TryParse(envPort, out var parsedPort) && parsedPort is >= 1 and <= 65535)
-        {
-            return $"http://127.0.0.1:{parsedPort}/mcp";
-        }
-
-        return "http://127.0.0.1:8765/mcp";
-    }
-
-    private static IReadOnlyDictionary<string, Type> BuildBuiltInCommandTypeMap()
-    {
-        return new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["open"] = typeof(OpenCommand),
-            ["fileformats"] = typeof(FileFormatsCommand),
-            ["plugins"] = typeof(PluginsCommand),
-            ["convert"] = typeof(ConvertCommand),
-            ["fileformats list"] = typeof(FileFormatsListCommand),
-            ["plugins list"] = typeof(PluginsListSubcommand)
         };
     }
 }

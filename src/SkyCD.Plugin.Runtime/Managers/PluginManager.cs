@@ -26,7 +26,7 @@ public sealed class PluginManager(
     DiscoveredPluginFactory discoveredPluginFactory,
     IRepository<PluginDocument> pluginRepository)
 {
-    private readonly DiscoveredPluginCollection plugins = [];
+    private volatile DiscoveredPlugin[] plugins = [];
     private IReadOnlyCollection<DiscoveredPlugin> availablePlugins = [];
     private volatile string[] hiddenReplacedPluginIds = [];
     private readonly HashSet<Assembly> bundledAssemblies = [];
@@ -131,9 +131,11 @@ public sealed class PluginManager(
         logger.LogInformation("Applying plugin discovery results for {PluginCount} compatible plugins.",
             discovery.Discovered.Count);
         availablePlugins = discovery.Discovered;
-        plugins.Import(discovery.Discovered, descriptors);
-        var enabledPlugins = plugins.ToArray();
+        var imported = new DiscoveredPluginCollection();
+        imported.Import(discovery.Discovered, descriptors);
+        var enabledPlugins = imported.ToArray();
         discoveredPluginFactory.UpdateEnabledPlugins(enabledPlugins);
+        plugins = enabledPlugins;
         PluginsChanged?.Invoke(this, EventArgs.Empty);
         logger.LogInformation("Applied plugin discovery results with {EnabledCount} enabled plugins.", enabledPlugins.Length);
     }

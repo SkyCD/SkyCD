@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
@@ -51,6 +52,9 @@ public sealed class DiscoveredPluginFactory
             BindPluginService(factory.GetCatalogServiceResolver(), plugin.Id)),
         new(typeof(IUserConfigurationService), (factory, plugin) =>
             BindPluginService(factory.resolveUserConfigurationService.Invoke, plugin.Id)),
+        new(typeof(ICliCommandService), (factory, _) => factory.resolveCliCommandService?.Invoke() is { } commands
+            ? () => commands
+            : null),
         new(typeof(IFileFormatService), (factory, _) => factory.resolveFileFormatServiceProvider?.Invoke() is { } formats
             ? () => formats
             : factory.resolveFileFormatService)
@@ -112,6 +116,7 @@ public sealed class DiscoveredPluginFactory
         return () => service.Value;
     }
 
+    private readonly Func<ICliCommandService?>? resolveCliCommandService;
     private readonly Func<string, IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Lazy<IHttpClient> httpClient;
@@ -148,8 +153,10 @@ public sealed class DiscoveredPluginFactory
         UserConfigurationServiceResolver? resolveUserConfigurationService = null,
         Func<PluginCatalogServiceResolver?>? resolveCatalogServiceProvider = null,
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
-        Func<string, IRuntimeManager>? resolveRuntimeService = null)
+        Func<string, IRuntimeManager>? resolveRuntimeService = null,
+        Func<ICliCommandService?>? resolveCliCommandService = null)
     {
+        this.resolveCliCommandService = resolveCliCommandService;
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDataStorage = resolveDataStorage;

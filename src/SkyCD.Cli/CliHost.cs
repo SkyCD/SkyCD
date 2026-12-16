@@ -215,11 +215,7 @@ public sealed class CliHost(
             await stderr.WriteLineAsync(pluginDiscoveryBusyMessage);
             return new CliRunResult { Handled = true, ExitCode = CliExitCodes.CommandFailed };
         }
-        using var registry = new CliContributionRegistry();
-        var pluginCapabilities = discoveredPlugins
-            .SelectMany(static plugin => plugin.Capabilities)
-            .OfType<ICliPluginCapability>().ToArray();
-        registry.Register(GetSystemCapabilities().Concat(pluginCapabilities));
+        using var registry = CreateCommandRegistry(discoveredPlugins);
 
         // Do not fail built-in CLI command execution when optional plugin CLI
         // contributions are invalid. Invalid contributions are skipped by registry.
@@ -519,6 +515,29 @@ public sealed class CliHost(
 
         return false;
     }
+
+    internal static CliContributionRegistry CreateCommandRegistry(IEnumerable<DiscoveredPlugin> plugins)
+    {
+        var registry = new CliContributionRegistry();
+        registry.Register(GetSystemCapabilities().Concat(plugins.SelectMany(static plugin => plugin.Capabilities)
+            .OfType<ICliPluginCapability>()));
+        return registry;
+    }
+
+    internal static IEnumerable<(string Path, Type Type)> GetSystemCommandTypes()
+    {
+        foreach (var root in GetSubcommandTypes(typeof(RootCommand)))
+        {
+            var name = GetDeclaredCommandName(root);
+            yield return (name, root);
+            foreach (var subcommand in GetSubcommandTypes(root))
+            {
+                yield return ($"{name} {GetDeclaredCommandName(subcommand)}", subcommand);
+            }
+        }
+    }
+
+    internal static bool HasSubcommands(Type type) => GetSubcommandTypes(type).Any();
 
     private static IReadOnlyList<ICliPluginCapability> GetSystemCapabilities()
     {

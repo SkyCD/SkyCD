@@ -2,7 +2,8 @@
 
 SkyCD runs long-lived work such as the MCP listener and live synchronization inside the desktop
 process. The [MCP plugin](https://github.com/SkyCD/SkyCD.Plugin.Feature.MCP) supplies the listener,
-and the desktop host reads the MCP settings and passes CLI tools through SDK contracts.
+which owns its settings and retrieves registered commands through the SDK CLI command service.
+The host starts and stops it through the plugin activation lifecycle.
 
 `SkyCD.Core.BackgroundServices.IAppBackgroundService` defines the lifecycle:
 
@@ -31,7 +32,7 @@ disposed; `App.Exit` remains a last-resort cleanup path.
 registrator.Register<LiveSyncService>(Reuse.Singleton);
 registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
     new AppBackgroundServiceHost(
-        [resolver.Resolve<McpPluginWorker>(), resolver.Resolve<LiveSyncService>()],
+        [resolver.Resolve<LiveSyncService>()],
         resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
 ```
 
