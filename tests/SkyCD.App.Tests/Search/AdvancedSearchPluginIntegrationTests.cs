@@ -4,7 +4,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Catalog.Search;
 using SkyCD.SDK.Capabilities.Modal;
 using Xunit;
 
@@ -30,12 +29,11 @@ public sealed class AdvancedSearchPluginIntegrationTests
 
         catalog.SearchWholeCatalog = true;
         catalog.QuickFindQuery = "other";
-        var plugin = new SearchModal(() => catalog.CreateAdvancedSearchSession());
+        var plugin = new SearchModal(catalog);
         catalog.RefreshPluginModalServices(new ModalExtensionManager([plugin]));
         Assert.True(command.CanExecute(null));
         await command.ExecuteAsync(null);
 
-        Assert.Equal("Left", plugin.OriginalScope);
         Assert.Equal("right", catalog.SelectedTreeNode?.Key);
         Assert.Equal("target", catalog.SelectedBrowserItem?.Id);
         Assert.Same(catalog.SelectedBrowserItem, Assert.Single(catalog.VisibleBrowserItems));
@@ -45,32 +43,16 @@ public sealed class AdvancedSearchPluginIntegrationTests
         Assert.False(command.CanExecute(null));
     }
 
-    private sealed class SearchModal(System.Func<ICatalogSearchSession> openSession) : IModalPluginCapability
+    private sealed class SearchModal(MainWindowViewModel catalog) : IModalPluginCapability
     {
-        public string? OriginalScope { get; private set; }
+        public ModalDescriptor Modal { get; } = new("skycd.advanced-search", "Advanced Search", 760, 580,
+            IsBlocking: false);
 
-        public ModalDescriptor Modal { get; } = new("skycd.advanced-search", "Advanced Search", 760, 580);
-
-        public async Task<ModalOpenResult> OpenModalAsync(ModalOpenRequest request, CancellationToken cancellationToken = default)
+        public Task<ModalOpenResult> OpenModalAsync(ModalOpenRequest request, CancellationToken cancellationToken = default)
         {
             Assert.Null(request.Input);
-            var session = openSession();
-            OriginalScope = session.GetSubtreeLabel(session.SubtreeId);
-            var results = await session.SearchAsync(new AdvancedCatalogQuery
-            {
-                Root = new CatalogQueryGroup
-                {
-                    Predicates =
-                    [
-                        new AdvancedCatalogPredicate
-                        {
-                            Field = AdvancedCatalogField.Name, Operator = AdvancedCatalogOperator.Contains, Value = "target"
-                        }
-                    ]
-                }
-            }, cancellationToken);
-            session.Navigate(Assert.Single(results).Id);
-            return new ModalOpenResult { Success = true };
+            Assert.True(catalog.SelectCatalogItem("target"));
+            return Task.FromResult(new ModalOpenResult { Success = true });
         }
     }
 }

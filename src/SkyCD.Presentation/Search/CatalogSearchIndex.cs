@@ -1,4 +1,3 @@
-using SkyCD.SDK.Capabilities.Catalog.Search;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -139,15 +138,15 @@ public sealed class CatalogSearchIndex
 
     private static IReadOnlyList<CatalogDocument> FilterByTypes(
         IEnumerable<CatalogDocument> source,
-        IReadOnlyList<SkyCD.SDK.Capabilities.Catalog.CatalogRecordKind>? types)
+        IReadOnlyList<CatalogDocumentType>? types)
     {
         if (types is null || types.Count == 0)
         {
             return source.ToList();
         }
 
-        var allowed = types.ToHashSet();
-        return source.Where(document => allowed.Contains((SkyCD.SDK.Capabilities.Catalog.CatalogRecordKind)document.Type)).ToList();
+        var allowed = new HashSet<CatalogDocumentType>(types);
+        return source.Where(document => allowed.Contains(document.Type)).ToList();
     }
 
     private void AddCore(CatalogDocument document)

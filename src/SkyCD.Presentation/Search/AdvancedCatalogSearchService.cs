@@ -1,4 +1,3 @@
-using SkyCD.SDK.Capabilities.Catalog.Search;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -147,49 +146,6 @@ public static class AdvancedCatalogSearchService
         return sorted;
     }
 
-    private static void ValidatePredicate(AdvancedCatalogPredicate predicate)
-    {
-        var needsKey = predicate.Field is AdvancedCatalogField.CustomProperty or AdvancedCatalogField.Metadata
-            or AdvancedCatalogField.Contributed;
-        if (needsKey && string.IsNullOrWhiteSpace(predicate.Key))
-        {
-            throw new AdvancedCatalogQueryException(
-                "Predicate for field '{0}' requires a non-empty key.",
-                predicate.Field.ToString());
-        }
-
-        if (!needsKey && !string.IsNullOrWhiteSpace(predicate.Key))
-        {
-            throw new AdvancedCatalogQueryException(
-                "Predicate for field '{0}' must not specify a key.",
-                predicate.Field.ToString());
-        }
-
-        if (predicate.Operator is AdvancedCatalogOperator.IsMissing or AdvancedCatalogOperator.IsPresent)
-        {
-            return;
-        }
-
-        if (predicate.Operator == AdvancedCatalogOperator.OneOf)
-        {
-            if (predicate.Values is null || predicate.Values.Count == 0)
-            {
-                throw new AdvancedCatalogQueryException(
-                    "Operator '{0}' requires at least one comparison value.",
-                    predicate.Operator.ToString());
-            }
-
-            return;
-        }
-
-        if (predicate.Value is null)
-        {
-            throw new AdvancedCatalogQueryException(
-                "Operator '{0}' requires a comparison value.",
-                predicate.Operator.ToString());
-        }
-    }
-
     internal static bool ContainsQuickFindPredicate(CatalogQueryGroup group) =>
         group.Predicates.Any(predicate => predicate.Field == AdvancedCatalogField.QuickFind)
         || group.Groups.Any(ContainsQuickFindPredicate);
@@ -258,7 +214,7 @@ public static class AdvancedCatalogSearchService
             {
                 throw new AdvancedCatalogQueryException("Query predicate is invalid.");
             }
-            ValidatePredicate(predicate);
+            predicate.Validate();
         }
 
         foreach (var nested in group.Groups)

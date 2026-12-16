@@ -15,7 +15,6 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Catalog.Search;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Services;
@@ -353,9 +352,14 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     {
         public string? OpenedCatalogPath => host.OpenedCatalogPath;
 
-        public Task<ICatalogSearchSession?> OpenSearchSessionAsync(CancellationToken cancellationToken = default) =>
-            Dispatcher.UIThread.InvokeAsync<ICatalogSearchSession?>(host.OpenSearchSession,
+        public Task<bool> SelectItemAsync(string id, CancellationToken cancellationToken = default)
+        {
+            var generation = host.CatalogGeneration;
+            return Dispatcher.UIThread.InvokeAsync(
+                () => host.HasCatalog && host.CatalogGeneration == generation &&
+                    host.ResolveViewModel().SelectCatalogItem(id),
                 DispatcherPriority.Normal, cancellationToken).GetTask();
+        }
 
         public IQueryable<CatalogRecord> QueryDocuments() => new CatalogDocumentQuery<CatalogRecord>(
             new CatalogQueryProvider(host.snapshots, host.itemProperties.BindQueryUpdate()), null);
@@ -379,19 +383,9 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 : throw new InvalidCatalogMediaTokenException();
     }
 
-    private ICatalogSearchSession? OpenSearchSession()
-    {
-        if (catalog.Repository is not { } repository)
-        {
-            return null;
-        }
+    private int CatalogGeneration => catalog.Generation;
 
-        var generation = catalog.Generation;
-        var viewModel = ResolveViewModel();
-        return viewModel.CreateAdvancedSearchSession(resolveSecretNames?.Invoke(),
-            () => catalog.Generation == generation && ReferenceEquals(catalog.Repository, repository)
-                && ReferenceEquals(ResolveViewModel(), viewModel));
-    }
+    private bool HasCatalog => catalog.Repository is not null;
 
     private string? OpenedCatalogPath => catalog.Path;
 

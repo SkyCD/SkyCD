@@ -1,4 +1,3 @@
-using SkyCD.SDK.Capabilities.Catalog.Search;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
@@ -910,11 +909,6 @@ public sealed class CollectionAssignmentTests : IDisposable
             Assert.NotNull(request);
             var page = Assert.IsType<CollectionsDialogViewModel>(request.Dialog.CollectionsPage);
             Assert.Equal(expectedIds, page.Members.Select(member => member.Id).Order(StringComparer.Ordinal));
-
-            var advanced = viewModel.CreateAdvancedSearchSession();
-            var savedSearch = Assert.Single(advanced.GetSavedSearches(), search => search.Id == page.SelectedCollection?.Id);
-            var results = await advanced.SearchAsync(advanced.Load(savedSearch.Id), timeout.Token);
-            Assert.Equal(expectedIds, results.Select(result => result.Id).Order(StringComparer.Ordinal));
 
             string[] ReadLiveIds() => (wholeCatalog
                     ? viewModel.QuickFindResults.Select(result => result.Document.Id)

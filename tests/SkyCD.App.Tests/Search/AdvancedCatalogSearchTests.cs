@@ -1,4 +1,3 @@
-using SkyCD.SDK.Capabilities.Catalog.Search;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -144,7 +143,7 @@ public sealed class AdvancedCatalogSearchTests
         var index = CreateIndex(CreateCatalog());
         var query = new AdvancedCatalogQuery
         {
-            Scope = new CatalogQueryScope { Types = [SkyCD.SDK.Capabilities.Catalog.CatalogRecordKind.Media] }
+            Scope = new CatalogQueryScope { Types = [CatalogDocumentType.Media] }
         };
 
         var results = AdvancedCatalogSearchService.Search(index, query);

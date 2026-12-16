@@ -1,4 +1,3 @@
-using SkyCD.SDK.Capabilities.Catalog.Search;
 using SkyCD.Core.Catalog;
 using SkyCD.Core.Diagnostics;
 using SkyCD.SDK.Capabilities.Sources;

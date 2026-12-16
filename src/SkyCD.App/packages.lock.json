@@ -1147,7 +1147,7 @@
       "SkyCD.SDK": {
         "type": "Transitive",
         "resolved": "3.0.0-alpha.83",
-        "contentHash": "WvxaKgNr8FdlWu8J8sn0pj9Sx6QlAqrdQf08dj7FE2imYQ4RujdjC/lSTP5tPKncktBvGB3ke1kMDkdvHSJrPw=="
+        "contentHash": "FY0XggX8tsLKIA6aD2YUkDmpChKZUsp39B/WuTWEayIkz4CidftOkhz2Rk+S2nu0eHrAnjM7RYG8p+IDZfFJsA=="
       },
       "SkyCD.Text.Encodings": {
         "type": "Transitive",
