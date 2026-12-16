@@ -73,18 +73,13 @@ the app's platform logger and leaves CLI output on its normal streams.
 
 ## Plugin CLI Contributions
 
-Plugins can implement `ICliPluginCapability` to:
-
-- add new commands (`CliContributionType.Command`)
-- extend host command pipelines (`CliContributionType.Extension`)
-
-Current extension points:
-
-- `open`
-- `convert`
+Plugins implement the marker contract `ICliPluginCapability` to add new commands.
+A command class declares its path with `[Command]`/`[Subcommand]` attributes and
+joins the same case-insensitive registry as the built-in commands. Commands that
+can emit machine-readable output implement `ISupportsJsonOutput`; the host sets
+`JsonOutput` before dispatch when the global `--json` flag is present.
 
 Collision rules:
 
-- Built-in command names are reserved.
+- Built-in command paths are registered first, so they are effectively reserved.
 - Duplicate plugin command paths are rejected deterministically with a clear error message.
-- Extension contributions must target an existing extension point.

@@ -102,9 +102,11 @@ envelope so the catalog can be unlocked later.
   - The single mechanism for contributing pages to Tools > Options (`PluginConfigurationDescriptor`)
   - Contributes one or more pages; each page is rendered in the Options sidebar and owns its content
 - `ICliPluginCapability`
-  - Declares CLI command contributions (`CliCommandContribution`)
-  - Supports new command registration and extension-point contributions for built-in host commands
-  - Executes contributed command handlers through `ExecuteCliCommandAsync` and `CliCommandContext`
+  - Marker contract for plugin-provided CLI command classes
+  - A command class declares its path with `[Command]`/`[Subcommand]` attributes and joins the
+    shared command registry alongside the built-in commands; duplicate paths are rejected
+  - Commands that can emit machine-readable output implement `ISupportsJsonOutput`; automation
+    clients discover commands through `ICliCommandService` (`AvailableCommands`/`ExecuteAsync`)
 - `IIndexWorkItemProvider` (`Capabilities.Indexing`)
   - Hooks into the host indexing sequence by contributing extra sources (`IndexWorkItem`) for one input,
     such as files stored inside an archive.
