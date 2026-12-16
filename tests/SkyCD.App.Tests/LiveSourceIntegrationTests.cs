@@ -57,7 +57,8 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             });
         }
 
-        Assert.True(await (await other.OpenItemPropertyAsync("one", "loan_state"))!.TrySetAsync("already set"));
+        Assert.Equal(1, await other.QueryDocuments().Where(item => item.Id == "one")
+            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Properties["loan_state"], "already set")));
         var available = loans.QueryDocuments()
             .Where(item => item.Name == "disc" && (string?)item.Properties["loan_state"] == null);
         Assert.Equal(2, await available.ExecuteUpdateAsync(setters => setters
@@ -65,9 +66,17 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             .SetProperty(item => item.Properties["loan_note"], "municipal library")));
         Assert.Equal(0, await available.ExecuteUpdateAsync(setters =>
             setters.SetProperty(item => item.Properties["loan_state"], "stale")));
-        Assert.Equal("already set", (await loans.OpenItemPropertyAsync("one", "loan_state"))!.Value);
-        Assert.Equal("checked out", (await other.OpenItemPropertyAsync("two", "loan_state"))!.Value);
-        Assert.Null((await loans.OpenItemPropertyAsync("other", "loan_state"))!.Value);
+        Assert.Equal("already set", (await loans.GetDocumentAsync("one"))!.Properties.GetValueOrDefault("loan_state"));
+        Assert.Equal("checked out", (await other.GetDocumentAsync("two"))!.Properties.GetValueOrDefault("loan_state"));
+        Assert.Null((await loans.GetDocumentAsync("other"))!.Properties.GetValueOrDefault("loan_state"));
+
+        var history = System.Text.Json.JsonSerializer.SerializeToElement(new { loanDate = "2026-12-16" });
+        var item = other.QueryDocuments().Where(record => record.Id == "one");
+        Assert.Equal(1, await item.ExecuteUpdateAsync(setters =>
+            setters.SetProperty(record => record.Properties["loan_history"], history)));
+        var stored = (await loans.GetDocumentAsync("one"))!.Properties["loan_history"];
+        Assert.Equal("2026-12-16", System.Text.Json.JsonSerializer.SerializeToElement(stored)
+            .GetProperty("loanDate").GetString());
 
         var checkedOut = other.QueryDocuments().Where(item => (string?)item.Properties["loan_state"] == "checked out");
         var records = await checkedOut.ToListAsync();
@@ -80,36 +89,6 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         state.Attach(null);
         Assert.Equal(0, await checkedOut.ExecuteUpdateAsync(setters =>
             setters.SetProperty(item => item.Properties["loan_state"], null)));
-    }
-
-    [Fact]
-    public async Task SharedItemPropertyWritesRejectStaleSnapshotsAcrossPlugins()
-    {
-        using var context = new TestContext();
-        using var viewModel = MainWindowViewModel.CreateNewCatalog(context.Repositories);
-        var state = new OpenCatalogState();
-        viewModel.AttachOpenCatalogState(state);
-        context.Catalog.Save("disc", new CatalogDocument { Id = "disc", Name = "Disc", Type = CatalogDocumentType.Media });
-        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
-        var loans = host.ForPlugin("skycd.loans");
-        var other = host.ForPlugin("skycd.other");
-
-        Assert.Null(loans.OpenedCatalogPath);
-        var first = await loans.OpenItemPropertyAsync("disc", "history");
-        var stale = await other.OpenItemPropertyAsync("disc", "history");
-        Assert.NotNull(first);
-        Assert.NotNull(stale);
-        Assert.True(await first.TrySetAsync("loan"));
-        Assert.True(viewModel.IsDirtyDocument);
-        Assert.False(await stale.TrySetAsync("overwrite"));
-        Assert.Equal("loan", (await other.OpenItemPropertyAsync("disc", "history"))!.Value);
-        Assert.Null(await loans.OpenItemPropertyAsync("missing", "history"));
-
-        var current = await loans.OpenItemPropertyAsync("disc", "history");
-        Assert.Equal("loan", current!.Value);
-        state.Attach(null);
-        Assert.False(await current.TrySetAsync(null));
-        Assert.Null(await loans.OpenItemPropertyAsync("disc", "history"));
     }
 
     [Fact]

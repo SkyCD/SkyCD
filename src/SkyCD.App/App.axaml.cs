@@ -234,7 +234,10 @@ public partial class App : Avalonia.Application
         var catalogHost = new CatalogServiceHost(catalogState,
             ResolveActiveCatalog, (source, exception) => PluginFailure.Publish(source, "catalog", exception),
             () => CatalogSaveHostApi.GetCatalogSecretPropertyNames(ServiceProvider.Resolve<PluginManager>()),
-            appServiceProvider.Resolve<AppBackgroundServiceHost>());
+            appServiceProvider.Resolve<AppBackgroundServiceHost>(),
+            () => desktopLifetime?.MainWindow is MainWindow window
+                ? window.EnsureActiveCatalogPasswordAsync()
+                : Task.FromResult(false));
         appServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance<PluginCatalogServiceResolver>(catalogHost.ForPlugin);

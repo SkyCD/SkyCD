@@ -12,37 +12,12 @@ using SkyCD.Core.Catalog;
 using SkyCD.Plugin.Runtime.Security;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Services;
 
 namespace SkyCD.Presentation.Catalog;
 
 internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<MainWindowViewModel> resolveViewModel,
-    Func<IReadOnlySet<string>>? resolveSecretNames)
+    Func<IReadOnlySet<string>>? resolveSecretNames, Func<Task<bool>>? ensurePassword)
 {
-    internal Task<ICatalogItemProperty?> OpenAsync(string entryId, string name,
-        CancellationToken cancellationToken)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(entryId);
-        cancellationToken.ThrowIfCancellationRequested();
-        var key = ValidateTextProperty(name, resolveSecretNames?.Invoke());
-        var generation = catalog.Generation;
-        if (catalog.Repository is not { } repository)
-        {
-            return Task.FromResult<ICatalogItemProperty?>(null);
-        }
-
-        return Task.FromResult(DatabaseGate.Run<ICatalogItemProperty?>(repository.Collection.Database, () =>
-        {
-            if (!IsCurrent(repository, generation) || repository.Get(entryId) is not { } entry ||
-                !IsEditableText(entry.Properties.GetValueOrDefault(key)))
-            {
-                return null;
-            }
-
-            return new Snapshot(this, repository, generation, entryId, key, entry.Properties.GetValueOrDefault(key) as string);
-        }));
-    }
-
     internal static string ValidateTextProperty(string name, IReadOnlySet<string>? secretNames)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -61,10 +36,7 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
         return name;
     }
 
-    private static bool IsEditableText(object? value) =>
-        value is null || value is string && !CatalogPropertyProtection.IsEncrypted(value);
-
-    internal Func<CatalogQueryPlan, IReadOnlyDictionary<string, string?>, CancellationToken, Task<int>> BindQueryUpdate()
+    internal Func<CatalogQueryPlan, IReadOnlyDictionary<string, object?>, CancellationToken, Task<int>> BindQueryUpdate()
     {
         var generation = catalog.Generation;
         var repository = catalog.Repository;
@@ -72,17 +44,36 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
         {
             if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
             {
-                return Update(repository, generation, plan, values, cancellationToken);
+                return await ApplyAsync(plan, values, cancellationToken);
             }
 
-            return await Dispatcher.UIThread.InvokeAsync(
-                () => Update(repository, generation, plan, values, cancellationToken),
-                DispatcherPriority.Normal, cancellationToken);
+            var pending = await Dispatcher.UIThread.InvokeAsync(
+                () => ApplyAsync(plan, values, cancellationToken), DispatcherPriority.Normal, cancellationToken);
+            return await pending;
         };
+
+        async Task<int> ApplyAsync(CatalogQueryPlan plan, IReadOnlyDictionary<string, object?> values,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (repository is null || !IsCurrent(repository, generation))
+            {
+                return 0;
+            }
+
+            if (ensurePassword is not null && resolveSecretNames?.Invoke() is { } secretNames &&
+                values.Any(property => CatalogPropertyProtection.HasPlaintextSecretField(property.Key, property.Value, secretNames)) &&
+                !await ensurePassword())
+            {
+                return 0;
+            }
+
+            return Update(repository, generation, plan, values, cancellationToken);
+        }
     }
 
     private int Update(CatalogDocumentRepository? repository, int generation, CatalogQueryPlan plan,
-        IReadOnlyDictionary<string, string?> values, CancellationToken cancellationToken)
+        IReadOnlyDictionary<string, object?> values, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (repository is null || !IsCurrent(repository, generation))
@@ -109,7 +100,7 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
                 foreach (var entry in repository.ReadQueryResults(results, cancellationToken))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (values.Keys.Any(key => !IsEditableText(entry.Properties.GetValueOrDefault(key))))
+                    if (values.Keys.Any(key => IsLocked(key, entry.Properties.GetValueOrDefault(key))))
                     {
                         continue;
                     }
@@ -155,71 +146,13 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
         return matched;
     }
 
+    private static bool IsLocked(string key, object? value) =>
+        CatalogPropertyProtection.IsEncrypted(value) ||
+        CatalogPropertyProtection.ContainsEncryptedField(key, value) &&
+        !CatalogPropertyProtection.CanUnlock([new(key, value)], CatalogPropertyProtection.CatalogPassword);
+
     private bool IsCurrent(CatalogDocumentRepository repository, int generation) =>
         catalog.Generation == generation && ReferenceEquals(catalog.Repository, repository);
-
-    private sealed class Snapshot(CatalogItemPropertyStore store, CatalogDocumentRepository repository,
-        int generation, string entryId, string key, string? original) : ICatalogItemProperty
-    {
-        public string? Value => original;
-
-        public async Task<bool> TrySetAsync(string? value, CancellationToken cancellationToken = default)
-        {
-            if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
-            {
-                return Save(value, cancellationToken);
-            }
-
-            return await Dispatcher.UIThread.InvokeAsync(() => Save(value, cancellationToken),
-                DispatcherPriority.Normal, cancellationToken);
-        }
-
-        private bool Save(string? value, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!store.IsCurrent(repository, generation))
-            {
-                return false;
-            }
-
-            var viewModel = store.ResolveViewModel();
-            var changed = false;
-            var accepted = DatabaseGate.Run(repository.Collection.Database, () =>
-            {
-                if (!store.IsCurrent(repository, generation) || !viewModel.CanWriteLiveSources(repository) ||
-                    repository.Get(entryId) is not { } entry ||
-                    !Equals(entry.Properties.GetValueOrDefault(key), original))
-                {
-                    return false;
-                }
-
-                if (string.Equals(original, value, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-
-                var properties = new PropertiesCollection(entry.Properties);
-                if (value is null)
-                {
-                    properties.Remove(key);
-                }
-                else
-                {
-                    properties[key] = value;
-                }
-
-                repository.Save(entry.Id, entry.WithProperties(properties));
-                changed = true;
-                return true;
-            });
-            if (changed)
-            {
-                viewModel.RefreshAfterPluginItemPropertyEdit(repository, generation);
-            }
-
-            return accepted;
-        }
-    }
 
     private MainWindowViewModel ResolveViewModel() => resolveViewModel();
 }

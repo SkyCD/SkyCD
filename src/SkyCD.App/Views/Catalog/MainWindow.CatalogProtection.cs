@@ -35,7 +35,7 @@ public partial class MainWindow
     }
 
     private static KeyValuePair<string, object?>[] GetProtectedProperties(IEnumerable<CatalogDocument> entries) =>
-        entries.SelectMany(entry => entry.Properties).Where(property => CatalogPropertyProtection.IsEncrypted(property.Value))
+        entries.SelectMany(entry => entry.Properties).Where(property => CatalogPropertyProtection.ContainsEncryptedField(property.Key, property.Value))
             .ToArray();
 
     private async Task<string?> RequestCatalogPasswordAsync(KeyValuePair<string, object?>[] properties, string? initialPassword)
@@ -78,7 +78,7 @@ public partial class MainWindow
         return true;
     }
 
-    private async Task<bool> EnsureActiveCatalogPasswordAsync(Window? owner = null)
+    internal async Task<bool> EnsureActiveCatalogPasswordAsync(Window? owner = null)
     {
         if (!await EnsureCatalogPasswordAsync(owner))
         {

@@ -76,6 +76,14 @@ internal sealed class EncryptedPropertyService : IEncryptedPropertyService
         return value;
     }
 
+    internal object? PrepareCatalogProperty(string name, object? value)
+    {
+        var prepared = Prepare(name, value);
+        return ReferenceEquals(prepared, value)
+            ? CatalogObjectProtection.Transform(name, value, Prepare)
+            : prepared;
+    }
+
     public object? Prepare(string propertyName, object? value)
     {
         var operation = current.Value;

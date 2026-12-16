@@ -60,7 +60,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         PropertiesCollection? protectedProperties = null;
         foreach (var (name, value) in document.Properties)
         {
-            var protectedValue = service.Prepare(name, value);
+            var protectedValue = service.PrepareCatalogProperty(name, value);
             if (!ReferenceEquals(protectedValue, value))
             {
                 protectedProperties ??= new PropertiesCollection(document.Properties);
@@ -671,7 +671,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             Dictionary<string, object?>? protectedProperties = null;
             foreach (var (name, value) in record.Properties)
             {
-                var protectedValue = EncryptedPropertyService.Instance.Prepare(name, value);
+                var protectedValue = EncryptedPropertyService.Instance.PrepareCatalogProperty(name, value);
                 if (!ReferenceEquals(protectedValue, value))
                 {
                     protectedProperties ??= new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);

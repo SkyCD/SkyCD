@@ -63,6 +63,26 @@ public static class CatalogPropertyProtection
 
     public static bool IsEncrypted(object? value) => Service.IsPropertyEncrypted(value);
 
+    public static bool ContainsEncryptedField(string name, object? value) =>
+        IsEncrypted(value) || CatalogObjectProtection.MatchesField(name, value, (_, field) => IsEncrypted(field));
+
+    public static bool HasPlaintextSecretField(string name, object? value, IReadOnlySet<string> secretNames) =>
+        CatalogObjectProtection.MatchesField(name, value, (path, field) =>
+            secretNames.Contains(path) && field is not null &&
+            !IsEncrypted(field));
+
+    public static object? ReadObjectFields(string name, object? value)
+    {
+        if (CatalogPassword is not { } password ||
+            !CatalogObjectProtection.MatchesField(name, value, (_, field) => IsEncrypted(field)))
+        {
+            return value;
+        }
+
+        using var operation = Service.Begin(password, new HashSet<string>());
+        return CatalogObjectProtection.Transform(name, value, Service.Parse);
+    }
+
     public static bool CanUnlock(IEnumerable<KeyValuePair<string, object?>> properties, string? password,
         CancellationToken cancellationToken = default)
     {
@@ -70,13 +90,16 @@ public static class CatalogPropertyProtection
         foreach (var (name, value) in properties)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (IsEncrypted(value) && ReferenceEquals(Service.Parse(name, value), value))
+            if (IsLocked(name, value) || CatalogObjectProtection.MatchesField(name, value, IsLocked))
             {
                 return false;
             }
         }
 
         return true;
+
+        static bool IsLocked(string path, object? value) =>
+            IsEncrypted(value) && ReferenceEquals(Service.Parse(path, value), value);
     }
 
     public static object? Read(string name, object? value)

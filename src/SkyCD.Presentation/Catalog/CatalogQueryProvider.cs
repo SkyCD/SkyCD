@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Extensions;
+using SkyCD.Core.Catalog;
 using IResultSet = Couchbase.Lite.Query.IResultSet;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
@@ -13,7 +15,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 namespace SkyCD.Presentation.Catalog;
 
 internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
-    Func<CatalogQueryPlan, IReadOnlyDictionary<string, string?>, CancellationToken, Task<int>>? update = null)
+    Func<CatalogQueryPlan, IReadOnlyDictionary<string, object?>, CancellationToken, Task<int>>? update = null)
     : IQueryProvider
 {
     private const string Result = "queryResult";
@@ -21,7 +23,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
     internal string ValidateTextProperty(string name) => reader.ValidateTextProperty(name);
 
     private Task<int> ExecuteUpdateAsync(Expression query,
-        IReadOnlyList<(Expression<Func<CatalogRecord, object?>> Property, string? Value)> assignments,
+        IReadOnlyList<(Expression<Func<CatalogRecord, object?>> Property, object? Value)> assignments,
         CancellationToken cancellationToken)
     {
         if (update is null)
@@ -32,13 +34,18 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
         cancellationToken.ThrowIfCancellationRequested();
         var plan = CatalogQueryPlan.Parse(query, this);
         plan.RequireUpdateShape();
-        var values = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var values = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var (property, value) in assignments)
         {
             var name = CatalogQueryTranslation.ReadTextProperty(property.Body, property.Parameters[0])
                 ?? throw new UnsupportedCatalogQueryException("an update selector outside Properties");
             var key = ValidateTextProperty(name);
-            if (!values.TryAdd(key, value))
+            var json = value is JsonElement element ? element : JsonSerializer.SerializeToElement(value);
+            if (!NativeJsonPropertyValue.TryRead(json, out var stored))
+            {
+                throw new UnsupportedCatalogQueryException("a property value that cannot be stored as JSON");
+            }
+            if (!values.TryAdd(key, stored))
             {
                 throw new UnsupportedCatalogQueryException("multiple assignments to the same property");
             }
@@ -71,7 +78,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
             updateCall.Arguments.Count == 3 &&
             updateCall.Arguments[1] is ConstantExpression
             {
-                Value: (Expression<Func<CatalogRecord, object?>> Property, string? Value)[] assignments
+                Value: (Expression<Func<CatalogRecord, object?>> Property, object? Value)[] assignments
             } &&
             updateCall.Arguments[2] is ConstantExpression { Value: CancellationToken cancellationToken })
         {
