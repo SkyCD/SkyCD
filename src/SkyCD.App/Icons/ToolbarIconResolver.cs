@@ -14,8 +14,9 @@ namespace SkyCD.App.Icons;
 /// Resolves a <c>ToolbarCommandDescriptor.IconPath</c> to the image a toolbar button or an Options list row
 /// shows (issue #933). A key of the form <c>ToolbarIcon.*</c> is colored Twemoji artwork (issue #1022); a key
 /// no longer covered falls back to the project-owned glyph dictionary
-/// <c>avares://SkyCD.App/Styles/ToolbarIcons.axaml</c>, and any other value is an application asset path such
-/// as <c>/Assets/new.png</c> and is loaded as a bitmap.
+/// <c>avares://SkyCD.App/Styles/ToolbarIcons.axaml</c>. An application asset path such as
+/// <c>/Assets/new.png</c> paints its real-emoji variant from <see cref="AssetEmojiMapping"/> (issue #3129),
+/// and only a path with no emoji variant is still loaded as a bitmap.
 /// </summary>
 /// <remarks>
 /// An icon is a <see cref="DrawingImage"/>, so it rerenders at any scaling instead of being resampled. The
@@ -88,9 +89,12 @@ public static class ToolbarIconResolver
             throw MissingGlyph(reference);
         }
 
-        var image = AssetLoaderOverride is { } assetLoader
-            ? assetLoader(reference)
-            : new Avalonia.Media.Imaging.Bitmap(AssetLoader.Open(new Uri($"avares://SkyCD.App{reference}")));
+        // Colored Twemoji artwork first, so every legacy asset path paints its emoji variant; a path with
+        // no emoji variant keeps loading as a bitmap for compatibility with persisted references.
+        var image = AssetEmojiMapping.Load(reference)
+            ?? (AssetLoaderOverride is { } assetLoader
+                ? assetLoader(reference)
+                : new Avalonia.Media.Imaging.Bitmap(AssetLoader.Open(new Uri($"avares://SkyCD.App{reference}"))));
         if (image is null)
         {
             throw new InvalidOperationException($"Toolbar icon asset '{reference}' could not be loaded.");

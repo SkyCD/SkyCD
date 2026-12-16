@@ -123,6 +123,8 @@ public sealed class ToolbarIconsTests : IDisposable
     [Fact]
     public void Resolver_KeepsAssetPathsOnTheBitmapPath()
     {
+        // Issue #3129 moved every packaged asset behind AssetEmojiMapping, so the bitmap branch only
+        // serves paths with no emoji variant — a plugin or persisted reference the lookup does not cover.
         var assetRequests = new System.Collections.Generic.List<string>();
         ToolbarIconResolver.GlyphLoaderOverride = key =>
             throw new InvalidOperationException($"Unexpected glyph lookup for '{key}'.");
@@ -132,12 +134,12 @@ public sealed class ToolbarIconsTests : IDisposable
             return CreateGlyphImage();
         };
 
-        var first = ToolbarIconResolver.Resolve("/Assets/new.png");
-        var second = ToolbarIconResolver.Resolve("/Assets/new.png");
+        var first = ToolbarIconResolver.Resolve("/Assets/plugin-custom.png");
+        var second = ToolbarIconResolver.Resolve("/Assets/plugin-custom.png");
 
         Assert.NotNull(first);
         Assert.Same(first, second);
-        Assert.Equal(["/Assets/new.png"], assetRequests);
+        Assert.Equal(["/Assets/plugin-custom.png"], assetRequests);
     }
 
     [Fact]
