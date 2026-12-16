@@ -15,13 +15,6 @@ public sealed class AppPluginStorageApiFactory(DatabaseManager databaseManager)
     public IPluginDatabaseService ForPlugin(string pluginId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        var database = databaseManager.GetDatabase();
-        var storage = new AppPluginStorageApi(database, pluginId);
-        if (string.Equals(pluginId, LegacyLoansStorageMigration.PluginId, StringComparison.OrdinalIgnoreCase))
-        {
-            LegacyLoansStorageMigration.CopyToPluginStorage(database, storage);
-        }
-
-        return storage;
+        return new AppPluginStorageApi(databaseManager.GetDatabase(), pluginId);
     }
 }

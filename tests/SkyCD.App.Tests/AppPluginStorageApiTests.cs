@@ -34,35 +34,6 @@ public sealed class AppPluginStorageApiTests
     }
 
     [Fact]
-    public void LegacyLoansStorageIsCopiedOnceAndRemainsPluginScoped()
-    {
-        using var workspace = new TestWorkspace();
-        using var databaseManager = new DatabaseManager();
-        var database = databaseManager.Connect("default", workspace.Root);
-        var borrowers = database.CreateCollection("borrowers");
-        var loans = database.CreateCollection("loans");
-        using var borrower = new Couchbase.Lite.MutableDocument("borrower");
-        borrower.SetString("Name", "Sam");
-        borrowers.Save(borrower);
-        using var loan = new Couchbase.Lite.MutableDocument("loan");
-        loan.SetString("BorrowerId", borrower.Id);
-        loans.Save(loan);
-
-        var factory = new AppPluginStorageApiFactory(databaseManager);
-        Assert.Empty(factory.ForPlugin("skycd.other").OpenCollection("borrowers").GetAll());
-
-        var storage = factory.ForPlugin("skycd.loans");
-        var migratedBorrower = Assert.Single(storage.OpenCollection("borrowers").GetAll());
-        Assert.Equal("Sam", migratedBorrower.Fields["Name"]);
-        Assert.Equal(borrower.Id, storage.OpenCollection("loans").Get("loan")?.Fields["BorrowerId"]);
-
-        storage.OpenCollection("loans").Delete("loan");
-        Assert.Empty(factory.ForPlugin("skycd.loans").OpenCollection("loans").GetAll());
-        using var original = loans.GetDocument("loan");
-        Assert.NotNull(original);
-    }
-
-    [Fact]
     public void TemporaryCollectionsAreIndependentAndRemovedWhenDisposed()
     {
         using var workspace = new TestWorkspace();
