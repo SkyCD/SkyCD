@@ -70,8 +70,6 @@ public partial class MainWindow : Window
     private FileFormatManager fileFormatManager;
     private MainWindowViewModel? subscribedViewModel;
     internal MainWindowViewModel? ActiveCaptureViewModel => System.Threading.Volatile.Read(ref subscribedViewModel);
-    internal MainWindowViewModel? ActiveInternetSourceCatalog =>
-        isSessionStateLoaded && IsVisible ? subscribedViewModel : null;
     private bool isCompletingConfirmedClose;
     private bool isActionErrorDialogOpen;
     private bool isSessionStateLoaded;

@@ -5,6 +5,8 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Core.BackgroundServices;
 
@@ -69,6 +71,29 @@ public sealed class AppBackgroundServiceHost
                 }
             }
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Schedules a task and returns a registration that stops it when disposed.</summary>
+    public Task<IAsyncDisposable> AttachTaskAsync(IBackgroundTask task, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+        if (task is IPluginCapability)
+        {
+            throw new ArgumentException("A background task must be separate from plugin capabilities.", nameof(task));
+        }
+
+        var owner = task.GetType().Assembly.GetName().Name ?? task.GetType().Name;
+        return AttachTaskAsync(new ScheduledBackgroundTask(owner, task, logger), cancellationToken);
+    }
+
+    private async Task<IAsyncDisposable> AttachTaskAsync(ScheduledBackgroundTask worker, CancellationToken cancellationToken)
+    {
+        if (!await AttachAsync(worker, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException("The background task host is shutting down.");
+        }
+
+        return new TaskRegistration(this, worker);
     }
 
     /// <summary>
@@ -220,4 +245,9 @@ public sealed class AppBackgroundServiceHost
     }
 
     private static string ServiceName(IAppBackgroundService service) => service.GetType().FullName ?? service.GetType().Name;
+
+    private sealed class TaskRegistration(AppBackgroundServiceHost host, ScheduledBackgroundTask worker) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => new(host.DetachAsync(worker));
+    }
 }

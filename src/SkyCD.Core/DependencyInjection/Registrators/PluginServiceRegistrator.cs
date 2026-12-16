@@ -84,8 +84,7 @@ public sealed class PluginServiceRegistrator
                 resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault),
                 resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
                 resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault),
-                resolveStatusBarService: () => resolver.Resolve<IStatusBarService>(IfUnresolved.ReturnDefault),
-                resolveBackgroundTaskService: () => resolver.Resolve<IBackgroundTaskService>(IfUnresolved.ReturnDefault)),
+                resolveStatusBarService: () => resolver.Resolve<IStatusBarService>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

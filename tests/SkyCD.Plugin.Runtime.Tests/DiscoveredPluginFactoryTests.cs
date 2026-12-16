@@ -37,7 +37,7 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.DoesNotContain(plugin.Capabilities, entry => entry is HybridTask);
     }
 
-    private sealed class StandaloneTask : IBackgroundTask
+    public sealed class StandaloneTask : IBackgroundTask
     {
         public int RescheduleInterval => 0;
 
@@ -49,7 +49,14 @@ public sealed class DiscoveredPluginFactoryTests
         public StandaloneTask Task { get; } = task;
     }
 
-    private sealed class HybridTask : IBackgroundTask, IPluginCapability
+    internal sealed class FolderTask : IBackgroundTask
+    {
+        public int RescheduleInterval => 0;
+
+        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    public sealed class HybridTask : IBackgroundTask, IPluginCapability
     {
         public int RescheduleInterval => 0;
 

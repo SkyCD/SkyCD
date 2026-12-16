@@ -10,15 +10,15 @@ Implement `SkyCD.SDK.Plugins.IBackgroundTask` on a class separate from plugin ca
 A positive `RescheduleInterval` sets the delay in seconds after a run completes or fails. Zero runs
 once per attachment. The host logs a task failure and continues running the other tasks.
 
-SkyCD discovers standalone task classes in the plugin assembly. A capability in the same assembly
+SkyCD discovers public standalone task classes in the plugin assembly. A capability in the same assembly
 can receive the discovered task instance through its constructor to share settings and status.
 The MCP Options capability uses this to share listener state with the task that runs the server.
 
-For tasks created at runtime, inject `IBackgroundTaskService` and attach each task when its
-resource becomes available. Dispose its registration when the resource is removed. Motion Detector
-and Purchase Inbox attach item-generation tasks for registered folders and dispose them on folder
-unregistration. In the app, `InternetSourceBackgroundTaskSourceFactory` attaches a separate
-scheduled refresh task to each Internet source folder with automatic synchronization enabled.
+For work scoped to a catalog folder, implement `ILiveSource.CreateBackgroundTasks`. The app calls it
+after registering the folder, attaches the returned instances to the shared host, and stops them
+before unregistering the folder. These task classes can be internal. Motion Detector and Purchase
+Inbox use this hook to generate catalog items. The SDK supplies a default hourly task for Internet
+source folders that enable automatic refresh. Providers can override the default tasks and intervals.
 
 ## Host services
 

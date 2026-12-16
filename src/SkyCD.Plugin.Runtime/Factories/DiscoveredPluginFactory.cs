@@ -52,9 +52,6 @@ public sealed class DiscoveredPluginFactory
             BindPluginService(factory.GetCatalogServiceResolver(), plugin.Id)),
         new(typeof(IUserConfigurationService), (factory, plugin) =>
             BindPluginService(factory.resolveUserConfigurationService.Invoke, plugin.Id)),
-        new(typeof(IBackgroundTaskService), (factory, _) => factory.resolveBackgroundTaskService?.Invoke() is { } tasks
-            ? () => tasks
-            : null),
         new(typeof(IStatusBarService), (factory, _) => factory.resolveStatusBarService?.Invoke() is { } statusBar
             ? () => statusBar
             : null),
@@ -74,7 +71,7 @@ public sealed class DiscoveredPluginFactory
             ConstructorServices.Any(service => IsContract(parameter.ParameterType, service.Contract))) is not null;
 
     internal static bool IsBackgroundTaskType(Type type) =>
-        type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters &&
+        type.IsClass && type.IsVisible && !type.IsAbstract && !type.ContainsGenericParameters &&
         type.GetInterfaces().Any(contract => IsContract(contract, typeof(IBackgroundTask))) &&
         !type.GetInterfaces().Any(contract => IsContract(contract, typeof(IPluginCapability)));
 
@@ -129,7 +126,6 @@ public sealed class DiscoveredPluginFactory
     }
 
     private readonly Func<IStatusBarService?>? resolveStatusBarService;
-    private readonly Func<IBackgroundTaskService?>? resolveBackgroundTaskService;
     private readonly Func<ICliCommandService?>? resolveCliCommandService;
     private readonly Func<string, IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
@@ -169,12 +165,10 @@ public sealed class DiscoveredPluginFactory
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
         Func<string, IRuntimeManager>? resolveRuntimeService = null,
         Func<ICliCommandService?>? resolveCliCommandService = null,
-        Func<IStatusBarService?>? resolveStatusBarService = null,
-        Func<IBackgroundTaskService?>? resolveBackgroundTaskService = null)
+        Func<IStatusBarService?>? resolveStatusBarService = null)
     {
         this.resolveCliCommandService = resolveCliCommandService;
         this.resolveStatusBarService = resolveStatusBarService;
-        this.resolveBackgroundTaskService = resolveBackgroundTaskService;
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDataStorage = resolveDataStorage;

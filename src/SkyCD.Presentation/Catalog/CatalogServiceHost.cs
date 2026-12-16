@@ -25,8 +25,7 @@ namespace SkyCD.Presentation.Catalog;
 public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindowViewModel> resolveViewModel,
     Action<Type, Exception> reportFailure,
     Func<IReadOnlySet<string>>? resolveSecretNames = null, AppBackgroundServiceHost? backgroundServiceHost = null,
-    Func<Task<bool>>? ensurePassword = null,
-    Func<string, int, CancellationToken, Task<IAsyncDisposable>>? scheduleInternetSource = null)
+    Func<Task<bool>>? ensurePassword = null)
 {
     private readonly AppBackgroundServiceHost backgroundServices = backgroundServiceHost ?? new([]);
     private readonly CatalogItemPropertyStore itemProperties = new(catalog, resolveViewModel, resolveSecretNames, ensurePassword);
@@ -34,9 +33,6 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     private readonly CatalogRecordReplacement replacement = new(catalog);
     private readonly SemaphoreSlim synchronization = new(1, 1);
     private readonly Dictionary<string, ActiveSource> activeSources = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, DateTimeOffset> liveSyncAttempts = new(StringComparer.Ordinal);
-    private readonly Dictionary<(int Generation, string FolderId), IAsyncDisposable> internetSourceTasks = [];
-    private int liveSyncGeneration;
 
     public ICatalogService ForPlugin(string pluginId) => new PluginCatalogService(this, pluginId);
 
@@ -71,17 +67,6 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         await SynchronizeAsync(sources).ConfigureAwait(false);
         catalog.NotifyDocumentsReplaced(reportFailure);
     }
-
-    public Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources) =>
-        SynchronizeAsync(sources, null, CancellationToken.None);
-
-    internal Task RefreshDueSourcesAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources,
-        DateTimeOffset now, CancellationToken cancellationToken) =>
-        SynchronizeAsync(sources, now, cancellationToken);
-
-    internal Task RefreshDueSourceAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources,
-        string folderId, int generation, DateTimeOffset now, CancellationToken cancellationToken) =>
-        SynchronizeAsync(sources, now, cancellationToken, (generation, folderId));
 
     internal async Task RefreshViewedSourceAsync(string folderId, IProgress<int> progress,
         CancellationToken cancellationToken)
@@ -170,43 +155,19 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         }
     }
 
-    private async Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources,
-        DateTimeOffset? scheduledAt, CancellationToken cancellationToken,
-        (int Generation, string FolderId)? scheduledSource = null)
+    public async Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources,
+        CancellationToken cancellationToken = default)
     {
         await synchronization.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var repository = catalog.Repository;
             var generation = catalog.Generation;
-            if (scheduledSource is { } target && target.Generation != generation)
-            {
-                return;
-            }
-
-            if (liveSyncGeneration != generation)
-            {
-                liveSyncAttempts.Clear();
-                liveSyncGeneration = generation;
-            }
-
-            var interval = TimeSpan.FromMinutes(InternetSourceRefreshSettings.DefaultIntervalMinutes);
-            if (scheduledAt is { } time)
-            {
-                var isDue = scheduledSource is { } folder
-                    ? liveSyncAttempts.TryGetValue(folder.FolderId, out var last) && time - last >= interval
-                    : liveSyncAttempts.Values.Any(attempt => time - attempt >= interval);
-                if (!isDue)
-                {
-                    return;
-                }
-            }
-
             var candidates = sources.SelectMany(source => source.Source.SupportedFolderTypes
                     .Distinct(StringComparer.Ordinal)
                     .Select(type => (Type: type, source.PluginId, source.Source)))
                 .ToLookup(source => source.Type, StringComparer.Ordinal);
-            if (candidates.Count == 0 && activeSources.Count == 0 && internetSourceTasks.Count == 0)
+            if (candidates.Count == 0 && activeSources.Count == 0)
             {
                 return;
             }
@@ -249,32 +210,14 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 }
             }
 
-            var automatic = expected.Where(entry => entry.Value.Source.Type == LiveSourceType.InternetSource &&
-                InternetSourceRefreshSettings.IsLiveSyncEnabled(entry.Value.Folder.Properties)).Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
-            foreach (var id in liveSyncAttempts.Keys.Where(id => !automatic.Contains(id)).ToArray())
-            {
-                liveSyncAttempts.Remove(id);
-            }
-
-            if (scheduledAt is null)
-            {
-                foreach (var id in automatic.Where(activeSources.ContainsKey))
-                {
-                    liveSyncAttempts.TryAdd(id, DateTimeOffset.UtcNow - interval);
-                }
-            }
-
-            var due = scheduledAt is { } now
-                ? automatic.Where(id => (scheduledSource is null || scheduledSource.Value.FolderId == id) &&
-                                        liveSyncAttempts.TryGetValue(id, out var last) && now - last >= interval)
-                    .ToHashSet(StringComparer.Ordinal)
-                : [];
             var stale = activeSources
                 .Where(entry => !entry.Value.Token.IsCurrent ||
                                 !expected.TryGetValue(entry.Key, out var next) ||
                                 !ReferenceEquals(next.Source, entry.Value.Source) ||
                                 !Equals(next.Folder.Properties.GetValueOrDefault(MainWindowViewModel.LiveSourceRoot),
-                                    entry.Value.Token.PhysicalRoot) || due.Contains(entry.Key))
+                                    entry.Value.Token.PhysicalRoot) ||
+                                entry.Value.Source.Type == LiveSourceType.InternetSource &&
+                                LiveSourceRefreshSettings.IsEnabled(next.Folder.Properties) != entry.Value.AutomaticRefresh)
                 .ToArray();
             foreach (var (id, source) in stale)
             {
@@ -294,11 +237,6 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 }
             }
 
-            if (scheduledAt is null)
-            {
-                await SynchronizeInternetSourceTasksAsync(automatic, generation, cancellationToken).ConfigureAwait(false);
-            }
-
             if (repository is null)
             {
                 return;
@@ -307,8 +245,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             foreach (var (id, (folder, pluginId, source)) in expected)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (activeSources.ContainsKey(id) || catalog.Generation != generation ||
-                    scheduledAt.HasValue && !due.Contains(id))
+                if (activeSources.ContainsKey(id) || catalog.Generation != generation)
                 {
                     continue;
                 }
@@ -317,14 +254,9 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 var token = new LiveCatalogRegistration(pluginId, id, folder.SourceType!, repository, generation,
                     catalog, protectedSource?.SecretPropertiesNames ?? [],
                     folder.Properties.GetValueOrDefault(MainWindowViewModel.LiveSourceRoot) as string);
-                if (automatic.Contains(id))
-                {
-                    liveSyncAttempts[id] = scheduledAt ?? DateTimeOffset.UtcNow;
-                }
-
                 try
                 {
-                    var worker = new ActiveSource(source, token, folder);
+                    var worker = new ActiveSource(source, token, folder, backgroundServices);
                     if (await backgroundServices.AttachAsync(worker, cancellationToken).ConfigureAwait(false))
                     {
                         activeSources.Add(id, worker);
@@ -352,51 +284,45 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         }
     }
 
-    private async Task SynchronizeInternetSourceTasksAsync(IReadOnlySet<string> automatic, int generation,
-        CancellationToken cancellationToken)
+    private sealed class ActiveSource(ILiveSource source, LiveCatalogRegistration token, CatalogRecord folder,
+        AppBackgroundServiceHost backgroundServices) : IAppBackgroundService
     {
-        if (scheduleInternetSource is null)
-        {
-            return;
-        }
+        private readonly List<IAsyncDisposable> tasks = [];
 
-        foreach (var (key, registration) in internetSourceTasks.ToArray())
-        {
-            if (key.Generation != generation || !automatic.Contains(key.FolderId))
-            {
-                await registration.DisposeAsync().ConfigureAwait(false);
-                internetSourceTasks.Remove(key);
-            }
-        }
-
-        foreach (var folderId in automatic)
-        {
-            var key = (generation, folderId);
-            if (!internetSourceTasks.ContainsKey(key))
-            {
-                var registration = await scheduleInternetSource(folderId, generation, cancellationToken).ConfigureAwait(false);
-                internetSourceTasks.Add(key, registration);
-            }
-        }
-    }
-
-    private sealed class ActiveSource(ILiveSource source, LiveCatalogRegistration token, CatalogRecord folder)
-        : IAppBackgroundService
-    {
         public ILiveSource Source => source;
         public LiveCatalogRegistration Token => token;
+        public bool AutomaticRefresh => LiveSourceRefreshSettings.IsEnabled(folder.Properties);
 
         public Task StartAsync(CancellationToken cancellationToken) =>
             CatalogPropertyProtection.RunForPluginPropertiesAsync(source as IHasSecretProperties, async () =>
             {
                 await source.RegisterAsync(folder, token, cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    foreach (var task in source.CreateBackgroundTasks(folder, token))
+                    {
+                        tasks.Add(await backgroundServices.AttachTaskAsync(task, cancellationToken).ConfigureAwait(false));
+                    }
+                }
+                catch
+                {
+                    await StopAsync(CancellationToken.None).ConfigureAwait(false);
+                    throw;
+                }
+
                 return true;
             });
 
-        public Task StopAsync(CancellationToken cancellationToken)
+        public async Task StopAsync(CancellationToken cancellationToken)
         {
             token.Revoke();
-            return source.UnregisterAsync(token, cancellationToken);
+            while (tasks.Count > 0)
+            {
+                await tasks[^1].DisposeAsync().AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
+                tasks.RemoveAt(tasks.Count - 1);
+            }
+
+            await source.UnregisterAsync(token, cancellationToken).ConfigureAwait(false);
         }
     }
 

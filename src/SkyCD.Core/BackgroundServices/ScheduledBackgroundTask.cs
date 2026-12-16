@@ -6,7 +6,7 @@ using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Core.BackgroundServices;
 
-internal sealed class ScheduledPluginTask(string pluginId, IBackgroundTask task, ILogger? logger)
+internal sealed class ScheduledBackgroundTask(string owner, IBackgroundTask task, ILogger? logger)
     : IAppBackgroundService
 {
     private CancellationTokenSource? lifetime;
@@ -52,8 +52,8 @@ internal sealed class ScheduledPluginTask(string pluginId, IBackgroundTask task,
                 catch (Exception exception) when (exception is not OperationCanceledException ||
                                                    !cancellationToken.IsCancellationRequested)
                 {
-                    logger?.LogError(exception, "Background task {Task} from plugin {PluginId} failed.",
-                        task.GetType().FullName, pluginId);
+                    logger?.LogError(exception, "Background task {Task} from {Owner} failed.",
+                        task.GetType().FullName, owner);
                 }
 
                 if (interval == 0)

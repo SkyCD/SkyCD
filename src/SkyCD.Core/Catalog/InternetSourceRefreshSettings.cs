@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Core.Catalog;
 
@@ -77,7 +78,7 @@ public static class InternetSourceRefreshSettings
         return document.Properties.TryGetValue(AddressKey, out var address) ? address as string : null;
     }
 
-    internal const string LiveAutomaticSyncKey = "skycd.remote_sync_enabled";
+    internal const string LiveAutomaticSyncKey = LiveSourceRefreshSettings.AutomaticRefreshProperty;
 
     internal static bool IsLiveSyncFolder(CatalogDocument document) =>
         document.Type == CatalogDocumentType.Folder &&
@@ -85,12 +86,7 @@ public static class InternetSourceRefreshSettings
         document.Properties.ContainsKey(LiveAutomaticSyncKey);
 
     internal static bool IsLiveSyncEnabled(IReadOnlyDictionary<string, object?> properties) =>
-        properties.GetValueOrDefault(LiveAutomaticSyncKey) switch
-        {
-            true => true,
-            string value when bool.TryParse(value, out var enabled) => enabled,
-            _ => false,
-        };
+        LiveSourceRefreshSettings.IsEnabled(properties);
 
     public static bool IsEnabled(CatalogDocument document) =>
         ReadBoolean(document, EnabledKey) ?? IsAccountConnection(document);

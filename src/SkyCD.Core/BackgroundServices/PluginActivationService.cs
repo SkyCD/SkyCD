@@ -185,8 +185,8 @@ public sealed class PluginActivationService
     private sealed class ActiveWorker(string pluginId, object worker, Action<ActiveWorker> onStopped,
         ILogger<PluginActivationService>? logger) : IAppBackgroundService
     {
-        private readonly ScheduledPluginTask? scheduled = worker is IBackgroundTask task
-            ? new ScheduledPluginTask(pluginId, task, logger)
+        private readonly ScheduledBackgroundTask? scheduled = worker is IBackgroundTask task
+            ? new ScheduledBackgroundTask(pluginId, task, logger)
             : null;
 
         public string PluginId { get; } = pluginId;

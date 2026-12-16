@@ -395,55 +395,48 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task ScheduledSyncReregistersOnlyOptedInFoldersAndHonorsTheInterval()
+    public async Task LiveSourceTasksStartAfterRegistrationAndStopBeforeUnregistration()
     {
         using var context = new TestContext();
         using var viewModel = context.CreateViewModel();
         var state = new OpenCatalogState();
         viewModel.AttachOpenCatalogState(state);
-        var source = new TestLiveSource();
+        var task = new RecordingFolderTask();
+        var source = new TestLiveSource { FolderTask = task };
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
 
-        await host.CreateSourceFolderAsync(source, state.Generation, "library", "Default", "test.feed",
-            new Dictionary<string, string?> { [InternetSourceRefreshSettings.LiveAutomaticSyncKey] = "False" },
-            null, sources, CancellationToken.None);
-        var defaultFolder = source.LastFolder!;
-        var defaultToken = Assert.Single(source.Tokens);
-        await host.CreateSourceFolderAsync(source, state.Generation, "library", "Opted in", "test.feed",
-            new Dictionary<string, string?> { [InternetSourceRefreshSettings.LiveAutomaticSyncKey] = "True" }, null, sources,
-            CancellationToken.None);
-        var optedInToken = source.Tokens[1];
-
-        await host.RefreshDueSourcesAsync(sources, DateTimeOffset.UtcNow, CancellationToken.None);
-        Assert.Empty(source.Revoked);
-        var due = DateTimeOffset.UtcNow.AddHours(2);
-        await host.RefreshDueSourcesAsync(sources, due, CancellationToken.None);
-        Assert.Same(optedInToken, Assert.Single(source.Revoked));
-        Assert.DoesNotContain(defaultToken, source.Revoked);
-        Assert.Equal("Opted in", source.LastFolder?.Name);
-        Assert.Equal(3, source.Tokens.Count);
-
-        await host.RefreshDueSourcesAsync(sources, due.AddSeconds(15), CancellationToken.None);
-        Assert.Equal(3, source.Tokens.Count);
-
-        await viewModel.ToggleInternetSourceRefreshCommand.ExecuteAsync(defaultFolder.Id);
+        await host.CreateSourceFolderAsync(source, state.Generation, "library", "Feed", "test.feed",
+            new Dictionary<string, string?>(), null, sources, CancellationToken.None);
+        await task.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await host.SynchronizeAsync(sources);
-        await host.RefreshDueSourceAsync(sources, defaultFolder.Id, state.Generation - 1, due.AddSeconds(20),
-            CancellationToken.None);
-        Assert.Equal(3, source.Tokens.Count);
-        await host.RefreshDueSourceAsync(sources, defaultFolder.Id, state.Generation, due.AddSeconds(20),
-            CancellationToken.None);
-        Assert.Same(defaultToken, source.Revoked[^1]);
-        Assert.Equal("Default", source.LastFolder?.Name);
-        Assert.Equal(4, source.Tokens.Count);
+        await host.SynchronizeAsync([]);
 
-        await viewModel.ToggleInternetSourceRefreshCommand.ExecuteAsync(defaultFolder.Id);
-        await host.SynchronizeAsync(sources);
-        var lastDefaultToken = source.Tokens[^1];
-        await host.RefreshDueSourcesAsync(sources, due.AddHours(2), CancellationToken.None);
-        Assert.DoesNotContain(lastDefaultToken, source.Revoked);
-        Assert.Equal("Opted in", source.LastFolder?.Name);
+        Assert.Equal(1, task.Runs);
+        Assert.True(task.Stopped.Task.IsCompletedSuccessfully);
+        Assert.Same(Assert.Single(source.Tokens), Assert.Single(source.Revoked));
+    }
+
+    private sealed class RecordingFolderTask : SkyCD.SDK.Plugins.IBackgroundTask
+    {
+        public int RescheduleInterval => 0;
+        public int Runs { get; private set; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Stopped { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task RunAsync(CancellationToken cancellationToken)
+        {
+            Runs++;
+            Started.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            finally
+            {
+                Stopped.TrySetResult();
+            }
+        }
     }
 
     [Fact]
@@ -763,6 +756,15 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         public List<ICatalogMediaToken> Revoked { get; } = [];
 
+        public RecordingFolderTask? FolderTask { get; init; }
+
+        public IReadOnlyList<SkyCD.SDK.Plugins.IBackgroundTask> CreateBackgroundTasks(
+            CatalogRecord folder, ICatalogMediaToken token)
+        {
+            Assert.Contains(token, Tokens);
+            return FolderTask is { } task ? [task] : [];
+        }
+
         public CatalogRecord? LastFolder { get; private set; }
 
         public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
@@ -777,6 +779,11 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
         {
+            if (FolderTask is { } task)
+            {
+                Assert.True(task.Stopped.Task.IsCompletedSuccessfully);
+            }
+
             Revoked.Add(token);
             return Task.CompletedTask;
         }
