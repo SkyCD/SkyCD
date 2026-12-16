@@ -86,7 +86,12 @@ foreach ($match in [regex]::Matches($tokenText, $definitionPattern)) {
     $definedTokens[$match.Groups[1].Value] = $true
 }
 
-$files = Get-ChildItem -Path (Join-Path $RepositoryRoot "src"), (Join-Path $RepositoryRoot "Plugins") `
+$scanRoots = @((Join-Path $RepositoryRoot "src"))
+$pluginsRoot = Join-Path $RepositoryRoot "Plugins"
+if (Test-Path -LiteralPath $pluginsRoot -PathType Container) {
+    $scanRoots += $pluginsRoot
+}
+$files = Get-ChildItem -Path $scanRoots `
     -Recurse -Filter "*.axaml" -File |
     Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' }
 

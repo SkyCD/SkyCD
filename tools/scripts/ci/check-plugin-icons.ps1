@@ -7,7 +7,7 @@
       - Assets/icon.ico is missing, malformed, or lacks a required size;
       - the icon exceeds the host's PluginIconResolver.MaxIconBytes limit or lacks a PNG frame.
 
-    Plugins/Directory.Build.props embeds the file as the SkyCD.Plugin.Icon.ico manifest resource, which
+    Each first-party plugin embeds the file as the SkyCD.Plugin.Icon.ico manifest resource, which
     PluginIconResolver reads at discovery time.
 #>
 param(
@@ -44,9 +44,13 @@ function Test-PngSignature([byte[]]$bytes) {
     return $true
 }
 
-$projectFiles = Get-ChildItem -LiteralPath (Join-Path $RepositoryRoot "Plugins") -Directory |
-    Where-Object { $_.Name -ne "Shared" } |
-    ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter "*.csproj" -File }
+$pluginsRoot = Join-Path $RepositoryRoot "Plugins"
+$projectFiles = @()
+if (Test-Path -LiteralPath $pluginsRoot -PathType Container) {
+    $projectFiles = Get-ChildItem -LiteralPath $pluginsRoot -Directory |
+        Where-Object { $_.Name -ne "Shared" } |
+        ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter "*.csproj" -File }
+}
 $checked = 0
 
 foreach ($projectFile in $projectFiles) {
