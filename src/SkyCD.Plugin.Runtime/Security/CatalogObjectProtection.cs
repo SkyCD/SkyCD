@@ -34,15 +34,27 @@ internal static class CatalogObjectProtection
 
     private static IReadOnlyDictionary<string, object?>? GetFields(object? value) => value switch
     {
-        JsonElement { ValueKind: JsonValueKind.Object } json => json.EnumerateObject()
-            .ToDictionary(field => field.Name, field => field.Value.ValueKind switch
-            {
-                JsonValueKind.Null => null,
-                JsonValueKind.String => (object?)field.Value.GetString(),
-                _ => field.Value
-            }, StringComparer.Ordinal),
+        JsonElement { ValueKind: JsonValueKind.Object } json => JsonFields(json),
         IDictionaryObject dictionary => dictionary.Keys.ToDictionary(key => key, dictionary.GetValue, StringComparer.Ordinal),
         IReadOnlyDictionary<string, object?> dictionary => dictionary,
         _ => null
     };
+
+    // A parsed object can repeat a member name, which ToDictionary rejects, so the map is built with the
+    // same last-value-wins rule the deserializer applies.
+    private static Dictionary<string, object?> JsonFields(JsonElement json)
+    {
+        var fields = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var field in json.EnumerateObject())
+        {
+            fields[field.Name] = field.Value.ValueKind switch
+            {
+                JsonValueKind.Null => null,
+                JsonValueKind.String => field.Value.GetString(),
+                _ => field.Value
+            };
+        }
+
+        return fields;
+    }
 }

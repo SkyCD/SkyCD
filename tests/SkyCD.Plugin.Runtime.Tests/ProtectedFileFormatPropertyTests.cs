@@ -123,6 +123,31 @@ public sealed class ProtectedFileFormatPropertyTests
         }
     }
 
+    [Fact]
+    public void ProtectingAnObjectWithRepeatedMemberNamesProtectsTheLastValue()
+    {
+        const string property = "portable_data";
+        const string privateField = property + ".private";
+        var encryption = EncryptedPropertyService.Instance;
+        var declared = new HashSet<string> { privateField };
+        using var original = JsonDocument.Parse(
+            $$"""{ "date": "2026-12-16", "private": "discarded", "private": "{{Secret}}" }""");
+        JsonElement stored;
+        using (encryption.Begin("catalog password", declared))
+        {
+            stored = JsonSerializer.SerializeToElement(
+                encryption.PrepareCatalogProperty(property, original.RootElement));
+        }
+
+        Assert.Equal("2026-12-16", stored.GetProperty("date").GetString());
+        Assert.DoesNotContain("discarded", stored.GetRawText());
+        Assert.DoesNotContain(Secret, stored.GetRawText());
+        using (encryption.Begin("catalog password", declared))
+        {
+            Assert.Equal(Secret, encryption.Parse(privateField, stored.GetProperty("private").GetString()));
+        }
+    }
+
     private static FileFormatManager CreateManager(string? password) =>
         new([new JsonFileFormat(EncryptedPropertyService.Instance)], secretPropertyProviders: [new PropertyProvider()],
             protectionPassword: () => password);
