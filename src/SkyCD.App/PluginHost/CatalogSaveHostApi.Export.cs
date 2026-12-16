@@ -139,7 +139,7 @@ public sealed partial class CatalogSaveHostApi
 
         private CatalogFileOutput BuildOutput(IReadOnlyList<CatalogDocument> documents)
         {
-            var rows = CatalogSaveSnapshot.BuildStandaloneRows(documents);
+            var rows = CatalogSaveSnapshot.BuildStandaloneRows(documents, sourceIndex);
             return CatalogWritePreparation.BuildOutput(documents, rows,
                 scope.Tags, scope.Locations.Count > 0 ? scope.Locations : null);
         }

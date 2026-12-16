@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
+using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Core.Catalog;
 
@@ -13,7 +14,8 @@ namespace SkyCD.Core.Catalog;
 public static class CatalogSaveSnapshot
 {
     public static List<Dictionary<string, object?>> BuildStandaloneRows(
-        IReadOnlyList<CatalogDocument> documents)
+        IReadOnlyList<CatalogDocument> documents,
+        IReadOnlyDictionary<string, CatalogDocument>? sourceById = null)
     {
         var rows = BuildRows(documents);
         var ids = documents.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
@@ -33,6 +35,10 @@ public static class CatalogSaveSnapshot
             {
                 rows[index]["parentId"] = null;
                 rows[index].Remove("path");
+                if (sourceById is not null)
+                {
+                    rows[index]["sourceAncestors"] = ReadSourceAncestors(document, sourceById);
+                }
             }
 
             // Archive files are expandable only when the standalone part has indexed children.
@@ -43,6 +49,22 @@ public static class CatalogSaveSnapshot
         }
 
         return rows;
+    }
+
+    private static IReadOnlyList<CatalogAncestor> ReadSourceAncestors(CatalogDocument document,
+        IReadOnlyDictionary<string, CatalogDocument> sourceById)
+    {
+        var ancestors = new List<CatalogAncestor>();
+        var visited = new HashSet<string>(StringComparer.Ordinal) { document.Id };
+        var parentId = document.ParentId;
+        while (parentId is not null && visited.Add(parentId) && sourceById.TryGetValue(parentId, out var ancestor))
+        {
+            ancestors.Add(new CatalogAncestor(ancestor.Name, (CatalogRecordKind)ancestor.Type, ancestor.ParentId is null));
+            parentId = ancestor.ParentId;
+        }
+
+        ancestors.Reverse();
+        return ancestors.AsReadOnly();
     }
 
     public static List<Dictionary<string, object?>> BuildRows(

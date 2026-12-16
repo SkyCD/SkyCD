@@ -88,6 +88,7 @@ internal static class CatalogWritePreparation
             {
                 Path = row.GetValueOrDefault("path") as string,
                 ParentId = row["parentId"] as string,
+                SourceAncestors = row.GetValueOrDefault("sourceAncestors") as IReadOnlyList<CatalogAncestor> ?? [],
                 ChildrenCount = (long)row["childrenCount"]!
             };
         });
