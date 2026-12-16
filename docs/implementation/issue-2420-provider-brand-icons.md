@@ -26,8 +26,8 @@ pickers live in the separate AI plugin repositories.
 
 The artwork comes from the SkyCD-owned `SkyCD.Resource.Icons.Lobe` 6.21.0 package, which embeds the
 complete [Lobe Icons](https://github.com/lobehub/lobe-icons) static collection for offline .NET use.
-The package is resolved from the SkyCD GitHub Packages feed and exposes `LobeIcons.Open(key)` plus
-`LobeIcons.Keys`.
+The package is resolved from [NuGet.org](https://www.nuget.org/packages/SkyCD.Resource.Icons.Lobe) and exposes
+`LobeIcons.Open(key)` plus `LobeIcons.Keys`.
 
 - Package source: https://github.com/SkyCD/SkyCD.Resource.Icons.Lobe (tag `v6.21.0`, commit
   `b7ea73ba6842b1b83da0018dfdc94c14d70e48d8`). The package version mirrors the synced upstream
