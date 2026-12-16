@@ -1227,11 +1227,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? ActivePane == ActivePane.Browser && SelectedBrowserItem is not null
             : SelectedBrowserItem is not null || SelectedTreeNode is not null;
 
-    public string ProgressText => $"{StatusBarProgressValue}%";
-
-    public bool IsStatusBarProgressVisible => IsProgressVisible || PluginMenuProgress.HasValue;
-
-    public int StatusBarProgressValue => IsProgressVisible ? ProgressValue : PluginMenuProgress.GetValueOrDefault();
+    public string ProgressText => $"{ProgressValue}%";
 
     public bool IsTilesViewChecked => CurrentViewMode == BrowserViewMode.Tiles;
 
@@ -1362,7 +1358,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsCatalogInteractionEnabled))]
     private bool isCatalogRefreshing;
 
-    public bool IsStatusBarShown => IsStatusBarVisible || IsCatalogLoading || IsCatalogRefreshing || PluginMenuProgress.HasValue;
+    public bool IsStatusBarShown => IsStatusBarVisible || IsCatalogLoading || IsCatalogRefreshing;
     public bool IsCatalogInteractionEnabled => !IsCatalogLoading && !IsCatalogRefreshing;
 
     [ObservableProperty] private bool isDirtyDocument;
@@ -1442,18 +1438,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         transientStatusTimer = null;
     }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsStatusBarProgressVisible), nameof(StatusBarProgressValue), nameof(ProgressText))]
-    private bool isProgressVisible;
+    [ObservableProperty] private bool isProgressVisible;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusBarProgressValue), nameof(ProgressText))]
-    private int progressValue;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsStatusBarShown), nameof(IsStatusBarProgressVisible),
-        nameof(StatusBarProgressValue), nameof(ProgressText))]
-    private int? pluginMenuProgress;
+    [ObservableProperty] private int progressValue;
 
     [ObservableProperty] private CatalogDocument? clipboardItem;
 
@@ -4719,6 +4706,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTopMenuState();
     }
 
+    partial void OnProgressValueChanged(int value)
+    {
+        OnPropertyChanged(nameof(ProgressText));
+    }
+
     partial void OnClipboardItemChanged(CatalogDocument? value)
     {
         OnPropertyChanged(nameof(IsPasteEnabled));
@@ -4986,13 +4978,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             StatusText = LocalizationService.Current.Format(TextKeys.ExecutingPluginCommand, commandId);
 
-            var hostApi = new ViewModelHostCommandApi(this, cancellation);
+            var hostApi = new ViewModelHostCommandApi(this);
             var context = new MenuCommandContext
             {
                 ActiveCatalogId = null,
                 SelectedNodeId = null,
                 Selection = selection,
-                Progress = hostApi,
                 Properties = entryId is { Length: > 0 }
                     ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["EntryId"] = entryId }
                     : null,
@@ -5024,36 +5015,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             StatusText = LocalizationService.Current.Format(TextKeys.PluginCommandError, PresentationExceptionText.Describe(ex));
         }
-        finally
-        {
-            pluginCommandCancellation = null;
-            PluginMenuProgress = null;
-        }
+        finally { pluginCommandCancellation = null; }
     }
 
-    private sealed class ViewModelHostCommandApi(MainWindowViewModel viewModel, CancellationTokenSource command)
-        : IHostCommandApi, IProgress<int>
+    private sealed class ViewModelHostCommandApi(MainWindowViewModel viewModel) : IHostCommandApi
     {
-        public void Report(int value)
-        {
-            void UpdateProgress()
-            {
-                if (ReferenceEquals(viewModel.pluginCommandCancellation, command))
-                {
-                    viewModel.PluginMenuProgress = Math.Clamp(value, 0, 100);
-                }
-            }
-
-            if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
-            {
-                UpdateProgress();
-            }
-            else
-            {
-                Dispatcher.UIThread.Post(UpdateProgress);
-            }
-        }
-
         /// <summary>Gets whether the command issued a notification that must outlive its completion status.</summary>
         public bool Notified { get; private set; }
 

@@ -96,8 +96,8 @@
                       StatusText="{Binding DisplayStatusText}"
                       SecondaryStatusText="{Binding QuickFindStatus}"
                       ProgressText="{Binding ProgressText}"
-                      IsProgressVisible="{Binding IsStatusBarProgressVisible}"
-                      ProgressValue="{Binding StatusBarProgressValue}" />
+                      IsProgressVisible="{Binding IsProgressVisible}"
+                      ProgressValue="{Binding ProgressValue}" />
 
         <Border x:Name="BottomToolbarDivider"
                 DockPanel.Dock="Bottom"

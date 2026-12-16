@@ -245,7 +245,7 @@ public partial class MainWindow : Window
             subscribedViewModel.LiveSourceDestinationRequested += OnLiveSourceDestinationRequested;
             var catalog = subscribedViewModel;
             catalog.UnlockCatalogPropertiesAsync = () => UnlockCatalogAsync(catalog);
-            catalog.IsPluginMenuTimeoutSuspended = () => ShouldSuspendPluginMenuTimeout(this, catalog.IsStatusBarProgressVisible);
+            catalog.IsPluginMenuTimeoutSuspended = () => ShouldSuspendPluginMenuTimeout(this, catalog.IsProgressVisible);
             subscribedViewModel.NewCatalogRequested += OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested += OnOpenCatalogRequested;
             subscribedViewModel.SaveCatalogAsRequested += OnSaveCatalogAsRequested;
