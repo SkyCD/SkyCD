@@ -193,16 +193,6 @@ public partial class App : Avalonia.Application
             }
         }
 
-        try
-        {
-            PluginRuntimeSynchronizer.DeactivatePlugins();
-        }
-        catch (Exception exception)
-        {
-            appServiceProvider?.Resolve<ILoggerFactory>().CreateLogger(typeof(App).FullName!)
-                .LogError(exception, "Failed to stop plugin capabilities.");
-        }
-
         Volatile.Write(ref shutdownDrainState, 2);
         desktopLifetime?.Shutdown();
     }
@@ -255,7 +245,7 @@ public partial class App : Avalonia.Application
         ServiceProvider.ReregisterPluginsService();
         InitializePluginConsumers(pluginManager);
         this.pluginManager = pluginManager;
-        PluginRuntimeSynchronizer.ActivatePlugins(pluginManager);
+        synchronizer.ActivatePlugins();
     }
 
     internal static async Task SynchronizeLiveSourcesAsync(PluginManager manager)
@@ -386,6 +376,7 @@ public partial class App : Avalonia.Application
                 new AppBackgroundServiceHost(
                     [resolver.Resolve<InternetSourceRefreshService>()],
                     resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
+            registrator.Register<PluginActivationService>(Reuse.Singleton);
             registrator.Register<PluginTranslationRegistry>(Reuse.Singleton);
             registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
                 (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),

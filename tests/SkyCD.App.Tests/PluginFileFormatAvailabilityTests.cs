@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.Plugins;
 using SkyCD.Database.CouchbaseLite;
+using SkyCD.Core.BackgroundServices;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Versioning;
 using SkyCD.Plugin.Feature.Loans;
@@ -218,7 +219,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         return new PluginRuntimeSynchronizer(
             pluginManager,
             installer ?? new StagedPluginInstaller(pluginFolder, Path.Combine(AppContext.BaseDirectory, PluginAssemblyFileName)),
-            ServiceProvider.Resolve<HostVersionProvider>());
+            ServiceProvider.Resolve<HostVersionProvider>(), new PluginActivationService(new AppBackgroundServiceHost([])));
     }
 
     private string DiscoverPluginId(PluginRuntimeSynchronizer synchronizer)

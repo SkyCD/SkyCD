@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Runtime.Activation;
+using SkyCD.Core.BackgroundServices;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.SDK.Capabilities;
 using Xunit;
@@ -22,7 +22,7 @@ public sealed class PluginActivationServiceTests
         var capability = new CountingCapability();
         var plugins = Plugins(capability);
 
-        var service = new PluginActivationService();
+        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
         await service.ApplyAsync(plugins);
         await service.ApplyAsync(plugins);
         await service.ApplyAsync(plugins);
@@ -37,7 +37,7 @@ public sealed class PluginActivationServiceTests
     {
         var first = new CountingCapability();
         var second = new CountingCapability();
-        var service = new PluginActivationService();
+        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
 
         await service.ApplyAsync(Plugins(first));
         await service.ApplyAsync(Plugins(second));
@@ -53,7 +53,7 @@ public sealed class PluginActivationServiceTests
     public async Task DisabledPlugin_IsDeactivatedExactlyOnce()
     {
         var capability = new CountingCapability();
-        var service = new PluginActivationService();
+        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
 
         await service.ApplyAsync(Plugins(capability));
         await service.ApplyAsync([]);
@@ -68,7 +68,7 @@ public sealed class PluginActivationServiceTests
     public async Task ReEnabledPlugin_StartsAgainAfterItsStop()
     {
         var capability = new CountingCapability();
-        var service = new PluginActivationService();
+        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
 
         await service.ApplyAsync(Plugins(capability));
         await service.ApplyAsync([]);
@@ -83,7 +83,7 @@ public sealed class PluginActivationServiceTests
     public async Task FailingActivation_DoesNotKeepTheCapabilityActive()
     {
         var capability = new CountingCapability { FailOnActivate = true };
-        var service = new PluginActivationService();
+        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
 
         await service.ApplyAsync(Plugins(capability));
 
@@ -104,7 +104,7 @@ public sealed class PluginActivationServiceTests
         using var cancellation = new CancellationTokenSource();
         var first = new CountingCapability { AfterDeactivate = cancellation.Cancel };
         var second = new CountingCapability();
-        var service = new PluginActivationService();
+        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
         await service.ApplyAsync(Plugins(first, second));
 
         Task StopAsync(CancellationToken token) =>
@@ -129,7 +129,7 @@ public sealed class PluginActivationServiceTests
     {
         using var cancellation = new CancellationTokenSource();
         var capability = new CountingCapability { BeforeDeactivate = cancellation.Cancel };
-        var service = new PluginActivationService();
+        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
         await service.ApplyAsync(Plugins(capability));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
@@ -149,7 +149,7 @@ public sealed class PluginActivationServiceTests
     {
         var original = new CountingCapability { FailOnDeactivate = true };
         var replacement = new CountingCapability();
-        var service = new PluginActivationService();
+        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
         await service.ApplyAsync(Plugins(original));
 
         await service.ApplyAsync(Plugins(replacement));

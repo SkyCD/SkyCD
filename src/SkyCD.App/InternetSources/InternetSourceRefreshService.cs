@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using SkyCD.App.Connectivity;
 using Microsoft.Extensions.Logging;
-using SkyCD.Core.BackgroundServices;
+using SkyCD.SDK.Capabilities;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;
@@ -15,7 +15,7 @@ public sealed class InternetSourceRefreshService(
     Func<MainWindowViewModel?> activeCatalog,
     PluginManager pluginManager,
     ILogger<InternetSourceRefreshService> logger,
-    Func<CatalogServiceHost?> resolveCatalogService) : IAppBackgroundService
+    Func<CatalogServiceHost?> resolveCatalogService) : IBackgroundService
 {
     private readonly CancellationTokenSource lifetime = new();
     private Task? schedule;

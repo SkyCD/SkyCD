@@ -32,6 +32,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     private readonly CatalogSnapshotReader snapshots = new(catalog, resolveSecretNames);
     private readonly CatalogRecordReplacement replacement = new(catalog);
     private readonly SemaphoreSlim synchronization = new(1, 1);
+    private readonly HashSet<ILiveSource> attachedProviders = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<string, ActiveSource> activeSources = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> liveSyncAttempts = new(StringComparer.Ordinal);
     private int liveSyncGeneration;
@@ -188,11 +189,6 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                     .Distinct(StringComparer.Ordinal)
                     .Select(type => (Type: type, source.PluginId, source.Source)))
                 .ToLookup(source => source.Type, StringComparer.Ordinal);
-            if (candidates.Count == 0 && activeSources.Count == 0)
-            {
-                return;
-            }
-
             var expected = new Dictionary<string, (CatalogRecord Folder, string PluginId, ILiveSource Source)>(
                 StringComparer.Ordinal);
 
@@ -275,6 +271,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 }
             }
 
+            await SynchronizeProvidersAsync(sources, cancellationToken).ConfigureAwait(false);
             if (repository is null)
             {
                 return;
@@ -283,7 +280,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             foreach (var (id, (folder, pluginId, source)) in expected)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (activeSources.ContainsKey(id) || catalog.Generation != generation ||
+                if (!attachedProviders.Contains(source) || activeSources.ContainsKey(id) || catalog.Generation != generation ||
                     scheduledAt.HasValue && !due.Contains(id))
                 {
                     continue;
@@ -328,8 +325,46 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         }
     }
 
+    private async Task SynchronizeProvidersAsync(
+        IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
+    {
+        var desired = new HashSet<ILiveSource>(sources.Select(entry => entry.Source), ReferenceEqualityComparer.Instance);
+        foreach (var source in attachedProviders.Where(source => !desired.Contains(source)).ToArray())
+        {
+            try
+            {
+                await backgroundServices.DetachAsync(source, cancellationToken).ConfigureAwait(false);
+                attachedProviders.Remove(source);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                reportFailure(source.GetType(), exception);
+            }
+        }
+
+        foreach (var (_, source) in sources)
+        {
+            if (attachedProviders.Contains(source))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (await backgroundServices.AttachAsync(source, cancellationToken).ConfigureAwait(false))
+                {
+                    attachedProviders.Add(source);
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                reportFailure(source.GetType(), exception);
+            }
+        }
+    }
+
     private sealed class ActiveSource(ILiveSource source, LiveCatalogRegistration token, CatalogRecord folder)
-        : IAppBackgroundService
+        : IBackgroundService
     {
         public ILiveSource Source => source;
         public LiveCatalogRegistration Token => token;

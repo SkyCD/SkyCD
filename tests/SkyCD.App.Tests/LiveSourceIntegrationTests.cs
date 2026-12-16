@@ -111,6 +111,36 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Null(context.Catalog.Get("library"));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SourceProviderRunsForTheLifetimeOfItsFolders(bool shutdown)
+    {
+        using var context = new TestContext();
+        using var viewModel = MainWindowViewModel.CreateNewCatalog(context.Repositories);
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        var source = new TestLiveSource();
+        var backgroundServices = new AppBackgroundServiceHost([]);
+        var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception,
+            backgroundServiceHost: backgroundServices);
+
+        await host.CreateSourceFolderAsync(source, state.Generation, null, "Feed", "test.feed",
+            new Dictionary<string, string?>(), null, [("skycd.test", source)], CancellationToken.None);
+        await host.SynchronizeAsync([("skycd.test", source)]);
+
+        if (shutdown)
+        {
+            await backgroundServices.StopAsync(CancellationToken.None);
+        }
+        else
+        {
+            await host.SynchronizeAsync([]);
+        }
+
+        Assert.Equal(["start", "register", "unregister", "stop"], source.Lifecycle);
+    }
+
     [Fact]
     public async Task CreatingLiveSourceAtRootDoesNotUseAnExistingRootAsParent()
     {
@@ -761,8 +791,23 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         public CatalogRecord? LastFolder { get; private set; }
 
+        public List<string> Lifecycle { get; } = [];
+
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            Lifecycle.Add("start");
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            Lifecycle.Add("stop");
+            return Task.CompletedTask;
+        }
+
         public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
         {
+            Lifecycle.Add("register");
             LastFolder = folder;
             Tokens.Add(token);
             return Task.CompletedTask;
@@ -773,6 +818,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
         {
+            Lifecycle.Add("unregister");
             Revoked.Add(token);
             return Task.CompletedTask;
         }
