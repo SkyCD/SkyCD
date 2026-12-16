@@ -1,6 +1,4 @@
 dialog:
-  export:
-    omitted_parent_folders: "Entries exported without their parent folders"
   catalog_password:
     title: "Catalog password"
     password: "Password"

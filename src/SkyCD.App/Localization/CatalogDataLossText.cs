@@ -1,4 +1,3 @@
-using SkyCD.Core.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -84,7 +83,6 @@ public static class CatalogDataLossText
         return name switch
         {
             FileFormatDataLossFields.Id => localization.Get(AppUiKeys.DataLossFieldId),
-            CatalogSaveSnapshot.OmittedParentFolders => localization.Get(AppUiKeys.DataLossFieldOmittedParentFolders),
             FileFormatDataLossFields.ParentId => localization.Get(AppUiKeys.DataLossFieldParentId),
             FileFormatDataLossFields.Kind => localization.Get(AppUiKeys.DataLossFieldKind),
             FileFormatDataLossFields.Size => localization.Get(AppUiKeys.DataLossFieldSize),

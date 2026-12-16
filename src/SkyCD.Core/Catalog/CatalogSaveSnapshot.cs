@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Core.Catalog;
 
@@ -13,10 +12,8 @@ namespace SkyCD.Core.Catalog;
 /// </summary>
 public static class CatalogSaveSnapshot
 {
-    internal const string OmittedParentFolders = "omittedParentFolders";
-
-    internal static List<Dictionary<string, object?>> BuildStandaloneRows(
-        IReadOnlyList<CatalogDocument> documents, out FileFormatDataLossItem? hierarchyLoss)
+    public static List<Dictionary<string, object?>> BuildStandaloneRows(
+        IReadOnlyList<CatalogDocument> documents)
     {
         var rows = BuildRows(documents);
         var ids = documents.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
@@ -29,13 +26,11 @@ public static class CatalogSaveSnapshot
             }
         }
 
-        var detachedCount = 0;
         for (var index = 0; index < documents.Count; index++)
         {
             var document = documents[index];
             if (document.ParentId is { } parentId && !ids.Contains(parentId))
             {
-                detachedCount++;
                 rows[index]["parentId"] = null;
                 rows[index].Remove("path");
             }
@@ -47,9 +42,6 @@ public static class CatalogSaveSnapshot
             }
         }
 
-        hierarchyLoss = detachedCount == 0
-            ? null
-            : new FileFormatDataLossItem(FileFormatDataLossCategories.Entries, OmittedParentFolders, detachedCount);
         return rows;
     }
 

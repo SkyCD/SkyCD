@@ -522,15 +522,9 @@ public sealed class SaveDataLossTests
         var fileName = "part-2" + extension;
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath(fileName);
-        var rows = CatalogSaveSnapshot.BuildStandaloneRows([file], out var hierarchyLoss);
-        Assert.NotNull(hierarchyLoss);
-        Assert.Equal(CatalogSaveSnapshot.OmittedParentFolders, hierarchyLoss.Name);
-        Assert.Equal(1, hierarchyLoss.AffectedCount);
+        var rows = CatalogSaveSnapshot.BuildStandaloneRows([file]);
         var output = CatalogWritePreparation.BuildOutput([file], rows, null, null);
         Assert.Null(Assert.Single(output.Records).ParentId);
-        var losses = await manager.AssessDataLossAsync(formatId, fileName, output.Records.ToAsyncEnumerable(),
-            [hierarchyLoss], System.Threading.CancellationToken.None);
-        Assert.Contains(hierarchyLoss, losses);
         await manager.WriteCatalogFileAsync(formatId, path, output.Records.ToAsyncEnumerable(), output.Metadata);
         var import = await CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
         var reopened = CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { });

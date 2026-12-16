@@ -324,7 +324,6 @@ public static class AppUiKeys
     public const string DataLossCategoryBorrowers = "core.window.general.data_loss_category_borrowers";
     public const string DataLossCategoryScanExclusions = "core.window.general.data_loss_category_scan_exclusions";
     public const string DataLossFieldId = "core.window.general.data_loss_field_id";
-    public const string DataLossFieldOmittedParentFolders = "core.dialog.export.omitted_parent_folders";
     public const string DataLossFieldParentId = "core.window.general.data_loss_field_parent_id";
     public const string DataLossFieldKind = "core.window.general.data_loss_field_kind";
     public const string DataLossFieldSize = "core.window.general.data_loss_field_size";

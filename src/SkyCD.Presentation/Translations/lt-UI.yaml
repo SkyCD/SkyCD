@@ -1,6 +1,4 @@
 dialog:
-  export:
-    omitted_parent_folders: "Įrašai, eksportuojami be pirminių aplankų"
   catalog_password:
     title: "Katalogo slaptažodis"
     password: "Slaptažodis"
