@@ -18,6 +18,7 @@ namespace SkyCD.App.Tests;
 /// through one source, and no command silently falls back to a text-only button. Issue #1022 keeps that
 /// contract while the artwork itself became colored Twemoji, so the glyph dictionary is the fallback.
 /// </summary>
+[Collection("Icon artwork")]
 public sealed class ToolbarIconsTests : IDisposable
 {
     private static readonly string GlyphDictionaryFile =

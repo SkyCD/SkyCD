@@ -20,6 +20,9 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
+// Serialized with the other icon suites: they share the static ArtworkRenderer image cache whose
+// DrawingImage instances are thread-affine, plus the converter/resolver static overrides.
+[Collection("Icon artwork")]
 public sealed class IconResolutionIntegrationTests : IDisposable
 {
     static IconResolutionIntegrationTests()

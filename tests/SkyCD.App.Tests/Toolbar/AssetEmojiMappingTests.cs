@@ -12,6 +12,7 @@ namespace SkyCD.App.Tests;
 /// Issue #3129: every legacy raster image in <c>Assets/</c> has a real-emoji variant resolved through the
 /// shared Twemoji lookup, so no runtime code path loads a packaged bitmap anymore.
 /// </summary>
+[Collection("Icon artwork")]
 public sealed class AssetEmojiMappingTests : IDisposable
 {
     private static readonly (string Asset, string Emoji, string Artwork)[] ExpectedMappings =
