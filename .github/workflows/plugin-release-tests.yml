@@ -57,6 +57,15 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      - name: Publish the host package version for the install test
+        shell: bash
+        run: |
+          # Mirrors tools/scripts/ci/test-plugin-package-install.ps1 so a pre-release host version
+          # reaches the test here too, the way it does in every plugin repository (issue #3119).
+          set -euo pipefail
+          version=$(dotnet msbuild src/SkyCD.App/SkyCD.App.csproj -getProperty:Version)
+          test -n "$version"
+          echo "SKYCD_RELEASE_HOST_VERSION=$version" >> "$GITHUB_ENV"
       - name: Test release package installation against the host
         env:
           NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
