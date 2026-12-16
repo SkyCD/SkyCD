@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Documents.Enum;
@@ -14,6 +15,7 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Catalog.Search;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Services;
@@ -351,6 +353,10 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     {
         public string? OpenedCatalogPath => host.OpenedCatalogPath;
 
+        public Task<ICatalogSearchSession?> OpenSearchSessionAsync(CancellationToken cancellationToken = default) =>
+            Dispatcher.UIThread.InvokeAsync<ICatalogSearchSession?>(host.OpenSearchSession,
+                DispatcherPriority.Normal, cancellationToken).GetTask();
+
         public IQueryable<CatalogRecord> QueryDocuments() => new CatalogDocumentQuery<CatalogRecord>(
             new CatalogQueryProvider(host.snapshots, host.itemProperties.BindQueryUpdate()), null);
 
@@ -371,6 +377,20 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             string.Equals(registration.PluginId, pluginId, StringComparison.Ordinal)
                 ? registration
                 : throw new InvalidCatalogMediaTokenException();
+    }
+
+    private ICatalogSearchSession? OpenSearchSession()
+    {
+        if (catalog.Repository is not { } repository)
+        {
+            return null;
+        }
+
+        var generation = catalog.Generation;
+        var viewModel = ResolveViewModel();
+        return viewModel.CreateAdvancedSearchSession(resolveSecretNames?.Invoke(),
+            () => catalog.Generation == generation && ReferenceEquals(catalog.Repository, repository)
+                && ReferenceEquals(ResolveViewModel(), viewModel));
     }
 
     private string? OpenedCatalogPath => catalog.Path;

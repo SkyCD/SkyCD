@@ -12,21 +12,25 @@ namespace SkyCD.App.Tests;
 
 public sealed class AdvancedSearchPluginIntegrationTests
 {
-    [Fact]
-    public async Task AdvancedFind_RequiresAnEnabledPluginAndRoutesResultsBackToTheCatalog()
+    [Theory]
+    [InlineData(CatalogDocumentType.File)]
+    [InlineData(CatalogDocumentType.Folder)]
+    public async Task AdvancedFind_RequiresAnEnabledPluginAndSelectsTheResultInItsParent(CatalogDocumentType targetType)
     {
         using var catalog = MainWindowViewModel.CreateForInMemoryCatalog(
         [
             new CatalogDocument { Id = "left", Name = "Left", Type = CatalogDocumentType.Folder },
             new CatalogDocument { Id = "right", Name = "Right", Type = CatalogDocumentType.Folder },
-            new CatalogDocument { Id = "target", ParentId = "right", Name = "Target.txt", Type = CatalogDocumentType.File }
+            new CatalogDocument { Id = "target", ParentId = "right", Name = "Target.txt", Type = targetType }
         ]);
         catalog.SelectedTreeNode = catalog.TreeNodes[0];
 
         var command = catalog.AdvancedFindCatalogCommand;
         Assert.False(command.CanExecute(null));
 
-        var plugin = new SearchModal();
+        catalog.SearchWholeCatalog = true;
+        catalog.QuickFindQuery = "other";
+        var plugin = new SearchModal(() => catalog.CreateAdvancedSearchSession());
         catalog.RefreshPluginModalServices(new ModalExtensionManager([plugin]));
         Assert.True(command.CanExecute(null));
         await command.ExecuteAsync(null);
@@ -34,21 +38,23 @@ public sealed class AdvancedSearchPluginIntegrationTests
         Assert.Equal("Left", plugin.OriginalScope);
         Assert.Equal("right", catalog.SelectedTreeNode?.Key);
         Assert.Equal("target", catalog.SelectedBrowserItem?.Id);
+        Assert.Same(catalog.SelectedBrowserItem, Assert.Single(catalog.VisibleBrowserItems));
+        Assert.False(catalog.SearchWholeCatalog);
 
         catalog.RefreshPluginModalServices(new ModalExtensionManager([]));
         Assert.False(command.CanExecute(null));
     }
 
-    private sealed class SearchModal : IModalPluginCapability
+    private sealed class SearchModal(System.Func<ICatalogSearchSession> openSession) : IModalPluginCapability
     {
         public string? OriginalScope { get; private set; }
 
-        public ModalDescriptor Modal { get; } = new(IAdvancedSearchSession.ModalId, "Advanced Search", 760, 580,
-            InputContract: new ModalPayloadContract(IAdvancedSearchSession.ModalId, true));
+        public ModalDescriptor Modal { get; } = new("skycd.advanced-search", "Advanced Search", 760, 580);
 
         public async Task<ModalOpenResult> OpenModalAsync(ModalOpenRequest request, CancellationToken cancellationToken = default)
         {
-            var session = Assert.IsAssignableFrom<IAdvancedSearchSession>(request.Input?.Value);
+            Assert.Null(request.Input);
+            var session = openSession();
             OriginalScope = session.GetSubtreeLabel(session.SubtreeId);
             var results = await session.SearchAsync(new AdvancedCatalogQuery
             {
