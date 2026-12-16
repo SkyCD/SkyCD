@@ -1892,7 +1892,7 @@ public class MainWindowViewModelTests
     public void FileMenu_ShowsFilePluginContributionOnlyWhileThePluginContributes()
     {
         var vm = CreateViewModel();
-        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { RequiresCatalogEntries = true };
+        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { CanExecute = static context => context.HasCatalogEntries };
 
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
@@ -1914,7 +1914,7 @@ public class MainWindowViewModelTests
     public void FileMenu_FilePluginContribution_FollowsWritableFormatAvailability()
     {
         var vm = CreateViewModel();
-        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { RequiresCatalogEntries = true };
+        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { CanExecute = static context => context.HasCatalogEntries };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
         vm.SetFileFormatAvailability(hasReadable: true, hasWritable: false);
@@ -1934,32 +1934,32 @@ public class MainWindowViewModelTests
     [Theory]
     [InlineData(null)]
     [InlineData("empty.scd")]
-    public void FileMenu_RequiresCatalogEntries_IsDisabledForAnEmptyCatalog(string? path)
+    public void FileMenu_CatalogAvailabilityCallback_IsDisabledForAnEmptyCatalog(string? path)
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog([]);
         vm.CurrentCatalogPath = path;
-        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { RequiresCatalogEntries = true };
+        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { CanExecute = static context => context.HasCatalogEntries };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
         Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command").IsEnabled);
     }
 
     [Fact]
-    public void FileMenu_RequiresCatalogEntries_IsEnabledForARealLibraryFolder()
+    public void FileMenu_CatalogAvailabilityCallback_IsEnabledForARealLibraryFolder()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
             [new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder }]);
-        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { RequiresCatalogEntries = true };
+        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { CanExecute = static context => context.HasCatalogEntries };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
         Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command").IsEnabled);
     }
 
     [Fact]
-    public void FileMenu_RequiresCatalogEntries_TracksCatalogLoadingAndNewCatalog()
+    public void FileMenu_CatalogAvailabilityCallback_TracksCatalogLoadingAndNewCatalog()
     {
         using var vm = CreateViewModel();
-        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { RequiresCatalogEntries = true };
+        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { CanExecute = static context => context.HasCatalogEntries };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
         var split = Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command");
         Assert.True(split.IsEnabled);

@@ -61,6 +61,24 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
             .ToList();
     }
 
+    /// <summary>Evaluates a contribution's availability and isolates faults in the plugin callback.</summary>
+    public bool CanExecute(MenuContribution contribution, MenuCommandAvailabilityContext context)
+    {
+        try
+        {
+            return contribution.CanExecute?.Invoke(context) ?? true;
+        }
+        catch (Exception exception)
+        {
+            if (GetCommandOwner(contribution.CommandId) is { } owner)
+            {
+                PluginFailure.Publish(owner.GetType(), "menu", exception);
+            }
+
+            return false;
+        }
+    }
+
     public async Task<MenuCommandExecutionResult> ExecuteAsync(
         string commandId,
         MenuCommandContext context,

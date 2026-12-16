@@ -1227,7 +1227,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? ActivePane == ActivePane.Browser && SelectedBrowserItem is not null
             : SelectedBrowserItem is not null || SelectedTreeNode is not null;
 
-    public string ProgressText => $"{ProgressValue}%";
+    public string ProgressText => $"{StatusBarProgressValue}%";
+
+    public bool IsStatusBarProgressVisible => IsProgressVisible || PluginMenuProgress.HasValue;
+
+    public int StatusBarProgressValue => IsProgressVisible ? ProgressValue : PluginMenuProgress.GetValueOrDefault();
 
     public bool IsTilesViewChecked => CurrentViewMode == BrowserViewMode.Tiles;
 
@@ -1358,7 +1362,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsCatalogInteractionEnabled))]
     private bool isCatalogRefreshing;
 
-    public bool IsStatusBarShown => IsStatusBarVisible || IsCatalogLoading || IsCatalogRefreshing;
+    public bool IsStatusBarShown => IsStatusBarVisible || IsCatalogLoading || IsCatalogRefreshing || PluginMenuProgress.HasValue;
     public bool IsCatalogInteractionEnabled => !IsCatalogLoading && !IsCatalogRefreshing;
 
     [ObservableProperty] private bool isDirtyDocument;
@@ -1438,9 +1442,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         transientStatusTimer = null;
     }
 
-    [ObservableProperty] private bool isProgressVisible;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStatusBarProgressVisible), nameof(StatusBarProgressValue), nameof(ProgressText))]
+    private bool isProgressVisible;
 
-    [ObservableProperty] private int progressValue;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusBarProgressValue), nameof(ProgressText))]
+    private int progressValue;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStatusBarShown), nameof(IsStatusBarProgressVisible),
+        nameof(StatusBarProgressValue), nameof(ProgressText))]
+    private int? pluginMenuProgress;
 
     [ObservableProperty] private CatalogDocument? clipboardItem;
 
@@ -4706,11 +4719,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTopMenuState();
     }
 
-    partial void OnProgressValueChanged(int value)
-    {
-        OnPropertyChanged(nameof(ProgressText));
-    }
-
     partial void OnClipboardItemChanged(CatalogDocument? value)
     {
         OnPropertyChanged(nameof(IsPasteEnabled));
@@ -4896,16 +4904,17 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool hasRewritableFormat = true;
 
-    private bool CanExecutePluginMenuContribution(MenuContribution contribution) =>
+    private bool CanExecutePluginMenuContribution(MenuContribution contribution,
+        IReadOnlyList<CatalogRecord>? selection = null) =>
         (!contribution.RequiresWritableFormat || IsSaveAsEnabled) &&
-        (!contribution.RequiresCatalogEntries || HasCatalogEntries()) &&
-        (!contribution.RequiresCatalogFile || GetSelectedCatalogFile() is not null) &&
         (!contribution.RequiresLocalFile || IsSelectedLocalFile()) &&
-        IsPluginMenuEntryCommandEnabled(contribution.CommandId);
+        IsPluginMenuEntryCommandEnabled(contribution.CommandId) &&
+        (contribution.CanExecute is null || menuExtensionManager.CanExecute(contribution,
+            new MenuCommandAvailabilityContext(selection ?? GetFeatureSelection(), HasCatalogEntries())));
 
     private bool HasCatalogEntries() =>
         !isDisposed && !IsCatalogLoading &&
-        (catalogRepository?.GetAll() ?? inMemoryCatalogEntries) is { Count: > 0 };
+        (catalogRepository is { } repository ? repository.Collection.Count > 0 : inMemoryCatalogEntries is { Count: > 0 });
 
     private IReadOnlyList<MainMenuItemViewModel> GetToolsMenuItems()
     {
@@ -4947,21 +4956,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return toolsMenuItems;
     }
 
-    internal static TimeSpan PluginMenuTimeout(MenuContribution contribution) =>
-        contribution.DisableHostTimeout ? Timeout.InfiniteTimeSpan : TimeSpan.FromSeconds(30);
-
     public Func<bool>? IsPluginMenuTimeoutSuspended { get; set; }
 
     internal async Task ExecutePluginMenuCommandAsync(string commandId)
     {
         var contribution = menuExtensionManager.GetCommandContribution(commandId);
-        if (contribution is null || !CanExecutePluginMenuContribution(contribution))
+        var selection = GetFeatureSelection();
+        if (contribution is null || !CanExecutePluginMenuContribution(contribution, selection))
         {
             return;
         }
 
-        var entryId = contribution.RequiresCatalogFile || contribution.RequiresLocalFile
-            ? GetSelectedCatalogFile()?.Id
+        var entryId = selection is [var selected] ? selected.Id
             : ActivePane == ActivePane.Tree ? SelectedTreeNode?.Key : SelectedBrowserItem?.Id ?? SelectedTreeNode?.Key;
 
         var menuOwner = menuExtensionManager.GetCommandOwner(commandId);
@@ -4969,7 +4975,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var features = catalogFeatures;
         if (owner is not null && features?.GetOwnedEntryCommand(owner, commandId) is { AppliesTo: not null } entryCommand)
         {
-            await features.ExecuteOwnedEntryCommandAsync(owner, entryCommand.CommandId, GetFeatureSelection());
+            await features.ExecuteOwnedEntryCommandAsync(owner, entryCommand.CommandId, selection);
             return;
         }
 
@@ -4980,11 +4986,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             StatusText = LocalizationService.Current.Format(TextKeys.ExecutingPluginCommand, commandId);
 
-            var hostApi = new ViewModelHostCommandApi(this);
+            var hostApi = new ViewModelHostCommandApi(this, cancellation);
             var context = new MenuCommandContext
             {
                 ActiveCatalogId = null,
                 SelectedNodeId = null,
+                Selection = selection,
+                Progress = hostApi,
                 Properties = entryId is { Length: > 0 }
                     ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["EntryId"] = entryId }
                     : null,
@@ -4992,7 +5000,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             };
 
             var result = await CatalogPropertyProtection.RunForPluginPropertiesAsync(menuOwner as IHasSecretProperties,
-                () => menuExtensionManager.ExecuteAsync(commandId, context, PluginMenuTimeout(contribution), cancellation.Token,
+                () => menuExtensionManager.ExecuteAsync(commandId, context, TimeSpan.FromSeconds(30), cancellation.Token,
                     IsPluginMenuTimeoutSuspended));
 
             if (result.TimedOut)
@@ -5016,11 +5024,36 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             StatusText = LocalizationService.Current.Format(TextKeys.PluginCommandError, PresentationExceptionText.Describe(ex));
         }
-        finally { pluginCommandCancellation = null; }
+        finally
+        {
+            pluginCommandCancellation = null;
+            PluginMenuProgress = null;
+        }
     }
 
-    private sealed class ViewModelHostCommandApi(MainWindowViewModel viewModel) : IHostCommandApi
+    private sealed class ViewModelHostCommandApi(MainWindowViewModel viewModel, CancellationTokenSource command)
+        : IHostCommandApi, IProgress<int>
     {
+        public void Report(int value)
+        {
+            void UpdateProgress()
+            {
+                if (ReferenceEquals(viewModel.pluginCommandCancellation, command))
+                {
+                    viewModel.PluginMenuProgress = Math.Clamp(value, 0, 100);
+                }
+            }
+
+            if (Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess())
+            {
+                UpdateProgress();
+            }
+            else
+            {
+                Dispatcher.UIThread.Post(UpdateProgress);
+            }
+        }
+
         /// <summary>Gets whether the command issued a notification that must outlive its completion status.</summary>
         public bool Notified { get; private set; }
 
@@ -5063,7 +5096,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return result;
     }
 
-    private void RefreshTopMenuState()
+    internal void RefreshTopMenuState()
     {
         RefreshToolbarCommandState();
         lock (viewRefreshLock)

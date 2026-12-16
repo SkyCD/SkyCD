@@ -245,7 +245,7 @@ public partial class MainWindow : Window
             subscribedViewModel.LiveSourceDestinationRequested += OnLiveSourceDestinationRequested;
             var catalog = subscribedViewModel;
             catalog.UnlockCatalogPropertiesAsync = () => UnlockCatalogAsync(catalog);
-            catalog.IsPluginMenuTimeoutSuspended = () => ShouldSuspendPluginMenuTimeout(this, catalog.IsProgressVisible);
+            catalog.IsPluginMenuTimeoutSuspended = () => ShouldSuspendPluginMenuTimeout(this, catalog.IsStatusBarProgressVisible);
             subscribedViewModel.NewCatalogRequested += OnNewCatalogRequested;
             subscribedViewModel.OpenCatalogRequested += OnOpenCatalogRequested;
             subscribedViewModel.SaveCatalogAsRequested += OnSaveCatalogAsRequested;
@@ -357,6 +357,17 @@ public partial class MainWindow : Window
             Title = baseTitle;
         }
     }
+
+    private void OnPluginMenuOpened(object? sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, e.Source))
+        {
+            subscribedViewModel?.RefreshTopMenuState();
+        }
+    }
+
+    private void OnPluginContextMenuOpening(object? sender, CancelEventArgs e) =>
+        subscribedViewModel?.RefreshTopMenuState();
 
     internal static bool ShouldSuspendPluginMenuTimeout(Window owner, bool isProgressVisible) =>
         isProgressVisible || !owner.IsEnabled || owner.OwnedWindows.Any(window => window.IsDialog && window.IsVisible);

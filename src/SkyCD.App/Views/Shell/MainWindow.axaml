@@ -47,7 +47,7 @@
         <converters:CatalogIconConverter x:Key="IconConverter" />
         <converters:StatusBadgeIconConverter x:Key="StatusBadgeIconConverter" />
         <!-- Menu row metrics live in Styles/MenuStyles.axaml so every menu surface shares them. -->
-        <ContextMenu x:Key="BrowserContextMenu" ItemsSource="{Binding BrowserContextMenuItems}" />
+        <ContextMenu x:Key="BrowserContextMenu" ItemsSource="{Binding BrowserContextMenuItems}" Opening="OnPluginContextMenuOpening" />
         <ContextMenu x:Key="DetailsHeaderContextMenu" ItemsSource="{Binding DetailsHeaderMenuItems}" />
     </Window.Resources>
 
@@ -55,6 +55,7 @@
         <Menu DockPanel.Dock="Top" IsEnabled="{Binding IsCatalogInteractionEnabled}">
             <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.FileMenu}}"
                       ItemsSource="{Binding FileMenuItems}"
+                      SubmenuOpened="OnPluginMenuOpened"
                       views:CommandStatusHint.Enabled="True"
                       views:CommandStatusHint.Description="{Binding TopMenuItems[0].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
@@ -70,6 +71,7 @@
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
             <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.ToolsMenu}}"
                       ItemsSource="{Binding ToolsMenuItems}"
+                      SubmenuOpened="OnPluginMenuOpened"
                       views:CommandStatusHint.Enabled="True"
                       views:CommandStatusHint.Description="{Binding TopMenuItems[3].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
@@ -94,8 +96,8 @@
                       StatusText="{Binding DisplayStatusText}"
                       SecondaryStatusText="{Binding QuickFindStatus}"
                       ProgressText="{Binding ProgressText}"
-                      IsProgressVisible="{Binding IsProgressVisible}"
-                      ProgressValue="{Binding ProgressValue}" />
+                      IsProgressVisible="{Binding IsStatusBarProgressVisible}"
+                      ProgressValue="{Binding StatusBarProgressValue}" />
 
         <Border x:Name="BottomToolbarDivider"
                 DockPanel.Dock="Bottom"
@@ -157,7 +159,7 @@
                     </DataTemplate>
                 </views:CatalogTreeView.ItemTemplate>
                 <views:CatalogTreeView.ContextMenu>
-                    <ContextMenu ItemsSource="{Binding TreeContextMenuItems}" />
+                    <ContextMenu ItemsSource="{Binding TreeContextMenuItems}" Opening="OnPluginContextMenuOpening" />
                 </views:CatalogTreeView.ContextMenu>
             </views:CatalogTreeView>
 
