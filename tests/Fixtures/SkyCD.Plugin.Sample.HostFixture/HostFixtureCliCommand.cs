@@ -9,8 +9,15 @@ public sealed class HostFixtureCliCommand : ICliPluginCapability, ISupportsJsonO
     public bool JsonOutput { get; set; }
 
     [DefaultCommand]
-    public int Execute()
+    public int Execute([Option("fail")] bool fail = false, [Option("invalid-json")] bool invalidJson = false)
     {
+        if (fail)
+        {
+            Console.WriteLine(JsonOutput && !invalidJson ? """{"error":"unavailable"}""" : "No records.");
+            Console.Error.WriteLine("Records unavailable.");
+            return 3;
+        }
+
         Console.WriteLine(JsonOutput ? """{"records":[]}""" : "No records.");
         return 0;
     }

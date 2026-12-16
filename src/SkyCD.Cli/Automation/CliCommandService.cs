@@ -63,24 +63,36 @@ public sealed class CliCommandService : ICliCommandService
             throw UnknownCommand(commandPath);
         }
 
+        var output = stdout.ToString();
+        JsonNode? jsonOutput = null;
+        JsonException? invalidOutput = null;
+        if (!string.IsNullOrWhiteSpace(output))
+        {
+            try
+            {
+                jsonOutput = JsonNode.Parse(output);
+            }
+            catch (JsonException exception)
+            {
+                invalidOutput = exception;
+            }
+        }
+
         if (result.ExitCode != CliExitCodes.Success)
         {
             var diagnostic = stderr.ToString().Trim();
             throw new CliCommandExecutionException(commandPath, (int)result.ExitCode,
                 string.IsNullOrEmpty(diagnostic) ? "Command failed." : diagnostic,
-                GetCatalogValidationMessage(commandPath, result.ExitCode, diagnostic));
+                GetCatalogValidationMessage(commandPath, result.ExitCode, diagnostic), jsonOutput, invalidOutput);
         }
 
-        var output = stdout.ToString();
-        try
-        {
-            return string.IsNullOrWhiteSpace(output) ? null : JsonNode.Parse(output);
-        }
-        catch (JsonException exception)
+        if (invalidOutput is not null)
         {
             throw new CliCommandExecutionException(commandPath, (int)CliExitCodes.CommandFailed,
-                "The command emitted invalid JSON.", innerException: exception);
+                "The command emitted invalid JSON.", innerException: invalidOutput);
         }
+
+        return jsonOutput;
     }
 
     private static string? GetCatalogValidationMessage(string commandPath, CliExitCodes exitCode, string errorText)

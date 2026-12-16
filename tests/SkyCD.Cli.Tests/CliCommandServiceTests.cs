@@ -89,6 +89,25 @@ public sealed class CliCommandServiceTests
 
             Assert.Empty(Assert.IsType<JsonArray>(result?[collection]));
 
+            if (!marketplace)
+            {
+                var failure = await Assert.ThrowsAsync<CliCommandExecutionException>(() =>
+                    bridge.ExecuteAsync(tool.CommandPath, new Dictionary<string, JsonNode?> { ["fail"] = true }));
+                Assert.Equal(3, failure.ExitCode);
+                Assert.Contains("Records unavailable.", failure.Diagnostic, StringComparison.Ordinal);
+                Assert.Equal("unavailable", failure.JsonOutput?["error"]?.GetValue<string>());
+
+                var unstructuredFailure = await Assert.ThrowsAsync<CliCommandExecutionException>(() =>
+                    bridge.ExecuteAsync(tool.CommandPath, new Dictionary<string, JsonNode?>
+                    {
+                        ["fail"] = true,
+                        ["invalid-json"] = true
+                    }));
+                Assert.Equal(3, unstructuredFailure.ExitCode);
+                Assert.Null(unstructuredFailure.JsonOutput);
+                Assert.Contains("Records unavailable.", unstructuredFailure.Diagnostic, StringComparison.Ordinal);
+            }
+
             manager.SavePluginEnabledStates([(pluginId, false)]);
             manager.Discover(pluginPath, version);
 
