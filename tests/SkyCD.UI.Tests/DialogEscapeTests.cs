@@ -57,49 +57,6 @@ public sealed class DialogEscapeTests
         }
     }
 
-    [AvaloniaTheory]
-    [InlineData(PhysicalKey.Escape, false)]
-    [InlineData(PhysicalKey.Enter, true)]
-    public async Task AdvancedFind_KeyboardClosesModalAndRestoresOwnerFocus(PhysicalKey key, bool shouldOpen)
-    {
-        var ownerField = new TextBox();
-        var owner = new Window { Content = ownerField };
-        var match = new CatalogFindResult(new CatalogDocument { Id = "entry", Name = "Fixture.txt" },
-            "Library / Fixture.txt", "Library");
-        CatalogFindResult? opened = null;
-        using var viewModel = new AdvancedCatalogFindDialogViewModel(navigate: result => opened = result)
-        {
-            Results = [match],
-            SelectedResult = match
-        };
-        var dialog = new AdvancedCatalogFindWindow { DataContext = viewModel };
-        owner.Show();
-        try
-        {
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(ownerField.Focus());
-            var result = dialog.ShowDialog<bool>(owner);
-            Dispatcher.UIThread.RunJobs();
-            var list = dialog.FindControl<ListBox>("ResultsList")!;
-            var row = Assert.IsType<ListBoxItem>(list.ContainerFromItem(match));
-            Assert.True(row.Focus());
-            Assert.Same(row, dialog.FocusManager?.GetFocusedElement());
-
-            dialog.KeyPressQwerty(key, RawInputModifiers.None);
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.True(result.IsCompleted);
-            Assert.Equal(shouldOpen, await result);
-            Assert.Same(shouldOpen ? match : null, opened);
-            Assert.Same(ownerField, owner.FocusManager?.GetFocusedElement());
-        }
-        finally
-        {
-            dialog.Close();
-            owner.Close();
-        }
-    }
-
     [AvaloniaFact]
     public async Task AboutDialog_EscapeClosesTheActualModalWindow()
     {

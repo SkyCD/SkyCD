@@ -1,3 +1,4 @@
+using SkyCD.Plugin.Host.Modal;
 using SkyCD.Core.Localization;
 using System;
 using System.Collections.Concurrent;
@@ -103,6 +104,7 @@ public partial class App : Avalonia.Application
                 var mainWindowViewModel = appServiceProvider.Resolve<MainWindowViewModel>();
                 mainWindowViewModel.AttachOpenCatalogState(openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
                 mainWindowViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
+                mainWindowViewModel.RefreshPluginModalServices(ServiceProvider.Resolve<ModalExtensionManager>());
                 RefreshMediaServices(mainWindowViewModel);
                 mainWindowViewModel.RefreshMetadataWorkflow(ServiceProvider.Resolve<MediaExtensionManager>());
                 mainWindowViewModel.RefreshContentFilterServices(

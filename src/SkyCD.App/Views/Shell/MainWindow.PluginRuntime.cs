@@ -1,3 +1,4 @@
+using SkyCD.Plugin.Host.Modal;
 using System.Linq;
 using DryIoc;
 using SkyCD.App.Plugins;
@@ -27,6 +28,7 @@ public partial class MainWindow
         if (DataContext is MainWindowViewModel viewModel)
         {
             viewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
+            viewModel.RefreshPluginModalServices(ServiceProvider.Resolve<ModalExtensionManager>());
             viewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());
             App.RefreshMediaServices(viewModel);
             viewModel.RefreshMetadataWorkflow(ServiceProvider.Resolve<MediaExtensionManager>());

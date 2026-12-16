@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Documents.Enum;
@@ -351,6 +352,15 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     {
         public string? OpenedCatalogPath => host.OpenedCatalogPath;
 
+        public Task<bool> SelectItemAsync(string id, CancellationToken cancellationToken = default)
+        {
+            var generation = host.CatalogGeneration;
+            return Dispatcher.UIThread.InvokeAsync(
+                () => host.HasCatalog && host.CatalogGeneration == generation &&
+                    host.ResolveViewModel().SelectCatalogItem(id),
+                DispatcherPriority.Normal, cancellationToken).GetTask();
+        }
+
         public IQueryable<CatalogRecord> QueryDocuments() => new CatalogDocumentQuery<CatalogRecord>(
             new CatalogQueryProvider(host.snapshots, host.itemProperties.BindQueryUpdate()), null);
 
@@ -372,6 +382,10 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 ? registration
                 : throw new InvalidCatalogMediaTokenException();
     }
+
+    private int CatalogGeneration => catalog.Generation;
+
+    private bool HasCatalog => catalog.Repository is not null;
 
     private string? OpenedCatalogPath => catalog.Path;
 
