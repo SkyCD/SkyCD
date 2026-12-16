@@ -24,19 +24,18 @@ namespace SkyCD.Cli.Tests;
 public sealed class CliCommandServiceTests
 {
     [Fact]
-    public async Task ListCommands_IncludesBuiltInCommands()
+    public void AvailableCommands_IncludesJsonBuiltInCommands()
     {
         var bridge = new CliCommandService();
 
-        var tools = await bridge.ListCommandsAsync();
+        var tools = bridge.AvailableCommands;
 
         Assert.Contains(tools, tool => tool.CommandPath.Equals("open", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(tools, tool => tool.CommandPath.Equals("convert", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(tools, tool => tool.CommandPath.Equals("fileformats list", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(tools, tool => tool.CommandPath.Equals("plugins list", StringComparison.OrdinalIgnoreCase));
 
-        Assert.All(CliHost.GetSystemCommandPaths(), path =>
-            Assert.Contains(tools, command => command.CommandPath.Equals(path, StringComparison.OrdinalIgnoreCase)));
+        Assert.DoesNotContain(tools, command => command.CommandPath is "fileformats" or "plugins");
 
         var openTool = Assert.Single(tools, tool => tool.CommandPath.Equals("open", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("catalog file", openTool.Description);
@@ -76,8 +75,10 @@ public sealed class CliCommandServiceTests
         var bridge = new CliCommandService(manager);
         try
         {
-            var tools = await bridge.ListCommandsAsync();
+            var tools = bridge.AvailableCommands;
             var tool = Assert.Single(tools, item => item.CommandPath == toolName);
+            Assert.DoesNotContain(tools, command => command.CommandPath == "fixture-text");
+            Assert.False((await bridge.ExecuteAsync("fixture-text")).Success);
             var input = new Dictionary<string, JsonNode?>
             {
                 ["args"] = marketplace ? new JsonArray("--store", workspace.GetPath("inventory.json")) : new JsonArray()
@@ -91,7 +92,7 @@ public sealed class CliCommandServiceTests
             manager.SavePluginEnabledStates([(pluginId, false)]);
             manager.Discover(pluginPath, version);
 
-            Assert.DoesNotContain(await bridge.ListCommandsAsync(), item => item.CommandPath == tool.CommandPath);
+            Assert.DoesNotContain(bridge.AvailableCommands, item => item.CommandPath == tool.CommandPath);
             var disabled = await bridge.ExecuteAsync(tool.CommandPath, input);
             Assert.False(disabled.Success);
             Assert.Equal((int)CliExitCodes.InvalidArguments, disabled.ExitCode);

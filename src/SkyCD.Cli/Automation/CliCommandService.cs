@@ -31,15 +31,10 @@ public sealed class CliCommandService : ICliCommandService
         this.pluginManager = pluginManager;
     }
 
-    public Task<IReadOnlyList<CliCommandDescriptor>> ListCommandsAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<CliCommandDescriptor> descriptors = DiscoverCommands()
-            .OrderBy(command => command.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(command => BuildDescriptor(command.Key, command.Value))
-            .ToArray();
-        return Task.FromResult(descriptors);
-    }
+    public IReadOnlyList<CliCommandDescriptor> AvailableCommands => DiscoverCommands()
+        .OrderBy(command => command.Key, StringComparer.OrdinalIgnoreCase)
+        .Select(command => BuildDescriptor(command.Key, command.Value))
+        .ToArray();
 
     public async Task<CliCommandResult> ExecuteAsync(
         string commandPath,
@@ -404,11 +399,16 @@ public sealed class CliCommandService : ICliCommandService
 
     private IReadOnlyDictionary<string, Type> DiscoverCommands()
     {
-        var commands = new Dictionary<string, Type>(BuiltInCommandTypeMap, StringComparer.OrdinalIgnoreCase);
+        var commands = BuiltInCommandTypeMap
+            .Where(command => typeof(ISupportsJsonOutput).IsAssignableFrom(command.Value))
+            .ToDictionary(command => command.Key, command => command.Value, StringComparer.OrdinalIgnoreCase);
         using var registry = CliHost.CreateCommandRegistry(pluginManager?.Plugins ?? Array.Empty<DiscoveredPlugin>());
         foreach (var command in registry.RegisteredCommands)
         {
-            commands.TryAdd(command.CommandPath, command.CommandInstance.GetType());
+            if (command.CommandInstance is ISupportsJsonOutput && !BuiltInCommandTypeMap.ContainsKey(command.CommandPath))
+            {
+                commands.TryAdd(command.CommandPath, command.CommandInstance.GetType());
+            }
         }
 
         return commands;

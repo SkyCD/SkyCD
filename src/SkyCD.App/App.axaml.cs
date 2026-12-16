@@ -455,10 +455,17 @@ public partial class App : Avalonia.Application
             });
         }
 
-        if (options.OptionsCategoryId is "mcp" or "mcp-tools" ||
-            (options.OptionsCategoryId is null && options.OptionsTabIndex is 2 or 12))
+        var mcpPage = options.OptionsCategoryId switch
         {
-            options.OptionsCategoryId = OptionsPluginPage.GetCategoryId(pluginId, "server");
+            "mcp-tools" => "tools",
+            "mcp" => "server",
+            null when options.OptionsTabIndex == 12 => "tools",
+            null when options.OptionsTabIndex == 2 => "server",
+            _ => null
+        };
+        if (mcpPage is not null)
+        {
+            options.OptionsCategoryId = OptionsPluginPage.GetCategoryId(pluginId, mcpPage);
         }
 
         options.HasMigratedMcpOptions = true;
