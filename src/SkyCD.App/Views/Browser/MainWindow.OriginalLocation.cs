@@ -2,7 +2,6 @@ using SkyCD.Presentation.Localization;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 

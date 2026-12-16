@@ -1,6 +1,5 @@
 using SkyCD.Core.Catalog;
 using SkyCD.App.Localization;
-using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
@@ -35,7 +34,7 @@ using SkyCD.Plugin.FileFormat.Yaml.Export;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
-using SkyCD.UI.Components.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 using SkyCD.TestFixtures;

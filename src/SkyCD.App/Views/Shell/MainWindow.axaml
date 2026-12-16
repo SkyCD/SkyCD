@@ -30,6 +30,9 @@
         Title="SkyCD">
 
     <Window.Styles>
+        <Style Selector="cs|StatusBar.plugin-progress-indeterminate ProgressBar">
+            <Setter Property="IsIndeterminate" Value="True" />
+        </Style>
         <Style Selector="ct|ClassicToolbarButton">
             <Setter Property="views:CommandStatusHint.Enabled" Value="True" />
         </Style>

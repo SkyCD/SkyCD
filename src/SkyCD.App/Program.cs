@@ -1,3 +1,4 @@
+using SkyCD.App.Localization;
 using SkyCD.Core.Localization;
 using System;
 using System.Collections.Generic;
@@ -10,9 +11,8 @@ using SkyCD.Cli.Enum;
 using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
-using SkyCD.Presentation.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.UI.Components.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App;
@@ -28,7 +28,7 @@ sealed class Program
             return;
         }
 
-        ComponentTranslations.Register(LocalizationService.Current);
+        AppControlTranslations.Register(LocalizationService.Current);
         CoreTranslations.Register(LocalizationService.Current);
         LocalizationService.Current.RegisterEmbeddedCoreCatalog(
             typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");

@@ -20,8 +20,6 @@ using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Controls.Preview;
 using SkyCD.UI.Controls.RichText;
 using SkyCD.UI.Controls.Toolbars;
-using SkyCD.UI.Components.Localization;
-using SkyCD.UI.Localization;
 using SkyCD.UI.Styles;
 using Xunit;
 
@@ -39,9 +37,10 @@ public sealed class StandaloneControlsTests
     {
         Assert.Equal("SkyCD.UI.Components", typeof(RichTextEditor).Assembly.GetName().Name);
         Assert.Equal("SkyCD.UI.Components", typeof(SkyCdComponentStyles).Assembly.GetName().Name);
-        Assert.NotSame(typeof(RichTextEditor).Assembly, typeof(LocalizationService).Assembly);
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.App.dll")));
         Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.Presentation.dll")));
+        Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.SDK.dll")));
+        Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "SkyCD.UI.Localization.dll")));
         Assert.False(AssetLoader.Exists(new Uri("avares://SkyCD.UI.Components/Assets/skycd.ico")));
 
         var question = new QuestionDialog("Example", "Continue?");
@@ -81,26 +80,10 @@ public sealed class StandaloneControlsTests
         }
     }
 
-    [Fact]
-    public void StandaloneCatalogProvidesCommonLabelsWithoutPluginOptionsCopy()
-    {
-        var localizer = new LocalizationService();
-        ComponentTranslations.Register(localizer);
-        var culture = CultureInfo.GetCultureInfo("en");
-
-        Assert.Equal("Cancel", localizer.Get(UiKeys.Cancel, culture));
-        const string appKey = "core.window.plugins.repository_hint";
-        Assert.Equal(appKey, localizer.Get(appKey, culture));
-        const string catalogKey = "core.dialog.catalog_password.title";
-        Assert.Equal(catalogKey, localizer.Get(catalogKey, culture));
-        Assert.Equal("Atšaukti", localizer.Get(UiKeys.Cancel, CultureInfo.GetCultureInfo("lt")));
-    }
-
     private sealed class StandaloneApplication : Application
     {
         public override void Initialize()
         {
-            ComponentTranslations.Register(LocalizationService.Current);
             Styles.Add(new SimpleTheme());
             Styles.Add(new SkyCdComponentStyles());
         }

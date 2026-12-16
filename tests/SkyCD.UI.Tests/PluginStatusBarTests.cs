@@ -1,6 +1,8 @@
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DryIoc;
 using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
@@ -28,22 +30,39 @@ public sealed class PluginStatusBarTests
             var service = SkyCD.Core.DependencyInjection.ServiceProvider.ResolveHost<IStatusBarService>();
             var originalText = bar.StatusText;
             var originalProgress = bar.IsProgressVisible;
+            var originalMaximum = bar.ProgressMax;
+            var progressBar = bar.GetVisualDescendants().OfType<ProgressBar>().Single();
 
-            using (service.ShowText("Plugin activity"))
-            using (var progress = service.ShowProgress("Scanning"))
+            using (service.ShowMessage("Plugin activity"))
+            using (var progress = service.ShowProgress(80, "Scanning"))
             {
-                progress.Report(0.42);
+                progress.Report(42);
                 Dispatcher.UIThread.RunJobs();
 
                 Assert.Equal("Plugin activity", bar.StatusText);
                 Assert.Equal("Scanning", bar.ProgressText);
                 Assert.True(bar.IsProgressVisible);
                 Assert.Equal(42, bar.ProgressValue);
+                Assert.Equal(80, bar.ProgressMax);
+                Assert.False(progressBar.IsIndeterminate);
+
+                using (service.ShowProgress(text: "Connecting"))
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.True(progressBar.IsIndeterminate);
+                    Assert.Equal("Connecting", bar.ProgressText);
+                }
+
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(progressBar.IsIndeterminate);
+                Assert.Equal(80, bar.ProgressMax);
+                Assert.Equal(42, bar.ProgressValue);
             }
 
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(originalText, bar.StatusText);
             Assert.Equal(originalProgress, bar.IsProgressVisible);
+            Assert.Equal(originalMaximum, bar.ProgressMax);
         }
         finally
         {

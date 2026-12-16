@@ -1,3 +1,4 @@
+using SkyCD.App.Localization;
 using SkyCD.Core.Localization;
 using System;
 using Avalonia;
@@ -7,7 +8,6 @@ using Avalonia.Markup.Xaml.Styling;
 using SkyCD.UI.Styles;
 using SkyCD.App.Icons;
 using SkyCD.Presentation.Localization;
-using SkyCD.UI.Components.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.Presentation.ViewModels;
 
@@ -19,7 +19,7 @@ public static class TestAppBuilder
 {
     static TestAppBuilder()
     {
-        ComponentTranslations.Register(LocalizationService.Current);
+        AppControlTranslations.Register(LocalizationService.Current);
         CoreTranslations.Register(LocalizationService.Current);
         LocalizationService.Current.RegisterEmbeddedCoreCatalog(
             typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
@@ -39,7 +39,7 @@ public static class TestAppBuilder
             StatusIconCatalog.RegisterKeys(StatusIconResolver.GetAllKeys());
 
             Styles.Add(new SkyCdTheme());
-            foreach (var style in new[] { "TreeViewStyles", "MenuStyles" })
+            foreach (var style in new[] { "ControlLabels", "TreeViewStyles", "MenuStyles" })
             {
                 var uri = new Uri($"avares://SkyCD.App/Styles/{style}.axaml");
                 Styles.Add(new StyleInclude(uri) { Source = uri });

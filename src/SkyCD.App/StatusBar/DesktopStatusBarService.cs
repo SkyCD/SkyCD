@@ -12,21 +12,29 @@ internal sealed class DesktopStatusBarService : IStatusBarService
 
     public event EventHandler? Changed;
 
-    public IDisposable ShowText(string text)
+    public IDisposable ShowMessage(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         return Add(new Display(this, text, null));
     }
 
-    public IStatusBarProgress ShowProgress(string? text = null) => Add(new Display(this, text, 0));
+    public IStatusBarProgress ShowProgress(double? maximum = null, string? text = null)
+    {
+        if (maximum is { } total && (!double.IsFinite(total) || total <= 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(maximum));
+        }
 
-    public (string? Text, double? Progress, string? ProgressText) GetDisplay()
+        return Add(new Display(this, text, 0, maximum));
+    }
+
+    public (string? Text, double? Progress, double? Maximum, string? ProgressText) GetDisplay()
     {
         lock (sync)
         {
             var text = displays.FindLast(display => display.Progress is null);
             var progress = displays.FindLast(display => display.Progress is not null);
-            return (text?.Text, progress?.Progress, progress?.Text);
+            return (text?.Text, progress?.Progress, progress?.Maximum, progress?.Text);
         }
     }
 
@@ -57,8 +65,13 @@ internal sealed class DesktopStatusBarService : IStatusBarService
 
     private void Report(Display display, double value)
     {
+        if (display.Maximum is not { } maximum)
+        {
+            return;
+        }
+
         ArgumentOutOfRangeException.ThrowIfLessThan(value, 0);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, maximum);
         if (double.IsNaN(value))
         {
             throw new ArgumentOutOfRangeException(nameof(value));
@@ -77,11 +90,13 @@ internal sealed class DesktopStatusBarService : IStatusBarService
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private sealed class Display(DesktopStatusBarService owner, string? text, double? progress) : IStatusBarProgress
+    private sealed class Display(DesktopStatusBarService owner, string? text, double? progress, double? maximum = null) : IStatusBarProgress
     {
         public string? Text { get; } = text;
 
         public double? Progress { get; set; } = progress;
+
+        public double? Maximum { get; } = maximum;
 
         public void Report(double value) => owner.Report(this, value);
 

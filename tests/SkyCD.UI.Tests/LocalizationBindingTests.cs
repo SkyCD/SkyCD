@@ -4,8 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
-using SkyCD.UI.Components.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
+using SkyCD.UI.Dialogs;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 
@@ -13,6 +14,35 @@ namespace SkyCD.UI.Tests;
 
 public class LocalizationBindingTests
 {
+    [AvaloniaFact]
+    public void AppStylesTranslateAnOpenQuestionDialogWhenCultureChanges()
+    {
+        var service = LocalizationService.Current;
+        var originalCulture = service.CurrentCulture;
+        var dialog = new QuestionDialog("Example", "Continue?");
+        try
+        {
+            service.SetCulture(CultureInfo.GetCultureInfo("en"));
+            dialog.Show();
+            Dispatcher.UIThread.RunJobs();
+            var actions = dialog.FindControl<Panel>("Actions")!;
+            var yes = actions.Children.OfType<Button>().First();
+            Assert.Equal("Yes", yes.Content);
+
+            service.SetCulture(CultureInfo.GetCultureInfo("lt"));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Taip", service.Get(UiKeys.Yes));
+            Assert.Equal("Taip", dialog.YesText);
+            Assert.Equal("Taip", yes.Content);
+        }
+        finally
+        {
+            dialog.Close();
+            service.SetCulture(originalCulture);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     [AvaloniaFact]
     public void OptionsSelection_UpdatesExistingControlAndCancelRestoresText()
     {

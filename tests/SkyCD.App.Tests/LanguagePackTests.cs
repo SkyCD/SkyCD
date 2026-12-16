@@ -1,4 +1,4 @@
-using SkyCD.Presentation.Localization;
+using SkyCD.App.Localization;
 using System;
 using System.Diagnostics;
 using System.Globalization;
@@ -11,7 +11,7 @@ using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
-using SkyCD.UI.Components.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 using CblDatabase = Couchbase.Lite.Database;
@@ -295,7 +295,7 @@ public sealed class LanguagePackTests : IDisposable
     private static LocalizationService CreateLocalizer(string? languageDirectory = null, string? userDirectory = null)
     {
         var service = new LocalizationService(languageDirectory, userDirectory);
-        ComponentTranslations.Register(service);
+        AppControlTranslations.Register(service);
         return service;
     }
 }

@@ -89,18 +89,26 @@ public partial class MainWindow
             return;
         }
 
-        var (text, progress, progressText) = desktopStatusBar.GetDisplay();
+        var (text, progress, maximum, progressText) = desktopStatusBar.GetDisplay();
         const BindingPriority priority = BindingPriority.Animation;
         if (text is not null)
         {
             statusBarOverrides.Add(MainStatusBar.SetValue(StatusBarControl.StatusTextProperty, text, priority));
         }
 
-        if (progress is { } fraction)
+        if (progress is { } value)
         {
             statusBarOverrides.Add(MainStatusBar.SetValue(StatusBarControl.IsProgressVisibleProperty, true, priority));
             statusBarOverrides.Add(MainStatusBar.SetValue(StatusBarControl.ProgressTextProperty, progressText, priority));
-            statusBarOverrides.Add(MainStatusBar.SetValue(StatusBarControl.ProgressValueProperty, fraction * 100, priority));
+            if (maximum is { } total)
+            {
+                statusBarOverrides.Add(MainStatusBar.SetValue(StatusBarControl.ProgressMaxProperty, total, priority));
+                statusBarOverrides.Add(MainStatusBar.SetValue(StatusBarControl.ProgressValueProperty, value, priority));
+            }
+            else
+            {
+                MainStatusBar.Classes.Add("plugin-progress-indeterminate");
+            }
         }
     }
 
@@ -112,6 +120,7 @@ public partial class MainWindow
         }
 
         statusBarOverrides.Clear();
+        MainStatusBar.Classes.Remove("plugin-progress-indeterminate");
     }
 
     private void OnPluginStatusIconTapped(object? sender, TappedEventArgs args) =>
