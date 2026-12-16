@@ -1,4 +1,3 @@
-using SkyCD.Presentation.Localization;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -20,7 +19,7 @@ using SkyCD.App.Views;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Progress;
-using SkyCD.UI.Components.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 

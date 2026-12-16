@@ -1,4 +1,3 @@
-using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -28,7 +27,7 @@ using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using SkyCD.UI.Configuration;
-using SkyCD.UI.Components.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.Plugin.Host.SettingsFixture;
 using Xunit;

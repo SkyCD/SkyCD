@@ -3,7 +3,6 @@
         <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.0]" />
         <ProjectReference Include="..\SkyCD.Documents\SkyCD.Documents.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
-        <PackageReference Include="SkyCD.UI.Localization" Version="[0.1.0-alpha.6]" />
         <PackageReference Include="Zio" Version="0.25.0" />
         <ProjectReference Include="..\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj"/>
     </ItemGroup>

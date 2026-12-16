@@ -1,4 +1,3 @@
-using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,7 +7,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Components.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;

@@ -1,4 +1,3 @@
-using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,7 +10,7 @@ using SkyCD.Documents;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.MediaCache.Exceptions;
 using SkyCD.UI.Controls.Preview;
-using SkyCD.UI.Components.Localization;
+using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;

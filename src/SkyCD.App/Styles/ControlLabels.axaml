@@ -1,0 +1,92 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:i18n="using:SkyCD.UI.Localization"
+        xmlns:richText="using:SkyCD.UI.Controls.RichText"
+        xmlns:progress="using:SkyCD.UI.Controls.Progress"
+        xmlns:input="using:SkyCD.UI.Controls.Inputs"
+        xmlns:palette="using:SkyCD.UI.Controls.Selectors.ColorPaletteDropdown"
+        xmlns:multiSelect="using:SkyCD.UI.Controls.Selectors.MultiSelectDropdown"
+        xmlns:wizard="using:SkyCD.UI.Controls.Wizards"
+        xmlns:preview="using:SkyCD.UI.Controls.Preview"
+        xmlns:lists="using:SkyCD.UI.Controls.Lists"
+        xmlns:rating="using:SkyCD.UI.Controls.Rating"
+        xmlns:dialogs="using:SkyCD.UI.Dialogs">
+    <Style Selector=":is(richText|RichTextEditor)">
+        <Setter Property="BoldText" Value="{i18n:Translate core.window.general.bold}" />
+        <Setter Property="ItalicText" Value="{i18n:Translate core.window.general.italic}" />
+        <Setter Property="UnderlineText" Value="{i18n:Translate core.window.general.underline}" />
+        <Setter Property="StrikeoutText" Value="{i18n:Translate core.window.general.strikeout}" />
+        <Setter Property="BulletsText" Value="{i18n:Translate core.window.general.bullets}" />
+        <Setter Property="UndoText" Value="{i18n:Translate core.window.general.undo}" />
+        <Setter Property="RedoText" Value="{i18n:Translate core.window.general.redo}" />
+    </Style>
+    <Style Selector=":is(progress|OperationLogViewer)">
+        <Setter Property="CopyText" Value="{i18n:Translate core.window.general.copy_log}" />
+        <Setter Property="ClearText" Value="{i18n:Translate core.window.general.clear_log}" />
+    </Style>
+    <Style Selector=":is(input|LabeledSelect)">
+        <Setter Property="ClearText" Value="{i18n:Translate core.window.general.clear}" />
+        <Setter Property="SearchText" Value="{i18n:Translate core.dialog.find.search}" />
+    </Style>
+    <Style Selector=":is(input|PathPickerBase)">
+        <Setter Property="BrowseText" Value="{i18n:Translate core.common.browse}" />
+    </Style>
+    <Style Selector=":is(palette|ColorPaletteDropdownControl)">
+        <Setter Property="ColorText" Value="{i18n:Translate core.window.general.color}" />
+        <Setter Property="HueText" Value="{i18n:Translate core.window.general.hue}" />
+        <Setter Property="HexText" Value="{i18n:Translate core.window.general.hex}" />
+    </Style>
+    <Style Selector=":is(multiSelect|MultiSelectDropdown)">
+        <Setter Property="IconSearchText" Value="{i18n:Translate core.dialog.find.icons}" />
+        <Setter Property="SelectedGroupText" Value="{i18n:Translate core.window.general.multi_select_selected}" />
+        <Setter Property="AvailableGroupText" Value="{i18n:Translate core.window.general.multi_select_available}" />
+        <Setter Property="SelectedCountFormat" Value="{i18n:Translate core.window.general.multi_select_selected_count}" />
+        <Setter Property="PlaceholderText" Value="{i18n:Translate core.common.select}" />
+    </Style>
+    <Style Selector=":is(wizard|WizardView)">
+        <Setter Property="BackText" Value="{i18n:Translate core.dialog.wizard.back}" />
+        <Setter Property="NextText" Value="{i18n:Translate core.dialog.wizard.next}" />
+        <Setter Property="CancelText" Value="{i18n:Translate core.common.cancel}" />
+        <Setter Property="CloseText" Value="{i18n:Translate core.common.close}" />
+    </Style>
+    <Style Selector=":is(wizard|WizardProgressPage)">
+        <Setter Property="ProgressAutomationName" Value="{i18n:Translate core.window.general.progress}" />
+    </Style>
+    <Style Selector=":is(preview|MediaPreviewPane)">
+        <Setter Property="EntryNameAutomation" Value="{i18n:Translate core.window.preview.entry_name_automation}" />
+        <Setter Property="StateAutomation" Value="{i18n:Translate core.window.preview.state_automation}" />
+        <Setter Property="PreviewTextAutomation" Value="{i18n:Translate core.window.preview.text_automation}" />
+        <Setter Property="LoadingAutomation" Value="{i18n:Translate core.window.preview.state_loading}" />
+        <Setter Property="FieldsHeader" Value="{i18n:Translate core.window.preview.fields_header}" />
+        <Setter Property="FieldsAutomation" Value="{i18n:Translate core.window.preview.fields_automation}" />
+        <Setter Property="CopyValueText" Value="{i18n:Translate core.window.preview.copy_value}" />
+    </Style>
+    <Style Selector=":is(lists|BrowserItemsView)">
+        <Setter Property="SortAscendingText" Value="{i18n:Translate core.window.general.sort_ascending_action}" />
+        <Setter Property="SortDescendingText" Value="{i18n:Translate core.window.general.sort_descending_action}" />
+        <Setter Property="ThumbnailNameFormat" Value="{i18n:Translate core.window.preview.thumbnail_automation}" />
+    </Style>
+    <Style Selector=":is(rating|StarRatingControl)">
+        <Setter Property="UnratedText" Value="{i18n:Translate core.window.general.rating_not_set}" />
+        <Setter Property="RatingValueFormat" Value="{i18n:Translate core.window.general.rating_value}" />
+        <Setter Property="StarNameFormat" Value="{i18n:Translate core.window.general.rating_star}" />
+        <Setter Property="RatingName" Value="{i18n:Translate core.window.general.rating_name}" />
+    </Style>
+    <Style Selector="Window.question-dialog">
+        <Setter Property="(dialogs:QuestionDialog.DetailsAutomationName)" Value="{i18n:Translate core.dialog.question.details}" />
+        <Setter Property="(dialogs:QuestionDialog.OkText)" Value="{i18n:Translate core.common.ok}" />
+        <Setter Property="(dialogs:QuestionDialog.YesText)" Value="{i18n:Translate core.common.yes}" />
+        <Setter Property="(dialogs:QuestionDialog.NoText)" Value="{i18n:Translate core.common.no}" />
+        <Setter Property="(dialogs:QuestionDialog.CancelText)" Value="{i18n:Translate core.common.cancel}" />
+        <Setter Property="(dialogs:QuestionDialog.SaveText)" Value="{i18n:Translate core.common.save}" />
+        <Setter Property="(dialogs:QuestionDialog.DiscardText)" Value="{i18n:Translate core.window.general.discard}" />
+        <Setter Property="(dialogs:QuestionDialog.SaveAnywayText)" Value="{i18n:Translate core.window.general.save_data_loss_save_anyway}" />
+        <Setter Property="(dialogs:QuestionDialog.DoNotSaveText)" Value="{i18n:Translate core.window.general.save_data_loss_do_not_save}" />
+    </Style>
+    <Style Selector=":is(input|FilePicker)">
+        <Setter Property="BrowseAutomationName" Value="{i18n:Translate core.window.general.browse_file}" />
+        <Setter Property="FileError" Value="{i18n:Translate core.window.general.file_picker.required}" />
+    </Style>
+    <Style Selector=":is(input|FolderPicker)">
+        <Setter Property="BrowseAutomationName" Value="{i18n:Translate core.window.general.browse_folder}" />
+    </Style>
+</Styles>
