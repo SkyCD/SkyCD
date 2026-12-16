@@ -31,7 +31,6 @@ using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.Plugin.Runtime.Activation;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -83,7 +82,9 @@ public sealed class PluginServiceRegistrator
                 resolveUserConfigurationService: resolver.Resolve<UserConfigurationServiceResolver>(IfUnresolved.ReturnDefault),
                 resolveCatalogServiceProvider: () => resolver.Resolve<PluginCatalogServiceResolver>(IfUnresolved.ReturnDefault),
                 resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault),
-                resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId)),
+                resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
+                resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault),
+                resolveStatusBarService: () => resolver.Resolve<IStatusBarService>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {
@@ -128,8 +129,6 @@ public sealed class PluginServiceRegistrator
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.Register<PluginManager>(Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-        registrator.Register<PluginActivationService>(Reuse.Singleton,
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
     }
 
     /// <summary>

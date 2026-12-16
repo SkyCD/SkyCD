@@ -201,22 +201,6 @@ public class OptionsDialogViewModelTests
     }
 
     [Fact]
-    public void SearchText_FiltersMcpCategory()
-    {
-        var vm = new OptionsDialogViewModel(["English", "Lithuanian"]);
-
-        vm.SettingsSearchText = "mcp";
-
-        // The MCP tool exposure page shares the server keywords, so both MCP pages match.
-        Assert.Equal(["MCP Server", "MCP Tools"], vm.FilteredSettingCategories.Select(category => category.Title));
-        Assert.Equal("MCP Server", vm.SelectedSettingCategory?.Title);
-        Assert.Equal(
-            vm.SettingCategories.ToList().FindIndex(category => category.Id == "mcp"),
-            vm.SelectedTabIndex);
-        Assert.True(vm.ShowMcpSection);
-    }
-
-    [Fact]
     public void SearchText_FindsUiPagesByGroupAbbreviation()
     {
         var vm = new OptionsDialogViewModel(["English", "Lithuanian"]);
@@ -228,21 +212,6 @@ public class OptionsDialogViewModelTests
         Assert.Contains(vm.SidebarEntries, entry =>
             entry.IsGroupHeader && entry.Title == LocalizationService.Current.Get(AppUiKeys.UiGroup));
         Assert.True(vm.ShowDetailsColumnsSection);
-    }
-
-    [Fact]
-    public void SearchText_FindsAiPagesByGroupAbbreviation()
-    {
-        var vm = new OptionsDialogViewModel(["English", "Lithuanian"]);
-
-        vm.SettingsSearchText = "AI";
-
-        var filteredIds = vm.FilteredSettingCategories.Select(category => category.Id).ToList();
-        Assert.Contains("mcp", filteredIds);
-        Assert.Contains("mcp-tools", filteredIds);
-        Assert.DoesNotContain("acp", filteredIds);
-        Assert.Contains(vm.SidebarEntries, entry =>
-            entry.IsGroupHeader && entry.Title == LocalizationService.Current.Get(AppUiKeys.AiGroup));
     }
 
     [Fact]
@@ -273,43 +242,6 @@ public class OptionsDialogViewModelTests
 
         Assert.Equal(2, vm.Plugins.Count);
         Assert.Equal(2, vm.Languages.Count);
-    }
-
-    [Fact]
-    public void McpPort_IsClampedAndBuildsUrl()
-    {
-        var vm = new OptionsDialogViewModel(["English"]);
-
-        vm.McpPort = 0;
-        Assert.Equal(1, vm.McpPort);
-
-        vm.McpPort = 70000;
-        Assert.Equal(65535, vm.McpPort);
-
-        vm.McpPort = 8787;
-        Assert.Equal("http://127.0.0.1:8787/mcp", vm.McpBaseUrl);
-    }
-
-    [Fact]
-    public void McpServer_CanBeDisabled()
-    {
-        var vm = new OptionsDialogViewModel(["English"]);
-
-        vm.IsMcpServerEnabled = false;
-
-        Assert.False(vm.IsMcpServerEnabled);
-    }
-
-    [Fact]
-    public void McpStatusIconVisibility_DefaultsToTrueAndCanBeDisabled()
-    {
-        var vm = new OptionsDialogViewModel(["English"]);
-
-        Assert.True(vm.IsMcpStatusIconVisible);
-        Assert.Equal("Copy URL", vm.McpCopyTooltip);
-        Assert.False(vm.ShowMcpAlert);
-        vm.IsMcpStatusIconVisible = false;
-        Assert.False(vm.IsMcpStatusIconVisible);
     }
 
     [Fact]

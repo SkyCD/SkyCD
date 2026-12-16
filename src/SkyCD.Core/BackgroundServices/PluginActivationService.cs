@@ -5,27 +5,30 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Discovery;
 
-namespace SkyCD.Plugin.Runtime.Activation;
+namespace SkyCD.Core.BackgroundServices;
 
 /// <summary>
-/// Drives <see cref="IActivatablePluginCapability"/> instances across plugin discovery passes. Applying the
+/// Reconciles plugin background workers with the shared application host. Applying the
 /// same pass twice is a no-op, and a capability is never started twice without being stopped in between, so
 /// re-running Options cannot open a second watcher or capture loop for one plugin.
 /// </summary>
 public sealed class PluginActivationService
 {
     private readonly SemaphoreSlim gate = new(1, 1);
-    private readonly List<ActiveCapability> active = [];
+    private readonly List<ActiveWorker> active = [];
+    private readonly AppBackgroundServiceHost backgroundServices;
     private readonly ILogger<PluginActivationService>? logger;
 
-    public PluginActivationService(ILogger<PluginActivationService>? logger = null)
+    public PluginActivationService(AppBackgroundServiceHost backgroundServices, ILogger<PluginActivationService>? logger = null)
     {
+        this.backgroundServices = backgroundServices;
         this.logger = logger;
     }
 
-    /// <summary>Gets the number of capabilities currently started by this service.</summary>
+    /// <summary>Gets the number of workers attached by this service.</summary>
     public int ActiveCount
     {
         get
@@ -50,15 +53,16 @@ public sealed class PluginActivationService
         try
         {
             var desired = plugins
-                .SelectMany(static plugin => plugin.Capabilities.OfType<IActivatablePluginCapability>()
-                    .Select(capability => new ActiveCapability(plugin.Id, capability)))
+                .SelectMany(plugin => plugin.Capabilities.OfType<IActivatablePluginCapability>().Cast<object>()
+                    .Concat(plugin.BackgroundTasks)
+                    .Select(worker => new ActiveWorker(plugin.Id, worker, RemoveFromActive, logger)))
                 .ToArray();
 
-            ActiveCapability[] removed;
+            ActiveWorker[] removed;
             lock (active)
             {
                 removed = active
-                    .Where(entry => !desired.Any(candidate => ReferenceEquals(candidate.Capability, entry.Capability)))
+                    .Where(entry => !desired.Any(candidate => ReferenceEquals(candidate.Worker, entry.Worker)))
                     .ToArray();
             }
 
@@ -81,7 +85,7 @@ public sealed class PluginActivationService
 
                 lock (active)
                 {
-                    if (active.Any(existing => ReferenceEquals(existing.Capability, entry.Capability)))
+                    if (active.Any(existing => ReferenceEquals(existing.Worker, entry.Worker)))
                     {
                         continue;
                     }
@@ -91,11 +95,15 @@ public sealed class PluginActivationService
 
                 try
                 {
-                    logger?.LogInformation("Activating plugin {PluginId} capability {Capability}.",
-                        entry.PluginId, entry.Capability.GetType().FullName);
-                    await entry.Capability.ActivateAsync(cancellationToken).ConfigureAwait(false);
-                    logger?.LogInformation("Activated plugin {PluginId} capability {Capability}.",
-                        entry.PluginId, entry.Capability.GetType().FullName);
+                    logger?.LogInformation("Activating plugin {PluginId} worker {Worker}.",
+                        entry.PluginId, entry.Worker.GetType().FullName);
+                    if (!await backgroundServices.AttachAsync(entry, cancellationToken).ConfigureAwait(false))
+                    {
+                        RemoveFromActive(entry);
+                        continue;
+                    }
+                    logger?.LogInformation("Activated plugin {PluginId} worker {Worker}.",
+                        entry.PluginId, entry.Worker.GetType().FullName);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -106,8 +114,8 @@ public sealed class PluginActivationService
                 {
                     RemoveFromActive(entry);
                     logger?.LogWarning(exception,
-                        "Plugin '{PluginId}' capability '{Capability}' failed to activate.",
-                        entry.PluginId, entry.Capability.GetType().FullName);
+                        "Plugin '{PluginId}' worker '{Worker}' failed to activate.",
+                        entry.PluginId, entry.Worker.GetType().FullName);
                 }
             }
         }
@@ -123,7 +131,7 @@ public sealed class PluginActivationService
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            ActiveCapability[] running;
+            ActiveWorker[] running;
             lock (active)
             {
                 running = active.ToArray();
@@ -140,14 +148,14 @@ public sealed class PluginActivationService
         }
     }
 
-    private async Task<bool> TryDeactivateAsync(ActiveCapability entry, CancellationToken cancellationToken)
+    private async Task<bool> TryDeactivateAsync(ActiveWorker entry, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            logger?.LogInformation("Deactivating plugin {PluginId} capability {Capability}.",
-                entry.PluginId, entry.Capability.GetType().FullName);
-            await entry.Capability.DeactivateAsync(cancellationToken).ConfigureAwait(false);
+            logger?.LogInformation("Deactivating plugin {PluginId} worker {Worker}.",
+                entry.PluginId, entry.Worker.GetType().FullName);
+            await backgroundServices.DetachAsync(entry, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -156,18 +164,17 @@ public sealed class PluginActivationService
         catch (Exception exception)
         {
             logger?.LogWarning(exception,
-                "Plugin '{PluginId}' capability '{Capability}' failed to deactivate.",
-                entry.PluginId, entry.Capability.GetType().FullName);
+                "Plugin '{PluginId}' worker '{Worker}' failed to deactivate.",
+                entry.PluginId, entry.Worker.GetType().FullName);
             return false;
         }
 
-        RemoveFromActive(entry);
-        logger?.LogInformation("Deactivated plugin {PluginId} capability {Capability}.",
-            entry.PluginId, entry.Capability.GetType().FullName);
+        logger?.LogInformation("Deactivated plugin {PluginId} worker {Worker}.",
+            entry.PluginId, entry.Worker.GetType().FullName);
         return true;
     }
 
-    private void RemoveFromActive(ActiveCapability entry)
+    private void RemoveFromActive(ActiveWorker entry)
     {
         lock (active)
         {
@@ -175,9 +182,26 @@ public sealed class PluginActivationService
         }
     }
 
-    private sealed class ActiveCapability(string pluginId, IActivatablePluginCapability capability)
+    private sealed class ActiveWorker(string pluginId, object worker, Action<ActiveWorker> onStopped,
+        ILogger<PluginActivationService>? logger) : IAppBackgroundService
     {
+        private readonly ScheduledBackgroundTask? scheduled = worker is IBackgroundTask task
+            ? new ScheduledBackgroundTask(pluginId, task, logger)
+            : null;
+
         public string PluginId { get; } = pluginId;
-        public IActivatablePluginCapability Capability { get; } = capability;
+        public object Worker { get; } = worker;
+
+        public Task StartAsync(CancellationToken cancellationToken) =>
+            scheduled?.StartAsync(cancellationToken) ??
+            ((IActivatablePluginCapability)Worker).ActivateAsync(cancellationToken);
+
+        public async Task StopAsync(CancellationToken cancellationToken)
+        {
+            var stop = scheduled?.StopAsync(cancellationToken) ??
+                ((IActivatablePluginCapability)Worker).DeactivateAsync(cancellationToken);
+            await stop.ConfigureAwait(false);
+            onStopped(this);
+        }
     }
 }

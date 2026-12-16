@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sdkUi="clr-namespace:SkyCD.SDK.Capabilities.Ui;assembly=SkyCD.SDK"
+        xmlns:imaging="clr-namespace:SkyCD.Imaging.Converters;assembly=SkyCD.UI.Imaging"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
@@ -28,6 +30,9 @@
         Title="SkyCD">
 
     <Window.Styles>
+        <Style Selector="cs|StatusBar.plugin-progress-indeterminate ProgressBar">
+            <Setter Property="IsIndeterminate" Value="True" />
+        </Style>
         <Style Selector="ct|ClassicToolbarButton">
             <Setter Property="views:CommandStatusHint.Enabled" Value="True" />
         </Style>
@@ -90,14 +95,43 @@
                 Height="1"
                 Background="{DynamicResource ThemeBorderLowBrush}" />
 
-        <cs:StatusBar x:Name="MainStatusBar"
-                      DockPanel.Dock="Bottom"
-                      IsVisible="{Binding IsStatusBarShown}"
-                      StatusText="{Binding DisplayStatusText}"
-                      SecondaryStatusText="{Binding QuickFindStatus}"
-                      ProgressText="{Binding ProgressText}"
-                      IsProgressVisible="{Binding IsProgressVisible}"
-                      ProgressValue="{Binding ProgressValue}" />
+        <DockPanel DockPanel.Dock="Bottom" IsVisible="{Binding IsStatusBarShown}">
+            <Border DockPanel.Dock="Right" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ThemeBorderMidBrush}">
+                <ItemsControl x:Name="PluginStatusBar">
+                    <ItemsControl.Resources>
+                        <imaging:BitmapBytesConverter x:Key="StatusBarBitmapConverter" />
+                    </ItemsControl.Resources>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="sdkUi:StatusBarIcon">
+                            <Border IsVisible="{Binding IsVisible}" Background="Transparent" Focusable="True"
+                                    Padding="{DynamicResource SkyGapXXs}"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="{Binding Tooltip}"
+                                    ToolTip.Tip="{Binding Tooltip}"
+                                    Tapped="OnPluginStatusIconTapped"
+                                    DoubleTapped="OnPluginStatusIconDoubleTapped"
+                                    KeyDown="OnPluginStatusIconKeyDown">
+                                <Image Source="{Binding Icon, Converter={StaticResource StatusBarBitmapConverter}}"
+                                       Width="{DynamicResource SkyFontCaption}"
+                                       Height="{DynamicResource SkyFontCaption}" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <cs:StatusBar x:Name="MainStatusBar"
+                          IsMcpStatusVisible="False"
+                          StatusText="{Binding DisplayStatusText}"
+                          SecondaryStatusText="{Binding QuickFindStatus}"
+                          ProgressText="{Binding ProgressText}"
+                          IsProgressVisible="{Binding IsProgressVisible}"
+                          ProgressValue="{Binding ProgressValue}" />
+        </DockPanel>
 
         <Border x:Name="BottomToolbarDivider"
                 DockPanel.Dock="Bottom"

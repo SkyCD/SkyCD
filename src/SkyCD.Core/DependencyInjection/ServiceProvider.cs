@@ -95,6 +95,9 @@ public static class ServiceProvider
         return MainContainer.Resolve<T>();
     }
 
+    /// <summary>Resolves an application-lifetime service outside the replaceable plugin container.</summary>
+    public static T ResolveHost<T>() where T : notnull => MainContainer.Resolve<T>();
+
     public static IContainer RegisterChildContainer(Action<IRegistrator> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);

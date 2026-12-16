@@ -1,48 +1,28 @@
-# In-process background services
+# In-process background work
 
-SkyCD runs long-lived work (the MCP server today, live synchronization later) inside the
-desktop process. These are not Windows services or system daemons: catalog data, plugin state
-and MCP tool bridging belong to the signed-in user and the running application.
+Core’s `AppBackgroundServiceHost` owns the desktop application's workers and drains them in reverse
+attachment order at shutdown, with a five-second total timeout by default.
 
-`SkyCD.Core.BackgroundServices.IAppBackgroundService` defines the lifecycle:
+## Plugin tasks
 
-```csharp
-public interface IAppBackgroundService
-{
-    Task StartAsync(CancellationToken cancellationToken);
-    Task StopAsync(CancellationToken cancellationToken);
-}
-```
+Implement `SkyCD.SDK.Plugins.IBackgroundTask` on a class separate from plugin capabilities.
+`RunAsync` returns the lifetime of one run, and the host cancels it when its registration ends.
+A positive `RescheduleInterval` sets the delay in seconds after a run completes or fails. Zero runs
+once per attachment. The host logs a task failure and continues running the other tasks.
 
-`AppBackgroundServiceHost` owns the registered services. It starts them in registration order
-on a background context, and on shutdown stops them in reverse order with a bounded total drain
-timeout (5 seconds by default). Start and stop failures are logged per service and never prevent
-application exit. The host is drained from `App.OnShutdownRequested` before the DI container is
-disposed; `App.Exit` remains a last-resort cleanup path.
+SkyCD discovers public standalone task classes in the plugin assembly. A capability in the same assembly
+can receive the discovered task instance through its constructor to share settings and status.
+The MCP Options capability uses this to share listener state with the task that runs the server.
 
-## Adding a service
+For work scoped to a catalog folder, implement `ILiveSource.CreateBackgroundTasks`. The app calls it
+after registering the folder, attaches the returned instances to the shared host, and stops them
+before unregistering the folder. These task classes can be internal. Motion Detector and Purchase
+Inbox use this hook to generate catalog items. The SDK supplies a default hourly task for Internet
+source folders that enable automatic refresh. Providers can override the default tasks and intervals.
 
-1. Implement `IAppBackgroundService`. Keep `StartAsync` non-blocking (do not spin or sleep on the
-   UI thread) and make `StopAsync` honor the cancellation token.
-2. Register the singleton in `App.CreateAppServiceProvider` and pass it to the
-   `AppBackgroundServiceHost` registration:
+## Host services
 
-```csharp
-registrator.Register<LiveSyncService>(Reuse.Singleton);
-registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
-    new AppBackgroundServiceHost(
-        [resolver.Resolve<McpServerHost>(), resolver.Resolve<LiveSyncService>()],
-        resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
-```
-
-Order in that array is start order; stop order is its reverse. No shutdown code changes are needed.
-
-## When not to use it
-
-- Do not model OS services, daemons or LocalSystem processes here.
-- Do not run work that must continue after the app exits; that needs an out-of-process agent with
-  IPC, authentication and single-writer database ownership.
-- Do not use it for per-view work that already has an owner (for example the opt-in media sync
-  owned by the main window view model); the host is for process-wide services only.
-- Do not hide failures: let the service throw or log through `ILogger`, and keep `StopAsync`
-  bounded so a stuck listener cannot delay shutdown past the drain timeout.
+Host components that provide explicit start and stop operations implement
+`SkyCD.Core.BackgroundServices.IAppBackgroundService`. Declare startup services when creating
+`AppBackgroundServiceHost` or attach them as their resources become available. Per-folder
+`ILiveSource` registration uses this lifecycle to keep its catalog write token scoped to that folder.

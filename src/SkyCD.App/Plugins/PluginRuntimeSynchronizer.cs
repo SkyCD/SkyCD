@@ -7,7 +7,7 @@ using Avalonia;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Versioning;
-using SkyCD.Plugin.Runtime.Activation;
+using SkyCD.Core.BackgroundServices;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Installation;
@@ -28,7 +28,8 @@ namespace SkyCD.App.Plugins;
 public sealed class PluginRuntimeSynchronizer(
     PluginManager pluginManager,
     IPluginPackageInstaller installer,
-    HostVersionProvider hostVersionProvider)
+    HostVersionProvider hostVersionProvider,
+    PluginActivationService activation)
 {
     /// <summary>
     /// Activates marketplace installs staged during this session before the next discovery, because a
@@ -72,34 +73,21 @@ public sealed class PluginRuntimeSynchronizer(
         ServiceProvider.ReregisterPluginsService();
         // The MIME registry needs the consumers from the new discovery snapshot.
         (Application.Current as App)?.InitializePluginConsumers(pluginManager);
-        ActivatePlugins(pluginManager);
+        ActivatePlugins();
     }
 
     /// <summary>
     /// Applies persisted settings before starting capabilities of the current discovery pass.
     /// Discovery rebuilds instances, so the pass before the swap is stopped and the new one started.
     /// </summary>
-    public static void ActivatePlugins(PluginManager pluginManager)
-    {
-        ArgumentNullException.ThrowIfNull(pluginManager);
-        ActivatePlugins(pluginManager, ServiceProvider.Resolve<PluginConfigurationManager>(),
-            ServiceProvider.Resolve<PluginActivationService>());
-    }
+    internal void ActivatePlugins() =>
+        ActivatePlugins(pluginManager, ServiceProvider.Resolve<PluginConfigurationManager>(), activation);
 
     internal static void ActivatePlugins(PluginManager pluginManager, PluginConfigurationManager configuration,
         PluginActivationService activation)
     {
         configuration.RefreshConsumers();
         Task.Run(() => activation.ApplyAsync(pluginManager.Plugins))
-            .GetAwaiter()
-            .GetResult();
-    }
-
-    /// <summary>Stops every activated plugin capability during host shutdown.</summary>
-    public static void DeactivatePlugins()
-    {
-        var activation = ServiceProvider.Resolve<PluginActivationService>();
-        Task.Run(() => activation.DeactivateAllAsync())
             .GetAwaiter()
             .GetResult();
     }

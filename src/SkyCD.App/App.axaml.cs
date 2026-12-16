@@ -19,7 +19,8 @@ using SkyCD.App.InternetSources;
 using SkyCD.App.PluginHost;
 using SkyCD.App.Views;
 using SkyCD.App.Marketplace;
-using SkyCD.App.Mcp;
+using SkyCD.App.StatusBar;
+using SkyCD.Cli.Automation;
 using SkyCD.App.Plugins;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
@@ -60,7 +61,6 @@ public partial class App : Avalonia.Application
 {
     private IContainer? appServiceProvider;
     private PluginManager? pluginManager;
-    private McpServerHost? mcpServerHost;
     private AppBackgroundServiceHost? backgroundServiceHost;
     private IClassicDesktopStyleApplicationLifetime? desktopLifetime;
     private Task backgroundServicesStarted = Task.CompletedTask;
@@ -96,7 +96,6 @@ public partial class App : Avalonia.Application
                 InitializePlugins(appServiceProvider.Resolve<RepositoryManager>());
                 InitializeDefaultStatuses(appServiceProvider.Resolve<RepositoryManager>());
                 InitializeDefaultScanExclusionRules(appServiceProvider.Resolve<RepositoryManager>());
-                mcpServerHost = appServiceProvider.Resolve<McpServerHost>();
                 backgroundServiceHost = appServiceProvider.Resolve<AppBackgroundServiceHost>();
                 var openCatalogState = appServiceProvider.Resolve<OpenCatalogState>();
                 openCatalogState.Changed += OnOpenCatalogChanged;
@@ -116,12 +115,7 @@ public partial class App : Avalonia.Application
 
                 desktopLifetime = desktop;
                 desktop.ShutdownRequested += OnShutdownRequested;
-                desktop.Exit += (_, _) =>
-                {
-                    // Last-resort cleanup for shutdown paths that never raised ShutdownRequested.
-                    mcpServerHost?.Dispose();
-                    appServiceProvider.Dispose();
-                };
+                desktop.Exit += (_, _) => appServiceProvider.Dispose();
                 desktop.MainWindow = mainWindow;
                 mainWindow.Opened += (_, _) =>
                 {
@@ -130,7 +124,7 @@ public partial class App : Avalonia.Application
                         mainWindow.ReportStartupPluginFailure(failure);
                     }
                 };
-                backgroundServicesStarted = StartBackgroundServicesAsync(backgroundServiceHost, options,
+                backgroundServicesStarted = StartBackgroundServicesAsync(backgroundServiceHost,
                     appServiceProvider.Resolve<ILogger<AppBackgroundServiceHost>>());
             }
             catch (Exception exception) when (DatabaseRecoveryWindow.IsDatabaseFailure(
@@ -160,12 +154,11 @@ public partial class App : Avalonia.Application
     }
 
     private async Task StartBackgroundServicesAsync(
-        AppBackgroundServiceHost host, AppOptionsDocument options, ILogger<AppBackgroundServiceHost> logger)
+        AppBackgroundServiceHost host, ILogger<AppBackgroundServiceHost> logger)
     {
         try
         {
             await host.StartAsync(CancellationToken.None);
-            await ApplyMcpSettingsAsync(options, CancellationToken.None);
         }
         catch (Exception exception)
         {
@@ -198,16 +191,6 @@ public partial class App : Avalonia.Application
                 appServiceProvider?.Resolve<ILoggerFactory>().CreateLogger(typeof(App).FullName!)
                     .LogError(exception, "Failed to drain background services.");
             }
-        }
-
-        try
-        {
-            PluginRuntimeSynchronizer.DeactivatePlugins();
-        }
-        catch (Exception exception)
-        {
-            appServiceProvider?.Resolve<ILoggerFactory>().CreateLogger(typeof(App).FullName!)
-                .LogError(exception, "Failed to stop plugin capabilities.");
         }
 
         Volatile.Write(ref shutdownDrainState, 2);
@@ -253,6 +236,8 @@ public partial class App : Avalonia.Application
         pluginManager.PluginsChanged += (_, _) => Dispatcher.UIThread.Post(async () =>
             await SynchronizeLiveSourcesAsync(pluginManager));
         // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
+        ServiceProvider.RegisterInstance<ICliCommandService>(new CliCommandService(pluginManager));
+        MigrateMcpSettings(appOptionsRepository, options, ServiceProvider.Resolve<PluginConfigurationStore>());
         var synchronizer = appServiceProvider.Resolve<PluginRuntimeSynchronizer>();
         synchronizer.ApplyPendingInstallsAtStartup();
         synchronizer.DiscoverPlugins(pluginPath);
@@ -260,7 +245,7 @@ public partial class App : Avalonia.Application
         ServiceProvider.ReregisterPluginsService();
         InitializePluginConsumers(pluginManager);
         this.pluginManager = pluginManager;
-        PluginRuntimeSynchronizer.ActivatePlugins(pluginManager);
+        synchronizer.ActivatePlugins();
     }
 
     internal static async Task SynchronizeLiveSourcesAsync(PluginManager manager)
@@ -366,6 +351,7 @@ public partial class App : Avalonia.Application
     /// </summary>
     internal static IContainer CreateAppServiceProvider()
     {
+        ServiceProvider.RegisterInstance<IStatusBarService>(new DesktopStatusBarService());
         ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
         ServiceProvider.RegisterInstance<PluginMenuExceptionTranslator>(
             (pluginId, exception) => LocalizationService.Current.FindExceptionTranslation(exception, pluginId));
@@ -379,18 +365,9 @@ public partial class App : Avalonia.Application
         return ServiceProvider.RegisterChildContainer(static registrator =>
         {
             registrator.Register<IMediaDriveProvider, SystemMediaDriveProvider>(Reuse.Singleton);
-            registrator.Register<McpServerHost>(Reuse.Singleton);
-            registrator.RegisterDelegate<InternetSourceRefreshService>(static resolver =>
-                new InternetSourceRefreshService(
-                    static () => ((Avalonia.Application.Current?.ApplicationLifetime as
-                        IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow)?.ActiveInternetSourceCatalog,
-                    resolver.Resolve<PluginManager>(),
-                    resolver.Resolve<ILogger<InternetSourceRefreshService>>(),
-                    () => resolver.Resolve<CatalogServiceHost>(IfUnresolved.ReturnDefault)), Reuse.Singleton);
             registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
-                new AppBackgroundServiceHost(
-                    [resolver.Resolve<InternetSourceRefreshService>()],
-                    resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
+                new AppBackgroundServiceHost([], resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
+            registrator.Register<PluginActivationService>(Reuse.Singleton);
             registrator.Register<PluginTranslationRegistry>(Reuse.Singleton);
             registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
                 (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),
@@ -428,53 +405,43 @@ public partial class App : Avalonia.Application
     /// </summary>
     public Task BackgroundServicesStarted => backgroundServicesStarted;
 
-    public async Task ApplyMcpSettingsAsync(CancellationToken cancellationToken = default)
+    private static void MigrateMcpSettings(AppOptionsDocumentRepository repository, AppOptionsDocument options,
+        PluginConfigurationStore settings)
     {
-        if (appServiceProvider is null)
+        if (options.HasMigratedMcpOptions)
         {
             return;
         }
 
-        var repositoryManager = appServiceProvider.Resolve<RepositoryManager>();
-        var appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
-        var options = appOptionsRepository.GetOrCreateAppOptions();
-        await ApplyMcpSettingsAsync(options, cancellationToken);
-    }
-
-    private async Task ApplyMcpSettingsAsync(AppOptionsDocument options, CancellationToken cancellationToken)
-    {
-        if (mcpServerHost is null || backgroundServiceHost is null)
+        const string pluginId = "skycd.mcp";
+        var migration = new Dictionary<string, IReadOnlyDictionary<string, string?>>();
+        if (settings.GetSettings(pluginId).Count == 0)
         {
-            return;
+            migration.Add(pluginId, new Dictionary<string, string?>
+            {
+                ["enabled"] = options.IsMcpServerEnabled.ToString(),
+                ["show_status_icon"] = options.IsMcpStatusIconVisible.ToString(),
+                ["port"] = options.McpPort.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["exposed_tools"] = options.ExposedMcpTools is null
+                    ? null
+                    : System.Text.Json.JsonSerializer.Serialize(options.ExposedMcpTools)
+            });
         }
 
-        mcpServerHost.UpdateConfiguration(options.IsMcpServerEnabled, options.McpPort, options.ExposedMcpTools);
-        if (options.IsMcpServerEnabled)
+        var mcpPage = options.OptionsCategoryId switch
         {
-            await backgroundServiceHost.AttachAsync(mcpServerHost, cancellationToken, reapply: true);
-        }
-        else
+            "mcp-tools" => "tools",
+            "mcp" => "server",
+            null when options.OptionsTabIndex == 12 => "tools",
+            null when options.OptionsTabIndex == 2 => "server",
+            _ => null
+        };
+        if (mcpPage is not null)
         {
-            await backgroundServiceHost.DetachAsync(mcpServerHost, cancellationToken);
-        }
-    }
-
-    public (bool IsRunning, string? BaseUrl) GetMcpStatus()
-    {
-        if (mcpServerHost is null)
-        {
-            return (false, null);
+            options.OptionsCategoryId = OptionsPluginPage.GetCategoryId(pluginId, mcpPage);
         }
 
-        return (mcpServerHost.IsRunning, mcpServerHost.BaseUrl);
-    }
-
-    /// <summary>Discovers the MCP tools the Options page lists; returns none before the host is resolved.</summary>
-    public Task<IReadOnlyList<SkyCD.Cli.Mcp.CliMcpToolDescriptor>> GetMcpToolsAsync(
-        CancellationToken cancellationToken = default)
-    {
-        return mcpServerHost is null
-            ? Task.FromResult<IReadOnlyList<SkyCD.Cli.Mcp.CliMcpToolDescriptor>>([])
-            : mcpServerHost.ListToolsAsync(cancellationToken);
+        options.HasMigratedMcpOptions = true;
+        settings.SaveBatch(migration, () => repository.Save(AppOptionsDocument.DocumentId, options));
     }
 }

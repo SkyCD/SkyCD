@@ -440,46 +440,4 @@ public partial class OptionsWindow : Window
         Width = Math.Min(TargetWidth, maxWidth);
         Height = Math.Min(TargetHeight, maxHeight);
     }
-
-    private async void OnCopyMcpUrlClicked(object? sender, RoutedEventArgs e)
-    {
-        await CopyMcpUrlAsync();
-    }
-
-    private async void OnMcpUrlDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if (sender is TextBox textBox)
-        {
-            textBox.SelectAll();
-        }
-
-        await CopyMcpUrlAsync();
-    }
-
-    private async Task CopyMcpUrlAsync()
-    {
-        if (DataContext is not OptionsDialogViewModel vm)
-        {
-            return;
-        }
-
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard is null)
-        {
-            vm.McpAlertMessage = LocalizationService.Current.Get(TextKeys.ClipboardIsUnavailable);
-            return;
-        }
-
-        vm.McpCopyTooltip = LocalizationService.Current.Get(TextKeys.Copied2);
-        await clipboard.SetTextAsync(vm.McpBaseUrl);
-        vm.McpAlertMessage = LocalizationService.Current.Format(TextKeys.CopiedMCPURL, vm.McpBaseUrl);
-
-        await Task.Delay(4000);
-        if (DataContext is OptionsDialogViewModel currentVm)
-        {
-            currentVm.McpCopyTooltip = LocalizationService.Current.Get(TextKeys.CopyURL);
-            currentVm.McpAlertMessage = string.Empty;
-        }
-    }
-
 }

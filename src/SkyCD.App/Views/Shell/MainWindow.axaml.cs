@@ -19,6 +19,8 @@ using SkyCD.App.Marketplace;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.App.Connectivity;
 using SkyCD.App.Plugins;
+using SkyCD.App.StatusBar;
+using SkyCD.SDK.Services;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
@@ -68,8 +70,6 @@ public partial class MainWindow : Window
     private FileFormatManager fileFormatManager;
     private MainWindowViewModel? subscribedViewModel;
     internal MainWindowViewModel? ActiveCaptureViewModel => System.Threading.Volatile.Read(ref subscribedViewModel);
-    internal MainWindowViewModel? ActiveInternetSourceCatalog =>
-        isSessionStateLoaded && IsVisible ? subscribedViewModel : null;
     private bool isCompletingConfirmedClose;
     private bool isActionErrorDialogOpen;
     private bool isSessionStateLoaded;
@@ -131,6 +131,7 @@ public partial class MainWindow : Window
         InitializeInternetFileDrag();
         NetworkAvailability.Current.ChangedState += OnNetworkAvailabilityChanged;
         RefreshNetworkStatusIndicator();
+        AttachPluginStatusBar((DesktopStatusBarService)ServiceProvider.ResolveHost<IStatusBarService>());
         LoadCatalogPassword();
         ApplyWindowBounds(LoadAppOptions());
         AttachPaneFocusHandlers();
@@ -143,6 +144,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             NetworkAvailability.Current.ChangedState -= OnNetworkAvailabilityChanged;
+            DetachPluginStatusBar();
             PluginFailure.Reported -= ReportPluginFailure;
             subscribedViewModel?.Dispose();
         };
@@ -489,26 +491,6 @@ public partial class MainWindow : Window
         MainStatusBar.IsNetworkOnline = NetworkAvailability.Current.IsOnline;
         MainStatusBar.NetworkStatusDescription = LocalizationService.Current.Get(
             MainStatusBar.IsNetworkOnline ? TextKeys.NetworkOnline : TextKeys.NetworkOffline);
-    }
-
-    private void RefreshMcpStatusIndicator()
-    {
-        if (Application.Current is not App app)
-        {
-            MainStatusBar.IsMcpStatusVisible = true;
-            MainStatusBar.McpStatusColor = "#9CA3AF";
-            MainStatusBar.McpStatusTooltip = LocalizationService.Current.Get(TextKeys.MCPServerUnavailable);
-            return;
-        }
-
-        var options = LoadAppOptions();
-        MainStatusBar.IsMcpStatusVisible = options.IsMcpStatusIconVisible;
-
-        var (isRunning, baseUrl) = app.GetMcpStatus();
-        MainStatusBar.McpStatusColor = isRunning ? "#22C55E" : "#9CA3AF";
-        MainStatusBar.McpStatusTooltip = isRunning
-            ? LocalizationService.Current.Format(TextKeys.MCPServerRunningAt, baseUrl ?? string.Empty)
-            : LocalizationService.Current.Get(TextKeys.MCPServerStopped);
     }
 
     private async Task RunUiActionAsync(Func<Task> action, [CallerMemberName] string handler = "")

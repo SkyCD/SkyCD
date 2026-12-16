@@ -61,12 +61,10 @@ public sealed class OptionsGridTests
 
     [AvaloniaTheory]
     [InlineData("details-columns")]
-    [InlineData("mcp-tools")]
     [InlineData("scan-rules")]
     public void GridCheckBoxesAreCenteredInTheirOwnCells(string category)
     {
         using var model = new OptionsDialogViewModel(["English"]);
-        model.SetMcpTools([("skycd.open", "open", "Open a catalog.")], null);
         model.SetScanExclusionRules(WellKnownScanExclusions.GetDefaultExclusionRules());
         model.RestoreSettingCategory(category, 0);
 
@@ -85,10 +83,6 @@ public sealed class OptionsGridTests
             var center = check.TranslatePoint(new Point(check.Bounds.Width / 2, check.Bounds.Height / 2), cell)!.Value;
             Assert.InRange(center.X, cell.Bounds.Width / 2 - 1.5, cell.Bounds.Width / 2 + 1.5);
             Assert.InRange(center.Y, cell.Bounds.Height / 2 - 1.5, cell.Bounds.Height / 2 + 1.5);
-            if (category == "mcp-tools")
-            {
-                Assert.Equal("skycd.open", AutomationProperties.GetName(check));
-            }
         }
         finally
         {

@@ -74,6 +74,8 @@ public sealed class AppOptionsDocument
     /// <summary>Format id used by the last successful catalog export; <c>null</c> means none yet.</summary>
     public string? LastExportFormatId { get; set; }
 
+    public bool HasMigratedMcpOptions { get; set; }
+
     public bool IsMcpServerEnabled { get; set; } = true;
 
     public int McpPort { get; set; } = 8765;

@@ -18,8 +18,6 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class OptionsDialogViewModel : ObservableObject, IDisposable
 {
     private const string PluginsSettingsCategoryId = "plugins-settings";
-    private const string McpCategoryId = "mcp";
-    private const int McpCategoryIndex = 2;
 
     private readonly HashSet<string> disabledPluginIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool> pendingPluginStates = new(StringComparer.OrdinalIgnoreCase);
@@ -175,15 +173,10 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     private bool isSynchronizingSidebarSelection;
     private readonly Dictionary<string, OptionsSidebarEntry> sidebarGroups = new(StringComparer.OrdinalIgnoreCase);
 
-    [ObservableProperty] private int mcpPort = 8765;
 
-    [ObservableProperty] private bool isMcpServerEnabled = true;
 
-    [ObservableProperty] private bool isMcpStatusIconVisible = true;
 
-    [ObservableProperty] private string mcpCopyTooltip = LocalizationService.Current.Get(TextKeys.CopyURL);
 
-    [ObservableProperty] private string mcpAlertMessage = string.Empty;
     [ObservableProperty] private StatusVariantItemViewModel? selectedStatusVariant;
     [ObservableProperty] private string statusAlertMessage = string.Empty;
 
@@ -191,7 +184,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
 
     public bool ShowCustomPropertyAlert => !string.IsNullOrWhiteSpace(CustomPropertyAlertMessage);
 
-    public bool ShowMcpAlert => !string.IsNullOrWhiteSpace(McpAlertMessage);
 
     public IReadOnlyList<OptionsSettingCategory> SettingCategories
     {
@@ -243,16 +235,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                 new(ToolbarCategoryId, LocalizationService.Current.Get(AppUiKeys.Toolbar), ToolbarCategoryIndex,
                     Group: uiGroup)
             ]);
-
-            // Every AI surface shares one appended group. MCP keeps its historical built-in index but is
-            // appended here so the group stays below the always-present pages.
-            var aiGroup = LocalizationService.Current.Get(AppUiKeys.AiGroup);
-            categories.Add(new(McpCategoryId, LocalizationService.Current.Get(TextKeys.MCP), McpCategoryIndex,
-                Group: aiGroup));
-
-            // Tool exposure applies to the MCP server itself, so the page stays available without AI plugins.
-            categories.Add(new(McpToolsCategoryId, LocalizationService.Current.Get(AppUiKeys.McpTools),
-                McpToolsCategoryIndex, Group: aiGroup));
 
             // Every plugin page is a configuration page. Data-management pages (locations, detectors, AI
             // settings) order themselves before plain settings pages through their descriptor.
@@ -321,12 +303,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         IsLanguageCategorySelected &&
         IsCurrentCategoryVisibleInSearch;
 
-    public bool IsMcpCategorySelected => SelectedBuiltInIndex == McpCategoryIndex;
     public bool IsStatusesCategorySelected => SelectedBuiltInIndex == 3;
-
-    public bool ShowMcpSection =>
-        IsMcpCategorySelected &&
-        IsCurrentCategoryVisibleInSearch;
 
     public bool ShowStatusesSection =>
         IsStatusesCategorySelected &&
@@ -338,15 +315,13 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ShowPluginActionsSection ||
         ShowPluginInfoSection ||
         ShowLanguageSection ||
-        ShowMcpSection ||
         ShowStatusesSection || ShowCustomPropertiesSection || ShowRequiredFieldsSection || ShowMimeTypesSection || ShowScanSection ||
         ShowScanExclusionsSection || ShowScanRulesSection || ShowScanCompletionSection || ShowScanNewItemSection || ShowScanPerformanceSection ||
         ShowDetailsColumnsSection || ShowToolbarSection ||
-        ShowMcpToolsSection || ShowRuntimesSection ||
+        ShowRuntimesSection ||
         ShowPluginSettingsSection || ShowPluginsSettingsSection ||
         ShowCollectionsSection;
 
-    public string McpBaseUrl => $"http://127.0.0.1:{McpPort}/mcp";
 
     public bool ShowNoSearchResults => !HasVisibleCategoryContent;
 
@@ -772,28 +747,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         NotifySettingsVisibilityChanged();
     }
 
-    partial void OnMcpPortChanged(int value)
-    {
-        if (value < 1)
-        {
-            McpPort = 1;
-            return;
-        }
-
-        if (value > 65535)
-        {
-            McpPort = 65535;
-            return;
-        }
-
-        OnPropertyChanged(nameof(McpBaseUrl));
-    }
-
-    partial void OnMcpAlertMessageChanged(string value)
-    {
-        OnPropertyChanged(nameof(ShowMcpAlert));
-    }
-
     partial void OnStatusAlertMessageChanged(string value)
     {
         OnPropertyChanged(nameof(ShowStatusAlert));
@@ -848,15 +801,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                 LocalizationService.Current.Get(AppUiKeys.CustomizeToolbarHint),
                 LocalizationService.Current.Get(AppUiKeys.ToolbarCommands),
                 LocalizationService.Current.Get(AppUiKeys.ToolbarButtons));
-        }
-
-        if (category.Id == McpToolsCategoryId)
-        {
-            return MatchesSearch(
-                LocalizationService.Current.Get(AppUiKeys.McpTools),
-                LocalizationService.Current.Get(AppUiKeys.McpServer),
-                "tools",
-                "exposed");
         }
 
         return false;
@@ -929,13 +873,11 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     private void RefreshLocalization()
     {
         OnPropertyChanged(nameof(SettingCategories));
-        McpCopyTooltip = LocalizationService.Current.Get(TextKeys.CopyURL);
         RefreshScanLocalization();
         RefreshDetailsColumnsLocalization();
         RefreshPluginPageDescriptors();
         RefreshCategoriesPreservingSelection();
         NotifySelectedPluginDetailsChanged();
-        NotifyMcpToolsLocalizationChanged();
         RefreshPluginRepositoryLocalization();
         OnPropertyChanged(nameof(InstalledSectionToggleLabel));
         OnPropertyChanged(nameof(MarketplaceSectionToggleLabel));
@@ -1047,11 +989,9 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsCurrentCategoryVisibleInSearch));
         OnPropertyChanged(nameof(IsPluginsCategorySelected));
         OnPropertyChanged(nameof(IsLanguageCategorySelected));
-        OnPropertyChanged(nameof(IsMcpCategorySelected));
         OnPropertyChanged(nameof(IsStatusesCategorySelected));
         OnPropertyChanged(nameof(ShowProjectSettingsSection));
         OnPropertyChanged(nameof(ShowPluginPathSection));
-        OnPropertyChanged(nameof(ShowMcpSection));
         OnPropertyChanged(nameof(ShowStatusesSection));
         OnPropertyChanged(nameof(ShowCustomPropertiesSection));
         OnPropertyChanged(nameof(ShowMimeTypesSection));
@@ -1086,8 +1026,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsScanPerformanceCategorySelected));
         OnPropertyChanged(nameof(ShowScanPerformanceSection));
         OnPropertyChanged(nameof(ShowRuntimesSection));
-        OnPropertyChanged(nameof(IsMcpToolsCategorySelected));
-        OnPropertyChanged(nameof(ShowMcpToolsSection));
         OnPropertyChanged(nameof(IsPluginsSettingsCategorySelected));
         OnPropertyChanged(nameof(ShowPluginsSettingsSection));
         OnPropertyChanged(nameof(ShowNoSearchResults));

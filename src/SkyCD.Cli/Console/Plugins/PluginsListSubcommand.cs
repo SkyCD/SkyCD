@@ -17,8 +17,10 @@ namespace SkyCD.Cli.Console.Plugins;
 
 [Command("list", Description = "core.message.cli_help.plugins_list.description",
     Usage = "%AppName% %CmdPath% [--json]")]
-internal sealed class PluginsListSubcommand : ICliPluginCapability
+internal sealed class PluginsListSubcommand : ICliPluginCapability, ISupportsJsonOutput
 {
+    bool ISupportsJsonOutput.JsonOutput { get; set; }
+
     [DefaultCommand]
     public async Task<int> Execute()
     {

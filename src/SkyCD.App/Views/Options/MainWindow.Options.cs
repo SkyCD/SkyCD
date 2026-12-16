@@ -58,9 +58,6 @@ public partial class MainWindow
         e.Dialog.InitializePluginPath(pluginPath);
         e.Dialog.PluginInstallRetryCount = Math.Max(0, options.PluginInstallRetryCount);
         e.Dialog.SetPluginRepositories(options.PluginRepositorySources);
-        e.Dialog.IsMcpServerEnabled = options.IsMcpServerEnabled;
-        e.Dialog.McpPort = options.McpPort;
-        e.Dialog.IsMcpStatusIconVisible = options.IsMcpStatusIconVisible;
         e.Dialog.SetStatusVariants(statusVariantRepository.GetOrdered());
         e.Dialog.SetCustomProperties(options.CustomProperties);
         e.Dialog.SetRequiredFieldRules(options.RequiredFieldRules);
@@ -70,7 +67,6 @@ public partial class MainWindow
             : options.Browser.DetailsColumns);
         LoadScanOptionsIntoDialog(e.Dialog, options);
         e.Dialog.SetMediaEjectionSupported(mediaEjector.IsPlatformSupported);
-        e.Dialog.InitializeMcpTools(options.ExposedMcpTools);
         e.Dialog.SetPluginConfigurations(ServiceProvider.Resolve<PluginConfigurationManager>(),
             PluginConfigurationTimeout, pluginManager.Plugins.Select(static plugin => plugin.Id));
         if (DataContext is MainWindowViewModel toolbarViewModel)
@@ -142,44 +138,16 @@ public partial class MainWindow
             e.Dialog.RestoreSettingCategory(requestedCategory, options.OptionsTabIndex);
 
             bool? accepted = false;
-            using var mcpDiscoveryCancellation = new CancellationTokenSource();
             try
             {
                 var dialogOwner = owner ?? this;
                 dialog.FitToOwnerScreen(dialogOwner);
                 var closed = dialog.ShowDialog<bool?>(dialogOwner);
-                _ = LoadMcpToolsAsync();
                 _ = e.Dialog.LoadInstalledPluginsAsync(token => LoadInstalledPluginSnapshotAsync(e.Dialog, token));
                 accepted = await closed;
-
-                async Task LoadMcpToolsAsync()
-                {
-                    if (Application.Current is not App app)
-                    {
-                        return;
-                    }
-
-                    try
-                    {
-                        var tools = await app.GetMcpToolsAsync(mcpDiscoveryCancellation.Token);
-                        if (!closed.IsCompleted)
-                        {
-                            e.Dialog.SetMcpTools(tools.Select(tool => (tool.Name, tool.CommandPath, tool.Description)),
-                                options.ExposedMcpTools);
-                        }
-                    }
-                    catch (OperationCanceledException) when (mcpDiscoveryCancellation.IsCancellationRequested)
-                    {
-                    }
-                    catch (Exception exception)
-                    {
-                        logger.LogDebug(exception, "Could not load MCP tools for Options.");
-                    }
-                }
             }
             finally
             {
-                mcpDiscoveryCancellation.Cancel();
                 e.Dialog.CompleteLanguageSelection(accepted == true);
             }
             if (accepted == true)
@@ -195,10 +163,6 @@ public partial class MainWindow
                 options.PluginPath = e.Dialog.PluginPath;
                 options.PluginInstallRetryCount = e.Dialog.PluginInstallRetryCount;
                 options.PluginRepositorySources = repositorySources.Count == 0 ? null : repositorySources.ToList();
-                options.IsMcpServerEnabled = e.Dialog.IsMcpServerEnabled;
-                options.McpPort = e.Dialog.McpPort;
-                options.IsMcpStatusIconVisible = e.Dialog.IsMcpStatusIconVisible;
-                options.ExposedMcpTools = e.Dialog.GetExposedMcpTools()?.ToList();
                 options.Language = e.Dialog.SelectedLanguage.CultureCode;
                 options.OptionsTabIndex = Math.Max(0, e.Dialog.SelectedSettingCategory?.BuiltInIndex ?? 0);
                 options.OptionsCategoryId = e.Dialog.SelectedSettingCategory?.Id;
@@ -249,11 +213,6 @@ public partial class MainWindow
                     pluginScanGate.Release();
                 }
                 ApplyLanguage(options.Language);
-                if (Application.Current is App app)
-                {
-                    await app.ApplyMcpSettingsAsync();
-                }
-                RefreshMcpStatusIndicator();
                 RefreshNetworkStatusIndicator();
                 if (DataContext is MainWindowViewModel vm)
                 {

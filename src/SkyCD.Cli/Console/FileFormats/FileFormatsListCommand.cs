@@ -16,8 +16,10 @@ namespace SkyCD.Cli.Console.FileFormats;
 
 [Command("list", Description = "core.message.cli_help.file_formats_list.description",
     Usage = "%AppName% %CmdPath% [--json]")]
-internal sealed class FileFormatsListCommand : ICliPluginCapability
+internal sealed class FileFormatsListCommand : ICliPluginCapability, ISupportsJsonOutput
 {
+    bool ISupportsJsonOutput.JsonOutput { get; set; }
+
     [DefaultCommand]
     public async Task<int> Execute()
     {

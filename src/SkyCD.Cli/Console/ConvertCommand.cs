@@ -18,8 +18,10 @@ namespace SkyCD.Cli.Console;
 
 [Command("convert", Description = "core.message.cli_help.convert.description",
     Usage = "%AppName% %CmdPath% --in <file> --out <file> [--in-format <id>] [--format <id>] [--json]")]
-internal sealed class ConvertCommand : ICliPluginCapability
+internal sealed class ConvertCommand : ICliPluginCapability, ISupportsJsonOutput
 {
+    bool ISupportsJsonOutput.JsonOutput { get; set; }
+
     [DefaultCommand]
     public async Task<int> Execute(
         [Option("in")] string? inputPath = null,

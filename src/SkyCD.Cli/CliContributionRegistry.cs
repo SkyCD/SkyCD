@@ -20,6 +20,9 @@ internal sealed class CliContributionRegistry : IDisposable
 
     public IReadOnlyCollection<string> CommandPaths => commandPaths.ToArray();
 
+    internal IEnumerable<RegisteredCliContribution> RegisteredCommands => commandHandlers.Values
+        .Where(command => !collisionErrors.ContainsKey(command.CommandPath));
+
     public IReadOnlyDictionary<string, string?> CommandDescriptions => commandHandlers.ToDictionary(
         static pair => pair.Key,
         static pair => CliText.ResolveHelp(pair.Value.CommandInstance.GetType().GetCustomAttribute<CommandAttribute>()?.Description,

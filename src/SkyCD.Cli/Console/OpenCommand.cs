@@ -15,8 +15,10 @@ namespace SkyCD.Cli.Console;
 
 [Command("open", Description = "core.message.cli_help.open.description",
     Usage = "%AppName% %CmdPath% <file> [--format <id>] [--json]")]
-internal sealed class OpenCommand : ICliPluginCapability
+internal sealed class OpenCommand : ICliPluginCapability, ISupportsJsonOutput
 {
+    bool ISupportsJsonOutput.JsonOutput { get; set; }
+
     [DefaultCommand]
     public async Task<int> Execute(
         [Operand] string? file = null,

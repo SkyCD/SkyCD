@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.Plugins;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Plugin.Runtime.Activation;
+using SkyCD.Core.BackgroundServices;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -32,8 +32,11 @@ public sealed class DesktopPluginActivationTests
             repositories.For<PluginDocument>());
         var store = new PluginConfigurationStore(repositories.For<PluginConfigurationDocument>());
         var configuration = new PluginConfigurationManager(manager, store);
-        var activation = new PluginActivationService();
-        var enabled = new SettingsAwareCapability();
+        var stops = new List<string>();
+        var appWorker = new AppWorker(stops);
+        var backgroundServices = new AppBackgroundServiceHost([appWorker]);
+        var activation = new PluginActivationService(backgroundServices);
+        var enabled = new SettingsAwareCapability { OnStop = () => stops.Add("plugin") };
         var disabled = new SettingsAwareCapability();
         store.SaveSettings("test.enabled", new Dictionary<string, string?> { ["backend"] = "ai:saved" });
         store.SaveSettings("test.disabled", new Dictionary<string, string?> { ["backend"] = "ai:disabled" });
@@ -42,6 +45,7 @@ public sealed class DesktopPluginActivationTests
         manager.SavePluginEnabledStates([("test.enabled", true), ("test.disabled", false)]);
         manager.ApplyDiscovery(discovery);
 
+        await backgroundServices.StartAsync(CancellationToken.None);
         try
         {
             PluginRuntimeSynchronizer.ActivatePlugins(manager, configuration, activation);
@@ -52,7 +56,21 @@ public sealed class DesktopPluginActivationTests
         }
         finally
         {
-            await activation.DeactivateAllAsync();
+            await backgroundServices.StopAsync(CancellationToken.None);
+        }
+
+        Assert.Equal(["plugin", "host"], stops);
+        Assert.Equal(0, activation.ActiveCount);
+    }
+
+    private sealed class AppWorker(List<string> stops) : IAppBackgroundService
+    {
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            stops.Add("host");
+            return Task.CompletedTask;
         }
     }
 
@@ -68,6 +86,8 @@ public sealed class DesktopPluginActivationTests
 
     private sealed class SettingsAwareCapability : IPluginSettingsConsumer, IActivatablePluginCapability
     {
+        public Action? OnStop { get; init; }
+
         public string? Backend { get; private set; }
 
         public string? BackendAtActivation { get; private set; }
@@ -81,6 +101,10 @@ public sealed class DesktopPluginActivationTests
             return Task.CompletedTask;
         }
 
-        public Task DeactivateAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DeactivateAsync(CancellationToken cancellationToken = default)
+        {
+            OnStop?.Invoke();
+            return Task.CompletedTask;
+        }
     }
 }
