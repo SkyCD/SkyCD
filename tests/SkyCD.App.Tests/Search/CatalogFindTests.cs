@@ -255,8 +255,8 @@ public sealed class CatalogFindTests
         Assert.Null(catalog.SelectedTreeNode);
         Assert.Equal("folder", Assert.Single(catalog.TreeNodes).Key);
         Assert.Contains(catalog.BrowserItems, entry => entry.Id == "loose");
-        using var advanced = catalog.CreateAdvancedCatalogFindDialogViewModel();
-        Assert.Equal(string.Empty, advanced.ScopeRootId);
+        var advanced = catalog.CreateAdvancedSearchSession();
+        Assert.Equal(string.Empty, advanced.SubtreeId);
         catalog.SelectedTreeNode = Assert.Single(catalog.TreeNodes);
         Assert.Equal("nested", Assert.Single(catalog.BrowserItems).Id);
         Assert.True(catalog.NavigateToParentFolderCommand.CanExecute(null));

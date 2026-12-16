@@ -220,7 +220,6 @@ public partial class MainWindow : Window
             subscribedViewModel.ExportCatalogRequested -= OnExportCatalogRequested;
             subscribedViewModel.AboutRequested -= OnAboutRequested;
             subscribedViewModel.FindCatalogRequested -= OnFindCatalogRequested;
-            subscribedViewModel.AdvancedFindRequested -= OnAdvancedFindRequested;
             subscribedViewModel.OptionsRequested -= OnOptionsRequested;
             subscribedViewModel.PropertiesRequested -= OnPropertiesRequested;
             subscribedViewModel.FillMissingDataRequested -= OnFillMissingDataRequested;
@@ -254,7 +253,6 @@ public partial class MainWindow : Window
             subscribedViewModel.ExportCatalogRequested += OnExportCatalogRequested;
             subscribedViewModel.AboutRequested += OnAboutRequested;
             subscribedViewModel.FindCatalogRequested += OnFindCatalogRequested;
-            subscribedViewModel.AdvancedFindRequested += OnAdvancedFindRequested;
             subscribedViewModel.OptionsRequested += OnOptionsRequested;
             subscribedViewModel.PropertiesRequested += OnPropertiesRequested;
             subscribedViewModel.FillMissingDataRequested += OnFillMissingDataRequested;

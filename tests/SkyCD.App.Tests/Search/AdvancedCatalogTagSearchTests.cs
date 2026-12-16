@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Catalog.Search;
 using System.Collections.Generic;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;

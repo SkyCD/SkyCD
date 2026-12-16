@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Catalog.Search;
 using SkyCD.Core.Catalog;
 using SkyCD.Core.Diagnostics;
 using SkyCD.SDK.Capabilities.Sources;
@@ -199,7 +200,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public event EventHandler? ExportCatalogRequested;
     public event EventHandler? AboutRequested;
     public event EventHandler? FindCatalogRequested;
-    public event EventHandler<AdvancedFindDialogRequestedEventArgs>? AdvancedFindRequested;
     public event EventHandler<OptionsDialogRequestedEventArgs>? OptionsRequested;
     public event EventHandler? DetailsColumnsChanged;
     public event EventHandler<PropertiesDialogRequestedEventArgs>? PropertiesRequested;
@@ -1489,29 +1489,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public CatalogFindDialogViewModel CreateCatalogFindDialogViewModel() =>
         new(GetAllCatalogEntries(), NavigateToFindResult);
 
-    [RelayCommand]
-    private void AdvancedFindCatalog() => AdvancedFindRequested?.Invoke(
-        this, new AdvancedFindDialogRequestedEventArgs { Dialog = CreateAdvancedCatalogFindDialogViewModel() });
-
-    public AdvancedCatalogFindDialogViewModel CreateAdvancedCatalogFindDialogViewModel()
-    {
-        var entries = ProjectLocations(GetAllCatalogEntries());
-        return new AdvancedCatalogFindDialogViewModel(
-            entries,
-            NavigateToFindResult,
-            DiscoverSearchableMetadataKeys(entries),
-            DiscoverCustomPropertyKeys(entries),
-            DiscoverStatusValues(entries),
-            collectionService,
-            () =>
-            {
-                MarkCatalogEdited(isUndoRecorded: false);
-                RefreshCollectionsMenuItems();
-            },
-            SelectedTreeNode?.Key ?? string.Empty,
-            BuildContributedSearchFields());
-    }
-
     private IReadOnlyList<ContributedSearchFieldDefinition> BuildContributedSearchFields() =>
         catalogFeatures?.GetAdvancedSearchFields()
             .Select(field => new ContributedSearchFieldDefinition(
@@ -1522,43 +1499,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     ? null
                     : document => field.SelectValue(ToCatalogRecord(document))))
             .ToArray() ?? [];
-
-    private static IReadOnlyList<string> DiscoverSearchableMetadataKeys(IReadOnlyList<CatalogDocument> entries) =>
-        entries.SelectMany(entry => entry.Properties)
-            .Where(pair => CatalogMetadataProperties.IsSearchableProperty(pair.Key, pair.Value))
-            .Select(pair => pair.Key).Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase).ToArray();
-
-    private static IReadOnlyList<string> DiscoverCustomPropertyKeys(IReadOnlyList<CatalogDocument> entries)
-    {
-        var keys = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in entries)
-        {
-            foreach (var property in entry.Properties)
-            {
-                if (!string.IsNullOrWhiteSpace(property.Key))
-                {
-                    keys.Add(property.Key);
-                }
-            }
-        }
-
-        return keys.ToArray();
-    }
-
-    private static IReadOnlyList<string> DiscoverStatusValues(IReadOnlyList<CatalogDocument> entries)
-    {
-        var values = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in entries)
-        {
-            if (!string.IsNullOrWhiteSpace(entry.Status))
-            {
-                values.Add(entry.Status);
-            }
-        }
-
-        return values.ToArray();
-    }
 
     public string? ResolveAddToListParentId(AddToListTargetPlacement placement, string? targetParentId)
     {

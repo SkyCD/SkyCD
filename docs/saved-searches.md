@@ -1,7 +1,8 @@
 # Saved searches
 
-Advanced Find can save a named filter definition, load it into the filter editor,
-and update the selected saved search. Scope, combination, typed predicates and
+Install and enable the [Advanced Search plugin](https://github.com/SkyCD/SkyCD.Plugin.Feature.AdvancedSearch)
+to open **Edit > Advanced find**. The dialog can save a named filter definition,
+load it into the filter editor, and update the selected saved search. Scope, combination, typed predicates and
 sort settings are persisted with the query version. Rename and delete saved
 searches through Manage Collections; they are identified as saved searches there.
 

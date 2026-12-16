@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Catalog.Search;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -105,8 +106,88 @@ public static class AdvancedCatalogSearchService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return AdvancedCatalogFindDialogViewModel.SortMatches(
+        return SortMatches(
             matches.Select(match => match.Result).ToArray(), query.SortKey, query.SortDescending);
+    }
+
+    internal static IReadOnlyList<CatalogFindResult> SortMatches(
+        IReadOnlyList<CatalogFindResult> matches,
+        AdvancedFindSortKey sortKey,
+        bool descending)
+    {
+        if (matches.Count == 0)
+        {
+            return matches;
+        }
+
+        IOrderedEnumerable<CatalogFindResult> ordered = sortKey switch
+        {
+            AdvancedFindSortKey.Name => matches
+                .OrderBy(static match => match.Document.Name, StringComparer.OrdinalIgnoreCase),
+            AdvancedFindSortKey.Size => matches
+                .OrderBy(static match => match.Document.Size),
+            AdvancedFindSortKey.Type => matches
+                .OrderBy(static match => match.Document.Type.ToString(), StringComparer.Ordinal),
+            AdvancedFindSortKey.Status => matches
+                .OrderBy(static match => match.Document.Status is null, Comparer<bool>.Default)
+                .ThenBy(static match => match.Document.Status, StringComparer.OrdinalIgnoreCase),
+            _ => matches
+                .OrderBy(static match => match.FullPath, StringComparer.OrdinalIgnoreCase)
+        };
+
+        ordered = ordered
+            .ThenBy(static match => match.FullPath, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(static match => match.Document.Id, StringComparer.Ordinal);
+        var sorted = ordered.ToArray();
+        if (descending)
+        {
+            Array.Reverse(sorted);
+        }
+
+        return sorted;
+    }
+
+    private static void ValidatePredicate(AdvancedCatalogPredicate predicate)
+    {
+        var needsKey = predicate.Field is AdvancedCatalogField.CustomProperty or AdvancedCatalogField.Metadata
+            or AdvancedCatalogField.Contributed;
+        if (needsKey && string.IsNullOrWhiteSpace(predicate.Key))
+        {
+            throw new AdvancedCatalogQueryException(
+                "Predicate for field '{0}' requires a non-empty key.",
+                predicate.Field.ToString());
+        }
+
+        if (!needsKey && !string.IsNullOrWhiteSpace(predicate.Key))
+        {
+            throw new AdvancedCatalogQueryException(
+                "Predicate for field '{0}' must not specify a key.",
+                predicate.Field.ToString());
+        }
+
+        if (predicate.Operator is AdvancedCatalogOperator.IsMissing or AdvancedCatalogOperator.IsPresent)
+        {
+            return;
+        }
+
+        if (predicate.Operator == AdvancedCatalogOperator.OneOf)
+        {
+            if (predicate.Values is null || predicate.Values.Count == 0)
+            {
+                throw new AdvancedCatalogQueryException(
+                    "Operator '{0}' requires at least one comparison value.",
+                    predicate.Operator.ToString());
+            }
+
+            return;
+        }
+
+        if (predicate.Value is null)
+        {
+            throw new AdvancedCatalogQueryException(
+                "Operator '{0}' requires a comparison value.",
+                predicate.Operator.ToString());
+        }
     }
 
     internal static bool ContainsQuickFindPredicate(CatalogQueryGroup group) =>
@@ -177,7 +258,7 @@ public static class AdvancedCatalogSearchService
             {
                 throw new AdvancedCatalogQueryException("Query predicate is invalid.");
             }
-            predicate.Validate();
+            ValidatePredicate(predicate);
         }
 
         foreach (var nested in group.Groups)

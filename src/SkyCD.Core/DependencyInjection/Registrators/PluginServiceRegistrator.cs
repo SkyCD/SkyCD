@@ -1,3 +1,5 @@
+using SkyCD.Plugin.Host.Modal;
+using SkyCD.SDK.Capabilities.Modal;
 using System;
 using System.IO;
 using System.Linq;
@@ -293,6 +295,10 @@ public sealed class PluginServiceRegistrator
                 plugins.SelectMany(plugin => plugin.Capabilities.OfType<IHasSecretProperties>()),
                 resolvePluginId: capability => plugins.FirstOrDefault(plugin =>
                     plugin.Capabilities.Any(candidate => ReferenceEquals(candidate, capability)))?.Id),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<ModalExtensionManager>(resolver => new ModalExtensionManager(
+            plugins.SelectMany(plugin => plugin.Capabilities.OfType<IModalPluginCapability>()),
+            resolver.Resolve<ILogger<ModalExtensionManager>>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<MenuExtensionManager>(resolver =>
         {
