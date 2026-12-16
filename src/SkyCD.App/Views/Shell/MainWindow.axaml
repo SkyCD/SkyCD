@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sdkUi="clr-namespace:SkyCD.SDK.Capabilities.Ui;assembly=SkyCD.SDK"
+        xmlns:imaging="clr-namespace:SkyCD.Imaging.Converters;assembly=SkyCD.UI.Imaging"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
@@ -47,7 +49,7 @@
         <converters:CatalogIconConverter x:Key="IconConverter" />
         <converters:StatusBadgeIconConverter x:Key="StatusBadgeIconConverter" />
         <!-- Menu row metrics live in Styles/MenuStyles.axaml so every menu surface shares them. -->
-        <ContextMenu x:Key="BrowserContextMenu" ItemsSource="{Binding BrowserContextMenuItems}" />
+        <ContextMenu x:Key="BrowserContextMenu" ItemsSource="{Binding BrowserContextMenuItems}" Opening="OnPluginContextMenuOpening" />
         <ContextMenu x:Key="DetailsHeaderContextMenu" ItemsSource="{Binding DetailsHeaderMenuItems}" />
     </Window.Resources>
 
@@ -55,6 +57,7 @@
         <Menu DockPanel.Dock="Top" IsEnabled="{Binding IsCatalogInteractionEnabled}">
             <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.FileMenu}}"
                       ItemsSource="{Binding FileMenuItems}"
+                      SubmenuOpened="OnPluginMenuOpened"
                       views:CommandStatusHint.Enabled="True"
                       views:CommandStatusHint.Description="{Binding TopMenuItems[0].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
@@ -70,6 +73,7 @@
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
             <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.ToolsMenu}}"
                       ItemsSource="{Binding ToolsMenuItems}"
+                      SubmenuOpened="OnPluginMenuOpened"
                       views:CommandStatusHint.Enabled="True"
                       views:CommandStatusHint.Description="{Binding TopMenuItems[3].Description}"
                       ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
@@ -90,7 +94,32 @@
 
         <DockPanel DockPanel.Dock="Bottom" IsVisible="{Binding IsStatusBarShown}">
             <Border DockPanel.Dock="Right" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ThemeBorderMidBrush}">
-                <StackPanel x:Name="PluginStatusBar" Orientation="Horizontal" />
+                <ItemsControl x:Name="PluginStatusBar">
+                    <ItemsControl.Resources>
+                        <imaging:BitmapBytesConverter x:Key="StatusBarBitmapConverter" />
+                    </ItemsControl.Resources>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="sdkUi:StatusBarIcon">
+                            <Border IsVisible="{Binding IsVisible}" Background="Transparent" Focusable="True"
+                                    Padding="{DynamicResource SkyGapXXs}"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="{Binding Tooltip}"
+                                    ToolTip.Tip="{Binding Tooltip}"
+                                    Tapped="OnPluginStatusIconTapped"
+                                    DoubleTapped="OnPluginStatusIconDoubleTapped"
+                                    KeyDown="OnPluginStatusIconKeyDown">
+                                <Image Source="{Binding Icon, Converter={StaticResource StatusBarBitmapConverter}}"
+                                       Width="{DynamicResource SkyFontCaption}"
+                                       Height="{DynamicResource SkyFontCaption}" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Border>
             <cs:StatusBar x:Name="MainStatusBar"
                           IsMcpStatusVisible="False"
@@ -161,7 +190,7 @@
                     </DataTemplate>
                 </views:CatalogTreeView.ItemTemplate>
                 <views:CatalogTreeView.ContextMenu>
-                    <ContextMenu ItemsSource="{Binding TreeContextMenuItems}" />
+                    <ContextMenu ItemsSource="{Binding TreeContextMenuItems}" Opening="OnPluginContextMenuOpening" />
                 </views:CatalogTreeView.ContextMenu>
             </views:CatalogTreeView>
 

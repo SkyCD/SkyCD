@@ -19,6 +19,8 @@ using SkyCD.App.Marketplace;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.App.Connectivity;
 using SkyCD.App.Plugins;
+using SkyCD.App.StatusBar;
+using SkyCD.SDK.Services;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
@@ -132,8 +134,7 @@ public partial class MainWindow : Window
         InitializeInternetFileDrag();
         NetworkAvailability.Current.ChangedState += OnNetworkAvailabilityChanged;
         RefreshNetworkStatusIndicator();
-        pluginManager.PluginsChanged += OnStatusBarPluginsChanged;
-        RefreshPluginStatusBar();
+        AttachPluginStatusBar((DesktopStatusBarService)ServiceProvider.ResolveHost<IStatusBarService>());
         LoadCatalogPassword();
         ApplyWindowBounds(LoadAppOptions());
         AttachPaneFocusHandlers();
@@ -146,8 +147,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             NetworkAvailability.Current.ChangedState -= OnNetworkAvailabilityChanged;
-            pluginManager.PluginsChanged -= OnStatusBarPluginsChanged;
-            PluginStatusBar.Children.Clear();
+            DetachPluginStatusBar();
             PluginFailure.Reported -= ReportPluginFailure;
             subscribedViewModel?.Dispose();
         };
@@ -361,6 +361,17 @@ public partial class MainWindow : Window
             Title = baseTitle;
         }
     }
+
+    private void OnPluginMenuOpened(object? sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, e.Source))
+        {
+            subscribedViewModel?.RefreshTopMenuState();
+        }
+    }
+
+    private void OnPluginContextMenuOpening(object? sender, CancelEventArgs e) =>
+        subscribedViewModel?.RefreshTopMenuState();
 
     internal static bool ShouldSuspendPluginMenuTimeout(Window owner, bool isProgressVisible) =>
         isProgressVisible || !owner.IsEnabled || owner.OwnedWindows.Any(window => window.IsDialog && window.IsVisible);

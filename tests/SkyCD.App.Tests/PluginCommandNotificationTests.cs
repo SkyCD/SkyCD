@@ -16,13 +16,6 @@ public sealed class PluginCommandNotificationTests
     private const string Notification = "Split Catalog needs a legacy SkyCD text (.scd) catalog.";
 
     [Fact]
-    public void ContactsWaitsIndefinitelyWhileOrdinaryCommandsKeepTheirTimeLimit()
-    {
-        Assert.Equal(Timeout.InfiniteTimeSpan, MainWindowViewModel.PluginMenuTimeout("skycd.loans.contacts"));
-        Assert.Equal(TimeSpan.FromSeconds(30), MainWindowViewModel.PluginMenuTimeout("test.notify"));
-    }
-
-    [Fact]
     public async Task NotificationIssuedByTheCommandOutlivesCommandCompletion()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default(),

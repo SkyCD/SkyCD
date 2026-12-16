@@ -1,4 +1,4 @@
-namespace SkyCD.FileFormats;
+namespace SkyCD.App.Localization;
 
 internal static class LegacyCaseLossNames
 {

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using SkyCD.FileFormats;
 using SkyCD.SDK.Capabilities.FileFormats;
 
 using SkyCD.Presentation.Localization;

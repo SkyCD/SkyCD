@@ -13,7 +13,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
-using SkyCD.FileFormats;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Catalog;
 
@@ -355,7 +354,7 @@ internal static class CatalogImport
     private static PathEntry CreatePathEntry(string path, long size, bool isDirectory, string? icon)
     {
         var normalizedPath = path.Trim();
-        var isHttps = LegacyImportPathIdentity.TryGetHttpsUri(normalizedPath, out var uri);
+        var isHttps = Uri.TryCreate(normalizedPath, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
         return new PathEntry(normalizedPath, size, isHttps, isHttps ? uri!.Host : null, isDirectory, icon);
     }
 
@@ -850,7 +849,7 @@ internal static class CatalogImport
                 continue;
             }
 
-            var parts = LegacyImportPathIdentity.SplitFileSystemPath(pathEntry.Path);
+            var parts = SplitFileSystemPath(pathEntry.Path);
             if (parts.Length == 0)
             {
                 if (pathEntry.Properties is not null)
@@ -974,7 +973,7 @@ internal static class CatalogImport
             return CreateHttpsResourceId(CreateImportedNodeId(null, domain), anchor.Path);
         }
 
-        var parts = LegacyImportPathIdentity.SplitFileSystemPath(anchor.Path);
+        var parts = SplitFileSystemPath(anchor.Path);
         if (parts.Length == 0)
         {
             return null;
@@ -1153,9 +1152,12 @@ internal static class CatalogImport
     {
         // Catalog paths and URLs can exceed Couchbase's document-ID limit.
         // Hash each parent/name pair so IDs stay bounded at every tree depth.
-        var identity = parentId + "/" + (ignoreCase ? LegacyImportPathIdentity.Fold(name) : name);
+        var identity = parentId + "/" + (ignoreCase ? name.ToLowerInvariant() : name);
         return "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
     }
+
+    private static string[] SplitFileSystemPath(string path) => path.Replace('\\', '/')
+        .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private sealed record PathEntry(string Path, long Size, bool IsHttps, string? Domain, bool IsDirectory, string? Icon = null,
         PropertiesCollection? Properties = null, string? SourceId = null, string? Status = null,

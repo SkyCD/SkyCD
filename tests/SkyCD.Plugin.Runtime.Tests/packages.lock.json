@@ -22,7 +22,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.86, 3.0.0-alpha.86]",
         "resolved": "3.0.0-alpha.86",
-        "contentHash": "82QzBdDMVqfoYF5GsqVhHn4rbr+e2PFF2NBuM7x2k5E6xvl38MggDDhhWNxeH090gQvkbqkb7Whwn1XgwpHMpw=="
+        "contentHash": "VMwN4cEsaavxBL4c5yqvF+hHxOIvVoI30gdYA6J7wqgTHt3N7sTsboOmTZ3Czhefi75SVkEowC/n1+BxL8J/9Q=="
       },
       "SkyCD.UI.Localization": {
         "type": "Direct",
@@ -404,14 +404,6 @@
           "SkyCD.SDK": "[3.0.0-alpha.45]"
         }
       },
-      "SkyCD.Text.Encodings": {
-        "type": "Transitive",
-        "resolved": "1.0.0",
-        "contentHash": "TtWyKrU4egKeW3oU8JXgNhYLQCEuBBlHsHuaeAYkFrK/tn7anqPHjx8jMNCRvanqj1JGeWQVq6neScjIibs5Jw==",
-        "dependencies": {
-          "UTF.Unknown": "2.8.0"
-        }
-      },
       "SkyCD.Text.Formatting": {
         "type": "Transitive",
         "resolved": "1.0.0",
@@ -471,11 +463,6 @@
           "System.IO.Pipelines": "11.0.1",
           "System.Text.Encodings.Web": "11.0.1"
         }
-      },
-      "UTF.Unknown": {
-        "type": "Transitive",
-        "resolved": "2.8.0",
-        "contentHash": "bpDbg9Hjuenm/vMhxavOb/cLivRBQxhU4Dc6iRPPoEUM80qlAnRQ7c2niLQJPxLV/XBEGGhda5cNLkcQuHxULA=="
       },
       "xunit.abstractions": {
         "type": "Transitive",
@@ -540,7 +527,6 @@
           "SkyCD.Logging": "[0.1.0-alpha.1, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.86, 3.0.0-alpha.86]",
-          "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.UI.Localization": "[0.1.0-alpha.5, 0.1.0-alpha.5]"
         }
       },

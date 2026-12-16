@@ -51,6 +51,9 @@ public sealed class DiscoveredPluginFactory
             BindPluginService(factory.GetCatalogServiceResolver(), plugin.Id)),
         new(typeof(IUserConfigurationService), (factory, plugin) =>
             BindPluginService(factory.resolveUserConfigurationService.Invoke, plugin.Id)),
+        new(typeof(IStatusBarService), (factory, _) => factory.resolveStatusBarService?.Invoke() is { } statusBar
+            ? () => statusBar
+            : null),
         new(typeof(ICliCommandService), (factory, _) => factory.resolveCliCommandService?.Invoke() is { } commands
             ? () => commands
             : null),
@@ -115,6 +118,7 @@ public sealed class DiscoveredPluginFactory
         return () => service.Value;
     }
 
+    private readonly Func<IStatusBarService?>? resolveStatusBarService;
     private readonly Func<ICliCommandService?>? resolveCliCommandService;
     private readonly Func<string, IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
@@ -153,9 +157,11 @@ public sealed class DiscoveredPluginFactory
         Func<PluginCatalogServiceResolver?>? resolveCatalogServiceProvider = null,
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
         Func<string, IRuntimeManager>? resolveRuntimeService = null,
-        Func<ICliCommandService?>? resolveCliCommandService = null)
+        Func<ICliCommandService?>? resolveCliCommandService = null,
+        Func<IStatusBarService?>? resolveStatusBarService = null)
     {
         this.resolveCliCommandService = resolveCliCommandService;
+        this.resolveStatusBarService = resolveStatusBarService;
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDataStorage = resolveDataStorage;

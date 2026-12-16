@@ -95,7 +95,6 @@ message:
     failed_to_open_catalog: "Failed to open catalog: {0}"
     save_catalog: "Save catalog"
     failed_to_save_catalog: "Failed to save catalog: {0}"
-    legacy_https_dot_segment: "Legacy SCD and CSCD cannot save the entry ‘{0}’ below an HTTPS address. Rename the entry or choose another format."
     failed_to_save_catalog_access_denied: "SkyCD cannot write to {0}. If Windows controlled folder access is on, allow SkyCD, or save to another folder."
     failed_to_save_catalog_access_denied_unix: "SkyCD could not get write access to {0}. Check the folder permissions or save to another folder."
     failed_to_save_catalog_staging: "SkyCD could not prepare the elevated save in the temporary folder {0}. Check that the folder exists, that you can write to it, and that it has free space. You can also save the catalog to another folder."

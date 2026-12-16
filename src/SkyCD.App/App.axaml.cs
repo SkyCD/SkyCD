@@ -19,6 +19,7 @@ using SkyCD.App.InternetSources;
 using SkyCD.App.PluginHost;
 using SkyCD.App.Views;
 using SkyCD.App.Marketplace;
+using SkyCD.App.StatusBar;
 using SkyCD.Cli.Automation;
 using SkyCD.App.Plugins;
 using SkyCD.Database.CouchbaseLite;
@@ -360,6 +361,7 @@ public partial class App : Avalonia.Application
     /// </summary>
     internal static IContainer CreateAppServiceProvider()
     {
+        ServiceProvider.RegisterInstance<IStatusBarService>(new DesktopStatusBarService());
         ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
         ServiceProvider.RegisterInstance<PluginMenuExceptionTranslator>(
             (pluginId, exception) => LocalizationService.Current.FindExceptionTranslation(exception, pluginId));

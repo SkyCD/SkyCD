@@ -95,7 +95,6 @@ message:
     failed_to_open_catalog: "Nepavyko atverti katalogo: {0}"
     save_catalog: "Įrašyti katalogą"
     failed_to_save_catalog: "Nepavyko įrašyti katalogo: {0}"
-    legacy_https_dot_segment: "Senaisiais SCD ir CSCD formatais negalima įrašyti elemento „{0}“ po HTTPS adresu. Pervadinkite elementą arba pasirinkite kitą formatą."
     failed_to_save_catalog_access_denied: "„SkyCD“ negali įrašyti į {0}. Jei įjungta kontroliuojama prieiga prie aplankų sistemoje „Windows“, leiskite „SkyCD“ arba įrašykite į kitą aplanką."
     failed_to_save_catalog_access_denied_unix: "„SkyCD“ nepavyko gauti leidimo įrašyti į {0}. Patikrinkite aplanko prieigos teises arba įrašykite į kitą aplanką."
     failed_to_save_catalog_staging: "„SkyCD“ nepavyko paruošti įrašymo administratoriaus teisėmis laikinajame aplanke {0}. Patikrinkite, ar aplankas yra, ar galima į jį įrašyti ir ar jame yra laisvos vietos, arba įrašykite katalogą į kitą aplanką."
