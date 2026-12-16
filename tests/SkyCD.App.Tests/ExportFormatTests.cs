@@ -290,10 +290,106 @@ public sealed class ExportFormatTests
         Assert.Equal(timestamp, writer.Records[1].Properties["LastWriteTime"]);
     }
 
+    [Fact]
+    public async Task ExportSurfacesWriterReportedLossAndDecliningLeavesTheTargetUntouched()
+    {
+        var service = new CatalogSaveService(new FileFormatManager(
+            [new LossyFormat("fixture-lossy", ".lossy",
+                [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Status, 2)])]));
+        using var workspace = new TestWorkspace();
+        var target = workspace.CreateFile("export.lossy", "original");
+        CatalogSavePreview? preview = null;
+
+        var exported = await service.ExportWithElevatedRetryAsync(target, "fixture-lossy", BuildDocuments(), [], null,
+            confirmLoss: value =>
+            {
+                preview = value;
+                return Task.FromResult(false);
+            });
+
+        Assert.Null(exported);
+        Assert.Equal("original", await File.ReadAllTextAsync(target));
+        Assert.NotNull(preview);
+        Assert.Equal("fixture-lossy", preview.FormatDisplayName);
+        Assert.Contains(preview.Items, item =>
+            item.Category == FileFormatDataLossCategories.Entries && item.Name == FileFormatDataLossFields.Status);
+    }
+
+    [Fact]
+    public async Task ExportWritesTheTargetAfterReportedLossIsConfirmed()
+    {
+        var service = new CatalogSaveService(new FileFormatManager(
+            [new LossyFormat("fixture-lossy", ".lossy",
+                [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Status, 2)])]));
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("export.lossy");
+        var confirmed = false;
+
+        var exported = await service.ExportWithElevatedRetryAsync(target, "fixture-lossy", BuildDocuments(), [], null,
+            confirmLoss: _ =>
+            {
+                confirmed = true;
+                return Task.FromResult(true);
+            });
+
+        Assert.Equal("fixture-lossy", exported);
+        Assert.True(confirmed);
+        Assert.Equal("fixture-lossy", await File.ReadAllTextAsync(target));
+    }
+
+    [Fact]
+    public async Task ExportDoesNotConfirmWhenNothingWouldBeLost()
+    {
+        var service = new CatalogSaveService(new FileFormatManager([new FixtureFormat("fixture-lossless", ".lossless")]));
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("export.lossless");
+        var prompted = false;
+
+        var exported = await service.ExportWithElevatedRetryAsync(target, "fixture-lossless", BuildDocuments(), [], null,
+            confirmLoss: _ =>
+            {
+                prompted = true;
+                return Task.FromResult(true);
+            });
+
+        Assert.Equal("fixture-lossless", exported);
+        Assert.False(prompted);
+        Assert.Equal("fixture-lossless", await File.ReadAllTextAsync(target));
+    }
+
+    [Fact]
+    public async Task ExportConfirmationIncludesCatalogScopeLoss()
+    {
+        var service = new CatalogSaveService(new FileFormatManager([new FixtureFormat("fixture-lossless", ".lossless")]));
+        using var workspace = new TestWorkspace();
+        var target = workspace.GetPath("export.lossless");
+        FileFormatDataLossItem[] scope = [new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 3)];
+        CatalogSavePreview? preview = null;
+
+        var exported = await service.ExportWithElevatedRetryAsync(target, "fixture-lossless", BuildDocuments(), scope, null,
+            confirmLoss: value =>
+            {
+                preview = value;
+                return Task.FromResult(false);
+            });
+
+        Assert.Null(exported);
+        Assert.False(File.Exists(target));
+        Assert.Equal("statusDefinitions", Assert.Single(preview!.Items).Name);
+    }
+
     private sealed class MarkedExporter() : FixtureCatalog("marked", ".data"), IFileExporter;
 
     private sealed class FixtureFormat(string id, string extension, int priority = 0)
         : FixtureWriter(id, extension, canRead: false, priority), IFileExporter;
+
+    private sealed class LossyFormat(string id, string extension, FileFormatDataLossItem[] entryLoss)
+        : FixtureWriter(id, extension, canRead: false, priority: 0), IFileExporter
+    {
+        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+            IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(entryLoss);
+    }
 
     private class FixtureCatalog(string id, string extension, int priority = 0)
         : FixtureWriter(id, extension, canRead: true, priority), IFileReader
