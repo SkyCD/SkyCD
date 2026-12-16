@@ -1,8 +1,8 @@
 # In-process background services
 
-SkyCD runs long-lived work (the MCP server today, live synchronization later) inside the
-desktop process. These are not Windows services or system daemons: catalog data, plugin state
-and MCP tool bridging belong to the signed-in user and the running application.
+SkyCD runs long-lived work such as the MCP listener and live synchronization inside the desktop
+process. The [MCP plugin](https://github.com/SkyCD/SkyCD.Plugin.Feature.MCP) supplies the listener,
+and the desktop host reads the MCP settings and passes CLI tools through SDK contracts.
 
 `SkyCD.Core.BackgroundServices.IAppBackgroundService` defines the lifecycle:
 
@@ -31,7 +31,7 @@ disposed; `App.Exit` remains a last-resort cleanup path.
 registrator.Register<LiveSyncService>(Reuse.Singleton);
 registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
     new AppBackgroundServiceHost(
-        [resolver.Resolve<McpServerHost>(), resolver.Resolve<LiveSyncService>()],
+        [resolver.Resolve<McpPluginWorker>(), resolver.Resolve<LiveSyncService>()],
         resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
 ```
 

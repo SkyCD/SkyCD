@@ -52,7 +52,8 @@
         <PackageReference Include="IconPacks.Avalonia" Version="2.0.0" />
         <PackageReference Include="SkyCD.Resource.Icons.LlmBackends" Version="0.2.0" />
         <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="11.0.0" />
-        <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
+        <!-- Supply the shared web runtime to plugins loaded inside the desktop process. -->
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\SkyCD.Presentation\SkyCD.Presentation.csproj" />

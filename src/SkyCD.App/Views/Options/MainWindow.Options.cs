@@ -164,7 +164,7 @@ public partial class MainWindow
                     try
                     {
                         var tools = await app.GetMcpToolsAsync(mcpDiscoveryCancellation.Token);
-                        if (!closed.IsCompleted)
+                        if (!closed.IsCompleted && tools.Count > 0)
                         {
                             e.Dialog.SetMcpTools(tools.Select(tool => (tool.Name, tool.CommandPath, tool.Description)),
                                 options.ExposedMcpTools);

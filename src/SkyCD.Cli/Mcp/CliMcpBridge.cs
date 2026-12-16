@@ -13,10 +13,11 @@ using SkyCD.Cli.Console;
 using SkyCD.Cli.Console.FileFormats;
 using SkyCD.Cli.Console.Plugins;
 using SkyCD.Cli.Enum;
+using SkyCD.SDK.Capabilities.Mcp;
 
 namespace SkyCD.Cli.Mcp;
 
-public sealed class CliMcpBridge
+public sealed class CliMcpBridge : IMcpToolProvider
 {
     private static readonly IReadOnlyDictionary<string, Type> BuiltInCommandTypeMap = BuildBuiltInCommandTypeMap();
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -95,7 +96,10 @@ public sealed class CliMcpBridge
                 Success: false,
                 ExitCode: (int)result.ExitCode,
                 Data: null,
-                Error: string.IsNullOrWhiteSpace(errorText) ? "Command failed." : errorText);
+                Error: string.IsNullOrWhiteSpace(errorText) ? "Command failed." : errorText)
+            {
+                ClientError = GetCatalogValidationMessage(toolName, result.ExitCode, errorText)
+            };
         }
 
         var outputText = stdout.ToString();
@@ -105,6 +109,27 @@ public sealed class CliMcpBridge
             ExitCode: (int)result.ExitCode,
             Data: data,
             Error: null);
+    }
+
+    private static string? GetCatalogValidationMessage(string toolName, CliExitCodes exitCode, string errorText)
+    {
+        if (exitCode != CliExitCodes.InvalidArguments)
+        {
+            return null;
+        }
+
+        var firstErrorLine = errorText.Split('\n', 2)[0].TrimEnd('\r');
+        return (toolName, firstErrorLine) switch
+        {
+            ("skycd.open", "Missing required argument: <file>") => "Provide the required file argument.",
+            ("skycd.open", { } error) when error.StartsWith("File not found:", StringComparison.Ordinal) =>
+                "The specified catalog file does not exist.",
+            ("skycd.convert", "Missing required options: --in <file> --out <file>") =>
+                "Provide both the in and out options.",
+            ("skycd.convert", { } error) when error.StartsWith("Input file not found:", StringComparison.Ordinal) =>
+                "The specified input catalog file does not exist.",
+            _ => null
+        };
     }
 
     private static CliMcpToolExecutionResult UnknownTool(string toolName) =>
