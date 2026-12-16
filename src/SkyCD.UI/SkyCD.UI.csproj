@@ -6,7 +6,7 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.UI.Components" Version="[$(SkyCdUiComponentsVersion)]" />
-        <PackageReference Include="SkyCD.UI.Localization" Version="[0.1.0-alpha.5]" />
+        <PackageReference Include="SkyCD.UI.Localization" Version="[$(SkyCdUiLocalizationVersion)]" />
         <PackageReference Include="SkyCD.UI.Imaging" Version="0.1.2" />
         <PackageReference Include="Avalonia.Themes.Simple" Version="12.1.6" />
         <PackageReference Include="SkyCD.Resource.Icons.Lobe" Version="6.21.0" />

@@ -12,6 +12,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Couchbase.Lite;
+using SkyCD.Core.Localization;
 using SkyCD.Core.Storage;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;

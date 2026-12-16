@@ -1,3 +1,4 @@
+using SkyCD.Core.Localization;
 using SkyCD.Presentation.Localization;
 using System;
 using System.IO;

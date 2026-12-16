@@ -1,4 +1,5 @@
 #if NATIVE_ASCD_CONFORMANCE
+using SkyCD.Core.Localization;
 using SkyCD.Plugin.FileFormat.NativeSkyCD;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Services;

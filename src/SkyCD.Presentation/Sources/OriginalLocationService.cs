@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using SkyCD.Core.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
