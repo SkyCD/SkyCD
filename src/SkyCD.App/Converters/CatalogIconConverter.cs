@@ -6,6 +6,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using IconifyBundle;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -168,10 +169,9 @@ public sealed class CatalogIconConverter : IValueConverter
         {
             try
             {
-                // The default file icon paints the real-emoji variant of the legacy asset (issue #3129).
-                // The packaged bitmap is deleted, so the mapping is the only source; a path with no
-                // emoji variant resolves to null instead of loading a bitmap.
-                return defaultFileIcon ??= AssetEmojiMapping.Load(AssetEmojiMapping.DefaultFileIconAsset);
+                // The default file icon paints the Twemoji replacement of the deleted legacy asset
+                // (issue #3129), resolved the same way as every other icon in the shared pipeline.
+                return defaultFileIcon ??= IconArtworkResolver.Create(Twemoji.OpticalDisk);
             }
             catch
             {

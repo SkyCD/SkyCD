@@ -55,6 +55,20 @@ public sealed class AppIconAssetTests
     }
 
     [Fact]
+    public void ReplacedAssets_ShipOnlyTheWindowChromeIcon()
+    {
+        // Issue #3129: every other raster asset was replaced by Twemoji artwork and deleted; only the
+        // OS window/taskbar icon stays because no emoji can replace an .ico file.
+        var assets = Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Assets");
+        var shipped = Directory.EnumerateFiles(assets, "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(assets, file).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(["skycd.ico"], shipped);
+    }
+
+    [Fact]
     public void Icon_EveryFrameUsesFullAlphaRange()
     {
         var icon = IconFile.Read(FindIconPath());
@@ -68,12 +82,17 @@ public sealed class AppIconAssetTests
 
     private static string FindIconPath()
     {
+        return Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Assets", "skycd.ico");
+    }
+
+    private static string FindRepoRoot()
+    {
         var current = new DirectoryInfo(AppContext.BaseDirectory);
         while (current is not null)
         {
             if (File.Exists(Path.Combine(current.FullName, "SkyCD.slnx")))
             {
-                return Path.Combine(current.FullName, "src", "SkyCD.App", "Assets", "skycd.ico");
+                return current.FullName;
             }
 
             current = current.Parent;

@@ -210,6 +210,14 @@ public sealed class IconResolutionIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void CatalogIconConverter_DefaultFileIconPaintsTheMediaReplacement()
+    {
+        // Issue #3129: the deleted add-from-media.png resolves to the optical-disc Twemoji artwork.
+        var fallback = Assert.IsType<Avalonia.Media.DrawingImage>(CatalogIconConverter.Resolve(null));
+        Assert.Same(IconArtworkResolver.Shared.ResolveEmoji("💿"), fallback);
+    }
+
+    [Fact]
     public void IconArtworkResolver_SharesTwemojiImagesWithToolbarAndLanguagePicker()
     {
         var folder = Assert.IsType<Avalonia.Media.DrawingImage>(

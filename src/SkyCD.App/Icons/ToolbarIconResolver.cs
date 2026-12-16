@@ -7,6 +7,7 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using IconifyBundle;
 
 namespace SkyCD.App.Icons;
 
@@ -14,9 +15,9 @@ namespace SkyCD.App.Icons;
 /// Resolves a <c>ToolbarCommandDescriptor.IconPath</c> to the image a toolbar button or an Options list row
 /// shows (issue #933). A key of the form <c>ToolbarIcon.*</c> is colored Twemoji artwork (issue #1022); a key
 /// no longer covered falls back to the project-owned glyph dictionary
-/// <c>avares://SkyCD.App/Styles/ToolbarIcons.axaml</c>. An application asset path such as
-/// <c>/Assets/new.png</c> paints its real-emoji variant from <see cref="AssetEmojiMapping"/> (issue #3129),
-/// and only a path with no emoji variant is still loaded as a bitmap.
+/// <c>avares://SkyCD.App/Styles/ToolbarIcons.axaml</c>. A legacy application asset path such as
+/// <c>/Assets/new.png</c> paints its Twemoji replacement from the table below (issue #3129),
+/// and only a path with no replacement is still loaded as a bitmap.
 /// </summary>
 /// <remarks>
 /// An icon is a <see cref="DrawingImage"/>, so it rerenders at any scaling instead of being resampled. The
@@ -40,6 +41,23 @@ public static class ToolbarIconResolver
 
     /// <summary>Bitmap assets by application asset path.</summary>
     private static readonly ConcurrentDictionary<string, IImage> Assets = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The Twemoji replacement behind every deleted legacy raster asset (issue #3129). Each entry names a
+    /// <see cref="Twemoji"/> member directly so IconifyBundle materialises its artwork at compile time.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Func<Icon>> LegacyArtwork =
+        new Dictionary<string, Func<Icon>>(StringComparer.Ordinal)
+        {
+            ["/Assets/add-from-media.png"] = () => Twemoji.OpticalDisk,
+            ["/Assets/add-from-folder.png"] = () => Twemoji.FileFolder,
+            ["/Assets/add-from-internet.png"] = () => Twemoji.GlobeShowingEuropeAfrica,
+            ["/Assets/capture-camera.png"] = () => Twemoji.VideoCamera,
+            ["/Assets/new.png"] = () => Twemoji.PageFacingUp,
+            ["/Assets/open.png"] = () => Twemoji.OpenFileFolder,
+            ["/Assets/save.png"] = () => Twemoji.FloppyDisk,
+            ["/Assets/network-folder.ico"] = () => Twemoji.CardFileBox,
+        };
 
     /// <summary>
     /// Seam for tests: return the colored image for a key, or null to take the monochrome glyph branch.
@@ -89,9 +107,9 @@ public static class ToolbarIconResolver
             throw MissingGlyph(reference);
         }
 
-        // Colored Twemoji artwork first, so every legacy asset path paints its emoji variant; a path with
-        // no emoji variant keeps loading as a bitmap for compatibility with persisted references.
-        var image = AssetEmojiMapping.Load(reference)
+        // Colored Twemoji artwork first, so every legacy asset path paints its replacement; a path with
+        // no replacement keeps loading as a bitmap for compatibility with persisted references.
+        var image = (LegacyArtwork.TryGetValue(reference, out var legacy) ? IconArtworkResolver.Create(legacy()) : null)
             ?? (AssetLoaderOverride is { } assetLoader
                 ? assetLoader(reference)
                 : new Avalonia.Media.Imaging.Bitmap(AssetLoader.Open(new Uri($"avares://SkyCD.App{reference}"))));

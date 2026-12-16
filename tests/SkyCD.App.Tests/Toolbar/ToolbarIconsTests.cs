@@ -8,6 +8,7 @@ using Avalonia.Media;
 using SkyCD.App.Converters;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
+using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 
@@ -121,11 +122,44 @@ public sealed class ToolbarIconsTests : IDisposable
         Assert.Equal(["ToolbarIcon.Undo"], requested);
     }
 
+    private static readonly (string Asset, string Emoji, string Artwork)[] LegacyReplacements =
+    [
+        ("/Assets/add-from-media.png", "💿", "optical-disk"),
+        ("/Assets/add-from-folder.png", "📁", "file-folder"),
+        ("/Assets/add-from-internet.png", "🌍", "globe-showing-europe-africa"),
+        ("/Assets/capture-camera.png", "📹", "video-camera"),
+        ("/Assets/new.png", "📄", "page-facing-up"),
+        ("/Assets/open.png", "📂", "open-file-folder"),
+        ("/Assets/save.png", "💾", "floppy-disk"),
+        ("/Assets/network-folder.ico", "🗃", "card-file-box"),
+    ];
+
+    [Fact]
+    public void Resolver_PaintsLegacyAssetPathsWithTheirTwemojiReplacements()
+    {
+        // Issue #3129: every deleted raster asset paints its Twemoji replacement, verified against the
+        // lookup library, and never reaches the bitmap loader.
+        ToolbarIconResolver.GlyphLoaderOverride = key =>
+            throw new InvalidOperationException($"Unexpected glyph lookup for '{key}'.");
+        ToolbarIconResolver.AssetLoaderOverride = path =>
+            throw new InvalidOperationException($"Unexpected bitmap load for '{path}'.");
+
+        foreach (var (asset, emoji, artwork) in LegacyReplacements)
+        {
+            Assert.Equal(artwork, TwemojiAssetCatalog.FindByEmoji(emoji)?.Name);
+            var image = Assert.IsType<DrawingImage>(ToolbarIconResolver.Resolve(asset));
+            Assert.True(image.Size.Width > 0);
+            Assert.True(image.Size.Height > 0);
+            Assert.Same(IconArtworkResolver.Shared.ResolveEmoji(emoji), image);
+            Assert.Same(image, ToolbarIconResolver.Resolve(asset));
+        }
+    }
+
     [Fact]
     public void Resolver_KeepsAssetPathsOnTheBitmapPath()
     {
-        // Issue #3129 moved every packaged asset behind AssetEmojiMapping, so the bitmap branch only
-        // serves paths with no emoji variant — a plugin or persisted reference the lookup does not cover.
+        // Issue #3129 deleted every packaged asset, so the bitmap branch only serves paths with no
+        // Twemoji replacement — a plugin or persisted reference the lookup does not cover.
         var assetRequests = new System.Collections.Generic.List<string>();
         ToolbarIconResolver.GlyphLoaderOverride = key =>
             throw new InvalidOperationException($"Unexpected glyph lookup for '{key}'.");
