@@ -62,8 +62,10 @@ public sealed class DynamicResourceResolutionTests
 
     private static IEnumerable<string> SourceFiles() =>
         new[] { "src", "Plugins" }
+            .Select(folder => Path.Combine(FindRepoRoot(), folder))
+            .Where(Directory.Exists)
             .SelectMany(folder => Directory.EnumerateFiles(
-                Path.Combine(FindRepoRoot(), folder), "*.*", SearchOption.AllDirectories))
+                folder, "*.*", SearchOption.AllDirectories))
             .Where(file => file.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase)
                 || file.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
             .Where(file => !IsBuildOutput(file))
