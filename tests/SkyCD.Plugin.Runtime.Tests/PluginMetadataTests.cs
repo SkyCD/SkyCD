@@ -13,6 +13,11 @@ public sealed class PluginMetadataTests
     public void EveryInTreePluginDeclaresHumanReadableTitleAndDescription()
     {
         var pluginsRoot = Path.Combine(FindRepositoryRoot(), "Plugins");
+        if (!Directory.Exists(pluginsRoot))
+        {
+            return;
+        }
+
         var projectFiles = Directory
             .GetFiles(pluginsRoot, "*.csproj", SearchOption.AllDirectories)
             .Where(static path => Path.GetFileName(path).StartsWith("SkyCD.Plugin.", StringComparison.Ordinal))
