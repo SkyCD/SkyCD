@@ -6,6 +6,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using IconifyBundle;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -24,7 +25,7 @@ public sealed class CatalogIconConverter : IValueConverter
     private const int DefaultIconSize = 16;
     private static readonly ConcurrentDictionary<int, ConcurrentDictionary<string, IImage?>> IconCaches = new();
     private static readonly object DefaultIconCacheLock = new();
-    private static Bitmap? defaultFileIcon;
+    private static IImage? defaultFileIcon;
 
     public static IIconResolver? CustomResolver { get; set; }
 
@@ -162,13 +163,15 @@ public sealed class CatalogIconConverter : IValueConverter
         return FileIconResolver.ResolveExtension(ext, pixelSize) ?? GetDefaultFileIcon();
     }
 
-    private static Bitmap? GetDefaultFileIcon()
+    private static IImage? GetDefaultFileIcon()
     {
         lock (DefaultIconCacheLock)
         {
             try
             {
-                return defaultFileIcon ??= LoadBitmap("avares://SkyCD.App/Assets/add-from-media.png");
+                // The default file icon paints the Twemoji replacement of the deleted legacy asset
+                // (issue #3129), resolved the same way as every other icon in the shared pipeline.
+                return defaultFileIcon ??= IconArtworkResolver.Create(Twemoji.OpticalDisk);
             }
             catch
             {

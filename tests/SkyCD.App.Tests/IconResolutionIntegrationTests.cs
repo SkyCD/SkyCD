@@ -20,6 +20,9 @@ using Xunit;
 
 namespace SkyCD.App.Tests;
 
+// Serialized with the other icon suites: they share the static ArtworkRenderer image cache whose
+// DrawingImage instances are thread-affine, plus the converter/resolver static overrides.
+[Collection("Icon artwork")]
 public sealed class IconResolutionIntegrationTests : IDisposable
 {
     static IconResolutionIntegrationTests()
@@ -204,6 +207,14 @@ public sealed class IconResolutionIntegrationTests : IDisposable
             Assert.True(image.Size.Height > 0);
             Assert.Same(image, CatalogIconConverter.Resolve(key));
         }
+    }
+
+    [Fact]
+    public void CatalogIconConverter_DefaultFileIconPaintsTheMediaReplacement()
+    {
+        // Issue #3129: the deleted add-from-media.png resolves to the optical-disc Twemoji artwork.
+        var fallback = Assert.IsType<Avalonia.Media.DrawingImage>(CatalogIconConverter.Resolve(null));
+        Assert.Same(IconArtworkResolver.Shared.ResolveEmoji("💿"), fallback);
     }
 
     [Fact]

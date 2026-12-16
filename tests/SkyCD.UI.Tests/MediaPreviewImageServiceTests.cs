@@ -193,8 +193,9 @@ public sealed class MediaPreviewImageServiceTests
     };
 
 
-    private static byte[] RepositoryPng() =>
-        File.ReadAllBytes(Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Assets", "new.png"));
+    // A minimal valid 1x1 PNG, embedded so thumbnail tests do not depend on shipped app assets.
+    private static byte[] RepositoryPng() => Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
 
     private sealed class FaultingDecoder : IPreviewImageDecoder
     {
@@ -216,19 +217,4 @@ public sealed class MediaPreviewImageServiceTests
             Task.FromResult<Avalonia.Media.IImage?>(null);
     }
 
-    private static string FindRepoRoot()
-    {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current is not null)
-        {
-            if (File.Exists(Path.Combine(current.FullName, "SkyCD.slnx")))
-            {
-                return current.FullName;
-            }
-
-            current = current.Parent;
-        }
-
-        throw new InvalidOperationException("Could not locate repository root.");
-    }
 }
