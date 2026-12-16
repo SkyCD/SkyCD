@@ -13,6 +13,7 @@ using SkyCD.Cli.Enum;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Cli.Automation;
 
@@ -20,10 +21,6 @@ public sealed class CliCommandService : ICliCommandService
 {
     private static readonly IReadOnlyDictionary<string, Type> BuiltInCommandTypeMap = CliHost.GetSystemCommandTypes()
         .ToDictionary(command => command.Path, command => command.Type, StringComparer.OrdinalIgnoreCase);
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
     private readonly PluginManager? pluginManager;
 
     public CliCommandService(PluginManager? pluginManager = null)
@@ -36,7 +33,7 @@ public sealed class CliCommandService : ICliCommandService
         .Select(command => BuildDescriptor(command.Key, command.Value))
         .ToArray();
 
-    public async Task<CliCommandResult> ExecuteAsync(
+    public async Task<JsonNode?> ExecuteAsync(
         string commandPath,
         IReadOnlyDictionary<string, JsonNode?>? arguments = null,
         CancellationToken cancellationToken = default)
@@ -44,12 +41,12 @@ public sealed class CliCommandService : ICliCommandService
         cancellationToken.ThrowIfCancellationRequested();
         if (!DiscoverCommands().TryGetValue(commandPath, out var commandType))
         {
-            return UnknownCommand(commandPath);
+            throw UnknownCommand(commandPath);
         }
 
         if (CliHost.HasSubcommands(commandType) && arguments?.ContainsKey("args") == true)
         {
-            return new CliCommandResult(false, (int)CliExitCodes.InvalidArguments, null,
+            throw new CliCommandExecutionException(commandPath, (int)CliExitCodes.InvalidArguments,
                 "Invoke a subcommand by its full command path.");
         }
 
@@ -60,31 +57,30 @@ public sealed class CliCommandService : ICliCommandService
         var result = BuiltInCommandTypeMap.ContainsKey(commandPath)
             ? await host.TryRunAsync(args, cancellationToken)
             : await host.TryRunRegisteredCommandAsync(commandPath, args, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!result.Handled)
         {
-            return UnknownCommand(commandPath);
+            throw UnknownCommand(commandPath);
         }
 
-        var errorText = stderr.ToString().Trim();
         if (result.ExitCode != CliExitCodes.Success)
         {
-            return new CliCommandResult(
-                Success: false,
-                ExitCode: (int)result.ExitCode,
-                Data: null,
-                Error: string.IsNullOrWhiteSpace(errorText) ? "Command failed." : errorText)
-            {
-                ClientError = GetCatalogValidationMessage(commandPath, result.ExitCode, errorText)
-            };
+            var diagnostic = stderr.ToString().Trim();
+            throw new CliCommandExecutionException(commandPath, (int)result.ExitCode,
+                string.IsNullOrEmpty(diagnostic) ? "Command failed." : diagnostic,
+                GetCatalogValidationMessage(commandPath, result.ExitCode, diagnostic));
         }
 
-        var outputText = stdout.ToString();
-        var data = NormalizeToolOutput(commandPath, outputText);
-        return new CliCommandResult(
-            Success: true,
-            ExitCode: (int)result.ExitCode,
-            Data: data,
-            Error: null);
+        var output = stdout.ToString();
+        try
+        {
+            return string.IsNullOrWhiteSpace(output) ? null : JsonNode.Parse(output);
+        }
+        catch (JsonException exception)
+        {
+            throw new CliCommandExecutionException(commandPath, (int)CliExitCodes.CommandFailed,
+                "The command emitted invalid JSON.", innerException: exception);
+        }
     }
 
     private static string? GetCatalogValidationMessage(string commandPath, CliExitCodes exitCode, string errorText)
@@ -108,9 +104,8 @@ public sealed class CliCommandService : ICliCommandService
         };
     }
 
-    private static CliCommandResult UnknownCommand(string commandPath) =>
-        new(Success: false, ExitCode: (int)CliExitCodes.InvalidArguments, Data: null,
-            Error: $"Unknown command '{commandPath}'.");
+    private static CliCommandExecutionException UnknownCommand(string commandPath)
+        => new(commandPath, (int)CliExitCodes.InvalidArguments, $"Unknown command '{commandPath}'.");
 
     private static CliCommandDescriptor BuildDescriptor(string commandPath, Type commandType)
     {
@@ -127,11 +122,9 @@ public sealed class CliCommandService : ICliCommandService
             }
         }
 
-        return new CliCommandDescriptor(commandPath, schema, CreateOutputSchema(commandPath))
-        {
-            Description = CliText.ResolveHelp(commandType.GetCustomAttribute<CommandAttribute>()?.Description,
-                CultureInfo.GetCultureInfo("en"))
-        };
+        var description = CliText.ResolveHelp(commandType.GetCustomAttribute<CommandAttribute>()?.Description,
+            CultureInfo.GetCultureInfo("en"));
+        return new CliCommandDescriptor(commandPath, description, schema, CreateOutputSchema(commandPath));
     }
 
     private static JsonObject CreateOutputSchema(string commandPath)
@@ -147,21 +140,7 @@ public sealed class CliCommandService : ICliCommandService
     }
 
     private static JsonObject CreateGenericOutputSchema()
-    {
-        return new JsonObject
-        {
-            ["type"] = "object",
-            ["description"] = "Normalized CLI command result.",
-            ["properties"] = new JsonObject
-            {
-                ["success"] = new JsonObject { ["type"] = "boolean" },
-                ["command"] = new JsonObject { ["type"] = "string" },
-                ["data"] = new JsonObject { ["description"] = "Parsed JSON output when command returns JSON." },
-                ["output"] = new JsonObject { ["type"] = "string", ["description"] = "Plain text output when JSON is not returned." },
-                ["error"] = new JsonObject { ["type"] = "string" }
-            }
-        };
-    }
+        => new() { ["description"] = "The command's JSON output." };
 
     private static JsonObject CreateOpenOutputSchema()
     {
@@ -200,24 +179,12 @@ public sealed class CliCommandService : ICliCommandService
     }
 
     private static JsonObject CreateFileFormatsListOutputSchema()
-    {
-        return new JsonObject
+        => new()
         {
-            ["type"] = "object",
+            ["type"] = "array",
             ["description"] = "List of supported file formats.",
-            ["properties"] = new JsonObject
-            {
-                ["success"] = new JsonObject { ["type"] = "boolean" },
-                ["command"] = new JsonObject { ["type"] = "string", ["const"] = "fileformats list" },
-                ["data"] = new JsonObject
-                {
-                    ["type"] = "array",
-                    ["description"] = "Array of format descriptors."
-                },
-                ["error"] = new JsonObject { ["type"] = "string" }
-            }
+            ["items"] = new JsonObject { ["type"] = "object" }
         };
-    }
 
     private static JsonObject CreatePluginsListOutputSchema()
     {
@@ -412,58 +379,5 @@ public sealed class CliCommandService : ICliCommandService
         }
 
         return commands;
-    }
-
-    private static JsonNode? TryParseJson(string output)
-    {
-        if (string.IsNullOrWhiteSpace(output))
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<JsonNode>(output, JsonOptions);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static JsonObject NormalizeToolOutput(string commandPath, string output)
-    {
-        var parsed = TryParseJson(output);
-        if (parsed is JsonObject objectPayload)
-        {
-            return objectPayload;
-        }
-
-        if (parsed is not null)
-        {
-            return new JsonObject
-            {
-                ["success"] = true,
-                ["command"] = commandPath,
-                ["data"] = parsed
-            };
-        }
-
-        var trimmed = output.Trim();
-        if (string.IsNullOrWhiteSpace(trimmed))
-        {
-            return new JsonObject
-            {
-                ["success"] = true,
-                ["command"] = commandPath
-            };
-        }
-
-        return new JsonObject
-        {
-            ["success"] = true,
-            ["command"] = commandPath,
-            ["output"] = trimmed
-        };
     }
 }

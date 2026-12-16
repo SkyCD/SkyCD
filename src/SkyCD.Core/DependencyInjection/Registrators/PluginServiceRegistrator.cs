@@ -1,7 +1,6 @@
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.SDK.Capabilities.Modal;
 using System;
-using SkyCD.SDK.Capabilities.Cli;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;

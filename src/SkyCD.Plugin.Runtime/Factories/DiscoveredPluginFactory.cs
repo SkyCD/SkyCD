@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;

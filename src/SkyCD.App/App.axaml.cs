@@ -20,7 +20,6 @@ using SkyCD.App.PluginHost;
 using SkyCD.App.Views;
 using SkyCD.App.Marketplace;
 using SkyCD.Cli.Automation;
-using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.App.Plugins;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;

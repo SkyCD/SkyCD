@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.Enum;
 using SkyCD.Cli.Automation;
+using SkyCD.SDK.Capabilities.Cli;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 #if MARKETPLACE_CONFORMANCE
@@ -78,7 +79,7 @@ public sealed class CliCommandServiceTests
             var tools = bridge.AvailableCommands;
             var tool = Assert.Single(tools, item => item.CommandPath == toolName);
             Assert.DoesNotContain(tools, command => command.CommandPath == "fixture-text");
-            Assert.False((await bridge.ExecuteAsync("fixture-text")).Success);
+            await Assert.ThrowsAsync<CliCommandExecutionException>(() => bridge.ExecuteAsync("fixture-text"));
             var input = new Dictionary<string, JsonNode?>
             {
                 ["args"] = marketplace ? new JsonArray("--store", workspace.GetPath("inventory.json")) : new JsonArray()
@@ -86,15 +87,14 @@ public sealed class CliCommandServiceTests
 
             var result = await bridge.ExecuteAsync(tool.CommandPath, input);
 
-            Assert.True(result.Success, result.Error);
-            Assert.Empty(Assert.IsType<JsonArray>(result.Data?[collection]));
+            Assert.Empty(Assert.IsType<JsonArray>(result?[collection]));
 
             manager.SavePluginEnabledStates([(pluginId, false)]);
             manager.Discover(pluginPath, version);
 
             Assert.DoesNotContain(bridge.AvailableCommands, item => item.CommandPath == tool.CommandPath);
-            var disabled = await bridge.ExecuteAsync(tool.CommandPath, input);
-            Assert.False(disabled.Success);
+            var disabled = await Assert.ThrowsAsync<CliCommandExecutionException>(
+                () => bridge.ExecuteAsync(tool.CommandPath, input));
             Assert.Equal((int)CliExitCodes.InvalidArguments, disabled.ExitCode);
         }
         finally
@@ -118,25 +118,34 @@ public sealed class CliCommandServiceTests
             ["format"] = "legacy-ascd"
         });
 
-        Assert.True(result.Success);
-        Assert.Equal((int)CliExitCodes.Success, result.ExitCode);
-        Assert.NotNull(result.Data);
-        var successNode = result.Data!["success"];
+        Assert.NotNull(result);
+        var successNode = result["success"];
         Assert.NotNull(successNode);
         Assert.True(successNode!.GetValue<bool>());
-        Assert.Equal("open", result.Data["command"]?.GetValue<string>());
+        Assert.Equal("open", result["command"]?.GetValue<string>());
     }
 
     [Fact]
-    public async Task Execute_UnknownTool_ReturnsNormalizedError()
+    public async Task Execute_UnknownCommand_ThrowsWithExitCode()
     {
         var bridge = new CliCommandService();
 
-        var result = await bridge.ExecuteAsync("unknown");
+        var failure = await Assert.ThrowsAsync<CliCommandExecutionException>(() => bridge.ExecuteAsync("unknown"));
 
-        Assert.False(result.Success);
-        Assert.Equal((int)CliExitCodes.InvalidArguments, result.ExitCode);
-        Assert.Contains("Unknown command", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal((int)CliExitCodes.InvalidArguments, failure.ExitCode);
+        Assert.Contains("Unknown command", failure.Diagnostic, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Execute_OpenWithoutFile_ThrowsWithClientMessage()
+    {
+        var commands = new CliCommandService();
+
+        var failure = await Assert.ThrowsAsync<CliCommandExecutionException>(() => commands.ExecuteAsync("open"));
+
+        Assert.Equal("open", failure.CommandPath);
+        Assert.Equal((int)CliExitCodes.InvalidArguments, failure.ExitCode);
+        Assert.Equal("Provide the required file argument.", failure.ClientMessage);
     }
 
     [Fact]
@@ -146,27 +155,18 @@ public sealed class CliCommandServiceTests
 
         var result = await bridge.ExecuteAsync("plugins list");
 
-        Assert.True(result.Success);
-        Assert.Equal((int)CliExitCodes.Success, result.ExitCode);
-        Assert.NotNull(result.Data);
-        Assert.Null(result.Data!["rawOutput"]);
-        Assert.NotNull(result.Data["plugins"]);
-        Assert.NotNull(result.Data["cliCommands"]);
+        Assert.IsType<JsonArray>(result?["plugins"]);
+        Assert.IsType<JsonArray>(result?["cliCommands"]);
     }
 
     [Fact]
-    public async Task Execute_FileFormatsList_ReturnsParsedJsonArrayNotStringOutput()
+    public async Task Execute_FileFormatsList_ReturnsJsonArray()
     {
         var bridge = new CliCommandService();
 
         var result = await bridge.ExecuteAsync("fileformats list");
 
-        Assert.True(result.Success);
-        Assert.Equal((int)CliExitCodes.Success, result.ExitCode);
-        Assert.NotNull(result.Data);
-        Assert.Null(result.Data!["rawOutput"]);
-        Assert.Null(result.Data["output"]);
-        Assert.NotNull(result.Data["data"]);
+        Assert.IsType<JsonArray>(result);
     }
 
 }
