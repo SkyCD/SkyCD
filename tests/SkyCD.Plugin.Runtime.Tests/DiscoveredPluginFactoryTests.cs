@@ -18,6 +18,7 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Loading;
 using Xunit;
 
@@ -25,6 +26,36 @@ namespace SkyCD.Plugin.Runtime.Tests;
 
 public sealed class DiscoveredPluginFactoryTests
 {
+    [Fact]
+    public void BuildFromAssembly_DiscoversStandaloneTasksAndRejectsHybridClasses()
+    {
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        var task = Assert.IsType<StandaloneTask>(Assert.Single(plugin.BackgroundTasks));
+        var capability = Assert.Single(plugin.Capabilities.OfType<TaskOptionsCapability>());
+        Assert.Same(task, capability.Task);
+        Assert.DoesNotContain(plugin.Capabilities, entry => entry is HybridTask);
+    }
+
+    private sealed class StandaloneTask : IBackgroundTask
+    {
+        public int RescheduleInterval => 0;
+
+        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class TaskOptionsCapability(StandaloneTask task) : IPluginCapability
+    {
+        public StandaloneTask Task { get; } = task;
+    }
+
+    private sealed class HybridTask : IBackgroundTask, IPluginCapability
+    {
+        public int RescheduleInterval => 0;
+
+        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
     [Fact]
     public void FactoryCreatedBeforeHostRegistrationDiscoversCapabilitiesUsingCatalogAndFormats()
     {

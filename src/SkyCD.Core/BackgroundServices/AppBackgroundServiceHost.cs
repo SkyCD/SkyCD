@@ -5,7 +5,6 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using SkyCD.SDK.Capabilities;
 
 namespace SkyCD.Core.BackgroundServices;
 
@@ -18,17 +17,17 @@ public sealed class AppBackgroundServiceHost
 {
     public static readonly TimeSpan DefaultShutdownTimeout = TimeSpan.FromSeconds(5);
 
-    private readonly IReadOnlyList<IBackgroundService> services;
+    private readonly IReadOnlyList<IAppBackgroundService> services;
     private readonly ILogger<AppBackgroundServiceHost>? logger;
     private readonly TimeSpan shutdownTimeout;
     private readonly Lock sync = new();
-    private readonly List<IBackgroundService> attachedServices = [];
-    private readonly ConditionalWeakTable<IBackgroundService, SemaphoreSlim> serviceGates = new();
+    private readonly List<IAppBackgroundService> attachedServices = [];
+    private readonly ConditionalWeakTable<IAppBackgroundService, SemaphoreSlim> serviceGates = new();
     private bool startRequested;
     private bool stopRequested;
 
     public AppBackgroundServiceHost(
-        IEnumerable<IBackgroundService> services,
+        IEnumerable<IAppBackgroundService> services,
         ILogger<AppBackgroundServiceHost>? logger = null,
         TimeSpan? shutdownTimeout = null)
     {
@@ -77,7 +76,7 @@ public sealed class AppBackgroundServiceHost
     /// Returns false if shutdown has begun. Workers that support applying updated settings can opt
     /// into calling their start method again while attached.
     /// </summary>
-    public async Task<bool> AttachAsync(IBackgroundService service, CancellationToken cancellationToken = default,
+    public async Task<bool> AttachAsync(IAppBackgroundService service, CancellationToken cancellationToken = default,
         bool reapply = false)
     {
         var gate = serviceGates.GetValue(service, static _ => new SemaphoreSlim(1, 1));
@@ -136,7 +135,7 @@ public sealed class AppBackgroundServiceHost
     }
 
     /// <summary>Stops a worker and removes it from the shutdown order after it stops successfully.</summary>
-    public async Task DetachAsync(IBackgroundService service, CancellationToken cancellationToken = default)
+    public async Task DetachAsync(IAppBackgroundService service, CancellationToken cancellationToken = default)
     {
         var gate = serviceGates.GetValue(service, static _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancellationToken);
@@ -158,13 +157,13 @@ public sealed class AppBackgroundServiceHost
         }
     }
 
-    private async Task StopWorkerAsync(IBackgroundService service, CancellationToken cancellationToken)
+    private async Task StopWorkerAsync(IAppBackgroundService service, CancellationToken cancellationToken)
     {
         await service.StopAsync(cancellationToken).ConfigureAwait(false);
         RemoveAttachment(service);
     }
 
-    private void RemoveAttachment(IBackgroundService service)
+    private void RemoveAttachment(IAppBackgroundService service)
     {
         lock (sync)
         {
@@ -174,7 +173,7 @@ public sealed class AppBackgroundServiceHost
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        IBackgroundService[] toStop;
+        IAppBackgroundService[] toStop;
         lock (sync)
         {
             stopRequested = true;
@@ -220,5 +219,5 @@ public sealed class AppBackgroundServiceHost
         }
     }
 
-    private static string ServiceName(IBackgroundService service) => service.GetType().FullName ?? service.GetType().Name;
+    private static string ServiceName(IAppBackgroundService service) => service.GetType().FullName ?? service.GetType().Name;
 }

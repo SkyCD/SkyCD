@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Text.Json;
 using SkyCD.Presentation.Localization;
-using SkyCD.SDK.Capabilities;
+using SkyCD.Core.BackgroundServices;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
@@ -21,7 +21,7 @@ namespace SkyCD.Presentation.Scanning;
 /// Serial, opt-in scans of already cataloged mounted media. Call Start on the
 /// owning UI context so publication resumes there; traversal runs on a worker.
 /// </summary>
-public sealed class BackgroundMediaSyncService : IBackgroundService, IDisposable
+public sealed class BackgroundMediaSyncService : IAppBackgroundService, IDisposable
 {
     private readonly CatalogDocumentRepository repository;
     private readonly IMediaDriveProvider drives;

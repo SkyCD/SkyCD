@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Core.BackgroundServices;
-using SkyCD.SDK.Capabilities;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -123,12 +122,12 @@ public sealed class AppBackgroundServiceHostTests
     }
 
     private static AppBackgroundServiceHost CreateHost(
-        IBackgroundService[] services,
+        IAppBackgroundService[] services,
         RecordingLogger? logger = null,
         TimeSpan? shutdownTimeout = null) =>
         new(services, logger, shutdownTimeout ?? TimeSpan.FromSeconds(5));
 
-    private sealed class RecordingService(string name, List<string> calls) : IBackgroundService
+    private sealed class RecordingService(string name, List<string> calls) : IAppBackgroundService
     {
         public bool Started { get; private set; }
         public bool Stopped { get; private set; }
@@ -148,7 +147,7 @@ public sealed class AppBackgroundServiceHostTests
         }
     }
 
-    private sealed class DelayedStartService : IBackgroundService
+    private sealed class DelayedStartService : IAppBackgroundService
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool Stopped { get; private set; }
@@ -162,7 +161,7 @@ public sealed class AppBackgroundServiceHostTests
         }
     }
 
-    private sealed class FailingStartService : IBackgroundService
+    private sealed class FailingStartService : IAppBackgroundService
     {
         public Task StartAsync(CancellationToken cancellationToken) =>
             Task.FromException(new InvalidOperationException("start failed"));
@@ -170,7 +169,7 @@ public sealed class AppBackgroundServiceHostTests
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class FailingStopService : IBackgroundService
+    private sealed class FailingStopService : IAppBackgroundService
     {
         public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -178,7 +177,7 @@ public sealed class AppBackgroundServiceHostTests
             Task.FromException(new InvalidOperationException("stop failed"));
     }
 
-    private sealed class NeverStoppingService : IBackgroundService
+    private sealed class NeverStoppingService : IAppBackgroundService
     {
         public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

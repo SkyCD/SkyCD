@@ -222,7 +222,8 @@ public partial class App : Avalonia.Application
             appServiceProvider.Resolve<AppBackgroundServiceHost>(),
             () => desktopLifetime?.MainWindow is MainWindow window
                 ? window.EnsureActiveCatalogPasswordAsync()
-                : Task.FromResult(false));
+                : Task.FromResult(false),
+            appServiceProvider.Resolve<InternetSourceBackgroundTaskSourceFactory>().AttachAsync);
         appServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance<PluginCatalogServiceResolver>(catalogHost.ForPlugin);
@@ -236,6 +237,8 @@ public partial class App : Avalonia.Application
         pluginManager.PluginsChanged += (_, _) => Dispatcher.UIThread.Post(async () =>
             await SynchronizeLiveSourcesAsync(pluginManager));
         // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
+        ServiceProvider.RegisterInstance<IBackgroundTaskService>(
+            appServiceProvider.Resolve<PluginBackgroundTaskService>());
         ServiceProvider.RegisterInstance<ICliCommandService>(new CliCommandService(pluginManager));
         MigrateMcpSettings(appOptionsRepository, options, ServiceProvider.Resolve<PluginConfigurationStore>());
         var synchronizer = appServiceProvider.Resolve<PluginRuntimeSynchronizer>();
@@ -365,18 +368,17 @@ public partial class App : Avalonia.Application
         return ServiceProvider.RegisterChildContainer(static registrator =>
         {
             registrator.Register<IMediaDriveProvider, SystemMediaDriveProvider>(Reuse.Singleton);
-            registrator.RegisterDelegate<InternetSourceRefreshService>(static resolver =>
-                new InternetSourceRefreshService(
+            registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
+                new AppBackgroundServiceHost([], resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
+            registrator.RegisterDelegate<InternetSourceBackgroundTaskSourceFactory>(static resolver =>
+                new InternetSourceBackgroundTaskSourceFactory(
                     static () => ((Avalonia.Application.Current?.ApplicationLifetime as
                         IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow)?.ActiveInternetSourceCatalog,
                     resolver.Resolve<PluginManager>(),
-                    resolver.Resolve<ILogger<InternetSourceRefreshService>>(),
-                    () => resolver.Resolve<CatalogServiceHost>(IfUnresolved.ReturnDefault)), Reuse.Singleton);
-            registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
-                new AppBackgroundServiceHost(
-                    [resolver.Resolve<InternetSourceRefreshService>()],
-                    resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
+                    () => resolver.Resolve<CatalogServiceHost>(IfUnresolved.ReturnDefault),
+                    resolver.Resolve<PluginBackgroundTaskService>()), Reuse.Singleton);
             registrator.Register<PluginActivationService>(Reuse.Singleton);
+            registrator.Register<PluginBackgroundTaskService>(Reuse.Singleton);
             registrator.Register<PluginTranslationRegistry>(Reuse.Singleton);
             registrator.RegisterDelegate<ConfiguredPluginInstaller>(static resolver => new ConfiguredPluginInstaller(
                 (AppOptionsDocumentRepository)resolver.Resolve<RepositoryManager>().For<AppOptionsDocument>(),

@@ -16,6 +16,7 @@ using SkyCD.SDK.Capabilities.Ui;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Attributes;
 using SkyCD.Plugin.Runtime.Logging;
 using PluginLogger = SkyCD.SDK.Capabilities.Logging.ILogger;
@@ -51,6 +52,9 @@ public sealed class DiscoveredPluginFactory
             BindPluginService(factory.GetCatalogServiceResolver(), plugin.Id)),
         new(typeof(IUserConfigurationService), (factory, plugin) =>
             BindPluginService(factory.resolveUserConfigurationService.Invoke, plugin.Id)),
+        new(typeof(IBackgroundTaskService), (factory, _) => factory.resolveBackgroundTaskService?.Invoke() is { } tasks
+            ? () => tasks
+            : null),
         new(typeof(IStatusBarService), (factory, _) => factory.resolveStatusBarService?.Invoke() is { } statusBar
             ? () => statusBar
             : null),
@@ -66,7 +70,13 @@ public sealed class DiscoveredPluginFactory
         GetCapabilityConstructor(capabilityType, parameter =>
             IsContract(parameter.ParameterType, typeof(ITranslationService)) ||
             IsSatisfiableContract(parameter) ||
+            (parameter.ParameterType.Assembly == capabilityType.Assembly && IsBackgroundTaskType(parameter.ParameterType)) ||
             ConstructorServices.Any(service => IsContract(parameter.ParameterType, service.Contract))) is not null;
+
+    internal static bool IsBackgroundTaskType(Type type) =>
+        type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters &&
+        type.GetInterfaces().Any(contract => IsContract(contract, typeof(IBackgroundTask))) &&
+        !type.GetInterfaces().Any(contract => IsContract(contract, typeof(IPluginCapability)));
 
     private static bool IsContract(Type type, Type contract) =>
         type.FullName == contract.FullName &&
@@ -119,6 +129,7 @@ public sealed class DiscoveredPluginFactory
     }
 
     private readonly Func<IStatusBarService?>? resolveStatusBarService;
+    private readonly Func<IBackgroundTaskService?>? resolveBackgroundTaskService;
     private readonly Func<ICliCommandService?>? resolveCliCommandService;
     private readonly Func<string, IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
@@ -158,10 +169,12 @@ public sealed class DiscoveredPluginFactory
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
         Func<string, IRuntimeManager>? resolveRuntimeService = null,
         Func<ICliCommandService?>? resolveCliCommandService = null,
-        Func<IStatusBarService?>? resolveStatusBarService = null)
+        Func<IStatusBarService?>? resolveStatusBarService = null,
+        Func<IBackgroundTaskService?>? resolveBackgroundTaskService = null)
     {
         this.resolveCliCommandService = resolveCliCommandService;
         this.resolveStatusBarService = resolveStatusBarService;
+        this.resolveBackgroundTaskService = resolveBackgroundTaskService;
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDataStorage = resolveDataStorage;
@@ -193,8 +206,10 @@ public sealed class DiscoveredPluginFactory
 
         var translationCatalogs = new List<EmbeddedTranslationCatalog>();
         var namedServices = new Dictionary<string, object>(StringComparer.Ordinal);
-        var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id, translationCatalogs, namedServices);
-        if (capabilities.Count == 0 && namedServices.Count == 0)
+        var backgroundTasks = new Dictionary<Type, IBackgroundTask>();
+        var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id, translationCatalogs, namedServices,
+            backgroundTasks);
+        if (capabilities.Count == 0 && namedServices.Count == 0 && backgroundTasks.Count == 0)
         {
             throw new PluginAssemblyCapabilitiesMissingException(assembly.FullName ??
                                                                  assembly.GetName().Name ?? "unknown");
@@ -223,6 +238,7 @@ public sealed class DiscoveredPluginFactory
                 .ToArray(),
             ReplacedPluginIds = ReadReplacedPluginIds(assembly),
             Capabilities = capabilities,
+            BackgroundTasks = backgroundTasks.Values.ToArray(),
             NamedServices = namedServices,
             TranslationCatalogs = translationCatalogs.ToArray()
         };
@@ -294,7 +310,8 @@ public sealed class DiscoveredPluginFactory
     }
 
     private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly, string pluginId,
-        List<EmbeddedTranslationCatalog> translationCatalogs, Dictionary<string, object> namedServices)
+        List<EmbeddedTranslationCatalog> translationCatalogs, Dictionary<string, object> namedServices,
+        Dictionary<Type, IBackgroundTask> backgroundTasks)
     {
         Type[] types;
         try
@@ -317,32 +334,38 @@ public sealed class DiscoveredPluginFactory
             }
         }
         var translationNamespace = TranslationNamespace.FromAssemblyName(identity.AssemblyName, pluginId);
-        return types
+        var orderedTypes = types.OrderBy(type => type.FullName, StringComparer.Ordinal).ToArray();
+        foreach (var type in orderedTypes.Where(IsBackgroundTaskType))
+        {
+            try
+            {
+                if (CreateInstance(type, allowTaskDependencies: false, out var registry) is IBackgroundTask task)
+                {
+                    backgroundTasks.Add(type, task);
+                    translationCatalogs.AddRange(registry.Catalogs);
+                }
+            }
+            catch
+            {
+                // A failed task constructor must not prevent discovery of other plugin contributions.
+            }
+        }
+
+        return orderedTypes
             .Where(type => !type.IsAbstract && !type.ContainsGenericParameters &&
+                           !typeof(IBackgroundTask).IsAssignableFrom(type) &&
                            (typeof(IPluginCapability).IsAssignableFrom(type) ||
                             (type.IsClass && type.IsDefined(typeof(NamedServiceAttribute), inherit: false))))
-            .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .Select(type =>
             {
                 try
                 {
-                    var constructor = GetCapabilityConstructor(type, parameter =>
-                        parameter.ParameterType == typeof(ITranslationService) ||
-                        services.ContainsKey(parameter.ParameterType) ||
-                        IsSatisfiableContract(parameter));
-                    if (constructor is null)
+                    var instance = CreateInstance(type, allowTaskDependencies: true, out var registry);
+                    if (instance is null)
                     {
                         return null;
                     }
 
-                    var registry = new PluginTranslationService(
-                        () => resolveTranslations?.Invoke(translationNamespace), automaticTranslations);
-                    var instance = constructor.Invoke(constructor.GetParameters().Select(parameter =>
-                        parameter.ParameterType == typeof(ITranslationService)
-                            ? registry
-                            : services.TryGetValue(parameter.ParameterType, out var resolve)
-                                ? resolve()
-                                : parameter.DefaultValue).ToArray());
                     var capability = instance as IPluginCapability;
                     if (capability is not null && !IsInspectable(capability))
                     {
@@ -374,6 +397,31 @@ public sealed class DiscoveredPluginFactory
             .Select(static capability => capability!)
             .DistinctBy(static capability => capability.GetType())
             .ToList();
+
+        object? CreateInstance(Type type, bool allowTaskDependencies, out PluginTranslationService registry)
+        {
+            registry = new PluginTranslationService(
+                () => resolveTranslations?.Invoke(translationNamespace), automaticTranslations);
+            var constructor = GetCapabilityConstructor(type, parameter =>
+                parameter.ParameterType == typeof(ITranslationService) ||
+                services.ContainsKey(parameter.ParameterType) ||
+                (allowTaskDependencies && backgroundTasks.ContainsKey(parameter.ParameterType)) ||
+                IsSatisfiableContract(parameter));
+            if (constructor is null)
+            {
+                return null;
+            }
+
+            var translations = registry;
+            return constructor.Invoke(constructor.GetParameters().Select(parameter =>
+                parameter.ParameterType == typeof(ITranslationService)
+                    ? translations
+                    : services.TryGetValue(parameter.ParameterType, out var resolve)
+                        ? resolve()
+                        : allowTaskDependencies && backgroundTasks.TryGetValue(parameter.ParameterType, out var task)
+                            ? task
+                            : parameter.DefaultValue).ToArray());
+        }
     }
 
     private sealed class HeadlessConfigurationService : IUserConfigurationService

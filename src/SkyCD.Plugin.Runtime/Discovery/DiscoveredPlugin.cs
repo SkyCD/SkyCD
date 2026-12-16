@@ -5,6 +5,7 @@ using System.Linq;
 using DryIoc;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Localization;
+using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 
@@ -57,6 +58,8 @@ public sealed class DiscoveredPlugin
     public string AssemblyLocation { get; init; } = string.Empty;
 
     public required IReadOnlyCollection<IPluginCapability> Capabilities { get; init; }
+
+    public IReadOnlyCollection<IBackgroundTask> BackgroundTasks { get; init; } = [];
 
     /// <summary>Service instances exported by this plugin for lookup by name.</summary>
     public IReadOnlyDictionary<string, object> NamedServices { get; init; } =

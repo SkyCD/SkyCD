@@ -1,52 +1,28 @@
-# In-process background services
+# In-process background work
 
-SkyCD runs long-lived work such as the MCP listener and live synchronization inside the desktop
-process. Both host and plugin workers implement `SkyCD.SDK.Capabilities.IBackgroundService`.
-The [MCP plugin](https://github.com/SkyCD/SkyCD.Plugin.Feature.MCP) supplies the listener,
-owns its settings and retrieves registered commands through the SDK CLI command service.
+Core’s `AppBackgroundServiceHost` owns the desktop application's workers and drains them in reverse
+attachment order at shutdown, with a five-second total timeout by default.
 
-```csharp
-public interface IBackgroundService : IPluginCapability
-{
-    Task StartAsync(CancellationToken cancellationToken = default);
-    Task StopAsync(CancellationToken cancellationToken = default);
-}
-```
+## Plugin tasks
 
-`AppBackgroundServiceHost` owns the registered services. It starts them in registration order
-on a background context, and on shutdown stops them in reverse order with a bounded total drain
-timeout (5 seconds by default). Start and stop failures are logged per service and never prevent
-application exit. The host is drained from `App.OnShutdownRequested` before the DI container is
-disposed; `App.Exit` remains a last-resort cleanup path.
+Implement `SkyCD.SDK.Plugins.IBackgroundTask` on a class separate from plugin capabilities.
+`RunAsync` returns the lifetime of one run, and the host cancels it when its registration ends.
+A positive `RescheduleInterval` sets the delay in seconds after a run completes or fails. Zero runs
+once per attachment. The host logs a task failure and continues running the other tasks.
 
-## Plugin workers
+SkyCD discovers standalone task classes in the plugin assembly. A capability in the same assembly
+can receive the discovered task instance through its constructor to share settings and status.
+The MCP Options capability uses this to share listener state with the task that runs the server.
 
-SkyCD attaches enabled plugin workers after loading their settings. It detaches them when the
-plugin is disabled or replaced. `ILiveSource` extends the same interface. The catalog host
-attaches the provider before registering its folders and detaches it after unregistering them.
-Providers can use the default start and stop hooks if all their work belongs to individual folders.
+For tasks created at runtime, inject `IBackgroundTaskService` and attach each task when its
+resource becomes available. Dispose its registration when the resource is removed. Motion Detector
+and Purchase Inbox attach item-generation tasks for registered folders and dispose them on folder
+unregistration. In the app, `InternetSourceBackgroundTaskSourceFactory` attaches a separate
+scheduled refresh task to each Internet source folder with automatic synchronization enabled.
 
-## Host workers
+## Host services
 
-1. Implement `IBackgroundService`. Have `StartAsync` return once startup completes and
-   honor the cancellation token in `StopAsync`.
-2. Register the singleton in `App.CreateAppServiceProvider` and pass it to the
-   `AppBackgroundServiceHost` registration:
-
-```csharp
-registrator.Register<LiveSyncService>(Reuse.Singleton);
-registrator.RegisterDelegate<AppBackgroundServiceHost>(static resolver =>
-    new AppBackgroundServiceHost(
-        [resolver.Resolve<LiveSyncService>()],
-        resolver.Resolve<ILogger<AppBackgroundServiceHost>>()), Reuse.Singleton);
-```
-
-Order in that array is start order; stop order is its reverse. No shutdown code changes are needed.
-
-## When not to use it
-
-- Do not model OS services, daemons or LocalSystem processes here.
-- Do not run work that must continue after the app exits; that needs an out-of-process agent with
-  IPC, authentication and single-writer database ownership.
-- Do not hide failures: let the service throw or log through `ILogger`, and keep `StopAsync`
-  bounded so a stuck listener cannot delay shutdown past the drain timeout.
+Host components that provide explicit start and stop operations implement
+`SkyCD.Core.BackgroundServices.IAppBackgroundService`. Declare startup services when creating
+`AppBackgroundServiceHost` or attach them as their resources become available. Per-folder
+`ILiveSource` registration uses this lifecycle to keep its catalog write token scoped to that folder.

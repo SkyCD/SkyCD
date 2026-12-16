@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Plugin.Runtime.Loading;
 
@@ -188,8 +189,10 @@ public static class PluginEntryScanner
             // MetadataLoadContext throws when a referenced type is missing; that file is not an entry.
             return types.Any(static type =>
                 !type.IsAbstract &&
-                type.GetInterfaces().Any(static face =>
-                    string.Equals(face.FullName, CapabilityInterfaceFullName, StringComparison.Ordinal)) &&
+                (DiscoveredPluginFactory.IsBackgroundTaskType(type) ||
+                 (type.GetInterfaces().Any(static face =>
+                     string.Equals(face.FullName, CapabilityInterfaceFullName, StringComparison.Ordinal)) &&
+                  !type.GetInterfaces().Any(static face => face.FullName == typeof(IBackgroundTask).FullName))) &&
                 DiscoveredPluginFactory.SupportsMetadataConstructor(type));
         }
         catch (Exception)

@@ -63,7 +63,7 @@ public sealed class DesktopPluginActivationTests
         Assert.Equal(0, activation.ActiveCount);
     }
 
-    private sealed class AppWorker(List<string> stops) : IBackgroundService
+    private sealed class AppWorker(List<string> stops) : IAppBackgroundService
     {
         public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -84,7 +84,7 @@ public sealed class DesktopPluginActivationTests
         Capabilities = [capability]
     };
 
-    private sealed class SettingsAwareCapability : IPluginSettingsConsumer, IBackgroundService
+    private sealed class SettingsAwareCapability : IPluginSettingsConsumer, IActivatablePluginCapability
     {
         public Action? OnStop { get; init; }
 
@@ -95,13 +95,13 @@ public sealed class DesktopPluginActivationTests
         public void ApplySettings(IReadOnlyDictionary<string, string?> settings) =>
             Backend = settings.GetValueOrDefault("backend");
 
-        public Task StartAsync(CancellationToken cancellationToken = default)
+        public Task ActivateAsync(CancellationToken cancellationToken = default)
         {
             BackendAtActivation = Backend;
             return Task.CompletedTask;
         }
 
-        public Task StopAsync(CancellationToken cancellationToken = default)
+        public Task DeactivateAsync(CancellationToken cancellationToken = default)
         {
             OnStop?.Invoke();
             return Task.CompletedTask;

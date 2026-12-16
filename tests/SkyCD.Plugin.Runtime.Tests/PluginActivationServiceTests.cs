@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Plugins;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -164,6 +165,64 @@ public sealed class PluginActivationServiceTests
         Assert.False(original.IsRunning);
         Assert.True(replacement.IsRunning);
         Assert.Equal(1, service.ActiveCount);
+    }
+
+    [Fact]
+    public async Task ScheduledTaskRetriesAfterAFaultAndSharedShutdownCancelsTheNextRun()
+    {
+        var runningAgain = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attempts = 0;
+        var task = new TestTask(1, async cancellationToken =>
+        {
+            if (Interlocked.Increment(ref attempts) == 1)
+            {
+                throw new InvalidOperationException("Test failure.");
+            }
+
+            runningAgain.SetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            finally
+            {
+                stopped.SetResult();
+            }
+        });
+        var host = new AppBackgroundServiceHost([]);
+        var service = new PluginActivationService(host);
+        var plugin = new DiscoveredPlugin
+        {
+            Id = "scheduler.test",
+            Name = "Scheduler test",
+            Version = new Version(1, 0),
+            MinHostVersion = new Version(1, 0),
+            FileName = "SchedulerTest.dll",
+            Capabilities = [],
+            BackgroundTasks = [task]
+        };
+
+        try
+        {
+            await service.ApplyAsync([plugin]);
+            await runningAgain.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
+
+        Assert.True(stopped.Task.IsCompletedSuccessfully);
+        Assert.Equal(2, attempts);
+        Assert.Equal(0, service.ActiveCount);
+    }
+
+    private sealed class TestTask(int interval, Func<CancellationToken, Task> run) : IBackgroundTask
+    {
+        public int RescheduleInterval => interval;
+
+        public Task RunAsync(CancellationToken cancellationToken) => run(cancellationToken);
     }
 
     private static IReadOnlyCollection<DiscoveredPlugin> Plugins(params IActivatablePluginCapability[] capabilities) =>
