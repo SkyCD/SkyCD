@@ -168,10 +168,10 @@ public sealed class CatalogIconConverter : IValueConverter
         {
             try
             {
-                // The default file icon paints the real-emoji variant of the legacy asset (issue #3129);
-                // the bitmap stays only as a last resort when the Twemoji lookup has no such artwork.
-                return defaultFileIcon ??= AssetEmojiMapping.Load(AssetEmojiMapping.DefaultFileIconAsset)
-                    ?? LoadBitmap("avares://SkyCD.App/Assets/add-from-media.png");
+                // The default file icon paints the real-emoji variant of the legacy asset (issue #3129).
+                // The packaged bitmap is deleted, so the mapping is the only source; a path with no
+                // emoji variant resolves to null instead of loading a bitmap.
+                return defaultFileIcon ??= AssetEmojiMapping.Load(AssetEmojiMapping.DefaultFileIconAsset);
             }
             catch
             {

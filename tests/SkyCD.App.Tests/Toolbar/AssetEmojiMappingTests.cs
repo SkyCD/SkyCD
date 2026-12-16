@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using Avalonia.Media;
 using SkyCD.App.Converters;
@@ -73,6 +74,34 @@ public sealed class AssetEmojiMappingTests : IDisposable
     public void UnknownAssetPath_HasNoEmojiVariant()
     {
         Assert.Null(AssetEmojiMapping.Load("/Assets/plugin-custom.png"));
+    }
+
+    [Fact]
+    public void ReplacedAssets_ShipOnlyTheWindowChromeIcon()
+    {
+        var assets = Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Assets");
+        var shipped = Directory.EnumerateFiles(assets, "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(assets, file).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(["skycd.ico"], shipped);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "SkyCD.slnx")))
+            {
+                return current.FullName;
+            }
+
+            current = current.Parent;
+        }
+
+        throw new InvalidOperationException("Could not locate repository root.");
     }
 
     [Fact]

@@ -17,7 +17,7 @@
         <InternalsVisibleTo Include="SkyCD.UI.Tests" />
     </ItemGroup>
     <ItemGroup>
-        <AvaloniaResource Include="Assets\**" />
+        <AvaloniaResource Include="Assets\skycd.ico" />
         <AvaloniaResource Include="Styles\**" />
         <Content Include="Translations\en-*.yaml" Exclude="Translations\en-Controls.yaml" Link="Data\i18n\en\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
         <Content Include="Translations\lt-*.yaml" Exclude="Translations\lt-Controls.yaml" Link="Data\i18n\lt\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
