@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.Versioning;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Media.Imaging;
@@ -17,7 +18,6 @@ using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Services;
 using Xunit;
-using Xunit.Sdk;
 
 namespace SkyCD.App.Tests;
 
@@ -156,13 +156,10 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         Assert.Equal(16, icon.Height);
     }
 
-    [Fact]
+    [WindowsFact("Requires the Windows registry and shell icon pipeline.")]
+    [SupportedOSPlatform("windows")]
     public void WindowsExtensionIcon_UsesTheRegisteredDefaultApplication()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            throw SkipException.ForSkip("Requires the Windows registry and shell icon pipeline.");
-        }
 
         // Register a unique test type without changing any existing associations.
         var progId = $"SkyCD.Tests.{Guid.NewGuid():N}";
@@ -332,13 +329,10 @@ public sealed class IconResolutionIntegrationTests : IDisposable
         }
     }
 
-    [Fact]
+    [WindowsFact("Requires the Windows executable icon loader.")]
+    [SupportedOSPlatform("windows")]
     public void WindowsExecutableIcon_LoadsThroughSharedLoaderAndConverter()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            throw SkipException.ForSkip("Requires the Windows executable icon loader.");
-        }
 
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         using var sharedBitmap = IconBitmapLoader.TryLoadFile(path, 32);

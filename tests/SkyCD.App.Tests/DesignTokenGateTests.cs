@@ -1,11 +1,9 @@
 using System;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
 using SkyCD.TestSupport;
 using Xunit;
-using Xunit.Sdk;
 
 namespace SkyCD.App.Tests;
 
@@ -43,7 +41,7 @@ public sealed class DesignTokenGateTests
         </UserControl>
         """;
 
-    [Fact]
+    [RequiresPwshFact]
     public void Gate_FailsOnLiteralInsets()
     {
         using var workspace = new TestWorkspace();
@@ -58,7 +56,7 @@ public sealed class DesignTokenGateTests
         Assert.DoesNotContain("literal inset value '0'", output, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [RequiresPwshFact]
     public void Gate_PassesForTokenisedInsetsAndZeroResets()
     {
         using var workspace = new TestWorkspace();
@@ -145,7 +143,7 @@ public sealed class DesignTokenGateTests
         </UserControl>
         """;
 
-    [Fact]
+    [RequiresPwshFact]
     public void Gate_FailsOnHardCodedColorsAndCornerRadii()
     {
         using var workspace = new TestWorkspace();
@@ -161,7 +159,7 @@ public sealed class DesignTokenGateTests
         Assert.Contains("literal CornerRadius value 'CornerRadius=\"7'", output, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [RequiresPwshFact]
     public void Gate_PassesForThemeBrushesAndRadiusTokens()
     {
         using var workspace = new TestWorkspace();
@@ -173,7 +171,7 @@ public sealed class DesignTokenGateTests
         Assert.Contains("Design token check passed", output, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [RequiresPwshFact]
     public void Gate_AllowsBrushDefinitionsToCarryLiteralColors()
     {
         using var workspace = new TestWorkspace();
@@ -185,7 +183,7 @@ public sealed class DesignTokenGateTests
         Assert.Contains("Design token check passed", output, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [RequiresPwshFact]
     public void Gate_FailsOnLiteralLeadingColumnWidths()
     {
         using var workspace = new TestWorkspace();
@@ -199,7 +197,7 @@ public sealed class DesignTokenGateTests
         Assert.DoesNotContain("2*,Auto", output, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [RequiresPwshFact]
     public void Gate_PassesForTokenisedLabelColumnsAndStarSizes()
     {
         using var workspace = new TestWorkspace();
@@ -220,7 +218,7 @@ public sealed class DesignTokenGateTests
         </UserControl>
         """;
 
-    [Fact]
+    [RequiresPwshFact]
     public void Gate_ValidatesStaticTokenReferencesButSkipsConverters()
     {
         using var workspace = new TestWorkspace();
@@ -265,22 +263,8 @@ public sealed class DesignTokenGateTests
         return (process.ExitCode, output + error);
     }
 
-    /// <summary>
-    /// The gate is a PowerShell script and CI runs it in the style job, so a machine without pwsh on PATH
-    /// cannot run it; those runs skip instead of failing or passing on assertions that never executed.
-    /// </summary>
-    private static Process Start(ProcessStartInfo startInfo)
-    {
-        try
-        {
-            return Process.Start(startInfo) ?? throw new InvalidOperationException("pwsh did not return a process.");
-        }
-        catch (Win32Exception exception)
-        {
-            throw SkipException.ForSkip(
-                "pwsh is not on PATH; install PowerShell 7 to run the design-token gate. " + exception.Message);
-        }
-    }
+    private static Process Start(ProcessStartInfo startInfo) =>
+        Process.Start(startInfo) ?? throw new InvalidOperationException("pwsh did not return a process.");
 
     private static string FindRepoRoot()
     {

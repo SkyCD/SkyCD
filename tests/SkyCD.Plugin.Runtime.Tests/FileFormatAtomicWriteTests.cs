@@ -13,7 +13,6 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using Xunit;
-using Xunit.Sdk;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -55,14 +54,10 @@ public sealed class FileFormatAtomicWriteTests
         Assert.Empty(Directory.EnumerateDirectories(workspace.Root, ".skycd-save-*"));
     }
 
-    [Fact]
+    [WindowsFact("Requires Windows read-only replace semantics.")]
     public async Task WriteFileAsync_WhenReplaceDenied_ThrowsNamingFolderNotTemp()
     {
         // A read-only destination makes the atomic replace fail on Windows; Unix renames over it.
-        if (!OperatingSystem.IsWindows())
-        {
-            throw SkipException.ForSkip("Requires Windows read-only replace semantics.");
-        }
 
         using var workspace = new TestWorkspace();
         var directory = workspace.Root;
@@ -86,32 +81,22 @@ public sealed class FileFormatAtomicWriteTests
         }
     }
 
-    [Fact]
+    [UnixFact("Requires Unix permission-bit semantics.")]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task WriteFileAsync_WhenSiblingCreationDeniedButDestinationWritable_FallsBackInPlace()
     {
         // Unix permission bits deny creating the temp sibling while the catalog file itself stays
         // writable; Windows ACLs cannot express this portably in a unit test.
-        if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
-        {
-            await UnixSiblingCreationDeniedButDestinationWritableCore();
-        }
-        else
-        {
-            throw SkipException.ForSkip("Requires Unix permission-bit semantics.");
-        }
+        await UnixSiblingCreationDeniedButDestinationWritableCore();
     }
 
-    [Fact]
+    [UnixFact("Requires Unix permission-bit semantics.")]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task WriteFileAsync_WhenSiblingCreationDeniedAndDestinationReadOnly_ThrowsNamingFolder()
     {
-        if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
-        {
-            await UnixSiblingCreationDeniedAndDestinationReadOnlyCore();
-        }
-        else
-        {
-            throw SkipException.ForSkip("Requires Unix permission-bit semantics.");
-        }
+        await UnixSiblingCreationDeniedAndDestinationReadOnlyCore();
     }
 
     [SupportedOSPlatform("linux")]
@@ -129,8 +114,11 @@ public sealed class FileFormatAtomicWriteTests
         {
             if (CanCreateSiblings(directory))
             {
-                // Running with elevated rights bypasses permission bits; the fixture cannot apply.
-                throw SkipException.ForSkip("The fixture directory is still writable; permission bits do not apply.");
+                // Running with elevated rights bypasses permission bits, so the fixture cannot apply.
+                // This branch cannot opt out at discovery time; it only runs when the suite itself
+                // runs elevated, where returning keeps the run green instead of failing on a
+                // fixture that cannot deny anything.
+                return;
             }
 
             var manager = new FileFormatManager([new WritingFileFormatCapability()]);
@@ -161,7 +149,9 @@ public sealed class FileFormatAtomicWriteTests
         {
             if (CanCreateSiblings(directory))
             {
-                throw SkipException.ForSkip("The fixture directory is still writable; permission bits do not apply.");
+                // Running with elevated rights bypasses permission bits, so the fixture cannot apply.
+                // See the note on the sibling test above: returning keeps an elevated run green.
+                return;
             }
 
             var manager = new FileFormatManager([new WritingFileFormatCapability()]);

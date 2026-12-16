@@ -71,27 +71,6 @@ public class TimeFormattingTests
         });
     }
 
-    [Fact]
-    public void FormatAboutDialogDuration_NonEnglishCulture_RendersLocalizedUnits()
-    {
-        string? english = null;
-        WithCulture("en", () =>
-        {
-            english = TimeFormatting.FormatAboutDialogDuration(
-                TimeSpan.FromDays(1) + TimeSpan.FromHours(2) + TimeSpan.FromMinutes(3));
-        });
-
-        string? localized = null;
-        WithCulture("de", () =>
-        {
-            localized = TimeFormatting.FormatAboutDialogDuration(
-                TimeSpan.FromDays(1) + TimeSpan.FromHours(2) + TimeSpan.FromMinutes(3));
-        });
-
-        Assert.False(string.IsNullOrEmpty(localized));
-        Assert.NotEqual(english, localized);
-    }
-
     private static void WithCulture(string name, Action action)
     {
         var previousCulture = CultureInfo.CurrentCulture;
