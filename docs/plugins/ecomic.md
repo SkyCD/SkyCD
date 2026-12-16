@@ -3,22 +3,28 @@
 Implements #729 on the capability contracts from #435 (`docs/plugins/media-capabilities.md`) and #438
 (`docs/plugins/image.md`).
 
-Assembly: [SkyCD.Plugin.Metadata.EComic](https://github.com/SkyCD/SkyCD.Plugin.Metadata.EComic) → plugin id `SkyCD.Plugin.Metadata.EComic`.
-Tests: `tests/SkyCD.Plugin.Metadata.EComic.Tests/`.
+Assembly: [SkyCD.Plugin.Metadata.EComic](https://github.com/SkyCD/SkyCD.Plugin.Metadata.EComic) → plugin id `SkyCD.Plugin.EComic`.
+Source and tests live in that standalone repository: `src/SkyCD.Plugin.Metadata.EComic/`,
+`tests/SkyCD.Plugin.Metadata.EComic.Tests/` and `tests/SkyCD.Plugin.Metadata.EComic.Ui.Tests/`.
 
 ## What it provides
 
 Three independently discovered capabilities in one assembly:
 
-| Capability | Type | Schema |
+| Capability | Type | Source ID / configuration ID |
 |---|---|---|
-| ComicInfo metadata, preferred name, writer tags | `EComicMetadataPlugin : IMediaMetadataCapability` | `skycd.ecomic.metadata` v1 |
-| First-page cover | `EComicCoverPlugin : IMediaPreviewCapability` | `skycd.ecomic.preview` v1 |
-| Configuration surface | `EComicConfigurationPlugin : IPluginConfigurationCapability` | – |
+| ComicInfo metadata, preferred name, writer tags | `EComicMetadataPlugin : IMetadataGatherer` | `skycd.ecomic.metadata` |
+| First-page cover | `EComicCoverPlugin : IMetadataGatherer` | `skycd.ecomic.preview` |
+| Configuration surface | `EComicConfigurationPlugin : IPluginConfigurationCapability` | `ecomic.settings` |
+
+The two gatherers use `GatherAsync` with `MetadataGatheringInput` and write into the supplied
+property dictionary. The cover gatherer publishes JPEG bytes under `KnownPropertyKeys.Thumbnail`;
+unsupported or unreadable inputs return `MetadataGatheringResult.Skip` without a thumbnail.
 
 Both extraction capabilities also implement `IPluginSettingsConsumer`, so a saved option applies to the next
 indexing pass without a restart. Discovery uses assembly metadata and implemented capability types only —
-there is no `plugin.json`, and a test asserts none exists.
+there is no `plugin.json`. The standalone assembly test checks that the assembly exposes plugin capability
+types and a `PluginId` attribute.
 
 Default extensions are `.cbz`, `.cbr` and `.cb7`, with the matching comic MIME types
 (`application/vnd.comicbook+zip`, `application/vnd.comicbook+rar`, `application/vnd.comicbook`,
@@ -83,21 +89,19 @@ entries and are capped at 32. Disabling collection claims no extensions at all, 
 ## Cover handling
 
 The first page in natural page order (so `page2` precedes `page10`) is decoded and re-encoded as an opaque
-JPEG whose longest edge is at most `coverSize`. Smaller pages are never upscaled. The descriptor is marked as
-an index-time preview, which is what lets the indexing pass store the cover together with the metadata so the
-browser shows artwork without a second request.
+JPEG whose longest edge is at most `coverSize`. Smaller pages are never upscaled. The cover gatherer writes
+`KnownPropertyKeys.Thumbnail` during indexing, so the browser shows the stored artwork without a second request.
 
 A missing page, a page above the byte bound (`EComicPluginOptions.MaxPageBytes`, 8 MiB), a page that decodes
-to more than `MaxPagePixels` (48 million) pixels, an undecodable image and a disabled option all produce an
-**empty artifact list** — the explicit "no cover" state — rather than a failure. Metadata extraction is never
-affected by a cover failure.
+to more than `MaxPagePixels` (48 million) pixels, an undecodable image and a disabled option all produce
+`MetadataGatheringResult.Skip` without setting `KnownPropertyKeys.Thumbnail`, rather than a failure.
+Metadata extraction is never affected by a cover failure.
 
 ## Resource behaviour
 
-SharpCompress needs random access, and a comic archive routinely exceeds the indexing pass's 16 MiB source
-budget. The plugin therefore reads through `MediaSourceStream`, a seekable `Stream` over the host's bounded
-`IMediaSource`: only the central directory, the ComicInfo entry and the first page are fetched, and every byte
-charged counts against the host's cumulative budget exactly once. Nothing buffers the whole file.
+The plugin opens the seekable `MetadataGatheringInput.Stream` supplied by the host and leaves it open.
+A non-seekable or empty stream is skipped. Archive entries are enumerated, but only the ComicInfo document
+and image-page payloads needed for extraction are decompressed. The plugin does not buffer the whole archive.
 
 `EComicPluginOptions` bounds the work: `MaxComicInfoBytes` (2 MiB), `MaxPageBytes` (8 MiB), `MaxPagePixels`,
 `MaxArchiveEntries` (100 000 visited entries), `MaxFieldCharacters` (4096 per value) and `JpegQuality` (85).
@@ -150,9 +154,9 @@ considered for them.
 
 ## Testing
 
-`tests/SkyCD.Plugin.Metadata.EComic.Tests/` builds archives and pages in memory — a real zip with ComicInfo and JPEG
-pages encoded by SkiaSharp — so the suite commits no binary blobs and every expected value is known to the
-test that asserts it. Coverage includes:
+In the standalone repository, `tests/SkyCD.Plugin.Metadata.EComic.Tests/` builds archives and pages in memory —
+a real zip with ComicInfo and JPEG pages encoded by SkiaSharp — so the suite commits no binary blobs and every
+expected value is known to the test that asserts it. Coverage includes:
 
 - metadata extraction with types and values, Container detection, and the role fields appearing only while
   their option is enabled;
@@ -161,6 +165,6 @@ test that asserts it. Coverage includes:
 - settings defaults, round-trip, clamp and normalization, plus the configuration surface and its descriptor;
 - cover sizing without upscaling, natural page order, disabled options, pixel and byte bounds, missing pages,
   damaged archives and cancellation;
-- host-level extension matching, provider selection, index-time cover storage through the real scheduler and
-  in-memory store, offline resolution through `MediaPreviewResolver`, the catalog effects (display name and
-  writer tags), settings revisions, assembly discovery without a manifest, and the absence of `plugin.json`.
+- assembly capability discovery and the plugin identity attribute.
+
+`tests/SkyCD.Plugin.Metadata.EComic.Ui.Tests/` checks the embedded configuration view.

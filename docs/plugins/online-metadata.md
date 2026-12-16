@@ -106,12 +106,22 @@ Each plugin is distributed from its own repository and versioned through its mar
 | [SkyCD.Plugin.Metadata.OpenSubtitles](https://github.com/SkyCD/SkyCD.Plugin.Metadata.OpenSubtitles) | `opensubtitles` | `opensubtitles.com` | Release-hash identity with IMDb title and optional series ID |
 | [SkyCD.Plugin.Metadata.Wikipedia](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Wikipedia) | `wikipedia` | `wikipedia.org` | JSON REST summary or action-API extract: title, plot, image, description-as-genre |
 | [SkyCD.Plugin.Metadata.Imdb](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Imdb) | `imdb` | `imdb.com` | JSON-LD/Open Graph: title, genre, year, runtime, director, cast, rating, original title |
-| [SkyCD.Plugin.Metadata.AniDb](https://github.com/SkyCD/SkyCD.Plugin.Metadata.AniDb) | `anidb` | `anidb.net`, `anidb.info` | meta/JSON-LD plus infobox: type, episodes, runtime, studio, staff, synopsis |
+| [SkyCD.Plugin.Metadata.AniDb](https://github.com/SkyCD/SkyCD.Plugin.Metadata.AniDb) | `anidb` | `anidb.net`, `anidb.info` | XML API: title, original title, type, episodes, runtime, studio, director, cast, genre, year, rating, synopsis |
 | [SkyCD.Plugin.Metadata.AnimeNewsNetwork](https://github.com/SkyCD/SkyCD.Plugin.Metadata.AnimeNewsNetwork) | `ann` | `animenewsnetwork.com` | meta/JSON-LD plus profile table: type, episodes, runtime, studio, staff, synopsis |
 
 AniDB and Anime News Network use an explicit provider record URL or the corresponding provider
 ID, including IDs captured during scans. IMDb and Wikipedia also support title queries.
-AniDB, Anime News Network and IMDb parse HTML with AngleSharp (MIT). Wikipedia uses JSON.
+AniDB title suggestions use its gzip-compressed XML title dump, cached in memory for 24 hours.
+The index matches normalized titles case-insensitively, deduplicates by AniDB ID, and allows a
+sole exact match to be applied automatically. A scanned ID bypasses title search; otherwise
+the entry must be classified as anime before title suggestions run.
+
+AniDB fetches the selected record through the XML HTTP API, not the public HTML page, and
+spaces requests at least four seconds apart. It accepts an owned `/anime/{id}` URL or a
+stored `AniDbId` or `ScannedAniDbId`, requires a video MIME type, and publishes only nonempty
+facts. `Runtime` is included only when all standard episodes have the same length. The
+public record URL is returned as provenance. Anime News Network and IMDb parse HTML with
+AngleSharp (MIT). Wikipedia uses JSON.
 
 ## Consumer settings
 

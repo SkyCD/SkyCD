@@ -3,18 +3,23 @@
 Implements #731 on the capability contracts from `docs/plugins/media-capabilities.md` and #438
 (`docs/plugins/image.md`).
 
-Assembly: `Plugins/SkyCD.Plugin.Metadata.Fonts/` → plugin id `SkyCD.Plugin.Metadata.Fonts`.
-Tests: `tests/SkyCD.Plugin.Metadata.Fonts.Tests/`.
+Assembly: [SkyCD.Plugin.Metadata.Fonts](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Fonts) → plugin id `SkyCD.Plugin.Fonts`.
+Source and tests live in that standalone repository: `src/SkyCD.Plugin.Metadata.Fonts/`,
+`tests/SkyCD.Plugin.Metadata.Fonts.Tests/` and `tests/SkyCD.Plugin.Metadata.Fonts.Ui.Tests/`.
 
 ## What it provides
 
 Three independently discovered capabilities in one assembly:
 
-| Capability | Type | Schema |
+| Capability | Type | Source ID / configuration ID |
 |---|---|---|
-| Font name, version and copyright | `FontMetadataPlugin : IMediaMetadataCapability` | `skycd.font.metadata` v1 |
-| Bounded preview image rendered with the font's glyphs | `FontPreviewPlugin : IMediaPreviewCapability` | `skycd.font.preview` v1 |
-| Configuration surface | `FontConfigurationPlugin : IPluginConfigurationCapability` | – |
+| Font name, version and copyright | `FontMetadataPlugin : IMetadataGatherer` | `skycd.font.metadata` |
+| Bounded preview image rendered with the font's glyphs | `FontPreviewPlugin : IMetadataGatherer` | `skycd.font.preview` |
+| Configuration surface | `FontConfigurationPlugin : IPluginConfigurationCapability` | `fonts.settings` |
+
+The two gatherers use `GatherAsync` with `MetadataGatheringInput` and write into the supplied
+property dictionary. The preview gatherer publishes PNG bytes under `KnownPropertyKeys.Thumbnail`;
+unsupported or unreadable inputs return `MetadataGatheringResult.Skip` without a thumbnail.
 
 Both extraction capabilities also implement `IPluginSettingsConsumer`, so a saved option applies to the next
 indexing pass without a restart. Discovery uses assembly metadata and implemented capability types only —
@@ -23,9 +28,9 @@ there is no `plugin.json`.
 Default extensions are `.ttf`, `.ttc`, `.otf` and `.otc`, with matching font MIME types. The user can add or
 replace extensions in the configuration surface.
 
-**Nothing is extracted to disk and no font file is modified.** The sfnt directory and the `name` table are
-read through the host's bounded `IMediaSource`; only the bytes actually parsed are charged to the source
-budget.
+**Nothing is extracted to disk and no font file is modified.** The metadata gatherer reads the sfnt directory
+and the `name` table from `MetadataGatheringInput.Stream` and skips a non-seekable stream. The preview gatherer
+reads the font into memory only when its length is positive and within `FontPluginOptions.MaxFontBytes` (8 MiB).
 
 ## Metadata schema
 
@@ -65,8 +70,8 @@ extraction is never affected by a preview failure.
 
 `previewLimitPerFolder` caps how many previews are generated for fonts that share a folder (zero means no
 limit). The host passes an opaque, SHA-256-derived group token for the containing catalog folder in
-`MediaItem.GroupKey`; the plugin counts generated previews per token, keeps the counter bounded and resets
-it when the relevant settings change. The real folder identifier never reaches the plugin.
+`MetadataGatheringInput.GroupKey`; the plugin counts generated previews per token, keeps the counter bounded
+and resets it when the relevant settings change. The real folder identifier never reaches the plugin.
 
 ## Settings
 
