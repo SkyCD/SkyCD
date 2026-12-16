@@ -5309,7 +5309,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<CatalogRecord> GetFeatureSelection() =>
         ActivePane == ActivePane.Tree
-            ? GetSelectedCatalogRecord() is { } entry ? [entry] : []
+            ? GetSelectedTreeDocument() is { } entry ? [ToCatalogRecord(entry)] : []
             : GetSelectedBrowserItems().Select(ToCatalogRecord).ToArray();
 
     private bool CanExecuteFeatureCommand(EntryCommandContribution command) =>
@@ -5398,7 +5398,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool IsPluginMenuEntryCommandEnabled(string commandId) =>
         menuExtensionManager.GetCommandOwner(commandId) is not ICatalogFeaturePluginCapability owner
-        || catalogFeatures?.GetOwnedEntryCommand(owner, commandId) is not { AppliesTo: not null } command
+        || catalogFeatures?.GetOwnedEntryCommand(owner, commandId) is not { } command
         || CanExecuteFeatureCommand(command);
 
     private IReadOnlyList<MainMenuItemViewModel> BuildFeatureMenuGroups()
