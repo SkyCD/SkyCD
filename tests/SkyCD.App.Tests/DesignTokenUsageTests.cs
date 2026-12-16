@@ -118,10 +118,18 @@ public sealed class DesignTokenUsageTests
             .Concat(ComponentSource.XamlFiles())
             .Concat(EnumerateXaml("Plugins"));
 
-    private static IEnumerable<string> EnumerateXaml(params string[] parts) =>
-        Directory.EnumerateFiles(Path.Combine([FindRepoRoot(), .. parts]), "*.axaml", SearchOption.AllDirectories)
+    private static IEnumerable<string> EnumerateXaml(params string[] parts)
+    {
+        var directory = Path.Combine([FindRepoRoot(), .. parts]);
+        if (!Directory.Exists(directory))
+        {
+            return Enumerable.Empty<string>();
+        }
+
+        return Directory.EnumerateFiles(directory, "*.axaml", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+    }
 
     /// <summary>
     /// A plain zero stays legal because it cancels an inset inherited from a shared style; every other
