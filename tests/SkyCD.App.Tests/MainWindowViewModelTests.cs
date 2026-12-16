@@ -1892,13 +1892,13 @@ public class MainWindowViewModelTests
     public void FileMenu_ShowsFilePluginContributionOnlyWhileThePluginContributes()
     {
         var vm = CreateViewModel();
-        var contribution = new MenuContribution("skycd.split", "Split", "File", 140, RequiresWritableFormat: true);
+        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { RequiresCatalogEntries = true };
 
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
         var items = vm.FileMenuItems.ToList();
-        var split = Assert.Single(items, item => item.Key == "file_plugin_skycd.split");
-        Assert.Equal("Split", split.Header);
+        var split = Assert.Single(items, item => item.Key == "file_plugin_test.catalog-command");
+        Assert.Equal(contribution.Title, split.Header);
         Assert.True(split.IsEnabled);
         var splitIndex = items.IndexOf(split);
         Assert.Equal("-", items[splitIndex - 1].Header);
@@ -1907,61 +1907,61 @@ public class MainWindowViewModelTests
 
         vm.RefreshPluginMenuServices(new MenuExtensionManager([]));
 
-        Assert.DoesNotContain(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split");
+        Assert.DoesNotContain(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command");
     }
 
     [Fact]
     public void FileMenu_FilePluginContribution_FollowsWritableFormatAvailability()
     {
         var vm = CreateViewModel();
-        var contribution = new MenuContribution("skycd.split", "Split", "File", 140, RequiresWritableFormat: true);
+        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { RequiresCatalogEntries = true };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
         vm.SetFileFormatAvailability(hasReadable: true, hasWritable: false);
 
-        Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+        Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command").IsEnabled);
 
         vm.SetFileFormatAvailability(hasReadable: false, hasWritable: true, hasRewritable: false);
 
         Assert.True(vm.IsSaveAsEnabled);
-        Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+        Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command").IsEnabled);
 
         vm.SetFileFormatAvailability(hasReadable: true, hasWritable: true, hasRewritable: true);
 
-        Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+        Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command").IsEnabled);
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("empty.scd")]
-    public void FileMenu_SplitIsDisabledForAnEmptyCatalog(string? path)
+    public void FileMenu_RequiresCatalogEntries_IsDisabledForAnEmptyCatalog(string? path)
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog([]);
         vm.CurrentCatalogPath = path;
-        var contribution = new MenuContribution("skycd.split", "Split", "File", 140, RequiresWritableFormat: true);
+        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { RequiresCatalogEntries = true };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
-        Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+        Assert.False(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command").IsEnabled);
     }
 
     [Fact]
-    public void FileMenu_SplitIsEnabledForARealLibraryFolder()
+    public void FileMenu_RequiresCatalogEntries_IsEnabledForARealLibraryFolder()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
             [new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder }]);
-        var contribution = new MenuContribution("skycd.split", "Split", "File", 140, RequiresWritableFormat: true);
+        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { RequiresCatalogEntries = true };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
 
-        Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split").IsEnabled);
+        Assert.True(Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command").IsEnabled);
     }
 
     [Fact]
-    public void FileMenu_SplitTracksCatalogLoadingAndNewCatalog()
+    public void FileMenu_RequiresCatalogEntries_TracksCatalogLoadingAndNewCatalog()
     {
         using var vm = CreateViewModel();
-        var contribution = new MenuContribution("skycd.split", "Split", "File", 140, RequiresWritableFormat: true);
+        var contribution = new MenuContribution("test.catalog-command", "Catalog command", "File", 140, RequiresWritableFormat: true) { RequiresCatalogEntries = true };
         vm.RefreshPluginMenuServices(new MenuExtensionManager([new StubMenuPlugin(contribution)]));
-        var split = Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_skycd.split");
+        var split = Assert.Single(vm.FileMenuItems, item => item.Key == "file_plugin_test.catalog-command");
         Assert.True(split.IsEnabled);
 
         vm.BeginCatalogLoad();

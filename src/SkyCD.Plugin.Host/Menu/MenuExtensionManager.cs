@@ -179,6 +179,9 @@ public sealed class MenuExtensionManager(IEnumerable<IMenuPluginCapability> menu
     /// <summary>Returns the unique capability that owns an admitted menu command.</summary>
     public IMenuPluginCapability? GetCommandOwner(string commandId) => FindBinding(commandId).Capability;
 
+    /// <summary>Returns the contribution for an admitted menu command.</summary>
+    public MenuContribution? GetCommandContribution(string commandId) => FindBinding(commandId).Contribution;
+
     private (IMenuPluginCapability? Capability, MenuContribution? Contribution) FindBinding(string commandId) =>
         _bindings.FirstOrDefault(binding =>
             StringComparer.OrdinalIgnoreCase.Equals(binding.Contribution.CommandId, commandId));
