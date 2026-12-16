@@ -19,6 +19,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Services;
 using Xunit;
+using Xunit.Sdk;
 using SkyCD.TestSupport;
 
 namespace SkyCD.App.Tests;
@@ -172,7 +173,10 @@ public sealed class ExportFormatTests
     [InlineData(true)]
     public async Task DeniedExport_RetriesOnlyWithAnElevatedCommitAndPreservesSelectedFormat(bool? commitSucceeds)
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows())
+        {
+            throw SkipException.ForSkip("Requires Windows ACL semantics for denied-export elevation.");
+        }
 
         var service = new CatalogSaveService(new FileFormatManager(
             [new FixtureFormat("fixture-xml-catalog", ".xml"), new FixtureFormat("fixture-xml-list", ".xml")]));

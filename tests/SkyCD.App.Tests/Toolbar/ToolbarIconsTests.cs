@@ -52,7 +52,6 @@ public sealed class ToolbarIconsTests : IDisposable
             Assert.False(string.IsNullOrWhiteSpace(command.IconPath), $"Toolbar command '{command.Id}' has no icon.");
             Assert.StartsWith("ToolbarIcon.", command.IconPath, StringComparison.Ordinal);
         });
-        Assert.Empty(commands.Where(command => command.IconPath is null).Select(command => command.Id));
     }
 
     [Fact]

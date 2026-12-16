@@ -13,6 +13,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
 using Xunit;
+using Xunit.Sdk;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -60,7 +61,7 @@ public sealed class FileFormatAtomicWriteTests
         // A read-only destination makes the atomic replace fail on Windows; Unix renames over it.
         if (!OperatingSystem.IsWindows())
         {
-            return;
+            throw SkipException.ForSkip("Requires Windows read-only replace semantics.");
         }
 
         using var workspace = new TestWorkspace();
@@ -94,6 +95,10 @@ public sealed class FileFormatAtomicWriteTests
         {
             await UnixSiblingCreationDeniedButDestinationWritableCore();
         }
+        else
+        {
+            throw SkipException.ForSkip("Requires Unix permission-bit semantics.");
+        }
     }
 
     [Fact]
@@ -102,6 +107,10 @@ public sealed class FileFormatAtomicWriteTests
         if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
         {
             await UnixSiblingCreationDeniedAndDestinationReadOnlyCore();
+        }
+        else
+        {
+            throw SkipException.ForSkip("Requires Unix permission-bit semantics.");
         }
     }
 
@@ -121,7 +130,7 @@ public sealed class FileFormatAtomicWriteTests
             if (CanCreateSiblings(directory))
             {
                 // Running with elevated rights bypasses permission bits; the fixture cannot apply.
-                return;
+                throw SkipException.ForSkip("The fixture directory is still writable; permission bits do not apply.");
             }
 
             var manager = new FileFormatManager([new WritingFileFormatCapability()]);
@@ -152,7 +161,7 @@ public sealed class FileFormatAtomicWriteTests
         {
             if (CanCreateSiblings(directory))
             {
-                return;
+                throw SkipException.ForSkip("The fixture directory is still writable; permission bits do not apply.");
             }
 
             var manager = new FileFormatManager([new WritingFileFormatCapability()]);

@@ -4,6 +4,7 @@ using SkyCD.App;
 using SkyCD.Presentation.Scanning;
 using SkyCD.TestSupport;
 using Xunit;
+using Xunit.Sdk;
 
 namespace SkyCD.App.Tests;
 
@@ -55,7 +56,10 @@ public sealed class SystemMediaEjectorTests
     [Fact]
     public void Eject_MissingDrive_FailsWithoutThrowing()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows())
+        {
+            throw SkipException.ForSkip("Requires a Windows drive-letter namespace.");
+        }
 
         // A free drive letter holds no optical drive on the test agents, so the driver refuses the request.
         var outcome = new SystemMediaEjector().Eject("Z:");
@@ -66,7 +70,10 @@ public sealed class SystemMediaEjectorTests
     [Fact]
     public void IsEjectableSource_AcceptsWindowsDriveRootsOnly()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows())
+        {
+            throw SkipException.ForSkip("Requires Windows drive-root syntax.");
+        }
 
         Assert.True(SystemMediaEjector.IsEjectableSource("E:"));
         Assert.True(SystemMediaEjector.IsEjectableSource(@"E:\"));
@@ -79,7 +86,10 @@ public sealed class SystemMediaEjectorTests
     [Fact]
     public void IsEjectableSource_AcceptsUnixOpticalDeviceNodesOnly()
     {
-        if (OperatingSystem.IsWindows()) return;
+        if (OperatingSystem.IsWindows())
+        {
+            throw SkipException.ForSkip("Requires Unix optical device-node syntax.");
+        }
 
         Assert.Equal(OperatingSystem.IsLinux(), SystemMediaEjector.IsEjectableSource("/dev/sr0"));
         Assert.Equal(OperatingSystem.IsMacOS(), SystemMediaEjector.IsEjectableSource("/dev/rdisk2"));

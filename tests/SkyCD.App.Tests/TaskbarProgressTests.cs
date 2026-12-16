@@ -14,16 +14,26 @@ public class TaskbarProgressTests
     {
         var handle = IntPtr.Zero;
 
-        WindowsTaskbarProgress.SetIndeterminate(handle);
-        WindowsTaskbarProgress.SetProgress(handle, 42);
-        WindowsTaskbarProgress.Clear(handle);
+        var exception = Record.Exception(() =>
+        {
+            WindowsTaskbarProgress.SetIndeterminate(handle);
+            WindowsTaskbarProgress.SetProgress(handle, 42);
+            WindowsTaskbarProgress.Clear(handle);
+        });
+
+        Assert.Null(exception);
     }
 
     [Fact]
     public void SetProgress_WithZeroHandle_AcceptsOutOfRangeValues()
     {
-        WindowsTaskbarProgress.SetProgress(IntPtr.Zero, -5);
-        WindowsTaskbarProgress.SetProgress(IntPtr.Zero, 250);
+        var exception = Record.Exception(() =>
+        {
+            WindowsTaskbarProgress.SetProgress(IntPtr.Zero, -5);
+            WindowsTaskbarProgress.SetProgress(IntPtr.Zero, 250);
+        });
+
+        Assert.Null(exception);
     }
 
     [Fact]

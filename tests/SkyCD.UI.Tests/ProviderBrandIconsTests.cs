@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -18,6 +19,17 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class ProviderBrandIconsTests
 {
+    [Fact]
+    public void EveryForwardedTypeResolvesThroughTheHostUiAssembly()
+    {
+        var hostAssembly = typeof(ProviderBrandIcon).Assembly;
+        var forwarded = hostAssembly.GetForwardedTypes().ToArray();
+
+        Assert.NotEmpty(forwarded);
+        Assert.All(forwarded, type => Assert.Same(
+            type, Type.GetType($"{type.FullName}, {hostAssembly.GetName().Name}")));
+    }
+
     [Fact]
     public void ProviderArtworkStaysInTheHostUiAssembly()
     {
@@ -63,6 +75,17 @@ public sealed class ProviderBrandIconsTests
     {
         Assert.NotNull(ProviderBrandIcons.TryCreate("DeepL"));
     }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("   ", false)]
+    [InlineData("unknown-provider", false)]
+    [InlineData("deepl", true)]
+    [InlineData("DeepL", true)]
+    [InlineData("  microsoft  ", true)]
+    public void IsKnown_ReflectsTheMappedBrands(string? brand, bool expected) =>
+        Assert.Equal(expected, ProviderBrandIcons.IsKnown(brand));
 
     [AvaloniaFact]
     public void DarkThemeTintsBrandsThatLoseContrast()

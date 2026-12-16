@@ -23,6 +23,7 @@ using Xunit;
 
 namespace SkyCD.Cli.Tests;
 
+[Collection("ProcessGlobalState")]
 public sealed partial class CliHostTests
 {
     [Theory]
@@ -153,48 +154,19 @@ public sealed partial class CliHostTests
         }
     }
 
-    [Fact]
-    public async Task RootHelp_ShowsConciseCommandList()
+    [Theory]
+    [InlineData("--help")]
+    [InlineData("/?")]
+    public async Task RootHelp_ShowsConciseCommandList(string helpSwitch)
     {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(
-            output,
-            error);
+        var text = await RunCliHelpAsync([helpSwitch]);
 
-        var result = await host.TryRunAsync(["--help"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
-        var text = output.ToString();
         Assert.Contains("Usage:", text, StringComparison.Ordinal);
         Assert.Contains("[command]", text, StringComparison.Ordinal);
         Assert.Contains("open", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("convert", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("fileformats", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("plugins", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(string.Empty, error.ToString());
-    }
-
-    [Fact]
-    public async Task RootHelp_WithWindowsSwitch_ShowsConciseCommandList()
-    {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(
-            output,
-            error);
-
-        var result = await host.TryRunAsync(["/?"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
-        var text = output.ToString();
-        Assert.Contains("Usage:", text, StringComparison.Ordinal);
-        Assert.Contains("[command]", text, StringComparison.Ordinal);
-        Assert.Contains("open", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("plugins", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(string.Empty, error.ToString());
     }
 
     [Fact]
@@ -289,42 +261,15 @@ public sealed partial class CliHostTests
         Assert.Empty(error.ToString());
     }
 
-    [Fact]
-    public async Task PluginsHelp_ShowsListSubcommand()
+    [Theory]
+    [InlineData("--help")]
+    [InlineData("/?")]
+    public async Task PluginsHelp_ShowsListSubcommand(string helpSwitch)
     {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(
-            output,
-            error);
+        var text = await RunCliHelpAsync(["plugins", helpSwitch]);
 
-        var result = await host.TryRunAsync(["plugins", "--help"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
-        var text = output.ToString();
         Assert.Contains("plugins [command]", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("list", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(string.Empty, error.ToString());
-    }
-
-    [Fact]
-    public async Task PluginsHelp_WithWindowsSwitch_ShowsListSubcommand()
-    {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(
-            output,
-            error);
-
-        var result = await host.TryRunAsync(["plugins", "/?"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
-        var text = output.ToString();
-        Assert.Contains("plugins [command]", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("list", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(string.Empty, error.ToString());
     }
 
     [Fact]
@@ -363,108 +308,48 @@ public sealed partial class CliHostTests
         Assert.Equal(string.Empty, error.ToString());
     }
 
-    [Fact]
-    public async Task Plugins_WithoutSubcommand_ShowsPluginsHelp()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Plugins_WithoutSubcommand_ShowsPluginsHelp(bool jsonOutput)
     {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(
-            output,
-            error);
+        var text = jsonOutput
+            ? await RunCliHelpAsync(["plugins", "--json"])
+            : await RunCliHelpAsync(["plugins"]);
 
-        var result = await host.TryRunAsync(["plugins"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
-        var text = output.ToString();
         Assert.Contains("plugins [command]", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("list", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(string.Empty, error.ToString());
+        if (!jsonOutput)
+        {
+            Assert.Contains("list", text, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
-    [Fact]
-    public async Task FileFormats_WithoutSubcommand_ShowsFileFormatsHelp()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FileFormats_WithoutSubcommand_ShowsFileFormatsHelp(bool jsonOutput)
     {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(
-            output,
-            error);
+        var text = jsonOutput
+            ? await RunCliHelpAsync(["fileformats", "--json"])
+            : await RunCliHelpAsync(["fileformats"]);
 
-        var result = await host.TryRunAsync(["fileformats"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
-        var text = output.ToString();
         Assert.Contains("fileformats [command]", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("list", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(string.Empty, error.ToString());
+        if (!jsonOutput)
+        {
+            Assert.Contains("list", text, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
-    [Fact]
-    public async Task Plugins_WithoutSubcommand_WithJson_ShowsHelp()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ListFormatsAlias_IsRejectedWithHint(bool withHelp)
     {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(
-            output,
-            error);
+        var args = withHelp ? new[] { "list-formats", "--help" } : new[] { "list-formats" };
 
-        var result = await host.TryRunAsync(["plugins", "--json"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
-        Assert.Contains("plugins [command]", output.ToString(), StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(string.Empty, error.ToString());
-    }
-
-    [Fact]
-    public async Task FileFormats_WithoutSubcommand_WithJson_ShowsHelp()
-    {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(
-            output,
-            error);
-
-        var result = await host.TryRunAsync(["fileformats", "--json"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.Success, result.ExitCode);
-        Assert.Contains("fileformats [command]", output.ToString(), StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(string.Empty, error.ToString());
-    }
-
-    [Fact]
-    public async Task ListFormatsAlias_IsRejectedWithHint()
-    {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(output, error);
-
-        var result = await host.TryRunAsync(["list-formats"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.InvalidArguments, result.ExitCode);
-        Assert.Contains("Unknown command 'list-formats'. Did you mean 'fileformats list'?", error.ToString(),
-            StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task ListFormatsAlias_Help_IsRejectedWithHint()
-    {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(
-            output,
-            error);
-
-        var result = await host.TryRunAsync(["list-formats", "--help"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.InvalidArguments, result.ExitCode);
-        Assert.Contains("Unknown command 'list-formats'. Did you mean 'fileformats list'?", error.ToString(),
-            StringComparison.Ordinal);
+        await AssertUnknownCommandHintAsync(
+            args,
+            "Unknown command 'list-formats'. Did you mean 'fileformats list'?");
     }
 
     [Fact]
@@ -494,34 +379,14 @@ public sealed partial class CliHostTests
         Assert.Empty(error.ToString());
     }
 
-    [Fact]
-    public async Task PluginsList_AsConcatenatedToken_ReturnsInvalidArgumentsWithHint()
+    [Theory]
+    [InlineData("pluginslist", "plugins list")]
+    [InlineData("fileformatslist", "fileformats list")]
+    public async Task ConcatenatedListToken_ReturnsInvalidArgumentsWithHint(string token, string suggestion)
     {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(output, error);
-
-        var result = await host.TryRunAsync(["pluginslist"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.InvalidArguments, result.ExitCode);
-        Assert.Contains("Unknown command 'pluginslist'. Did you mean 'plugins list'?", error.ToString(),
-            StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task FileFormatsList_AsConcatenatedToken_ReturnsInvalidArgumentsWithHint()
-    {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        var host = new CliHost(output, error);
-
-        var result = await host.TryRunAsync(["fileformatslist"]);
-
-        Assert.True(result.Handled);
-        Assert.Equal(CliExitCodes.InvalidArguments, result.ExitCode);
-        Assert.Contains("Unknown command 'fileformatslist'. Did you mean 'fileformats list'?", error.ToString(),
-            StringComparison.Ordinal);
+        await AssertUnknownCommandHintAsync(
+            [token],
+            $"Unknown command '{token}'. Did you mean '{suggestion}'?");
     }
 
     [Theory]
@@ -893,5 +758,32 @@ public sealed partial class CliHostTests
         {
             await writer.WriteLineAsync(JsonSerializer.Serialize(row));
         }
+    }
+
+    private static async Task<string> RunCliHelpAsync(string[] args)
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync(args);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.Success, result.ExitCode);
+        Assert.Equal(string.Empty, error.ToString());
+        return output.ToString();
+    }
+
+    private static async Task AssertUnknownCommandHintAsync(string[] args, string expectedHint)
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+        var host = new CliHost(output, error);
+
+        var result = await host.TryRunAsync(args);
+
+        Assert.True(result.Handled);
+        Assert.Equal(CliExitCodes.InvalidArguments, result.ExitCode);
+        Assert.Contains(expectedHint, error.ToString(), StringComparison.Ordinal);
     }
 }

@@ -280,6 +280,8 @@ public sealed partial class CliHostTests
         Assert.True(result.Handled);
         Assert.True(result.ExitCode == CliExitCodes.Success, error.ToString());
         var converted = await File.ReadAllTextAsync(outputPath, Encoding.UTF8);
+        // The garbled-looking names below are deliberate: they simulate legacy-encoded entry
+        // names, and the conversion must preserve their bytes instead of reinterpreting them.
         Assert.Contains("1,,folder,Å½Ä…sis,0", converted, StringComparison.Ordinal);
         Assert.Contains("2,1,file,æ—¥æœ¬èªž,9007199254740993", converted, StringComparison.Ordinal);
         Assert.DoesNotContain("customFields", converted, StringComparison.Ordinal);

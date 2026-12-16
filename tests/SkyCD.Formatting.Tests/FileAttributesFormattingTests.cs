@@ -25,8 +25,20 @@ public class FileAttributesFormattingTests
 
     [Theory]
     [InlineData(0x00000001u, "Read-only")]
+    [InlineData(0x00000002u, "Hidden")]
+    [InlineData(0x00000004u, "System")]
+    [InlineData(0x00000010u, "Directory")]
+    [InlineData(0x00000020u, "Archive")]
+    [InlineData(0x00000040u, "Device")]
     [InlineData(0x00000080u, "Normal")]
+    [InlineData(0x00000100u, "Temporary")]
+    [InlineData(0x00000200u, "Sparse file")]
+    [InlineData(0x00000400u, "Reparse point")]
+    [InlineData(0x00000800u, "Compressed")]
+    [InlineData(0x00001000u, "Offline")]
+    [InlineData(0x00002000u, "Not content indexed")]
     [InlineData(0x00004000u, "Encrypted")]
+    [InlineData(0x00008000u, "Integrity stream")]
     [InlineData(0x00020000u, "No scrub data")]
     [InlineData(0x00040000u, "Recall on open")]
     [InlineData(0x00080000u, "Pinned")]
@@ -125,10 +137,18 @@ public class FileAttributesFormattingTests
     }
 
     [Fact]
+    public void FormatFileAttributes_MultipleFlags_ListsNamesInAscendingBitOrder()
+    {
+        var text = FileAttributesFormatting.FormatFileAttributes(0x00000821, _ => null);
+
+        Assert.Equal("Read-only, Archive, Compressed", text);
+    }
+
+    [Fact]
     public void TryGetMask_NullAndUnsupportedTypes_ReturnFalse()
     {
         Assert.False(FileAttributesFormatting.TryGetMask(null, out _));
         Assert.False(FileAttributesFormatting.TryGetMask(1.5d, out _));
-        Assert.False(FileAttributesFormatting.TryGetMask(DateTime.UtcNow, out _));
+        Assert.False(FileAttributesFormatting.TryGetMask(new object(), out _));
     }
 }

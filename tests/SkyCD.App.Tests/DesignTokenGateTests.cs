@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using SkyCD.TestSupport;
 using Xunit;
+using Xunit.Sdk;
 
 namespace SkyCD.App.Tests;
 
@@ -266,7 +267,7 @@ public sealed class DesignTokenGateTests
 
     /// <summary>
     /// The gate is a PowerShell script and CI runs it in the style job, so a machine without pwsh on PATH
-    /// cannot run it; the test reports that instead of passing on assertions that never executed.
+    /// cannot run it; those runs skip instead of failing or passing on assertions that never executed.
     /// </summary>
     private static Process Start(ProcessStartInfo startInfo)
     {
@@ -276,9 +277,8 @@ public sealed class DesignTokenGateTests
         }
         catch (Win32Exception exception)
         {
-            throw new InvalidOperationException(
-                "pwsh is not on PATH; install PowerShell 7 to run the design-token gate.",
-                exception);
+            throw SkipException.ForSkip(
+                "pwsh is not on PATH; install PowerShell 7 to run the design-token gate. " + exception.Message);
         }
     }
 

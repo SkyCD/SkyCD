@@ -36,7 +36,7 @@ public sealed class TestWorkspaceTests
     }
 
     [Fact]
-    public void Root_IsNotCreatedUntilUsed()
+    public void Root_ExistsImmediatelyAndDisposeRemovesIt()
     {
         var workspace = new TestWorkspace();
         var root = workspace.Root;
