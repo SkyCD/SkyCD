@@ -164,16 +164,27 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         Func<CatalogSavePreview, Task<bool>>? confirmLoss = null)
     {
         var formatId = formats.ResolveExportFormatId(path, selectedFormatId);
-        var metadataLoss = sourceMetadata?.GetLoss(formatId) ?? [];
-        if (metadataLoss.Count > 0)
-        {
-            var displayName = formats.GetExportFormats()
-                .FirstOrDefault(format => format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
-                ?.DisplayName ?? formatId;
-            if (confirmLoss is null || !await confirmLoss(new CatalogSavePreview(displayName, metadataLoss)))
-                return null;
-        }
         var rows = CatalogWritePreparation.BuildRows(documents, forExport: true);
+        var metadataLoss = sourceMetadata?.GetLoss(formatId) ?? [];
+        if (confirmLoss is not null)
+        {
+            var loss = await CatalogWritePreparation.AssessAsync(formats, formatId, path, documents, rows,
+                catalogScopeItems, cancellationToken);
+            loss = loss.Concat(metadataLoss).ToArray();
+            if (loss.Count > 0)
+            {
+                var displayName = formats.GetExportFormats()
+                    .FirstOrDefault(format => format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
+                    ?.DisplayName ?? formatId;
+                if (!await confirmLoss(new CatalogSavePreview(displayName, loss)))
+                    return null;
+            }
+        }
+        else if (metadataLoss.Count > 0)
+        {
+            return null;
+        }
+
         var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, locationDefinitions);
         if (sourceMetadata is not null)
             payload = payload with { Metadata = sourceMetadata.Merge(formatId, payload.Metadata) };
