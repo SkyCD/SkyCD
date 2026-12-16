@@ -1,3 +1,4 @@
+using System;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,6 +10,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Capabilities.Catalog;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -76,19 +78,63 @@ public class FilePluginMenuTests
     [InlineData("unknown.txt", "files", "unknown")]
     [InlineData("remote.bin", "nas", "remote")]
     [InlineData("subfolder", "files", null)]
-    public async Task GenDescUsesTheSelectedCatalogFileWithoutRequiringItsSource(string name, string folder, string? entryId)
+    public async Task AvailabilityCallback_PassesTheSelectedFileEvenWithoutALocalSource(string name, string folder, string? entryId)
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(Catalog());
-        var plugin = new FileMenuPlugin(commandPrefix: "skycd.gendesc");
+        var plugin = new FileMenuPlugin(requiresLocalFile: false, canExecute: HasSingleCatalogFile);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         vm.SelectedTreeNode = vm.TreeNodes[0].Children.Single(node => node.Key == folder);
         vm.SelectedBrowserItem = vm.BrowserItems.Single(item => item.Name == name);
 
-        Assert.Equal(entryId is not null, MenuItem(vm, "file_plugin_skycd.gendesc.nfo").IsEnabled);
-        Assert.Equal(entryId is not null, MenuItem(vm, "file_plugin_skycd.gendesc.description").IsEnabled);
-        await vm.ExecutePluginMenuCommandAsync("skycd.gendesc.nfo");
+        Assert.Equal(entryId is not null, MenuItem(vm, NfoKey).IsEnabled);
+        Assert.Equal(entryId is not null, MenuItem(vm, DescriptionKey).IsEnabled);
+        await vm.ExecutePluginMenuCommandAsync("demo.nfo");
         Assert.Equal(entryId, plugin.LastEntryId);
     }
+
+    [Fact]
+    public async Task AvailabilityCallback_DisablesTheMenuAndBlocksExecutionForMultipleFiles()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(Catalog());
+        var plugin = new FileMenuPlugin(requiresLocalFile: false, canExecute: HasSingleCatalogFile);
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        vm.SelectedTreeNode = vm.TreeNodes[0].Children.Single(node => node.Key == "files");
+        var notes = vm.BrowserItems.Single(item => item.Id == "notes");
+        vm.SelectedBrowserItem = notes;
+        Assert.True(MenuItem(vm, NfoKey).IsEnabled);
+
+        vm.SelectedBrowserItems = new List<CatalogDocument> { notes, vm.BrowserItems.Single(item => item.Id == "unknown") };
+
+        Assert.False(MenuItem(vm, NfoKey).IsEnabled);
+        await vm.ExecutePluginMenuCommandAsync("demo.nfo");
+        Assert.Null(plugin.LastEntryId);
+    }
+
+    [Fact]
+    public async Task AvailabilityCallback_ChecksSpecificItemsAndReevaluatesBeforeExecution()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(Catalog());
+        var available = true;
+        var plugin = new FileMenuPlugin(requiresLocalFile: false,
+            canExecute: context => available && context.Selection is [{ Id: "notes" }]);
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        vm.SelectedTreeNode = vm.TreeNodes[0].Children.Single(node => node.Key == "files");
+        vm.SelectedBrowserItem = vm.BrowserItems.Single(item => item.Id == "unknown");
+        Assert.False(MenuItem(vm, NfoKey).IsEnabled);
+
+        vm.SelectedBrowserItem = vm.BrowserItems.Single(item => item.Id == "notes");
+        Assert.True(MenuItem(vm, NfoKey).IsEnabled);
+
+        available = false;
+        await vm.ExecutePluginMenuCommandAsync("demo.nfo");
+        Assert.Null(plugin.LastEntryId);
+
+        vm.RefreshTopMenuState();
+        Assert.False(MenuItem(vm, NfoKey).IsEnabled);
+    }
+
+    private static bool HasSingleCatalogFile(MenuCommandAvailabilityContext context) =>
+        context.Selection is [{ Kind: CatalogRecordKind.File }];
 
     private static IReadOnlyList<CatalogDocument> Catalog()
     {
@@ -177,17 +223,21 @@ public class FilePluginMenuTests
         ];
     }
 
-    private sealed class FileMenuPlugin(bool requiresLocalFile = true, string commandPrefix = "demo") : IMenuPluginCapability
+    private sealed class FileMenuPlugin(bool requiresLocalFile = true, Func<MenuCommandAvailabilityContext, bool>? canExecute = null) : IMenuPluginCapability
     {
         public string? LastEntryId { get; private set; }
 
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
         [
-            new MenuContribution(commandPrefix + ".nfo", "Generate .nfo...", "File", 10, requiresLocalFile)
+            new MenuContribution("demo.nfo", "Generate .nfo...", "File", 10, requiresLocalFile)
             {
-                Description = "Write an NFO file for the selected item"
+                Description = "Write an NFO file for the selected item",
+                CanExecute = canExecute
             },
-            new MenuContribution(commandPrefix + ".description", "Generate description...", "File", 20, requiresLocalFile)
+            new MenuContribution("demo.description", "Generate description...", "File", 20, requiresLocalFile)
+            {
+                CanExecute = canExecute
+            }
         ];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,

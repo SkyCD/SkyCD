@@ -357,6 +357,17 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnPluginMenuOpened(object? sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, e.Source))
+        {
+            subscribedViewModel?.RefreshTopMenuState();
+        }
+    }
+
+    private void OnPluginContextMenuOpening(object? sender, CancelEventArgs e) =>
+        subscribedViewModel?.RefreshTopMenuState();
+
     internal static bool ShouldSuspendPluginMenuTimeout(Window owner, bool isProgressVisible) =>
         isProgressVisible || !owner.IsEnabled || owner.OwnedWindows.Any(window => window.IsDialog && window.IsVisible);
 

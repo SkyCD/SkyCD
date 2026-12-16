@@ -5,7 +5,6 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using SkyCD.Presentation.Localization;
-using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -60,12 +59,12 @@ public sealed class TranslationParityTests
         foreach (var (type, field, key) in ConstantKeys())
         {
             var catalogKey = key[(key.IndexOf('.') + 1)..];
-            if (!english.ContainsKey(catalogKey))
+            if (!english.Contains(catalogKey))
             {
                 violations.Add($"{type.Name}.{field}: '{key}' has no English catalog entry");
             }
 
-            if (!lithuanian.ContainsKey(catalogKey))
+            if (!lithuanian.Contains(catalogKey))
             {
                 violations.Add($"{type.Name}.{field}: '{key}' has no Lithuanian catalog entry");
             }
@@ -75,16 +74,15 @@ public sealed class TranslationParityTests
     }
 
     private static IEnumerable<(Type Type, string Field, string Key)> ConstantKeys() =>
-        new[] { typeof(UiKeys), typeof(AppUiKeys), typeof(TextKeys) }
+        new[] { typeof(UiKeys), typeof(PreviewKeys), typeof(AppUiKeys), typeof(TextKeys) }
             .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.Static)
                 .Where(field => field.IsLiteral && field.FieldType == typeof(string))
                 .Select(field => (type, field.Name, Assert.IsType<string>(field.GetValue(null)))));
 
-    private static Dictionary<string, string> AllEntries(string culture) =>
-        TranslationFiles(culture)
-            .Where(file => !file.Key.EndsWith("-Controls.yaml", StringComparison.Ordinal))
-            .SelectMany(file => file.Value)
-            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+    private static HashSet<string> AllEntries(string culture) =>
+        TranslationFiles(culture).Values
+            .SelectMany(catalog => catalog.Keys)
+            .ToHashSet(StringComparer.Ordinal);
 
     private static Dictionary<string, string> ReadEntries(IEnumerable<string> lines)
     {
@@ -140,16 +138,7 @@ public sealed class TranslationParityTests
             }
         }
 
-        var assembly = typeof(UiKeys).Assembly;
-        var prefix = "SkyCD.UI.Translations." + culture;
-        foreach (var name in assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix + "-", StringComparison.Ordinal)))
-        {
-            using var stream = assembly.GetManifestResourceStream(name)!;
-            using var reader = new StreamReader(stream);
-            catalogs.Add("SkyCD.UI" + name[prefix.Length..], ReadEntries(reader.ReadToEnd().Split('\n')));
-        }
-
-        Assert.Contains("SkyCD.UI-Controls.yaml", catalogs.Keys);
+        Assert.Contains("SkyCD.App-Controls.yaml", catalogs.Keys);
         return catalogs;
     }
 
