@@ -235,14 +235,6 @@ public partial class MainWindow
         MainBrowserItemsView.FocusActiveControl();
     }
 
-    private void OnAdvancedFindRequested(object? sender, AdvancedFindDialogRequestedEventArgs e) =>
-        _ = RunUiActionAsync(() => AdvancedFindRequestedAsync(e));
-
-    private async Task AdvancedFindRequestedAsync(AdvancedFindDialogRequestedEventArgs e)
-    {
-        await new AdvancedCatalogFindWindow { DataContext = e.Dialog }.ShowDialog<bool?>(this);
-    }
-
     private IInputElement? GetFocusedElement()
     {
         try

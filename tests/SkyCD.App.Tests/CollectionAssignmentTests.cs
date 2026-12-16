@@ -266,14 +266,14 @@ public sealed class CollectionAssignmentTests : IDisposable
         second.Properties["Label"] = "Reunion 2025";
         stack.Catalog.Save(second.Id, second);
 
-        var row = new AdvancedCatalogFilterRowViewModel
+        var predicate = new AdvancedCatalogPredicate
         {
-            SelectedField = AdvancedCatalogField.CustomProperty,
-            SelectedOperator = op,
+            Field = AdvancedCatalogField.CustomProperty,
+            Operator = op,
             Key = key,
-            ValueText = value
+            Value = op == AdvancedCatalogOperator.OneOf ? null : value,
+            Values = op == AdvancedCatalogOperator.OneOf ? value.Split(';') : null
         };
-        Assert.True(row.TryBuildPredicate(out var predicate, out var error), error);
         var query = new AdvancedCatalogQuery { Root = new CatalogQueryGroup { Predicates = [predicate!] } };
         var index = new CatalogSearchIndex();
         index.Rebuild(stack.Catalog.GetAll());
@@ -624,7 +624,7 @@ public sealed class CollectionAssignmentTests : IDisposable
             Assert.Equal("first-new", stack.Service.ResolveEntries(id, out _).Single().Id);
             stack.Service.UpdateDynamicCollection(id, NameContainsQuery("other") with
             {
-                SortKey = SkyCD.Presentation.ViewModels.AdvancedFindSortKey.Name,
+                SortKey = AdvancedFindSortKey.Name,
                 SortDescending = true
             });
             stack.Service.RenameCollection(id, "Renamed");
@@ -661,19 +661,15 @@ public sealed class CollectionAssignmentTests : IDisposable
             Scope = new CatalogQueryScope { RootId = "stored-root", IncludeDescendants = false }
         };
         var collection = stack.Service.CreateDynamicCollection("Scoped", query);
-        using var finder = new SkyCD.Presentation.ViewModels.AdvancedCatalogFindDialogViewModel(
-            savedSearchService: stack.Service, selectedSubtreeId: "another-root");
-        finder.SelectedSavedSearch = collection;
-        finder.LoadSavedSearchCommand.Execute(null);
+        var stored = stack.Service.GetDynamicQuery(collection.Id);
+        Assert.Equal("stored-root", stored.Scope.RootId);
+        Assert.False(stored.Scope.IncludeDescendants);
+        Assert.Equal("original", Assert.Single(stored.Root.Predicates).Value?.ToString());
 
-        Assert.True(finder.SearchSubtree);
-        Assert.False(finder.IncludeDescendants);
-        Assert.Equal("stored-root", finder.ScopeRootId);
-        var filter = Assert.Single(finder.Filters);
-        Assert.Equal("original", filter.ValueText);
-
-        filter.ValueText = "updated";
-        finder.UpdateSavedSearchCommand.Execute(null);
+        stack.Service.UpdateDynamicCollection(collection.Id, stored with
+        {
+            Root = stored.Root with { Predicates = [stored.Root.Predicates[0] with { Value = "updated" }] }
+        });
         var saved = stack.Service.GetDynamicQuery(collection.Id);
         Assert.Equal("stored-root", saved.Scope.RootId);
         Assert.False(saved.Scope.IncludeDescendants);
@@ -681,7 +677,7 @@ public sealed class CollectionAssignmentTests : IDisposable
     }
 
     [Fact]
-    public async Task SavedSizeSearch_LoadsAndEditsAnExactNumericCriterion()
+    public void SavedSizeSearch_LoadsAndEditsAnExactNumericCriterion()
     {
         using var stack = CreateStack();
         stack.Catalog.Save("lower", new CatalogDocument
@@ -716,17 +712,14 @@ public sealed class CollectionAssignmentTests : IDisposable
 
         Assert.Equal("higher", Assert.Single(stack.Service.ResolveEntries(collection.Id, out _)).Id);
 
-        using var finder = new AdvancedCatalogFindDialogViewModel(
-            stack.Catalog.GetAll(), savedSearchService: stack.Service);
-        finder.SelectedSavedSearch = collection;
-        finder.LoadSavedSearchCommand.Execute(null);
-        var filter = Assert.Single(finder.Filters);
-        Assert.Equal("9007199254740993.0", filter.ValueText);
-        await finder.SearchAsync();
-        Assert.Equal("higher", Assert.Single(finder.Results).Document.Id);
+        var stored = stack.Service.GetDynamicQuery(collection.Id);
+        var predicate = Assert.Single(stored.Root.Predicates);
+        Assert.Equal("9007199254740993.0", Convert.ToString(predicate.Value, System.Globalization.CultureInfo.InvariantCulture));
 
-        filter.ValueText = "9007199254740992 B";
-        finder.UpdateSavedSearchCommand.Execute(null);
+        stack.Service.UpdateDynamicCollection(collection.Id, stored with
+        {
+            Root = stored.Root with { Predicates = [predicate with { Value = "9007199254740992 B" }] }
+        });
         Assert.Equal("lower", Assert.Single(stack.Service.ResolveEntries(collection.Id, out _)).Id);
     }
 
@@ -916,12 +909,6 @@ public sealed class CollectionAssignmentTests : IDisposable
             Assert.NotNull(request);
             var page = Assert.IsType<CollectionsDialogViewModel>(request.Dialog.CollectionsPage);
             Assert.Equal(expectedIds, page.Members.Select(member => member.Id).Order(StringComparer.Ordinal));
-
-            using var advanced = viewModel.CreateAdvancedCatalogFindDialogViewModel();
-            advanced.SelectedSavedSearch = Assert.Single(advanced.SavedSearches, search => search.Id == page.SelectedCollection?.Id);
-            advanced.LoadSavedSearchCommand.Execute(null);
-            await advanced.SearchAsync();
-            Assert.Equal(expectedIds, advanced.Results.Select(result => result.Document.Id).Order(StringComparer.Ordinal));
 
             string[] ReadLiveIds() => (wholeCatalog
                     ? viewModel.QuickFindResults.Select(result => result.Document.Id)

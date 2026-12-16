@@ -105,8 +105,45 @@ public static class AdvancedCatalogSearchService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return AdvancedCatalogFindDialogViewModel.SortMatches(
+        return SortMatches(
             matches.Select(match => match.Result).ToArray(), query.SortKey, query.SortDescending);
+    }
+
+    internal static IReadOnlyList<CatalogFindResult> SortMatches(
+        IReadOnlyList<CatalogFindResult> matches,
+        AdvancedFindSortKey sortKey,
+        bool descending)
+    {
+        if (matches.Count == 0)
+        {
+            return matches;
+        }
+
+        IOrderedEnumerable<CatalogFindResult> ordered = sortKey switch
+        {
+            AdvancedFindSortKey.Name => matches
+                .OrderBy(static match => match.Document.Name, StringComparer.OrdinalIgnoreCase),
+            AdvancedFindSortKey.Size => matches
+                .OrderBy(static match => match.Document.Size),
+            AdvancedFindSortKey.Type => matches
+                .OrderBy(static match => match.Document.Type.ToString(), StringComparer.Ordinal),
+            AdvancedFindSortKey.Status => matches
+                .OrderBy(static match => match.Document.Status is null, Comparer<bool>.Default)
+                .ThenBy(static match => match.Document.Status, StringComparer.OrdinalIgnoreCase),
+            _ => matches
+                .OrderBy(static match => match.FullPath, StringComparer.OrdinalIgnoreCase)
+        };
+
+        ordered = ordered
+            .ThenBy(static match => match.FullPath, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(static match => match.Document.Id, StringComparer.Ordinal);
+        var sorted = ordered.ToArray();
+        if (descending)
+        {
+            Array.Reverse(sorted);
+        }
+
+        return sorted;
     }
 
     internal static bool ContainsQuickFindPredicate(CatalogQueryGroup group) =>
