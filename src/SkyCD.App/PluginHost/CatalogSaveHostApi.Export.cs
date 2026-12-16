@@ -118,7 +118,7 @@ public sealed partial class CatalogSaveHostApi
             IReadOnlyList<CatalogEntry> selected, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var output = BuildOutput(selected);
+            var output = BuildOutput(selected, out var hierarchyLoss);
             var records = output.Records.Select(record => record with
             {
                 Properties = record.Properties.ToDictionary(
@@ -126,7 +126,8 @@ public sealed partial class CatalogSaveHostApi
                     property => IsProtected(property.Key, property.Value, secretNames) ? "•••" : property.Value,
                     StringComparer.Ordinal)
             });
-            return scope.Formats.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(), scope,
+            IReadOnlyList<FileFormatDataLossItem> losses = hierarchyLoss is null ? scope : [.. scope, hierarchyLoss];
+            return scope.Formats.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(), losses,
                 cancellationToken, requireSuccessfulAssessment: true);
         }
 
@@ -134,10 +135,12 @@ public sealed partial class CatalogSaveHostApi
             secretNames.Contains(key) || InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
             CatalogPropertyProtection.IsEncrypted(value);
 
-        private CatalogFileOutput BuildOutput(IReadOnlyList<CatalogEntry> entries)
+        private CatalogFileOutput BuildOutput(IReadOnlyList<CatalogEntry> entries,
+            out FileFormatDataLossItem? hierarchyLoss)
         {
             var documents = ResolveDocuments(entries, sourceIndex);
-            return CatalogWritePreparation.BuildStandaloneOutput(documents, sourceIndex,
+            var rows = CatalogSaveSnapshot.BuildStandaloneRows(documents, out hierarchyLoss);
+            return CatalogWritePreparation.BuildOutput(documents, rows,
                 scope.Tags, scope.Locations.Count > 0 ? scope.Locations : null);
         }
 
@@ -145,7 +148,7 @@ public sealed partial class CatalogSaveHostApi
             string destination, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var output = BuildOutput(entries);
+            var output = BuildOutput(entries, out _);
             var path = Path.GetFullPath(destination);
             var stagingPath = Path.Combine(Path.GetDirectoryName(path)!, $".skycd-part-{Guid.NewGuid():N}");
             var staging = OperatingSystem.IsWindows() ? Directory.CreateDirectory(stagingPath) :

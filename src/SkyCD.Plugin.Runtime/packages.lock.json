@@ -85,9 +85,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.84, 3.0.0-alpha.84]",
-        "resolved": "3.0.0-alpha.84",
-        "contentHash": "Sz7j8FlHiIaaE6oo79lYzel/dE2T5TItZJRTzj6B4RevMW4CSgQFYcSzb80SPta7U3qE5gQXNY/ZainVzeP85w=="
+        "requested": "[3.0.0-alpha.83, 3.0.0-alpha.83]",
+        "resolved": "3.0.0-alpha.83",
+        "contentHash": "F3bEdMYND2lHKdw+L08iOshfysGFqJwp7QweKa5Vmkf6qc/9EtKTWRW+fmRZab2CugsnIUOkY4IjlES7loVbMA=="
       },
       "System.Reflection.MetadataLoadContext": {
         "type": "Direct",
@@ -256,7 +256,7 @@
           "Couchbase.Lite": "[4.1.3, )",
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.0, 0.1.0]",
-          "SkyCD.SDK": "[3.0.0-alpha.84, 3.0.0-alpha.84]",
+          "SkyCD.SDK": "[3.0.0-alpha.83, 3.0.0-alpha.83]",
           "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]"
         }
       },
@@ -264,7 +264,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.84, 3.0.0-alpha.84]"
+          "SkyCD.SDK": "[3.0.0-alpha.83, 3.0.0-alpha.83]"
         }
       }
     }
