@@ -132,6 +132,8 @@ public partial class MainWindow : Window
         InitializeInternetFileDrag();
         NetworkAvailability.Current.ChangedState += OnNetworkAvailabilityChanged;
         RefreshNetworkStatusIndicator();
+        pluginManager.PluginsChanged += OnStatusBarPluginsChanged;
+        RefreshPluginStatusBar();
         LoadCatalogPassword();
         ApplyWindowBounds(LoadAppOptions());
         AttachPaneFocusHandlers();
@@ -144,6 +146,8 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             NetworkAvailability.Current.ChangedState -= OnNetworkAvailabilityChanged;
+            pluginManager.PluginsChanged -= OnStatusBarPluginsChanged;
+            PluginStatusBar.Children.Clear();
             PluginFailure.Reported -= ReportPluginFailure;
             subscribedViewModel?.Dispose();
         };

@@ -88,15 +88,18 @@
                 Height="1"
                 Background="{DynamicResource ThemeBorderLowBrush}" />
 
-        <cs:StatusBar x:Name="MainStatusBar"
-                      DockPanel.Dock="Bottom"
-                      IsMcpStatusVisible="False"
-                      IsVisible="{Binding IsStatusBarShown}"
-                      StatusText="{Binding DisplayStatusText}"
-                      SecondaryStatusText="{Binding QuickFindStatus}"
-                      ProgressText="{Binding ProgressText}"
-                      IsProgressVisible="{Binding IsProgressVisible}"
-                      ProgressValue="{Binding ProgressValue}" />
+        <DockPanel DockPanel.Dock="Bottom" IsVisible="{Binding IsStatusBarShown}">
+            <Border DockPanel.Dock="Right" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ThemeBorderMidBrush}">
+                <StackPanel x:Name="PluginStatusBar" Orientation="Horizontal" />
+            </Border>
+            <cs:StatusBar x:Name="MainStatusBar"
+                          IsMcpStatusVisible="False"
+                          StatusText="{Binding DisplayStatusText}"
+                          SecondaryStatusText="{Binding QuickFindStatus}"
+                          ProgressText="{Binding ProgressText}"
+                          IsProgressVisible="{Binding IsProgressVisible}"
+                          ProgressValue="{Binding ProgressValue}" />
+        </DockPanel>
 
         <Border x:Name="BottomToolbarDivider"
                 DockPanel.Dock="Bottom"

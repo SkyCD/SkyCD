@@ -83,7 +83,7 @@ public sealed class PluginRuntimeSynchronizer(
     {
         ArgumentNullException.ThrowIfNull(pluginManager);
         ActivatePlugins(pluginManager, ServiceProvider.Resolve<PluginConfigurationManager>(),
-            ServiceProvider.Resolve<PluginActivationService>());
+            ServiceProvider.ResolveHost<PluginActivationService>());
     }
 
     internal static void ActivatePlugins(PluginManager pluginManager, PluginConfigurationManager configuration,
@@ -98,7 +98,7 @@ public sealed class PluginRuntimeSynchronizer(
     /// <summary>Stops every activated plugin capability during host shutdown.</summary>
     public static void DeactivatePlugins()
     {
-        var activation = ServiceProvider.Resolve<PluginActivationService>();
+        var activation = ServiceProvider.ResolveHost<PluginActivationService>();
         Task.Run(() => activation.DeactivateAllAsync())
             .GetAwaiter()
             .GetResult();

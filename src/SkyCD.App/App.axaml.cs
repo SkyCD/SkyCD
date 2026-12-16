@@ -436,6 +436,7 @@ public partial class App : Avalonia.Application
             migration.Add(pluginId, new Dictionary<string, string?>
             {
                 ["enabled"] = options.IsMcpServerEnabled.ToString(),
+                ["show_status_icon"] = options.IsMcpStatusIconVisible.ToString(),
                 ["port"] = options.McpPort.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["exposed_tools"] = options.ExposedMcpTools is null
                     ? null
