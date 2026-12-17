@@ -9,12 +9,20 @@ public class MainWindowToolbarDividerTests
     [Fact]
     public void MainWindow_TopToolbarDivider_SpansTheWholeWidthBelowTheDock()
     {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml").Replace("\r\n", "\n");
+        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
 
-        Assert.Contains(
-            "</ct:ToolbarDockPanel>\n\n        <Border DockPanel.Dock=\"Top\"\n                Height=\"1\"\n                Background=\"{DynamicResource ThemeBorderLowBrush}\" />",
-            xaml,
-            StringComparison.Ordinal);
+        var dockEnd = xaml.IndexOf("</ct:ToolbarDockPanel>", StringComparison.Ordinal);
+        Assert.True(dockEnd >= 0, "The top toolbar dock must exist.");
+
+        var divider = xaml.IndexOf("<Border", dockEnd, StringComparison.Ordinal);
+        Assert.True(divider > dockEnd, "A divider must follow the top toolbar dock.");
+        var dividerEnd = xaml.IndexOf('>', divider);
+        Assert.True(dividerEnd > divider, "The divider tag must be well-formed.");
+        var dividerTag = xaml[divider..(dividerEnd + 1)];
+
+        Assert.Contains("DockPanel.Dock=\"Top\"", dividerTag, StringComparison.Ordinal);
+        Assert.Contains("Height=\"1\"", dividerTag, StringComparison.Ordinal);
+        Assert.Contains("Background=\"{DynamicResource ThemeBorderLowBrush}\"", dividerTag, StringComparison.Ordinal);
     }
 
     [Fact]

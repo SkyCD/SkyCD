@@ -52,22 +52,18 @@ public sealed class SystemMediaEjectorTests
         Assert.Equal(expected, ejector.GetSupport(source));
     }
 
-    [Fact]
+    [WindowsFact("Requires a Windows drive-letter namespace.")]
     public void Eject_MissingDrive_FailsWithoutThrowing()
     {
-        if (!OperatingSystem.IsWindows()) return;
-
         // A free drive letter holds no optical drive on the test agents, so the driver refuses the request.
         var outcome = new SystemMediaEjector().Eject("Z:");
 
         Assert.Equal(MediaEjectionOutcome.Failed, outcome);
     }
 
-    [Fact]
+    [WindowsFact("Requires Windows drive-root syntax.")]
     public void IsEjectableSource_AcceptsWindowsDriveRootsOnly()
     {
-        if (!OperatingSystem.IsWindows()) return;
-
         Assert.True(SystemMediaEjector.IsEjectableSource("E:"));
         Assert.True(SystemMediaEjector.IsEjectableSource(@"E:\"));
         Assert.True(SystemMediaEjector.IsEjectableSource("e:/"));
@@ -76,11 +72,9 @@ public sealed class SystemMediaEjectorTests
         Assert.False(SystemMediaEjector.IsEjectableSource("folder"));
     }
 
-    [Fact]
+    [UnixFact("Requires Unix optical device-node syntax.")]
     public void IsEjectableSource_AcceptsUnixOpticalDeviceNodesOnly()
     {
-        if (OperatingSystem.IsWindows()) return;
-
         Assert.Equal(OperatingSystem.IsLinux(), SystemMediaEjector.IsEjectableSource("/dev/sr0"));
         Assert.Equal(OperatingSystem.IsMacOS(), SystemMediaEjector.IsEjectableSource("/dev/rdisk2"));
         Assert.False(SystemMediaEjector.IsEjectableSource("/home/user/disc"));

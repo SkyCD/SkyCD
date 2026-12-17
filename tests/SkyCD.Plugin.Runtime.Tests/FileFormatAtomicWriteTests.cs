@@ -54,14 +54,10 @@ public sealed class FileFormatAtomicWriteTests
         Assert.Empty(Directory.EnumerateDirectories(workspace.Root, ".skycd-save-*"));
     }
 
-    [Fact]
+    [WindowsFact("Requires Windows read-only replace semantics.")]
     public async Task WriteFileAsync_WhenReplaceDenied_ThrowsNamingFolderNotTemp()
     {
         // A read-only destination makes the atomic replace fail on Windows; Unix renames over it.
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
 
         using var workspace = new TestWorkspace();
         var directory = workspace.Root;
@@ -85,24 +81,22 @@ public sealed class FileFormatAtomicWriteTests
         }
     }
 
-    [Fact]
+    [UnixFact("Requires Unix permission-bit semantics.")]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task WriteFileAsync_WhenSiblingCreationDeniedButDestinationWritable_FallsBackInPlace()
     {
         // Unix permission bits deny creating the temp sibling while the catalog file itself stays
         // writable; Windows ACLs cannot express this portably in a unit test.
-        if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
-        {
-            await UnixSiblingCreationDeniedButDestinationWritableCore();
-        }
+        await UnixSiblingCreationDeniedButDestinationWritableCore();
     }
 
-    [Fact]
+    [UnixFact("Requires Unix permission-bit semantics.")]
+    [SupportedOSPlatform("linux")]
+    [SupportedOSPlatform("macos")]
     public async Task WriteFileAsync_WhenSiblingCreationDeniedAndDestinationReadOnly_ThrowsNamingFolder()
     {
-        if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
-        {
-            await UnixSiblingCreationDeniedAndDestinationReadOnlyCore();
-        }
+        await UnixSiblingCreationDeniedAndDestinationReadOnlyCore();
     }
 
     [SupportedOSPlatform("linux")]
@@ -120,7 +114,10 @@ public sealed class FileFormatAtomicWriteTests
         {
             if (CanCreateSiblings(directory))
             {
-                // Running with elevated rights bypasses permission bits; the fixture cannot apply.
+                // Running with elevated rights bypasses permission bits, so the fixture cannot apply.
+                // This branch cannot opt out at discovery time; it only runs when the suite itself
+                // runs elevated, where returning keeps the run green instead of failing on a
+                // fixture that cannot deny anything.
                 return;
             }
 
@@ -152,6 +149,8 @@ public sealed class FileFormatAtomicWriteTests
         {
             if (CanCreateSiblings(directory))
             {
+                // Running with elevated rights bypasses permission bits, so the fixture cannot apply.
+                // See the note on the sibling test above: returning keeps an elevated run green.
                 return;
             }
 

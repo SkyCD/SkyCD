@@ -13,8 +13,10 @@ namespace SkyCD.UI.Tests;
 
 public sealed class CatalogSearchServiceTests
 {
-    [AvaloniaFact]
-    public async Task UnrelatedPluginsCanSelectEntriesById()
+    [AvaloniaTheory]
+    [InlineData("example.indexer")]
+    [InlineData("example.reader")]
+    public async Task UnrelatedPluginsCanSelectEntriesById(string pluginId)
     {
         using var sandbox = new TestWorkspace();
         using var database = new DatabaseManager();
@@ -28,13 +30,9 @@ public sealed class CatalogSearchServiceTests
         documents.Save(item.Id, item);
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
 
-        foreach (var pluginId in new[] { "example.indexer", "example.reader" })
-        {
-            var service = host.ForPlugin(pluginId);
-            Assert.False(await service.SelectItemAsync("missing"));
-            Assert.True(await service.SelectItemAsync(item.Id));
-            Assert.Equal(item.Id, viewModel.SelectedBrowserItem?.Id);
-        }
-
+        var service = host.ForPlugin(pluginId);
+        Assert.False(await service.SelectItemAsync("missing"));
+        Assert.True(await service.SelectItemAsync(item.Id));
+        Assert.Equal(item.Id, viewModel.SelectedBrowserItem?.Id);
     }
 }

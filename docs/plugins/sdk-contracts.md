@@ -125,7 +125,7 @@ envelope so the catalog can be unlocked later.
     installed plugins that use legacy callbacks. Pending work runs in descending plugin priority,
     with arrival order breaking ties. Successful edits pass to later gatherers for that entry.
   - See [online metadata sources](online-metadata.md) for the shipped lookup plugins.
-- `IMediaTargetMetadataCapability` (`Capabilities.Media`)
+- `IMediaTargetMetadataCapability` (`Capabilities.Media`, SDK 3.0)
   - Collects metadata addressed by a catalog media root instead of by file bytes. `MediaTarget` carries
     the medium `Kind` (volume, optical disc, folder, file, network folder, network resource or
     plugin-filled source folder), a nullable `Location` (path, UNC path or URL), the root name and the
@@ -251,7 +251,7 @@ Before writing a catalog, the host asks the routed writer what the target format
 shows a confirmation dialog when anything would be lost. Declining never creates, truncates or replaces
 the file.
 
-- `IDataLossAwareFileFormatCapability` (optional, extends `IFileWriter`)
+- `IDataLossAwareFileFormatCapability` (optional, extends `IFileWriter`, SDK 3.0)
   - `PreservesCatalogScope` declares whether the format stores catalog-scope data (virtual collections,
     custom statuses, loans, borrowers, scan and AI exclusions). When `false`, the host appends its
     catalog-scope loss items to the plugin's list.

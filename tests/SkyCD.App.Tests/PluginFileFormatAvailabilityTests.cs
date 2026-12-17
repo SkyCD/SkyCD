@@ -27,6 +27,7 @@ namespace SkyCD.App.Tests;
 /// Enabling or disabling a file-format plugin in Options must move the Open and Save As gates in the same
 /// session, including a marketplace install staged while the dialog is open.
 /// </summary>
+[Collection("ProcessGlobalState")]
 public sealed class PluginFileFormatAvailabilityTests : IDisposable
 {
     private const string PluginAssemblyFileName = "SkyCD.Plugin.Sample.CatalogFixture.dll";

@@ -364,6 +364,66 @@ public sealed class UndoRedoHistoryTests
         Assert.Throws<ArgumentOutOfRangeException>(() => history.MaxActionFootprintBytes = -1);
     }
 
+    // --- guards and names ------------------------------------------------------
+
+    [Fact]
+    public void Constructor_RejectsNonPositiveMaxHistorySize()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new UndoRedoHistory(0));
+    }
+
+    [Fact]
+    public async Task UndoAndRedo_OnEmptyHistory_DoNothing()
+    {
+        using var history = new UndoRedoHistory();
+
+        var undo = await Record.ExceptionAsync(() => history.UndoAsync());
+        var redo = await Record.ExceptionAsync(() => history.RedoAsync());
+
+        Assert.Null(undo);
+        Assert.Null(redo);
+        Assert.False(history.CanUndo);
+        Assert.False(history.CanRedo);
+        Assert.Null(history.LastCompletedAction);
+    }
+
+    [Fact]
+    public void BeginTransaction_WhileActive_Throws()
+    {
+        using var history = new UndoRedoHistory();
+        history.BeginTransaction("outer");
+
+        Assert.Throws<InvalidOperationException>(() => history.BeginTransaction("inner"));
+
+        using var empty = new UndoRedoHistory();
+        Assert.Throws<InvalidOperationException>(() => empty.CommitTransaction());
+        Assert.Throws<InvalidOperationException>(() => empty.RollbackTransaction());
+    }
+
+    [Fact]
+    public async Task ActionNames_FollowTheTopsOfBothStacks()
+    {
+        using var history = new UndoRedoHistory();
+        var first = new LambdaAction("first", () => { }, () => { });
+        var second = new LambdaAction("second", () => { }, () => { });
+        history.PushAction(first);
+        history.PushAction(second);
+
+        Assert.Equal("second", history.UndoActionName);
+        Assert.Null(history.RedoActionName);
+
+        await history.UndoAsync();
+
+        Assert.Equal("first", history.UndoActionName);
+        Assert.Equal("second", history.RedoActionName);
+        Assert.Same(second, history.LastCompletedAction);
+
+        await history.RedoAsync();
+
+        Assert.Equal("second", history.UndoActionName);
+        Assert.Same(second, history.LastCompletedAction);
+    }
+
     // --- helper action type -------------------------------------------------
 
     private sealed class LambdaAction : UndoableActionBase

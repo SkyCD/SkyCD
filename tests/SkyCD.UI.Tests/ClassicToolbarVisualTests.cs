@@ -54,8 +54,11 @@ public class ClassicToolbarVisualTests
         var rtb = new RenderTargetBitmap(new PixelSize(pixelWidth, pixelHeight), dpi);
         rtb.Render(toolbar);
 
-        Assert.Equal(pixelWidth, rtb.PixelSize.Width);
-        Assert.Equal(pixelHeight, rtb.PixelSize.Height);
+        // Layout must have arranged the buttons: zero-width bounds would mean the
+        // toolbar rendered empty even though the render target sized itself fine.
+        Assert.True(btnNew.Bounds.Width > 0);
+        Assert.True(btnOpen.Bounds.Width > 0);
+        Assert.True(btnSave.Bounds.Width > 0);
 
         window.Close();
     }

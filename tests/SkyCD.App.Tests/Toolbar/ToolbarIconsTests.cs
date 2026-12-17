@@ -22,6 +22,17 @@ namespace SkyCD.App.Tests;
 [Collection("Icon artwork")]
 public sealed class ToolbarIconsTests : IDisposable
 {
+    // Geometry parsing needs the render platform: without it ArtworkRenderer falls back to
+    // SvgImage and that fallback stays in the shared cache, which later DrawingImage asserts
+    // would then fail depending on which test ran first.
+    static ToolbarIconsTests()
+    {
+        var builder = AppBuilder.Configure<Application>()
+            .UseStandardRuntimePlatformSubsystem()
+            .UseSkia();
+        builder.RuntimePlatformServicesInitializer?.Invoke();
+        builder.RenderingSubsystemInitializer?.Invoke();
+    }
     private static readonly string GlyphDictionaryFile =
         Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Styles", "ToolbarIcons.axaml");
 
@@ -52,7 +63,6 @@ public sealed class ToolbarIconsTests : IDisposable
             Assert.False(string.IsNullOrWhiteSpace(command.IconPath), $"Toolbar command '{command.Id}' has no icon.");
             Assert.StartsWith("ToolbarIcon.", command.IconPath, StringComparison.Ordinal);
         });
-        Assert.Empty(commands.Where(command => command.IconPath is null).Select(command => command.Id));
     }
 
     [Fact]

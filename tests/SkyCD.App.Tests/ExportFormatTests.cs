@@ -166,13 +166,12 @@ public sealed class ExportFormatTests
         Assert.Equal("skycd-html", optionsRepository.GetOrCreateAppOptions().LastExportFormatId);
     }
 
-    [Theory]
+    [WindowsTheory("Requires Windows ACL semantics for denied-export elevation.")]
     [InlineData(null)]
     [InlineData(false)]
     [InlineData(true)]
     public async Task DeniedExport_RetriesOnlyWithAnElevatedCommitAndPreservesSelectedFormat(bool? commitSucceeds)
     {
-        if (!OperatingSystem.IsWindows()) return;
 
         var service = new CatalogSaveService(new FileFormatManager(
             [new FixtureFormat("fixture-xml-catalog", ".xml"), new FixtureFormat("fixture-xml-list", ".xml")]));
