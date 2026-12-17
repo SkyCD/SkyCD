@@ -1,7 +1,7 @@
 using System;
-using System.IO;
 using SkyCD.Formatting;
 using Xunit;
+using FileAttributes = SkyCD.IO.FileSystem.Enums.FileAttributes;
 
 namespace SkyCD.Formatting.Tests;
 
@@ -10,7 +10,7 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_OneDriveMask_ListsFlagsInAscendingBitOrder()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes(5242912, _ => null);
+        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)5242912, _ => null);
 
         Assert.Equal("Archive, Unpinned, Recall on data access", text);
     }
@@ -18,7 +18,7 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_Zero_ReturnsLocalizedNone()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes(0,
+        var text = FileAttributesFormatting.FormatFileAttributes(FileAttributes.None,
             key => key == "core.column.values.attribute_none" ? "Nėra" : null);
 
         Assert.Equal("Nėra", text);
@@ -48,15 +48,65 @@ public class FileAttributesFormattingTests
     [InlineData(0x00400000u, "Recall on data access")]
     public void FormatFileAttributes_SingleFlag_ReturnsEnglishName(uint mask, string expected)
     {
-        var text = FileAttributesFormatting.FormatFileAttributes(mask, _ => null);
+        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)mask, _ => null);
+
+        Assert.Equal(expected, text);
+    }
+
+    [Theory]
+    [InlineData(1UL << 32, "Executable")]
+    [InlineData(1UL << 33, "Symbolic link")]
+    [InlineData(1UL << 34, "Immutable")]
+    [InlineData(1UL << 35, "Append-only")]
+    [InlineData(1UL << 36, "Set user ID")]
+    [InlineData(1UL << 37, "Set group ID")]
+    [InlineData(1UL << 38, "Sticky bit")]
+    public void FormatFileAttributes_CrossPlatformFlag_ReturnsEnglishName(ulong mask, string expected)
+    {
+        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)mask, _ => null);
 
         Assert.Equal(expected, text);
     }
 
     [Fact]
+    public void FormatFileAttributes_MixedWindowsAndUnixFlags_ListsInAscendingBitOrder()
+    {
+        var mask = FileAttributes.Hidden | FileAttributes.Archive | FileAttributes.Executable |
+            FileAttributes.SymbolicLink | FileAttributes.StickyBit;
+
+        var text = FileAttributesFormatting.FormatFileAttributes(mask, _ => null);
+
+        Assert.Equal("Hidden, Archive, Executable, Symbolic link, Sticky bit", text);
+    }
+
+    [Fact]
+    public void FormatFileAttributes_CrossPlatformFlag_ResolveName_UsesLocalizedNames()
+    {
+        var text = FileAttributesFormatting.FormatFileAttributes(
+            FileAttributes.Executable | FileAttributes.Immutable | FileAttributes.Hidden,
+            key => key switch
+            {
+                "core.column.values.attribute_hidden" => "Paslėptas",
+                "core.column.values.attribute_executable" => "Vykdomasis",
+                "core.column.values.attribute_immutable" => "Nekintamas",
+                _ => null,
+            });
+
+        Assert.Equal("Paslėptas, Vykdomasis, Nekintamas", text);
+    }
+
+    [Fact]
+    public void FormatFileAttributes_UnknownHighBit_AppendsHexRemainder()
+    {
+        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)(1UL << 63), _ => null);
+
+        Assert.Equal("0x8000000000000000", text);
+    }
+
+    [Fact]
     public void FormatFileAttributes_CombinedKnownAndUnknownBits_AppendsHexRemainder()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes(0x00800020, _ => null);
+        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)0x00800020, _ => null);
 
         Assert.Equal("Archive, 0x800000", text);
     }
@@ -64,7 +114,7 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_OnlyUnknownBits_ReturnsHexRemainder()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes(0x80000000, _ => null);
+        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)0x80000000, _ => null);
 
         Assert.Equal("0x80000000", text);
     }
@@ -73,7 +123,7 @@ public class FileAttributesFormattingTests
     public void FormatFileAttributes_ResolveName_UsesLocalizedNames()
     {
         var text = FileAttributesFormatting.FormatFileAttributes(
-            5242912,
+            (FileAttributes)5242912,
             key => key switch
             {
                 "core.column.values.attribute_archive" => "Archyvinis",
@@ -85,71 +135,11 @@ public class FileAttributesFormattingTests
         Assert.Equal("Archyvinis, Neprisegtas, Atsisiunčiama skaitant duomenis", text);
     }
 
-    [Theory]
-    [InlineData(5242912, 5242912u)]
-    [InlineData(32, 32u)]
-    [InlineData(0, 0u)]
-    public void TryGetMask_NumericValues_ReturnMask(long value, uint expected)
-    {
-        Assert.True(FileAttributesFormatting.TryGetMask(value, out var mask));
-        Assert.Equal(expected, mask);
-    }
-
-    [Theory]
-    [InlineData((int)5242912, 5242912u)]
-    [InlineData((uint)16, 16u)]
-    [InlineData((ulong)0x400000, 0x400000u)]
-    public void TryGetMask_IntegralClrTypes_ReturnMask(object value, uint expected)
-    {
-        Assert.True(FileAttributesFormatting.TryGetMask(value, out var mask));
-        Assert.Equal(expected, mask);
-    }
-
-    [Theory]
-    [InlineData("5242912", 5242912u)]
-    [InlineData("  32 ", 32u)]
-    [InlineData("0", 0u)]
-    public void TryGetMask_DecimalStrings_ReturnMask(string value, uint expected)
-    {
-        Assert.True(FileAttributesFormatting.TryGetMask(value, out var mask));
-        Assert.Equal(expected, mask);
-    }
-
-    [Fact]
-    public void TryGetMask_FileAttributesEnum_ReturnMask()
-    {
-        Assert.True(FileAttributesFormatting.TryGetMask(FileAttributes.Archive | FileAttributes.ReadOnly, out var mask));
-        Assert.Equal(0x21u, mask);
-    }
-
-    [Theory]
-    [InlineData("ReadOnly, Archive")]
-    [InlineData("Archive, ReparsePoint")]
-    [InlineData("Archive")]
-    [InlineData("0x20")]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("-1")]
-    [InlineData("12.5")]
-    public void TryGetMask_NonMaskText_ReturnsFalse(string value)
-    {
-        Assert.False(FileAttributesFormatting.TryGetMask(value, out var mask));
-        Assert.Equal(0u, mask);
-    }
-
     [Fact]
     public void FormatFileAttributes_MultipleFlags_ListsNamesInAscendingBitOrder()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes(0x00000821, _ => null);
+        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)0x00000821, _ => null);
 
         Assert.Equal("Read-only, Archive, Compressed", text);
-    }
-
-    [Fact]
-    public void TryGetMask_NullAndUnsupportedTypes_ReturnFalse()
-    {
-        Assert.False(FileAttributesFormatting.TryGetMask(null, out _));
-        Assert.False(FileAttributesFormatting.TryGetMask(1.5d, out _));
-        Assert.False(FileAttributesFormatting.TryGetMask(new object(), out _));
     }
 }
