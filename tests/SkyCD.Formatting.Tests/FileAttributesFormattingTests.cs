@@ -18,7 +18,8 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_Zero_ReturnsLocalizedNone()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes(0, key => key == "AttributeNone" ? "Nėra" : null);
+        var text = FileAttributesFormatting.FormatFileAttributes(0,
+            key => key == "core.column.values.attribute_none" ? "Nėra" : null);
 
         Assert.Equal("Nėra", text);
     }
@@ -75,9 +76,9 @@ public class FileAttributesFormattingTests
             5242912,
             key => key switch
             {
-                "AttributeArchive" => "Archyvinis",
-                "AttributeUnpinned" => "Neprisegtas",
-                "AttributeRecallOnDataAccess" => "Atsisiunčiama skaitant duomenis",
+                "core.column.values.attribute_archive" => "Archyvinis",
+                "core.column.values.attribute_unpinned" => "Neprisegtas",
+                "core.column.values.attribute_recall_on_data_access" => "Atsisiunčiama skaitant duomenis",
                 _ => null,
             });
 

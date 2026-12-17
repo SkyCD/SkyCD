@@ -190,7 +190,7 @@ public static class MediaMetadataValueFormatter
     {
         if (value is null)
         {
-            return localizer?["Unknown"] ?? "Unknown";
+            return Localize(localizer, ColumnValueKeys.Unknown, "Unknown");
         }
 
         var culture = LocalizationService.Current.CurrentCulture;
@@ -213,7 +213,20 @@ public static class MediaMetadataValueFormatter
             return value.ToString() ?? string.Empty;
         }
 
-        return localizer?[flag ? "Yes" : "No"] ?? (flag ? "Yes" : "No");
+        return Localize(localizer, flag ? ColumnValueKeys.Yes : ColumnValueKeys.No, flag ? "Yes" : "No");
+    }
+
+    private static string Localize(IStringLocalizer? localizer, string key, string fallback)
+    {
+        if (localizer is null)
+        {
+            return fallback;
+        }
+
+        var localized = localizer[key];
+        return localized.ResourceNotFound || string.Equals(localized.Value, key, StringComparison.Ordinal)
+            ? fallback
+            : localized.Value;
     }
 
     private static bool TryGetBoolean(object value, out bool flag)

@@ -613,9 +613,9 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         IStringLocalizer localizer,
         CultureInfo culture)
     {
-        var unknownText = localizer["Unknown"].Value;
-        var yesText = localizer["Yes"].Value;
-        var noText = localizer["No"].Value;
+        var unknownText = ResolveValueText(localizer, ColumnValueKeys.Unknown, "Unknown");
+        var yesText = ResolveValueText(localizer, ColumnValueKeys.Yes, "Yes");
+        var noText = ResolveValueText(localizer, ColumnValueKeys.No, "No");
 
         if (value is null)
         {
@@ -639,8 +639,11 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
                 attributeMask,
                 localizationKey =>
                 {
-                    var localized = localizer[localizationKey].Value;
-                    return string.Equals(localized, localizationKey, StringComparison.Ordinal) ? null : localized;
+                    var localized = localizer[localizationKey];
+                    return localized.ResourceNotFound ||
+                        string.Equals(localized.Value, localizationKey, StringComparison.Ordinal)
+                        ? null
+                        : localized.Value;
                 });
         }
 
@@ -688,8 +691,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
         if (string.Equals(text, nameof(CatalogContentsState.NotScanned), StringComparison.OrdinalIgnoreCase))
         {
-            var localized = localizer[nameof(CatalogContentsState.NotScanned)].Value;
-            if (!string.Equals(localized, nameof(CatalogContentsState.NotScanned), StringComparison.Ordinal))
+            var localized = ResolveOptionalValueText(localizer, ColumnValueKeys.NotScanned);
+            if (localized is not null)
             {
                 return localized;
             }
@@ -697,13 +700,24 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
         if (string.Equals(text, nameof(CatalogContentsState.Incomplete), StringComparison.OrdinalIgnoreCase))
         {
-            var localized = localizer[nameof(CatalogContentsState.Incomplete)].Value;
-            if (!string.Equals(localized, nameof(CatalogContentsState.Incomplete), StringComparison.Ordinal))
+            var localized = ResolveOptionalValueText(localizer, ColumnValueKeys.Incomplete);
+            if (localized is not null)
             {
                 return localized;
             }
         }
 
         return text;
+    }
+
+    private static string ResolveValueText(IStringLocalizer localizer, string key, string fallback) =>
+        ResolveOptionalValueText(localizer, key) ?? fallback;
+
+    private static string? ResolveOptionalValueText(IStringLocalizer localizer, string key)
+    {
+        var localized = localizer[key];
+        return localized.ResourceNotFound || string.Equals(localized.Value, key, StringComparison.Ordinal)
+            ? null
+            : localized.Value;
     }
 }
