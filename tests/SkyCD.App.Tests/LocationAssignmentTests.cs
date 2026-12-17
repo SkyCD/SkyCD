@@ -1,5 +1,6 @@
 using SkyCD.Core.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.Documents.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;

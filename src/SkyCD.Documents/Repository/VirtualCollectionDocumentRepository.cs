@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Database.CouchbaseLite.Repository;
+using SkyCD.Documents.Exceptions;
 
 namespace SkyCD.Documents.Repository;
 

@@ -1,4 +1,5 @@
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using System;

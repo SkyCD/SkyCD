@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using SkyCD.Plugin.Host.Exceptions;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;

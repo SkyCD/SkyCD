@@ -1,8 +1,0 @@
-using System;
-using SkyCD.UI.Localization;
-
-namespace SkyCD.Core.Catalog;
-
-internal sealed class UnrepresentableNativeJsonPathException(string path, string reasonKey)
-    : Exception(LocalizationService.Current.Format(CatalogImportTextKeys.UnrepresentableNativeJsonPath, path,
-        LocalizationService.Current.Get(reasonKey)));

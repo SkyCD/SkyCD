@@ -1,3 +1,4 @@
+using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog;
 using System;
 using System.Collections.Generic;
@@ -11,7 +12,6 @@ using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;

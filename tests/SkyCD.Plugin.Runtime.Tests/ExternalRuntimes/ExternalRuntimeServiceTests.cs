@@ -16,6 +16,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
+using SkyCD.Plugin.Runtime.ExternalRuntimes.Exceptions;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Tests.Installation;
 using SkyCD.SDK.Attributes;

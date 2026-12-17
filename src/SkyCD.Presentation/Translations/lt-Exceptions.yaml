@@ -1,14 +1,12 @@
 exceptions:
   sky_cd:
     presentation:
-      collections:
-        saved_search_exception: "Išsaugota paieška sugadinta arba nepalaikoma. Redaguokite arba ištrinkite ją ir sukurkite iš naujo."
       exceptions:
+        directory_to_scan_not_found_exception: "Nurodyto aplanko „{0}“ nėra."
         invalid_catalog_media_token_exception: "Tiesioginio šaltinio prieigos raktas neleidžia keisti dabartinio katalogo aplanko."
         invalid_catalog_record_stream_exception: "Katalogo įrašų sraute yra netinkamas įrašas, pasikartojantis ID arba netinkama aplankų hierarchija."
-      scanning:
-        directory_to_scan_not_found_exception: "Nurodyto aplanko „{0}“ nėra."
         media_drive_inaccessible_exception: "Įrenginys „{0}“ nepasiekiamas, nes jo šakninio katalogo nėra arba jis nepasiekiamas."
         media_drive_not_found_exception: "Nepavyko rasti nurodyto įrenginio „{0}“."
         media_drive_not_ready_exception: "Įrenginys „{0}“ neparuoštas arba laikmena išstumta."
+        saved_search_exception: "Išsaugota paieška sugadinta arba nepalaikoma. Redaguokite arba ištrinkite ją ir sukurkite iš naujo."
         scan_retry_exhausted_exception: "Nuskaitymo veiksmas „{0}“ nepavyko po {1} band. Kelias: „{2}“."

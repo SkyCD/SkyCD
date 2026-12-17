@@ -1,4 +1,5 @@
 using SkyCD.Core.Catalog;
+using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Presentation.Catalog;
 using System;
 using System.Collections.Concurrent;

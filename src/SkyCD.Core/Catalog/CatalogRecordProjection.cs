@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text.Json;
 using Couchbase.Lite;
+using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Collections;

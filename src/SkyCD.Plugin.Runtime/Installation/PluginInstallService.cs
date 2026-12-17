@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using AsyncKeyedLock;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
+using SkyCD.Plugin.Runtime.ExternalRuntimes.Exceptions;
 using SkyCD.Plugin.Runtime.Installation.Exceptions;
 
 namespace SkyCD.Plugin.Runtime.Installation;

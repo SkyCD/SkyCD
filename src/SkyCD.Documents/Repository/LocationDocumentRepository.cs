@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
+using SkyCD.Documents.Exceptions;
 
 namespace SkyCD.Documents.Repository;
 

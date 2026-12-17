@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
+using SkyCD.Documents.Exceptions;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
 
