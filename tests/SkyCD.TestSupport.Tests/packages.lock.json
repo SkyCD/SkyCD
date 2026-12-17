@@ -110,8 +110,7 @@
         "type": "Project",
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.86, 3.0.0-alpha.86]",
-          "SkyCD.Testing": "[3.0.0-alpha.4, 3.0.0-alpha.4]",
-          "xunit": "[2.9.3, )"
+          "SkyCD.Testing": "[3.0.0-alpha.4, 3.0.0-alpha.4]"
         }
       }
     }

@@ -33,7 +33,6 @@ public sealed class ToolbarIconsTests : IDisposable
         builder.RuntimePlatformServicesInitializer?.Invoke();
         builder.RenderingSubsystemInitializer?.Invoke();
     }
-
     private static readonly string GlyphDictionaryFile =
         Path.Combine(FindRepoRoot(), "src", "SkyCD.App", "Styles", "ToolbarIcons.axaml");
 
