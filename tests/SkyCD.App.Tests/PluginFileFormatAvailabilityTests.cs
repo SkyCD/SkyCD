@@ -9,6 +9,8 @@ using SkyCD.App.Plugins;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Core.DependencyInjection;
+using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Plugin.Runtime.Configuration;
@@ -66,6 +68,32 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         databaseManager.Dispose();
         DeleteDirectory(pluginFolder);
         workspace.Dispose();
+    }
+
+    [Fact]
+    public void StartupDiscovery_FindsPluginInstalledInLegacyMarketplaceRoot()
+    {
+        var previousStateDirectory =
+            Environment.GetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable);
+        try
+        {
+            var stateRoot = workspace.CreateDirectory("legacy-state");
+            Environment.SetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable,
+                stateRoot);
+            var legacyPlugin = workspace.CreateDirectory(
+                Path.Combine(stateRoot, "plugins", "SkyCD.Plugin.Sample.CatalogFixture"));
+            CopyPluginAssembly(legacyPlugin);
+            var configuredFolder = workspace.CreateDirectory("configured");
+
+            CreateSynchronizer().DiscoverPlugins(configuredFolder);
+
+            Assert.Contains(pluginManager.AvailablePlugins, plugin => plugin.Id == "SkyCD.TestFixtures.Catalog");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(PluginServiceRegistrator.PluginStateDirectoryEnvironmentVariable,
+                previousStateDirectory);
+        }
     }
 
     [Fact]

@@ -101,15 +101,8 @@ public sealed class ConfiguredPluginInstaller(
         ResolveOwner(pluginId).UninstallAsync(pluginId, cancellationToken);
 
     /// <summary>Every folder assembly discovery scans, including the legacy marketplace root.</summary>
-    public IReadOnlyList<string> GetPluginRoots()
-    {
-        var folders = GetConfiguredFolders();
-        var paths = folders.Length == 0 ? [GetConfiguredPath(folders)] : folders;
-        return paths.Append(legacy.Layout.PluginRoot)
-            .Select(static path => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)))
-            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
-            .ToArray();
-    }
+    public IReadOnlyList<string> GetPluginRoots() =>
+        PluginRootResolver.ResolveRoots(GetConfiguredPluginPath(), GetDefaultPluginPath());
 
     /// <summary>Deletes a folder that has no catalog receipt through the installer that owns the plugin root.</summary>
     public async Task<PluginInstallResult> UninstallExternalFolderAsync(string pluginId, string folder,
@@ -132,10 +125,14 @@ public sealed class ConfiguredPluginInstaller(
             installer.GetInstallState(pluginId).Status != PluginInstallOperationStatus.NotInstalled) ?? legacy;
 
     private static string GetConfiguredPath(string[] folders) =>
-        folders.Length == 0 ? Path.Combine(AppContext.BaseDirectory, "Plugins") : folders[0];
+        folders.Length == 0 ? GetDefaultPluginPath() : folders[0];
 
-    private string[] GetConfiguredFolders() => (options.GetOrCreateAppOptions().PluginPath ?? string.Empty)
-        .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    private static string GetDefaultPluginPath() => Path.Combine(AppContext.BaseDirectory, "Plugins");
+
+    private string? GetConfiguredPluginPath() => options.GetOrCreateAppOptions().PluginPath;
+
+    private string[] GetConfiguredFolders() =>
+        PluginRootResolver.SplitConfiguredRoots(GetConfiguredPluginPath()).ToArray();
 
     private IEnumerable<PluginInstallService> GetSearchInstallers(string[] folders)
     {

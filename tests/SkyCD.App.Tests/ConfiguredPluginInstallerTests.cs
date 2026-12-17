@@ -72,6 +72,25 @@ public sealed class ConfiguredPluginInstallerTests : IDisposable
     }
 
     [Fact]
+    public void PluginRoots_IncludeAndDeduplicateTheLegacyMarketplaceRoot()
+    {
+        using var container = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(container);
+        var repository = (AppOptionsDocumentRepository)container.Resolve<RepositoryManager>()
+            .For<AppOptionsDocument>();
+        var pluginRoot = Path.Combine(sandbox.Root, "plugins");
+        var legacyRoot = PluginRootResolver.LegacyMarketplaceRoot;
+        var options = repository.GetOrCreateAppOptions();
+        options.PluginPath = string.Join(Path.PathSeparator, pluginRoot, legacyRoot,
+            Path.Combine(pluginRoot, "."));
+        repository.Save(AppOptionsDocument.DocumentId, options);
+        var installer = new ConfiguredPluginInstaller(repository, new HostVersionProvider(),
+            NullLogger<PluginInstallService>.Instance);
+
+        Assert.Equal([pluginRoot, legacyRoot], installer.GetPluginRoots());
+    }
+
+    [Fact]
     public async Task ExternalFolderUninstallUsesTheConfiguredRootAndRefusesOtherFolders()
     {
         using var container = new Container();
