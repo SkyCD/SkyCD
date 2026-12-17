@@ -17,6 +17,7 @@ using SkyCD.Icons;
 using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Services;
+using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.App.Tests;

@@ -3,12 +3,13 @@ using System.IO;
 using System.Linq;
 using Xunit;
 
-namespace SkyCD.App.Tests;
+namespace SkyCD.TestSupport;
 
-// Discovery-time conditional skips, following the NativeKeyringFact precedent: the
-// CI toolchain reports a test that throws SkipException at runtime as failed, so
-// platform-gated tests opt out here and show as Skipped instead of passing silently.
-internal sealed class WindowsFactAttribute(string? reason = null) : FactAttribute
+// Discovery-time conditional skips, following the NativeKeyringFact precedent in
+// App.Tests: the CI toolchain reports a test that throws SkipException at runtime
+// as failed, so platform-gated tests opt out here and show as Skipped instead of
+// passing silently.
+public sealed class WindowsFactAttribute(string? reason = null) : FactAttribute
 {
     public override string? Skip
     {
@@ -17,7 +18,7 @@ internal sealed class WindowsFactAttribute(string? reason = null) : FactAttribut
     }
 }
 
-internal sealed class WindowsTheoryAttribute(string? reason = null) : TheoryAttribute
+public sealed class WindowsTheoryAttribute(string? reason = null) : TheoryAttribute
 {
     public override string? Skip
     {
@@ -26,7 +27,7 @@ internal sealed class WindowsTheoryAttribute(string? reason = null) : TheoryAttr
     }
 }
 
-internal sealed class UnixFactAttribute(string? reason = null) : FactAttribute
+public sealed class UnixFactAttribute(string? reason = null) : FactAttribute
 {
     public override string? Skip
     {
@@ -35,7 +36,7 @@ internal sealed class UnixFactAttribute(string? reason = null) : FactAttribute
     }
 }
 
-internal sealed class RequiresPwshFactAttribute(string? reason = null) : FactAttribute
+public sealed class RequiresPwshFactAttribute(string? reason = null) : FactAttribute
 {
     public override string? Skip
     {
