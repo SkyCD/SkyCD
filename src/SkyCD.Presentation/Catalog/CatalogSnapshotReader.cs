@@ -131,6 +131,6 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
 
     private static CatalogDocument CopyDocument(CatalogDocument document) =>
         document.WithProperties(new PropertiesCollection(document.Properties.ToDictionary(
-            property => property.Key, property => property.Value is Blob ? property.Value : CatalogRecordProjection.CopyPropertyValue(property.Value),
+            property => property.Key, property => CatalogRecordProjection.NormalizeStorageContainers(property.Value, depth: 0),
             StringComparer.Ordinal)));
 }

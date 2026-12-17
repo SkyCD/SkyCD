@@ -1,5 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Couchbase.Lite;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Database.CouchbaseLite.Mapping;
+using SkyCD.Documents.Collections;
 using System.Threading;
 using Couchbase.Lite.Query;
 using SkyCD.Database.CouchbaseLite.Repository;
@@ -16,8 +21,29 @@ public class CatalogDocumentRepository : TreeRepository<CatalogDocument>
 
     public Func<CatalogDocument, CatalogDocument>? PrepareForStorage { get; set; }
 
-    public override void Save(string id, CatalogDocument value) =>
-        base.Save(id, PrepareForStorage?.Invoke(value) ?? value);
+    public override void Save(string id, CatalogDocument value)
+    {
+        var prepared = PrepareForStorage?.Invoke(value) ?? value;
+        var blobs = prepared.Properties.Where(property => property.Value is Blob).ToArray();
+        if (blobs.Length == 0)
+        {
+            base.Save(id, prepared);
+            return;
+        }
+
+        DatabaseGate.Run(Collection.Database, () =>
+        {
+            var properties = new PropertiesCollection(prepared.Properties.ToDictionary(
+                property => property.Key, property => property.Value is Blob ? null : property.Value, StringComparer.Ordinal));
+            using var stored = prepared.WithProperties(properties).ToMutableDocument(id);
+            var storedProperties = stored.GetDictionary(nameof(CatalogDocument.Properties))!;
+            foreach (var (name, value) in blobs)
+            {
+                storedProperties.SetBlob(name, (Blob)value!);
+            }
+            Collection.Save(stored);
+        });
+    }
 
     public IReadOnlyList<CatalogDocument> CreateDefaultEntries()
     {
