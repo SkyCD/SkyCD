@@ -39,23 +39,12 @@ public sealed class ScanNewItemMetadataTests : IDisposable
     }
 
     [Fact]
-    public void LegacyIncludeExtendedInfo_MigratesStoredPreference()
-    {
-        var disabled = new MutableDocument(AppOptionsDocument.DocumentId);
-        disabled.SetBoolean("IncludeExtendedInfo", false);
-        Assert.False(DocumentMappingExtensions.FromDocument<AppOptionsDocument>(disabled)!.IncludeMetadata);
-
-        var enabled = new MutableDocument(AppOptionsDocument.DocumentId);
-        enabled.SetBoolean("IncludeExtendedInfo", true);
-        Assert.True(DocumentMappingExtensions.FromDocument<AppOptionsDocument>(enabled)!.IncludeMetadata);
-    }
-
-    [Fact]
-    public void PersistedOptions_RoundTripWithoutLegacyKey()
+    public void PersistedOptions_RoundTripCanonicalMetadataKey()
     {
         var options = new AppOptionsDocument { IncludeMetadata = false };
         var stored = options.ToMutableDocument(AppOptionsDocument.DocumentId);
 
+        Assert.True(stored.Contains("IncludeMetadata"));
         Assert.False(stored.Contains("IncludeExtendedInfo"));
 
         var restored = DocumentMappingExtensions.FromDocument<AppOptionsDocument>(stored);

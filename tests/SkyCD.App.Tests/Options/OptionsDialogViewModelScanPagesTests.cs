@@ -26,12 +26,6 @@ public sealed class OptionsDialogViewModelScanPagesTests
                 OptionsDialogViewModel.ScanRulesCategoryId
             ],
             children.Select(category => category.Id));
-        Assert.Equal(
-            [
-                OptionsDialogViewModel.ScanExclusionsCategoryIndex,
-                OptionsDialogViewModel.ScanRulesCategoryIndex
-            ],
-            children.Select(category => category.BuiltInIndex));
         Assert.All(children, category => Assert.Equal(
             LocalizationService.Current.Get(AppUiKeys.ScanExclusions), category.Group));
         Assert.Equal(LocalizationService.Current.Get(AppUiKeys.ExclusionByAttributes), children[0].Title);
@@ -53,7 +47,7 @@ public sealed class OptionsDialogViewModelScanPagesTests
         var settings = vm.SettingCategories.Single(category =>
             category.Id == OptionsDialogViewModel.ScanCategoryId);
 
-        Assert.Equal(OptionsDialogViewModel.ScanCategoryIndex, settings.BuiltInIndex);
+        Assert.Equal(OptionsDialogViewModel.ScanCategoryId, settings.Id);
         Assert.Null(settings.Group);
         Assert.Equal(LocalizationService.Current.Get(AppUiKeys.ScanSettings), settings.Title);
 
@@ -89,8 +83,8 @@ public sealed class OptionsDialogViewModelScanPagesTests
 
         vm.SelectedSidebarEntry = completion;
 
-        Assert.Equal(OptionsDialogViewModel.ScanCompletionCategoryIndex,
-            vm.SelectedSettingCategory?.BuiltInIndex);
+        Assert.Equal(OptionsDialogViewModel.ScanCompletionCategoryId,
+            vm.SelectedSettingCategory?.Id);
         Assert.Equal($"{eventsGroup}  >  {LocalizationService.Current.Get(AppUiKeys.ScanCompletionPage)}",
             vm.CurrentCategoryPath);
         Assert.True(vm.ShowScanCompletionSection);
@@ -101,7 +95,7 @@ public sealed class OptionsDialogViewModelScanPagesTests
     {
         var vm = new OptionsDialogViewModel(["English"]);
 
-        vm.RestoreSettingCategory(OptionsDialogViewModel.ScanCompletionCategoryId, legacyTabIndex: 0);
+        vm.RestoreSettingCategory(OptionsDialogViewModel.ScanCompletionCategoryId);
 
         Assert.Equal(OptionsDialogViewModel.ScanCompletionCategoryId, vm.SelectedSettingCategory?.Id);
         Assert.Equal(OptionsDialogViewModel.ScanCompletionCategoryId, vm.SelectedSidebarEntry?.Category?.Id);
@@ -124,8 +118,8 @@ public sealed class OptionsDialogViewModelScanPagesTests
 
         vm.SelectedSidebarEntry = newItem;
 
-        Assert.Equal(OptionsDialogViewModel.ScanNewItemCategoryIndex,
-            vm.SelectedSettingCategory?.BuiltInIndex);
+        Assert.Equal(OptionsDialogViewModel.ScanNewItemCategoryId,
+            vm.SelectedSettingCategory?.Id);
         Assert.Equal($"{eventsGroup}  >  {LocalizationService.Current.Get(AppUiKeys.ScanNewItemPage)}",
             vm.CurrentCategoryPath);
         Assert.True(vm.ShowScanNewItemSection);
@@ -136,7 +130,7 @@ public sealed class OptionsDialogViewModelScanPagesTests
     {
         var vm = new OptionsDialogViewModel(["English"]);
 
-        vm.RestoreSettingCategory(OptionsDialogViewModel.ScanNewItemCategoryId, legacyTabIndex: 0);
+        vm.RestoreSettingCategory(OptionsDialogViewModel.ScanNewItemCategoryId);
 
         Assert.Equal(OptionsDialogViewModel.ScanNewItemCategoryId, vm.SelectedSettingCategory?.Id);
         Assert.Equal(OptionsDialogViewModel.ScanNewItemCategoryId, vm.SelectedSidebarEntry?.Category?.Id);
@@ -207,7 +201,7 @@ public sealed class OptionsDialogViewModelScanPagesTests
         var performance = vm.SettingCategories.Single(category =>
             category.Id == OptionsDialogViewModel.ScanPerformanceCategoryId);
 
-        Assert.Equal(OptionsDialogViewModel.ScanPerformanceCategoryIndex, performance.BuiltInIndex);
+        Assert.Equal(OptionsDialogViewModel.ScanPerformanceCategoryId, performance.Id);
         Assert.Null(performance.Group);
         Assert.Equal(LocalizationService.Current.Get(AppUiKeys.ScanConcurrencyHeader), performance.Title);
 

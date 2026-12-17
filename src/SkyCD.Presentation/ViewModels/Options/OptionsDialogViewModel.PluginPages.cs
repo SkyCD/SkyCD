@@ -47,10 +47,9 @@ public partial class OptionsDialogViewModel
         RefreshCategoriesPreservingSelection();
     }
 
-    public void RestoreSettingCategory(string? categoryId, int legacyTabIndex)
+    public void RestoreSettingCategory(string? categoryId)
     {
         var category = SettingCategories.FirstOrDefault(category => category.Id == categoryId)
-            ?? SettingCategories.FirstOrDefault(category => category.BuiltInIndex == legacyTabIndex)
             ?? SettingCategories[0];
         if (SelectedSettingCategory == category)
         {

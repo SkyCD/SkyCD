@@ -560,12 +560,9 @@ public sealed class CouchbasePersistenceTests : IDisposable
                 ]
             },
             PluginPath = @"C:\plugins\custom",
-            IsMcpServerEnabled = false,
-            McpPort = 8787,
-            IsMcpStatusIconVisible = false,
-            ExposedMcpTools = ["skycd.open", "skycd.plugins.list"],
             Language = "Lithuanian",
-            OptionsTabIndex = 2,
+            OptionsCategoryId = "scan",
+            VisibleToolbarIds = ["file", "test.toolbar"],
             AppStartCount = 7
         };
 
@@ -609,17 +606,14 @@ public sealed class CouchbasePersistenceTests : IDisposable
             Assert.Equal(expected.Browser.DetailsColumns[i].IsVisible, actual.Browser.DetailsColumns[i].IsVisible);
         }
         Assert.Equal(expected.PluginPath, actual.PluginPath);
-        Assert.Equal(expected.IsMcpServerEnabled, actual.IsMcpServerEnabled);
-        Assert.Equal(expected.McpPort, actual.McpPort);
-        Assert.Equal(expected.IsMcpStatusIconVisible, actual.IsMcpStatusIconVisible);
-        Assert.Equal(expected.ExposedMcpTools, actual.ExposedMcpTools);
         Assert.Equal(expected.Language, actual.Language);
-        Assert.Equal(expected.OptionsTabIndex, actual.OptionsTabIndex);
+        Assert.Equal(expected.OptionsCategoryId, actual.OptionsCategoryId);
+        Assert.Equal(expected.VisibleToolbarIds, actual.VisibleToolbarIds);
         Assert.Equal(expected.AppStartCount, actual.AppStartCount);
     }
 
     [Fact]
-    public void AppOptionsRepository_ExposedMcpToolsDefaultToNullAndPersistAnEmptySelection()
+    public void AppOptionsRepository_PersistsCanonicalProperties()
     {
         using var provider = new Container();
         new CouchbaseServiceRegistrator().RegisterServices(provider);
@@ -627,14 +621,16 @@ public sealed class CouchbasePersistenceTests : IDisposable
         var optionsRepository = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
 
         var options = optionsRepository.GetOrCreateAppOptions();
-        Assert.Null(options.ExposedMcpTools);
+        Assert.Equal(["file"], options.VisibleToolbarIds);
+        Assert.Null(options.OptionsCategoryId);
 
-        options.ExposedMcpTools = [];
+        options.OptionsCategoryId = "toolbar";
+        options.VisibleToolbarIds = [];
         optionsRepository.Save(AppOptionsDocument.DocumentId, options);
 
         var restored = optionsRepository.GetOrCreateAppOptions();
-        Assert.NotNull(restored.ExposedMcpTools);
-        Assert.Empty(restored.ExposedMcpTools!);
+        Assert.Equal("toolbar", restored.OptionsCategoryId);
+        Assert.Empty(restored.VisibleToolbarIds);
     }
 
     [Fact]
@@ -666,11 +662,8 @@ public sealed class CouchbasePersistenceTests : IDisposable
                 SortMode = "Name"
             },
             PluginPath = "vfs://plugins",
-            IsMcpServerEnabled = false,
-            McpPort = 8787,
-            IsMcpStatusIconVisible = false,
             Language = "English",
-            OptionsTabIndex = 1,
+            OptionsCategoryId = "language",
             AppStartCount = 3
         };
 
@@ -679,9 +672,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
 
         Assert.NotNull(restoredOptions);
         Assert.Equal(options.PluginPath, restoredOptions!.PluginPath);
-        Assert.Equal(options.IsMcpServerEnabled, restoredOptions.IsMcpServerEnabled);
-        Assert.Equal(options.McpPort, restoredOptions.McpPort);
-        Assert.Equal(options.IsMcpStatusIconVisible, restoredOptions.IsMcpStatusIconVisible);
+        Assert.Equal(options.OptionsCategoryId, restoredOptions.OptionsCategoryId);
         Assert.Equal(options.Browser.ViewMode, restoredOptions.Browser.ViewMode);
         Assert.Equal(options.AppStartCount, restoredOptions.AppStartCount);
     }
@@ -706,11 +697,8 @@ public sealed class CouchbasePersistenceTests : IDisposable
         doc.SetBoolean("IsStatusBarVisible", true);
         doc.SetDictionary("Browser", browser);
         doc.SetString("PluginPath", @"C:\plugins\legacy");
-        doc.SetBoolean("IsMcpServerEnabled", false);
-        doc.SetInt("McpPort", 8787);
-        doc.SetBoolean("IsMcpStatusIconVisible", false);
         doc.SetString("Language", "English");
-        doc.SetInt("OptionsTabIndex", 1);
+        doc.SetString("OptionsCategoryId", "statuses");
         doc.SetInt("AppStartCount", 5);
         doc.SetBoolean("IsScanHashingEnabled", true);
 
@@ -718,9 +706,7 @@ public sealed class CouchbasePersistenceTests : IDisposable
 
         Assert.NotNull(result);
         Assert.Equal(@"C:\plugins\legacy", result!.PluginPath);
-        Assert.False(result.IsMcpServerEnabled);
-        Assert.Equal(8787, result.McpPort);
-        Assert.False(result.IsMcpStatusIconVisible);
+        Assert.Equal("statuses", result.OptionsCategoryId);
         Assert.Equal(5, result.AppStartCount);
         using var saved = result.ToMutableDocument("app-options");
         Assert.Null(saved.GetValue("IsScanHashingEnabled"));

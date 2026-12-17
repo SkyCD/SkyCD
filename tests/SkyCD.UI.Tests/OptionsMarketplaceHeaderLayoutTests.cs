@@ -90,7 +90,7 @@ public sealed class OptionsMarketplaceHeaderLayoutTests
     public void InstalledAndMarketplaceExpandIndependently()
     {
         using var vm = new OptionsDialogViewModel(["English"]);
-        vm.RestoreSettingCategory("plugins", 0);
+        vm.RestoreSettingCategory("plugins");
         vm.SetPlugins([]);
         var window = new OptionsWindow { DataContext = vm };
         window.Show();

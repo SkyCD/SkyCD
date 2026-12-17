@@ -1,6 +1,5 @@
 using SkyCD.Database.CouchbaseLite.Attributes;
 using SkyCD.Documents.Repository;
-
 namespace SkyCD.Documents;
 
 [CouchbaseDocument("settings", typeof(AppOptionsDocumentRepository))]
@@ -28,8 +27,7 @@ public sealed class AppOptionsDocument
 
     public string? ActiveToolbarId { get; set; }
 
-    /// <summary>Null denotes legacy settings that stored only the selected toolbar.</summary>
-    public System.Collections.Generic.List<string>? VisibleToolbarIds { get; set; }
+    public System.Collections.Generic.List<string> VisibleToolbarIds { get; set; } = [];
 
     public System.Collections.Generic.List<string> TopToolbarIds { get; set; } = [];
 
@@ -49,8 +47,6 @@ public sealed class AppOptionsDocument
     public System.Collections.Generic.List<string>? PluginRepositorySources { get; set; }
 
     public string Language { get; set; } = "English";
-
-    public int OptionsTabIndex { get; set; }
 
     public string? OptionsCategoryId { get; set; }
 
@@ -74,17 +70,6 @@ public sealed class AppOptionsDocument
     /// <summary>Format id used by the last successful catalog export; <c>null</c> means none yet.</summary>
     public string? LastExportFormatId { get; set; }
 
-    public bool HasMigratedMcpOptions { get; set; }
-
-    public bool IsMcpServerEnabled { get; set; } = true;
-
-    public int McpPort { get; set; } = 8765;
-
-    public bool IsMcpStatusIconVisible { get; set; } = true;
-
-    /// <summary>MCP tool names the server exposes; <c>null</c> exposes every discovered tool, an empty list exposes none.</summary>
-    public System.Collections.Generic.List<string>? ExposedMcpTools { get; set; }
-
     public bool IsBackgroundMediaSyncEnabled { get; set; }
 
     public bool SkipSymbolicLinks { get; set; } = false;
@@ -101,18 +86,6 @@ public sealed class AppOptionsDocument
 
     /// <summary>Collect metadata for newly found items with the enabled metadata plugins.</summary>
     public bool IncludeMetadata { get; set; } = true;
-
-    /// <summary>
-    /// Legacy name of <see cref="IncludeMetadata"/> (issue #2508). Read once to migrate the stored
-    /// preference; never persisted (transient on write).
-    /// </summary>
-    [CouchbaseTransient]
-    [System.Obsolete("Renamed to IncludeMetadata (issue #2508).")]
-    public bool IncludeExtendedInfo
-    {
-        get => IncludeMetadata;
-        set => IncludeMetadata = value;
-    }
 
     /// <summary>
     /// How scan worker counts are chosen: <c>Automatic</c> (source and system load aware) or

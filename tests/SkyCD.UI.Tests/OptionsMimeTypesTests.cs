@@ -33,7 +33,7 @@ public sealed class OptionsMimeTypesTests
         model.SetMimeTypes(registry);
         Assert.DoesNotContain(types, row => row.MimeType == "application/at+jwt");
         Assert.DoesNotContain(model.FilteredMimeTypes, row => row.MimeType == "application/vnd.skycd.extensionless");
-        model.RestoreSettingCategory("mime-types", 0);
+        model.RestoreSettingCategory("mime-types");
         var window = new OptionsWindow { DataContext = model };
         window.Show();
         try

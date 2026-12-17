@@ -27,7 +27,7 @@ public sealed class OptionsGridTests
     {
         using var model = new OptionsDialogViewModel(["English"]);
         model.SetMimeTypes(new MimeTypeRegistry());
-        model.RestoreSettingCategory("mime-types", 0);
+        model.RestoreSettingCategory("mime-types");
         var window = new OptionsWindow { DataContext = model };
         window.Show();
         try
@@ -66,7 +66,7 @@ public sealed class OptionsGridTests
     {
         using var model = new OptionsDialogViewModel(["English"]);
         model.SetScanExclusionRules(WellKnownScanExclusions.GetDefaultExclusionRules());
-        model.RestoreSettingCategory(category, 0);
+        model.RestoreSettingCategory(category);
 
         var window = new OptionsWindow { DataContext = model };
         window.Show();
@@ -98,7 +98,7 @@ public sealed class OptionsGridTests
         model.AddCustomPropertyCommand.Execute(null);
         var first = model.CustomProperties[0];
         first.Name = "Owner";
-        model.RestoreSettingCategory("custom-properties", 0);
+        model.RestoreSettingCategory("custom-properties");
 
         var window = new OptionsWindow { DataContext = model };
         window.Show();

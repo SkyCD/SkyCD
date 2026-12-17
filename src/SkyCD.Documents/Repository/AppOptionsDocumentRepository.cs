@@ -13,6 +13,7 @@ public sealed class AppOptionsDocumentRepository : RepositoryBase<AppOptionsDocu
             created.Window = new WindowOptionsDocument();
             created.Browser = new BrowserOptionsDocument();
             created.Language = "English";
+            created.VisibleToolbarIds = ["file"];
             created.PluginPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Plugins"));
             created.AppStartCount = 0;
             created.LastOpenedCatalogPath = string.Empty;

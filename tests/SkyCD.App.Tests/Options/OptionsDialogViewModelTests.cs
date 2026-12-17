@@ -373,7 +373,7 @@ public class OptionsDialogViewModelTests
         [
             new RequiredFieldRuleDocument { FileType = " image/* ", Fields = ["Title", "Description", "Owner"] }
         ]);
-        vm.RestoreSettingCategory("required-fields", 0);
+        vm.RestoreSettingCategory("required-fields");
 
         var row = Assert.Single(vm.RequiredFieldRows);
         Assert.Equal(["Description", "Owner", "Title"], row.SelectedFieldNames);
@@ -388,9 +388,9 @@ public class OptionsDialogViewModelTests
     {
         using var vm = new OptionsDialogViewModel(["English"]);
         vm.SetRequiredFieldRules(null);
-        vm.RestoreSettingCategory("custom-properties", 0);
+        vm.RestoreSettingCategory("custom-properties");
         vm.SetCustomProperties([new CustomPropertyDocument { Name = "Series" }]);
-        vm.RestoreSettingCategory("required-fields", 0);
+        vm.RestoreSettingCategory("required-fields");
 
         var fallback = vm.RequiredFieldRows.Single(row => row.FileType == "*/*");
         Assert.Contains("Series", fallback.FieldOptions.Select(static option => option.Label));
@@ -405,7 +405,7 @@ public class OptionsDialogViewModelTests
         [
             new RequiredFieldRuleDocument { FileType = "*/*", Fields = ["Size", "Title"] }
         ]);
-        vm.RestoreSettingCategory("required-fields", 0);
+        vm.RestoreSettingCategory("required-fields");
 
         var row = Assert.Single(vm.RequiredFieldRows);
         Assert.Equal(["Size", "Title"], row.SelectedFieldNames);

@@ -12,7 +12,6 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class OptionsDialogViewModel
 {
     private const string ToolbarCategoryId = "toolbar";
-    private const int ToolbarCategoryIndex = 9;
 
     public IReadOnlyList<ToolbarCustomizationTarget> ToolbarTargets { get; private set; } = [];
     public bool ShowToolbarSelector => ToolbarTargets.Count > 0;
@@ -22,7 +21,7 @@ public partial class OptionsDialogViewModel
     private ToolbarCustomizationTarget? selectedToolbarTarget;
 
     public ToolbarCustomizationViewModel? Toolbar => SelectedToolbarTarget?.Editor;
-    public bool IsToolbarCategorySelected => SelectedBuiltInIndex == ToolbarCategoryIndex;
+    public bool IsToolbarCategorySelected => IsCategorySelected(ToolbarCategoryId);
     public bool ShowToolbarSection => IsToolbarCategorySelected && IsCurrentCategoryVisibleInSearch;
 
     public event EventHandler<ToolbarLayoutAppliedEventArgs>? ToolbarLayoutApplied;

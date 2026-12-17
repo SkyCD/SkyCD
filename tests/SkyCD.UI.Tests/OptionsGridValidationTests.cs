@@ -24,7 +24,7 @@ public sealed class OptionsGridValidationTests
         using var model = new OptionsDialogViewModel(["English"]);
         model.AddCustomPropertyCommand.Execute(null);
         model.AddCustomPropertyCommand.Execute(null);
-        model.RestoreSettingCategory("custom-properties", 0);
+        model.RestoreSettingCategory("custom-properties");
         var row = model.CustomProperties[0];
         var neighbour = model.CustomProperties[1];
 
@@ -48,7 +48,7 @@ public sealed class OptionsGridValidationTests
     {
         using var model = new OptionsDialogViewModel(["English"]);
         model.AddStatusVariantCommand.Execute(null);
-        model.RestoreSettingCategory("statuses", 0);
+        model.RestoreSettingCategory("statuses");
         var row = Assert.IsType<StatusVariantItemViewModel>(model.SelectedStatusVariant);
 
         using var fixture = ShowWindow(model);
@@ -69,7 +69,7 @@ public sealed class OptionsGridValidationTests
         using var model = new OptionsDialogViewModel(["English"]);
         model.SetRequiredFieldRules(null);
         model.AddRequiredFieldRuleCommand.Execute(null);
-        model.RestoreSettingCategory("required-fields", 0);
+        model.RestoreSettingCategory("required-fields");
         var row = Assert.IsType<RequiredFieldRuleRow>(model.SelectedRequiredFieldRow);
 
         using var fixture = ShowWindow(model);
@@ -89,7 +89,7 @@ public sealed class OptionsGridValidationTests
     {
         using var model = new OptionsDialogViewModel(["English"]);
         model.AddScanExclusionRuleCommand.Execute(null);
-        model.RestoreSettingCategory("scan-rules", 0);
+        model.RestoreSettingCategory("scan-rules");
         var row = Assert.IsType<ScanExclusionRuleItemViewModel>(model.SelectedScanExclusionRule);
         row.Pattern = string.Empty;
 

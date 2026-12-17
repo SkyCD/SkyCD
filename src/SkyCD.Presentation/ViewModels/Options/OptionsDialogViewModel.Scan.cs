@@ -90,56 +90,43 @@ public partial class OptionsDialogViewModel
 
     private bool CanClearHiddenSystemPolicy() => HasHiddenSystemPolicySelection;
 
-    /// <summary>General scan behaviour is top-level. Index 6 stays so legacy Options tab restoration still opens it.</summary>
+    /// <summary>General scan behaviour is a top-level page.</summary>
     public const string ScanCategoryId = "scan";
-
-    public const int ScanCategoryIndex = 6;
 
     /// <summary>Attribute-based skips stay grouped with the name rules as the scan exclusion pages.</summary>
     public const string ScanExclusionsCategoryId = "scan-exclusions";
 
-    public const int ScanExclusionsCategoryIndex = 17;
-
-    /// <summary>Fresh indexes so the pinned built-in sequence of the other pages stays unchanged.</summary>
     public const string ScanRulesCategoryId = "scan-rules";
 
-    public const int ScanRulesCategoryIndex = 14;
-
     public const string ScanCompletionCategoryId = "scan-completion";
-
-    public const int ScanCompletionCategoryIndex = 15;
 
     /// <summary>Metadata collection for newly found items lives with the other scan event pages.</summary>
     public const string ScanNewItemCategoryId = "scan-new-item";
 
-    public const int ScanNewItemCategoryIndex = 18;
-
     /// <summary>Worker and CPU controls are performance limits, not exclusion rules.</summary>
     public const string ScanPerformanceCategoryId = "scan-performance";
 
-    public const int ScanPerformanceCategoryIndex = 16;
-
-    public bool IsScanCategorySelected => SelectedBuiltInIndex == ScanCategoryIndex;
+    public bool IsScanCategorySelected => IsCategorySelected(ScanCategoryId);
 
     public bool ShowScanSection => IsScanCategorySelected && IsCurrentCategoryVisibleInSearch;
 
-    public bool IsScanExclusionsCategorySelected => SelectedBuiltInIndex == ScanExclusionsCategoryIndex;
+    public bool IsScanExclusionsCategorySelected => IsCategorySelected(ScanExclusionsCategoryId);
 
     public bool ShowScanExclusionsSection => IsScanExclusionsCategorySelected && IsCurrentCategoryVisibleInSearch;
 
-    public bool IsScanRulesCategorySelected => SelectedBuiltInIndex == ScanRulesCategoryIndex;
+    public bool IsScanRulesCategorySelected => IsCategorySelected(ScanRulesCategoryId);
 
     public bool ShowScanRulesSection => IsScanRulesCategorySelected && IsCurrentCategoryVisibleInSearch;
 
-    public bool IsScanCompletionCategorySelected => SelectedBuiltInIndex == ScanCompletionCategoryIndex;
+    public bool IsScanCompletionCategorySelected => IsCategorySelected(ScanCompletionCategoryId);
 
     public bool ShowScanCompletionSection => IsScanCompletionCategorySelected && IsCurrentCategoryVisibleInSearch;
 
-    public bool IsScanNewItemCategorySelected => SelectedBuiltInIndex == ScanNewItemCategoryIndex;
+    public bool IsScanNewItemCategorySelected => IsCategorySelected(ScanNewItemCategoryId);
 
     public bool ShowScanNewItemSection => IsScanNewItemCategorySelected && IsCurrentCategoryVisibleInSearch;
 
-    public bool IsScanPerformanceCategorySelected => SelectedBuiltInIndex == ScanPerformanceCategoryIndex;
+    public bool IsScanPerformanceCategorySelected => IsCategorySelected(ScanPerformanceCategoryId);
 
     public bool ShowScanPerformanceSection => IsScanPerformanceCategorySelected && IsCurrentCategoryVisibleInSearch;
 
