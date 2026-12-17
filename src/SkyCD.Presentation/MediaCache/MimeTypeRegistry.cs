@@ -6,6 +6,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading;
 using SkyCD.Documents;
+using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
@@ -17,8 +18,17 @@ namespace SkyCD.Presentation.MediaCache;
 public sealed class MimeTypeRegistry : IMimeTypeRegistry
 {
     private static readonly Lazy<IReadOnlyList<MimeTypeRegistration>> Defaults = new(ReadDefaults);
+    private static Dictionary<string, string> bundledByExtension = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<MimeTypeRegistration> snapshot = Defaults.Value;
     private IReadOnlyDictionary<string, string[]> overrides = new Dictionary<string, string[]>();
+
+    /// <summary>Resolves one extension from the bundled MIME registration rows.</summary>
+    internal static string? ResolveBundledExtension(string? extension)
+    {
+        _ = Defaults.Value;
+        var normalized = NormalizeExtension(extension);
+        return normalized is not null && bundledByExtension.TryGetValue(normalized, out var mimeType) ? mimeType : null;
+    }
 
     public IReadOnlyList<MimeTypeRegistration> GetMimeTypes() => GetMimeTypes(Volatile.Read(ref overrides));
 
@@ -124,13 +134,24 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
         using var stream = typeof(MimeTypeRegistry).Assembly.GetManifestResourceStream(
             "SkyCD.Presentation.MediaCache.mime-db.json")!;
         using var catalog = JsonDocument.Parse(stream);
-        var types = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var types = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var byExtension = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in catalog.RootElement.EnumerateObject())
         {
             var extensions = entry.Value.TryGetProperty("extensions", out var list)
                 ? list.EnumerateArray().Select(value => NormalizeExtension(value.GetString())).OfType<string>()
+                    .Distinct(StringComparer.Ordinal).ToList()
                 : [];
-            types[entry.Name] = extensions.ToHashSet(StringComparer.Ordinal);
+            types[entry.Name] = extensions;
+            foreach (var extension in extensions)
+            {
+                if (byExtension.TryGetValue(extension, out var current) && !MediaMimeType.IsGeneric(current))
+                {
+                    continue;
+                }
+
+                byExtension[extension] = entry.Name;
+            }
         }
 
         // Pinned Debian media-types 13.0.0 snapshot. Its public-domain mappings augment mime-db.
@@ -140,18 +161,71 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
         while (debian.ReadLine() is { } line)
         {
             var fields = line.Split('#', 2)[0].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (fields.Length > 1)
+            if (fields.Length < 2 || NormalizeMimeType(fields[0]) is not { } mimeType)
             {
-                AddDescriptor(types, [fields[0]], fields.Skip(1));
+                continue;
+            }
+
+            if (!types.TryGetValue(mimeType, out var known))
+            {
+                types[mimeType] = known = [];
+            }
+
+            foreach (var extension in fields.Skip(1).Select(NormalizeExtension).OfType<string>())
+            {
+                if (!known.Contains(extension, StringComparer.Ordinal))
+                {
+                    known.Add(extension);
+                }
+
+                byExtension.TryAdd(extension, mimeType);
             }
         }
 
-        foreach (var entry in FileMimeTypeResolver.RegisteredExtensions)
-        {
-            AddDescriptor(types, [entry.Value], [entry.Key]);
-        }
+        PreferMediaType(types, byExtension);
+        bundledByExtension = byExtension;
+        return Freeze(types.Where(row => row.Value.Count > 0).Select(row =>
+            KeyValuePair.Create(row.Key, row.Value.ToHashSet(StringComparer.Ordinal))));
+    }
 
-        return Freeze(types.Where(row => row.Value.Count > 0));
+    /// <summary>
+    /// When an application type and a media type both list an extension, keep the media type.
+    /// application/mp4 and video/mp4 both claim .mp4; catalog rules follow video/mp4.
+    /// </summary>
+    private static void PreferMediaType(Dictionary<string, List<string>> types, Dictionary<string, string> byExtension)
+    {
+        foreach (var extension in byExtension.Keys.ToArray())
+        {
+            if (!byExtension[extension].StartsWith("application/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string? preferred = null;
+            var preferredIndex = int.MaxValue;
+            foreach (var (mimeType, extensions) in types)
+            {
+                if (mimeType.StartsWith("application/", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var index = extensions.FindIndex(candidate => candidate.Equals(extension, StringComparison.Ordinal));
+                if (index < 0 || index > preferredIndex ||
+                    (index == preferredIndex && string.CompareOrdinal(mimeType, preferred) >= 0))
+                {
+                    continue;
+                }
+
+                preferred = mimeType;
+                preferredIndex = index;
+            }
+
+            if (preferred is not null)
+            {
+                byExtension[extension] = preferred;
+            }
+        }
     }
 
     private static IReadOnlyList<MimeTypeRegistration> Freeze(IEnumerable<KeyValuePair<string, HashSet<string>>> types) =>
