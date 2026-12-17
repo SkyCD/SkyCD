@@ -35,4 +35,56 @@
             <RuntimeTargetsCopyLocalItems Remove="@(_SkyCDNativeSymbolCopyItem)" />
         </ItemGroup>
     </Target>
+
+    <!--
+      Issue #3168: executable output keeps the apphost and entry assembly in the output root
+      and copies dependency libraries into a libraries subfolder. Files that already have a
+      destination subdirectory (runtimes/, satellite cultures, content links) stay put.
+      The host still looks up dependency file names beside the entry assembly, so each
+      executable compiles build/SkyCDLibraryResolver.cs and loads those libraries from the subfolder.
+    -->
+    <PropertyGroup>
+        <SkyCDLibraryDirectoryName Condition="'$(SkyCDLibraryDirectoryName)' == ''">libraries</SkyCDLibraryDirectoryName>
+        <SkyCDGatherLibraries Condition="'$(SkyCDGatherLibraries)' == '' and '$(IsTestProject)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">true</SkyCDGatherLibraries>
+        <SkyCDLibraryDestinationSubDirectory>$(SkyCDLibraryDirectoryName)\</SkyCDLibraryDestinationSubDirectory>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(SkyCDGatherLibraries)' == 'true'">
+        <Compile Include="$(MSBuildThisFileDirectory)build\SkyCDLibraryResolver.cs" Link="SkyCDLibraryResolver.cs" />
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>SkyCDLibraryDirectory</_Parameter1>
+            <_Parameter2>$(SkyCDLibraryDirectoryName)</_Parameter2>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+    <!--
+      Publish resolves copy-local items again after the build copy, and a target runs only once,
+      so the build and publish passes each have their own target.
+    -->
+    <Target Name="SkyCDGatherLibrariesForBuild"
+            BeforeTargets="_CopyFilesMarkedCopyLocal"
+            Condition="'$(SkyCDGatherLibraries)' == 'true'">
+        <ItemGroup>
+            <ReferenceCopyLocalPaths Update="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == ''">
+                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)</DestinationSubDirectory>
+            </ReferenceCopyLocalPaths>
+        </ItemGroup>
+    </Target>
+
+    <Target Name="SkyCDGatherLibrariesForPublish"
+            AfterTargets="_ResolveCopyLocalAssetsForPublish"
+            BeforeTargets="_ComputeResolvedCopyLocalPublishAssets"
+            Condition="'$(SkyCDGatherLibraries)' == 'true'">
+        <ItemGroup>
+            <ReferenceCopyLocalPaths Update="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == ''">
+                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)</DestinationSubDirectory>
+            </ReferenceCopyLocalPaths>
+            <_ResolvedCopyLocalPublishAssets Update="@(_ResolvedCopyLocalPublishAssets)" Condition="'%(_ResolvedCopyLocalPublishAssets.AssetType)' == 'runtime' and '%(_ResolvedCopyLocalPublishAssets.DestinationSubDirectory)' == ''">
+                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)</DestinationSubDirectory>
+            </_ResolvedCopyLocalPublishAssets>
+            <_ResolvedCopyLocalBuildAssets Update="@(_ResolvedCopyLocalBuildAssets)" Condition="'%(_ResolvedCopyLocalBuildAssets.AssetType)' == 'runtime' and '%(_ResolvedCopyLocalBuildAssets.DestinationSubDirectory)' == ''">
+                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)</DestinationSubDirectory>
+            </_ResolvedCopyLocalBuildAssets>
+        </ItemGroup>
+    </Target>
 </Project>
