@@ -1,8 +1,8 @@
 using System;
 using SkyCD.Core.Localization;
-using SkyCD.Documents;
-using SkyCD.Plugin.Host.Media;
-using SkyCD.Presentation.Scanning;
+using SkyCD.Documents.Exceptions;
+using SkyCD.Plugin.Host.Exceptions;
+using SkyCD.Presentation.Exceptions;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.Localization;

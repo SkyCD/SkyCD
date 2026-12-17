@@ -2,6 +2,7 @@ using System;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Documents.Exceptions;
 
 namespace SkyCD.Presentation.Catalog;
 

@@ -2,14 +2,15 @@ exceptions:
   plugin_io_failure: "A file or stream operation failed."
   sky_cd:
     documents:
-      collection_duplicate_name_exception: "A collection named '{0}' already exists."
-      collection_name_required_exception: "A collection name is required."
-      collection_not_found_exception: "Collection '{0}' does not exist."
-      location_name_required_exception: "A location name is required."
-      media_name_required_exception: "A media name is required."
-      tag_duplicate_name_exception: "A tag named '{0}' already exists. Tag names are unique ignoring case."
-      tag_name_required_exception: "A tag name is required."
-      tag_not_found_exception: "Tag '{0}' does not exist."
+      exceptions:
+        collection_duplicate_name_exception: "A collection named '{0}' already exists."
+        collection_name_required_exception: "A collection name is required."
+        collection_not_found_exception: "Collection '{0}' does not exist."
+        location_name_required_exception: "A location name is required."
+        media_name_required_exception: "A media name is required."
+        tag_duplicate_name_exception: "A tag named '{0}' already exists. Tag names are unique ignoring case."
+        tag_name_required_exception: "A tag name is required."
+        tag_not_found_exception: "Tag '{0}' does not exist."
     plugin:
       runtime:
         exceptions:
@@ -18,7 +19,8 @@ exceptions:
           file_format_handler_resolution_exception: "Unable to resolve file format handler."
     core:
       catalog:
-        source_record_import_exception: "The source record batch is invalid or its writable catalog is unavailable."
+        exceptions:
+          source_record_import_exception: "The source record batch is invalid or its writable catalog is unavailable."
   system:
     component_model:
       win32_exception: "The operating system could not complete the request."

@@ -1,3 +1,4 @@
+using SkyCD.Documents.Exceptions;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -324,7 +325,7 @@ public sealed class CollectionMenuStartupTests : IDisposable
         SelectFolder(viewModel);
         Select(viewModel, "file-a");
 
-        Assert.Throws<SkyCD.Documents.CollectionNotFoundException>(() =>
+        Assert.Throws<CollectionNotFoundException>(() =>
             new SkyCD.Presentation.Collections.VirtualCollectionService(
                 stack.Catalog,
                 stack.Collections).GetEntryIds("missing-collection"));

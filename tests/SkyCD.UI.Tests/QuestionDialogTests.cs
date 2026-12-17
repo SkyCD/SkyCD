@@ -1,4 +1,4 @@
-using SkyCD.Core.Catalog;
+using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Globalization;
@@ -13,7 +13,6 @@ using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using SkyCD.App;
 using SkyCD.App.Views;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;

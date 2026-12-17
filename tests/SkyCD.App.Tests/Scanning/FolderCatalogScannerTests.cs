@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Media;
+using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.TestSupport;

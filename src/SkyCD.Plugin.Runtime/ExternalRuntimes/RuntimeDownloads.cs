@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.Runtime.ExternalRuntimes.Exceptions;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.ExternalRuntimes;

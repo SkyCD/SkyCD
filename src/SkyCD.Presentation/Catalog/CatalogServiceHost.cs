@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
+using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Documents.Enum;

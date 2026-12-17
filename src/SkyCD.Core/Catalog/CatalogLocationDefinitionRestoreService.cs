@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
+using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents;
 

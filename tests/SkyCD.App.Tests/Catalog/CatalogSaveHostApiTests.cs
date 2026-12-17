@@ -1,3 +1,4 @@
+using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog;
 using System;
 using System.IO;
@@ -20,7 +21,6 @@ using SkyCD.Plugin.FileFormat.LegacySkyCD;
 #endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;

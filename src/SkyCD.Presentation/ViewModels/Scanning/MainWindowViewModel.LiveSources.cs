@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using Avalonia.Threading;
+using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
@@ -18,7 +19,6 @@ using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Exceptions;
-using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.ViewModels;

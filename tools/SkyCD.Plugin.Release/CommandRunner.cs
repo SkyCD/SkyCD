@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SkyCD.Plugin.Release.Exceptions;
 
 namespace SkyCD.Plugin.Release;
 

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using SkyCD.Documents.Enum;
+using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Scanning;
 using SkyCD.TestSupport;
 using Xunit;

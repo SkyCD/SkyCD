@@ -8,6 +8,7 @@ using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Documents.Exceptions;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Tags;
 using SkyCD.Presentation.UndoRedo;

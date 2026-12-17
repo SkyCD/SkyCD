@@ -1,3 +1,5 @@
+using SkyCD.App.Exceptions;
+using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Core.Localization;
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.Core.Catalog;

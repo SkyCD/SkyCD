@@ -1,3 +1,4 @@
+using SkyCD.Plugin.Host.Exceptions;
 using SkyCD.TestSupport;
 using DryIoc;
 using System;

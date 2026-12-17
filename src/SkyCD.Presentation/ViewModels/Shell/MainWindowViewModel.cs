@@ -1,5 +1,6 @@
 using SkyCD.Core.Catalog;
 using SkyCD.Core.Diagnostics;
+using SkyCD.Documents.Exceptions;
 using SkyCD.SDK.Capabilities.Sources;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Localization;

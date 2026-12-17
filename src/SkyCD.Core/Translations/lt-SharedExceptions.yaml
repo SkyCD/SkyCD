@@ -2,14 +2,15 @@ exceptions:
   plugin_io_failure: "Nepavyko atlikti operacijos su failu arba duomenų srautu."
   sky_cd:
     documents:
-      collection_duplicate_name_exception: "Rinkinys „{0}“ jau yra."
-      collection_name_required_exception: "Reikia nurodyti rinkinio pavadinimą."
-      collection_not_found_exception: "Rinkinio „{0}“ nėra."
-      location_name_required_exception: "Reikia nurodyti vietos pavadinimą."
-      media_name_required_exception: "Reikia nurodyti laikmenos pavadinimą."
-      tag_duplicate_name_exception: "Žyma „{0}“ jau yra. Žymų pavadinimai turi skirtis nepaisant raidžių dydžio."
-      tag_name_required_exception: "Reikia nurodyti žymos pavadinimą."
-      tag_not_found_exception: "Žymos „{0}“ nėra."
+      exceptions:
+        collection_duplicate_name_exception: "Rinkinys „{0}“ jau yra."
+        collection_name_required_exception: "Reikia nurodyti rinkinio pavadinimą."
+        collection_not_found_exception: "Rinkinio „{0}“ nėra."
+        location_name_required_exception: "Reikia nurodyti vietos pavadinimą."
+        media_name_required_exception: "Reikia nurodyti laikmenos pavadinimą."
+        tag_duplicate_name_exception: "Žyma „{0}“ jau yra. Žymų pavadinimai turi skirtis nepaisant raidžių dydžio."
+        tag_name_required_exception: "Reikia nurodyti žymos pavadinimą."
+        tag_not_found_exception: "Žymos „{0}“ nėra."
     plugin:
       runtime:
         exceptions:
@@ -18,7 +19,8 @@ exceptions:
           file_format_handler_resolution_exception: "Nepavyko rasti failo formato doroklės."
     core:
       catalog:
-        source_record_import_exception: "Šaltinio įrašų paketas netinkamas arba katalogas, į kurį galima rašyti, nepasiekiamas."
+        exceptions:
+          source_record_import_exception: "Šaltinio įrašų paketas netinkamas arba katalogas, į kurį galima rašyti, nepasiekiamas."
   system:
     component_model:
       win32_exception: "Operacinė sistema negalėjo įvykdyti užklausos."

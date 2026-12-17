@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.SDK.Capabilities.FileFormats;
 
 namespace SkyCD.Core.Catalog;
