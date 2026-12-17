@@ -14,6 +14,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Formatting;
+using SkyCD.IO.FileSystem;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Presentation.Catalog;
@@ -633,10 +634,10 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         }
 
         if (string.Equals(key, KnownPropertyKeys.Attributes, StringComparison.OrdinalIgnoreCase) &&
-            FileAttributesFormatting.TryGetMask(value, out var attributeMask))
+            FileAttributesParser.TryParse(value, out var attributes))
         {
             return FileAttributesFormatting.FormatFileAttributes(
-                attributeMask,
+                attributes,
                 localizationKey =>
                 {
                     var localized = localizer[localizationKey];

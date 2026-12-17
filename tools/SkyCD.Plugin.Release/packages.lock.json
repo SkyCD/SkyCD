@@ -4,9 +4,9 @@
     "net10.0": {
       "SkyCD.IO.FileSystem": {
         "type": "Direct",
-        "requested": "[1.2.1, 1.2.1]",
-        "resolved": "1.2.1",
-        "contentHash": "j72Kcp4feWEM6m7Ain6Cvpn62+7mOoJnomx7uZGIHCVejZOg4oIci0gAjDKSysFhm+3RshbG0NDwr2XA5frjiw==",
+        "requested": "[1.3.0, 1.3.0]",
+        "resolved": "1.3.0",
+        "contentHash": "XPTCUl7p6OkmLUmM/Ro0kZXD3nNDrhxSsmjujIjePNilqkv5ZKkapJArIelLMD31a4O+TK2bDfQFr9dCIwtovg==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
         }
