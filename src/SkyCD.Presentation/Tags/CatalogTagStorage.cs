@@ -64,22 +64,10 @@ internal static class CatalogTagStorage
             return;
         }
 
-        repository.Save(entry.Id, new CatalogDocument
+        repository.Save(entry.Id, entry.WithProperties(new PropertiesCollection(entry.Properties)
         {
-            Id = entry.Id,
-            Name = entry.Name,
-            ParentId = entry.ParentId,
-            Type = entry.Type,
-            Size = entry.Size,
-            ChildrenCount = entry.ChildrenCount,
-            ContentsState = entry.ContentsState,
-            Status = entry.Status,
-            UnresolvedAscdStatus = entry.UnresolvedAscdStatus,
-            Properties = new PropertiesCollection(entry.Properties)
-            {
-                [TagsPropertyKey] = tagIds.ToList()
-            }
-        });
+            [TagsPropertyKey] = tagIds.ToList()
+        }));
     }
 
     private static bool TryReadSerializedIds(string value, out IReadOnlyList<string?> ids)

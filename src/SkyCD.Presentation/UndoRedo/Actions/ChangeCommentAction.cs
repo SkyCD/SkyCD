@@ -49,19 +49,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
             else
                 updatedProperties.Remove(_propertyName);
 
-            var updatedDoc = new CatalogDocument
-            {
-                Id = doc.Id,
-                Name = doc.Name,
-                ParentId = doc.ParentId,
-                Type = doc.Type,
-                Size = doc.Size,
-                ChildrenCount = doc.ChildrenCount,
-                ContentsState = doc.ContentsState,
-                Status = doc.Status,
-                UnresolvedAscdStatus = doc.UnresolvedAscdStatus,
-                Properties = updatedProperties
-            };
+            var updatedDoc = doc.WithProperties(updatedProperties);
             _repository.Save(_documentId, updatedDoc);
             return Task.CompletedTask;
         }
