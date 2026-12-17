@@ -14,4 +14,20 @@ public sealed class ScanStagingSession
     public string? ErrorSummary { get; set; }
     public bool IsIncomplete { get; set; }
     public int DocumentsCount { get; set; }
+
+    public static ScanStagingSession Create(
+        string? sourcePathOrAddress = null,
+        string? targetParentId = null,
+        string? mediaName = null,
+        string? generationId = null) => new()
+        {
+            SessionId = $"stage-{Guid.NewGuid():N}",
+            GenerationId = generationId ?? $"gen-{Guid.NewGuid():N}",
+            SourcePathOrAddress = sourcePathOrAddress,
+            TargetParentId = targetParentId,
+            MediaName = mediaName,
+            Status = ScanStagingSessionStatus.Active,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            DocumentsCount = 0
+        };
 }

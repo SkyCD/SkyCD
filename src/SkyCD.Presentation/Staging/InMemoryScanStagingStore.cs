@@ -21,21 +21,9 @@ public sealed class InMemoryScanStagingStore : IStagingStore
     {
         ThrowIfDisposed();
 
-        var sessionId = $"stage-{Guid.NewGuid():N}";
-        var genId = generationId ?? $"gen-{Guid.NewGuid():N}";
-        var session = new ScanStagingSession
-        {
-            SessionId = sessionId,
-            GenerationId = genId,
-            SourcePathOrAddress = sourcePathOrAddress,
-            TargetParentId = targetParentId,
-            MediaName = mediaName,
-            Status = ScanStagingSessionStatus.Active,
-            CreatedAtUtc = DateTimeOffset.UtcNow
-        };
-
-        sessions[sessionId] = session;
-        stagedDocs[sessionId] = [];
+        var session = ScanStagingSession.Create(sourcePathOrAddress, targetParentId, mediaName, generationId);
+        sessions[session.SessionId] = session;
+        stagedDocs[session.SessionId] = [];
         return session;
     }
 
@@ -59,20 +47,8 @@ public sealed class InMemoryScanStagingStore : IStagingStore
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         ArgumentNullException.ThrowIfNull(documents);
 
-        if (!sessions.TryGetValue(sessionId, out var session))
-        {
-            throw new StagingSessionNotFoundException(sessionId);
-        }
-
-        if (session.Status == ScanStagingSessionStatus.Committed)
-        {
-            throw new StagingSessionAlreadyCommittedException(sessionId);
-        }
-
-        if (session.Status != ScanStagingSessionStatus.Active)
-        {
-            throw new StagingSessionAlreadyClosedException(sessionId);
-        }
+        sessions.TryGetValue(sessionId, out var existing);
+        var session = ScanStagingSessionValidation.EnsureCanStageDocuments(sessionId, existing);
 
         var list = stagedDocs.GetOrAdd(sessionId, _ => []);
         lock (list)
