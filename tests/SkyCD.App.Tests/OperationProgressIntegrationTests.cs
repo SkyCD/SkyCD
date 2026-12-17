@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
@@ -52,6 +53,39 @@ public sealed class OperationProgressIntegrationTests : IDisposable
         Assert.Contains("Reading source folder...", logText);
         Assert.Contains("file1.txt", logText);
         Assert.Contains("Scanning complete", logText);
+    }
+
+    [Fact]
+    public void MediaScan_ReportsSharedCompletionLogAndResultStatistics()
+    {
+        File.WriteAllText(Path.Combine(testDirectory, "track.cda"), "audio");
+
+        var drive = new MediaDriveInfo("D:\\", "Disc", testDirectory, DriveType.CDRom, true, 0, 0, 700_000_000);
+        var scanner = new MediaCatalogScanner(new FakeDriveProvider([drive]));
+        var progressVm = new AddingProgressDialogViewModel();
+
+        var result = scanner.ScanDetailed(new MediaScanOptions("D:\\"), progressVm);
+
+        Assert.Equal(2, result.Documents.Count);
+        Assert.Equal(2, result.Statistics.Discovered);
+        var logText = progressVm.GetFullLogText();
+        Assert.Contains(
+            $"Scanning complete. Discovered={result.Statistics.Discovered}, Skipped={result.Statistics.Skipped}, Failed={result.Statistics.Failed}, Documents=2 (5 bytes).",
+            logText);
+    }
+
+    private sealed class FakeDriveProvider(IReadOnlyList<MediaDriveInfo> drives) : IMediaDriveProvider
+    {
+        public event EventHandler? DrivesChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public IReadOnlyList<MediaDriveInfo> GetSupportedDrives() => drives;
+
+        public MediaDriveInfo? GetDrive(string drivePathOrName) =>
+            drives.FirstOrDefault(d => d.Name == drivePathOrName || d.RootDirectory == drivePathOrName);
     }
 
     [Fact]

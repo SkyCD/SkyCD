@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using SkyCD.Core.Diagnostics;
+using SkyCD.Documents;
 using SkyCD.Presentation.Operations;
 
 namespace SkyCD.Presentation.Scanning;
@@ -74,6 +76,19 @@ public sealed class ScanOperationContext : IDisposable
             CancellationToken.ThrowIfCancellationRequested();
         }
     }
+
+    public void ReportCompletion(IReadOnlyList<CatalogDocument> documents, long totalSize)
+    {
+        Progress?.ReportStage("Scanning complete", stagePercentage: 100, overallPercentage: 100);
+        Progress?.ReportInfo(
+            $"Scanning complete. Discovered={Statistics.Discovered}, Skipped={Statistics.Skipped}, Failed={Statistics.Failed}, Documents={documents.Count} ({totalSize} bytes).");
+    }
+
+    public CatalogScanResult CreateResult(IReadOnlyList<CatalogDocument> documents) => new()
+    {
+        Documents = documents,
+        Statistics = Statistics
+    };
 
     public void Dispose()
     {

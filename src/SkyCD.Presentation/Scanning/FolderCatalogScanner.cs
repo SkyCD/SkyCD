@@ -85,15 +85,8 @@ public sealed class FolderCatalogScanner(IScanFileSystem? fileSystem = null,
         documents.Insert(0, rootDoc);
         context.Statistics.IncrementDiscovered();
 
-        progress?.ReportStage("Scanning complete", stagePercentage: 100, overallPercentage: 100);
-        progress?.ReportInfo(
-            $"Scanning complete. Discovered={context.Statistics.Discovered}, Skipped={context.Statistics.Skipped}, Failed={context.Statistics.Failed}, Documents={documents.Count} ({totalSize} bytes).");
-
-        return new CatalogScanResult
-        {
-            Documents = documents,
-            Statistics = context.Statistics
-        };
+        context.ReportCompletion(documents, totalSize);
+        return context.CreateResult(documents);
     }
 
     public IReadOnlyList<CatalogDocument> Scan(FolderScanOptions options, IProgress<(string Status, int Percentage)> progress) =>
