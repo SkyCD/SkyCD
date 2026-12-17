@@ -38,20 +38,7 @@ public sealed class CouchbaseScanStagingStore : IStagingStore
     {
         ThrowIfDisposed();
 
-        var sessionId = $"stage-{Guid.NewGuid():N}";
-        var genId = generationId ?? $"gen-{Guid.NewGuid():N}";
-        var session = new ScanStagingSession
-        {
-            SessionId = sessionId,
-            GenerationId = genId,
-            SourcePathOrAddress = sourcePathOrAddress,
-            TargetParentId = targetParentId,
-            MediaName = mediaName,
-            Status = ScanStagingSessionStatus.Active,
-            CreatedAtUtc = DateTimeOffset.UtcNow,
-            DocumentsCount = 0
-        };
-
+        var session = ScanStagingSession.Create(sourcePathOrAddress, targetParentId, mediaName, generationId);
         SaveSessionDocument(session);
         return session;
     }
@@ -109,18 +96,7 @@ public sealed class CouchbaseScanStagingStore : IStagingStore
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         ArgumentNullException.ThrowIfNull(documents);
 
-        var session = GetSession(sessionId)
-            ?? throw new StagingSessionNotFoundException(sessionId);
-
-        if (session.Status == ScanStagingSessionStatus.Committed)
-        {
-            throw new StagingSessionAlreadyCommittedException(sessionId);
-        }
-
-        if (session.Status != ScanStagingSessionStatus.Active)
-        {
-            throw new StagingSessionAlreadyClosedException(sessionId);
-        }
+        var session = ScanStagingSessionValidation.EnsureCanStageDocuments(sessionId, GetSession(sessionId));
 
         var docList = documents as IReadOnlyList<CatalogDocument> ?? documents.ToList();
         if (docList.Count == 0)

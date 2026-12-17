@@ -753,24 +753,43 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
     [Fact]
     public void StagingStore_Exceptions_AreThrownOnInvalidOperations()
     {
-        using var store = new InMemoryScanStagingStore();
+        using var setup = OpenRepositories();
+        using var inMemory = new InMemoryScanStagingStore();
+        using var couchbase = new CouchbaseScanStagingStore(setup.CatalogRepository.Collection.Database);
 
+        AssertInvalidSessionBehavior(inMemory);
+        AssertInvalidSessionBehavior(couchbase);
+    }
+
+    private static void AssertInvalidSessionBehavior(IStagingStore store)
+    {
         // 1. Not found
-        Assert.Throws<StagingSessionNotFoundException>(() => store.StageDocuments("non-existent", []));
-        Assert.Throws<StagingSessionNotFoundException>(() => store.GetStagedDocuments("non-existent"));
+        var missing = Assert.Throws<StagingSessionNotFoundException>(() => store.StageDocuments("non-existent", []));
+        Assert.Equal(new StagingSessionNotFoundException("non-existent").Message, missing.Message);
+        var missingRead = Assert.Throws<StagingSessionNotFoundException>(() => store.GetStagedDocuments("non-existent"));
+        Assert.Equal(new StagingSessionNotFoundException("non-existent").Message, missingRead.Message);
 
         // 2. Already committed
-        var session = store.CreateSession("path", "parent", "name");
+        var session = store.CreateSession("path", "parent", "name", generationId: "gen-fixed");
+        Assert.StartsWith("stage-", session.SessionId, StringComparison.Ordinal);
+        Assert.Equal("gen-fixed", session.GenerationId);
+        Assert.Equal(ScanStagingSessionStatus.Active, session.Status);
+        Assert.Equal(0, session.DocumentsCount);
         session.Status = ScanStagingSessionStatus.Committed;
         store.UpdateSession(session);
 
-        Assert.Throws<StagingSessionAlreadyCommittedException>(() => store.StageDocuments(session.SessionId, []));
+        var committed = Assert.Throws<StagingSessionAlreadyCommittedException>(
+            () => store.StageDocuments(session.SessionId, []));
+        Assert.Equal(new StagingSessionAlreadyCommittedException(session.SessionId).Message, committed.Message);
 
         // 3. Already closed / cancelled
         var session2 = store.CreateSession("path", "parent", "name");
+        Assert.StartsWith("gen-", session2.GenerationId, StringComparison.Ordinal);
         session2.Status = ScanStagingSessionStatus.Cancelled;
         store.UpdateSession(session2);
 
-        Assert.Throws<StagingSessionAlreadyClosedException>(() => store.StageDocuments(session2.SessionId, []));
+        var closed = Assert.Throws<StagingSessionAlreadyClosedException>(
+            () => store.StageDocuments(session2.SessionId, []));
+        Assert.Equal(new StagingSessionAlreadyClosedException(session2.SessionId).Message, closed.Message);
     }
 }
