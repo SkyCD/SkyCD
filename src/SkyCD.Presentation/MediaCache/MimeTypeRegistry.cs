@@ -6,6 +6,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading;
 using SkyCD.Documents;
+using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
@@ -129,14 +130,11 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
 
     private static IReadOnlyList<MimeTypeRegistration> ReadDefaults()
     {
-        // Least preferred source first, matching jshttp/mime-types.
-        string?[] sourcePreference = ["nginx", "apache", null, "iana"];
         // Pinned snapshot from https://github.com/jshttp/mime-db/releases/tag/v1.54.0 (MIT).
         using var stream = typeof(MimeTypeRegistry).Assembly.GetManifestResourceStream(
             "SkyCD.Presentation.MediaCache.mime-db.json")!;
         using var catalog = JsonDocument.Parse(stream);
         var types = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        var sources = new Dictionary<string, string?>(StringComparer.Ordinal);
         var byExtension = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in catalog.RootElement.EnumerateObject())
         {
@@ -145,12 +143,9 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
                     .Distinct(StringComparer.Ordinal).ToList()
                 : [];
             types[entry.Name] = extensions;
-            sources[entry.Name] = entry.Value.TryGetProperty("source", out var source) ? source.GetString() : null;
             foreach (var extension in extensions)
             {
-                if (byExtension.TryGetValue(extension, out var current) &&
-                    current != "application/octet-stream" &&
-                    PreferCurrent(sourcePreference, sources[current], sources[entry.Name], current))
+                if (byExtension.TryGetValue(extension, out var current) && !MediaMimeType.IsGeneric(current))
                 {
                     continue;
                 }
@@ -191,24 +186,6 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
         bundledByExtension = byExtension;
         return Freeze(types.Where(row => row.Value.Count > 0).Select(row =>
             KeyValuePair.Create(row.Key, row.Value.ToHashSet(StringComparer.Ordinal))));
-    }
-
-    private static bool PreferCurrent(string?[] sourcePreference, string? currentSource, string? candidateSource, string currentType)
-    {
-        var currentRank = Array.IndexOf(sourcePreference, currentSource);
-        var candidateRank = Array.IndexOf(sourcePreference, candidateSource);
-        if (currentRank < 0)
-        {
-            currentRank = 2;
-        }
-
-        if (candidateRank < 0)
-        {
-            candidateRank = 2;
-        }
-
-        return currentRank > candidateRank ||
-            (currentRank == candidateRank && currentType.StartsWith("application/", StringComparison.Ordinal));
     }
 
     /// <summary>
