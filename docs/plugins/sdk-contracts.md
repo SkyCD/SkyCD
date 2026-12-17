@@ -268,6 +268,8 @@ the file.
 - Categories come from `FileFormatDataLossCategories` (`entries`, `collections`, `statuses`, `loans`,
   `borrowers`, `scanExclusions`, `aiScanExclusions`). Entry item names come from
   `FileFormatDataLossFields`; custom property losses use one item per key named `property:<key>`.
+  Older provider builds that emit English display labels are shown verbatim; upgrading the provider
+  to the current SDK canonical identifiers restores host localization without catalog migration.
 - Feature plugins can contribute catalog-scope groups by implementing
   `ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` and returning `CatalogAuxiliaryDataGroup` values.
 - The host dialog localizes categories and fields, groups items with counts and examples, and defaults to

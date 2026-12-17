@@ -261,8 +261,8 @@ public partial class MainWindow
 
             var fileTypeChoices = window.fileFormatManager.GetOpenFilters()
                 .ToFilePickerTypes(
-                    allSupportedFilesLabel: PickerLocalizer["AllSupportedFiles"].Value,
-                    allFilesLabel: PickerLocalizer["AllFiles"].Value);
+                    allSupportedFilesLabel: PickerLocalizer[ColumnValueKeys.AllSupportedFiles].Value,
+                    allFilesLabel: PickerLocalizer[ColumnValueKeys.AllFiles].Value);
 
             var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
@@ -346,7 +346,7 @@ public partial class MainWindow
                         return window.fileFormatManager;
                     },
                     LocalizationService.Current.Get(saveAs ? TextKeys.SaveCatalogAs : TextKeys.SaveCatalog),
-                    saveAs ? PickerLocalizer["AllFiles"].Value : null,
+                    saveAs ? PickerLocalizer[ColumnValueKeys.AllFiles].Value : null,
                     out var saveFormats);
                 if (options is null)
                 {

@@ -293,10 +293,32 @@ public sealed class SaveDataLossTests
         Assert.All(lines, line => Assert.DoesNotContain('_', line));
     }
 
+    [Fact]
+    public void LossLines_TranslateCanonicalSizePrecisionInLithuanian()
+    {
+        var localization = LocalizationService.Current;
+        var previousCulture = localization.CurrentCulture;
+        try
+        {
+            localization.SetCulture(CultureInfo.GetCultureInfo("lt"));
+            var lines = CatalogDataLossText.BuildLines(
+                [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.SizePrecision, 1)]);
+
+            Assert.Contains("Dydžio tikslumas", Assert.Single(lines), StringComparison.Ordinal);
+        }
+        finally
+        {
+            localization.SetCulture(previousCulture);
+        }
+    }
+
     [Theory]
-    [InlineData(FileFormatDataLossFields.SizePrecision)]
     [InlineData("Size precision")]
-    public void LossLines_TranslateLegacySizePrecisionInLithuanian(string name)
+    [InlineData("Stored folder sizes")]
+    [InlineData("Entry names changed by Windows-1252 encoding")]
+    [InlineData("Network entry kinds cannot be reliably retained")]
+    [InlineData("Entry names changed by legacy path syntax")]
+    public void LossLines_LeaveLegacyEnglishLabelsUntranslated(string name)
     {
         var localization = LocalizationService.Current;
         var previousCulture = localization.CurrentCulture;
@@ -306,7 +328,9 @@ public sealed class SaveDataLossTests
             var lines = CatalogDataLossText.BuildLines(
                 [new(FileFormatDataLossCategories.Entries, name, 1)]);
 
-            Assert.Contains("Dydžio tikslumas", Assert.Single(lines), StringComparison.Ordinal);
+            var line = Assert.Single(lines);
+            Assert.Contains(name, line, StringComparison.Ordinal);
+            Assert.DoesNotContain("Dydžio tikslumas", line, StringComparison.Ordinal);
         }
         finally
         {
