@@ -80,12 +80,14 @@ public sealed partial class CatalogImportTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats);
-        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
-            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+        using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception, catalogDatabases: sourceManager);
+        var catalogService = catalogHost.ForPlugin("writer-test");
+        using var catalog = catalogService.GetCatalogRepository();
         var path = workspace.GetPath("catalog-part" + extension);
         var writer = host.FileFormats.GetWriter(formatId);
-        Assert.Empty(await writer.AssessDataLossAsync(Path.GetFileName(path), entries.ToAsyncEnumerable()));
-        await writer.WriteAsync(path, entries.ToAsyncEnumerable());
+        Assert.Empty(await writer.AssessDataLossAsync(Path.GetFileName(path), catalog));
+        await writer.WriteAsync(path, catalog);
 
         var opened = await new CatalogLoadService(formats).LoadAsync(path,
             (payload, _) => Extract(payload!), new Progress<int>(_ => { }));

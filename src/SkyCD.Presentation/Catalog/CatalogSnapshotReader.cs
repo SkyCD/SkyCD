@@ -15,11 +15,12 @@ using SkyCD.SDK.Capabilities.Catalog;
 namespace SkyCD.Presentation.Catalog;
 
 internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
-    Func<IReadOnlySet<string>>? resolveSecretNames = null, int? boundGeneration = null, Func<bool>? isAvailable = null)
+    Func<IReadOnlySet<string>>? resolveSecretNames = null, int? boundGeneration = null, Func<bool>? isAvailable = null, Func<CatalogDocument, CatalogRecord>? projectRecord = null,
+    Action? verifySource = null)
 {
     private static readonly ConditionalWeakTable<CatalogRecord, Capture> Captures = new();
 
-    internal sealed record Capture(CatalogDocumentRepository Repository, int Generation,
+    internal sealed record Capture(OpenCatalogState State, CatalogDocumentRepository Repository, int Generation,
         IReadOnlyDictionary<string, CatalogDocument> Documents);
 
     internal static Capture? GetCapture(CatalogRecord record) =>
@@ -38,6 +39,7 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         var generation = catalog.Generation;
         if (repository is null || (boundGeneration.HasValue && boundGeneration.Value != generation))
         {
+            verifySource?.Invoke();
             return emptyResult;
         }
 
@@ -45,6 +47,7 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         {
             cancellationToken.ThrowIfCancellationRequested();
             ObjectDisposedException.ThrowIf(isAvailable?.Invoke() == false, this);
+            verifySource?.Invoke();
             if (!ReferenceEquals(catalog.Repository, repository) || catalog.Generation != generation)
             {
                 return emptyResult;
@@ -67,10 +70,15 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         IResultSet results, CancellationToken cancellationToken)
     {
         var matches = repository.ReadQueryResults(results, cancellationToken);
+        if (projectRecord is not null)
+        {
+            return matches.Select(projectRecord).ToArray();
+        }
+
         var documents = matches.ToDictionary(entry => entry.Id, CopyDocument, StringComparer.Ordinal);
         var blobRecords = new Dictionary<string, CatalogRecord>(StringComparer.Ordinal);
         var secretNames = resolveSecretNames?.Invoke();
-        var capture = new Capture(repository, generation, documents);
+        var capture = new Capture(catalog, repository, generation, documents);
         foreach (var match in matches)
         {
             cancellationToken.ThrowIfCancellationRequested();

@@ -6,15 +6,15 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.90, 3.0.0-alpha.90]",
         "resolved": "3.0.0-alpha.90",
-        "contentHash": "WDtTgSm7wgo8ProFN32TJ1Jo7n6tYazEdTXndIePCOU5+O63dd75Xtce8mV0vNtoLPuhOiKV3hIvMWhSbF1Acg=="
+        "contentHash": "Q9187hP4V9pGcccqi93nkTlG+Axz+8ZLT+mwxeR0b5TbKuLT5lBBT1YDXEBOHcebfK8p3SzL/WYYXii+PpEikg=="
       },
       "SkyCD.Testing": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.5, 3.0.0-alpha.5]",
-        "resolved": "3.0.0-alpha.5",
-        "contentHash": "K1lb94jzbCpgxL/WOWlgx0CvQGGkgKGLB+sJm8Dg92B21bKn3vZM9IMPOvoQpOrkfY3E+kLJj4wovsq84vnx1Q==",
+        "requested": "[3.0.0-alpha.7, 3.0.0-alpha.7]",
+        "resolved": "3.0.0-alpha.7",
+        "contentHash": "JMsCbfrmNhJJ/qVV787zOzZbD1IW8VkWgAfDHnuOFkzOH+GP7iCIwiagIn0+bRPjTNw9YUoytlPQuf8WiarSWw==",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.45, 4.0.0)"
+          "SkyCD.SDK": "[3.0.0-alpha.90, 4.0.0)"
         }
       }
     }

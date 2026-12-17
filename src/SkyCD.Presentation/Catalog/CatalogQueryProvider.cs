@@ -15,10 +15,12 @@ using SkyCD.SDK.Capabilities.Catalog;
 namespace SkyCD.Presentation.Catalog;
 
 internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
-    Func<CatalogQueryPlan, IReadOnlyDictionary<string, object?>, CancellationToken, Task<int>>? update = null)
+    Func<CatalogQueryPlan, IReadOnlyDictionary<string, object?>, CancellationToken, Task<int>>? update = null, bool preserveInsertionOrder = false)
     : IQueryProvider
 {
     private const string Result = "queryResult";
+
+    internal string DefaultOrder => preserveInsertionOrder ? "META(doc).sequence ASC" : "META(doc).id ASC";
 
     internal string ValidateTextProperty(string name) => reader.ValidateTextProperty(name);
 
@@ -131,7 +133,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
             return (IEnumerable<T>)records;
         }
 
-        if (plan.Projection is not { } projection || (typeof(T) != typeof(string) && typeof(T) != typeof(long)))
+        if (plan.Projection is not { } projection || (typeof(T) != typeof(string) && typeof(T) != typeof(long) && typeof(T) != typeof(int) && !typeof(T).IsEnum))
         {
             throw new UnsupportedCatalogQueryException("this result type");
         }
@@ -147,7 +149,9 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
         foreach (var row in results)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            object? value = typeof(T) == typeof(long) ? row.GetLong(Result) : row.GetString(Result);
+            object? value = typeof(T) == typeof(long) ? row.GetLong(Result) :
+                typeof(T) == typeof(int) ? row.GetInt(Result) :
+                typeof(T).IsEnum ? Enum.ToObject(typeof(T), row.GetInt(Result)) : row.GetString(Result);
             values.Add((T)value!);
         }
 

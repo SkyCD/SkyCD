@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Core.Catalog;
+using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
@@ -13,9 +14,10 @@ using SkyCD.SDK.Services;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class IndependentCatalog : ICatalogRepository
+internal sealed class IndependentCatalog : IWorkingCatalogRepository
 {
     private readonly OpenCatalogState state = new();
+    private readonly DatabaseManager databases;
     private readonly CatalogSnapshotReader snapshots;
     private readonly SemaphoreSlim mutation = new(1, 1);
     private readonly FileStream ownership;
@@ -28,6 +30,7 @@ internal sealed class IndependentCatalog : ICatalogRepository
         Func<IReadOnlySet<string>>? resolveSecretNames, Action<IndependentCatalog> released)
     {
         Id = id;
+        this.databases = databases;
         this.temporary = temporary;
         this.released = released;
         var database = databases.GetDatabase();
@@ -38,8 +41,8 @@ internal sealed class IndependentCatalog : ICatalogRepository
             FileAccess.ReadWrite, FileShare.None);
         try
         {
-            var repositories = new RepositoryManager(databases, null, CatalogCollectionNames.ForCatalog(id));
-            state.Attach((CatalogDocumentRepository)repositories.For<CatalogDocument>());
+            Repositories = new RepositoryManager(databases, null, CatalogCollectionNames.ForCatalog(id));
+            state.Attach((CatalogDocumentRepository)Repositories.For<CatalogDocument>());
             snapshots = new CatalogSnapshotReader(state, resolveSecretNames, isAvailable: () => !disposed);
         }
         catch
@@ -50,10 +53,16 @@ internal sealed class IndependentCatalog : ICatalogRepository
     }
 
     public string Id { get; }
+    public OpenCatalogState State => state;
+    public RepositoryManager Repositories { get; }
+    public bool IsTemporary => temporary;
+    public IReadOnlyDictionary<string, string?> OriginalParents { get; private set; } = new Dictionary<string, string?>();
+    public void VerifyAccess() => ObjectDisposedException.ThrowIf(disposed, this);
+
     public IQueryable<CatalogRecord> QueryDocuments()
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        return new CatalogDocumentQuery<CatalogRecord>(new CatalogQueryProvider(snapshots), null);
+        return new CatalogDocumentQuery<CatalogRecord>(new CatalogQueryProvider(snapshots, preserveInsertionOrder: temporary), null);
     }
 
     public async Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
@@ -63,12 +72,80 @@ internal sealed class IndependentCatalog : ICatalogRepository
         try
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            await new CatalogRecordReplacement(state).ReplaceAsync(documents, cancellationToken).ConfigureAwait(false);
+            if (temporary)
+            {
+                await ReplaceTemporaryAsync(documents, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await new CatalogRecordReplacement(state).ReplaceAsync(documents, cancellationToken).ConfigureAwait(false);
+            }
         }
         finally
         {
             mutation.Release();
         }
+    }
+
+    private async Task ReplaceTemporaryAsync(IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
+    {
+        var selected = await records.ToArrayAsync(cancellationToken).ConfigureAwait(false);
+        var ids = selected.Select(record => record.Id).ToHashSet(StringComparer.Ordinal);
+        var childCounts = selected.Where(record => record.ParentId is not null && record.ParentId != record.Id)
+            .GroupBy(record => record.ParentId!, StringComparer.Ordinal).ToDictionary(group => group.Key, group => (long)group.Count(), StringComparer.Ordinal);
+        var originalParents = new Dictionary<string, string?>(StringComparer.Ordinal);
+        CatalogSnapshotReader.Capture? source = null;
+        var staged = new List<CatalogRecord>(selected.Length);
+        foreach (var record in selected)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var output = record;
+            if (CatalogSnapshotReader.GetCapture(record) is { } capture &&
+                capture.Documents.TryGetValue(record.Id, out var document))
+            {
+                if (capture.Generation != capture.State.Generation || !ReferenceEquals(capture.Repository, capture.State.Repository))
+                    throw new CatalogSaveSourceChangedException();
+                source ??= capture;
+                if (!ReferenceEquals(source.Repository, capture.Repository)) throw new CatalogSaveSourceChangedException();
+                output = CatalogRecordProjection.Project(document, document.Properties.ToDictionary(StringComparer.Ordinal));
+            }
+
+            originalParents.Add(record.Id, output.ParentId);
+            if (output.ParentId is { } parent && !ids.Contains(parent))
+            {
+                var properties = output.Properties.ToDictionary(StringComparer.Ordinal);
+                properties.Remove("Path");
+                output = output with { ParentId = null, Path = null, Properties = properties };
+            }
+            if (output.Kind == CatalogRecordKind.File)
+                output = output with { ChildrenCount = childCounts.GetValueOrDefault(output.Id) };
+            staged.Add(output);
+        }
+
+        await new CatalogRecordReplacement(state, allowArchiveParent: true).ReplaceAsync(staged.ToAsyncEnumerable(), cancellationToken).ConfigureAwait(false);
+        OriginalParents = originalParents;
+        if (source is not null)
+        {
+            var sourceName = source.Repository.Collection.Name;
+            const string suffix = "_catalog";
+            var sourceRepositories = sourceName.EndsWith(suffix, StringComparison.Ordinal)
+                ? new RepositoryManager(databases, null, CatalogCollectionNames.ForCatalog(sourceName[..^suffix.Length]))
+                : new RepositoryManager(databases);
+            CopyMetadata<TagDocument>(sourceRepositories, tag => tag.Id);
+            CopyMetadata<LocationDocument>(sourceRepositories, location => location.Id);
+            CopyMetadata<VirtualCollectionDocument>(sourceRepositories, collection => collection.Id);
+        }
+    }
+
+    private void CopyMetadata<TDocument>(RepositoryManager source, Func<TDocument, string> getId) where TDocument : class, new()
+    {
+        var target = Repositories.For<TDocument>();
+        var entries = source.For<TDocument>().GetAll();
+        DatabaseGate.InBatch(target.Collection.Database, () =>
+        {
+            foreach (var entry in target.GetAll()) target.Delete(getId(entry));
+            foreach (var entry in entries) target.Save(getId(entry), entry);
+        });
     }
 
     public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record, CancellationToken cancellationToken = default) =>

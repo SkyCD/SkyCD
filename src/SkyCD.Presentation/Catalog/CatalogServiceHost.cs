@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Core.Catalog;
 using System;
 using System.Collections.Generic;
@@ -6,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
-using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Documents.Enum;
@@ -30,7 +30,6 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 {
     private readonly AppBackgroundServiceHost backgroundServices = backgroundServiceHost ?? new([]);
     private readonly CatalogItemPropertyStore itemProperties = new(catalog, resolveViewModel, resolveSecretNames, ensurePassword);
-    private readonly CatalogSnapshotReader snapshots = new(catalog, resolveSecretNames);
     private readonly CatalogRecordReplacement replacement = new(catalog);
     private readonly IndependentCatalogRegistry independentCatalogs = new(catalogDatabases, resolveSecretNames);
     private readonly SemaphoreSlim synchronization = new(1, 1);
@@ -330,45 +329,46 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         }
     }
 
-    private sealed class PluginCatalogService(CatalogServiceHost host, string pluginId,
-        OpenCatalogState.CatalogIdentity? boundIdentity = null, string? boundId = null) : ICatalogService
+    private sealed class PluginCatalogService(CatalogServiceHost host, string pluginId) : ICatalogService
     {
-        private bool disposed;
-
-        public string Id => boundId ?? host.GetApplicationCatalogId();
-
-        public ICatalogRepository GetCatalogRepository(string? catalogId = null)
-        {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            return catalogId is null || catalogId == host.GetApplicationCatalogId()
+        public ICatalogRepository GetCatalogRepository(string? catalogId = null) =>
+            catalogId is null || catalogId == host.GetApplicationCatalogId()
                 ? host.GetDisplayedCatalog(pluginId)
                 : host.independentCatalogs.Get(pluginId, catalogId);
-        }
 
-        public ICatalogRepository CreateTemporaryCatalogRepository()
-        {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            return host.independentCatalogs.CreateTemporary(pluginId);
-        }
+        public ICatalogRepository CreateTemporaryCatalogRepository() => host.independentCatalogs.CreateTemporary(pluginId);
 
         public Task<bool> SelectItemAsync(string id, CancellationToken cancellationToken = default)
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
             var generation = host.CatalogGeneration;
             return Dispatcher.UIThread.InvokeAsync(
                 () => host.HasCatalog && host.CatalogGeneration == generation &&
-                    host.ResolveViewModel().SelectCatalogItem(id),
-                DispatcherPriority.Normal, cancellationToken).GetTask();
+                    host.ResolveViewModel().SelectCatalogItem(id), DispatcherPriority.Normal, cancellationToken).GetTask();
+        }
+    }
+
+    private sealed class DisplayedCatalogRepository(CatalogServiceHost host, string pluginId,
+        OpenCatalogState.CatalogIdentity boundIdentity, string id) : IWorkingCatalogRepository
+    {
+        private bool disposed;
+
+        public string Id => id;
+        public OpenCatalogState State => host.GetApplicationState();
+        public RepositoryManager? Repositories => null;
+        public bool IsTemporary => false;
+        public IReadOnlyDictionary<string, string?> OriginalParents { get; } = new Dictionary<string, string?>();
+
+        public void VerifyAccess()
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (boundIdentity.Generation != host.CatalogGeneration) throw new CatalogSaveSourceChangedException();
         }
 
         public IQueryable<CatalogRecord> QueryDocuments()
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            var reader = boundIdentity is not null
-                ? host.CreateBoundReader(boundIdentity.Generation, () => !disposed)
-                : host.snapshots;
-            var update = boundIdentity is null || boundIdentity.Generation == host.CatalogGeneration
-                ? host.itemProperties.BindQueryUpdate() : null;
+            var reader = host.CreateBoundReader(boundIdentity.Generation, () => !disposed);
+            var update = boundIdentity.Generation == host.CatalogGeneration ? host.itemProperties.BindQueryUpdate() : null;
             return new CatalogDocumentQuery<CatalogRecord>(new CatalogQueryProvider(reader, update is null ? null :
                 (plan, values, token) =>
                 {
@@ -389,18 +389,17 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             CancellationToken cancellationToken = default) =>
             host.ResolveViewModel().DeleteLiveSourceRecordAsync(Validate(token), sourceRecordId, cancellationToken);
 
-        public void Dispose()
-        {
-            if (boundIdentity is not null) disposed = true;
-        }
+        public void Dispose() => disposed = true;
 
         private LiveCatalogRegistration Validate(ICatalogMediaToken token) =>
-            !disposed && (boundIdentity is null || boundIdentity.Generation == host.CatalogGeneration) &&
+            !disposed && boundIdentity.Generation == host.CatalogGeneration &&
             token is LiveCatalogRegistration registration && registration.IsCurrent &&
             string.Equals(registration.PluginId, pluginId, StringComparison.Ordinal)
                 ? registration
                 : throw new InvalidCatalogMediaTokenException();
     }
+
+    private OpenCatalogState GetApplicationState() => catalog;
 
     private string GetApplicationCatalogId()
     {
@@ -414,7 +413,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     private ICatalogRepository GetDisplayedCatalog(string pluginId)
     {
         var identity = catalog.Identity;
-        return new PluginCatalogService(this, pluginId, identity, GetApplicationCatalogId());
+        return new DisplayedCatalogRepository(this, pluginId, identity, GetApplicationCatalogId());
     }
 
     private CatalogSnapshotReader CreateBoundReader(int generation, Func<bool> isAvailable) =>

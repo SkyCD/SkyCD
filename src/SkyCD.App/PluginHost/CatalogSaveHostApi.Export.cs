@@ -1,5 +1,3 @@
-using SkyCD.App.Exceptions;
-using SkyCD.Core.Catalog;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,175 +5,93 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Database.CouchbaseLite;
-using SkyCD.Documents;
+using SkyCD.Core.Catalog;
+using SkyCD.Presentation.Catalog;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.App.PluginHost;
 
 public sealed partial class CatalogSaveHostApi
 {
-    private readonly ConditionalWeakTable<CatalogSnapshotReader.Capture, ExportContext> exportContexts = new();
-
+    private readonly ConditionalWeakTable<ICatalogReadRepository, ExportContext> exportContexts = new();
+    private readonly object contextGate = new();
     private FileFormatManager? fileFormats;
 
-    public SkyCD.SDK.Services.IFileFormatService FileFormats => LazyInitializer.EnsureInitialized(ref fileFormats, () =>
+    public IFileFormatService FileFormats => LazyInitializer.EnsureInitialized(ref fileFormats, () =>
         new FileFormatManager(formats, () => openCatalog.Path, AssessDataLossAsync, WriteCatalogPartAsync));
 
-    private async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string formatId, string fileName,
-        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
-    {
-        var part = await CollectPartAsync(records, null, cancellationToken).ConfigureAwait(false);
-        var context = exportContexts.GetValue(part.Capture, owner => CaptureExportContext(owner, cancellationToken));
-        return await context.AssessDataLossAsync(formatId, fileName, part.Entries, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<long> WriteCatalogPartAsync(string formatId, string fileName, IAsyncEnumerable<CatalogRecord> records,
-        string destinationPath, CancellationToken cancellationToken = default)
-    {
-        var part = await CollectPartAsync(records, null, cancellationToken).ConfigureAwait(false);
-        var context = exportContexts.GetValue(part.Capture, owner => CaptureExportContext(owner, cancellationToken));
-        return await context.WriteAsync(formatId, fileName, part.Entries, destinationPath, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    private async Task<(CatalogSnapshotReader.Capture Capture, IReadOnlyList<CatalogEntry> Entries)> CollectPartAsync(
-        IAsyncEnumerable<CatalogRecord> records, CatalogSnapshotReader.Capture? expectedCapture,
-        CancellationToken cancellationToken)
+    private Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string formatId, string fileName,
+        ICatalogReadRepository catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var entries = new List<CatalogEntry>();
-        ExportContext? context = null;
-        await foreach (var record in records.WithCancellation(cancellationToken).ConfigureAwait(false))
+        var context = CreateContext(catalog);
+        lock (contextGate)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var capture = CatalogSnapshotReader.GetCapture(record) ?? throw new CatalogSaveSourceChangedException();
-            expectedCapture ??= capture;
-            if (!ReferenceEquals(expectedCapture, capture))
-            {
-                throw new CatalogSaveSourceChangedException();
-            }
+            exportContexts.Remove(catalog);
+            exportContexts.Add(catalog, context);
+        }
+        return context.Formats.AssessDataLossAsync(formatId, fileName, context.Assessment, context.Loss,
+            cancellationToken, requireSuccessfulAssessment: true);
+    }
 
-            context ??= exportContexts.GetValue(capture, owner => CaptureExportContext(owner, cancellationToken));
-            entries.Add(context.SelectEntry(record));
+    private async Task<long> WriteCatalogPartAsync(string formatId, string fileName, ICatalogReadRepository catalog,
+        string destinationPath, IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ExportContext context;
+        lock (contextGate)
+        {
+            context = exportContexts.GetValue(catalog, CreateContext);
+            exportContexts.Remove(catalog);
         }
 
-        return (context is null ? throw new CatalogSaveSourceChangedException() : expectedCapture!, entries);
-    }
-
-    private ExportContext CaptureExportContext(CatalogSnapshotReader.Capture capture, CancellationToken cancellationToken)
-    {
-        return DatabaseGate.Run(capture.Repository.Collection.Database, () =>
+        var path = Path.GetFullPath(destinationPath);
+        var stagingPath = Path.Combine(Path.GetDirectoryName(path)!, $".skycd-part-{Guid.NewGuid():N}");
+        var staging = OperatingSystem.IsWindows() ? Directory.CreateDirectory(stagingPath) :
+            Directory.CreateDirectory(stagingPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        try
         {
+            var mergedMetadata = new Dictionary<string, object?>(context.Metadata ?? new Dictionary<string, object?>(), StringComparer.Ordinal);
+            if (metadata is not null)
+                foreach (var (key, value) in metadata) mergedMetadata[key] = value;
+            context.Verify?.Invoke();
+            var stagePath = Path.Combine(staging.FullName, Path.GetFileName(fileName));
+            var length = await context.Formats.WriteCatalogPartAsync(formatId, stagePath, context.Output,
+                mergedMetadata.Count == 0 ? null : mergedMetadata, context.Password, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            if (!IsCurrentCapture(capture))
-            {
-                throw new CatalogSaveSourceChangedException();
-            }
-
-            var secretNames = GetCatalogSecretPropertyNames(pluginManager());
-            var scope = CaptureScope(capture.Documents);
-            var password = CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword;
-            if (!IsCurrentCapture(capture))
-            {
-                throw new CatalogSaveSourceChangedException();
-            }
-
-            return new ExportContext(scope, password, secretNames);
-        });
+            context.Verify?.Invoke();
+            File.Move(stagePath, path, overwrite: false);
+            return length;
+        }
+        finally
+        {
+            try { staging.Delete(recursive: true); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        }
     }
 
-    private bool IsCurrentCapture(CatalogSnapshotReader.Capture capture) =>
-        capture.Generation == openCatalog.Generation && ReferenceEquals(capture.Repository, openCatalog.Repository);
+    private ExportContext CreateContext(ICatalogReadRepository repository)
+    {
+        if (repository is not IWorkingCatalogRepository working)
+            return new ExportContext(formats(), repository, repository, [], null, null, CatalogPropertyProtection.DefaultPassword);
+
+        working.VerifyAccess();
+        var scope = CaptureScope(working.Repositories ?? repositories);
+        var source = new CatalogWriteSource(working.State, scope.Tags, scope.Locations.Count > 0 ? scope.Locations : null,
+            GetCatalogSecretPropertyNames(pluginManager()), working);
+        return new ExportContext(formats(), source.Assessment, source.Output, scope.Items, source.Metadata,
+            source.VerifyCurrent, CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword);
+    }
 
     internal static IReadOnlySet<string> GetCatalogSecretPropertyNames(PluginManager manager) =>
         manager.Plugins.SelectMany(plugin => plugin.Capabilities).OfType<IHasSecretProperties>()
             .SelectMany(plugin => plugin.SecretPropertiesNames).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    private sealed class ExportContext
-    {
-        private readonly CatalogScopeSnapshot scope;
-        private readonly IReadOnlyDictionary<string, CatalogDocument> sourceIndex;
-        private static readonly IReadOnlyDictionary<string, string> EmptyProperties = new Dictionary<string, string>();
-        private readonly IReadOnlySet<string> secretNames;
-        private readonly string? password;
-
-        public ExportContext(CatalogScopeSnapshot scope,
-            string? password, IReadOnlySet<string> secretNames)
-        {
-            this.scope = scope;
-            this.password = password;
-            sourceIndex = scope.SourceIndex;
-            this.secretNames = secretNames;
-        }
-
-        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string formatId, string fileName,
-            IReadOnlyList<CatalogEntry> selected, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var documents = ResolveDocuments(selected, sourceIndex);
-            var output = BuildOutput(documents);
-            var records = output.Records.Select((record, index) => record with
-            {
-                // Writers need the original link to assess whether the standalone export loses it.
-                ParentId = documents[index].ParentId,
-                Properties = record.Properties.ToDictionary(
-                    property => property.Key,
-                    property => IsProtected(property.Key, property.Value, secretNames) ? "•••" : property.Value,
-                    StringComparer.Ordinal)
-            });
-            return scope.Formats.AssessDataLossAsync(formatId, fileName, records.ToAsyncEnumerable(), scope,
-                cancellationToken, requireSuccessfulAssessment: true);
-        }
-
-        private static bool IsProtected(string key, object? value, IReadOnlySet<string> secretNames) =>
-            secretNames.Contains(key) || InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
-            CatalogPropertyProtection.IsEncrypted(value);
-
-        private CatalogFileOutput BuildOutput(IReadOnlyList<CatalogDocument> documents)
-        {
-            var rows = CatalogSaveSnapshot.BuildStandaloneRows(documents);
-            return CatalogWritePreparation.BuildOutput(documents, rows,
-                scope.Tags, scope.Locations.Count > 0 ? scope.Locations : null);
-        }
-
-        public async Task<long> WriteAsync(string formatId, string fileName, IReadOnlyList<CatalogEntry> entries,
-            string destination, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var output = BuildOutput(ResolveDocuments(entries, sourceIndex));
-            var path = Path.GetFullPath(destination);
-            var stagingPath = Path.Combine(Path.GetDirectoryName(path)!, $".skycd-part-{Guid.NewGuid():N}");
-            var staging = OperatingSystem.IsWindows() ? Directory.CreateDirectory(stagingPath) :
-                Directory.CreateDirectory(stagingPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            try
-            {
-                var stagePath = Path.Combine(staging.FullName, Path.GetFileName(fileName));
-                var length = await scope.Formats.WriteCatalogPartAsync(formatId, stagePath,
-                    output.Records.ToAsyncEnumerable(), output.Metadata, password, cancellationToken)
-                    .ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                File.Move(stagePath, path, overwrite: false);
-                return length;
-            }
-            finally
-            {
-                try { staging.Delete(recursive: true); }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
-            }
-        }
-
-        public CatalogEntry SelectEntry(CatalogRecord record)
-        {
-            var path = record.Path!;
-            return new CatalogEntry(record.Id, record.Name, path, record.ParentId,
-                record.Kind == CatalogRecordKind.Folder ? CatalogEntryKind.Folder : CatalogEntryKind.Other,
-                record.Size, EmptyProperties);
-        }
-    }
+    private sealed record ExportContext(FileFormatManager Formats, ICatalogReadRepository Assessment,
+        ICatalogReadRepository Output, IReadOnlyList<FileFormatDataLossItem> Loss,
+        IReadOnlyDictionary<string, object?>? Metadata, Action? Verify, string? Password);
 }

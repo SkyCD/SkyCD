@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using SkyCD.Core.Catalog;
 using System.Collections.Generic;
 using System.IO;
@@ -118,7 +119,7 @@ public sealed class CatalogFormatMetadataTests
     {
         public FileFormatDescriptor SupportedFormat => new("metadata-export", "Metadata export", [".test"], [], false, true);
 
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
             await File.WriteAllTextAsync(destinationPath, "exported", cancellationToken);
@@ -143,7 +144,7 @@ public sealed class CatalogFormatMetadataTests
             yield return new CatalogRecord("item", "Item", CatalogRecordKind.Folder);
         }
 
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
             Metadata = metadata;

@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -31,7 +32,7 @@ public sealed class LegacyScdBinaryFormatRoutingTests
         Assert.Equal("legacy-ascd", manager.ResolveFormatId(null, output, forWrite: true));
 
         await manager.WriteCatalogFileAsync("fixture-alternate", output,
-            new[] { new CatalogRecord("row", "File.txt", CatalogRecordKind.File) }.ToAsyncEnumerable());
+            new CatalogRecordCollection([new CatalogRecord("row", "File.txt", CatalogRecordKind.File)]));
 
         Assert.Equal("File.txt", await File.ReadAllTextAsync(output));
     }
@@ -41,9 +42,10 @@ public sealed class LegacyScdBinaryFormatRoutingTests
         public FileFormatDescriptor SupportedFormat =>
             new("fixture-alternate", "Fixture alternate", [".ascd"], [], false, true);
 
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
+            var records = catalog.ReadDocumentsAsync(cancellationToken);
             var record = await records.SingleAsync(cancellationToken);
             await File.WriteAllTextAsync(destinationPath, record.Name, cancellationToken);
             return new FileInfo(destinationPath).Length;

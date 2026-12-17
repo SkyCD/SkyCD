@@ -9,7 +9,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty)
+internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty, string defaultOrder)
 {
     private readonly CatalogQueryTranslation translation = new(validateTextProperty);
     private readonly List<string> filters = [];
@@ -24,7 +24,7 @@ internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty
 
     public static CatalogQueryPlan Parse(Expression expression, CatalogQueryProvider provider)
     {
-        var plan = new CatalogQueryPlan(provider.ValidateTextProperty);
+        var plan = new CatalogQueryPlan(provider.ValidateTextProperty, provider.DefaultOrder);
         plan.Read(expression, provider);
         return plan;
     }
@@ -54,7 +54,7 @@ internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty
         var scope = QuoteIdentifier(collection.Scope.Name);
         var name = QuoteIdentifier(collection.Name);
         var where = filters.Count == 0 ? "" : $" WHERE {string.Join(" AND ", filters)}";
-        var order = ordered ? $" ORDER BY {string.Join(", ", sortKeys.Append("META(doc).id ASC"))}" : "";
+        var order = ordered ? $" ORDER BY {string.Join(", ", sortKeys.Append(defaultOrder))}" : "";
         var parameters = translation.Parameters;
         var paging = "";
         if (ordered && Limit is { } count)

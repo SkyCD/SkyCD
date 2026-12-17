@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System.Text.Json;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -11,8 +12,9 @@ public sealed class JsonWriterFixture : IFileExporter
         new("skycd-json", "Fixture JSON export", [".json"], ["application/json"], false, true);
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken = default)
+        ICatalogReadRepository catalog, CancellationToken cancellationToken = default)
     {
+        var records = catalog.ReadDocumentsAsync(cancellationToken);
         var collisions = new List<string>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
@@ -38,9 +40,10 @@ public sealed class JsonWriterFixture : IFileExporter
         return result;
     }
 
-    public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+    public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
         IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default)
     {
+        var records = catalog.ReadDocumentsAsync(cancellationToken);
         var rows = new List<Dictionary<string, object?>>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {

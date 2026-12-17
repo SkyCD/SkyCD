@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyCD.App.Exceptions;
+namespace SkyCD.Core.Catalog.Exceptions;
 
 /// <summary>
 /// The open catalog no longer holds an entry a plugin asked to save, so the write would silently drop it.

@@ -387,8 +387,13 @@ public sealed class DiscoveredPluginFactoryTests
         public IFileFormatService FileFormats { get; } = fileFormats;
     }
 
-    private sealed class StubCatalogService : ICatalogService
+    private sealed class StubCatalogService : ICatalogService, ICatalogRepository
     {
+        public string Id => "stub";
+        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => this;
+        public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
+        public void Dispose() { }
+
         public IQueryable<CatalogRecord> QueryDocuments() => Array.Empty<CatalogRecord>().AsQueryable();
 
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,

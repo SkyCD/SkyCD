@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -76,7 +77,7 @@ public sealed class RuntimeCoverageTests
 
         using var workspace = new TestWorkspace();
         var output = workspace.GetPath("data.json");
-        var length = await manager.WriteCatalogAsync("json", output, AsyncEnumerable.Empty<CatalogRecord>());
+        var length = await manager.WriteCatalogAsync("json", output, new CatalogRecordCollection([]));
         Assert.Equal(0, length);
         Assert.True(File.Exists(output));
         Assert.Throws<FileFormatReadOnlyException>(() => manager.GetWriterForFormat("xml"));
@@ -240,7 +241,7 @@ public sealed class RuntimeCoverageTests
     private sealed class FakeFileFormatCapability(FileFormatDescriptor descriptor)
         : FakeFileReader(descriptor), IFileWriter
     {
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);

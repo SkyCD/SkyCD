@@ -48,41 +48,39 @@ public static class CatalogSaveSnapshot
     public static List<Dictionary<string, object?>> BuildRows(
         IReadOnlyList<CatalogDocument> documents)
     {
-        var rows = new List<Dictionary<string, object?>>(documents.Count);
-        for (var index = 0; index < documents.Count; index++)
+        return documents.Select(BuildRow).ToList();
+    }
+
+    internal static Dictionary<string, object?> BuildRow(CatalogDocument document)
+    {
+        var properties = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var (key, value) in document.Properties)
         {
-            var document = documents[index];
-            var properties = new Dictionary<string, object?>(StringComparer.Ordinal);
-            foreach (var (key, value) in document.Properties)
-            {
-                properties.TryAdd(key, value);
-            }
-            InternetSourceRefreshSettings.NormalizeEncryptedConnection(properties);
+            properties.TryAdd(key, value);
+        }
+        InternetSourceRefreshSettings.NormalizeEncryptedConnection(properties);
 
-            var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["id"] = document.Id,
-                ["nodeId"] = document.Id,
-                ["parentId"] = document.ParentId,
-                ["name"] = document.Name,
-                ["type"] = document.Type.ToString(),
-                ["kind"] = document.Type.ToString().ToLowerInvariant(),
-                ["size"] = document.Size,
-                ["sizeBytes"] = document.Size,
-                ["childrenCount"] = document.ChildrenCount,
-                ["contentsState"] = document.ContentsState.ToString(),
-                ["status"] = document.Status,
-                ["properties"] = properties
-            };
+        var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["id"] = document.Id,
+            ["nodeId"] = document.Id,
+            ["parentId"] = document.ParentId,
+            ["name"] = document.Name,
+            ["type"] = document.Type.ToString(),
+            ["kind"] = document.Type.ToString().ToLowerInvariant(),
+            ["size"] = document.Size,
+            ["sizeBytes"] = document.Size,
+            ["childrenCount"] = document.ChildrenCount,
+            ["contentsState"] = document.ContentsState.ToString(),
+            ["status"] = document.Status,
+            ["properties"] = properties
+        };
 
-            if (properties.TryGetValue("Path", out var path) && path?.ToString() is { Length: > 0 } pathText)
-            {
-                row["path"] = pathText;
-            }
-
-            rows.Add(row);
+        if (properties.TryGetValue("Path", out var path) && path?.ToString() is { Length: > 0 } pathText)
+        {
+            row["path"] = pathText;
         }
 
-        return rows;
+        return row;
     }
 }

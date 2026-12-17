@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System.Collections.Generic;
 using SkyCD.SDK.Capabilities.Catalog;
 using System.IO;
@@ -158,7 +159,7 @@ public sealed class CatalogSavePickerTests
     {
         public FileFormatDescriptor SupportedFormat => new(formatId, displayName, extensions, [], true, true);
 
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);

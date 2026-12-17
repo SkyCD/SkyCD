@@ -45,7 +45,7 @@ public sealed class CatalogDocumentQueryTests : IDisposable
         Save("d", "Tiny.jpg", parent, 5);
         Save("other", "Other.jpg", size: 50);
 
-        var matching = catalog.QueryDocuments()
+        var matching = catalog.GetCatalogRepository().QueryDocuments()
             .Where(record => record.ParentId == parent && record.Size >= minimumSize && record.Name != "Other.jpg");
         var page = await matching.OrderByDescending(record => record.Size).ThenBy(record => record.Name)
             .Take(3).Skip(1).Take(1).ToListAsync();
@@ -66,13 +66,13 @@ public sealed class CatalogDocumentQueryTests : IDisposable
         Save("child", name, "root");
         Save("lowercase", "o'reilly");
 
-        var matches = await catalog.QueryDocuments()
+        var matches = await catalog.GetCatalogRepository().QueryDocuments()
             .Where(record => !(record.ParentId != null) && record.Name == name)
             .ToListAsync();
 
         Assert.Equal("root", Assert.Single(matches).Id);
-        Assert.Empty(await catalog.QueryDocuments().Take(0).ToListAsync());
-        Assert.Empty(await catalog.QueryDocuments().Skip(3).ToListAsync());
+        Assert.Empty(await catalog.GetCatalogRepository().QueryDocuments().Take(0).ToListAsync());
+        Assert.Empty(await catalog.GetCatalogRepository().QueryDocuments().Skip(3).ToListAsync());
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class CatalogDocumentQueryTests : IDisposable
         Save("a", "One.jpg", "root", 10);
         Save("b", "Two.jpg", "root", 20);
         Save("c", "Three.jpg", "root", 30);
-        var children = ChildrenOf(catalog.QueryDocuments(), "root");
+        var children = ChildrenOf(catalog.GetCatalogRepository().QueryDocuments(), "root");
 
         var names = from record in children
                     where record.Size > 10
@@ -95,9 +95,28 @@ public sealed class CatalogDocumentQueryTests : IDisposable
         Assert.Equal(1L, children.Skip(2).Take(5).LongCount());
         Assert.False(children.Skip(3).Any());
         Assert.True(children.Skip(2).Any());
-        Assert.Null(Assert.Single(catalog.QueryDocuments()
+        Assert.Null(Assert.Single(catalog.GetCatalogRepository().QueryDocuments()
             .Where(record => record.Id == "root").Select(record => record.ParentId).ToArray()));
         Assert.ThrowsAny<NotSupportedException>(() => children.GroupBy(record => record.Name).ToArray());
+    }
+
+    [Fact]
+    public async Task QueriesEntryKindsAndPropertyPresenceInDatabase()
+    {
+        Save("file", "One.jpg");
+        repository.Save("folder", new CatalogDocument
+        {
+            Id = "folder",
+            Name = "Photos",
+            Type = SkyCD.Documents.Enum.CatalogDocumentType.Folder
+        });
+
+        using var bound = catalog.GetCatalogRepository();
+        var query = bound.QueryDocuments();
+        Assert.Equal(1, query.Count(record => record.Kind == CatalogRecordKind.File));
+        Assert.Equal([CatalogRecordKind.Folder], await query.Where(record => record.Id == "folder")
+            .Select(record => record.Kind).ToListAsync());
+        Assert.Equal(1, query.Count(record => record.Properties.ContainsKey("public")));
     }
 
     private static IQueryable<CatalogRecord> ChildrenOf(IQueryable<CatalogRecord> source, string parentId) =>
@@ -107,13 +126,13 @@ public sealed class CatalogDocumentQueryTests : IDisposable
     public async Task RejectsUnsupportedQueriesAndHonorsCancellation()
     {
         await Assert.ThrowsAnyAsync<NotSupportedException>(async () =>
-            await catalog.QueryDocuments().Where(record => record.Path == "/Photos").ToListAsync());
-        Assert.ThrowsAny<NotSupportedException>(() => catalog.QueryDocuments().Take(1).OrderBy(record => record.Name).ToArray());
+            await catalog.GetCatalogRepository().QueryDocuments().Where(record => record.Path == "/Photos").ToListAsync());
+        Assert.ThrowsAny<NotSupportedException>(() => catalog.GetCatalogRepository().QueryDocuments().Take(1).OrderBy(record => record.Name).ToArray());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-            await catalog.QueryDocuments().ToListAsync(new CancellationToken(canceled: true)));
+            await catalog.GetCatalogRepository().QueryDocuments().ToListAsync(new CancellationToken(canceled: true)));
 
         state.Attach(null);
-        Assert.Empty(await catalog.QueryDocuments().ToListAsync());
+        Assert.Empty(await catalog.GetCatalogRepository().QueryDocuments().ToListAsync());
     }
 
     [Fact]
@@ -121,7 +140,7 @@ public sealed class CatalogDocumentQueryTests : IDisposable
     {
         Save("a", "One.jpg");
         Save("b", "Two.jpg");
-        var query = catalog.QueryDocuments().OrderBy(record => record.Id).ToAsyncEnumerable();
+        var query = catalog.GetCatalogRepository().QueryDocuments().OrderBy(record => record.Id).ToAsyncEnumerable();
         await using var results = query.GetAsyncEnumerator();
 
         Assert.True(await results.MoveNextAsync());
@@ -140,7 +159,7 @@ public sealed class CatalogDocumentQueryTests : IDisposable
     {
         Save("root", "Photos");
         using var cancellation = new CancellationTokenSource();
-        var snapshot = catalog.ReadDocumentsAsync(cancellation.Token);
+        var snapshot = catalog.GetCatalogRepository().ReadDocumentsAsync(cancellation.Token);
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await snapshot.ToArrayAsync());

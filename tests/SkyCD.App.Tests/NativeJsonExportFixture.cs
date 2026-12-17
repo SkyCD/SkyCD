@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System.Collections.Generic;
 using SkyCD.SDK.Capabilities.Catalog;
 using System.Threading;
@@ -15,10 +16,10 @@ internal sealed class NativeJsonExportFixture : IFileExporter
     public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { DisplayName = "Fixture JSON export" };
 
     public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
-        ((IFileWriter)writer).AssessDataLossAsync(fileName, records, cancellationToken);
+        ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
+        ((IFileWriter)writer).AssessDataLossAsync(fileName, catalog, cancellationToken);
 
-    public Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+    public Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken) =>
-        writer.WriteAsync(destinationPath, records, metadata, cancellationToken);
+        writer.WriteAsync(destinationPath, catalog, metadata, cancellationToken);
 }

@@ -58,28 +58,28 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             });
         }
 
-        Assert.Equal(1, await other.QueryDocuments().Where(item => item.Id == "one")
+        Assert.Equal(1, await other.GetCatalogRepository().QueryDocuments().Where(item => item.Id == "one")
             .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Properties["loan_state"], "already set")));
-        var available = loans.QueryDocuments()
+        var available = loans.GetCatalogRepository().QueryDocuments()
             .Where(item => item.Name == "disc" && (string?)item.Properties["loan_state"] == null);
         Assert.Equal(2, await available.ExecuteUpdateAsync(setters => setters
             .SetProperty(item => item.Properties["loan_state"], "checked out")
             .SetProperty(item => item.Properties["loan_note"], "municipal library")));
         Assert.Equal(0, await available.ExecuteUpdateAsync(setters =>
             setters.SetProperty(item => item.Properties["loan_state"], "stale")));
-        Assert.Equal("already set", (await loans.GetDocumentAsync("one"))!.Properties.GetValueOrDefault("loan_state"));
-        Assert.Equal("checked out", (await other.GetDocumentAsync("two"))!.Properties.GetValueOrDefault("loan_state"));
-        Assert.Null((await loans.GetDocumentAsync("other"))!.Properties.GetValueOrDefault("loan_state"));
+        Assert.Equal("already set", (await loans.GetCatalogRepository().GetDocumentAsync("one"))!.Properties.GetValueOrDefault("loan_state"));
+        Assert.Equal("checked out", (await other.GetCatalogRepository().GetDocumentAsync("two"))!.Properties.GetValueOrDefault("loan_state"));
+        Assert.Null((await loans.GetCatalogRepository().GetDocumentAsync("other"))!.Properties.GetValueOrDefault("loan_state"));
 
         var history = System.Text.Json.JsonSerializer.SerializeToElement(new { loanDate = "2026-12-16" });
-        var item = other.QueryDocuments().Where(record => record.Id == "one");
+        var item = other.GetCatalogRepository().QueryDocuments().Where(record => record.Id == "one");
         Assert.Equal(1, await item.ExecuteUpdateAsync(setters =>
             setters.SetProperty(record => record.Properties["loan_history"], history)));
-        var stored = (await loans.GetDocumentAsync("one"))!.Properties["loan_history"];
+        var stored = (await loans.GetCatalogRepository().GetDocumentAsync("one"))!.Properties["loan_history"];
         Assert.Equal("2026-12-16", System.Text.Json.JsonSerializer.SerializeToElement(stored)
             .GetProperty("loanDate").GetString());
 
-        var checkedOut = other.QueryDocuments().Where(item => (string?)item.Properties["loan_state"] == "checked out");
+        var checkedOut = other.GetCatalogRepository().QueryDocuments().Where(item => (string?)item.Properties["loan_state"] == "checked out");
         var records = await checkedOut.ToListAsync();
         Assert.Equal(2, records.Count);
         Assert.All(records, record => Assert.Equal("municipal library", record.Properties["loan_note"]));
@@ -204,7 +204,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             settings, context.MediaDirectory, sources, CancellationToken.None);
         var frame = Path.Combine(context.MediaDirectory, "frame.jpg");
         await File.WriteAllBytesAsync(frame, [42]);
-        await host.ForPlugin("skycd.test").UpsertAsync(Assert.Single(source.Tokens),
+        await host.ForPlugin("skycd.test").GetCatalogRepository().UpsertAsync(Assert.Single(source.Tokens),
             new CatalogRecord("frame", "frame.jpg", CatalogRecordKind.File) { SourceFilePath = frame });
 
         Assert.Null(viewModel.CurrentCatalogPath);
@@ -233,14 +233,14 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var record = new CatalogRecord("frame", "Frame.jpg", CatalogRecordKind.File) { SourceFilePath = physicalPath };
 
         viewModel.ToggleCapturePausedCommand.Execute(folder.Id);
-        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() => service.UpsertAsync(first, record));
+        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() => service.GetCatalogRepository().UpsertAsync(first, record));
         await host.SynchronizeAsync(sources);
         Assert.Same(first, Assert.Single(source.Revoked));
 
         viewModel.ToggleCapturePausedCommand.Execute(folder.Id);
         await host.SynchronizeAsync(sources);
         var second = source.Tokens[1];
-        await service.UpsertAsync(second, record);
+        await service.GetCatalogRepository().UpsertAsync(second, record);
         var dateFolder = Assert.Single(context.Catalog.GetChildrenOf(folder.Id));
         Assert.Equal("2026-12-09", dateFolder.Name);
         var frame = Assert.Single(context.Catalog.GetChildrenOf(dateFolder.Id));
@@ -252,7 +252,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(frame.Id, Assert.Single(context.Queue.GetPending()).EntryId);
         context.Queue.Remove(frame.Id);
 
-        await service.UpsertAsync(second, record);
+        await service.GetCatalogRepository().UpsertAsync(second, record);
         Assert.Equal(frame.Id, Assert.Single(context.Catalog.GetChildrenOf(dateFolder.Id)).Id);
         Assert.Empty(context.Queue.GetPending());
 
@@ -260,7 +260,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         try
         {
             await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() =>
-                service.UpsertAsync(second, record with { Id = "while-loading" }));
+                service.GetCatalogRepository().UpsertAsync(second, record with { Id = "while-loading" }));
         }
         finally
         {
@@ -268,7 +268,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         }
 
         Assert.Single(context.Catalog.GetChildrenOf(dateFolder.Id));
-        await service.DeleteAsync(second, record.Id);
+        await service.GetCatalogRepository().DeleteAsync(second, record.Id);
         Assert.Empty(context.Catalog.GetChildrenOf(dateFolder.Id));
         Assert.Equal(0, context.Catalog.Get(dateFolder.Id)!.Size);
         Assert.Equal(0, context.Catalog.Get(folder.Id)!.Size);
@@ -297,21 +297,21 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var oldRecord = new CatalogRecord("old", "previous.jpg", CatalogRecordKind.File) { SourceFilePath = oldPath };
         var newRecord = new CatalogRecord("new", "current.jpg", CatalogRecordKind.File) { SourceFilePath = newPath };
         var catalog = host.ForPlugin("skycd.test");
-        await catalog.UpsertAsync(oldToken, oldRecord);
+        await catalog.GetCatalogRepository().UpsertAsync(oldToken, oldRecord);
 
         await Assert.ThrowsAsync<SourceRecordImportException>(() =>
             viewModel.ChangeLiveSourceDestinationAsync(folder.Id, destination, state.Generation - 1, CancellationToken.None));
         Assert.Single(source.Tokens);
 
         await viewModel.ChangeLiveSourceDestinationAsync(folder.Id, destination, state.Generation, CancellationToken.None);
-        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() => catalog.UpsertAsync(oldToken, newRecord));
+        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() => catalog.GetCatalogRepository().UpsertAsync(oldToken, newRecord));
         await host.SynchronizeAsync(sources);
 
         Assert.Same(oldToken, Assert.Single(source.Revoked));
         var newToken = source.Tokens[1];
         Assert.Equal(destination, source.LastFolder!.Properties[MainWindowViewModel.LiveSourceRoot]);
-        await Assert.ThrowsAsync<SourceRecordImportException>(() => catalog.UpsertAsync(newToken, oldRecord));
-        await catalog.UpsertAsync(newToken, newRecord);
+        await Assert.ThrowsAsync<SourceRecordImportException>(() => catalog.GetCatalogRepository().UpsertAsync(newToken, oldRecord));
+        await catalog.GetCatalogRepository().UpsertAsync(newToken, newRecord);
         Assert.Equal(new[] { "current.jpg", "previous.jpg" },
             context.Catalog.GetChildrenOf(folder.Id).Select(entry => entry.Name).Order(StringComparer.Ordinal));
     }
@@ -333,24 +333,24 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var record = new CatalogRecord("asset", "file.txt", CatalogRecordKind.File) { Path = "remote/files/file.txt" };
 
         await Assert.ThrowsAsync<SourceRecordImportException>(() =>
-            service.UpsertAsync(token, record with { Path = "../file.txt" }));
+            service.GetCatalogRepository().UpsertAsync(token, record with { Path = "../file.txt" }));
         await Assert.ThrowsAsync<SourceRecordImportException>(() =>
-            service.UpsertAsync(token, record with { Path = "remote/files/other.txt" }));
+            service.GetCatalogRepository().UpsertAsync(token, record with { Path = "remote/files/other.txt" }));
         Assert.Empty(context.Catalog.GetChildrenOf(source.LastFolder!.Id));
 
-        await service.UpsertAsync(token, record);
+        await service.GetCatalogRepository().UpsertAsync(token, record);
         var remote = Assert.Single(context.Catalog.GetChildrenOf(source.LastFolder.Id));
         var files = Assert.Single(context.Catalog.GetChildrenOf(remote.Id));
         Assert.Equal("files", files.Name);
         var original = Assert.Single(context.Catalog.GetChildrenOf(files.Id));
         Assert.Equal("file.txt", original.Name);
         var moved = record with { Path = "remote/archive/file.txt" };
-        await service.UpsertAsync(token, moved);
-        await service.UpsertAsync(token, moved);
+        await service.GetCatalogRepository().UpsertAsync(token, moved);
+        await service.GetCatalogRepository().UpsertAsync(token, moved);
         var archive = Assert.Single(context.Catalog.GetChildrenOf(remote.Id), entry => entry.Name == "archive");
         Assert.Empty(context.Catalog.GetChildrenOf(files.Id));
         Assert.Equal(original.Id, Assert.Single(context.Catalog.GetChildrenOf(archive.Id)).Id);
-        await service.DeleteAsync(token, "asset");
+        await service.GetCatalogRepository().DeleteAsync(token, "asset");
         Assert.Empty(context.Catalog.GetChildrenOf(archive.Id));
     }
 
@@ -374,7 +374,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             settings, null, sources, CancellationToken.None);
         var second = source.LastFolder!;
         var transferPath = $"/{first.Id}/reports/asset.txt";
-        await host.ForPlugin("skycd.test").UpsertAsync(firstToken,
+        await host.ForPlugin("skycd.test").GetCatalogRepository().UpsertAsync(firstToken,
             new CatalogRecord(transferPath, "asset.txt", CatalogRecordKind.File) { Path = "reports/asset.txt" });
         var directory = Assert.Single(context.Catalog.GetChildrenOf(first.Id));
         var entry = Assert.Single(context.Catalog.GetChildrenOf(directory.Id));
@@ -470,14 +470,14 @@ public sealed class LiveSourceIntegrationTests : IDisposable
                 }
             };
             await Assert.ThrowsAsync<SourceRecordImportException>(() =>
-                service.UpsertAsync(token, change with { Id = "library" }));
+                service.GetCatalogRepository().UpsertAsync(token, change with { Id = "library" }));
             await Assert.ThrowsAsync<SourceRecordImportException>(() =>
-                service.UpsertAsync(token, change with
+                service.GetCatalogRepository().UpsertAsync(token, change with
                 {
                     Properties = new Dictionary<string, object?> { ["skycd.live_source_type"] = "different" }
                 }));
 
-            await service.UpsertAsync(token, change);
+            await service.GetCatalogRepository().UpsertAsync(token, change);
             var saved = context.Catalog.Get(folder.Id)!;
             Assert.Equal("Inbox", saved.Name);
             Assert.Equal("library", saved.ParentId);
@@ -485,7 +485,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             Assert.True(CatalogPropertyProtection.IsEncrypted(saved.Properties["skycd.test_credentials"]));
             Assert.Empty(context.Queue.GetPending());
 
-            await service.UpsertAsync(token, change with
+            await service.GetCatalogRepository().UpsertAsync(token, change with
             {
                 Properties = new Dictionary<string, object?> { ["skycd.test_state"] = null }
             });
@@ -516,7 +516,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
                 new Dictionary<string, string?> { ["live_secret"] = "source credentials" }, null, sources, CancellationToken.None);
             Assert.Equal("source credentials", source.LastFolder?.Properties["live_secret"]);
             Assert.True(CatalogPropertyProtection.IsEncrypted(context.Catalog.Get(source.LastFolder!.Id)!.Properties["live_secret"]));
-            await service.UpsertAsync(Assert.Single(source.Tokens), new CatalogRecord("product", "Product", CatalogRecordKind.File)
+            await service.GetCatalogRepository().UpsertAsync(Assert.Single(source.Tokens), new CatalogRecord("product", "Product", CatalogRecordKind.File)
             {
                 Properties = new Dictionary<string, object?> { ["live_secret"] = "license key" }
             });
@@ -524,12 +524,12 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             var stored = Assert.Single(context.Catalog.GetChildrenOf(source.LastFolder!.Id));
             Assert.True(CatalogPropertyProtection.IsEncrypted(stored.Properties["live_secret"]));
             Assert.Equal("license key", CatalogPropertyProtection.Read("live_secret", stored.Properties["live_secret"]));
-            var read = Assert.Single(await service.ReadDocumentsAsync().ToArrayAsync(), record => record.Id == stored.Id);
+            var read = Assert.Single(await service.GetCatalogRepository().ReadDocumentsAsync().ToArrayAsync(), record => record.Id == stored.Id);
             Assert.False(read.Properties.ContainsKey("live_secret"));
-            var lookup = Assert.IsType<CatalogRecord>(await service.GetDocumentAsync(stored.Id));
+            var lookup = Assert.IsType<CatalogRecord>(await service.GetCatalogRepository().GetDocumentAsync(stored.Id));
             Assert.Equal(read.ParentId, lookup.ParentId);
             Assert.False(lookup.Properties.ContainsKey("live_secret"));
-            Assert.Null(await service.GetDocumentAsync("missing-record"));
+            Assert.Null(await service.GetCatalogRepository().GetDocumentAsync("missing-record"));
         }
         finally
         {
@@ -553,7 +553,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.ReplaceDocumentsAsync(AsyncEnumerable.Empty<CatalogRecord>()));
+            service.GetCatalogRepository().ReplaceDocumentsAsync(AsyncEnumerable.Empty<CatalogRecord>()));
 
         var root = new CatalogRecord("library", "Library", CatalogRecordKind.Folder);
         var folder = new CatalogRecord("feed", "Feed", CatalogRecordKind.Folder)
@@ -565,16 +565,16 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal((OpenCatalogChange.Changed, 1), Assert.Single(changes));
         var first = Assert.Single(source.Tokens);
         Assert.Equal(folder.Id, source.LastFolder?.Id);
-        var snapshot = service.ReadDocumentsAsync();
+        var snapshot = service.GetCatalogRepository().ReadDocumentsAsync();
 
         var entry = new CatalogRecord("one", "New record", CatalogRecordKind.File) { ParentId = root.Id };
         await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(async () =>
-            await host.ForPlugin("skycd.other").UpsertAsync(first, entry));
-        await service.UpsertAsync(first, entry);
+            await host.ForPlugin("skycd.other").GetCatalogRepository().UpsertAsync(first, entry));
+        await service.GetCatalogRepository().UpsertAsync(first, entry);
         var inserted = Assert.Single(context.Catalog.GetChildrenOf(folder.Id));
         Assert.Equal(inserted.Id, Assert.Single(context.Queue.GetPending()).EntryId);
         context.Queue.Remove(inserted.Id);
-        await service.UpsertAsync(first, entry with { Name = "Updated record" });
+        await service.GetCatalogRepository().UpsertAsync(first, entry with { Name = "Updated record" });
         Assert.Equal(inserted.Id, Assert.Single(context.Catalog.GetChildrenOf(folder.Id)).Id);
         Assert.Empty(context.Queue.GetPending());
         Assert.Equal(2, (await snapshot.ToArrayAsync()).Length);
@@ -597,15 +597,15 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Same(first, Assert.Single(source.Revoked));
         Assert.Equal(2, source.Tokens.Count);
         Assert.Empty(context.Catalog.GetChildrenOf(folder.Id));
-        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(async () => await service.DeleteAsync(first, entry.Id));
+        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(async () => await service.GetCatalogRepository().DeleteAsync(first, entry.Id));
 
         var options = (AppOptionsDocumentRepository)context.Repositories.For<AppOptionsDocument>();
         var preferences = options.GetOrCreateAppOptions();
         preferences.IncludeMetadata = false;
         options.Save(AppOptionsDocument.DocumentId, preferences);
-        await service.UpsertAsync(source.Tokens[1], entry);
+        await service.GetCatalogRepository().UpsertAsync(source.Tokens[1], entry);
         Assert.Empty(context.Queue.GetPending());
-        await service.DeleteAsync(source.Tokens[1], entry.Id);
+        await service.GetCatalogRepository().DeleteAsync(source.Tokens[1], entry.Id);
         Assert.Empty(context.Catalog.GetChildrenOf(folder.Id));
         Assert.Empty(failures);
     }
@@ -631,7 +631,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         try
         {
             await gateHeld.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            var lookup = service.GetDocumentAsync("library", cancellation.Token);
+            var lookup = service.GetCatalogRepository().GetDocumentAsync("library", cancellation.Token);
             Assert.False(lookup.IsCompleted);
             cancellation.Cancel();
             releaseGate.Set();
@@ -662,7 +662,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var firstToken = Assert.Single(source.Tokens);
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Second", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
-        await host.ForPlugin("skycd.test").UpsertAsync(firstToken,
+        await host.ForPlugin("skycd.test").GetCatalogRepository().UpsertAsync(firstToken,
             new CatalogRecord($"/{first.Id}/reports/old.txt", "old.txt", CatalogRecordKind.File) { Path = "reports/old.txt" });
         var directory = Assert.Single(context.Catalog.GetChildrenOf(first.Id));
         var sourceFolder = Assert.IsType<CatalogDocument>(context.Catalog.Get(first.Id));
