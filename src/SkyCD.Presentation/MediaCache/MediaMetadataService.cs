@@ -17,6 +17,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Sources.Exceptions;
 using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Indexing;

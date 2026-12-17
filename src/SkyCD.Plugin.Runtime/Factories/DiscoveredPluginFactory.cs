@@ -16,6 +16,7 @@ using SkyCD.SDK.Capabilities.Ui;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Services.Exceptions;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Attributes;
 using SkyCD.Plugin.Runtime.Logging;

@@ -37,6 +37,13 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
     public ICatalogService ForPlugin(string pluginId) => new PluginCatalogService(this, pluginId);
 
+    internal int DocumentHydrations => snapshots.DocumentHydrations;
+
+    internal IReadOnlyCatalogRepository OpenReadOnlyRepository(
+        IReadOnlyDictionary<string, object?>? metadata = null, bool temporary = false) =>
+        new SnapshotCatalogRepository(new CatalogQueryProvider(snapshots, itemProperties.BindQueryUpdate()),
+            catalog.Path, temporary, metadata);
+
     internal async Task CreateSourceFolderAsync(ILiveSource selectedSource, int generation, string? parentId,
         string name, string folderType,
         IReadOnlyDictionary<string, string?> settings, string? physicalRoot,

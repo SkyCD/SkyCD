@@ -17,6 +17,7 @@ using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
@@ -380,12 +381,21 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
         string formatId, string fileName, IAsyncEnumerable<CatalogRecord> records,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken,
+        bool requireSuccessfulAssessment = false) =>
+        await AssessDataLossAsync(formatId, fileName,
+            new MaterializedCatalogRepository(await CaptureRecordsAsync(records, cancellationToken).ConfigureAwait(false),
+                null, false, null),
+            catalogScopeItems, cancellationToken, requireSuccessfulAssessment).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
+        string formatId, string fileName, IReadOnlyCatalogRepository catalog,
+        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken,
         bool requireSuccessfulAssessment = false)
     {
         var writer = GetWriterForFormat(formatId, fileName);
         try
         {
-            var entryLoss = await writer.AssessDataLossAsync(fileName, records, cancellationToken)
+            var entryLoss = await writer.AssessDataLossAsync(fileName, catalog, cancellationToken)
                 .ConfigureAwait(false);
             var assessed = entryLoss.Select(item => (item.Category, item.Name)).ToHashSet();
             return [.. entryLoss.Where(item => item.AffectedCount > 0),
@@ -544,7 +554,14 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     /// <summary>Writes a catalog beside the destination and replaces it after successful serialization.</summary>
     public async Task WriteCatalogFileAsync(string formatId, string path, IAsyncEnumerable<CatalogRecord> records,
         IReadOnlyDictionary<string, object?>? metadata = null, bool overwrite = true,
-        CancellationToken cancellationToken = default, bool allowInPlaceFallback = true)
+        CancellationToken cancellationToken = default, bool allowInPlaceFallback = true) =>
+        await WriteCatalogFileAsync(formatId, path,
+            new MaterializedCatalogRepository(await CaptureRecordsAsync(records, cancellationToken).ConfigureAwait(false),
+                null, false, metadata),
+            overwrite, cancellationToken, allowInPlaceFallback).ConfigureAwait(false);
+
+    public async Task WriteCatalogFileAsync(string formatId, string path, IReadOnlyCatalogRepository catalog,
+        bool overwrite = true, CancellationToken cancellationToken = default, bool allowInPlaceFallback = true)
     {
         var destination = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(destination)!;
@@ -565,7 +582,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             }
 
             var target = Path.Combine(staging.FullName, Path.GetFileName(destination));
-            await WriteCatalogAsync(formatId, target, records, metadata, cancellationToken).ConfigureAwait(false);
+            await WriteCatalogAsync(formatId, target, catalog, cancellationToken).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -627,21 +644,33 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         }
     }
 
-    public Task<long> WriteCatalogAsync(string formatId, string destinationPath,
+    public async Task<long> WriteCatalogAsync(string formatId, string destinationPath,
         IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata = null,
         CancellationToken cancellationToken = default) =>
-        WriteCatalogAsync(formatId, destinationPath, records, metadata, BeginWriteProtection, cancellationToken);
+        await WriteCatalogAsync(formatId, destinationPath,
+            new MaterializedCatalogRepository(await CaptureRecordsAsync(records, cancellationToken).ConfigureAwait(false),
+                null, false, metadata), cancellationToken).ConfigureAwait(false);
 
-    public Task<long> WriteCatalogPartAsync(string formatId, string destinationPath,
+    public Task<long> WriteCatalogAsync(string formatId, string destinationPath,
+        IReadOnlyCatalogRepository catalog, CancellationToken cancellationToken = default) =>
+        WriteCatalogAsync(formatId, destinationPath, catalog, BeginWriteProtection, cancellationToken);
+
+    public async Task<long> WriteCatalogPartAsync(string formatId, string destinationPath,
         IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
         string? snapshotPassword, CancellationToken cancellationToken = default) =>
-        WriteCatalogAsync(formatId, destinationPath, records, metadata,
+        await WriteCatalogPartAsync(formatId, destinationPath,
+            new MaterializedCatalogRepository(await CaptureRecordsAsync(records, cancellationToken).ConfigureAwait(false),
+                null, true, metadata), snapshotPassword, cancellationToken).ConfigureAwait(false);
+
+    public Task<long> WriteCatalogPartAsync(string formatId, string destinationPath,
+        IReadOnlyCatalogRepository catalog, string? snapshotPassword, CancellationToken cancellationToken = default) =>
+        WriteCatalogAsync(formatId, destinationPath, catalog,
             () => EncryptedPropertyService.Instance.Begin(snapshotPassword, secretPropertyNames, allowRead: false),
             cancellationToken);
 
     private async Task<long> WriteCatalogAsync(string formatId, string destinationPath,
-        IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
-        Func<EncryptedPropertyService.Operation> beginProtection, CancellationToken cancellationToken)
+        IReadOnlyCatalogRepository catalog, Func<EncryptedPropertyService.Operation> beginProtection,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var provider = GetWriterForFormat(formatId, Path.GetFileName(destinationPath));
@@ -650,8 +679,8 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         using var protection = beginProtection();
         try
         {
-            var bytes = await provider.WriteAsync(destinationPath, PrepareCatalogRecordsAsync(records, cancellationToken),
-                metadata, cancellationToken).ConfigureAwait(false);
+            var bytes = await provider.WriteAsync(destinationPath, new PreparedCatalogRepository(catalog), cancellationToken)
+                .ConfigureAwait(false);
             logger?.LogDebug("Catalog format {FormatId} write completed.", formatId);
             return bytes;
         }
@@ -660,6 +689,29 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             ReportWriteFailure(provider, exception);
             throw;
         }
+    }
+
+    private static async Task<List<CatalogRecord>> CaptureRecordsAsync(IAsyncEnumerable<CatalogRecord> records,
+        CancellationToken cancellationToken)
+    {
+        var captured = new List<CatalogRecord>();
+        await foreach (var record in records.WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            captured.Add(record);
+        }
+
+        return captured;
+    }
+
+    private sealed class PreparedCatalogRepository(IReadOnlyCatalogRepository catalog) : IReadOnlyCatalogRepository
+    {
+        public string? CatalogPath => catalog.CatalogPath;
+        public bool IsTemporary => catalog.IsTemporary;
+        public IReadOnlyDictionary<string, object?>? Metadata => catalog.Metadata;
+        public IQueryable<CatalogRecord> QueryDocuments() => catalog.QueryDocuments();
+
+        public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) =>
+            PrepareCatalogRecordsAsync(catalog.ReadDocumentsAsync(cancellationToken), cancellationToken);
     }
 
     private static async IAsyncEnumerable<CatalogRecord> PrepareCatalogRecordsAsync(IAsyncEnumerable<CatalogRecord> records,

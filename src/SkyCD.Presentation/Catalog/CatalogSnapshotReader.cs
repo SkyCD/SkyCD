@@ -19,6 +19,8 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
 {
     private static readonly ConditionalWeakTable<CatalogRecord, Capture> Captures = new();
 
+    internal int DocumentHydrations { get; private set; }
+
     internal sealed record Capture(CatalogDocumentRepository Repository, int Generation,
         IReadOnlyDictionary<string, CatalogDocument> Documents);
 
@@ -64,6 +66,7 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
     private IEnumerable<CatalogRecord> CaptureRecords(CatalogDocumentRepository repository, int generation,
         IResultSet results, CancellationToken cancellationToken)
     {
+        DocumentHydrations++;
         var matches = repository.ReadQueryResults(results, cancellationToken);
         var documents = matches.ToDictionary(entry => entry.Id, CopyDocument, StringComparer.Ordinal);
         var blobRecords = new Dictionary<string, CatalogRecord>(StringComparer.Ordinal);

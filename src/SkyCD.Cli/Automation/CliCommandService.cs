@@ -13,6 +13,7 @@ using SkyCD.Cli.Enum;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Capabilities.Cli.Exceptions;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Cli.Automation;
