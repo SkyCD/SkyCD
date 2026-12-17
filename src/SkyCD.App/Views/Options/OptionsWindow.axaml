@@ -1285,6 +1285,10 @@
                                                   PlaceholderText="{i18n:Translate {x:Static appLoc:AppUiKeys.SearchMimeTypes}}"
                                                   AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.SearchMimeTypes}}" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource SkySpaceXs}">
+                                <Button Classes="text-action" Content="{i18n:Translate {x:Static appLoc:AppUiKeys.UpdateMimeTypes}}"
+                                        Command="{Binding UpdateMimeCatalogCommand}"
+                                        ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.UpdateMimeTypes}}"
+                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.UpdateMimeTypes}}" />
                                 <Button Classes="icon-action" Content="↺" Command="{Binding ResetMimeMappingsCommand}"
                                         ToolTip.Tip="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetMimeMappings}}"
                                         AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.ResetMimeMappings}}" />

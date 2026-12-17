@@ -1,6 +1,7 @@
 using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
+using System.Net.Http;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -28,7 +29,10 @@ using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Services;
 using SkyCD.UI.Dialogs;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
@@ -41,6 +45,9 @@ public partial class MainWindow
     /// <summary>Serializes discovery passes: the runtime manager is not safe for concurrent scans.</summary>
     private readonly SemaphoreSlim pluginScanGate = new(1, 1);
     private readonly MimeTypeRegistry mimeTypeRegistry;
+    private int mimeCatalogUpdateActive;
+
+    private const string MimeDbUrl = "https://raw.githubusercontent.com/jshttp/mime-db/master/db.json";
 
     private void OnOptionsRequested(object? sender, OptionsDialogRequestedEventArgs e) =>
         _ = RunUiActionAsync(() => OptionsRequestedAsync(e));
@@ -62,6 +69,14 @@ public partial class MainWindow
         e.Dialog.SetCustomProperties(options.CustomProperties);
         e.Dialog.SetRequiredFieldRules(options.RequiredFieldRules);
         e.Dialog.SetMimeTypes(mimeTypeRegistry, options.MimeTypeMappings ?? []);
+        e.Dialog.SetMimeCatalogUpdate(
+            async (title, message) => await QuestionDialog.AskAsync(title, message, QuestionButtons.YesNo,
+                icon: QuestionIcon.Question) == QuestionResult.Yes,
+            async (title, message) =>
+            {
+                await QuestionDialog.AskAsync(title, message, QuestionButtons.Ok, icon: QuestionIcon.Information);
+            },
+            () => ScheduleMimeCatalogUpdateAsync(e.Dialog));
         e.Dialog.SetDetailsColumns(DataContext is MainWindowViewModel mainViewModel
             ? mainViewModel.GetDetailsColumnSettings()
             : options.Browser.DetailsColumns);
@@ -457,6 +472,93 @@ public partial class MainWindow
             logger.LogWarning(exception, "Refreshing the plugin list failed; the Options dialog remains usable.");
             throw;
         }
+    }
+
+    private async Task ScheduleMimeCatalogUpdateAsync(OptionsDialogViewModel dialog)
+    {
+        if (Interlocked.CompareExchange(ref mimeCatalogUpdateActive, 1, 0) != 0)
+        {
+            return;
+        }
+
+        async Task RunAsync(CancellationToken cancellationToken)
+        {
+            IStatusBarProgress? progress = null;
+            try
+            {
+                progress = desktopStatusBar?.ShowProgress(100,
+                    LocalizationService.Current.Get(AppUiKeys.UpdateMimeTypesProgress));
+                progress?.Report(1);
+                using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(1) };
+                using var response = await client.GetAsync(MimeDbUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                response.EnsureSuccessStatusCode();
+                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                var types = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+                MimeTypeRegistry.ReadCatalog(stream, types);
+                progress?.Report(70);
+                MimeTypeRegistry.AddFormats(types, pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities));
+                var candidates = types.ToDictionary(
+                    row => row.Key,
+                    row => (IReadOnlyCollection<string>)row.Value,
+                    StringComparer.Ordinal);
+                var missing = mimeTypeRegistry.Missing(candidates);
+                progress?.Report(90);
+                if (missing.Count > 0)
+                {
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        var stored = LoadAppOptions();
+                        stored.MimeTypeMappings ??= [];
+                        var known = new HashSet<string>(stored.MimeTypeMappings.Select(row => row.MimeType), StringComparer.Ordinal);
+                        foreach (var row in missing)
+                        {
+                            if (known.Add(row.MimeType))
+                            {
+                                stored.MimeTypeMappings.Add(row);
+                            }
+                        }
+
+                        SaveAppOptions(stored);
+                        mimeTypeRegistry.SetOverrides(stored.MimeTypeMappings);
+                        dialog.IncludeMimeTypes(missing);
+                    });
+                }
+
+                progress?.Report(100);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogWarning(exception, "Updating the MIME type table from the internet failed.");
+            }
+            finally
+            {
+                progress?.Dispose();
+                Interlocked.Exchange(ref mimeCatalogUpdateActive, 0);
+            }
+        }
+
+        try
+        {
+            if (backgroundServices is null)
+            {
+                _ = Task.Run(() => RunAsync(CancellationToken.None));
+                return;
+            }
+
+            await backgroundServices.AttachTaskAsync(new MimeCatalogRefreshTask(RunAsync));
+        }
+        catch (Exception exception)
+        {
+            Interlocked.Exchange(ref mimeCatalogUpdateActive, 0);
+            logger.LogWarning(exception, "Scheduling the MIME type update failed.");
+        }
+    }
+
+    private sealed class MimeCatalogRefreshTask(Func<CancellationToken, Task> run) : IBackgroundTask
+    {
+        public int RescheduleInterval => 0;
+
+        public Task RunAsync(CancellationToken cancellationToken) => run(cancellationToken);
     }
 
     private async Task LoadInstalledPluginSnapshotAsync(OptionsDialogViewModel dialogVm, CancellationToken cancellationToken)

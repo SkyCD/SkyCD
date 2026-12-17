@@ -273,6 +273,11 @@ window:
     mime_types: "MIME Types"
     file_extensions: "File extensions"
     reset_mime_mappings: "Restore default MIME mappings"
+    update_mime_types:
+      button: "Update"
+      confirm: "Download the latest MIME types from the internet and add any that are not already listed?"
+      scheduled: "The MIME type update was scheduled."
+      progress: "Updating MIME types"
     invalid_mime_type: "Enter a valid MIME type."
     invalid_mime_extensions: "Enter one or more valid extensions separated by commas."
     invalid_required_field_type: "Enter a unique MIME type or wildcard."

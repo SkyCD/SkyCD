@@ -16,6 +16,9 @@ public partial class OptionsDialogViewModel
     private const string MimeTypesCategoryId = "mime-types";
     private MimeTypeRegistry? mimeTypeRegistry;
     private readonly Dictionary<string, string[]> mimeTypeOverrides = new(StringComparer.OrdinalIgnoreCase);
+    private Func<string, string, Task<bool>>? confirmMimeCatalogUpdate;
+    private Func<string, string, Task>? mimeCatalogScheduled;
+    private Func<Task>? scheduleMimeCatalogUpdate;
 
     [ObservableProperty] private string mimeTypeFilter = string.Empty;
     [ObservableProperty] private MimeTypeOptionRow? selectedMimeType;
@@ -60,6 +63,34 @@ public partial class OptionsDialogViewModel
                     item.Extensions.Any(extension => extension.Contains(query, StringComparison.OrdinalIgnoreCase)))
                 .Select(item => new MimeTypeOptionRow(item.MimeType, string.Join(", ", item.Extensions)))
                 .ToArray();
+        }
+    }
+
+    public void SetMimeCatalogUpdate(Func<string, string, Task<bool>> confirm, Func<string, string, Task> scheduled,
+        Func<Task> schedule)
+    {
+        confirmMimeCatalogUpdate = confirm;
+        mimeCatalogScheduled = scheduled;
+        scheduleMimeCatalogUpdate = schedule;
+    }
+
+    public void IncludeMimeTypes(IEnumerable<MimeTypeMappingDocument> additions)
+    {
+        var changed = false;
+        foreach (var (name, extensions) in MimeTypeRegistry.ReadOverrides(additions))
+        {
+            if (extensions.Length == 0 || mimeTypeOverrides.ContainsKey(name))
+            {
+                continue;
+            }
+
+            mimeTypeOverrides[name] = extensions;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            OnPropertyChanged(nameof(FilteredMimeTypes));
         }
     }
 
@@ -135,6 +166,24 @@ public partial class OptionsDialogViewModel
         mimeTypeOverrides[selected.MimeType] = [];
         SelectedMimeType = null;
         OnPropertyChanged(nameof(FilteredMimeTypes));
+    }
+
+    [RelayCommand]
+    private async Task UpdateMimeCatalogAsync()
+    {
+        if (scheduleMimeCatalogUpdate is null || confirmMimeCatalogUpdate is null || mimeCatalogScheduled is null)
+        {
+            return;
+        }
+
+        var title = LocalizationService.Current.Get(AppUiKeys.UpdateMimeTypes);
+        if (!await confirmMimeCatalogUpdate(title, LocalizationService.Current.Get(AppUiKeys.UpdateMimeTypesConfirm)))
+        {
+            return;
+        }
+
+        await mimeCatalogScheduled(title, LocalizationService.Current.Get(AppUiKeys.UpdateMimeTypesScheduled));
+        await scheduleMimeCatalogUpdate();
     }
 
     [RelayCommand]

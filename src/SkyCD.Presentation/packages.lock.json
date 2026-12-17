@@ -36,6 +36,12 @@
         "resolved": "11.0.0",
         "contentHash": "sz8QmmJO4W/oo5ydej7LDbfD8p0HS+5oAATWQf7C9HEctoCmKDk3a/Prnz6MaRDOQ9V2wDNYq2fr4sE2gLDNIw=="
       },
+      "MimeDb.Net": {
+        "type": "Direct",
+        "requested": "[1.54.0, 1.54.0]",
+        "resolved": "1.54.0",
+        "contentHash": "t2xYpKw08W/vjLrhg2jrN8NugvjMWWFpZbLPE9hzztlmYbG+EtJt7uJsi1sjH8ttuwOq7wpo1uCj0eLBVv9UuA=="
+      },
       "SkyCD.Database.CouchbaseLite": {
         "type": "Direct",
         "requested": "[0.1.0, 0.1.0]",

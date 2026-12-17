@@ -280,6 +280,11 @@ window:
     mime_types: "MIME tipai"
     file_extensions: "Failų plėtiniai"
     reset_mime_mappings: "Atkurti numatytuosius MIME tipus ir plėtinius"
+    update_mime_types:
+      button: "Atnaujinti"
+      confirm: "Atsisiųsti naujausius MIME tipus iš interneto ir pridėti tik tuos, kurių sąraše dar nėra?"
+      scheduled: "MIME tipų atnaujinimas suplanuotas."
+      progress: "Atnaujinami MIME tipai"
     invalid_mime_type: "Įveskite tinkamą MIME tipą."
     invalid_mime_extensions: "Įveskite vieną ar daugiau galimų plėtinių, atskirtų kableliais."
     invalid_required_field_type: "Įveskite unikalų MIME tipą arba šabloną."
