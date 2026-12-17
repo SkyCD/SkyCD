@@ -88,6 +88,110 @@ public class MenuExtensionManagerTests
     }
 
     [Fact]
+    public void ContextMenuContributions_ShareOwnershipWithMainMenuAcrossCapabilities()
+    {
+        var organizer = new RecordingMenu(
+            [new("organize.open", "Open", "Tools", 1)],
+            [new("organize.open", "Open", 1)]);
+        var browser = new RecordingMenu(
+            [],
+            [
+                new("organize.open", "Open elsewhere", 1),
+                new("browse.back", "Back", 2, "Navigation")
+            ]);
+        var manager = new MenuExtensionManager([organizer, browser]);
+
+        Assert.Empty(manager.GetMenuContributions("Tools"));
+        var back = Assert.Single(manager.GetContextMenuContributions());
+        Assert.Equal("browse.back", back.CommandId);
+        Assert.Null(manager.GetCommandOwner("organize.open"));
+        Assert.Null(manager.GetContextMenuContribution("organize.open"));
+    }
+
+    [Fact]
+    public async Task ContextMenuContribution_ExecutesThroughItsOwner()
+    {
+        var organizer = new RecordingMenu(
+            [],
+            [new("organize.locate", "Open in Locations", 1, "Locations")]);
+        var manager = new MenuExtensionManager([organizer]);
+
+        var contribution = Assert.Single(manager.GetContextMenuContributions());
+        Assert.Equal("Locations", contribution.Submenu);
+        Assert.Equal(contribution.CommandId, manager.GetContextMenuContribution("ORGANIZE.LOCATE")?.CommandId);
+        Assert.Null(manager.GetCommandContribution(contribution.CommandId));
+
+        var result = await manager.ExecuteAsync("ORGANIZE.LOCATE", new MenuCommandContext(),
+            Timeout.InfiniteTimeSpan);
+
+        Assert.True(result.Success);
+        Assert.Equal("organize.locate", organizer.ExecutedId);
+    }
+
+    [Fact]
+    public void ContextMenuContribution_AvailabilityCallbackFaultIsIsolated()
+    {
+        var failures = new List<PluginFailure>();
+        void Capture(PluginFailure failure)
+        {
+            lock (failures)
+            {
+                failures.Add(failure);
+            }
+        }
+
+        PluginFailure.Reported += Capture;
+        try
+        {
+            var contribution = new ContextMenuContribution("faulty.context", "Faulty", 1)
+            {
+                CanExecute = _ => throw new InvalidOperationException("boom")
+            };
+            var manager = new MenuExtensionManager([new RecordingMenu([], [contribution])]);
+
+            Assert.False(manager.CanExecute(contribution, new MenuCommandAvailabilityContext([], true)));
+            lock (failures)
+            {
+                Assert.Contains(failures, failure => failure.Operation == "menu");
+            }
+        }
+        finally
+        {
+            PluginFailure.Reported -= Capture;
+        }
+    }
+
+    [Fact]
+    public void Constructor_SkipsContextContributionsThatThrow()
+    {
+        var failures = new List<PluginFailure>();
+        void Capture(PluginFailure failure)
+        {
+            lock (failures)
+            {
+                failures.Add(failure);
+            }
+        }
+
+        PluginFailure.Reported += Capture;
+        try
+        {
+            var manager = new MenuExtensionManager([new ThrowingContextMenu(), new HealthyMenu()]);
+
+            Assert.Contains(manager.GetMenuContributions("Tools"), contribution => contribution.CommandId == "healthy");
+            lock (failures)
+            {
+                Assert.Contains(failures,
+                    failure => failure.Operation == "menu" && failure.ExceptionType == nameof(InvalidOperationException));
+            }
+        }
+        finally
+        {
+            PluginFailure.Reported -= Capture;
+        }
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ReportsTimeoutWhilePluginTaskIsStillPending()
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -174,11 +278,15 @@ public class MenuExtensionManagerTests
         }
     }
 
-    private sealed class RecordingMenu(IReadOnlyCollection<MenuContribution> commands) : IMenuPluginCapability
+    private sealed class RecordingMenu(
+        IReadOnlyCollection<MenuContribution> commands,
+        IReadOnlyCollection<ContextMenuContribution>? context = null) : IMenuPluginCapability
     {
         public string? ExecutedId { get; private set; }
 
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() => commands;
+
+        public IReadOnlyCollection<ContextMenuContribution> GetContextMenuContributions() => context ?? [];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default)
@@ -186,6 +294,17 @@ public class MenuExtensionManagerTests
             ExecutedId = commandId;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class ThrowingContextMenu : IMenuPluginCapability
+    {
+        public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [];
+
+        public IReadOnlyCollection<ContextMenuContribution> GetContextMenuContributions() =>
+            throw new InvalidOperationException("context boom");
+
+        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
+            CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class ThrowingMenu : IMenuPluginCapability
