@@ -6,6 +6,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading;
 using SkyCD.Documents;
+using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
@@ -19,6 +20,34 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
     private static readonly Lazy<IReadOnlyList<MimeTypeRegistration>> Defaults = new(ReadDefaults);
     private IReadOnlyList<MimeTypeRegistration> snapshot = Defaults.Value;
     private IReadOnlyDictionary<string, string[]> overrides = new Dictionary<string, string[]>();
+
+    /// <summary>Resolves one extension from the bundled MIME registration rows.</summary>
+    internal static string? ResolveBundledExtension(string? extension)
+    {
+        var normalized = NormalizeExtension(extension);
+        if (normalized is null)
+        {
+            return null;
+        }
+
+        MimeTypeRegistration? generic = null;
+        foreach (var row in Defaults.Value)
+        {
+            if (!row.Extensions.Contains(normalized, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            if (!MediaMimeType.IsGeneric(row.MimeType))
+            {
+                return row.MimeType;
+            }
+
+            generic ??= row;
+        }
+
+        return generic?.MimeType;
+    }
 
     public IReadOnlyList<MimeTypeRegistration> GetMimeTypes() => GetMimeTypes(Volatile.Read(ref overrides));
 
@@ -144,11 +173,6 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
             {
                 AddDescriptor(types, [fields[0]], fields.Skip(1));
             }
-        }
-
-        foreach (var entry in FileMimeTypeResolver.RegisteredExtensions)
-        {
-            AddDescriptor(types, [entry.Value], [entry.Key]);
         }
 
         return Freeze(types.Where(row => row.Value.Count > 0));

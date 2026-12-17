@@ -51,6 +51,15 @@ public sealed class OptionsMimeTypesTests
     }
 
     [Fact]
+    public void ExtensionLookupUsesBundledMimeTables()
+    {
+        Assert.Equal("image/png", FileMimeTypeResolver.FromExtension("PNG"));
+        Assert.Equal("application/pdf", FileMimeTypeResolver.FromExtension(".pdf"));
+        Assert.Equal("application/x-msdos-program", FileMimeTypeResolver.FromExtension(".exe"));
+        Assert.Null(FileMimeTypeResolver.FromExtension(".not-a-real-extension"));
+    }
+
+    [Fact]
     public void MappingChangesAreStagedUntilSavedAndCanBeReset()
     {
         var registry = new MimeTypeRegistry();
