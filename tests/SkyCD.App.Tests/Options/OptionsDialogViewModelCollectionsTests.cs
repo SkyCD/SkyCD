@@ -68,7 +68,7 @@ public sealed class OptionsDialogViewModelCollectionsTests
         var viewModel = new OptionsDialogViewModel(["English"]);
         viewModel.SetCollections(new CollectionsDialogViewModel());
 
-        viewModel.RestoreSettingCategory(OptionsDialogViewModel.CollectionsCategoryId, legacyTabIndex: 0);
+        viewModel.RestoreSettingCategory(OptionsDialogViewModel.CollectionsCategoryId);
 
         Assert.Equal(OptionsDialogViewModel.CollectionsCategoryId, viewModel.SelectedSettingCategory?.Id);
         Assert.Equal(OptionsDialogViewModel.CollectionsCategoryId, viewModel.SelectedSidebarEntry?.Category?.Id);

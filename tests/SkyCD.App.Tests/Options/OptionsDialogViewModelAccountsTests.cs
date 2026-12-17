@@ -11,7 +11,6 @@ namespace SkyCD.App.Tests;
 public sealed class OptionsDialogViewModelAccountsTests
 {
     private const string AccountsCategoryId = "accounts";
-    private const int LegacyAccountsTabIndex = 13;
 
     [Fact]
     public void AccountsCategory_IsNotListed()
@@ -43,10 +42,10 @@ public sealed class OptionsDialogViewModelAccountsTests
     {
         var viewModel = new OptionsDialogViewModel(["English"]);
 
-        viewModel.RestoreSettingCategory(AccountsCategoryId, legacyTabIndex: LegacyAccountsTabIndex);
+        viewModel.RestoreSettingCategory(AccountsCategoryId);
 
         Assert.Equal("plugins", viewModel.SelectedSettingCategory?.Id);
         Assert.DoesNotContain(viewModel.SettingCategories,
-            category => category.BuiltInIndex == LegacyAccountsTabIndex);
+            category => category.Id == AccountsCategoryId);
     }
 }

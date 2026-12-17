@@ -25,7 +25,7 @@ public sealed class OptionsStatusTypeLayoutTests
         status.SetTypeSelected(CatalogDocumentType.Folder, true);
         var viewModel = new OptionsDialogViewModel(["English"]);
         viewModel.StatusVariants.Add(status);
-        viewModel.SelectedTabIndex = viewModel.SettingCategories.ToList().FindIndex(category => category.BuiltInIndex == 3);
+        viewModel.SelectedTabIndex = viewModel.SettingCategories.ToList().FindIndex(category => category.Id == "statuses");
 
         var window = new OptionsWindow { DataContext = viewModel };
         window.Show();

@@ -30,7 +30,7 @@ public sealed class OptionsRequiredFieldsTests
     {
         using var model = new OptionsDialogViewModel(["English"]);
         model.SetRequiredFieldRules(null);
-        model.RestoreSettingCategory("required-fields", 0);
+        model.RestoreSettingCategory("required-fields");
         var fallback = model.RequiredFieldRows.Single(row => row.FileType == "*/*");
         var window = new OptionsWindow { DataContext = model };
         window.Show();
@@ -65,7 +65,7 @@ public sealed class OptionsRequiredFieldsTests
     {
         using var model = new OptionsDialogViewModel(["English"]);
         model.SetRequiredFieldRules(null);
-        model.RestoreSettingCategory("required-fields", 0);
+        model.RestoreSettingCategory("required-fields");
         var fallback = model.RequiredFieldRows.Single(row => row.FileType == "*/*");
         var window = new OptionsWindow { DataContext = model };
         window.Show();
@@ -118,7 +118,7 @@ public sealed class OptionsRequiredFieldsTests
     {
         using var model = new OptionsDialogViewModel(["English"]);
         model.SetRequiredFieldRules(null);
-        model.RestoreSettingCategory("required-fields", 0);
+        model.RestoreSettingCategory("required-fields");
         var fallback = model.RequiredFieldRows.Single(row => row.FileType == "*/*");
         var window = new OptionsWindow { DataContext = model };
         window.Show();
@@ -158,7 +158,7 @@ public sealed class OptionsRequiredFieldsTests
         [
             new RequiredFieldRuleDocument { FileType = "video/*", Fields = ["Owner", KnownPropertyKeys.FullName] }
         ]);
-        model.RestoreSettingCategory("required-fields", 0);
+        model.RestoreSettingCategory("required-fields");
         var row = Assert.Single(model.RequiredFieldRows);
         var window = new OptionsWindow { DataContext = model };
         window.Show();
@@ -201,7 +201,7 @@ public sealed class OptionsRequiredFieldsTests
         [
             new RequiredFieldRuleDocument { FileType = "video/*", Fields = ["Title", KnownPropertyKeys.FullName] }
         ]);
-        model.RestoreSettingCategory("required-fields", 0);
+        model.RestoreSettingCategory("required-fields");
         var row = Assert.Single(model.RequiredFieldRows);
         var window = new OptionsWindow { DataContext = model };
         window.Show();
@@ -219,8 +219,8 @@ public sealed class OptionsRequiredFieldsTests
             Assert.Contains("invalid", dropdown.Classes);
             Assert.Equal(row.FieldNamesValidationMessage, ToolTip.GetTip(dropdown));
 
-            model.RestoreSettingCategory("custom-properties", 0);
-            model.RestoreSettingCategory("required-fields", 0);
+            model.RestoreSettingCategory("custom-properties");
+            model.RestoreSettingCategory("required-fields");
             Dispatcher.UIThread.RunJobs();
             Assert.All(model.RequiredFieldRows, saved => Assert.Null(saved.FieldNamesValidationMessage));
         }
@@ -251,7 +251,7 @@ public sealed class OptionsRequiredFieldsTests
     {
         using var model = new OptionsDialogViewModel(["English"]);
         model.SetRequiredFieldRules(null);
-        model.RestoreSettingCategory("required-fields", 0);
+        model.RestoreSettingCategory("required-fields");
         var window = new OptionsWindow { DataContext = model };
         window.Show();
         try

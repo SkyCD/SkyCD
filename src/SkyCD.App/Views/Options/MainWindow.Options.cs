@@ -135,7 +135,7 @@ public partial class MainWindow
             var requestedCategory = string.IsNullOrWhiteSpace(e.PreselectCategoryId)
                 ? options.OptionsCategoryId
                 : e.PreselectCategoryId;
-            e.Dialog.RestoreSettingCategory(requestedCategory, options.OptionsTabIndex);
+            e.Dialog.RestoreSettingCategory(requestedCategory);
 
             bool? accepted = false;
             try
@@ -164,7 +164,6 @@ public partial class MainWindow
                 options.PluginInstallRetryCount = e.Dialog.PluginInstallRetryCount;
                 options.PluginRepositorySources = repositorySources.Count == 0 ? null : repositorySources.ToList();
                 options.Language = e.Dialog.SelectedLanguage.CultureCode;
-                options.OptionsTabIndex = Math.Max(0, e.Dialog.SelectedSettingCategory?.BuiltInIndex ?? 0);
                 options.OptionsCategoryId = e.Dialog.SelectedSettingCategory?.Id;
                 options.IsInstalledSectionExpanded = e.Dialog.IsInstalledSectionExpanded;
                 options.IsMarketplaceSectionExpanded = e.Dialog.IsMarketplaceSectionExpanded;

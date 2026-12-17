@@ -166,7 +166,7 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Empty(vm.Plugins);
         Assert.All(vm.SettingCategories.Where(item => item.PluginPage is not null),
             item => Assert.Equal(TestPluginId, item.PluginPage!.Registration.PluginId));
-        vm.RestoreSettingCategory(category.Id, 0);
+        vm.RestoreSettingCategory(category.Id);
         Assert.Same(category.PluginPage, vm.SelectedPluginPage);
         Assert.False(category.PluginPage!.IsVisited);
 
@@ -187,7 +187,7 @@ public sealed class PluginOptionsTests : IDisposable
         await page.LoadAsync();
         Assert.NotNull(page.Content);
 
-        vm.RestoreSettingCategory("plugins-settings", 0);
+        vm.RestoreSettingCategory("plugins-settings");
         Assert.True(vm.ShowPluginsSettingsSection);
         // The catalog refresh from Settings can select its first Marketplace result.
         vm.SelectedMarketplacePlugin = new MarketplacePluginItem(new MarketplacePackage
@@ -205,7 +205,7 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.True(vm.ShowPluginSettingsSection);
         Assert.False(vm.ShowNoSearchResults);
 
-        vm.RestoreSettingCategory("plugins", 0);
+        vm.RestoreSettingCategory("plugins");
         Assert.True(vm.ShowMarketplaceSection);
     }
 
@@ -248,14 +248,14 @@ public sealed class PluginOptionsTests : IDisposable
         var category = TestCategory(vm);
         Assert.Equal("Plugins", category.Title);
         Assert.Equal(1, vm.SettingCategories.Count(c => c.Title == "Plugins"));
-        var builtIns = vm.SettingCategories.Where(entry => entry.BuiltInIndex >= 0).ToArray();
+        var builtIns = vm.SettingCategories.Where(entry => entry.PluginPage is null && entry.Id != "plugins-settings").ToArray();
         Assert.All(builtIns, entry => Assert.Null(entry.PluginPage));
-        Assert.Equal("scan-exclusions", builtIns[5].Id);
-        Assert.Equal("scan-rules", builtIns[6].Id);
-        Assert.Equal("scan-performance", builtIns[7].Id);
-        Assert.Equal("scan-completion", builtIns[8].Id);
-        Assert.Equal("scan-new-item", builtIns[9].Id);
-        Assert.Equal("toolbar", builtIns[11].Id);
+        Assert.Equal("scan-exclusions", builtIns[7].Id);
+        Assert.Equal("scan-rules", builtIns[8].Id);
+        Assert.Equal("scan-performance", builtIns[9].Id);
+        Assert.Equal("scan-completion", builtIns[10].Id);
+        Assert.Equal("scan-new-item", builtIns[11].Id);
+        Assert.Equal("toolbar", builtIns[13].Id);
         vm.SelectedSettingCategory = category;
         Assert.False(vm.ShowPluginListSection);
         Assert.True(vm.ShowPluginSettingsSection);
@@ -269,7 +269,7 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Equal("plugins", vm.SelectedSettingCategory?.Id);
         plugin.IsEnabled = true;
         Assert.Contains(vm.SettingCategories, c => c.Id == category.Id);
-        vm.RestoreSettingCategory(category.Id, 0);
+        vm.RestoreSettingCategory(category.Id);
         Assert.Same(category.PluginPage, vm.SelectedPluginPage);
         vm.SettingsSearchText = "no matching category";
         Assert.Empty(vm.FilteredSettingCategories);
@@ -278,17 +278,16 @@ public sealed class PluginOptionsTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void BuiltInIndexes_KeepToolbarBeforePluginCategories()
+    public void BuiltInCategories_KeepToolbarBeforePluginCategories()
     {
         using var vm = CreateViewModel();
         var withoutAi = vm.SettingCategories.ToList();
-        Assert.Equal([0, 1, 3, 4, -1, -1, 6, 17, 14, 16, 15, 18, 7, 9],
-            withoutAi.Take(14).Select(category => category.BuiltInIndex));
         Assert.Equal(["plugins", "language", "statuses", "custom-properties", "required-fields", "runtimes", "scan",
             "scan-exclusions", "scan-rules", "scan-performance", "scan-completion", "scan-new-item", "details-columns", "toolbar"],
             withoutAi.Take(14).Select(category => category.Id));
-        Assert.All(withoutAi.Skip(14), category => Assert.Equal(-1, category.BuiltInIndex));
-
+        Assert.All(withoutAi.Take(14), category => Assert.Null(category.PluginPage));
+        Assert.All(withoutAi.Skip(14).Where(category => category.Id != "plugins-settings"),
+            category => Assert.NotNull(category.PluginPage));
     }
 
     [AvaloniaFact]
@@ -498,9 +497,9 @@ public sealed class PluginOptionsTests : IDisposable
             service.SetCulture(System.Globalization.CultureInfo.GetCultureInfo("lt"));
             Assert.Equal(category.Id, vm.SelectedSettingCategory?.Id);
             Assert.Same(category.PluginPage, vm.SelectedPluginPage);
-            vm.RestoreSettingCategory("missing-plugin-page", 2);
+            vm.RestoreSettingCategory("missing-plugin-page");
             Assert.Equal("plugins", vm.SelectedSettingCategory?.Id);
-            vm.RestoreSettingCategory(category.Id, 2);
+            vm.RestoreSettingCategory(category.Id);
             Assert.Same(category.PluginPage, vm.SelectedPluginPage);
         }
         finally

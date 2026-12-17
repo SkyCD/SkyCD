@@ -24,12 +24,10 @@ public sealed class OptionsPluginsSettingsPageTests
         var catalog = Assert.Single(vm.SettingCategories, category => category.Id == "plugins");
         Assert.Equal("Installed & Marketplace", catalog.Title);
         Assert.Equal("Plugins", catalog.Group);
-        Assert.Equal(0, catalog.BuiltInIndex);
 
         var settings = Assert.Single(vm.SettingCategories, category => category.Id == "plugins-settings");
         Assert.Equal("Settings", settings.Title);
         Assert.Equal("Plugins", settings.Group);
-        Assert.Equal(-1, settings.BuiltInIndex);
     }
 
     [Fact]

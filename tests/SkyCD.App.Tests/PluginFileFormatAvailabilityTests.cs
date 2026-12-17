@@ -126,7 +126,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
                 plugin.Name, "test", "test", id: plugin.Id, isEnabled: plugin.IsEnabled)));
             options.SetPluginConfigurations(ServiceProvider.Resolve<PluginConfigurationManager>(), TimeSpan.FromSeconds(1));
             var categoryId = OptionsPluginPage.GetCategoryId(pluginId, "contacts");
-            options.RestoreSettingCategory(categoryId, legacyTabIndex: 0);
+            options.RestoreSettingCategory(categoryId);
             options.SettingsSearchText = "Contacts";
 
             Assert.Equal(categoryId, options.SelectedSettingCategory?.Id);

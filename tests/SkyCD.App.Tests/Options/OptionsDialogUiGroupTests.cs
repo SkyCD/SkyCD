@@ -77,7 +77,7 @@ public class OptionsDialogUiGroupTests
     {
         var vm = new OptionsDialogViewModel(["English"]);
 
-        vm.RestoreSettingCategory("toolbar", 0);
+        vm.RestoreSettingCategory("toolbar");
 
         Assert.Equal("toolbar", vm.SelectedSettingCategory?.Id);
         Assert.Equal("toolbar", vm.SelectedSidebarEntry?.Category?.Id);

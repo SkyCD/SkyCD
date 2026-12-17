@@ -4,6 +4,5 @@ namespace SkyCD.Presentation.ViewModels;
 public sealed record OptionsSettingCategory(
     string Id,
     string Title,
-    int BuiltInIndex = -1,
     OptionsPluginPage? PluginPage = null,
     string? Group = null);

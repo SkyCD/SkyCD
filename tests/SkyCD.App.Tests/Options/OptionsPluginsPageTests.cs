@@ -22,7 +22,7 @@ public sealed class OptionsPluginsPageTests
     {
         var service = new FakeMarketplaceService { Snapshot = SnapshotAt(Package("acme.xml", "1.0.0")) };
         using var vm = CreateViewModel(service);
-        vm.RestoreSettingCategory("plugins", 0);
+        vm.RestoreSettingCategory("plugins");
         vm.SetPlugins([new OptionsPluginItem("Installed", "Test", "Test", true, "local")]);
         vm.IsMarketplaceSectionExpanded = true;
         var item = Assert.Single(vm.FilteredMarketplacePlugins);
@@ -293,7 +293,7 @@ public sealed class OptionsPluginsPageTests
         Assert.False(vm.IsMarketplaceSectionExpanded);
         Assert.Empty(service.Loads);
 
-        vm.RestoreSettingCategory("plugins", legacyTabIndex: 0);
+        vm.RestoreSettingCategory("plugins");
 
         Assert.Contains("1", vm.MarketplacePluginsHeader);
         Assert.False(vm.ShowMarketplacePaneList);

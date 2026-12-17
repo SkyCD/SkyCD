@@ -237,7 +237,8 @@ public partial class App : Avalonia.Application
             await SynchronizeLiveSourcesAsync(pluginManager));
         // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
         ServiceProvider.RegisterInstance<ICliCommandService>(new CliCommandService(pluginManager));
-        MigrateMcpSettings(appOptionsRepository, options, ServiceProvider.Resolve<PluginConfigurationStore>());
+        AppOptionsMigration.MigrateAppOptions(appOptionsRepository, options,
+            ServiceProvider.Resolve<PluginConfigurationStore>());
         var synchronizer = appServiceProvider.Resolve<PluginRuntimeSynchronizer>();
         synchronizer.ApplyPendingInstallsAtStartup();
         synchronizer.DiscoverPlugins(pluginPath);
@@ -404,44 +405,4 @@ public partial class App : Avalonia.Application
     /// Completes when the initial background-service start pass has finished.
     /// </summary>
     public Task BackgroundServicesStarted => backgroundServicesStarted;
-
-    private static void MigrateMcpSettings(AppOptionsDocumentRepository repository, AppOptionsDocument options,
-        PluginConfigurationStore settings)
-    {
-        if (options.HasMigratedMcpOptions)
-        {
-            return;
-        }
-
-        const string pluginId = "skycd.mcp";
-        var migration = new Dictionary<string, IReadOnlyDictionary<string, string?>>();
-        if (settings.GetSettings(pluginId).Count == 0)
-        {
-            migration.Add(pluginId, new Dictionary<string, string?>
-            {
-                ["enabled"] = options.IsMcpServerEnabled.ToString(),
-                ["show_status_icon"] = options.IsMcpStatusIconVisible.ToString(),
-                ["port"] = options.McpPort.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["exposed_tools"] = options.ExposedMcpTools is null
-                    ? null
-                    : System.Text.Json.JsonSerializer.Serialize(options.ExposedMcpTools)
-            });
-        }
-
-        var mcpPage = options.OptionsCategoryId switch
-        {
-            "mcp-tools" => "tools",
-            "mcp" => "server",
-            null when options.OptionsTabIndex == 12 => "tools",
-            null when options.OptionsTabIndex == 2 => "server",
-            _ => null
-        };
-        if (mcpPage is not null)
-        {
-            options.OptionsCategoryId = OptionsPluginPage.GetCategoryId(pluginId, mcpPage);
-        }
-
-        options.HasMigratedMcpOptions = true;
-        settings.SaveBatch(migration, () => repository.Save(AppOptionsDocument.DocumentId, options));
-    }
 }

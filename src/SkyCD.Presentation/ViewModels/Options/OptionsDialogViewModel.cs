@@ -84,7 +84,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     public ObservableCollection<CustomPropertyItemViewModel> CustomProperties { get; } = [];
     [ObservableProperty] private CustomPropertyItemViewModel? selectedCustomProperty;
     [ObservableProperty] private string customPropertyAlertMessage = string.Empty;
-    public bool ShowCustomPropertiesSection => SelectedBuiltInIndex == 4 && IsCurrentCategoryVisibleInSearch;
+    public bool ShowCustomPropertiesSection => IsCategorySelected("custom-properties") && IsCurrentCategoryVisibleInSearch;
 
     public void SetCustomProperties(IEnumerable<CustomPropertyDocument>? properties)
     {
@@ -195,11 +195,11 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             var uiGroup = LocalizationService.Current.Get(AppUiKeys.UiGroup);
             List<OptionsSettingCategory> categories =
             [
-                new("plugins", LocalizationService.Current.Get(AppUiKeys.PluginCatalogPage), 0,
+                new("plugins", LocalizationService.Current.Get(AppUiKeys.PluginCatalogPage),
                     Group: pluginsGroup),
-                new("language", LocalizationService.Current.Get(TextKeys.Language), 1),
-                new("statuses", LocalizationService.Current.Get(TextKeys.Statuses), 3),
-                new("custom-properties", LocalizationService.Current.Get(AppUiKeys.CustomProperties), 4)
+                new("language", LocalizationService.Current.Get(TextKeys.Language)),
+                new("statuses", LocalizationService.Current.Get(TextKeys.Statuses)),
+                new("custom-properties", LocalizationService.Current.Get(AppUiKeys.CustomProperties))
             ];
 
             if (mimeTypeRegistry is not null)
@@ -209,8 +209,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
 
             if (CollectionsPage is not null)
             {
-                categories.Add(new(CollectionsCategoryId, LocalizationService.Current.Get(AppUiKeys.Collections),
-                    CollectionsCategoryIndex));
+                categories.Add(new(CollectionsCategoryId, LocalizationService.Current.Get(AppUiKeys.Collections)));
             }
 
             categories.Add(new(RequiredFieldsCategoryId, LocalizationService.Current.Get(AppUiKeys.FieldsByFileType)));
@@ -219,20 +218,19 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             var scanGroup = LocalizationService.Current.Get(AppUiKeys.ScanExclusions);
             categories.AddRange(
             [
-                new(ScanCategoryId, LocalizationService.Current.Get(AppUiKeys.ScanSettings), ScanCategoryIndex),
+                new(ScanCategoryId, LocalizationService.Current.Get(AppUiKeys.ScanSettings)),
                 new(ScanExclusionsCategoryId, LocalizationService.Current.Get(AppUiKeys.ExclusionByAttributes),
-                    ScanExclusionsCategoryIndex, Group: scanGroup),
+                    Group: scanGroup),
                 new(ScanRulesCategoryId, LocalizationService.Current.Get(AppUiKeys.ExclusionByScanName),
-                    ScanRulesCategoryIndex, Group: scanGroup),
-                new(ScanPerformanceCategoryId, LocalizationService.Current.Get(AppUiKeys.ScanConcurrencyHeader),
-                    ScanPerformanceCategoryIndex),
+                    Group: scanGroup),
+                new(ScanPerformanceCategoryId, LocalizationService.Current.Get(AppUiKeys.ScanConcurrencyHeader)),
                 new(ScanCompletionCategoryId, LocalizationService.Current.Get(AppUiKeys.ScanCompletionPage),
-                    ScanCompletionCategoryIndex, Group: LocalizationService.Current.Get(AppUiKeys.EventsGroup)),
+                    Group: LocalizationService.Current.Get(AppUiKeys.EventsGroup)),
                 new(ScanNewItemCategoryId, LocalizationService.Current.Get(AppUiKeys.ScanNewItemPage),
-                    ScanNewItemCategoryIndex, Group: LocalizationService.Current.Get(AppUiKeys.EventsGroup)),
-                new("details-columns", LocalizationService.Current.Get(AppUiKeys.DetailsColumns), 7,
+                    Group: LocalizationService.Current.Get(AppUiKeys.EventsGroup)),
+                new("details-columns", LocalizationService.Current.Get(AppUiKeys.DetailsColumns),
                     Group: uiGroup),
-                new(ToolbarCategoryId, LocalizationService.Current.Get(AppUiKeys.Toolbar), ToolbarCategoryIndex,
+                new(ToolbarCategoryId, LocalizationService.Current.Get(AppUiKeys.Toolbar),
                     Group: uiGroup)
             ]);
 
@@ -251,7 +249,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                     PluginPage: page,
                     Group: NormalizeGroup(page.Group))));
 
-            // The settings page lives in the Plugins group; keeping it last keeps the legacy index mapping intact.
+            // The settings page lives in the Plugins group, after the plugin pages.
             categories.Add(new(PluginsSettingsCategoryId, LocalizationService.Current.Get(AppUiKeys.Settings),
                 Group: pluginsGroup));
             return categories;
@@ -262,7 +260,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         string.IsNullOrWhiteSpace(group) ? null : group.Trim();
 
     private OptionsSettingCategory CurrentCategory => SettingCategories[Math.Clamp(SelectedTabIndex, 0, SettingCategories.Count - 1)];
-    private int SelectedBuiltInIndex => CurrentCategory.BuiltInIndex;
+    private bool IsCategorySelected(string id) =>
+        string.Equals(CurrentCategory.Id, id, StringComparison.OrdinalIgnoreCase);
     public string CurrentCategoryName => CurrentCategory.Title;
     public string CurrentCategoryPath => CurrentCategory.Group is { } group
         ? $"{group}  >  {CurrentCategory.Title}"
@@ -274,9 +273,9 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     public bool IsCurrentCategoryVisibleInSearch =>
         string.IsNullOrWhiteSpace(SettingsSearchText) || FilteredSettingCategories.Any(category => category.Id == CurrentCategory.Id);
 
-    public bool IsPluginsCategorySelected => SelectedBuiltInIndex == 0;
+    public bool IsPluginsCategorySelected => IsCategorySelected("plugins");
 
-    public bool IsLanguageCategorySelected => SelectedBuiltInIndex == 1;
+    public bool IsLanguageCategorySelected => IsCategorySelected("language");
 
     public bool ShowProjectSettingsSection =>
         IsPluginsCategorySelected &&
@@ -303,7 +302,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         IsLanguageCategorySelected &&
         IsCurrentCategoryVisibleInSearch;
 
-    public bool IsStatusesCategorySelected => SelectedBuiltInIndex == 3;
+    public bool IsStatusesCategorySelected => IsCategorySelected("statuses");
 
     public bool ShowStatusesSection =>
         IsStatusesCategorySelected &&
