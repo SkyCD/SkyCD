@@ -75,27 +75,22 @@ public sealed class OperationProgressReporter : IOperationProgress
         string? itemPath = null,
         string? details = null)
     {
-        var entry = new OperationLogEntry(level, message, stage ?? currentStage, itemPath, details);
+        var entry = OperationProgressLog.CreateEntry(level, message, stage ?? currentStage, itemPath, details);
         target.Report(OperationProgressReport.CreateLog(entry));
     }
 
     public void ReportInfo(string message, string? itemPath = null, string? stage = null) =>
-        ReportLog(OperationLogLevel.Information, message, stage, itemPath);
+        OperationProgressLog.ReportInfo(this, message, itemPath, stage);
 
     public void ReportWarning(string message, string? itemPath = null, string? stage = null) =>
-        ReportLog(OperationLogLevel.Warning, message, stage, itemPath);
+        OperationProgressLog.ReportWarning(this, message, itemPath, stage);
 
     public void ReportError(string message, Exception? exception = null, string? itemPath = null, string? stage = null) =>
-        ReportLog(OperationLogLevel.Error, message, stage, itemPath, exception?.ToString());
+        OperationProgressLog.ReportError(this, message, exception, itemPath, stage);
 
     public void ReportSkipped(string itemPath, string reason, string? stage = null) =>
-        ReportLog(OperationLogLevel.ItemSkipped, $"Skipped: {reason}", stage, itemPath, reason);
+        OperationProgressLog.ReportSkipped(this, itemPath, reason, stage);
 
     public void ReportFailed(string itemPath, string reason, string? stage = null, Exception? exception = null) =>
-        ReportLog(
-            OperationLogLevel.ItemFailed,
-            $"Failed: {reason}",
-            stage,
-            itemPath,
-            exception?.ToString() ?? reason);
+        OperationProgressLog.ReportFailed(this, itemPath, reason, stage, exception);
 }
