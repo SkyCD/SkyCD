@@ -4819,11 +4819,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool CanExecutePluginMenuContribution(MenuContribution contribution,
         IReadOnlyList<CatalogRecord>? selection = null) =>
-        (!contribution.RequiresWritableFormat || IsSaveAsEnabled) &&
-        (!contribution.RequiresLocalFile || IsSelectedLocalFile()) &&
-        IsPluginMenuEntryCommandEnabled(contribution.CommandId) &&
-        (contribution.CanExecute is null || menuExtensionManager.CanExecute(contribution,
-            new MenuCommandAvailabilityContext(selection ?? GetFeatureSelection(), HasCatalogEntries())));
+        CanExecutePluginMenuContribution(contribution.CommandId, contribution.RequiresWritableFormat,
+            contribution.RequiresLocalFile,
+            contribution.CanExecute is null ? null
+                : () => menuExtensionManager.CanExecute(contribution, new MenuCommandAvailabilityContext(
+                    selection ?? GetFeatureSelection(), HasCatalogEntries())));
+
+    private bool CanExecutePluginMenuContribution(string commandId, bool requiresWritableFormat,
+        bool requiresLocalFile, Func<bool>? canExecute) =>
+        (!requiresWritableFormat || IsSaveAsEnabled) &&
+        (!requiresLocalFile || IsSelectedLocalFile()) &&
+        IsPluginMenuEntryCommandEnabled(commandId) &&
+        (canExecute is null || canExecute());
 
     private bool HasCatalogEntries() =>
         !isDisposed && !IsCatalogLoading &&
@@ -4871,11 +4878,22 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public Func<bool>? IsPluginMenuTimeoutSuspended { get; set; }
 
-    internal async Task ExecutePluginMenuCommandAsync(string commandId)
+    internal Task ExecutePluginMenuCommandAsync(string commandId) =>
+        ExecutePluginMenuCommandAsync(commandId, fromContextMenu: false);
+
+    internal async Task ExecutePluginMenuCommandAsync(string commandId, bool fromContextMenu)
     {
-        var contribution = menuExtensionManager.GetCommandContribution(commandId);
+        var contextContribution = fromContextMenu
+            ? menuExtensionManager.GetContextMenuContribution(commandId)
+            : null;
+        var contribution = contextContribution is null
+            ? menuExtensionManager.GetCommandContribution(commandId)
+            : null;
         var selection = GetFeatureSelection();
-        if (contribution is null || !CanExecutePluginMenuContribution(contribution, selection))
+        var canExecute = contextContribution is not null
+            ? CanExecutePluginMenuContribution(contextContribution, selection)
+            : contribution is not null && CanExecutePluginMenuContribution(contribution, selection);
+        if ((contextContribution is null && contribution is null) || !canExecute)
         {
             return;
         }
@@ -5023,6 +5041,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             var key = string.Equals(contribution.Location, "File", StringComparison.OrdinalIgnoreCase)
                 ? FilePluginMenuKey(contribution.CommandId) : contribution.CommandId;
             if (byKey.TryGetValue(key, out var item))
+            {
+                item.IsEnabled = CanExecutePluginMenuContribution(contribution);
+            }
+        }
+        foreach (var contribution in menuExtensionManager.GetContextMenuContributions())
+        {
+            if (byKey.TryGetValue(contribution.CommandId, out var item))
             {
                 item.IsEnabled = CanExecutePluginMenuContribution(contribution);
             }
@@ -5240,6 +5265,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         // same command is not listed twice in one context menu.
         var groupedIds = menuExtensionManager.GetMenuContributions()
             .Select(contribution => contribution.CommandId)
+            .Concat(menuExtensionManager.GetContextMenuContributions()
+                .Select(contribution => contribution.CommandId))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var commands = (catalogFeatures?.GetEntryCommands() ?? [])
             .Where(command => !groupedIds.Contains(command.CommandId))
@@ -5322,37 +5349,81 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<MainMenuItemViewModel> BuildFeatureMenuGroups()
     {
-        var groups = menuExtensionManager.GetMenuContributions()
-            .Where(contribution => !IsHostMenuLocation(contribution.Location))
-            .GroupBy(contribution => contribution.Location, StringComparer.OrdinalIgnoreCase)
-            .Where(group => !string.IsNullOrWhiteSpace(group.Key))
-            .ToArray();
-        if (groups.Length == 0)
+        var groups = new Dictionary<string, List<MainMenuItemViewModel>>(StringComparer.OrdinalIgnoreCase);
+        var groupOrders = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        void AddToGroup(string title, int order, MainMenuItemViewModel item)
+        {
+            if (!groups.TryGetValue(title, out var items))
+            {
+                items = [];
+                groups[title] = items;
+                groupOrders[title] = order;
+            }
+            else if (order < groupOrders[title])
+            {
+                groupOrders[title] = order;
+            }
+
+            items.Add(item);
+        }
+
+        foreach (var contribution in menuExtensionManager.GetMenuContributions()
+                     .Where(contribution => !IsHostMenuLocation(contribution.Location))
+                     .Where(contribution => !string.IsNullOrWhiteSpace(contribution.Location)))
+        {
+            AddToGroup(contribution.Location, contribution.Order, new MainMenuItemViewModel
+            {
+                Key = contribution.CommandId,
+                Header = contribution.Title,
+                Description = contribution.Description,
+                IsEnabled = CanExecutePluginMenuContribution(contribution),
+                Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
+            });
+        }
+
+        var directItems = new List<(int Order, string Title, MainMenuItemViewModel Item)>();
+        foreach (var contribution in menuExtensionManager.GetContextMenuContributions())
+        {
+            var item = new MainMenuItemViewModel
+            {
+                Key = contribution.CommandId,
+                Header = contribution.Title,
+                Description = contribution.Description,
+                IsEnabled = CanExecutePluginMenuContribution(contribution),
+                Command = new RelayCommand(() =>
+                    _ = ExecutePluginMenuCommandAsync(contribution.CommandId, fromContextMenu: true))
+            };
+            if (string.IsNullOrWhiteSpace(contribution.Location))
+            {
+                directItems.Add((contribution.Order, contribution.Title, item));
+            }
+            else
+            {
+                AddToGroup(contribution.Location, contribution.Order, item);
+            }
+        }
+
+        if (groups.Count == 0 && directItems.Count == 0)
         {
             return [];
         }
 
         var items = new List<MainMenuItemViewModel>();
-        foreach (var group in groups)
+        foreach (var group in groups.OrderBy(pair => groupOrders[pair.Key]))
         {
             items.Add(new MainMenuItemViewModel
             {
                 Key = "feature_" + group.Key,
                 Header = group.Key,
-                Items =
-                [
-                    .. group.Select(contribution => new MainMenuItemViewModel
-                    {
-                        Key = contribution.CommandId,
-                        Header = contribution.Title,
-                        Description = contribution.Description,
-                        IsEnabled = CanExecutePluginMenuContribution(contribution),
-                        Command = new RelayCommand(() => _ = ExecutePluginMenuCommandAsync(contribution.CommandId))
-                    })
-                ]
+                Items = group.Value
             });
         }
 
+        items.AddRange(directItems
+            .OrderBy(entry => entry.Order)
+            .ThenBy(entry => entry.Title, StringComparer.OrdinalIgnoreCase)
+            .Select(entry => entry.Item));
         return items;
     }
 

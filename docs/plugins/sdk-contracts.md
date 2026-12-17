@@ -94,7 +94,9 @@ envelope so the catalog can be unlocked later.
   - Read/write operations with typed request/response payloads
 - `IMenuPluginCapability`
   - Declares menu contributions and command execution
-  - Uses `MenuCommandContext.HostApi` so plugins call host through explicit public APIs only
+  - `GetMenuContributions()` contributes main-menu entries (`File`, `Tools`) and legacy context-menu groups (any other `Location` acts as a submenu title in the browser and tree context menus)
+  - `GetContextMenuContributions()` contributes browser/tree context-menu entries using `MenuContribution`; `Location` names the submenu, and an empty location places the item directly
+  - Both surfaces share command ownership and execute through `ExecuteMenuCommandAsync` with `MenuCommandContext.HostApi`, so plugins call host through explicit public APIs only
 - `IModalPluginCapability`
   - Declares modal descriptors with size hints, permission requirements, and typed input/output contracts
   - Uses `ModalPayload` (`TypeId` + value) for input/output envelopes

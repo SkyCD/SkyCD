@@ -115,6 +115,100 @@ public class FeatureContextMenuTests
         }
     }
 
+    [Fact]
+    public void ContextMenuContributions_RenderDirectItemsAndSubmenusInBrowserAndTree()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var plugin = new FakeFeaturePlugin(
+            commands: [],
+            menus: [],
+            contextMenus:
+            [
+                new MenuContribution("demo.direct", "Direct", Order: 10),
+                new MenuContribution("demo.locate", "Open in Locations", "Locations", 20)
+            ]);
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        SelectFirstBrowserItem(vm);
+
+        foreach (var items in new[] { vm.BrowserContextMenuItems, vm.TreeContextMenuItems })
+        {
+            AssertSeparatorPlacement(items);
+            var direct = Assert.Single(items, item => item.Key == "demo.direct");
+            Assert.Equal("Direct", direct.Header);
+            Assert.True(direct.IsEnabled);
+            var group = Assert.Single(items, item => item.Key == "feature_Locations");
+            Assert.Equal("Locations", group.Header);
+            Assert.Equal("Open in Locations", Assert.Single(group.Items).Header);
+        }
+    }
+
+    [Fact]
+    public void ContextMenuContributions_WithLegacyLocationGroup_ShareOneSubmenu()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var plugin = new FakeFeaturePlugin(
+            commands: [],
+            menus: [new MenuContribution("demo.legacy", "Legacy", "Locations", 5)],
+            contextMenus: [new MenuContribution("demo.current", "Current", "Locations", 10)]);
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        SelectFirstBrowserItem(vm);
+
+        var group = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "feature_Locations");
+
+        Assert.Equal(["Legacy", "Current"], group.Items.Select(item => item.Header));
+    }
+
+    [Fact]
+    public async Task ContextMenuContribution_HonorsAvailabilityAndExecutesFromContextMenu()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var allowed = false;
+        var plugin = new FakeFeaturePlugin(
+            commands: [],
+            menus: [],
+            contextMenus:
+            [
+                new MenuContribution("demo.locate", "Open in Locations", "Locations", 10)
+                {
+                    CanExecute = _ => allowed
+                }
+            ]);
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        SelectFirstBrowserItem(vm);
+
+        Assert.False(vm.BrowserContextMenuItems
+            .Single(item => item.Key == "feature_Locations").Items.Single().IsEnabled);
+        await vm.ExecutePluginMenuCommandAsync("demo.locate", fromContextMenu: true);
+        Assert.Equal(0, plugin.MenuExecutions);
+
+        allowed = true;
+        vm.RefreshTopMenuState();
+        Assert.True(vm.BrowserContextMenuItems
+            .Single(item => item.Key == "feature_Locations").Items.Single().IsEnabled);
+
+        await vm.ExecutePluginMenuCommandAsync("demo.locate", fromContextMenu: true);
+
+        Assert.Equal(1, plugin.MenuExecutions);
+        Assert.Equal("demo.locate", plugin.LastMenuCommandId);
+    }
+
+    [Fact]
+    public void EntryCommandForContextMenuContribution_IsNotRepeatedInTheContextMenu()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var plugin = new FakeFeaturePlugin(
+            commands: [new EntryCommandContribution("demo.direct", "Direct", 10)],
+            menus: [],
+            contextMenus: [new MenuContribution("demo.direct", "Direct", Order: 10)]);
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
+        SelectFirstBrowserItem(vm);
+
+        var item = Assert.Single(vm.BrowserContextMenuItems, entry => entry.Key == "demo.direct");
+
+        Assert.Equal("Direct", item.Header);
+    }
+
     private static void AssertSeparatorPlacement(IReadOnlyList<MainMenuItemViewModel> items)
     {
         Assert.NotEmpty(items);
@@ -135,7 +229,8 @@ public class FeatureContextMenuTests
 
     private sealed class FakeFeaturePlugin(
         IReadOnlyList<EntryCommandContribution> commands,
-        IReadOnlyCollection<MenuContribution> menus)
+        IReadOnlyCollection<MenuContribution> menus,
+        IReadOnlyCollection<MenuContribution>? contextMenus = null)
         : ICatalogFeaturePluginCapability, IMenuPluginCapability
     {
         public event EventHandler? DataChanged
@@ -153,6 +248,7 @@ public class FeatureContextMenuTests
         public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => commands;
         public int EntryExecutions { get; private set; }
         public int MenuExecutions { get; private set; }
+        public string? LastMenuCommandId { get; private set; }
 
         public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogRecord entry,
             CancellationToken cancellationToken = default)
@@ -163,10 +259,14 @@ public class FeatureContextMenuTests
 
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() => menus;
 
+        public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() =>
+            contextMenus ?? [];
+
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default)
         {
             MenuExecutions++;
+            LastMenuCommandId = commandId;
             return Task.CompletedTask;
         }
     }
