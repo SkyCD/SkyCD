@@ -1,13 +1,15 @@
 using System.Linq;
 using Avalonia.Controls;
 using SkyCD.Documents;
+using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 
 namespace SkyCD.App.Views;
 
-internal sealed class MainWindowSessionState(AppOptionsDocumentRepository repository)
+internal sealed class MainWindowSessionState(AppOptionsDocumentRepository repository,
+    IRepository<CatalogWorkingStateDocument> catalogWorkingState)
 {
     public void Save(Window window, ColumnDefinition treePaneColumn, MainWindowViewModel vm)
     {
@@ -21,10 +23,10 @@ internal sealed class MainWindowSessionState(AppOptionsDocumentRepository reposi
         options.Browser.SortMode = vm.CurrentSortMode;
         options.Browser.SortDescending = vm.IsSortDescending;
         options.Browser.DetailsColumns = vm.GetDetailsColumnSettings().ToList();
-        if (!string.IsNullOrWhiteSpace(vm.CurrentCatalogPath))
-        {
-            options.LastOpenedCatalogPath = vm.CurrentCatalogPath;
-        }
         repository.Save(AppOptionsDocument.DocumentId, options);
+        SaveCatalogPath(vm.CurrentCatalogPath);
     }
+
+    public void SaveCatalogPath(string? path) => catalogWorkingState.Save(CatalogWorkingStateDocument.DocumentId,
+        new CatalogWorkingStateDocument { LastOpenedCatalogPath = path });
 }

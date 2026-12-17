@@ -42,9 +42,10 @@ public sealed class PluginHostApiAdapterTests
         var api = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, _) => { }).ForPlugin("skycd.read-test");
 
-        var entries = await api.ReadDocumentsAsync().ToArrayAsync();
+        using var boundRepository = api.GetCatalogRepository();
+        var entries = await boundRepository.ReadDocumentsAsync().ToArrayAsync();
 
-        Assert.Equal("catalog.cd", api.OpenedCatalogPath);
+        Assert.NotEmpty(boundRepository.Id);
         Assert.Equal(3, entries.Length);
         var movie = Assert.Single(entries, entry => entry.Id == "matrix");
         Assert.Equal("/Library/Movies/The Matrix", movie.Path);

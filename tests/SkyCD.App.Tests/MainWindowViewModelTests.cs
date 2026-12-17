@@ -1304,20 +1304,18 @@ public class MainWindowViewModelTests
     }
 
     [Fact]
-    public void CatalogApiPathFollowsSaveAsAndNewCatalog()
+    public void OpenCatalogStatePathFollowsSaveAsAndNewCatalog()
     {
         using var vm = CreateViewModel();
         var state = new OpenCatalogState();
         vm.AttachOpenCatalogState(state);
-        var api = new CatalogServiceHost(state, () => vm, (_, _) => { }).ForPlugin("skycd.read-test");
-
         vm.CompleteSaveCatalogAs("catalog.scd");
 
-        Assert.Equal("catalog.scd", api.OpenedCatalogPath);
+        Assert.Equal("catalog.scd", state.Path);
 
         vm.CompleteNewCatalog();
 
-        Assert.Null(api.OpenedCatalogPath);
+        Assert.Null(state.Path);
     }
 
     [Fact]

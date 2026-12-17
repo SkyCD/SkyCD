@@ -15,7 +15,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 namespace SkyCD.Presentation.Catalog;
 
 internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
-    Func<IReadOnlySet<string>>? resolveSecretNames = null)
+    Func<IReadOnlySet<string>>? resolveSecretNames = null, int? boundGeneration = null, Func<bool>? isAvailable = null)
 {
     private static readonly ConditionalWeakTable<CatalogRecord, Capture> Captures = new();
 
@@ -33,9 +33,10 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ObjectDisposedException.ThrowIf(isAvailable?.Invoke() == false, this);
         var repository = catalog.Repository;
         var generation = catalog.Generation;
-        if (repository is null)
+        if (repository is null || (boundGeneration.HasValue && boundGeneration.Value != generation))
         {
             return emptyResult;
         }
@@ -43,6 +44,7 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         return DatabaseGate.Run(repository.Collection.Database, () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            ObjectDisposedException.ThrowIf(isAvailable?.Invoke() == false, this);
             if (!ReferenceEquals(catalog.Repository, repository) || catalog.Generation != generation)
             {
                 return emptyResult;

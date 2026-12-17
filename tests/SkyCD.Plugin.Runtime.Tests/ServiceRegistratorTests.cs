@@ -43,7 +43,7 @@ public sealed class ServiceRegistratorTests
             manager.Connect("default", databasePath);
             return manager;
         }, Reuse.Singleton);
-        provider.Register<RepositoryManager>(Reuse.Singleton);
+        provider.RegisterDelegate<RepositoryManager>(resolver => new RepositoryManager(resolver.Resolve<DatabaseManager>()), Reuse.Singleton);
 
         var pluginById = new Dictionary<string, DiscoveredPlugin>(StringComparer.OrdinalIgnoreCase)
         {

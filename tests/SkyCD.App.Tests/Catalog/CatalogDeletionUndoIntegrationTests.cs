@@ -674,6 +674,8 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
         Assert.Equal("interstellar", viewModel.SelectedBrowserItem?.Id);
         Assert.True(viewModel.RedoCommand.CanExecute(null));
         await viewModel.RedoCommand.ExecuteAsync(null);
+        viewModel.Dispose();
+        context.Dispose();
         using var reopened = new TestContext();
         Assert.Equal("Renamed.mkv", reopened.Catalog.Get("interstellar")!.Name);
         Assert.Equal("Offline comment", reopened.Catalog.Get("interstellar")!.Properties["Comment"]);
@@ -746,6 +748,8 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
         Assert.NotNull(request);
         request.Dialog.Name = "Renamed.mkv";
         request.Complete(true, request.Dialog.Comments);
+        viewModel.Dispose();
+        context.Dispose();
         using var reopened = new TestContext();
         var saved = reopened.Catalog.Get(entry.Id)!;
         Assert.Equal("Renamed.mkv", saved.Name);
@@ -809,6 +813,7 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
         private readonly TestWorkspace workspace = new();
         private readonly string mediaDirectory;
         private bool databaseClosed;
+        private bool disposed;
 
         public TestContext()
         {
@@ -948,6 +953,8 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
 
         public void Dispose()
         {
+            if (disposed) return;
+            disposed = true;
             try
             {
                 if (!databaseClosed)

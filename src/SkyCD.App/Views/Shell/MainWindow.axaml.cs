@@ -24,6 +24,7 @@ using SkyCD.SDK.Services;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
+using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
@@ -50,6 +51,7 @@ public partial class MainWindow : Window
     private static readonly TimeSpan PluginConfigurationTimeout = TimeSpan.FromMinutes(5);
     private readonly RepositoryManager repositoryManager;
     private readonly AppOptionsDocumentRepository appOptionsRepository;
+    private readonly IRepository<CatalogWorkingStateDocument> catalogWorkingState;
     private readonly CatalogDocumentRepository catalogRepository;
     private readonly StatusVariantDocumentRepository statusVariantRepository;
     private readonly ScanExclusionRuleDocumentRepository scanExclusionRuleRepository;
@@ -108,6 +110,7 @@ public partial class MainWindow : Window
         this.backgroundServices = backgroundServices;
         appOptionsRepository = (AppOptionsDocumentRepository)repositoryManager.For<AppOptionsDocument>();
         catalogRepository = (CatalogDocumentRepository)repositoryManager.For<CatalogDocument>();
+        catalogWorkingState = repositoryManager.For<CatalogWorkingStateDocument>();
         statusVariantRepository = (StatusVariantDocumentRepository)repositoryManager.For<StatusVariantDocument>();
         scanExclusionRuleRepository =
             (ScanExclusionRuleDocumentRepository)repositoryManager.For<ScanExclusionRuleDocument>();
@@ -125,7 +128,7 @@ public partial class MainWindow : Window
             new DesktopMainWindowLocator(),
             ServiceProvider.Resolve<ILogger<ScanCompletionService>>());
         catalogFiles = new CatalogFileActions(this);
-        sessionState = new MainWindowSessionState(appOptionsRepository);
+        sessionState = new MainWindowSessionState(appOptionsRepository, catalogWorkingState);
         InitializeComponent();
         MainBrowserItemsView.TileTypeBindingFactory = DisplayTypeBinding.Create;
         InitializeInternetFileDrag();

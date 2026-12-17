@@ -389,8 +389,6 @@ public sealed class DiscoveredPluginFactoryTests
 
     private sealed class StubCatalogService : ICatalogService
     {
-        public string? OpenedCatalogPath => null;
-
         public IQueryable<CatalogRecord> QueryDocuments() => Array.Empty<CatalogRecord>().AsQueryable();
 
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,

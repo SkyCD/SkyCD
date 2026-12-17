@@ -215,6 +215,7 @@ public partial class MainWindow
             newCatalog.AttachOpenCatalogState(window.openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
             window.DataContext = newCatalog;
             window.openCatalogState.AdvanceGeneration();
+            window.sessionState.SaveCatalogPath(null);
             await App.SynchronizeLiveSourcesAsync(window.pluginManager);
         }
 
@@ -400,6 +401,7 @@ public partial class MainWindow
                     window.openCatalogState.FormatMetadata = null;
                 if (saveAs) vm.CompleteSaveCatalogAs(targetPath, savedFormatId);
                 else vm.CompleteSaveCatalog(targetPath, savedFormatId);
+                window.sessionState.SaveCatalogPath(targetPath);
                 window.logger.LogInformation("Saved catalog with format {FormatId}.", savedFormatId);
                 return true;
             }
@@ -656,7 +658,7 @@ public partial class MainWindow
                 reloadedViewModel.CurrentCatalogPath = localPath;
                 reloadedViewModel.HasLockedCatalogProperties = hasLockedProperties;
                 CatalogPropertyProtection.NextSavePassword = null;
-                options.LastOpenedCatalogPath = localPath;
+                window.sessionState.SaveCatalogPath(localPath);
                 window.SaveAppOptions(options);
                 reloadedViewModel.CompleteOpenCatalog();
                 reloadedViewModel.AttachOpenCatalogState(window.openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());

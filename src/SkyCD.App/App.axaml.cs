@@ -89,7 +89,8 @@ public partial class App : Avalonia.Application
                 var options = optionsRepository.GetOrCreateAppOptions();
                 ApplyPluginRepositorySources(appServiceProvider.Resolve<PluginCatalog>(),
                     options.PluginRepositorySources);
-                lastOpenedCatalogPath = options.LastOpenedCatalogPath;
+                lastOpenedCatalogPath = appServiceProvider.Resolve<RepositoryManager>().For<CatalogWorkingStateDocument>()
+                    .Get(CatalogWorkingStateDocument.DocumentId)?.LastOpenedCatalogPath;
                 LocalizationService.Current.SetLanguage(options.Language);
                 RemoteCatalogMessages.Provider = new LocalizationRemoteCatalogMessageProvider();
                 StatusIconCatalog.RegisterKeys(StatusIconResolver.GetAllKeys());
@@ -222,7 +223,8 @@ public partial class App : Avalonia.Application
             appServiceProvider.Resolve<AppBackgroundServiceHost>(),
             () => desktopLifetime?.MainWindow is MainWindow window
                 ? window.EnsureActiveCatalogPasswordAsync()
-                : Task.FromResult(false));
+                : Task.FromResult(false),
+            appServiceProvider.Resolve<DatabaseManager>());
         appServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance<PluginCatalogServiceResolver>(catalogHost.ForPlugin);
