@@ -279,7 +279,7 @@ public partial class MainWindowViewModel
                     Category = toolbar.Title,
                     Label = string.IsNullOrWhiteSpace(button.Label) ? contribution.Title : button.Label,
                     Description = string.IsNullOrWhiteSpace(button.Description) ? contribution.Description : button.Description,
-                    IconPath = button.IconKey,
+                    IconPath = ToolbarIconKeys.MigrateLegacyIconReference(button.IconKey),
                     Command = command
                 };
             }).ToArray();

@@ -190,10 +190,24 @@ public sealed class PluginToolbarTests
         Assert.Contains(failures, failure => failure.Fingerprint == expected.Fingerprint);
     }
 
+    [Fact]
+    public void PluginToolbar_LegacyAssetIconReferenceIsMigratedOnLoad()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager(
+            [new TestFeature { IconKey = "/Assets/new.png" }]));
+
+        var command = Assert.Single(vm.GetToolbarCommands(TestFeature.ToolbarId));
+
+        Assert.Equal(ToolbarIconKeys.NewCatalog, command.IconPath);
+    }
+
     private sealed class TestFeature : ICatalogFeaturePluginCapability
     {
         public const string ToolbarId = "test.toolbar";
         public const string CommandId = "test.command";
+
+        public string IconKey { get; init; } = ToolbarIconKeys.Properties;
 
         public int Executions { get; private set; }
 
@@ -224,7 +238,7 @@ public sealed class PluginToolbarTests
         [
             new(ToolbarId, "Test toolbar", 0,
             [
-                new(CommandId, ToolbarIconKeys.Properties) { Label = "Action", Description = "Run the media action from the toolbar" },
+                new(CommandId, IconKey) { Label = "Action", Description = "Run the media action from the toolbar" },
                 new("missing", "ignored")
             ])
         ];

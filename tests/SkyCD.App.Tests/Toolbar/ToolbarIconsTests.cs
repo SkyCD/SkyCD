@@ -8,7 +8,6 @@ using Avalonia.Media;
 using SkyCD.App.Converters;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
-using SkyCD.Lookup.Twemoji;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
 
@@ -40,14 +39,12 @@ public sealed class ToolbarIconsTests : IDisposable
     {
         ToolbarIconResolver.ArtworkLoaderOverride = null;
         ToolbarIconResolver.GlyphLoaderOverride = null;
-        ToolbarIconResolver.AssetLoaderOverride = null;
     }
 
     public void Dispose()
     {
         ToolbarIconResolver.ArtworkLoaderOverride = null;
         ToolbarIconResolver.GlyphLoaderOverride = null;
-        ToolbarIconResolver.AssetLoaderOverride = null;
     }
 
     [Fact]
@@ -132,59 +129,70 @@ public sealed class ToolbarIconsTests : IDisposable
         Assert.Equal(["ToolbarIcon.Undo"], requested);
     }
 
-    private static readonly (string Asset, string Emoji, string Artwork)[] LegacyReplacements =
-    [
-        ("/Assets/add-from-media.png", "💿", "optical-disk"),
-        ("/Assets/add-from-folder.png", "📁", "file-folder"),
-        ("/Assets/add-from-internet.png", "🌍", "globe-showing-europe-africa"),
-        ("/Assets/capture-camera.png", "📹", "video-camera"),
-        ("/Assets/new.png", "📄", "page-facing-up"),
-        ("/Assets/open.png", "📂", "open-file-folder"),
-        ("/Assets/save.png", "💾", "floppy-disk"),
-        ("/Assets/network-folder.ico", "🗃", "card-file-box"),
-    ];
-
-    [Fact]
-    public void Resolver_PaintsLegacyAssetPathsWithTheirTwemojiReplacements()
+    [Theory]
+    [InlineData("/Assets/new.png", ToolbarIconKeys.NewCatalog)]
+    [InlineData("/Assets/open.png", ToolbarIconKeys.OpenCatalog)]
+    [InlineData("/Assets/save.png", ToolbarIconKeys.SaveCatalog)]
+    [InlineData("  /Assets/open.png  ", ToolbarIconKeys.OpenCatalog)]
+    [InlineData("ToolbarIcon.Undo", ToolbarIconKeys.Undo)]
+    [InlineData("/Assets/plugin-custom.png", "/Assets/plugin-custom.png")]
+    public void ToolbarIconKeys_MigrateLegacyAssetReferences(string reference, string expected)
     {
-        // Issue #3129: every deleted raster asset paints its Twemoji replacement, verified against the
-        // lookup library, and never reaches the bitmap loader.
-        ToolbarIconResolver.GlyphLoaderOverride = key =>
-            throw new InvalidOperationException($"Unexpected glyph lookup for '{key}'.");
-        ToolbarIconResolver.AssetLoaderOverride = path =>
-            throw new InvalidOperationException($"Unexpected bitmap load for '{path}'.");
-
-        foreach (var (asset, emoji, artwork) in LegacyReplacements)
-        {
-            Assert.Equal(artwork, TwemojiAssetCatalog.FindByEmoji(emoji)?.Name);
-            var image = Assert.IsType<DrawingImage>(ToolbarIconResolver.Resolve(asset));
-            Assert.True(image.Size.Width > 0);
-            Assert.True(image.Size.Height > 0);
-            Assert.Same(IconArtworkResolver.Shared.ResolveEmoji(emoji), image);
-            Assert.Same(image, ToolbarIconResolver.Resolve(asset));
-        }
+        Assert.Equal(expected, ToolbarIconKeys.MigrateLegacyIconReference(reference));
     }
 
     [Fact]
-    public void Resolver_KeepsAssetPathsOnTheBitmapPath()
+    public void ToolbarIconKeys_LeaveEmptyReferencesEmpty()
     {
-        // Issue #3129 deleted every packaged asset, so the bitmap branch only serves paths with no
-        // Twemoji replacement — a plugin or persisted reference the lookup does not cover.
-        var assetRequests = new System.Collections.Generic.List<string>();
-        ToolbarIconResolver.GlyphLoaderOverride = key =>
-            throw new InvalidOperationException($"Unexpected glyph lookup for '{key}'.");
-        ToolbarIconResolver.AssetLoaderOverride = path =>
+        Assert.Null(ToolbarIconKeys.MigrateLegacyIconReference(null));
+        Assert.Equal(string.Empty, ToolbarIconKeys.MigrateLegacyIconReference(string.Empty));
+    }
+
+    [Fact]
+    public void SavedLayout_RendersThroughCanonicalIconKeys()
+    {
+        // Issue #3148: a saved layout only stores command ids, so loading it resolves the canonical
+        // ToolbarIcon.* keys without needing a deleted-asset alias table in the icon resolver.
+        var options = new AppOptionsDocument
         {
-            assetRequests.Add(path);
-            return CreateGlyphImage();
+            ActiveToolbarId = MainWindowViewModel.FileToolbarId,
+            Toolbar =
+            [
+                ToolbarItemDocument.Command(ToolbarCommandIds.NewCatalog),
+                ToolbarItemDocument.Command(ToolbarCommandIds.OpenCatalog),
+                ToolbarItemDocument.Command(ToolbarCommandIds.SaveCatalog)
+            ]
         };
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        vm.LoadToolbarLayout(options.Toolbar, options.ActiveToolbarId, options.PluginToolbarLayouts,
+            options.VisibleToolbarIds, options.TopToolbarIds, options.BottomToolbarIds, options.ToolbarPositions);
 
-        var first = ToolbarIconResolver.Resolve("/Assets/plugin-custom.png");
-        var second = ToolbarIconResolver.Resolve("/Assets/plugin-custom.png");
+        Assert.Equal(
+            [ToolbarCommandIds.NewCatalog, ToolbarCommandIds.OpenCatalog, ToolbarCommandIds.SaveCatalog],
+            vm.ToolbarEntries.Select(entry => entry.CommandId));
+        var commands = vm.ToolbarCommands().ToDictionary(command => command.Id, StringComparer.Ordinal);
+        Assert.All(vm.ToolbarEntries, entry =>
+        {
+            var iconPath = commands[entry.CommandId!].IconPath;
+            Assert.StartsWith(ToolbarIconResolver.GlyphKeyPrefix, iconPath, StringComparison.Ordinal);
+            Assert.NotNull(ToolbarIconResolver.Resolve(iconPath));
+        });
+    }
 
-        Assert.NotNull(first);
-        Assert.Same(first, second);
-        Assert.Equal(["/Assets/plugin-custom.png"], assetRequests);
+    [Theory]
+    [InlineData("/Assets/add-from-media.png")]
+    [InlineData("/Assets/add-from-folder.png")]
+    [InlineData("/Assets/add-from-internet.png")]
+    [InlineData("/Assets/capture-camera.png")]
+    [InlineData("/Assets/new.png")]
+    [InlineData("/Assets/open.png")]
+    [InlineData("/Assets/save.png")]
+    [InlineData("/Assets/network-folder.ico")]
+    public void Resolver_RejectsDeletedLegacyAssetPaths(string asset)
+    {
+        // Issue #3148: deleted raster aliases are migrated before reaching the resolver; the resolver
+        // has no alias table and fails loudly for a stale asset reference.
+        Assert.Throws<InvalidOperationException>(() => ToolbarIconResolver.Resolve(asset));
     }
 
     [Fact]

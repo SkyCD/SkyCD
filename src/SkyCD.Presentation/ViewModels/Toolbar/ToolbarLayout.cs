@@ -91,6 +91,30 @@ public static class ToolbarIconKeys
     public const string Tags = "ToolbarIcon.Tags";
     public const string Collections = "ToolbarIcon.Collections";
     public const string SaveSearchAsCollection = "ToolbarIcon.SaveSearchAsCollection";
+
+    private static readonly IReadOnlyDictionary<string, string> LegacyAssetKeys =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["/Assets/new.png"] = NewCatalog,
+            ["/Assets/open.png"] = OpenCatalog,
+            ["/Assets/save.png"] = SaveCatalog,
+        };
+
+    /// <summary>
+    /// Translates a legacy raster asset reference from a plugin toolbar descriptor or older persisted
+    /// configuration to its stable toolbar key. References that are already keys, or that name another
+    /// asset path, are returned trimmed unchanged.
+    /// </summary>
+    public static string? MigrateLegacyIconReference(string? iconReference)
+    {
+        if (string.IsNullOrWhiteSpace(iconReference))
+        {
+            return iconReference;
+        }
+
+        var reference = iconReference.Trim();
+        return LegacyAssetKeys.TryGetValue(reference, out var key) ? key : reference;
+    }
 }
 
 /// <summary>

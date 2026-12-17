@@ -17,10 +17,8 @@ public sealed class ToolbarCommandDescriptor
 
     /// <summary>
     /// Icon reference: a key of the toolbar artwork (<c>ToolbarIcon.Undo</c>, colored Twemoji first and the
-    /// glyph dictionary <c>avares://SkyCD.App/Styles/ToolbarIcons.axaml</c> as fallback) or a plain
-    /// application asset path, which paints its real-emoji Twemoji variant when the lookup covers it
-    /// (issue #3129). Every toolbar command carries one; null only means a text-only button, which no
-    /// shipped command uses.
+    /// glyph dictionary <c>avares://SkyCD.App/Styles/ToolbarIcons.axaml</c> as fallback). Every toolbar command
+    /// carries one; null only means a text-only button, which no shipped command uses.
     /// </summary>
     public string? IconPath { get; init; }
 
