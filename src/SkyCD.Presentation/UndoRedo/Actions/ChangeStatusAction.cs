@@ -3,7 +3,6 @@ using System;
 using SkyCD.Core.UndoRedo;
 using SkyCD.Documents.Repository;
 using SkyCD.Documents;
-using SkyCD.Documents.Collections;
 
 namespace SkyCD.Presentation.UndoRedo.Actions
 {
@@ -49,19 +48,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
             if (doc is null)
                 return Task.CompletedTask;
 
-            var updatedDoc = new CatalogDocument
-            {
-                Id = doc.Id,
-                Name = doc.Name,
-                ParentId = doc.ParentId,
-                Type = doc.Type,
-                Size = doc.Size,
-                ChildrenCount = doc.ChildrenCount,
-                ContentsState = doc.ContentsState,
-                Status = toStatus,
-                UnresolvedAscdStatus = unresolvedAscdStatus,
-                Properties = new PropertiesCollection(doc.Properties)
-            };
+            var updatedDoc = doc.WithStatus(toStatus, unresolvedAscdStatus);
             _repository.Save(_documentId, updatedDoc);
             return Task.CompletedTask;
         }

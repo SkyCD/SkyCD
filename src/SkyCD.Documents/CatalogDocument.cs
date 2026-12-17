@@ -121,25 +121,36 @@ public sealed class CatalogDocument
     /// <summary>Returns a copy carrying the replacement properties and the current presentation projections.</summary>
     public CatalogDocument WithProperties(PropertiesCollection properties) => CopyWith(Name, properties);
 
-    private CatalogDocument CopyWith(string name, PropertiesCollection properties) => new()
-    {
-        Id = Id,
-        Name = name,
-        ParentId = ParentId,
-        Type = Type,
-        Size = Size,
-        ChildrenCount = ChildrenCount,
-        ContentsState = ContentsState,
-        Status = Status,
-        UnresolvedAscdStatus = UnresolvedAscdStatus,
-        Properties = properties,
-        ProjectedLocation = ProjectedLocation,
-        displayName = displayName,
-        badgeText = badgeText,
-        badgeIcon = badgeIcon,
-        badgeTooltip = badgeTooltip,
-        badgeAttention = badgeAttention
-    };
+    /// <summary>Returns a copy carrying replacement catalog status fields and the current presentation projections.</summary>
+    public CatalogDocument WithStatus(string? status, string? unresolvedAscdStatus) =>
+        CopyWith(Name, new PropertiesCollection(Properties), status, unresolvedAscdStatus, replaceStatus: true);
+
+    private CatalogDocument CopyWith(
+        string name,
+        PropertiesCollection properties,
+        string? status = null,
+        string? unresolvedAscdStatus = null,
+        bool replaceStatus = false,
+        long? size = null,
+        long? childrenCount = null) => new()
+        {
+            Id = Id,
+            Name = name,
+            ParentId = ParentId,
+            Type = Type,
+            Size = size ?? Size,
+            ChildrenCount = childrenCount ?? ChildrenCount,
+            ContentsState = ContentsState,
+            Status = replaceStatus ? status : Status,
+            UnresolvedAscdStatus = replaceStatus ? unresolvedAscdStatus : UnresolvedAscdStatus,
+            Properties = properties,
+            ProjectedLocation = ProjectedLocation,
+            displayName = displayName,
+            badgeText = badgeText,
+            badgeIcon = badgeIcon,
+            badgeTooltip = badgeTooltip,
+            badgeAttention = badgeAttention
+        };
 
     private string? displayName;
 
@@ -235,25 +246,7 @@ public sealed class CatalogDocument
             properties[SizeKnownPropertyKey] = false;
         }
 
-        return new CatalogDocument
-        {
-            Id = Id,
-            Name = Name,
-            ParentId = ParentId,
-            Type = Type,
-            Size = size,
-            ChildrenCount = childrenCount,
-            ContentsState = ContentsState,
-            Status = Status,
-            UnresolvedAscdStatus = UnresolvedAscdStatus,
-            Properties = properties,
-            ProjectedLocation = ProjectedLocation,
-            displayName = displayName,
-            badgeText = badgeText,
-            badgeIcon = badgeIcon,
-            badgeTooltip = badgeTooltip,
-            badgeAttention = badgeAttention
-        };
+        return CopyWith(Name, properties, size: size, childrenCount: childrenCount);
     }
 
     public string IconGlyph => ResolveIconGlyph();
