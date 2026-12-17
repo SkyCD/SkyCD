@@ -28,12 +28,6 @@
           "Microsoft.TestPlatform.TestHost": "18.11.0"
         }
       },
-      "SkyCD.Plugin.Feature.Loans": {
-        "type": "Direct",
-        "requested": "[0.1.1, 0.1.1]",
-        "resolved": "0.1.1",
-        "contentHash": "Ujqon6ij4EyWKSYO9iqcfp11xC1zRhlf6MXH3D69DFxBD1Wgnz7vkAke8NieR3yZNkh7Cqv/JbacyXsviEiguw=="
-      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.90, 3.0.0-alpha.90]",

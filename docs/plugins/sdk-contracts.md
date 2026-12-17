@@ -335,6 +335,16 @@ suite uses fixture capabilities to test the host surfaces exposed by the SDK. Th
 [shared release workflow](shared-release-workflow.md) runs the plugin's own tests and checks
 installation of the selected package in SkyCD.
 
+Host CI uses the in-repository configuration fixture for discovery, localization and Options
+integration. Plugin-specific Loans UI conformance checks can be run on demand with a compatible
+Loans source checkout by passing its project path to the host test project:
+
+```sh
+dotnet test tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj -c Release \
+  -p:SkyCDLoansTestProject=/path/to/Loans/src/SkyCD.Plugin.Feature.Loans/SkyCD.Plugin.Feature.Loans.csproj \
+  -p:SkyCDHostRoot="$PWD" --filter FullyQualifiedName~OptionsContributedPageLayoutTests
+```
+
 - [JSON catalog export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Json.Export) compiles against the `SkyCD.SDK` package and demonstrates `IFileExporter`.
 - [Sample Modal](https://github.com/SkyCD/SkyCD.Plugin.Sample.Modal) demonstrates modal registration and typed request/response payload contracts (`IModalPluginCapability`).
 - [Sample Configuration](https://github.com/SkyCD/SkyCD.Plugin.Sample.Config) demonstrates embedded Options drafts (see above).
