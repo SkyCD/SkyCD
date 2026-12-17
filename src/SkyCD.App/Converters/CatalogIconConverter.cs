@@ -169,8 +169,8 @@ public sealed class CatalogIconConverter : IValueConverter
         {
             try
             {
-                // The default file icon paints the Twemoji replacement of the deleted legacy asset
-                // (issue #3129), resolved the same way as every other icon in the shared pipeline.
+                // The default file icon paints the Twemoji optical disk, resolved the same way as
+                // every other icon in the shared pipeline.
                 return defaultFileIcon ??= IconArtworkResolver.Create(Twemoji.OpticalDisk);
             }
             catch

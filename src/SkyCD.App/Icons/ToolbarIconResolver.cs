@@ -2,12 +2,9 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
-using Avalonia.Platform;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
-using IconifyBundle;
 
 namespace SkyCD.App.Icons;
 
@@ -15,9 +12,7 @@ namespace SkyCD.App.Icons;
 /// Resolves a <c>ToolbarCommandDescriptor.IconPath</c> to the image a toolbar button or an Options list row
 /// shows (issue #933). A key of the form <c>ToolbarIcon.*</c> is colored Twemoji artwork (issue #1022); a key
 /// no longer covered falls back to the project-owned glyph dictionary
-/// <c>avares://SkyCD.App/Styles/ToolbarIcons.axaml</c>. A legacy application asset path such as
-/// <c>/Assets/new.png</c> paints its Twemoji replacement from the table below (issue #3129),
-/// and only a path with no replacement is still loaded as a bitmap.
+/// <c>avares://SkyCD.App/Styles/ToolbarIcons.axaml</c>. Any other reference fails loudly.
 /// </summary>
 /// <remarks>
 /// An icon is a <see cref="DrawingImage"/>, so it rerenders at any scaling instead of being resampled. The
@@ -39,47 +34,23 @@ public static class ToolbarIconResolver
     /// <summary>Glyph images by theme variant; a theme switch resolves the other variant on demand.</summary>
     private static readonly ConcurrentDictionary<ThemeVariant, Dictionary<string, IImage>> GlyphsByVariant = new();
 
-    /// <summary>Bitmap assets by application asset path.</summary>
-    private static readonly ConcurrentDictionary<string, IImage> Assets = new(StringComparer.Ordinal);
-
-    /// <summary>
-    /// The Twemoji replacement behind every deleted legacy raster asset (issue #3129). Each entry names a
-    /// <see cref="Twemoji"/> member directly so IconifyBundle materialises its artwork at compile time.
-    /// </summary>
-    private static readonly IReadOnlyDictionary<string, Func<Icon>> LegacyArtwork =
-        new Dictionary<string, Func<Icon>>(StringComparer.Ordinal)
-        {
-            ["/Assets/add-from-media.png"] = () => Twemoji.OpticalDisk,
-            ["/Assets/add-from-folder.png"] = () => Twemoji.FileFolder,
-            ["/Assets/add-from-internet.png"] = () => Twemoji.GlobeShowingEuropeAfrica,
-            ["/Assets/capture-camera.png"] = () => Twemoji.VideoCamera,
-            ["/Assets/new.png"] = () => Twemoji.PageFacingUp,
-            ["/Assets/open.png"] = () => Twemoji.OpenFileFolder,
-            ["/Assets/save.png"] = () => Twemoji.FloppyDisk,
-            ["/Assets/network-folder.ico"] = () => Twemoji.CardFileBox,
-        };
-
     /// <summary>
     /// Seam for tests: return the colored image for a key, or null to take the monochrome glyph branch.
     /// </summary>
     internal static Func<string, IImage?>? ArtworkLoaderOverride { get; set; }
 
     /// <summary>
-    /// Seam for tests: return the fallback glyph for a key, or null when the reference is not a glyph at all
-    /// (a plain asset path), so the test exercises the real asset branch.
+    /// Seam for tests: return the fallback glyph for a key, or null to exercise the missing-glyph failure.
     /// </summary>
     internal static Func<string, IImage?>? GlyphLoaderOverride { get; set; }
-
-    /// <summary>Seam so tests exercise the real resolver without opening the packed bitmap assets.</summary>
-    internal static Func<string, IImage?>? AssetLoaderOverride { get; set; }
 
     /// <summary>
     /// Returns the icon for a descriptor icon reference, or null when the reference is empty — a separator
     /// or a deliberately text-only button.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// The reference names neither a glyph nor a packaged asset; a broken icon fails loudly instead of
-    /// silently degrading the toolbar to text only.
+    /// The reference is not a toolbar icon key; a broken icon fails loudly instead of silently degrading
+    /// the toolbar to text only.
     /// </exception>
     public static IImage? Resolve(string? iconPath)
     {
@@ -89,37 +60,15 @@ public static class ToolbarIconResolver
         }
 
         var reference = iconPath.Trim();
-        if (reference.StartsWith(GlyphKeyPrefix, StringComparison.Ordinal))
-        {
-            // Colored Twemoji artwork first; a key it does not cover keeps its monochrome glyph.
-            return (ArtworkLoaderOverride is { } artworkLoader ? artworkLoader(reference) : TwemojiToolbarIcons.Load(reference))
-                ?? ResolveFallbackGlyph(reference)
-                ?? throw MissingGlyph(reference);
-        }
-
-        if (Assets.TryGetValue(reference, out var cached))
-        {
-            return cached;
-        }
-
-        if (!reference.StartsWith('/'))
+        if (!reference.StartsWith(GlyphKeyPrefix, StringComparison.Ordinal))
         {
             throw MissingGlyph(reference);
         }
 
-        // Colored Twemoji artwork first, so every legacy asset path paints its replacement; a path with
-        // no replacement keeps loading as a bitmap for compatibility with persisted references.
-        var image = (LegacyArtwork.TryGetValue(reference, out var legacy) ? IconArtworkResolver.Create(legacy()) : null)
-            ?? (AssetLoaderOverride is { } assetLoader
-                ? assetLoader(reference)
-                : new Avalonia.Media.Imaging.Bitmap(AssetLoader.Open(new Uri($"avares://SkyCD.App{reference}"))));
-        if (image is null)
-        {
-            throw new InvalidOperationException($"Toolbar icon asset '{reference}' could not be loaded.");
-        }
-
-        Assets[reference] = image;
-        return image;
+        // Colored Twemoji artwork first; a key it does not cover keeps its monochrome glyph.
+        return (ArtworkLoaderOverride is { } artworkLoader ? artworkLoader(reference) : TwemojiToolbarIcons.Load(reference))
+            ?? ResolveFallbackGlyph(reference)
+            ?? throw MissingGlyph(reference);
     }
 
     private static IImage? ResolveFallbackGlyph(string reference) =>
@@ -192,5 +141,5 @@ public static class ToolbarIconResolver
     }
 
     private static InvalidOperationException MissingGlyph(string reference) =>
-        new($"Toolbar icon '{reference}' is neither colored Twemoji artwork, a glyph of {GlyphDictionaryPath} nor an application asset path.");
+        new($"Toolbar icon '{reference}' is neither colored Twemoji artwork nor a glyph of {GlyphDictionaryPath}.");
 }

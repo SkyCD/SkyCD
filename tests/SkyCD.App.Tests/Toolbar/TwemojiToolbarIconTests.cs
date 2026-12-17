@@ -26,7 +26,6 @@ public sealed class TwemojiToolbarIconTests : IDisposable
         TwemojiToolbarIcons.LoaderOverride = null;
         ToolbarIconResolver.ArtworkLoaderOverride = null;
         ToolbarIconResolver.GlyphLoaderOverride = null;
-        ToolbarIconResolver.AssetLoaderOverride = null;
     }
 
     /// <summary>
