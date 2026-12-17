@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Plugin.Runtime.Configuration;
@@ -60,7 +61,8 @@ public sealed class PluginRuntimeSynchronizer(
 
     /// <summary>Builds a discovery snapshot with the same folder fallback for startup and Options.</summary>
     internal PluginDiscovery BuildDiscovery(string? configuredPluginPath, CancellationToken cancellationToken = default) =>
-        pluginManager.BuildDiscovery(IncludeLegacyMarketplaceFolder(ResolveDiscoveryPath(configuredPluginPath)),
+        pluginManager.BuildDiscovery(
+            PluginRootResolver.AppendLegacyMarketplaceRoot(ResolveDiscoveryPath(configuredPluginPath)),
             hostVersionProvider.Current, cancellationToken);
 
     /// <summary>
@@ -126,13 +128,5 @@ public sealed class PluginRuntimeSynchronizer(
         }
 
         return configuredPath ?? string.Empty;
-    }
-
-    private static string IncludeLegacyMarketplaceFolder(string? configuredPath)
-    {
-        var legacy = PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot;
-        return Directory.Exists(legacy)
-            ? string.Join(Path.PathSeparator, configuredPath, legacy)
-            : configuredPath ?? string.Empty;
     }
 }

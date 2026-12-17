@@ -145,9 +145,8 @@ public sealed class CliHost(
         }
 
         string? pluginPath = null;
-        var pluginDiscoveryBusyMessage = TryDiscoverPlugins(() => pluginPath = IncludeLegacyMarketplaceFolder(
-            TryReadPluginPathFromAppSettings(cliServiceProvider),
-            PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot));
+        var pluginDiscoveryBusyMessage = TryDiscoverPlugins(() => pluginPath =
+            PluginRootResolver.AppendLegacyMarketplaceRoot(TryReadPluginPathFromAppSettings(cliServiceProvider)));
         if (pluginDiscoveryBusyMessage is not null)
         {
             await stderr.WriteLineAsync(pluginDiscoveryBusyMessage);
@@ -344,21 +343,6 @@ public sealed class CliHost(
                installedPath is not null && !string.Equals(path, installedPath, StringComparison.Ordinal)
             ? string.Join(Path.PathSeparator, installedPath, deployed)
             : path;
-    }
-
-    internal static string IncludeLegacyMarketplaceFolder(string? configuredPath, string legacyPluginRoot)
-    {
-        var paths = (configuredPath ?? string.Empty)
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(Path.GetFullPath)
-            .ToList();
-        var legacyPath = Path.GetFullPath(legacyPluginRoot);
-        if (Directory.Exists(legacyPath) && !paths.Contains(legacyPath, StringComparer.OrdinalIgnoreCase))
-        {
-            paths.Add(legacyPath);
-        }
-
-        return string.Join(Path.PathSeparator, paths);
     }
 
     private static IContainer CreateCliExecutionServiceProvider()

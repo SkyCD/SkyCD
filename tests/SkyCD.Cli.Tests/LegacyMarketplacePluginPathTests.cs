@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
+using SkyCD.Core.Plugins.Installation;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestSupport;
@@ -24,7 +25,7 @@ public sealed class LegacyMarketplacePluginPathTests
         File.Copy(Path.Combine(installedPlugins, pluginProject, assembly),
             Path.Combine(legacyPlugin, assembly));
 
-        var discoveryPath = CliHost.IncludeLegacyMarketplaceFolder(installedPath, legacyRoot);
+        var discoveryPath = PluginRootResolver.AppendLegacyMarketplaceRoot(installedPath, legacyRoot);
 
         Assert.Equal(string.Join(Path.PathSeparator, installedPath, legacyRoot), discoveryPath);
         var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
@@ -57,6 +58,20 @@ public sealed class LegacyMarketplacePluginPathTests
         var installedPath = workspace.CreateDirectory("InstalledPlugins");
 
         Assert.Equal(installedPath,
-            CliHost.IncludeLegacyMarketplaceFolder(installedPath, workspace.GetPath("MissingMarketplacePlugins")));
+            PluginRootResolver.AppendLegacyMarketplaceRoot(installedPath, workspace.GetPath("MissingMarketplacePlugins")));
+    }
+
+    [Fact]
+    public void DiscoveryPath_DeduplicatesConfiguredAndLegacyRoots()
+    {
+        using var workspace = new TestWorkspace();
+        var installedPath = workspace.CreateDirectory("InstalledPlugins");
+        var legacyRoot = workspace.CreateDirectory(Path.Combine("state", "plugins"));
+
+        var discoveryPath = PluginRootResolver.AppendLegacyMarketplaceRoot(
+            string.Join(Path.PathSeparator, installedPath, legacyRoot, Path.Combine(installedPath, ".")),
+            legacyRoot);
+
+        Assert.Equal(string.Join(Path.PathSeparator, installedPath, legacyRoot), discoveryPath);
     }
 }
