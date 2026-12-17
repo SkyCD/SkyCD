@@ -27,6 +27,9 @@ public sealed class CatalogDocument
 
     [ParentId] public string? ParentId { get; init; }
 
+    /// <summary>The source parent of a detached entry in a temporary output catalog.</summary>
+    public string? OriginalParentId { get; init; }
+
     public CatalogDocumentType Type { get; init; } = CatalogDocumentType.File;
 
     public long Size { get; init; }
@@ -137,6 +140,7 @@ public sealed class CatalogDocument
             Id = Id,
             Name = name,
             ParentId = ParentId,
+            OriginalParentId = OriginalParentId,
             Type = Type,
             Size = size ?? Size,
             ChildrenCount = childrenCount ?? ChildrenCount,

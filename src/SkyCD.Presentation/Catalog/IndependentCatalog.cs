@@ -56,7 +56,6 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
     public OpenCatalogState State => state;
     public RepositoryManager Repositories { get; }
     public bool IsTemporary => temporary;
-    public IReadOnlyDictionary<string, string?> OriginalParents { get; private set; } = new Dictionary<string, string?>();
     public void VerifyAccess() => ObjectDisposedException.ThrowIf(disposed, this);
 
     public IQueryable<CatalogRecord> QueryDocuments()
@@ -110,9 +109,9 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
                 output = CatalogRecordProjection.Project(document, document.Properties.ToDictionary(StringComparer.Ordinal));
             }
 
-            originalParents.Add(record.Id, output.ParentId);
             if (output.ParentId is { } parent && !ids.Contains(parent))
             {
+                originalParents.Add(record.Id, parent);
                 var properties = output.Properties.ToDictionary(StringComparer.Ordinal);
                 properties.Remove("Path");
                 output = output with { ParentId = null, Path = null, Properties = properties };
@@ -122,8 +121,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
             staged.Add(output);
         }
 
-        await new CatalogRecordReplacement(state, allowArchiveParent: true).ReplaceAsync(staged.ToAsyncEnumerable(), cancellationToken).ConfigureAwait(false);
-        OriginalParents = originalParents;
+        await new CatalogRecordReplacement(state, allowArchiveParent: true, originalParents).ReplaceAsync(staged.ToAsyncEnumerable(), cancellationToken).ConfigureAwait(false);
         if (source is not null)
         {
             var sourceName = source.Repository.Collection.Name;

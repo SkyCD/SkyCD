@@ -46,22 +46,22 @@ internal sealed class CatalogWriteSource
             var output = CatalogWritePreparation.ProjectOutput(document, row, locationsById);
             return output with
             {
-                ParentId = working!.OriginalParents.GetValueOrDefault(document.Id, output.ParentId),
+                ParentId = document.OriginalParentId ?? output.ParentId,
                 Properties = output.Properties.ToDictionary(property => property.Key,
                     property => (secretNames?.Contains(property.Key) == true ||
                         InternetSourceRefreshSettings.IsCredentialStorageProperty(property.Key) ||
                         CatalogPropertyProtection.IsEncrypted(property.Value)) ? "•••" : property.Value,
                     StringComparer.Ordinal)
             };
-        });
+        }, originalParents: standalone);
         Output = CreateView(document => CatalogWritePreparation.ProjectOutput(document,
             CatalogSaveSnapshot.BuildRow(document), locationsById));
         var metadata = CatalogWritePreparation.BuildMetadata(tags, locations);
         Metadata = metadata.Count == 0 ? null : metadata;
 
-        ICatalogReadRepository CreateView(Func<CatalogDocument, CatalogRecord> project) => new WriterView(
+        ICatalogReadRepository CreateView(Func<CatalogDocument, CatalogRecord> project, bool originalParents = false) => new WriterView(
             new CatalogSnapshotReader(state, secretNames is null ? null : () => secretNames, generation,
-                projectRecord: project, verifySource: VerifyCurrent), standalone);
+                projectRecord: project, verifySource: VerifyCurrent), standalone, originalParents);
     }
 
     public ICatalogReadRepository Assessment { get; }
@@ -87,9 +87,9 @@ internal sealed class CatalogWriteSource
         return (row.GetLong("count"), row.GetLong("sequence"));
     });
 
-    private sealed class WriterView(CatalogSnapshotReader reader, bool preserveInsertionOrder) : ICatalogReadRepository
+    private sealed class WriterView(CatalogSnapshotReader reader, bool preserveInsertionOrder, bool originalParents) : ICatalogReadRepository
     {
         public IQueryable<CatalogRecord> QueryDocuments() => new CatalogDocumentQuery<CatalogRecord>(
-            new CatalogQueryProvider(reader, preserveInsertionOrder: preserveInsertionOrder), null);
+            new CatalogQueryProvider(reader, preserveInsertionOrder: preserveInsertionOrder, originalParents: originalParents), null);
     }
 }

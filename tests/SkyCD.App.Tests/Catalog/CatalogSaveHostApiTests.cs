@@ -191,6 +191,7 @@ public sealed class CatalogSaveHostApiTests
         var writer = CreateFileFormats(repositories, state, () => formats).GetWriter("parent-assessment");
         var losses = await writer.AssessDataLossAsync("selection.txt", part);
         Assert.Contains(losses, loss => loss.Name == FileFormatDataLossFields.ParentId && loss.Sample == "parent");
+        await writer.WriteAsync(workspace.GetPath("selection.txt"), part);
     }
 
     [Fact]
@@ -237,12 +238,21 @@ public sealed class CatalogSaveHostApiTests
         {
             var record = Assert.Single(await catalog.ReadDocumentsAsync(cancellationToken).ToArrayAsync(cancellationToken));
             Assert.Null(record.Path);
+            var query = catalog.QueryDocuments();
+            Assert.Equal(1, query.Count(entry => entry.ParentId == "parent"));
+            Assert.Equal("parent", Assert.Single(await query.Select(entry => entry.ParentId).ToListAsync(cancellationToken)));
             return [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.ParentId, 1, record.ParentId)];
         }
 
-        public Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, System.Threading.CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
+            IReadOnlyDictionary<string, object?>? metadata, System.Threading.CancellationToken cancellationToken)
+        {
+            var query = catalog.QueryDocuments();
+            Assert.Equal(1, query.Count(entry => entry.ParentId == null));
+            Assert.Null(Assert.Single(await query.Select(entry => entry.ParentId).ToListAsync(cancellationToken)));
+            await File.WriteAllTextAsync(destinationPath, "written", cancellationToken);
+            return new FileInfo(destinationPath).Length;
+        }
     }
 
     private sealed class QueryWriter : IFileWriter

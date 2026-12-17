@@ -356,7 +356,6 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         public OpenCatalogState State => host.GetApplicationState();
         public RepositoryManager? Repositories => null;
         public bool IsTemporary => false;
-        public IReadOnlyDictionary<string, string?> OriginalParents { get; } = new Dictionary<string, string?>();
 
         public void VerifyAccess()
         {

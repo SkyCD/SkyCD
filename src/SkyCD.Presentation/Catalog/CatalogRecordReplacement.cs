@@ -12,7 +12,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool allowArchiveParent = false)
+internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool allowArchiveParent = false, IReadOnlyDictionary<string, string?>? originalParents = null)
 {
     public async Task ReplaceAsync(IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
     {
@@ -25,10 +25,10 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool al
             cancellationToken.ThrowIfCancellationRequested();
             if (record is null || string.IsNullOrWhiteSpace(record.Id) || record.Name is null ||
                 (!allowArchiveParent && string.IsNullOrWhiteSpace(record.Name)) ||
-                record.Properties is null || record.Size < 0 || !Enum.IsDefined(record.Kind) ||
+                record.Properties is null || (!allowArchiveParent && record.Size < 0) || !Enum.IsDefined(record.Kind) ||
                 !Enum.IsDefined(record.ContentsState) ||
                 record.SourceType is not null && record.Kind != CatalogRecordKind.Folder ||
-                !staged.TryAdd(record.Id, CatalogRecordProjection.Import(record)))
+                !staged.TryAdd(record.Id, CatalogRecordProjection.Import(record, originalParents?.GetValueOrDefault(record.Id))))
             {
                 throw new InvalidCatalogRecordStreamException();
             }

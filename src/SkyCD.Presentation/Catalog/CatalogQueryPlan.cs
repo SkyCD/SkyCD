@@ -9,9 +9,9 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty, string defaultOrder)
+internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty, string defaultOrder, bool originalParents)
 {
-    private readonly CatalogQueryTranslation translation = new(validateTextProperty);
+    private readonly CatalogQueryTranslation translation = new(validateTextProperty, originalParents);
     private readonly List<string> filters = [];
     private readonly List<string> sortKeys = [];
     private int activeSortKeys;
@@ -24,7 +24,7 @@ internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty
 
     public static CatalogQueryPlan Parse(Expression expression, CatalogQueryProvider provider)
     {
-        var plan = new CatalogQueryPlan(provider.ValidateTextProperty, provider.DefaultOrder);
+        var plan = new CatalogQueryPlan(provider.ValidateTextProperty, provider.DefaultOrder, provider.OriginalParents);
         plan.Read(expression, provider);
         return plan;
     }
@@ -130,7 +130,7 @@ internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty
             throw new UnsupportedCatalogQueryException("ThenBy without a primary sort key");
         }
 
-        var key = CatalogQueryTranslation.TranslateSort(selector);
+        var key = translation.TranslateSort(selector);
         if (!secondary)
         {
             // LINQ's primary ordering is stable, so earlier sort keys still break ties.
@@ -150,7 +150,7 @@ internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty
 
         if (selector.Body != selector.Parameters[0])
         {
-            Projection = CatalogQueryTranslation.TranslateSort(selector);
+            Projection = translation.TranslateSort(selector);
         }
     }
 

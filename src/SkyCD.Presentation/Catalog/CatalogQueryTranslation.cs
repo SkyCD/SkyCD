@@ -10,7 +10,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryTranslation(Func<string, string> validateTextProperty)
+internal sealed class CatalogQueryTranslation(Func<string, string> validateTextProperty, bool originalParents)
 {
     private int parameterCount;
 
@@ -19,7 +19,7 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
     public string TranslateFilter(Expression<Func<CatalogRecord, bool>> predicate) =>
         TranslateCondition(predicate.Body, predicate.Parameters[0]);
 
-    public static string TranslateSort(LambdaExpression selector) =>
+    public string TranslateSort(LambdaExpression selector) =>
         ReadField(selector.Body, selector.Parameters[0]) ??
         throw new UnsupportedCatalogQueryException("this sort expression");
 
@@ -114,7 +114,7 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
         return null;
     }
 
-    private static string? ReadField(Expression expression, ParameterExpression record)
+    private string? ReadField(Expression expression, ParameterExpression record)
     {
         if (expression is not MemberExpression member || member.Expression != record)
         {
@@ -127,7 +127,9 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
             nameof(CatalogRecord.Kind) => ReadEnumField<CatalogRecordKind>(nameof(CatalogDocument.Type), CatalogRecordKind.File),
             nameof(CatalogRecord.ContentsState) => ReadEnumField<CatalogRecordContentsState>(nameof(CatalogDocument.ContentsState), CatalogRecordContentsState.Known),
             nameof(CatalogRecord.Name) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Name)}, '')",
-            nameof(CatalogRecord.ParentId) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.ParentId)}, NULL)",
+            nameof(CatalogRecord.ParentId) => originalParents
+                ? $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.OriginalParentId)}, doc.{nameof(CatalogDocument.ParentId)}, NULL)"
+                : $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.ParentId)}, NULL)",
             nameof(CatalogRecord.Status) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Status)}, NULL)",
             nameof(CatalogRecord.Size) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Size)}, 0)",
             nameof(CatalogRecord.ChildrenCount) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.ChildrenCount)}, 0)",

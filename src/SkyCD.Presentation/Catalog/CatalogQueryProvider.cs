@@ -15,10 +15,12 @@ using SkyCD.SDK.Capabilities.Catalog;
 namespace SkyCD.Presentation.Catalog;
 
 internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
-    Func<CatalogQueryPlan, IReadOnlyDictionary<string, object?>, CancellationToken, Task<int>>? update = null, bool preserveInsertionOrder = false)
+    Func<CatalogQueryPlan, IReadOnlyDictionary<string, object?>, CancellationToken, Task<int>>? update = null, bool preserveInsertionOrder = false, bool originalParents = false)
     : IQueryProvider
 {
     private const string Result = "queryResult";
+
+    internal bool OriginalParents => originalParents;
 
     internal string DefaultOrder => preserveInsertionOrder ? "META(doc).sequence ASC" : "META(doc).id ASC";
 

@@ -53,7 +53,7 @@ internal static class CatalogRecordProjection
         _ => JsonSerializer.SerializeToElement(value)
     };
 
-    public static CatalogDocument Import(CatalogRecord record)
+    public static CatalogDocument Import(CatalogRecord record, string? originalParentId = null)
     {
         var properties = new PropertiesCollection(record.Properties.ToDictionary(StringComparer.Ordinal));
         if (record.SourceType is not null)
@@ -66,6 +66,7 @@ internal static class CatalogRecordProjection
             Id = record.Id,
             Name = record.Name,
             ParentId = record.ParentId,
+            OriginalParentId = originalParentId,
             Size = record.Size,
             Type = (CatalogDocumentType)record.Kind,
             ChildrenCount = record.ChildrenCount,
