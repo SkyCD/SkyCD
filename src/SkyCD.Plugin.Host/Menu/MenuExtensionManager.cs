@@ -16,7 +16,7 @@ namespace SkyCD.Plugin.Host.Menu;
 public sealed class MenuExtensionManager
 {
     private readonly IReadOnlyList<(IMenuPluginCapability Capability, MenuContribution Contribution)> _bindings;
-    private readonly IReadOnlyList<(IMenuPluginCapability Capability, ContextMenuContribution Contribution)>
+    private readonly IReadOnlyList<(IMenuPluginCapability Capability, MenuContribution Contribution)>
         _contextBindings;
     private readonly ILogger<MenuExtensionManager>? logger;
     private readonly Func<IMenuPluginCapability, Exception, string?>? translateException;
@@ -29,7 +29,7 @@ public sealed class MenuExtensionManager
         this.translateException = translateException;
         var menuBindings = new List<(IMenuPluginCapability Capability, MenuContribution Contribution)>();
         var contextBindings =
-            new List<(IMenuPluginCapability Capability, ContextMenuContribution Contribution)>();
+            new List<(IMenuPluginCapability Capability, MenuContribution Contribution)>();
         foreach (var capability in menuCapabilities)
         {
             try
@@ -87,7 +87,7 @@ public sealed class MenuExtensionManager
             .ToList();
     }
 
-    public IReadOnlyList<ContextMenuContribution> GetContextMenuContributions() =>
+    public IReadOnlyList<MenuContribution> GetContextMenuContributions() =>
         _contextBindings
             .Select(binding => binding.Contribution)
             .DistinctBy(static contribution => contribution.CommandId, StringComparer.OrdinalIgnoreCase)
@@ -97,10 +97,6 @@ public sealed class MenuExtensionManager
 
     /// <summary>Evaluates a contribution's availability and isolates faults in the plugin callback.</summary>
     public bool CanExecute(MenuContribution contribution, MenuCommandAvailabilityContext context) =>
-        EvaluateAvailability(contribution.CommandId, () => contribution.CanExecute?.Invoke(context));
-
-    /// <summary>Evaluates a context-menu contribution's availability and isolates faults in the callback.</summary>
-    public bool CanExecute(ContextMenuContribution contribution, MenuCommandAvailabilityContext context) =>
         EvaluateAvailability(contribution.CommandId, () => contribution.CanExecute?.Invoke(context));
 
     private bool EvaluateAvailability(string commandId, Func<bool?> evaluate)
@@ -248,7 +244,7 @@ public sealed class MenuExtensionManager
             .Contribution;
 
     /// <summary>Returns the context-menu contribution for an admitted menu command.</summary>
-    public ContextMenuContribution? GetContextMenuContribution(string commandId) =>
+    public MenuContribution? GetContextMenuContribution(string commandId) =>
         _contextBindings.FirstOrDefault(binding =>
                 StringComparer.OrdinalIgnoreCase.Equals(binding.Contribution.CommandId, commandId))
             .Contribution;

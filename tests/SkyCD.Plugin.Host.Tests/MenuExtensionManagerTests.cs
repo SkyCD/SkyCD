@@ -92,12 +92,12 @@ public class MenuExtensionManagerTests
     {
         var organizer = new RecordingMenu(
             [new("organize.open", "Open", "Tools", 1)],
-            [new("organize.open", "Open", 1)]);
+            [new("organize.open", "Open", Order: 1)]);
         var browser = new RecordingMenu(
             [],
             [
-                new("organize.open", "Open elsewhere", 1),
-                new("browse.back", "Back", 2, "Navigation")
+                new("organize.open", "Open elsewhere", Order: 1),
+                new("browse.back", "Back", "Navigation", 2)
             ]);
         var manager = new MenuExtensionManager([organizer, browser]);
 
@@ -113,11 +113,11 @@ public class MenuExtensionManagerTests
     {
         var organizer = new RecordingMenu(
             [],
-            [new("organize.locate", "Open in Locations", 1, "Locations")]);
+            [new("organize.locate", "Open in Locations", "Locations", 1)]);
         var manager = new MenuExtensionManager([organizer]);
 
         var contribution = Assert.Single(manager.GetContextMenuContributions());
-        Assert.Equal("Locations", contribution.Submenu);
+        Assert.Equal("Locations", contribution.Location);
         Assert.Equal(contribution.CommandId, manager.GetContextMenuContribution("ORGANIZE.LOCATE")?.CommandId);
         Assert.Null(manager.GetCommandContribution(contribution.CommandId));
 
@@ -143,7 +143,7 @@ public class MenuExtensionManagerTests
         PluginFailure.Reported += Capture;
         try
         {
-            var contribution = new ContextMenuContribution("faulty.context", "Faulty", 1)
+            var contribution = new MenuContribution("faulty.context", "Faulty", Order: 1)
             {
                 CanExecute = _ => throw new InvalidOperationException("boom")
             };
@@ -280,13 +280,13 @@ public class MenuExtensionManagerTests
 
     private sealed class RecordingMenu(
         IReadOnlyCollection<MenuContribution> commands,
-        IReadOnlyCollection<ContextMenuContribution>? context = null) : IMenuPluginCapability
+        IReadOnlyCollection<MenuContribution>? context = null) : IMenuPluginCapability
     {
         public string? ExecutedId { get; private set; }
 
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() => commands;
 
-        public IReadOnlyCollection<ContextMenuContribution> GetContextMenuContributions() => context ?? [];
+        public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() => context ?? [];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default)
@@ -300,7 +300,7 @@ public class MenuExtensionManagerTests
     {
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [];
 
-        public IReadOnlyCollection<ContextMenuContribution> GetContextMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() =>
             throw new InvalidOperationException("context boom");
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,

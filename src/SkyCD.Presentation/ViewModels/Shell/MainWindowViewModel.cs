@@ -4825,14 +4825,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 : () => menuExtensionManager.CanExecute(contribution, new MenuCommandAvailabilityContext(
                     selection ?? GetFeatureSelection(), HasCatalogEntries())));
 
-    private bool CanExecutePluginMenuContribution(ContextMenuContribution contribution,
-        IReadOnlyList<CatalogRecord>? selection = null) =>
-        CanExecutePluginMenuContribution(contribution.CommandId, contribution.RequiresWritableFormat,
-            contribution.RequiresLocalFile,
-            contribution.CanExecute is null ? null
-                : () => menuExtensionManager.CanExecute(contribution, new MenuCommandAvailabilityContext(
-                    selection ?? GetFeatureSelection(), HasCatalogEntries())));
-
     private bool CanExecutePluginMenuContribution(string commandId, bool requiresWritableFormat,
         bool requiresLocalFile, Func<bool>? canExecute) =>
         (!requiresWritableFormat || IsSaveAsEnabled) &&
@@ -5402,13 +5394,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 Command = new RelayCommand(() =>
                     _ = ExecutePluginMenuCommandAsync(contribution.CommandId, fromContextMenu: true))
             };
-            if (string.IsNullOrWhiteSpace(contribution.Submenu))
+            if (string.IsNullOrWhiteSpace(contribution.Location))
             {
                 directItems.Add((contribution.Order, contribution.Title, item));
             }
             else
             {
-                AddToGroup(contribution.Submenu, contribution.Order, item);
+                AddToGroup(contribution.Location, contribution.Order, item);
             }
         }
 

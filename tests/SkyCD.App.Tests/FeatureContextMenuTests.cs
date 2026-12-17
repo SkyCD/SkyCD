@@ -124,8 +124,8 @@ public class FeatureContextMenuTests
             menus: [],
             contextMenus:
             [
-                new ContextMenuContribution("demo.direct", "Direct", 10),
-                new ContextMenuContribution("demo.locate", "Open in Locations", 20, "Locations")
+                new MenuContribution("demo.direct", "Direct", Order: 10),
+                new MenuContribution("demo.locate", "Open in Locations", "Locations", 20)
             ]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
@@ -149,7 +149,7 @@ public class FeatureContextMenuTests
         var plugin = new FakeFeaturePlugin(
             commands: [],
             menus: [new MenuContribution("demo.legacy", "Legacy", "Locations", 5)],
-            contextMenus: [new ContextMenuContribution("demo.current", "Current", 10, "Locations")]);
+            contextMenus: [new MenuContribution("demo.current", "Current", "Locations", 10)]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
 
@@ -168,7 +168,7 @@ public class FeatureContextMenuTests
             menus: [],
             contextMenus:
             [
-                new ContextMenuContribution("demo.locate", "Open in Locations", 10, "Locations")
+                new MenuContribution("demo.locate", "Open in Locations", "Locations", 10)
                 {
                     CanExecute = _ => allowed
                 }
@@ -199,7 +199,7 @@ public class FeatureContextMenuTests
         var plugin = new FakeFeaturePlugin(
             commands: [new EntryCommandContribution("demo.direct", "Direct", 10)],
             menus: [],
-            contextMenus: [new ContextMenuContribution("demo.direct", "Direct", 10)]);
+            contextMenus: [new MenuContribution("demo.direct", "Direct", Order: 10)]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
@@ -230,7 +230,7 @@ public class FeatureContextMenuTests
     private sealed class FakeFeaturePlugin(
         IReadOnlyList<EntryCommandContribution> commands,
         IReadOnlyCollection<MenuContribution> menus,
-        IReadOnlyCollection<ContextMenuContribution>? contextMenus = null)
+        IReadOnlyCollection<MenuContribution>? contextMenus = null)
         : ICatalogFeaturePluginCapability, IMenuPluginCapability
     {
         public event EventHandler? DataChanged
@@ -259,7 +259,7 @@ public class FeatureContextMenuTests
 
         public IReadOnlyCollection<MenuContribution> GetMenuContributions() => menus;
 
-        public IReadOnlyCollection<ContextMenuContribution> GetContextMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() =>
             contextMenus ?? [];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
