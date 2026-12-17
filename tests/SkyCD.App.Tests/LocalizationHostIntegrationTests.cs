@@ -9,8 +9,7 @@ using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Plugin.Feature.Loans;
-using SkyCD.Plugin.Feature.Loans.Models;
+using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Localization;
 using SkyCD.Presentation.ViewModels;
@@ -79,35 +78,35 @@ public sealed class LocalizationHostIntegrationTests
             var factory = container.Resolve<DiscoveredPluginFactory>();
             container.RegisterInstance<PluginTranslationResolver>(namespaceName =>
             {
-                Assert.Equal(LoansKeys.Namespace, namespaceName);
+                Assert.Equal(FixtureConfigurationCapability.TranslationDomain, namespaceName);
                 injected = service.ForNamespace(namespaceName);
                 return (key => injected.Get(key), (key, arguments) => injected.Format(key, arguments));
             });
-            var plugin = factory.BuildFromAssembly(typeof(LoansPlugin).Assembly);
-            var loans = Assert.Single(plugin.Capabilities.OfType<LoansPlugin>());
+            var plugin = factory.BuildFromAssembly(typeof(FixtureConfigurationCapability).Assembly);
+            var capability = Assert.Single(plugin.Capabilities.OfType<FixtureConfigurationCapability>());
             var registry = new PluginTranslationRegistry(service, NullLogger<PluginTranslationRegistry>.Instance);
 
-            Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == LoansKeys.MarkLent);
+            Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == FixtureConfigurationCapability.CommandTitleKey);
 
             registry.Refresh([plugin]);
-            var english = service.ForNamespace(LoansKeys.Namespace).Get(LoansKeys.MarkLent);
-            Assert.NotEqual(LoansKeys.MarkLent, english);
-            Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == english);
+            var english = service.ForNamespace(FixtureConfigurationCapability.TranslationDomain).Get(FixtureConfigurationCapability.CommandTitleKey);
+            Assert.NotEqual(FixtureConfigurationCapability.CommandTitleKey, english);
+            Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == english);
 
             service.SetCulture(CultureInfo.GetCultureInfo("lt"));
-            var lithuanian = service.ForNamespace(LoansKeys.Namespace).Get(LoansKeys.MarkLent);
+            var lithuanian = service.ForNamespace(FixtureConfigurationCapability.TranslationDomain).Get(FixtureConfigurationCapability.CommandTitleKey);
             Assert.NotEqual(english, lithuanian);
-            Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == lithuanian);
+            Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == lithuanian);
 
             service.SetCulture(CultureInfo.GetCultureInfo("fr"));
-            Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == english);
+            Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == english);
 
             Assert.NotNull(injected);
             Assert.Equal("message.missing", injected.Get("message.missing"));
             Assert.Equal("message.missing", injected.Format("message.missing", 42));
 
             registry.Refresh([]);
-            Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == LoansKeys.MarkLent);
+            Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == FixtureConfigurationCapability.CommandTitleKey);
         }
         finally
         {
@@ -121,10 +120,10 @@ public sealed class LocalizationHostIntegrationTests
     [Fact]
     public void HeadlessDiscoveryActivatesCapabilitiesThatRequestTranslations()
     {
-        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(LoansPlugin).Assembly);
-        var loans = Assert.Single(plugin.Capabilities.OfType<LoansPlugin>());
+        var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(FixtureConfigurationCapability).Assembly);
+        var capability = Assert.Single(plugin.Capabilities.OfType<FixtureConfigurationCapability>());
 
-        Assert.Contains(loans.GetMenuContributions(), entry => entry.Title == LoansKeys.MarkLent);
+        Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == FixtureConfigurationCapability.CommandTitleKey);
     }
 
     [Theory]

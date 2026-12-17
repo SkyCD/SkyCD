@@ -3,6 +3,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Sources.Exceptions;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Localization;
 using System;

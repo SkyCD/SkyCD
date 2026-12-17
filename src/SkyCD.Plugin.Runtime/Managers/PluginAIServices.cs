@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
+using SkyCD.SDK.Capabilities.ArtificialIntelligence.Exceptions;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Managers;

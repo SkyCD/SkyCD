@@ -43,10 +43,10 @@ internal static class CatalogWritePreparation
             Path = rows[index].GetValueOrDefault("path") as string
         });
         return await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
-            records.ToAsyncEnumerable(), lossScopeItems, cancellationToken).ConfigureAwait(false);
+            new CatalogRecordCollection(records), lossScopeItems, cancellationToken).ConfigureAwait(false);
     }
 
-    private static Dictionary<string, object?> BuildMetadata(
+    internal static Dictionary<string, object?> BuildMetadata(
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
     {
         var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -68,30 +68,32 @@ internal static class CatalogWritePreparation
         IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
     {
         var locationsById = locationDefinitions?.ToDictionary(static location => location.Id, StringComparer.Ordinal);
-        var records = documents.Select((document, index) =>
-        {
-            var row = rows[index];
-            var properties = (Dictionary<string, object?>)row["properties"]!;
-            if (CatalogLocationService.TryReadDirectLocationId(document, out var id))
-            {
-                var location = locationsById?.GetValueOrDefault(id);
-                properties = new Dictionary<string, object?>(properties, StringComparer.Ordinal)
-                {
-                    [KnownPropertyKeys.ItemLocation] = location is not null
-                        ? CatalogLocationService.ToItemLocation(location)
-                        : (document.Properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation) ?? new ItemLocation { SourceId = id }
-                };
-                properties.Remove(CatalogLocationService.LegacyLocationPropertyKey);
-            }
-
-            return CatalogRecordProjection.Project(document, properties) with
-            {
-                Path = row.GetValueOrDefault("path") as string,
-                ParentId = row["parentId"] as string,
-                ChildrenCount = (long)row["childrenCount"]!
-            };
-        });
+        var records = documents.Select((document, index) => ProjectOutput(document, rows[index], locationsById));
         var metadata = BuildMetadata(tagDefinitions, locationDefinitions);
         return new CatalogFileOutput(records, metadata.Count == 0 ? null : metadata);
+    }
+
+    internal static CatalogRecord ProjectOutput(CatalogDocument document, Dictionary<string, object?> row,
+        IReadOnlyDictionary<string, LocationDocument>? locationsById)
+    {
+        var properties = (Dictionary<string, object?>)row["properties"]!;
+        if (CatalogLocationService.TryReadDirectLocationId(document, out var id))
+        {
+            var location = locationsById?.GetValueOrDefault(id);
+            properties = new Dictionary<string, object?>(properties, StringComparer.Ordinal)
+            {
+                [KnownPropertyKeys.ItemLocation] = location is not null
+                ? CatalogLocationService.ToItemLocation(location)
+                : (document.Properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation) ?? new ItemLocation { SourceId = id }
+            };
+            properties.Remove(CatalogLocationService.LegacyLocationPropertyKey);
+        }
+
+        return CatalogRecordProjection.Project(document, properties) with
+        {
+            Path = row.GetValueOrDefault("path") as string,
+            ParentId = row["parentId"] as string,
+            ChildrenCount = (long)row["childrenCount"]!
+        };
     }
 }

@@ -35,9 +35,9 @@
       },
       "SkyCD.Database.CouchbaseLite": {
         "type": "Direct",
-        "requested": "[0.1.0, 0.1.0]",
-        "resolved": "0.1.0",
-        "contentHash": "JfE5m19PCp518APCVF3uCbCDVui3G/qNRqCh/ExYxDVM/b5RTCCGzT/aUKqms6kCC1wo+hWrYMf0b0UmO76jWA==",
+        "requested": "[0.1.1, 0.1.1]",
+        "resolved": "0.1.1",
+        "contentHash": "0uzkFD65vRPVtlml0G24vIMjROewlEFJJGFaN5niGhP+GZf7AmEvvvzd+xVPIE5I2X/z1Hr04p3FLTt6VGLkTA==",
         "dependencies": {
           "Couchbase.Lite": "4.1.3",
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0"
@@ -45,9 +45,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.86, 3.0.0-alpha.86]",
-        "resolved": "3.0.0-alpha.86",
-        "contentHash": "jUVhHi78NSg2TU8q9awXqbc79xeYsoBbMnyZ6E3EEHVHPZNWNiXLoMIu8v472Wu1FBDqioWWVygiKj/YIsz4mQ=="
+        "requested": "[3.0.0-alpha.90, 3.0.0-alpha.90]",
+        "resolved": "3.0.0-alpha.90",
+        "contentHash": "Q9187hP4V9pGcccqi93nkTlG+Axz+8ZLT+mwxeR0b5TbKuLT5lBBT1YDXEBOHcebfK8p3SzL/WYYXii+PpEikg=="
       },
       "SkyCD.Text.Formatting": {
         "type": "Direct",

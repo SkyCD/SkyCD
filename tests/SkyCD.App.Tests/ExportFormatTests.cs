@@ -386,7 +386,7 @@ public sealed class ExportFormatTests
         : FixtureWriter(id, extension, canRead: false, priority: 0), IFileExporter
     {
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+            ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(entryLoss);
     }
 
@@ -410,9 +410,10 @@ public sealed class ExportFormatTests
         public FileFormatDescriptor SupportedFormat => new(id, id, [extension], [], canRead, true) { Priority = priority };
         public IReadOnlyList<CatalogRecord> Records { get; private set; } = [];
 
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
+            var records = catalog.ReadDocumentsAsync(cancellationToken);
             Records = await records.ToArrayAsync(cancellationToken);
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             await target.WriteAsync(System.Text.Encoding.UTF8.GetBytes(id), cancellationToken);

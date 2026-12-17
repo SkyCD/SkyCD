@@ -12,11 +12,14 @@ namespace SkyCD.Presentation.Catalog;
 public sealed class OpenCatalogState
 {
     private string? path;
-    private int generation;
+    private CatalogIdentity identity = new(Guid.NewGuid(), 0);
+
+    internal sealed record CatalogIdentity(Guid Id, int Generation);
 
     internal CatalogFormatMetadata? FormatMetadata { get; set; }
 
-    internal int Generation => Volatile.Read(ref generation);
+    internal CatalogIdentity Identity => Volatile.Read(ref identity);
+    internal int Generation => Identity.Generation;
 
     /// <summary>Gets the repository of the open catalog, or null when no catalog is open.</summary>
     public CatalogDocumentRepository? Repository { get; private set; }
@@ -64,7 +67,17 @@ public sealed class OpenCatalogState
         }
     }
 
-    internal void AdvanceGeneration() => Interlocked.Increment(ref generation);
+    internal void AdvanceGeneration()
+    {
+        CatalogIdentity previous;
+        CatalogIdentity next;
+        do
+        {
+            previous = Identity;
+            next = new CatalogIdentity(Guid.NewGuid(), unchecked(previous.Generation + 1));
+        }
+        while (!ReferenceEquals(Interlocked.CompareExchange(ref identity, next, previous), previous));
+    }
 
     /// <summary>Attaches the repository of a newly opened catalog.</summary>
     public void Attach(CatalogDocumentRepository? repository)

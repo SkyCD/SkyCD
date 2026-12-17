@@ -48,12 +48,14 @@ internal static class CatalogRecordProjection
     internal static object? CopyPropertyValue(object? value) => value switch
     {
         JsonElement element => element.Clone(),
+        Blob { Content: { } content } blob => new Blob(blob.ContentType ?? "application/octet-stream", content),
+        Blob blob => blob,
         byte[] bytes => (byte[])bytes.Clone(),
         null or string or ValueType => value,
         _ => JsonSerializer.SerializeToElement(value)
     };
 
-    public static CatalogDocument Import(CatalogRecord record)
+    public static CatalogDocument Import(CatalogRecord record, string? originalParentId = null)
     {
         var properties = new PropertiesCollection(record.Properties.ToDictionary(StringComparer.Ordinal));
         if (record.SourceType is not null)
@@ -66,6 +68,7 @@ internal static class CatalogRecordProjection
             Id = record.Id,
             Name = record.Name,
             ParentId = record.ParentId,
+            OriginalParentId = originalParentId,
             Size = record.Size,
             Type = (CatalogDocumentType)record.Kind,
             ChildrenCount = record.ChildrenCount,
@@ -90,7 +93,7 @@ internal static class CatalogRecordProjection
                 property => NormalizeStorageContainers(property.Value, depth: 0), properties.Comparer))
         };
 
-    private static object? NormalizeStorageContainers(object? value, int depth)
+    internal static object? NormalizeStorageContainers(object? value, int depth)
     {
         if (depth >= 64)
         {

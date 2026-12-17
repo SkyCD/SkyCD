@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -140,7 +141,7 @@ public sealed class CatalogFileStreamingTests
 
         using var workspace = new TestWorkspace();
         await manager.WriteCatalogAsync("typed", workspace.GetPath("catalog.catalog"),
-            records.ToAsyncEnumerable(), metadata);
+            new CatalogRecordCollection(records), metadata);
         Assert.Equal(2, written.Count);
         Assert.All(records, record => Assert.Equal(Secret, record.Properties[SecretName]));
 
@@ -188,7 +189,7 @@ public sealed class CatalogFileStreamingTests
         })], resolvePluginId: _ => "marketplace-writer");
 
         var failure = await Assert.ThrowsAsync<InvalidDataException>(() => manager.WriteCatalogFileAsync("typed", path,
-            FailingRecords()));
+            new FailingRepository(FailingRecords())));
         Assert.Equal("marketplace-writer", FileFormatManager.GetFailurePluginId(failure));
 
         Assert.Equal("existing data", await File.ReadAllTextAsync(path));
@@ -207,6 +208,12 @@ public sealed class CatalogFileStreamingTests
         {
             Properties = new Dictionary<string, object?> { [SecretName] = Secret, ["public"] = id }
         };
+
+    private sealed class FailingRepository(IAsyncEnumerable<CatalogRecord> records) : ICatalogReadRepository
+    {
+        public IQueryable<CatalogRecord> QueryDocuments() => throw new InvalidDataException("The source failed.");
+        public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) => records;
+    }
 
     private sealed class PropertyProvider : IHasSecretProperties
     {
@@ -234,9 +241,10 @@ public sealed class CatalogFileStreamingTests
             new(read?.Invoke(sourcePath, cancellationToken) ?? throw new InvalidOperationException("The reader was unexpected."),
                 new Dictionary<string, object?>());
 
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
+            var records = catalog.ReadDocumentsAsync(cancellationToken);
             await (write?.Invoke(destinationPath, records, metadata, cancellationToken) ?? throw new InvalidOperationException("The writer was unexpected."));
             return File.Exists(destinationPath) ? new FileInfo(destinationPath).Length : 0;
         }

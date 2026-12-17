@@ -54,7 +54,13 @@ public sealed class CollectionAssignmentTests : IDisposable
 
         public VirtualCollectionService Service { get; }
 
-        public void Dispose() => Container.Dispose();
+        private bool disposed;
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            Container.Dispose();
+        }
     }
 
     private static Stack CreateStack() => new();
@@ -463,6 +469,8 @@ public sealed class CollectionAssignmentTests : IDisposable
         Assert.Equal(3, stack.Catalog.GetAll().Count);
         Assert.Equal("media", stack.Catalog.Get("new")!.ParentId);
         Assert.Equal("Keep offline", stack.Catalog.Get("existing")!.Properties["Comment"]);
+        service.Dispose();
+        stack.Dispose();
         using var reopened = CreateStack();
         Assert.NotNull(reopened.Catalog.Get("new"));
         Assert.Equal("Keep offline", reopened.Catalog.Get("existing")!.Properties["Comment"]);

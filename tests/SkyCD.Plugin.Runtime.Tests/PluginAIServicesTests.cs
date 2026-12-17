@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
+using SkyCD.SDK.Capabilities.ArtificialIntelligence.Exceptions;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;

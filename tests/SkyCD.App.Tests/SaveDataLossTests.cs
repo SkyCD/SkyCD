@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using SkyCD.Core.Catalog;
 using SkyCD.App.Localization;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -123,7 +124,7 @@ public sealed class SaveDataLossTests
         var path = workspace.GetPath("catalog" + extension);
 
         var output = CatalogWritePreparation.BuildOutput(BuildDocuments(), rows, null, null);
-        await manager.WriteCatalogFileAsync(formatId, path, output.Records.ToAsyncEnumerable(), output.Metadata);
+        await manager.WriteCatalogFileAsync(formatId, path, new CatalogRecordCollection(output.Records), output.Metadata);
         var text = await ReadOutputAsync(formatId, path);
         Assert.Contains("Track.mp3", text);
         Assert.Contains("Root Folder", text);
@@ -504,8 +505,8 @@ public sealed class SaveDataLossTests
         }
     ];
 
-    private static IAsyncEnumerable<CatalogRecord> BuildEntries() =>
-        BuildDocuments().Select(document => CatalogRecordProjection.Read(document)).ToAsyncEnumerable();
+    private static ICatalogReadRepository BuildEntries() =>
+        new CatalogRecordCollection(BuildDocuments().Select(document => CatalogRecordProjection.Read(document)));
 
     private static List<Dictionary<string, object?>> BuildRows() =>
         BuildDocuments().Select(document =>
@@ -548,7 +549,7 @@ public sealed class SaveDataLossTests
         var rows = CatalogSaveSnapshot.BuildStandaloneRows([file]);
         var output = CatalogWritePreparation.BuildOutput([file], rows, null, null);
         Assert.Null(Assert.Single(output.Records).ParentId);
-        await manager.WriteCatalogFileAsync(formatId, path, output.Records.ToAsyncEnumerable(), output.Metadata);
+        await manager.WriteCatalogFileAsync(formatId, path, new CatalogRecordCollection(output.Records), output.Metadata);
         var import = await CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
         var reopened = CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { });
         var entry = Assert.Single(reopened, document => document.Name == "test.txt");
@@ -590,13 +591,14 @@ public sealed class SaveDataLossTests
             new("lossy-fixture", "Lossy test writer", [".lossy"], [], false, true);
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+            ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
                 [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Status, 1)]);
 
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
+            var records = catalog.ReadDocumentsAsync(cancellationToken);
             await using var target = File.Create(destinationPath);
             await using var output = new StreamWriter(target, leaveOpen: true);
             await foreach (var record in records.WithCancellation(cancellationToken))
@@ -614,7 +616,7 @@ public sealed class SaveDataLossTests
         public FileFormatDescriptor SupportedFormat =>
             new("third-party", "Third party", [".bin"], [], false, true);
 
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
@@ -628,11 +630,11 @@ public sealed class SaveDataLossTests
             new("scope-aware", "Scope aware", [".bin"], [], false, true);
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+            ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
                 [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Size, 1)]);
 
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);

@@ -17,6 +17,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Capabilities.Media.Exceptions;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using DryIoc;
+using SkyCD.Core.Catalog;
 using SkyCD.Database.CouchbaseLite;
 
 namespace SkyCD.Core.DependencyInjection;
@@ -16,18 +17,31 @@ public sealed class CouchbaseServiceRegistrator
 
     public void RegisterServices(IRegistrator registrator)
     {
-        registrator.RegisterDelegate<DatabaseManager>(static _ =>
+        registrator.RegisterDelegate<CatalogCollectionLease>(static _ =>
+            CatalogCollectionLease.Acquire(ResolveDatabaseDirectory()), Reuse.Singleton);
+        registrator.RegisterDelegate<DatabaseManager>(static resolver =>
         {
             var manager = new DatabaseManager();
-            var databaseDirectory = ResolveDatabaseDirectory();
+            var lease = resolver.Resolve<CatalogCollectionLease>();
+            var databaseDirectory = lease.DatabaseDirectory;
 
             Directory.CreateDirectory(databaseDirectory);
             RemoveEmptyDatabaseBundle(databaseDirectory);
-            manager.Connect(DefaultDatabaseName, databaseDirectory);
-
-            return manager;
+            var database = manager.Connect(DefaultDatabaseName, databaseDirectory);
+            try
+            {
+                lease.Initialize(database);
+                return manager;
+            }
+            catch
+            {
+                manager.Dispose();
+                throw;
+            }
         }, Reuse.Singleton);
-        registrator.Register<RepositoryManager>(Reuse.Singleton);
+        registrator.RegisterDelegate<RepositoryManager>(static resolver => new RepositoryManager(
+            resolver.Resolve<DatabaseManager>(), null,
+            CatalogCollectionNames.ForCatalog(resolver.Resolve<CatalogCollectionLease>().Prefix)), Reuse.Singleton);
     }
 
     private static void RemoveEmptyDatabaseBundle(string databaseDirectory)

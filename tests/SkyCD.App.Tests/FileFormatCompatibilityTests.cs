@@ -169,7 +169,7 @@ public sealed partial class FileFormatCompatibilityTests
             new("2", "Track.mp3", CatalogRecordKind.File) { ParentId = "1", Size = 42 }
         ];
         Assert.Equal(format, manager.ResolveFormatId(null, name, forWrite: true));
-        await manager.WriteCatalogFileAsync(format, target, records.ToAsyncEnumerable());
+        await manager.WriteCatalogFileAsync(format, target, new CatalogRecordCollection(records));
         var text = await File.ReadAllTextAsync(target);
         Assert.Contains("Root", text);
         Assert.Contains("Track.mp3", text);
@@ -222,7 +222,7 @@ public sealed partial class FileFormatCompatibilityTests
     }
 
     private static Task WriteImportAsync(FileFormatManager manager, string formatId, string path, CatalogFileImport import) =>
-        manager.WriteCatalogFileAsync(formatId, path, import.Records.ToAsyncEnumerable(),
+        manager.WriteCatalogFileAsync(formatId, path, new CatalogRecordCollection(import.Records),
             import.Sections.ToDictionary(section => section.Key, section => (object?)section.Value));
 
     private static SkyCD.SDK.Capabilities.IPluginCapability[] CreateProviders() =>

@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.Documents;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Controls.Lists;
 
@@ -39,7 +40,8 @@ public partial class MainWindow
         vm.ApplyDetailsColumnSettings(options.Browser.DetailsColumns);
         vm.SetStatusVariants(statusVariantRepository.GetOrdered());
         ApplyLanguage(options.Language);
-        if (!string.IsNullOrWhiteSpace(options.LastOpenedCatalogPath) && File.Exists(options.LastOpenedCatalogPath))
+        var lastCatalogPath = catalogWorkingState.Get(CatalogWorkingStateDocument.DocumentId)?.LastOpenedCatalogPath;
+        if (!string.IsNullOrWhiteSpace(lastCatalogPath) && File.Exists(lastCatalogPath))
         {
             // Advertise the restore before the first frame so the shell paints with its busy state, then wait
             // for that frame: plugin discovery and the import would otherwise block rendering and leave the
@@ -49,7 +51,7 @@ public partial class MainWindow
             try
             {
                 EnsureFileFormatProvidersLoaded();
-                await catalogFiles.LoadAsync(options.LastOpenedCatalogPath);
+                await catalogFiles.LoadAsync(lastCatalogPath);
             }
             catch (Exception exception)
             {

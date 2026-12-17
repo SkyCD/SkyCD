@@ -178,7 +178,7 @@ public sealed class OptionsContributedPageLayoutTests
             var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
             Assert.Equal(contactName, ControlAutomationPeer.CreatePeerForElement(row).GetName());
             var fields = view.GetVisualDescendants().OfType<TextBox>().ToArray();
-            Assert.Equal(11, fields.Length);
+            Assert.Equal(6, fields.Length);
             Assert.All(fields, field =>
                 Assert.False(string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(field).GetName())));
             var nameField = Assert.Single(fields, field => field.Text == contactName);

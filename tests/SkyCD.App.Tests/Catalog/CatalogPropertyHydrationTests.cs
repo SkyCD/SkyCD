@@ -82,14 +82,16 @@ public sealed class CatalogPropertyHydrationTests
         var liveFormats = formats;
         var host = new CatalogSaveHostApi(repositories, state, () => plugins, () => liveFormats);
         var writer = host.FileFormats.GetWriter(formatId);
-        var entries = await new CatalogServiceHost(state, () => throw new InvalidOperationException(),
-            (_, exception) => throw exception).ForPlugin("writer-test").ReadDocumentsAsync().ToArrayAsync();
+        using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception, catalogDatabases: database);
+        var catalogService = catalogHost.ForPlugin("writer-test");
+        using var catalog = catalogService.GetCatalogRepository();
         var partPath = workspace.GetPath("catalog-part" + extension);
         AssertCompatibilityWarning(await writer.AssessDataLossAsync(
-            Path.GetFileName(partPath), entries.ToAsyncEnumerable()));
+            Path.GetFileName(partPath), catalog));
         Assert.False(File.Exists(partPath));
         liveFormats = new FileFormatManager([]);
-        await writer.WriteAsync(partPath, entries.ToAsyncEnumerable());
+        await writer.WriteAsync(partPath, catalog);
 
         foreach (var path in new[] { savePath, partPath })
         {

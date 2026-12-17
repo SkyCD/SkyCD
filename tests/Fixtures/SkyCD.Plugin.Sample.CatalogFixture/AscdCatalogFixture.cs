@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
@@ -107,8 +108,9 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
     }
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken = default)
+        ICatalogReadRepository catalog, CancellationToken cancellationToken = default)
     {
+        var records = catalog.ReadDocumentsAsync(cancellationToken);
         var collisions = new List<string>();
         var alternateComparer = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
         await foreach (var record in records.WithCancellation(cancellationToken))
@@ -137,9 +139,10 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
         return results;
     }
 
-    public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+    public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
         IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default)
     {
+        var records = catalog.ReadDocumentsAsync(cancellationToken);
         await using var file = new FileStream(destinationPath, FileMode.CreateNew);
         await using (var compressed = new DeflateStream(file, CompressionMode.Compress, leaveOpen: true))
         await using (var writer = new StreamWriter(compressed))

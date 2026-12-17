@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -29,7 +30,7 @@ public sealed class FileFormatDataLossAssessmentTests
         var loss = await manager.AssessDataLossAsync(
             "test",
             "catalog.ascd",
-            AsyncEnumerable.Empty<CatalogRecord>(),
+            new CatalogRecordCollection([]),
             [new FileFormatDataLossItem("collections", "qa-set", 1, "QA Set")],
             CancellationToken.None);
 
@@ -50,7 +51,7 @@ public sealed class FileFormatDataLossAssessmentTests
         var loss = await manager.AssessDataLossAsync(
             "test",
             "catalog.ascd",
-            AsyncEnumerable.Empty<CatalogRecord>(),
+            new CatalogRecordCollection([]),
             [new FileFormatDataLossItem("collections", "qa-set", 1, "QA Set")],
             CancellationToken.None);
 
@@ -67,7 +68,7 @@ public sealed class FileFormatDataLossAssessmentTests
         var loss = await manager.AssessDataLossAsync(
             "test",
             "catalog.ascd",
-            AsyncEnumerable.Empty<CatalogRecord>(),
+            new CatalogRecordCollection([]),
             fallback,
             CancellationToken.None);
 
@@ -80,10 +81,10 @@ public sealed class FileFormatDataLossAssessmentTests
             new("test", "Test", [".ascd"], ["application/test"], true, true);
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+            ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
             Task.FromResult(entryLoss);
 
-        public Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken = default) =>
             Task.FromResult(0L);
     }
@@ -95,10 +96,10 @@ public sealed class FileFormatDataLossAssessmentTests
             new("test", "Test", [".ascd"], ["application/test"], true, true);
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken) =>
+            ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
             throw new System.InvalidOperationException(message);
 
-        public Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken = default) =>
             Task.FromResult(0L);
     }

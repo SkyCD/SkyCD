@@ -11,7 +11,6 @@
         <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.6"/>
         <PackageReference Include="coverlet.collector" Version="10.1.0"/>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0"/>
-        <PackageReference Include="SkyCD.Plugin.Feature.Loans" Version="[0.1.0]" GeneratePathProperty="true" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <!-- Avalonia.Headless.XUnit 12.1.4 requires the xUnit 3.2.2 extensibility API. -->
         <PackageReference Include="xunit.v3" Version="[3.2.2]"/>
@@ -25,9 +24,14 @@
         <ProjectReference Include="..\..\src\SkyCD.Presentation\SkyCD.Presentation.csproj"/>
         <ProjectReference Include="..\SkyCD.TestSupport\SkyCD.TestSupport.csproj"/>
     </ItemGroup>
-    <ItemGroup>
-        <None Include="$(PkgSkyCD_Plugin_Feature_Loans)/lib/$(TargetFramework)/*"
-              Link="PluginFixtures/Loans/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    <ItemGroup Condition="'$(SkyCDLoansTestProject)' == ''">
+        <Compile Remove="OptionsContributedPageLayoutTests.cs" />
+    </ItemGroup>
+    <PropertyGroup Condition="'$(SkyCDLoansTestProject)' != ''">
+        <NuGetLockFilePath>obj/loans-conformance.packages.lock.json</NuGetLockFilePath>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(SkyCDLoansTestProject)' != ''">
+        <ProjectReference Include="$(SkyCDLoansTestProject)" />
     </ItemGroup>
     <!-- The views read their Twemoji artwork from the app's output (IconifyBundle Disk mode), which is not
          copied for a referencing project; mirror it so a window the tests instantiate paints its icons. -->

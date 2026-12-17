@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -158,8 +159,8 @@ public sealed class ProtectedFileFormatPropertyTests
             Properties = new Dictionary<string, object?> { [SecretName] = value, ["title"] = "public title" }
         };
 
-    private static IAsyncEnumerable<CatalogRecord> Records(CatalogRecord record) =>
-        new[] { record }.ToAsyncEnumerable();
+    private static ICatalogReadRepository Records(CatalogRecord record) =>
+        new CatalogRecordCollection([record]);
 
     private static async Task<object?> ReadAsync(FileFormatManager manager, string path)
     {
@@ -191,9 +192,10 @@ public sealed class ProtectedFileFormatPropertyTests
             yield return CreateRecord(encryption.Parse(SecretName, serialized));
         }
 
-        public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
             IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
         {
+            var records = catalog.ReadDocumentsAsync(cancellationToken);
             var record = await records.SingleAsync(cancellationToken);
             ValueVisibleDuringWrite = encryption.Parse(SecretName, record.Properties[SecretName]);
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);

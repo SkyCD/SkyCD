@@ -13,6 +13,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using Xunit;
@@ -31,9 +32,6 @@ namespace SkyCD.UI.Tests;
 /// </summary>
 public sealed class OptionsPluginRefreshIntegrationTests
 {
-    private const string LoansPluginId = "skycd.loans";
-    private const string LoansConfigurationId = "contacts";
-
     [AvaloniaFact]
     public async Task OpenOptions_UsesRuntimeSnapshot_AndExplicitRefreshStillDiscoversPlugins()
     {
@@ -41,11 +39,8 @@ public sealed class OptionsPluginRefreshIntegrationTests
         using var services = SkyCD.App.App.CreateAppServiceProvider();
 
         var pluginFolder = Directory.CreateDirectory(Path.Combine(sandbox.Root, "plugins")).FullName;
-        var fixture = Path.Combine(AppContext.BaseDirectory, "PluginFixtures", "Loans");
-        foreach (var file in Directory.EnumerateFiles(fixture))
-        {
-            File.Copy(file, Path.Combine(pluginFolder, Path.GetFileName(file)));
-        }
+        var fixture = typeof(FixtureConfigurationCapability).Assembly.Location;
+        File.Copy(fixture, Path.Combine(pluginFolder, Path.GetFileName(fixture)));
 
         var optionsRepository =
             (AppOptionsDocumentRepository)services.Resolve<RepositoryManager>().For<AppOptionsDocument>();
@@ -54,7 +49,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
         optionsRepository.Save(AppOptionsDocument.DocumentId, options);
 
         var pluginManager = services.Resolve<PluginManager>();
-        pluginManager.SavePluginEnabledStates([(LoansPluginId, true)]);
+        pluginManager.SavePluginEnabledStates([(FixtureConfigurationCapability.Id, true)]);
         pluginManager.Discover(pluginFolder, services.Resolve<HostVersionProvider>().Current);
         ServiceProvider.ReregisterPluginsService();
         var runtimeChanges = 0;
@@ -78,7 +73,7 @@ public sealed class OptionsPluginRefreshIntegrationTests
 
             PumpUntil(() => !dialog.IsPluginPathScanning);
             Assert.False(dialog.PluginScanFailed);
-            Assert.Contains(dialog.Plugins, plugin => plugin.Id == LoansPluginId);
+            Assert.Contains(dialog.Plugins, plugin => plugin.Id == FixtureConfigurationCapability.Id);
             Assert.Equal(0, runtimeChanges);
 
             // An explicit refresh still takes the real discovery and activation path.
@@ -91,10 +86,10 @@ public sealed class OptionsPluginRefreshIntegrationTests
             // The reported failure: the pass threw and the dialog surfaced the retry banner.
             Assert.False(dialog.PluginScanFailed);
             // Installed (0) was the symptom; a discovered plug-in must reach the list.
-            Assert.Contains(dialog.Plugins, plugin => plugin.Id == LoansPluginId);
+            Assert.Contains(dialog.Plugins, plugin => plugin.Id == FixtureConfigurationCapability.Id);
             // The contributed page loads only when the scan resolves PluginConfigurationManager and wires it.
             Assert.Contains(dialog.SettingCategories,
-                category => category.Id == OptionsPluginPage.GetCategoryId(LoansPluginId, LoansConfigurationId));
+                category => category.Id == OptionsPluginPage.GetCategoryId(FixtureConfigurationCapability.Id, FixtureConfigurationCapability.PageId));
         }
         finally
         {

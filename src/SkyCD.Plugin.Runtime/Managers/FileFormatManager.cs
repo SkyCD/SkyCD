@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -378,14 +379,14 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
-        string formatId, string fileName, IAsyncEnumerable<CatalogRecord> records,
+        string formatId, string fileName, ICatalogReadRepository catalog,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken,
         bool requireSuccessfulAssessment = false)
     {
         var writer = GetWriterForFormat(formatId, fileName);
         try
         {
-            var entryLoss = await writer.AssessDataLossAsync(fileName, records, cancellationToken)
+            var entryLoss = await writer.AssessDataLossAsync(fileName, catalog, cancellationToken)
                 .ConfigureAwait(false);
             var assessed = entryLoss.Select(item => (item.Category, item.Name)).ToHashSet();
             return [.. entryLoss.Where(item => item.AffectedCount > 0),
@@ -542,9 +543,9 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     /// <summary>Writes a catalog beside the destination and replaces it after successful serialization.</summary>
-    public async Task WriteCatalogFileAsync(string formatId, string path, IAsyncEnumerable<CatalogRecord> records,
+    public async Task WriteCatalogFileAsync(string formatId, string path, ICatalogReadRepository catalog,
         IReadOnlyDictionary<string, object?>? metadata = null, bool overwrite = true,
-        CancellationToken cancellationToken = default, bool allowInPlaceFallback = true)
+        CancellationToken cancellationToken = default, bool allowInPlaceFallback = true, Action? verifySource = null)
     {
         var destination = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(destination)!;
@@ -565,9 +566,10 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             }
 
             var target = Path.Combine(staging.FullName, Path.GetFileName(destination));
-            await WriteCatalogAsync(formatId, target, records, metadata, cancellationToken).ConfigureAwait(false);
+            await WriteCatalogAsync(formatId, target, catalog, metadata, cancellationToken).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
+            verifySource?.Invoke();
             try
             {
                 File.Move(target, destination, overwrite);
@@ -628,19 +630,19 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     public Task<long> WriteCatalogAsync(string formatId, string destinationPath,
-        IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata = null,
+        ICatalogReadRepository catalog, IReadOnlyDictionary<string, object?>? metadata = null,
         CancellationToken cancellationToken = default) =>
-        WriteCatalogAsync(formatId, destinationPath, records, metadata, BeginWriteProtection, cancellationToken);
+        WriteCatalogAsync(formatId, destinationPath, catalog, metadata, BeginWriteProtection, cancellationToken);
 
     public Task<long> WriteCatalogPartAsync(string formatId, string destinationPath,
-        IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
+        ICatalogReadRepository catalog, IReadOnlyDictionary<string, object?>? metadata,
         string? snapshotPassword, CancellationToken cancellationToken = default) =>
-        WriteCatalogAsync(formatId, destinationPath, records, metadata,
+        WriteCatalogAsync(formatId, destinationPath, catalog, metadata,
             () => EncryptedPropertyService.Instance.Begin(snapshotPassword, secretPropertyNames, allowRead: false),
             cancellationToken);
 
     private async Task<long> WriteCatalogAsync(string formatId, string destinationPath,
-        IAsyncEnumerable<CatalogRecord> records, IReadOnlyDictionary<string, object?>? metadata,
+        ICatalogReadRepository catalog, IReadOnlyDictionary<string, object?>? metadata,
         Func<EncryptedPropertyService.Operation> beginProtection, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -650,7 +652,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         using var protection = beginProtection();
         try
         {
-            var bytes = await provider.WriteAsync(destinationPath, PrepareCatalogRecordsAsync(records, cancellationToken),
+            var bytes = await provider.WriteAsync(destinationPath, new ProtectedCatalogReadRepository(catalog),
                 metadata, cancellationToken).ConfigureAwait(false);
             logger?.LogDebug("Catalog format {FormatId} write completed.", formatId);
             return bytes;
@@ -659,27 +661,6 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         {
             ReportWriteFailure(provider, exception);
             throw;
-        }
-    }
-
-    private static async IAsyncEnumerable<CatalogRecord> PrepareCatalogRecordsAsync(IAsyncEnumerable<CatalogRecord> records,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        await foreach (var record in records.WithCancellation(cancellationToken).ConfigureAwait(false))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            Dictionary<string, object?>? protectedProperties = null;
-            foreach (var (name, value) in record.Properties)
-            {
-                var protectedValue = EncryptedPropertyService.Instance.PrepareCatalogProperty(name, value);
-                if (!ReferenceEquals(protectedValue, value))
-                {
-                    protectedProperties ??= new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);
-                    protectedProperties[name] = protectedValue;
-                }
-            }
-
-            yield return protectedProperties is null ? record : record with { Properties = protectedProperties };
         }
     }
 

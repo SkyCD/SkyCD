@@ -251,20 +251,17 @@ Before writing a catalog, the host asks the routed writer what the target format
 shows a confirmation dialog when anything would be lost. Declining never creates, truncates or replaces
 the file.
 
-- `IDataLossAwareFileFormatCapability` (optional, extends `IFileWriter`, SDK 3.0)
-  - `PreservesCatalogScope` declares whether the format stores catalog-scope data (virtual collections,
-    custom statuses, loans, borrowers, scan and AI exclusions). When `false`, the host appends its
-    catalog-scope loss items to the plugin's list.
-  - `AssessDataLoss(FileFormatDataLossRequest)` must be pure: no file access, no side effects. It receives
-    the same entry snapshot and catalog-scope items that the following write receives.
-- Plugins without the interface are treated as lossless for entry data; any catalog-scope data present is
-  still reported as lost.
-- `FileFormatDataLossRequest` carries `FormatId`, `FileName`, `Entries` (`FileFormatDataLossEntry`),
-  `CatalogScopeItems` and `CultureName`. Return `FileFormatDataLossAssessment.Lossless` when nothing is
-  lost. Each `FileFormatDataLossItem` has `Category`, `Name`, `AffectedCount` and an optional `Sample`.
-- Use `FileFormatDataLossAssessmentBuilder.AssessEntries(request, represented)` with a
-  `FileFormatEntryFieldSupport` combination (`Id`, `ParentId`, `Kind`, `Size`, `Status`, `Properties`) to
-  report only fields that are actually present and actually dropped.
+- `IFileWriter.AssessDataLossAsync(fileName, catalog, cancellationToken)` receives a read-only
+  repository for the output and returns the entry data-loss items. The default implementation
+  returns an empty list. Implementations can filter, count and project data directly in the
+  catalog store.
+- `IFileWriter.WriteAsync(destinationPath, catalog, metadata, cancellationToken)` receives a
+  repository for the same catalog selection, with protected properties prepared for writing.
+- Each `FileFormatDataLossItem` has `Category`, `Name`, `AffectedCount` and an optional `Sample`.
+- Get the application's repository with `ICatalogService.GetCatalogRepository()` or pass an
+  opaque identifier to work with a named catalog. Call `CreateTemporaryCatalogRepository()`
+  to prepare a temporary selection. Dispose repositories when finished. Temporary working
+  collections are removed on disposal.
 - Categories come from `FileFormatDataLossCategories` (`entries`, `collections`, `statuses`, `loans`,
   `borrowers`, `scanExclusions`, `aiScanExclusions`). Entry item names come from
   `FileFormatDataLossFields`; custom property losses use one item per key named `property:<key>`.
@@ -274,8 +271,8 @@ the file.
   `ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` and returning `CatalogAuxiliaryDataGroup` values.
 - The host dialog localizes categories and fields, groups items with counts and examples, and defaults to
   "No, Do Not Save" (Esc closes without writing).
-- `CatalogFileWriteRequest.Sections` carries the catalog-wide data to writers. Formats that preserve
-  sections serialize this data alongside records; see [json-catalog.md](json-catalog.md).
+- The `metadata` dictionary carries the catalog-wide data to writers. Formats that preserve
+  metadata serialize this data alongside records; see [json-catalog.md](json-catalog.md).
 
 ## Plugin icon (SDK 3.0)
 
@@ -337,6 +334,16 @@ Run plugin behavior tests from the standalone repository with `dotnet test`. Sky
 suite uses fixture capabilities to test the host surfaces exposed by the SDK. The
 [shared release workflow](shared-release-workflow.md) runs the plugin's own tests and checks
 installation of the selected package in SkyCD.
+
+Host CI uses the in-repository configuration fixture for discovery, localization and Options
+integration. Plugin-specific Loans UI conformance checks can be run on demand with a compatible
+Loans source checkout by passing its project path to the host test project:
+
+```sh
+dotnet test tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj -c Release \
+  -p:SkyCDLoansTestProject=/path/to/Loans/src/SkyCD.Plugin.Feature.Loans/SkyCD.Plugin.Feature.Loans.csproj \
+  -p:SkyCDHostRoot="$PWD" --filter FullyQualifiedName~OptionsContributedPageLayoutTests
+```
 
 - [JSON catalog export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Json.Export) compiles against the `SkyCD.SDK` package and demonstrates `IFileExporter`.
 - [Sample Modal](https://github.com/SkyCD/SkyCD.Plugin.Sample.Modal) demonstrates modal registration and typed request/response payload contracts (`IModalPluginCapability`).

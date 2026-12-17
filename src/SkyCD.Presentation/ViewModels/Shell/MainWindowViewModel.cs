@@ -827,35 +827,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// through a fixed-arity private constructor, so new services must be wired
     /// internally rather than as extra parameters.
     /// </summary>
-    private static TagDocumentRepository? CreateTagDocuments(CatalogDocumentRepository catalog)
-    {
-        try
-        {
-            var database = catalog.Collection?.Database;
-            if (database is null)
-            {
-                return null;
-            }
-
-            var mapping = (CouchbaseDocument?)typeof(TagDocument)
-                .GetCustomAttributes(typeof(CouchbaseDocument), inherit: false)
-                .FirstOrDefault();
-            if (mapping is null || string.IsNullOrWhiteSpace(mapping.CollectionName))
-            {
-                return null;
-            }
-
-            var collection = database.GetCollection(mapping.CollectionName, global::Couchbase.Lite.Collection.DefaultScopeName)
-                ?? database.CreateCollection(mapping.CollectionName, global::Couchbase.Lite.Collection.DefaultScopeName);
-            var repository = new TagDocumentRepository();
-            repository.Initialize(typeof(TagDocument), mapping.CollectionName, collection);
-            return repository;
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private static TagDocumentRepository? CreateTagDocuments(CatalogDocumentRepository catalog) =>
+        OpenSiblingRepository<TagDocument, TagDocumentRepository>(catalog);
 
     /// <summary>
     /// Builds the background-sync traversal policy from persisted scan settings, opening the
@@ -881,8 +854,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var database = catalog.Collection?.Database;
-            if (database is null)
+            var catalogCollection = catalog.Collection;
+            if (catalogCollection is null)
             {
                 return null;
             }
@@ -895,10 +868,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 return null;
             }
 
-            var collection = database.GetCollection(mapping.CollectionName, global::Couchbase.Lite.Collection.DefaultScopeName)
-                ?? database.CreateCollection(mapping.CollectionName, global::Couchbase.Lite.Collection.DefaultScopeName);
+            var name = CatalogCollectionNames.Sibling(catalogCollection.Name, typeof(TDocument), mapping.CollectionName);
+            var database = catalogCollection.Database;
+            var collection = database.GetCollection(name, global::Couchbase.Lite.Collection.DefaultScopeName)
+                ?? database.CreateCollection(name, global::Couchbase.Lite.Collection.DefaultScopeName);
             var repository = new TRepository();
-            repository.Initialize(typeof(TDocument), mapping.CollectionName, collection);
+            repository.Initialize(typeof(TDocument), name, collection);
             return repository;
         }
         catch
@@ -911,35 +886,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// Opens the location repository on the catalog database without changing
     /// the view-model constructor surface, matching <see cref="CreateTagDocuments"/>.
     /// </summary>
-    private static LocationDocumentRepository? CreateLocationDocuments(CatalogDocumentRepository catalog)
-    {
-        try
-        {
-            var database = catalog.Collection?.Database;
-            if (database is null)
-            {
-                return null;
-            }
-
-            var mapping = (CouchbaseDocument?)typeof(LocationDocument)
-                .GetCustomAttributes(typeof(CouchbaseDocument), inherit: false)
-                .FirstOrDefault();
-            if (mapping is null || string.IsNullOrWhiteSpace(mapping.CollectionName))
-            {
-                return null;
-            }
-
-            var collection = database.GetCollection(mapping.CollectionName, global::Couchbase.Lite.Collection.DefaultScopeName)
-                ?? database.CreateCollection(mapping.CollectionName, global::Couchbase.Lite.Collection.DefaultScopeName);
-            var repository = new LocationDocumentRepository();
-            repository.Initialize(typeof(LocationDocument), mapping.CollectionName, collection);
-            return repository;
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private static LocationDocumentRepository? CreateLocationDocuments(CatalogDocumentRepository catalog) =>
+        OpenSiblingRepository<LocationDocument, LocationDocumentRepository>(catalog);
 
     /// <summary>
     /// Opens the collections repository on the catalog database without changing
@@ -947,36 +895,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// through a fixed-arity private constructor, so new services must be wired
     /// internally rather than as extra parameters.
     /// </summary>
-    private static VirtualCollectionDocumentRepository? CreateCollectionDocuments(
-        CatalogDocumentRepository catalog)
-    {
-        try
-        {
-            var database = catalog.Collection?.Database;
-            if (database is null)
-            {
-                return null;
-            }
-
-            var mapping = (CouchbaseDocument?)typeof(VirtualCollectionDocument)
-                .GetCustomAttributes(typeof(CouchbaseDocument), inherit: false)
-                .FirstOrDefault();
-            if (mapping is null || string.IsNullOrWhiteSpace(mapping.CollectionName))
-            {
-                return null;
-            }
-
-            var collection = database.GetCollection(mapping.CollectionName, global::Couchbase.Lite.Collection.DefaultScopeName)
-                ?? database.CreateCollection(mapping.CollectionName, global::Couchbase.Lite.Collection.DefaultScopeName);
-            var repository = new VirtualCollectionDocumentRepository();
-            repository.Initialize(typeof(VirtualCollectionDocument), mapping.CollectionName, collection);
-            return repository;
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private static VirtualCollectionDocumentRepository? CreateCollectionDocuments(CatalogDocumentRepository catalog) =>
+        OpenSiblingRepository<VirtualCollectionDocument, VirtualCollectionDocumentRepository>(catalog);
 
     private MainWindowViewModel(
         IReadOnlyList<CatalogDocument> catalogEntries,

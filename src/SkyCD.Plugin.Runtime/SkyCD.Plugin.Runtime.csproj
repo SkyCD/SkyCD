@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
-        <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.0]" />
+        <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.1]" />
         <ProjectReference Include="..\SkyCD.Documents\SkyCD.Documents.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <PackageReference Include="Zio" Version="0.25.0" />

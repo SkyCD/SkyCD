@@ -12,7 +12,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogRecordReplacement(OpenCatalogState catalog)
+internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool allowArchiveParent = false, IReadOnlyDictionary<string, string?>? originalParents = null)
 {
     public async Task ReplaceAsync(IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
     {
@@ -23,17 +23,18 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog)
         await foreach (var record in records.WithCancellation(cancellationToken).ConfigureAwait(false))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (record is null || string.IsNullOrWhiteSpace(record.Id) || string.IsNullOrWhiteSpace(record.Name) ||
-                record.Properties is null || record.Size < 0 || !Enum.IsDefined(record.Kind) ||
+            if (record is null || string.IsNullOrWhiteSpace(record.Id) || record.Name is null ||
+                (!allowArchiveParent && string.IsNullOrWhiteSpace(record.Name)) ||
+                record.Properties is null || (!allowArchiveParent && record.Size < 0) || !Enum.IsDefined(record.Kind) ||
                 !Enum.IsDefined(record.ContentsState) ||
                 record.SourceType is not null && record.Kind != CatalogRecordKind.Folder ||
-                !staged.TryAdd(record.Id, CatalogRecordProjection.Import(record)))
+                !staged.TryAdd(record.Id, CatalogRecordProjection.Import(record, originalParents?.GetValueOrDefault(record.Id))))
             {
                 throw new InvalidCatalogRecordStreamException();
             }
         }
 
-        ValidateHierarchy(staged, cancellationToken);
+        ValidateHierarchy(staged, cancellationToken, allowArchiveParent);
         var database = repository.Collection.Database;
         DatabaseGate.Run(database, () =>
         {
@@ -55,7 +56,7 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog)
     }
 
     private static void ValidateHierarchy(Dictionary<string, CatalogDocument> staged,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool allowArchiveParent)
     {
         var validated = new HashSet<string>(StringComparer.Ordinal);
         foreach (var document in staged.Values)
@@ -75,7 +76,8 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog)
                     break;
                 }
 
-                if (!staged.TryGetValue(current.ParentId, out var parent) || !DropDestination.IsContainer(parent.Type))
+                if (!staged.TryGetValue(current.ParentId, out var parent) || (!DropDestination.IsContainer(parent.Type) &&
+                    !(allowArchiveParent && parent.Type == SkyCD.Documents.Enum.CatalogDocumentType.File && parent.ChildrenCount > 0)))
                 {
                     throw new InvalidCatalogRecordStreamException();
                 }

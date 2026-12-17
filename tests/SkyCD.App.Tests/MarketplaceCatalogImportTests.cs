@@ -57,7 +57,7 @@ public sealed partial class CatalogImportTests
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath(formatId == "legacy-cscd" ? "catalog.cscd" : "catalog.scd");
         var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
-        await formats.GetWriterForFormat(formatId).WriteAsync(path, records.ToAsyncEnumerable());
+        await formats.GetWriterForFormat(formatId).WriteAsync(path, new CatalogRecordCollection(records));
         var catalog = await CatalogFileImport.ReadAsync(formats.ReadCatalog(path, formatId), CancellationToken.None);
 
         var documents = CatalogImport.ExtractCatalogEntriesForFormat(catalog, formatId, () => { });

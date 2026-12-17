@@ -54,7 +54,7 @@ internal sealed class CatalogConversion(FileFormatManager formats)
                 cancellationToken);
             var output = CatalogWritePreparation.BuildOutput(documents, rows,
                 tags, locations.Count > 0 ? locations : null);
-            await formats.WriteCatalogFileAsync(destinationFormat, destination, output.Records.ToAsyncEnumerable(),
+            await formats.WriteCatalogFileAsync(destinationFormat, destination, new CatalogRecordCollection(output.Records),
                 sourceMetadata?.Merge(destinationFormat, output.Metadata) ?? output.Metadata,
                 overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
 

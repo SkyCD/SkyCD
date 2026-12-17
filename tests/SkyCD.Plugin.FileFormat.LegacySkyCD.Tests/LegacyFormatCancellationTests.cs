@@ -42,7 +42,7 @@ public sealed class LegacyFormatCancellationTests
         var output = workspace.GetPath("catalog.out");
         using var writeCancellation = new CancellationTokenSource();
         var consumed = 0;
-        var canceledRecords = records.ToAsyncEnumerable().Select(record =>
+        var canceledRecords = new CatalogRecordCollection(records.Select(record =>
         {
             if (++consumed == 2)
             {
@@ -50,7 +50,7 @@ public sealed class LegacyFormatCancellationTests
             }
 
             return record;
-        });
+        }));
         var writeException = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             manager.WriteCatalogFileAsync(formatId, output, canceledRecords,
                 cancellationToken: writeCancellation.Token));
@@ -58,7 +58,7 @@ public sealed class LegacyFormatCancellationTests
         Assert.Equal(2, consumed);
         Assert.False(File.Exists(output));
 
-        await manager.WriteCatalogFileAsync(formatId, output, records.ToAsyncEnumerable());
+        await manager.WriteCatalogFileAsync(formatId, output, new CatalogRecordCollection(records));
         using var readCancellation = new CancellationTokenSource();
         await using var reader = manager.ReadCatalog(output, formatId, readCancellation.Token).Records.GetAsyncEnumerator();
         Assert.True(await reader.MoveNextAsync());

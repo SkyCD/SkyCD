@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 
 namespace SkyCD.Presentation.Scanning;
 

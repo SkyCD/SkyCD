@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 using Parameters = Couchbase.Lite.Query.Parameters;
@@ -9,7 +10,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogQueryTranslation(Func<string, string> validateTextProperty)
+internal sealed class CatalogQueryTranslation(Func<string, string> validateTextProperty, bool originalParents)
 {
     private int parameterCount;
 
@@ -18,7 +19,7 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
     public string TranslateFilter(Expression<Func<CatalogRecord, bool>> predicate) =>
         TranslateCondition(predicate.Body, predicate.Parameters[0]);
 
-    public static string TranslateSort(LambdaExpression selector) =>
+    public string TranslateSort(LambdaExpression selector) =>
         ReadField(selector.Body, selector.Parameters[0]) ??
         throw new UnsupportedCatalogQueryException("this sort expression");
 
@@ -27,6 +28,19 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
         if (expression is UnaryExpression { NodeType: ExpressionType.Not } negation)
         {
             return $"(NOT {TranslateCondition(negation.Operand, record)})";
+        }
+
+        if (expression is MethodCallExpression
+            {
+                Method.Name: "ContainsKey",
+                Object: MemberExpression { Member.Name: nameof(CatalogRecord.Properties) } member,
+                Arguments.Count: 1
+            } call && member.Expression == record && ReadValue(call.Arguments[0]) is string name)
+        {
+            var key = validateTextProperty(name);
+            var field = $"doc.{nameof(CatalogDocument.Properties)}.`{key}`";
+            var protectedPattern = Bind(CatalogPropertyProtection.EnvelopePrefix + "%");
+            return $"({field} IS NOT MISSING AND NOT (ISSTRING({field}) AND {field} LIKE {protectedPattern}))";
         }
 
         if (expression is not BinaryExpression binary)
@@ -68,7 +82,7 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
     private string ReadOperand(Expression expression, ParameterExpression record)
     {
         if (expression is UnaryExpression { NodeType: ExpressionType.Convert, Type: var target, Operand: var operand }
-            && target == typeof(long) && operand.Type == typeof(int))
+            && (target == typeof(long) && operand.Type == typeof(int) || operand.Type.IsEnum && target == typeof(int)))
         {
             expression = operand;
         }
@@ -100,7 +114,7 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
         return null;
     }
 
-    private static string? ReadField(Expression expression, ParameterExpression record)
+    private string? ReadField(Expression expression, ParameterExpression record)
     {
         if (expression is not MemberExpression member || member.Expression != record)
         {
@@ -110,13 +124,24 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
         return member.Member.Name switch
         {
             nameof(CatalogRecord.Id) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Id)}, '')",
+            nameof(CatalogRecord.Kind) => ReadEnumField<CatalogRecordKind>(nameof(CatalogDocument.Type), CatalogRecordKind.File),
+            nameof(CatalogRecord.ContentsState) => ReadEnumField<CatalogRecordContentsState>(nameof(CatalogDocument.ContentsState), CatalogRecordContentsState.Known),
             nameof(CatalogRecord.Name) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Name)}, '')",
-            nameof(CatalogRecord.ParentId) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.ParentId)}, NULL)",
+            nameof(CatalogRecord.ParentId) => originalParents
+                ? $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.OriginalParentId)}, doc.{nameof(CatalogDocument.ParentId)}, NULL)"
+                : $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.ParentId)}, NULL)",
             nameof(CatalogRecord.Status) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Status)}, NULL)",
             nameof(CatalogRecord.Size) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Size)}, 0)",
             nameof(CatalogRecord.ChildrenCount) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.ChildrenCount)}, 0)",
             _ => throw new UnsupportedCatalogQueryException($"the field '{member.Member.Name}'")
         };
+    }
+
+    private static string ReadEnumField<T>(string field, T defaultValue) where T : struct, Enum
+    {
+        var branches = string.Join(" ", Enum.GetValues<T>().Select(value =>
+            $"WHEN '{value}' THEN {Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture)}"));
+        return $"(CASE doc.{field} {branches} ELSE {Convert.ToInt32(defaultValue, System.Globalization.CultureInfo.InvariantCulture)} END)";
     }
 
     private static object? ReadValue(Expression expression) => expression switch
@@ -134,6 +159,7 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
             return "NULL";
         }
 
+        if (value is Enum enumeration) value = Convert.ToInt32(enumeration, System.Globalization.CultureInfo.InvariantCulture);
         if (value is not (string or int or long))
         {
             throw new UnsupportedCatalogQueryException("this comparison value type");

@@ -12,7 +12,7 @@ using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
-using SkyCD.Plugin.Feature.Loans;
+using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Documents;
@@ -132,12 +132,12 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
 #endif
 
     [Fact]
-    public void OptionsDiscovery_KeepsLoansContactsAvailableWhenConfiguredFolderIsMissing()
+    public void OptionsDiscovery_KeepsContributedSettingsAvailableWhenConfiguredFolderIsMissing()
     {
-        const string pluginId = "skycd.loans";
+        const string pluginId = FixtureConfigurationCapability.Id;
         var fallbackFolder = workspace.CreateDirectory("Plugins");
-        var loansAssemblyPath = typeof(LoansPlugin).Assembly.Location;
-        File.Copy(loansAssemblyPath, Path.Combine(fallbackFolder, Path.GetFileName(loansAssemblyPath)));
+        var fixtureAssemblyPath = typeof(FixtureConfigurationCapability).Assembly.Location;
+        File.Copy(fixtureAssemblyPath, Path.Combine(fallbackFolder, Path.GetFileName(fixtureAssemblyPath)));
         var missingFolder = Path.Combine(pluginFolder, "missing");
         var synchronizer = CreateSynchronizer();
         var originalDirectory = Directory.GetCurrentDirectory();
@@ -153,9 +153,9 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
             options.SetPlugins(pluginManager.GetPluginDescriptors().Select(plugin => new OptionsPluginItem(
                 plugin.Name, "test", "test", id: plugin.Id, isEnabled: plugin.IsEnabled)));
             options.SetPluginConfigurations(ServiceProvider.Resolve<PluginConfigurationManager>(), TimeSpan.FromSeconds(1));
-            var categoryId = OptionsPluginPage.GetCategoryId(pluginId, "contacts");
+            var categoryId = OptionsPluginPage.GetCategoryId(pluginId, FixtureConfigurationCapability.PageId);
             options.RestoreSettingCategory(categoryId);
-            options.SettingsSearchText = "Contacts";
+            options.SettingsSearchText = FixtureConfigurationCapability.Title;
 
             Assert.Equal(categoryId, options.SelectedSettingCategory?.Id);
             Assert.Contains(options.FilteredSettingCategories, category => category.Id == categoryId);
