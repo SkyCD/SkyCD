@@ -144,7 +144,13 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => failures.Add(exception),
             backgroundServiceHost: background);
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
-        var settings = new Dictionary<string, string?> { ["filter"] = "documents" };
+        var settings = new Dictionary<string, string?>
+        {
+            ["filter"] = "documents",
+            ["anonymous"] = "false",
+            ["port"] = "2121",
+            ["tlsMode"] = nameof(RemoteTlsMode.Explicit)
+        };
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
@@ -169,6 +175,10 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var storedModel = CatalogRecordProjection.ReadSourceConfiguration(folder.Properties[KnownPropertyKeys.LiveSourceConfiguration], source.ConfigurationModelType);
         Assert.Equal(source.ConfigurationModelType, storedModel.GetType());
         Assert.True(storedModel.IsEnabled);
+        var fields = CatalogRecordProjection.ReadSourceConfigurationFields(storedModel);
+        Assert.False(Assert.IsType<bool>(fields["anonymous"]));
+        Assert.Equal(2121L, Convert.ToInt64(fields["port"]));
+        Assert.Equal((long)RemoteTlsMode.Explicit, Convert.ToInt64(fields["tlsMode"]));
         Assert.Equal("documents", CatalogRecordProjection.ReadSourceConfigurationFields(storedModel)["filter"]);
         var token = Assert.Single(source.Tokens);
 
@@ -553,11 +563,28 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         {
             CatalogPropertyProtection.CatalogPassword = "test-live-source-password";
             await host.CreateSourceFolderAsync(source, state.Generation, "library", "Feed", "test.feed",
-                new Dictionary<string, string?> { ["live_secret"] = "source credentials" }, null, sources, CancellationToken.None);
-            Assert.Equal("source credentials", CatalogRecordProjection.ReadSourceConfigurationFields(source.LastFolder!.Properties[KnownPropertyKeys.LiveSourceConfiguration])["live_secret"]);
-            Assert.True(CatalogPropertyProtection.IsEncrypted(CatalogRecordProjection.ReadSourceConfigurationFields(context.Catalog.Get(source.LastFolder!.Id)!)["live_secret"]));
+                new Dictionary<string, string?>
+                {
+                    ["live_secret"] = "source credentials",
+                    ["username"] = "reader",
+                    ["password"] = "connection password",
+                    ["port"] = "2121"
+                }, null, sources, CancellationToken.None);
+            var configuration = CatalogRecordProjection.ReadSourceConfigurationFields(source.LastFolder!.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
+            Assert.Equal("source credentials", configuration["live_secret"]);
+            Assert.Equal("reader", configuration["username"]);
+            Assert.Equal("connection password", configuration["password"]);
+            Assert.Equal(2121L, Convert.ToInt64(configuration["port"]));
+            var storedFields = CatalogRecordProjection.ReadSourceConfigurationFields(context.Catalog.Get(source.LastFolder.Id)!);
+            Assert.True(CatalogPropertyProtection.IsEncrypted(storedFields["live_secret"]));
+            Assert.True(CatalogPropertyProtection.IsEncrypted(storedFields["username"]));
+            Assert.True(CatalogPropertyProtection.IsEncrypted(storedFields["password"]));
             var publicFolder = Assert.IsType<CatalogRecord>(await service.GetCatalogRepository().GetDocumentAsync(source.LastFolder.Id));
-            Assert.False(CatalogRecordProjection.ReadSourceConfigurationFields(publicFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration]).ContainsKey("live_secret"));
+            var publicFields = CatalogRecordProjection.ReadSourceConfigurationFields(publicFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
+            Assert.False(publicFields.ContainsKey("live_secret"));
+            Assert.False(publicFields.ContainsKey("username"));
+            Assert.False(publicFields.ContainsKey("password"));
+            Assert.Equal(2121L, Convert.ToInt64(publicFields["port"]));
             await service.GetCatalogRepository().UpsertAsync(Assert.Single(source.Tokens), new CatalogRecord("product", "Product", CatalogRecordKind.File)
             {
                 Properties = new SkyCD.SDK.Properties.PropertiesCollection { ["live_secret"] = "license key" }
@@ -790,6 +817,16 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         {
             public bool IsEnabled { get; init; } = true;
 
+            public bool Anonymous { get; init; } = true;
+
+            public int Port { get; init; }
+
+            public RemoteTlsMode TlsMode { get; init; }
+
+            public string? Username { get; init; }
+
+            public string? Password { get; init; }
+
             [System.Text.Json.Serialization.JsonExtensionData]
             public Dictionary<string, System.Text.Json.JsonElement>? Settings { get; init; }
         }
@@ -802,7 +839,8 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
 
         public string[] SecretPropertiesNames =>
-            ["live_secret", $"{KnownPropertyKeys.LiveSourceConfiguration}.live_secret", $"{KnownPropertyKeys.LiveSourceConfiguration}.skycd.test_credentials"];
+            ["live_secret", $"{KnownPropertyKeys.LiveSourceConfiguration}.live_secret", $"{KnownPropertyKeys.LiveSourceConfiguration}.skycd.test_credentials",
+                $"{KnownPropertyKeys.LiveSourceConfiguration}.username", $"{KnownPropertyKeys.LiveSourceConfiguration}.password"];
 
         public List<ICatalogMediaToken> Tokens { get; } = [];
 

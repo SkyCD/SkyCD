@@ -76,15 +76,22 @@ internal static class CatalogObjectProtection
         var fields = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var field in json.EnumerateObject())
         {
-            fields[field.Name] = field.Value.ValueKind switch
-            {
-                JsonValueKind.Null => null,
-                JsonValueKind.String => field.Value.GetString(),
-                JsonValueKind.True or JsonValueKind.False => field.Value.GetBoolean(),
-                _ => field.Value
-            };
+            fields[field.Name] = ReadJsonValue(field.Value);
         }
 
         return fields;
     }
+
+    private static object? ReadJsonValue(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Null => null,
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.True or JsonValueKind.False => value.GetBoolean(),
+        JsonValueKind.Number when value.TryGetInt64(out var integer) => integer,
+        JsonValueKind.Number when value.TryGetUInt64(out var unsigned) => unsigned,
+        JsonValueKind.Number => value.GetDouble(),
+        JsonValueKind.Object => JsonFields(value),
+        JsonValueKind.Array => value.EnumerateArray().Select(ReadJsonValue).ToList(),
+        _ => value
+    };
 }

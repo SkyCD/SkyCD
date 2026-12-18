@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SkyCD.Core.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
@@ -92,6 +93,8 @@ public partial class MainWindowViewModel
         {
             ["isEnabled"] = true
         };
+        var modelProperties = JsonSerializerOptions.Web.GetTypeInfo(configurationModelType).Properties
+            .ToDictionary(property => property.Name, property => property.PropertyType, StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in settings)
         {
             if (string.IsNullOrWhiteSpace(key) ||
@@ -102,16 +105,32 @@ public partial class MainWindowViewModel
                 throw new SourceRecordImportException();
             }
 
-            if (key == "isEnabled")
+            var propertyType = modelProperties.GetValueOrDefault(key);
+            propertyType = propertyType is null ? null : Nullable.GetUnderlyingType(propertyType) ?? propertyType;
+            if (value is null && key != "isEnabled")
             {
-                if (!bool.TryParse(value, out var enabled))
+                continue;
+            }
+
+            if (propertyType == typeof(bool))
+            {
+                if (!bool.TryParse(value, out var boolean))
                 {
                     throw new SourceRecordImportException();
                 }
 
-                configuration[key] = enabled;
+                configuration[key] = boolean;
             }
-            else if (value is not null)
+            else if (propertyType?.IsEnum == true)
+            {
+                if (!Enum.TryParse(propertyType, value, ignoreCase: true, out var enumValue))
+                {
+                    throw new SourceRecordImportException();
+                }
+
+                configuration[key] = enumValue;
+            }
+            else
             {
                 configuration[key] = value;
             }
