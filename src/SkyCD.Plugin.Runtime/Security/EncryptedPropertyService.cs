@@ -6,6 +6,8 @@ using System.Text.Json;
 using System.Threading;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
@@ -78,6 +80,11 @@ internal sealed class EncryptedPropertyService : IEncryptedPropertyService
 
     internal object? PrepareCatalogProperty(string name, object? value)
     {
+        if (name == KnownPropertyKeys.LiveSourceConfiguration && value is ILiveSourceConfigurationModel model)
+        {
+            value = CatalogObjectProtection.JsonFields(JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web));
+        }
+
         var prepared = Prepare(name, value);
         return ReferenceEquals(prepared, value)
             ? CatalogObjectProtection.Transform(name, value, Prepare)

@@ -1,6 +1,6 @@
+using SkyCD.Core.Catalog;
 using System;
 using System.Collections.Generic;
-using SkyCD.Core.Catalog;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.ViewModels;

@@ -10,7 +10,7 @@ namespace SkyCD.Presentation.Tags;
 
 /// <summary>
 /// Low-level persistence for the tag-id assignments stored in a catalog entry's <c>Tags</c> property.
-/// Writes keep the remaining catalog fields intact. Validation, ordering and merge policy stay with callers.
+/// Tag IDs are stored as a collection, and writes keep the remaining catalog fields intact. Validation, ordering and merge policy stay with callers.
 /// </summary>
 internal static class CatalogTagStorage
 {

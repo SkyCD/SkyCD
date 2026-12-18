@@ -34,6 +34,6 @@ internal sealed class ProtectedCatalogReadRepository(ICatalogReadRepository sour
             }
         }
 
-        return protectedProperties is null ? record : record with { Properties = protectedProperties };
+        return protectedProperties is null ? record : record with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(protectedProperties) };
     }
 }

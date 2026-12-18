@@ -5,27 +5,17 @@
 - `LocationDocument` (`locations` collection): stable `Id` (`loc-<slug>`, suffixed
   `-2`, `-3`, ... on collision) and `Name`. Renaming edits the name only, so
   assignments referenced by id never orphan.
-- Assignments live on each entry in the canonical `item_location` property
-  (`ItemLocation.SourceId`). They travel with the native catalog document, survive
-  repository recreation and restart, and vanish with the entry on delete, so entry
-  deletion cannot orphan references.
+- Assignments live on each entry as a typed `ItemLocation` under
+  `KnownPropertyKeys.ItemLocation` (`skycd.item_location`). Its `SourceId` references the
+  catalog's location definition. Assignments travel with the entry and disappear when it is deleted.
 - `CatalogDocument.Location` is a projected display name only; it is never persisted.
 
-## Import canonicalization
+## Importing locations
 
-- `CatalogLocationService.ImportSourcePropertyKeys` names the per-source property
-  keys that carry a physical location name at import time: `PhysicalLocation` for the
-  WinCatalog CSV/XML reports and `ZdcStorageLocation` for CD Catalog Expert (ZDC).
-  The bare `Location` key is deliberately not aliased: other importers use it for
-  filesystem paths.
-- `BindImportedLocation` resolves the imported `ItemLocation` to a
-  `LocationDocument`, stores the stable id in `ItemLocation.SourceId`, and
-  keeps the raw source key in `Properties` untouched, so ZDC export round-trips the
-  disc storage location (`L.DS`) byte-losslessly. Blank/whitespace-only values cannot
-  be mapped and are reported per plugin in the import summary `SkippedReasons`
-  (`Row N: blank Physical Location value was ignored.` / `Item 'name': ...` /
-  `Disc 'name': blank storage location value was ignored.`) instead of being silently
-  dropped.
+File-format plugins expose source locations using the SDK's typed `ItemLocation` property.
+`CatalogLocationService.BindImportedLocation` resolves a source ID from catalog location
+definitions or finds or creates a destination location from the supplied name and geographic
+details. The catalog retains the typed location for subsequent reads and exports.
 
 ## Resolution (`CatalogLocationService`)
 

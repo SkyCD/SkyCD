@@ -351,7 +351,6 @@ public sealed class LocationAssignmentTests : IDisposable
 
         var merged = new CatalogEntryMerger().Merge(staged, existing);
 
-        Assert.Equal("loc-garage",
-            Assert.IsType<ItemLocation>(merged.Single().Properties[KnownPropertyKeys.ItemLocation]).SourceId);
+        Assert.Equal("loc-garage", Assert.IsType<ItemLocation>(merged.Single().Properties[KnownPropertyKeys.ItemLocation]).SourceId);
     }
 }

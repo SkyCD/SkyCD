@@ -18,7 +18,6 @@ public static class InternetSourceRefreshSettings
     public const string ErrorKey = "InternetSourceSyncError";
     internal const string FilePathKey = "skycd.internet_source_file_path";
     public const string ProtectedCredentialReferenceKey = "skycd.internet_source_credential_reference";
-    public const string PluginManagedCredentialsKey = "skycd.internet_source_plugin_credentials";
     public const string EncryptedConnectionKey = "skycd.internet_source_encrypted_connection";
     public const int DefaultIntervalMinutes = 60;
     public const decimal MaximumIntervalMinutes = 10080;
@@ -33,14 +32,7 @@ public static class InternetSourceRefreshSettings
          key.EndsWith("_session", StringComparison.OrdinalIgnoreCase)) ||
         key.Equals(ProtectedCredentialReferenceKey, StringComparison.OrdinalIgnoreCase);
 
-    public static bool TryReadEncryptedConnection(IReadOnlyDictionary<string, object?> properties, out object? value) =>
-        properties.TryGetValue(EncryptedConnectionKey, out value);
-
-    public static object? ReadEncryptedConnection(IReadOnlyDictionary<string, object?> properties) =>
-        TryReadEncryptedConnection(properties, out var value) ? value : null;
-
-    public static bool SupportsRefresh(CatalogDocument document) =>
-        ReadAddress(document) is not null;
+    public static bool SupportsRefresh(CatalogDocument document) => ReadAddress(document) is not null;
 
     public static string? ReadAddress(CatalogDocument document)
     {
@@ -52,21 +44,16 @@ public static class InternetSourceRefreshSettings
         return document.Properties.TryGetValue(AddressKey, out var address) ? address as string : null;
     }
 
-    internal const string LiveAutomaticSyncKey = LiveSourceRefreshSettings.AutomaticRefreshProperty;
-
     internal static bool IsLiveSyncFolder(CatalogDocument document) =>
         document.Type == CatalogDocumentType.Folder &&
         document.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty) &&
-        document.Properties.ContainsKey(LiveAutomaticSyncKey);
+        document.IconGlyph != CatalogDocument.CaptureFolderIconGlyph;
 
-    internal static bool IsLiveSyncEnabled(IReadOnlyDictionary<string, object?> properties) =>
-        LiveSourceRefreshSettings.IsEnabled(properties);
+    internal static bool IsLiveSyncEnabled(CatalogDocument document) =>
+        CatalogRecordProjection.IsSourceEnabled(document);
 
     public static bool IsEnabled(CatalogDocument document) =>
         ReadBoolean(document, EnabledKey) ?? false;
-
-    public static bool UsesPluginCredentials(CatalogDocument document) =>
-        ReadBoolean(document, PluginManagedCredentialsKey) == true;
 
     public static bool IsAnonymous(CatalogDocument document) =>
         ReadBoolean(document, AnonymousKey) ?? false;

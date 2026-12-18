@@ -9,6 +9,8 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
@@ -54,14 +56,17 @@ public sealed partial class FileFormatCompatibilityTests
         using var workspace = new TestWorkspace();
         var manager = new FileFormatManager(CreateProviders());
         var folder = new CatalogDocument { Id = "capture", Name = "Street", Type = CatalogDocumentType.Folder };
-        folder.Properties["CapturePaused"] = true;
-        folder.Properties[CatalogRecordProjection.SourceTypeProperty] = "street-1";
+        folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
+        {
+            ["isEnabled"] = false
+        };
+        folder.Properties["skycd.live_source_type"] = "capture.street";
         var path = workspace.GetPath(fileName);
 
         Assert.True(await new CatalogSaveService(manager).SaveAsync(path, [folder], [], _ => Task.FromResult(true)));
         var reopened = Assert.Single(await ReadEntriesAsync(manager, path));
-        Assert.True(bool.Parse(reopened.Properties["CapturePaused"]!.ToString()!));
-        Assert.Equal("street-1", reopened.Properties[CatalogRecordProjection.SourceTypeProperty]?.ToString());
+        Assert.False(CatalogRecordProjection.IsSourceEnabled(reopened));
+        Assert.Equal("capture.street", reopened.Properties["skycd.live_source_type"]?.ToString());
     }
 
     [Fact]
@@ -83,8 +88,11 @@ public sealed partial class FileFormatCompatibilityTests
         using var workspace = new TestWorkspace();
         var manager = new FileFormatManager(CreateProviders());
         var folder = new CatalogDocument { Id = "capture", Name = "Street", Type = CatalogDocumentType.Folder };
-        folder.Properties["CapturePaused"] = true;
-        folder.Properties[CatalogRecordProjection.SourceTypeProperty] = "street & 1";
+        folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
+        {
+            ["isEnabled"] = false
+        };
+        folder.Properties["skycd.live_source_type"] = "capture.street";
         var sourcePath = workspace.GetPath("source.ascd");
         Assert.True(await new CatalogSaveService(manager).SaveAsync(sourcePath, [folder], [], _ => Task.FromResult(true)));
 
@@ -100,8 +108,8 @@ public sealed partial class FileFormatCompatibilityTests
             reopened = Assert.Single(CatalogImportTests.Extract(await CatalogImportTests.ReadExportedJsonPayloadAsync(jsonStream)));
         }
 
-        Assert.True(Assert.IsType<bool>(reopened.Properties["CapturePaused"]));
-        Assert.Equal("street & 1", reopened.Properties[CatalogRecordProjection.SourceTypeProperty]);
+        Assert.False(CatalogRecordProjection.IsSourceEnabled(reopened));
+        Assert.Equal("capture.street", reopened.Properties["skycd.live_source_type"]);
     }
 
 #if MARKETPLACE_CONFORMANCE

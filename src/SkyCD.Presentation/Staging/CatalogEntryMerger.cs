@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
+using SkyCD.Core.Catalog;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 
@@ -37,8 +39,9 @@ public sealed class CatalogEntryMerger
             return stagedDocuments;
         }
 
-        // Map existing documents by (ParentId, Name)
+        // Map existing documents by (ParentId, Name) and Id
         var existingByParentAndName = new Dictionary<(string? ParentId, string Name), CatalogDocument>();
+        var existingById = existingDocuments.ToDictionary(d => d.Id, StringComparer.Ordinal);
 
         foreach (var doc in existingDocuments)
         {
@@ -64,7 +67,9 @@ public sealed class CatalogEntryMerger
                 : staged.ContentsState;
 
             var matchKey = (effectiveParentId, staged.Name);
-            var existing = existingByParentAndName.GetValueOrDefault(matchKey);
+            var hasLiveSourceIdentity = staged.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty) ||
+                staged.Properties.ContainsKey(MainWindowViewModel.LiveSourceOwner);
+            var existing = hasLiveSourceIdentity ? existingById.GetValueOrDefault(staged.Id) : existingByParentAndName.GetValueOrDefault(matchKey);
             if (existing is not null)
             {
                 idRemap[staged.Id] = existing.Id;

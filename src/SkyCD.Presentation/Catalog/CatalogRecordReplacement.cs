@@ -9,10 +9,12 @@ using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Properties;
+using SkyCD.Plugin.Runtime.Security;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool allowArchiveParent = false, IReadOnlyDictionary<string, string?>? originalParents = null)
+internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool allowArchiveParent = false, IReadOnlyDictionary<string, string?>? originalParents = null, IReadOnlySet<string>? secretNames = null)
 {
     public async Task ReplaceAsync(IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
     {
@@ -28,7 +30,7 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool al
                 record.Properties is null || (!allowArchiveParent && record.Size < 0) || !Enum.IsDefined(record.Kind) ||
                 !Enum.IsDefined(record.ContentsState) ||
                 record.SourceType is not null && record.Kind != CatalogRecordKind.Folder ||
-                !staged.TryAdd(record.Id, CatalogRecordProjection.Import(record, originalParents?.GetValueOrDefault(record.Id))))
+                !staged.TryAdd(record.Id, Import(record, originalParents?.GetValueOrDefault(record.Id))))
             {
                 throw new InvalidCatalogRecordStreamException();
             }
@@ -53,6 +55,18 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool al
                 repository.InvalidateSnapshot();
             }
         });
+    }
+
+    private CatalogDocument Import(CatalogRecord record, string? originalParentId)
+    {
+        var document = CatalogRecordProjection.Import(record, originalParentId);
+        if (secretNames is not null && document.Properties.TryGetValue(KnownPropertyKeys.LiveSourceConfiguration, out var configuration))
+        {
+            document.Properties[KnownPropertyKeys.LiveSourceConfiguration] = CatalogPropertyProtection.ProtectObject(
+                KnownPropertyKeys.LiveSourceConfiguration, configuration, secretNames);
+        }
+
+        return document;
     }
 
     private static void ValidateHierarchy(Dictionary<string, CatalogDocument> staged,

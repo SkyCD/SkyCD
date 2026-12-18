@@ -101,7 +101,12 @@ public sealed partial class NativeAscdCatalogStreamTests
                 ContentsState = CatalogContentsState.Incomplete,
                 Properties = new PropertiesCollection
                 {
-                    ["skycd.live_source_type"] = "test.capture",
+                    [KnownPropertyKeys.LiveSourceType] = "test.capture",
+                    [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
+                    {
+                        ["endpoint"] = "https://example.test/stream",
+                        ["password"] = protectedValue
+                    },
                     ["Serial number"] = protectedValue
                 }
             },
@@ -137,7 +142,10 @@ public sealed partial class NativeAscdCatalogStreamTests
         Assert.Equal(CatalogDocumentType.Folder, source.Type);
         Assert.Equal(CatalogContentsState.Incomplete, source.ContentsState);
         Assert.Equal(1L, source.ChildrenCount);
-        Assert.Equal("test.capture", source.Properties["skycd.live_source_type"]);
+        Assert.Equal("test.capture", source.Properties[KnownPropertyKeys.LiveSourceType]);
+        var configuration = CatalogRecordProjection.ReadSourceConfigurationFields(source);
+        Assert.Equal("https://example.test/stream", configuration["endpoint"]);
+        Assert.Equal(protectedValue, configuration["password"]);
         Assert.Equal(protectedValue, source.Properties["Serial number"]);
         Assert.True(CatalogPropertyProtection.IsEncrypted(source.Properties["Serial number"]));
         var photo = catalog.Get("photo");

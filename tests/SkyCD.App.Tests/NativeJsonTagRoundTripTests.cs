@@ -102,6 +102,17 @@ public sealed class NativeJsonTagRoundTripTests
         Assert.Equal([tag.Id], service.GetEntryTagIds("track-1"));
     }
 
+    [Fact]
+    public void SerializedTagTextDoesNotAssignTags()
+    {
+        var entry = new CatalogDocument
+        {
+            Properties = new PropertiesCollection { ["Tags"] = "[\"tag-favorites\"]" }
+        };
+
+        Assert.Empty(CatalogTagStorage.ReadTagIds(entry));
+    }
+
 #if MARKETPLACE_CONFORMANCE
     [Fact]
     public async Task SaveToUnsupportedFormat_ReportsTagDefinitionsAsLoss()

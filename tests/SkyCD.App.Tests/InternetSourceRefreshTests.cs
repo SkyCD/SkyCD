@@ -1,13 +1,11 @@
+using System.Collections.Generic;
 using SkyCD.Core.Catalog;
 using System;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Presentation.Catalog;
-using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using Xunit;
@@ -20,19 +18,19 @@ public sealed class InternetSourceRefreshTests
     public void DefaultsAndIntervalsArePerSource()
     {
         var now = DateTimeOffset.Parse("2026-11-30T12:00:00Z");
+        var updatedSource = MakeRemoteRoot();
+        updatedSource.Properties[InternetSourceRefreshSettings.EnabledKey] = true;
+        updatedSource.Properties[InternetSourceRefreshSettings.LastAttemptKey] = now.AddMinutes(-10).ToString("O");
+        updatedSource.Properties[InternetSourceRefreshSettings.IntervalKey] = 15L;
         var remote = MakeRemoteRoot();
-        var enabled = MakeRemoteRoot();
-        enabled.Properties[InternetSourceRefreshSettings.EnabledKey] = true;
-        enabled.Properties[InternetSourceRefreshSettings.LastAttemptKey] = now.AddMinutes(-10).ToString("O");
-        enabled.Properties[InternetSourceRefreshSettings.IntervalKey] = 15L;
 
+        Assert.True(InternetSourceRefreshSettings.IsEnabled(updatedSource));
         Assert.False(InternetSourceRefreshSettings.IsEnabled(remote));
-        Assert.True(InternetSourceRefreshSettings.IsEnabled(enabled));
-        Assert.False(InternetSourceRefreshSettings.IsDue(enabled, now));
-        Assert.True(InternetSourceRefreshSettings.IsDue(enabled, now.AddMinutes(5)));
+        Assert.False(InternetSourceRefreshSettings.IsDue(updatedSource, now));
+        Assert.True(InternetSourceRefreshSettings.IsDue(updatedSource, now.AddMinutes(5)));
 
-        enabled.Properties[InternetSourceRefreshSettings.EnabledKey] = false;
-        Assert.False(InternetSourceRefreshSettings.IsDue(enabled, now.AddHours(1)));
+        updatedSource.Properties[InternetSourceRefreshSettings.EnabledKey] = false;
+        Assert.False(InternetSourceRefreshSettings.IsDue(updatedSource, now.AddHours(1)));
     }
 
     [Fact]
@@ -97,10 +95,27 @@ public sealed class InternetSourceRefreshTests
         Assert.Equal(expected, InternetSourceRefreshSettings.IsAnonymous(source));
     }
 
-    [Fact]
-    public void AddDestinationRejectsSourceRootsAndTheirNestedFolders()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AddDestinationRejectsSourceRootsAndTheirNestedFolders(bool liveSource)
     {
-        var source = MakeRemoteRoot();
+        var source = liveSource
+            ? new CatalogDocument
+            {
+                Id = "source-id",
+                Name = "Live folder",
+                Type = CatalogDocumentType.Folder,
+                Properties =
+                {
+                    [CatalogRecordProjection.SourceTypeProperty] = "test.internet",
+                    [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
+                    {
+                        ["isEnabled"] = true
+                    }
+                }
+            }
+            : MakeRemoteRoot();
         var child = new CatalogDocument { Id = "child", Name = "Child", ParentId = source.Id, Type = CatalogDocumentType.Folder };
         var nested = new CatalogDocument { Id = "nested", Name = "Nested", ParentId = child.Id, Type = CatalogDocumentType.Folder };
         var local = new CatalogDocument { Id = "local", Name = "Local", Type = CatalogDocumentType.Folder };
@@ -168,12 +183,4 @@ public sealed class InternetSourceRefreshTests
         }
     };
 
-    private static CatalogDocument RemoteFile(string id, string name, string parent, long size) => new()
-    {
-        Id = id,
-        Name = name,
-        ParentId = parent,
-        Size = size,
-        Properties = new PropertiesCollection { [InternetSourceRefreshSettings.OwnerKey] = "source-owner" }
-    };
 }

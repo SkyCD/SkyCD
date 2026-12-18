@@ -1,11 +1,14 @@
+using Avalonia.Controls;
 using SkyCD.Core.Catalog;
+using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Properties;
+using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
-using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Scanning;
 using SkyCD.UI.Localization;
 
@@ -27,9 +30,12 @@ public partial class MainWindowViewModel
             return null;
         }
 
-        return InternetSourceFile.Resolve(document, FindCatalogDocument) is { } live
-            ? live with { CatalogGeneration = openCatalogState?.Generation }
-            : null;
+        if (InternetSourceFile.Resolve(document, FindCatalogDocument) is { } live)
+        {
+            return live with { CatalogGeneration = openCatalogState?.Generation };
+        }
+
+        return null;
     }
 
     public bool CanAddToCatalogParent(string? id)
@@ -38,6 +44,7 @@ public partial class MainWindowViewModel
         while (id is not null && visited.Add(id) && FindCatalogDocument(id) is { } document)
         {
             if (InternetSourceRefreshSettings.SupportsRefresh(document) ||
+                InternetSourceRefreshSettings.IsLiveSyncFolder(document) ||
                 document.Properties.ContainsKey(InternetSourceRefreshSettings.OwnerKey))
             {
                 return false;
@@ -60,8 +67,12 @@ public partial class MainWindowViewModel
 
         if (GetLiveInternetSyncFolder(id) is { } liveFolder)
         {
-            var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(liveFolder.Properties);
-            liveFolder.Properties[InternetSourceRefreshSettings.LiveAutomaticSyncKey] = (wasLocked || !enabled).ToString();
+            var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(liveFolder);
+            var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfigurationFields(liveFolder), StringComparer.Ordinal)
+            {
+                ["isEnabled"] = wasLocked || !enabled
+            };
+            liveFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
             PersistCatalogDocument(liveFolder);
             MarkCatalogEdited(isUndoRecorded: false);
             RefreshFeatureContextMenus();
@@ -96,7 +107,7 @@ public partial class MainWindowViewModel
             yield break;
         }
 
-        var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(folder.Properties);
+        var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(folder);
         yield return Separator();
         yield return new MainMenuItemViewModel
         {

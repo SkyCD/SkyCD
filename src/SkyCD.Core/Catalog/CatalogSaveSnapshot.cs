@@ -58,6 +58,7 @@ public static class CatalogSaveSnapshot
         {
             properties.TryAdd(key, value);
         }
+
         var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
             ["id"] = document.Id,
