@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -122,7 +123,7 @@ public static class CatalogPropertyProtection
     {
         var password = CatalogPassword ?? DefaultPassword;
         using var operation = Service.Begin(password, secretNames);
-        var storageValue = value is ILiveSourceConfigurationModel model ? LiveSourceConfiguration.Read(model) : value;
+        var storageValue = value is ILiveSourceConfigurationModel model ? CatalogObjectProtection.JsonFields(JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web)) : value;
         var protectedValue = Service.PrepareCatalogProperty(name, storageValue);
         if (!ReferenceEquals(protectedValue, storageValue))
         {

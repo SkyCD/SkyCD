@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SkyCD.Core.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
@@ -90,7 +91,7 @@ public partial class MainWindowViewModel
         var properties = new PropertiesCollection();
         var configuration = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            [LiveSourceConfiguration.IsEnabledProperty] = true
+            ["isEnabled"] = true
         };
         foreach (var (key, value) in settings)
         {
@@ -102,7 +103,7 @@ public partial class MainWindowViewModel
                 throw new SourceRecordImportException();
             }
 
-            if (key == LiveSourceConfiguration.IsEnabledProperty)
+            if (key == "isEnabled")
             {
                 if (!bool.TryParse(value, out var enabled))
                 {
@@ -128,7 +129,7 @@ public partial class MainWindowViewModel
             properties[KnownPropertyKeys.Icon] = CatalogDocument.CaptureFolderIconGlyph;
         }
 
-        var model = LiveSourceConfiguration.Parse(configuration, configurationModelType);
+        var model = JsonSerializer.SerializeToElement(configuration, JsonSerializerOptions.Web).Deserialize(configurationModelType, JsonSerializerOptions.Web) as ILiveSourceConfigurationModel ?? throw new SourceRecordImportException();
         properties[KnownPropertyKeys.LiveSourceConfiguration] = CatalogPropertyProtection.ProtectObject(
             KnownPropertyKeys.LiveSourceConfiguration, model, secretProperties);
         properties[CatalogRecordProjection.SourceTypeProperty] = folderType;
@@ -185,7 +186,7 @@ public partial class MainWindowViewModel
                 throw new SourceRecordImportException();
             }
 
-            await UpdateLiveSourceFolderPropertiesAsync(registration, LiveSourceConfiguration.Read(record.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration)), cancellationToken).ConfigureAwait(false);
+            await UpdateLiveSourceFolderPropertiesAsync(registration, CatalogRecordProjection.ReadSourceConfiguration(record.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration)), cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -281,7 +282,7 @@ public partial class MainWindowViewModel
             var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfiguration(folder), StringComparer.Ordinal);
             foreach (var (key, value) in settings)
             {
-                if (key == LiveSourceConfiguration.IsEnabledProperty)
+                if (key == "isEnabled")
                 {
                     if (value is not bool)
                     {
@@ -312,7 +313,7 @@ public partial class MainWindowViewModel
         }), cancellationToken).ConfigureAwait(false);
 
         await RefreshLiveSourceMutationAsync(registration, metadataQueued: false).ConfigureAwait(false);
-        if (settings.ContainsKey(LiveSourceConfiguration.IsEnabledProperty))
+        if (settings.ContainsKey("isEnabled"))
         {
             openCatalogState?.NotifyLiveSourceFoldersChanged();
         }

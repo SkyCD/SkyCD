@@ -50,7 +50,7 @@ public static class InternetSourceRefreshSettings
         document.IconGlyph != CatalogDocument.CaptureFolderIconGlyph;
 
     internal static bool IsLiveSyncEnabled(CatalogDocument document) =>
-        LiveSourceConfiguration.IsEnabled(CatalogRecordProjection.ReadSourceConfiguration(document));
+        CatalogRecordProjection.IsSourceEnabled(document);
 
     public static bool IsEnabled(CatalogDocument document) =>
         ReadBoolean(document, EnabledKey) ?? false;

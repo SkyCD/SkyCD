@@ -82,7 +82,7 @@ internal sealed class EncryptedPropertyService : IEncryptedPropertyService
     {
         if (name == KnownPropertyKeys.LiveSourceConfiguration && value is ILiveSourceConfigurationModel model)
         {
-            value = LiveSourceConfiguration.Read(model);
+            value = CatalogObjectProtection.JsonFields(JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web));
         }
 
         var prepared = Prepare(name, value);

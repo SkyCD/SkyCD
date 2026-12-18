@@ -21,8 +21,23 @@ internal static class CatalogRecordProjection
     internal const string SourceTypeProperty = KnownPropertyKeys.LiveSourceType;
 
     internal static IReadOnlyDictionary<string, object?> ReadSourceConfiguration(CatalogDocument document) =>
-        LiveSourceConfiguration.Read(NormalizeStorageContainers(
-            document.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration), 0));
+        ReadSourceConfiguration(document.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration));
+
+    internal static IReadOnlyDictionary<string, object?> ReadSourceConfiguration(object? value)
+    {
+        var normalized = NormalizeStorageContainers(value, 0);
+        if (normalized is IReadOnlyDictionary<string, object?> fields)
+        {
+            return fields;
+        }
+
+        var json = normalized is JsonElement element ? element : JsonSerializer.SerializeToElement(normalized, JsonSerializerOptions.Web);
+        return NativeJsonPropertyValue.TryRead(json, out var data) && data is IReadOnlyDictionary<string, object?> configuration
+            ? configuration : ReadOnlyDictionary<string, object?>.Empty;
+    }
+
+    internal static bool IsSourceEnabled(CatalogDocument document) =>
+        ReadSourceConfiguration(document).GetValueOrDefault("isEnabled") is not false;
 
     public static CatalogRecord Read(CatalogDocument document, bool readSourceConfiguration = false,
         IReadOnlySet<string>? secretNames = null, bool copyPropertyValues = false)
@@ -65,7 +80,7 @@ internal static class CatalogRecordProjection
         var folder = Read(document, readSourceConfiguration: true);
         var properties = new Dictionary<string, object?>(folder.Properties, StringComparer.Ordinal)
         {
-            [KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Parse(folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration), modelType)
+            [KnownPropertyKeys.LiveSourceConfiguration] = JsonSerializer.SerializeToElement(folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) ?? new object(), JsonSerializerOptions.Web).Deserialize(modelType, JsonSerializerOptions.Web) as ILiveSourceConfigurationModel ?? throw new SourceRecordImportException()
         };
         return folder with { Properties = new ReadOnlyDictionary<string, object?>(properties) };
     }
@@ -89,7 +104,7 @@ internal static class CatalogRecordProjection
         }
         if (properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) is ILiveSourceConfigurationModel)
         {
-            properties[KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Read(properties[KnownPropertyKeys.LiveSourceConfiguration]);
+            properties[KnownPropertyKeys.LiveSourceConfiguration] = ReadSourceConfiguration(properties[KnownPropertyKeys.LiveSourceConfiguration]);
         }
 
         return new CatalogDocument

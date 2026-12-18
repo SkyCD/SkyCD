@@ -595,7 +595,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         document.IconGlyph == CatalogDocument.CaptureFolderIconGlyph;
 
     internal static bool IsLiveSourceEnabled(CatalogDocument document) =>
-        LiveSourceConfiguration.IsEnabled(CatalogRecordProjection.ReadSourceConfiguration(document));
+        CatalogRecordProjection.IsSourceEnabled(document);
 
     private static bool IsPausedCaptureFolder(CatalogDocument document) => !IsLiveSourceEnabled(document);
 
@@ -617,7 +617,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
             var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfiguration(folder), StringComparer.Ordinal)
             {
-                [LiveSourceConfiguration.IsEnabledProperty] = !IsLiveSourceEnabled(folder)
+                ["isEnabled"] = !IsLiveSourceEnabled(folder)
             };
             folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
             repository.Save(folder.Id, folder);

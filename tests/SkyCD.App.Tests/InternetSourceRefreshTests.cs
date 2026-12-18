@@ -111,7 +111,7 @@ public sealed class InternetSourceRefreshTests
                     [CatalogRecordProjection.SourceTypeProperty] = "test.internet",
                     [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
                     {
-                        [SkyCD.SDK.Capabilities.Sources.LiveSourceConfiguration.IsEnabledProperty] = true
+                        ["isEnabled"] = true
                     }
                 }
             }

@@ -70,7 +70,7 @@ public partial class MainWindowViewModel
             var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(liveFolder);
             var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfiguration(liveFolder), StringComparer.Ordinal)
             {
-                [LiveSourceConfiguration.IsEnabledProperty] = wasLocked || !enabled
+                ["isEnabled"] = wasLocked || !enabled
             };
             liveFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
             PersistCatalogDocument(liveFolder);

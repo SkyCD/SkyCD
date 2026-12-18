@@ -192,7 +192,7 @@ internal static class CatalogImport
             {
                 JsonElement element => element,
                 ILiveSourceConfigurationModel model when property.Key == KnownPropertyKeys.LiveSourceConfiguration =>
-                    JsonSerializer.SerializeToElement(LiveSourceConfiguration.Read(model)),
+                    JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web),
                 _ => JsonSerializer.SerializeToElement(property.Value)
             },
             StringComparer.Ordinal);

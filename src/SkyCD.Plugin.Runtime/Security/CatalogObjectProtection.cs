@@ -65,13 +65,13 @@ internal static class CatalogObjectProtection
         JsonElement { ValueKind: JsonValueKind.Object } json => JsonFields(json),
         IDictionaryObject dictionary => dictionary.Keys.ToDictionary(key => key, dictionary.GetValue, StringComparer.Ordinal),
         IReadOnlyDictionary<string, object?> dictionary => dictionary,
-        ILiveSourceConfigurationModel model => LiveSourceConfiguration.Read(model),
+        ILiveSourceConfigurationModel model => JsonFields(JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web)),
         _ => null
     };
 
     // A parsed object can repeat a member name, which ToDictionary rejects, so the map is built with the
     // same last-value-wins rule the deserializer applies.
-    private static Dictionary<string, object?> JsonFields(JsonElement json)
+    internal static Dictionary<string, object?> JsonFields(JsonElement json)
     {
         var fields = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var field in json.EnumerateObject())
@@ -80,6 +80,7 @@ internal static class CatalogObjectProtection
             {
                 JsonValueKind.Null => null,
                 JsonValueKind.String => field.Value.GetString(),
+                JsonValueKind.True or JsonValueKind.False => field.Value.GetBoolean(),
                 _ => field.Value
             };
         }

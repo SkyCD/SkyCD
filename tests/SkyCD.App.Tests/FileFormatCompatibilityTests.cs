@@ -58,14 +58,14 @@ public sealed partial class FileFormatCompatibilityTests
         var folder = new CatalogDocument { Id = "capture", Name = "Street", Type = CatalogDocumentType.Folder };
         folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
         {
-            [LiveSourceConfiguration.IsEnabledProperty] = false
+            ["isEnabled"] = false
         };
         folder.Properties["skycd.live_source_type"] = "capture.street";
         var path = workspace.GetPath(fileName);
 
         Assert.True(await new CatalogSaveService(manager).SaveAsync(path, [folder], [], _ => Task.FromResult(true)));
         var reopened = Assert.Single(await ReadEntriesAsync(manager, path));
-        Assert.False(LiveSourceConfiguration.IsEnabled(CatalogRecordProjection.ReadSourceConfiguration(reopened)));
+        Assert.False(CatalogRecordProjection.IsSourceEnabled(reopened));
         Assert.Equal("capture.street", reopened.Properties["skycd.live_source_type"]?.ToString());
     }
 
@@ -90,7 +90,7 @@ public sealed partial class FileFormatCompatibilityTests
         var folder = new CatalogDocument { Id = "capture", Name = "Street", Type = CatalogDocumentType.Folder };
         folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
         {
-            [LiveSourceConfiguration.IsEnabledProperty] = false
+            ["isEnabled"] = false
         };
         folder.Properties["skycd.live_source_type"] = "capture.street";
         var sourcePath = workspace.GetPath("source.ascd");
@@ -108,7 +108,7 @@ public sealed partial class FileFormatCompatibilityTests
             reopened = Assert.Single(CatalogImportTests.Extract(await CatalogImportTests.ReadExportedJsonPayloadAsync(jsonStream)));
         }
 
-        Assert.False(LiveSourceConfiguration.IsEnabled(CatalogRecordProjection.ReadSourceConfiguration(reopened)));
+        Assert.False(CatalogRecordProjection.IsSourceEnabled(reopened));
         Assert.Equal("capture.street", reopened.Properties["skycd.live_source_type"]);
     }
 
