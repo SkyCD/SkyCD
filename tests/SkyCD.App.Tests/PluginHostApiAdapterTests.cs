@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Collections.Generic;
 using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
@@ -53,6 +54,37 @@ public sealed class PluginHostApiAdapterTests
         Assert.Equal("movies", movie.ParentId);
         Assert.Equal(42, movie.Size);
         Assert.DoesNotContain(entries, entry => entry.Id == "missing");
+    }
+
+    [Fact]
+    public void CatalogApiExposesRetainedCatalogCollectionsWithoutExposingHostCollections()
+    {
+        using var workspace = new TestWorkspace();
+        using var database = OpenDatabase(workspace.Root);
+        var repository = OpenCatalog(database);
+        var state = new OpenCatalogState { Path = "catalog.cd" };
+        state.Attach(repository);
+        var api = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, _) => { }).ForPlugin("skycd.legacy-test");
+        using var legacy = database.CreateCollection("locations", Collection.DefaultScopeName);
+        using (var document = new MutableDocument("loc-garage", new Dictionary<string, object?>
+        {
+            ["Id"] = "loc-garage",
+            ["Name"] = "Garage"
+        }))
+        {
+            legacy.Save(document);
+        }
+
+        var collection = api.OpenCatalogCollection("locations");
+        Assert.NotNull(collection);
+        var record = Assert.Single(collection!.GetAll());
+        Assert.Equal("loc-garage", record.Id);
+        Assert.Equal("Garage", record.Fields["Name"]);
+        Assert.Null(api.OpenCatalogCollection("missing"));
+        Assert.Null(api.OpenCatalogCollection("catalog"));
+        Assert.Null(api.OpenCatalogCollection("settings"));
+        Assert.Throws<ArgumentException>(() => api.OpenCatalogCollection("bad name"));
     }
 
     private static CblDatabase OpenDatabase(string directory) =>

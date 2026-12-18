@@ -20,8 +20,7 @@ internal static class CatalogPayloadMetadata
             {
                 var items = summaries.Deserialize<FileFormatDataLossItem[]>(ScopeOptions) ?? [];
                 scope.AddRange(items.Where(item =>
-                    (item.Name != CatalogScopeDataService.TagDefinitionsName &&
-                     item.Name != CatalogScopeDataService.LocationDefinitionsName) ||
+                    item.Name != CatalogScopeDataService.TagDefinitionsName ||
                     !TryGetValue(payload, item.Name, out _)));
             }
             catch (JsonException)
@@ -41,8 +40,7 @@ internal static class CatalogPayloadMetadata
         };
         foreach (var (key, value) in fields)
         {
-            if (key is "nodes" or "items" or "entries" or "catalogScope" or CatalogScopeDataService.TagDefinitionsName
-                or CatalogScopeDataService.LocationDefinitionsName)
+            if (key is "nodes" or "items" or "entries" or "catalogScope" or CatalogScopeDataService.TagDefinitionsName)
             {
                 continue;
             }

@@ -74,10 +74,6 @@ dialog:
     button: "Ieškoti"
     scope_all: "Visi"
     subtree: "Ieškoti tik pasirinktame aplanke"
-  location:
-    field: "Vieta"
-    none: "(Nepriskirta)"
-    from_scanned_path: "Nuskaityti įrašai išsaugo šaltinio kelią, todėl atskiros vietos nereikia."
   description:
     field: "Aprašymas"
     empty: "Šiam elementui aprašymas nesaugomas."
@@ -270,7 +266,6 @@ window:
     data_loss_field_property: "Pasirinktinė savybė '{0}'"
     data_loss_virtual_collections: "Virtualūs rinkiniai"
     data_loss_status_definitions: "Pasirinktinės būsenos"
-    data_loss_location_definitions: "Vietų apibrėžtys, būtinos priskirtoms vietoms atkurti"
     data_loss_scan_rules: "Išimčių taisyklės"
     data_loss_active_loans: "Aktyvios paskolos"
     data_loss_contacts: "Skolininkai"
@@ -329,8 +324,6 @@ window:
     log_level_skipped: "Praleista"
     clear_log: "Išvalyti"
     copy_log: "Kopijuoti"
-    physical_location: "Fizinė vieta (neprivaloma)"
-    physical_location_hint: "Čia nurodoma, kur saugoma laikmena. Vieta išsaugoma pridedant įrašą. Jei vietos priskirti nenorite, pasirinkite „(Nepriskirta)“."
     open_result: "Atverti"
     tags: "Žymos"
     manage_tags: "Tvarkyti žymas..."

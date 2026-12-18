@@ -297,7 +297,6 @@ public static class AdvancedCatalogSearchService
             AdvancedCatalogField.Status => MatchText(StoredText(document.Status), predicate),
             AdvancedCatalogField.CustomProperty => MatchCustomProperty(document, predicate),
             AdvancedCatalogField.Metadata => MatchMetadata(metadata, predicate),
-            AdvancedCatalogField.Location => MatchText(StoredText(document.Location), predicate),
             AdvancedCatalogField.Contributed => MatchContributed(document, predicate, contributed),
             AdvancedCatalogField.QuickFind => predicate.Operator == AdvancedCatalogOperator.Contains
                 && predicate.Value is string text && !string.IsNullOrWhiteSpace(text)

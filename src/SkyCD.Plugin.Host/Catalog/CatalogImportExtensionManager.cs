@@ -28,10 +28,33 @@ public sealed class CatalogImportExtensionManager
         _clock = clock;
     }
 
-    public async Task<CatalogImportResult> RunAsync(
+    public Task<CatalogImportResult> RunAsync(
         IReadOnlyList<CatalogRecord> entries,
         TimeSpan timeout,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        RunAsync(entries, new Dictionary<string, System.Text.Json.JsonElement>(), timeout, cancellationToken);
+
+    public Task<CatalogImportResult> RunAsync(
+        IReadOnlyList<CatalogRecord> entries,
+        IReadOnlyDictionary<string, System.Text.Json.JsonElement> metadata,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default) =>
+        RunCoreAsync(entries, metadata, catalogId: null, timeout, cancellationToken);
+
+    public Task<CatalogImportResult> RunAsync(
+        IReadOnlyList<CatalogRecord> entries,
+        IReadOnlyDictionary<string, System.Text.Json.JsonElement> metadata,
+        string catalogId,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default) =>
+        RunCoreAsync(entries, metadata, catalogId, timeout, cancellationToken);
+
+    private async Task<CatalogImportResult> RunCoreAsync(
+        IReadOnlyList<CatalogRecord> entries,
+        IReadOnlyDictionary<string, System.Text.Json.JsonElement> metadata,
+        string? catalogId,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
     {
         var warnings = new List<string>();
         var affected = 0;
@@ -45,7 +68,9 @@ public sealed class CatalogImportExtensionManager
             {
                 var token = linkedCts.Token;
                 // The callback can block before returning a task or continue after cancellation.
-                var execution = Task.Run(() => capability.OnEntriesImportedAsync(entries, token), token);
+                var execution = Task.Run(() => catalogId is null
+                    ? capability.OnCatalogImportedAsync(entries, metadata, token)
+                    : capability.OnCatalogImportedAsync(entries, metadata, catalogId, token), token);
                 _ = execution.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
                     TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
                     TaskScheduler.Default);

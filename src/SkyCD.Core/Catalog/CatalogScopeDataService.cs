@@ -17,14 +17,10 @@ public static class CatalogScopeDataService
     public const string TagDefinitionsCategory = "tags";
     public const string TagDefinitionsName = "tagDefinitions";
 
-    public const string LocationDefinitionsCategory = "locations";
-    public const string LocationDefinitionsName = "locationDefinitions";
-
     public static IReadOnlyList<FileFormatDataLossItem> Collect(
         IReadOnlyList<VirtualCollectionDocument> collections,
         IReadOnlyList<StatusVariantDocument> statuses,
         IReadOnlyList<TagDocument> tags,
-        IReadOnlyList<LocationDocument> locations,
         IEnumerable<ICatalogAuxiliaryDataProvider> auxiliaryProviders)
     {
         var items = new List<FileFormatDataLossItem>();
@@ -36,13 +32,6 @@ public static class CatalogScopeDataService
                 "virtualCollections",
                 collections.Count,
                 Sample(collections.Select(static collection => collection.Name))));
-        }
-
-        if (locations.Count > 0)
-        {
-            items.Add(new FileFormatDataLossItem(
-                LocationDefinitionsCategory, LocationDefinitionsName, locations.Count,
-                Sample(locations.Select(static location => location.Name))));
         }
 
         if (tags.Count > 0)

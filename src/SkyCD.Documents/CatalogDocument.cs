@@ -132,7 +132,7 @@ public sealed class CatalogDocument
     }
 
     /// <summary>
-    /// Returns a copy with a different name. The document is immutable, and the resolved location and
+    /// Returns a copy with a different name. The document is immutable, and the
     /// feature decoration projections are carried over so a rename does not drop them in the same session.
     /// </summary>
     public CatalogDocument WithName(string name) => CopyWith(name, new PropertiesCollection(Properties));
@@ -172,7 +172,6 @@ public sealed class CatalogDocument
             Status = replaceStatus ? status : Status,
             UnresolvedAscdStatus = replaceStatus ? unresolvedAscdStatus : UnresolvedAscdStatus,
             Properties = properties,
-            ProjectedLocation = ProjectedLocation,
             displayName = displayName,
             badgeText = badgeText,
             badgeIcon = badgeIcon,
@@ -226,20 +225,6 @@ public sealed class CatalogDocument
         badgeTooltip = tooltip;
         badgeAttention = attention;
     }
-
-    [CouchbaseTransient]
-    public ItemLocation? ProjectedLocation { get; private set; }
-
-    /// <summary>
-    /// Resolved physical storage location name, projected from the assigned location id. Persisted
-    /// assignments live in <c>Properties["item_location"]</c> and are inherited from ancestors, so this
-    /// value is computed at projection time and is never serialized.
-    /// </summary>
-    public string Location => ProjectedLocation?.Name ?? string.Empty;
-
-    public bool HasLocation => !string.IsNullOrEmpty(ProjectedLocation?.Name);
-
-    public void SetProjectedLocation(ItemLocation? location) => ProjectedLocation = location;
 
     public string DisplayType => Type.ToDisplayName();
 

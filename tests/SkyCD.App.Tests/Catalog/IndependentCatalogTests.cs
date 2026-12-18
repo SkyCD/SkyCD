@@ -79,8 +79,6 @@ public sealed class IndependentCatalogTests
         secondCatalog.Save("same", new CatalogDocument { Id = "same", Name = "Second" });
         firstRepositories.For<TagDocument>().Save("tag", new TagDocument { Id = "tag", Name = "First tag" });
         secondRepositories.For<TagDocument>().Save("tag", new TagDocument { Id = "tag", Name = "Second tag" });
-        firstRepositories.For<LocationDocument>().Save("location", new LocationDocument { Id = "location", Name = "First location" });
-        secondRepositories.For<LocationDocument>().Save("location", new LocationDocument { Id = "location", Name = "Second location" });
         firstRepositories.For<CatalogWorkingStateDocument>().Save(CatalogWorkingStateDocument.DocumentId,
             new CatalogWorkingStateDocument { LastOpenedCatalogPath = "first.scd" });
         secondRepositories.For<CatalogWorkingStateDocument>().Save(CatalogWorkingStateDocument.DocumentId,
@@ -90,8 +88,6 @@ public sealed class IndependentCatalogTests
         Assert.Equal("Second", secondCatalog.Get("same")!.Name);
         Assert.Equal("First tag", firstRepositories.For<TagDocument>().Get("tag")!.Name);
         Assert.Equal("Second tag", secondRepositories.For<TagDocument>().Get("tag")!.Name);
-        Assert.Equal("First location", firstRepositories.For<LocationDocument>().Get("location")!.Name);
-        Assert.Equal("Second location", secondRepositories.For<LocationDocument>().Get("location")!.Name);
         Assert.Equal("first.scd", firstRepositories.For<CatalogWorkingStateDocument>().Get(CatalogWorkingStateDocument.DocumentId)!.LastOpenedCatalogPath);
         Assert.Equal("second.scd", secondRepositories.For<CatalogWorkingStateDocument>().Get(CatalogWorkingStateDocument.DocumentId)!.LastOpenedCatalogPath);
         Assert.Equal(firstRepositories.For<AppOptionsDocument>().Collection.Name, secondRepositories.For<AppOptionsDocument>().Collection.Name);

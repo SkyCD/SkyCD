@@ -25,7 +25,7 @@ internal sealed class CatalogWriteSource
     private readonly Action? verifyAccess;
 
     public CatalogWriteSource(OpenCatalogState state, IReadOnlyList<TagDocument>? tags,
-        IReadOnlyList<LocationDocument>? locations, IReadOnlySet<string>? secretNames = null,
+        IReadOnlyDictionary<string, object?>? catalogMetadata = null, IReadOnlySet<string>? secretNames = null,
         IWorkingCatalogRepository? working = null)
     {
         this.state = state;
@@ -34,7 +34,6 @@ internal sealed class CatalogWriteSource
         documents = state.Repository ?? throw new CatalogSaveSourceChangedException();
         generation = state.Generation;
         version = ReadVersion();
-        var locationsById = locations?.ToDictionary(location => location.Id, StringComparer.Ordinal);
         var standalone = working?.IsTemporary == true;
         Assessment = CreateView(document =>
         {
@@ -46,7 +45,7 @@ internal sealed class CatalogWriteSource
                     Path = row.GetValueOrDefault("path") as string
                 };
 
-            var output = CatalogWritePreparation.ProjectOutput(document, row, locationsById);
+            var output = CatalogWritePreparation.ProjectOutput(document, row);
             return output with
             {
                 ParentId = document.OriginalParentId ?? output.ParentId,
@@ -60,9 +59,9 @@ internal sealed class CatalogWriteSource
             };
         }, originalParents: standalone);
         Output = CreateView(document => CatalogWritePreparation.ProjectOutput(document,
-            CatalogSaveSnapshot.BuildRow(document), locationsById));
+            CatalogSaveSnapshot.BuildRow(document)));
         TypedPropertyLoss = CatalogWritePreparation.TypedPropertyLoss(documents.GetAll());
-        var metadata = CatalogWritePreparation.BuildMetadata(tags, locations);
+        var metadata = CatalogWritePreparation.BuildMetadata(tags, catalogMetadata);
         Metadata = metadata.Count == 0 ? null : metadata;
 
         ICatalogReadRepository CreateView(Func<CatalogDocument, CatalogRecord> project, bool originalParents = false) => new WriterView(

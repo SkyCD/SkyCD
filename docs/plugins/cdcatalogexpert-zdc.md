@@ -21,9 +21,10 @@ The import reconstructs the catalog tree the profile stores:
   created/modified stamps, description, volume label, file system, media
   type, volume serial, capacity/free space, options, scan flags `SO_A..SO_G`,
   keywords, storage location, index code, barcode, cover member, and rating.
-  The disc storage location (`L.DS`) travels as `ZdcStorageLocation` and is
-  canonicalized into SkyCD's location model on the host side (issue #647); the
-  raw key is retained on the disc row, so export writes `L.DS` back unchanged.
+  The disc storage location (`L.DS`) is stored under the raw
+  `skycd.item_location` property as a location snapshot with its `name`; the
+  Locations plugin interprets and projects it when enabled, and export writes
+  `L.DS` back unchanged.
 - **Disc contents** — directories and files from the disc-tree member
   (`ZdcNodeKind = directory` / `file`) with attributes, timestamps,
   descriptions, keywords, and the size of each file.

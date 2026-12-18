@@ -59,46 +59,38 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     }
 
     [Fact]
-    public void BuiltInItemLocationHydratesAndKeepsUnknownFieldsAcrossRepositoryRoundTrip()
+    public void PluginModelHydratesAndKeepsUnknownFieldsAcrossRepositoryRoundTrip()
     {
+        CatalogPropertyModelRegistry.SetPluginModels([new(LoanKey, typeof(LoanModel))]);
         using var workspace = new TestWorkspace();
         using var manager = new DatabaseManager();
         using var connection = manager.Connect("default", workspace.Root);
         var repository = (CatalogDocumentRepository)new RepositoryManager(manager).For<CatalogDocument>();
-        var rawLocation = new Dictionary<string, object?>(StringComparer.Ordinal)
+        var rawLoan = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["sourceId"] = "loc-1",
-            ["name"] = "Shelf",
-            ["address"] = "Street 1",
+            ["borrower"] = "Alice",
+            ["since"] = "2026-01-01",
+            ["secret"] = "keep-me",
             ["legacyExtra"] = new Dictionary<string, object?>
             {
                 ["tier"] = 2L,
                 ["flags"] = new List<object?> { "a", 3L }
             }
         };
-        var document = new CatalogDocument
-        {
-            Id = "entry",
-            Name = "Entry",
-            Properties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                [KnownPropertyKeys.ItemLocation] = rawLocation
-            })
-        };
+        var document = RawDocument("entry", LoanKey, rawLoan);
 
-        var location = Assert.IsType<ItemLocation>(document.Properties[KnownPropertyKeys.ItemLocation]);
-        Assert.Equal("loc-1", location.SourceId);
-        Assert.Equal("Shelf", location.Name);
-        Assert.Equal("Street 1", location.Address);
+        var loan = Assert.IsType<LoanModel>(document.Properties[LoanKey]);
+        Assert.Equal("Alice", loan.Borrower);
+        Assert.Equal("2026-01-01", loan.Since);
         Assert.Empty(document.Properties.MalformedTypedPropertyKeys);
-        Assert.True(document.Properties.TryGetOriginalStoredValue(KnownPropertyKeys.ItemLocation, out var original));
+        Assert.True(document.Properties.TryGetOriginalStoredValue(LoanKey, out var original));
         Assert.True(Assert.IsType<Dictionary<string, object?>>(original).ContainsKey("legacyExtra"));
 
-        document.Properties[KnownPropertyKeys.ItemLocation] = new ItemLocation
+        document.Properties[LoanKey] = new LoanModel
         {
-            SourceId = "loc-2",
-            Name = "New shelf",
-            City = "Vilnius"
+            Borrower = "Bob",
+            Since = "2026-02-02",
+            Secret = "new-secret"
         };
         repository.Save(document.Id, document);
 
@@ -106,11 +98,10 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         {
             var properties = stored!.GetDictionary(nameof(CatalogDocument.Properties))!;
             var graph = Assert.IsType<Dictionary<string, object?>>(
-                CatalogRecordProjection.NormalizeStorageContainers(
-                    properties.GetValue(KnownPropertyKeys.ItemLocation), 0));
-            Assert.Equal("loc-2", graph["sourceId"]);
-            Assert.Equal("New shelf", graph["name"]);
-            Assert.Equal("Vilnius", graph["city"]);
+                CatalogRecordProjection.NormalizeStorageContainers(properties.GetValue(LoanKey), 0));
+            Assert.Equal("Bob", graph["borrower"]);
+            Assert.Equal("2026-02-02", graph["since"]);
+            Assert.Equal("new-secret", graph["secret"]);
             var extra = Assert.IsType<Dictionary<string, object?>>(graph["legacyExtra"]);
             Assert.Equal(2L, extra["tier"]);
             Assert.Equal(new object?[] { "a", 3L }, Assert.IsAssignableFrom<IEnumerable<object?>>(extra["flags"]));
@@ -118,9 +109,9 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
 
         repository.InvalidateSnapshot();
         var reopened = repository.Get(document.Id)!;
-        var hydrated = Assert.IsType<ItemLocation>(reopened.Properties[KnownPropertyKeys.ItemLocation]);
-        Assert.Equal("loc-2", hydrated.SourceId);
-        Assert.True(reopened.Properties.TryGetOriginalStoredValue(KnownPropertyKeys.ItemLocation, out var baseline));
+        var hydrated = Assert.IsType<LoanModel>(reopened.Properties[LoanKey]);
+        Assert.Equal("Bob", hydrated.Borrower);
+        Assert.True(reopened.Properties.TryGetOriginalStoredValue(LoanKey, out var baseline));
         Assert.True(Assert.IsType<Dictionary<string, object?>>(baseline).ContainsKey("legacyExtra"));
     }
 
@@ -237,11 +228,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     [Fact]
     public void PluginModelSerializesAsStandardGraphAndPreservesUnknownBaselineFields()
     {
-        CatalogPropertyModelRegistry.SetPluginModels(
-        [
-            new(LoanKey, typeof(LoanModel)),
-            new(KnownPropertyKeys.ItemLocation, typeof(ItemLocation))
-        ]);
+        CatalogPropertyModelRegistry.SetPluginModels([new(LoanKey, typeof(LoanModel))]);
         var rawLoan = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["Borrower"] = "Alice",
@@ -249,29 +236,19 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             ["legacyExtra"] = new Dictionary<string, object?> { ["tier"] = 2L },
             ["skycd.unknown"] = true
         };
-        var rawLocation = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
-            ["sourceId"] = "loc-1",
-            ["name"] = "Shelf",
-            ["legacyExtra"] = "keep-location"
-        };
         var document = new CatalogDocument
         {
             Id = "entry",
             Name = "Entry",
             Properties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                [LoanKey] = rawLoan,
-                [KnownPropertyKeys.ItemLocation] = rawLocation
+                [LoanKey] = rawLoan
             })
         };
         var loan = Assert.IsType<LoanModel>(document.Properties[LoanKey]);
         Assert.Equal("Alice", loan.Borrower);
         loan.Borrower = "Bob";
         loan.Since = "2026-02-02";
-        var location = Assert.IsType<ItemLocation>(document.Properties[KnownPropertyKeys.ItemLocation]);
-        location = location with { Name = "Renamed shelf" };
-        document.Properties[KnownPropertyKeys.ItemLocation] = location;
 
         var serialized = CatalogPropertyModelRegistry.SerializeCollectionForStorage(document.Properties);
         var loanGraph = Assert.IsType<Dictionary<string, object?>>(
@@ -281,11 +258,6 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         Assert.DoesNotContain("Borrower", loanGraph.Keys);
         Assert.Equal(true, loanGraph["skycd.unknown"]);
         Assert.Equal(2L, Assert.IsType<Dictionary<string, object?>>(loanGraph["legacyExtra"])["tier"]);
-        var locationGraph = Assert.IsType<Dictionary<string, object?>>(
-            CatalogRecordProjection.NormalizeStorageContainers(serialized[KnownPropertyKeys.ItemLocation], 0));
-        Assert.Equal("loc-1", locationGraph["sourceId"]);
-        Assert.Equal("Renamed shelf", locationGraph["name"]);
-        Assert.Equal("keep-location", locationGraph["legacyExtra"]);
     }
 
     [Fact]
@@ -497,7 +469,11 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     [Fact]
     public void ImportReportsMalformedKeysBeforeReplacementAndPreservesRawValues()
     {
-        CatalogPropertyModelRegistry.SetPluginModels([new(BothFailKey, typeof(BothFailModel))]);
+        CatalogPropertyModelRegistry.SetPluginModels(
+        [
+            new(BothFailKey, typeof(BothFailModel)),
+            new(LoanKey, typeof(LoanModel))
+        ]);
         using var workspace = new TestWorkspace();
         using var manager = new DatabaseManager();
         using var connection = manager.Connect("default", workspace.Root);
@@ -512,10 +488,10 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
                 "kind": "File",
                 "properties": {
                   "plugin.broken": "not-a-model",
-                  "skycd.item_location": {
-                    "sourceId": "loc-1",
-                    "name": "Shelf",
-                    "legacyExtra": "keep-location"
+                  "plugin.loan": {
+                    "borrower": "Alice",
+                    "since": "2026-01-01",
+                    "legacyExtra": "keep-loan"
                   }
                 }
               }]
@@ -537,12 +513,12 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         var saved = repository.Get("entry")!;
         Assert.Equal("not-a-model", saved.Properties[BothFailKey]);
         Assert.Equal([BothFailKey], saved.Properties.MalformedTypedPropertyKeys);
-        var location = Assert.IsType<ItemLocation>(saved.Properties[KnownPropertyKeys.ItemLocation]);
-        Assert.False(string.IsNullOrWhiteSpace(location.SourceId));
-        Assert.Equal("Shelf", location.Name);
-        Assert.True(saved.Properties.TryGetOriginalStoredValue(KnownPropertyKeys.ItemLocation, out var locationBaseline));
-        Assert.Equal("keep-location",
-            Assert.IsType<Dictionary<string, object?>>(locationBaseline)["legacyExtra"]);
+        var loan = Assert.IsType<LoanModel>(saved.Properties[LoanKey]);
+        Assert.Equal("Alice", loan.Borrower);
+        Assert.Equal("2026-01-01", loan.Since);
+        Assert.True(saved.Properties.TryGetOriginalStoredValue(LoanKey, out var loanBaseline));
+        Assert.Equal("keep-loan",
+            Assert.IsType<Dictionary<string, object?>>(loanBaseline)["legacyExtra"]);
     }
 
     [Fact]
@@ -633,12 +609,6 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         var repositories = new RepositoryManager(databaseManager);
         var repository = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         var entry = RawDocument("entry", LoanKey, RawLoan("Alice", "2026-01-01", "keep-me"));
-        entry.Properties[KnownPropertyKeys.ItemLocation] = new Dictionary<string, object?>
-        {
-            ["sourceId"] = "loc-1",
-            ["name"] = "Shelf",
-            ["legacyExtra"] = "keep-location"
-        };
         repository.Save(entry.Id, entry);
         repository.Save("bad", MalformedDocument("bad", "Bad", new Dictionary<string, object?>(StringComparer.Ordinal)
         {
@@ -682,10 +652,6 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             Assert.Equal("Alice", loan.GetProperty("borrower").GetString());
             Assert.Equal("2026-01-01", loan.GetProperty("since").GetString());
             Assert.Equal("keep", loan.GetProperty("legacyExtra").GetString());
-            var location = properties.GetProperty(KnownPropertyKeys.ItemLocation);
-            Assert.Equal(JsonValueKind.Object, location.ValueKind);
-            Assert.Equal("loc-1", location.GetProperty("sourceId").GetString());
-            Assert.Equal("keep-location", location.GetProperty("legacyExtra").GetString());
             var bad = rows.Single(row => row.GetProperty("id").GetString() == "bad").GetProperty("properties");
             Assert.Equal("not-a-model", bad.GetProperty(BothFailKey).GetString());
         }

@@ -85,17 +85,15 @@ internal static class CatalogWritePreparation
     }
 
     internal static Dictionary<string, object?> BuildMetadata(
-        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
+        IReadOnlyList<TagDocument>? tagDefinitions,
+        IReadOnlyDictionary<string, object?>? catalogMetadata = null)
     {
-        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var metadata = catalogMetadata is null
+            ? new Dictionary<string, object?>(StringComparer.Ordinal)
+            : new Dictionary<string, object?>(catalogMetadata, StringComparer.Ordinal);
         if (tagDefinitions is { Count: > 0 })
         {
             metadata[CatalogScopeDataService.TagDefinitionsName] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
-        }
-
-        if (locationDefinitions is not null)
-        {
-            metadata[CatalogScopeDataService.LocationDefinitionsName] = locationDefinitions;
         }
 
         return metadata;
@@ -103,29 +101,17 @@ internal static class CatalogWritePreparation
 
     internal static CatalogFileOutput BuildOutput(
         IReadOnlyList<CatalogDocument> documents, List<Dictionary<string, object?>> rows,
-        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
+        IReadOnlyList<TagDocument>? tagDefinitions,
+        IReadOnlyDictionary<string, object?>? catalogMetadata = null)
     {
-        var locationsById = locationDefinitions?.ToDictionary(static location => location.Id, StringComparer.Ordinal);
-        var records = documents.Select((document, index) => ProjectOutput(document, rows[index], locationsById));
-        var metadata = BuildMetadata(tagDefinitions, locationDefinitions);
+        var records = documents.Select((document, index) => ProjectOutput(document, rows[index]));
+        var metadata = BuildMetadata(tagDefinitions, catalogMetadata);
         return new CatalogFileOutput(records, metadata.Count == 0 ? null : metadata);
     }
 
-    internal static CatalogRecord ProjectOutput(CatalogDocument document, Dictionary<string, object?> row,
-        IReadOnlyDictionary<string, LocationDocument>? locationsById)
+    internal static CatalogRecord ProjectOutput(CatalogDocument document, Dictionary<string, object?> row)
     {
         var properties = (Dictionary<string, object?>)row["properties"]!;
-        if (CatalogLocationService.TryReadDirectLocationId(document, out var id))
-        {
-            var location = locationsById?.GetValueOrDefault(id);
-            properties = new Dictionary<string, object?>(properties, StringComparer.Ordinal)
-            {
-                [KnownPropertyKeys.ItemLocation] = location is not null
-                ? CatalogLocationService.ToItemLocation(location)
-                : (document.Properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation) ?? new ItemLocation { SourceId = id }
-            };
-        }
-
         properties = CatalogRecordProjection.SerializeTypedPropertiesForStorage(document, properties);
         return CatalogRecordProjection.Project(document, properties) with
         {

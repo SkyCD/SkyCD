@@ -21,10 +21,11 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
     internal static string ValidateTextProperty(string name, IReadOnlySet<string>? secretNames)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (!char.IsAsciiLetterLower(name[0]) ||
-            name.Any(character => !char.IsAsciiLetterLower(character) && !char.IsAsciiDigit(character) && character != '_'))
+        var segments = name.Split('.');
+        if (segments.Any(segment => segment.Length == 0 || !char.IsAsciiLetterLower(segment[0]) ||
+                segment.Any(character => !char.IsAsciiLetterLower(character) && !char.IsAsciiDigit(character) && character != '_')))
         {
-            throw new ArgumentException("Expected a lower snake case property name.", nameof(name));
+            throw new ArgumentException("Expected lower snake case property name segments separated by dots.", nameof(name));
         }
 
         if (name == KnownPropertyKeys.FullName || InternetSourceRefreshSettings.IsCredentialStorageProperty(name) ||

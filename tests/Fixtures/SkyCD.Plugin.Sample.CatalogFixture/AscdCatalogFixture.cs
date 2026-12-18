@@ -5,7 +5,6 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.Sample.CatalogFixture;
 
@@ -82,13 +81,9 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
         {
             foreach (var property in bag.EnumerateObject())
             {
-                properties.Add(property.Name, property switch
-                {
-                    { Name: KnownPropertyKeys.ItemLocation, Value.ValueKind: JsonValueKind.Object } =>
-                        property.Value.Deserialize<ItemLocation>(JsonSerializerOptions.Web),
-                    { Value.ValueKind: JsonValueKind.String } => property.Value.GetString(),
-                    _ => property.Value
-                });
+                properties.Add(property.Name, property.Value.ValueKind == JsonValueKind.String
+                    ? property.Value.GetString()
+                    : property.Value);
             }
         }
 
@@ -127,7 +122,6 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
         List<FileFormatDataLossItem> results =
         [
             new("tags", "tagDefinitions", 0),
-            new("locations", "locationDefinitions", 0),
             new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 0)
         ];
         if (collisions.Count != 0)

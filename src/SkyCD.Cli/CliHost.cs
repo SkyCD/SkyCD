@@ -25,6 +25,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -247,7 +248,9 @@ public sealed class CliHost(
                 pluginInventory,
                 pluginPath,
                 cancellationToken,
-                CreateManagement);
+                CreateManagement,
+                discoveredPlugins.SelectMany(plugin => plugin.Capabilities.OfType<ICatalogImportPluginCapability>()).ToArray(),
+                discoveredPlugins.SelectMany(plugin => plugin.Capabilities.OfType<ICatalogMetadataProvider>()).ToArray());
             try
             {
                 CliCommandExecutionContextScope.Current = context;

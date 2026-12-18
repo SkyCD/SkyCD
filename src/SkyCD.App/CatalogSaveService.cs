@@ -36,9 +36,9 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         bool retryElevatedOnAccessDenied = false,
         string? selectedFormatId = null,
         IReadOnlyList<TagDocument>? tagDefinitions = null,
-        IReadOnlyList<LocationDocument>? locationDefinitions = null) =>
+        IReadOnlyDictionary<string, object?>? catalogMetadata = null) =>
         await SaveWithFormatAsync(path, documents, catalogScopeItems, confirmLoss, cancellationToken,
-            retryElevatedOnAccessDenied, selectedFormatId, tagDefinitions, locationDefinitions) is not null;
+            retryElevatedOnAccessDenied, selectedFormatId, tagDefinitions, catalogMetadata) is not null;
 
     internal async Task<string?> SaveWithFormatAsync(
         string path,
@@ -49,7 +49,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         bool retryElevatedOnAccessDenied = false,
         string? selectedFormatId = null,
         IReadOnlyList<TagDocument>? tagDefinitions = null,
-        IReadOnlyList<LocationDocument>? locationDefinitions = null,
+        IReadOnlyDictionary<string, object?>? catalogMetadata = null,
         CatalogFormatMetadata? sourceMetadata = null)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
@@ -91,7 +91,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
         }
 
-        var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, locationDefinitions);
+        var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, catalogMetadata);
         if (sourceMetadata is not null)
             payload = payload with { Metadata = sourceMetadata.Merge(formatId, payload.Metadata) };
         await WriteWithElevatedRetryAsync(formatId, path, new CatalogRecordCollection(payload.Records), payload.Metadata, cancellationToken,
@@ -189,9 +189,9 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         CancellationToken cancellationToken = default,
         IReadOnlyList<TagDocument>? tagDefinitions = null,
-        IReadOnlyList<LocationDocument>? locationDefinitions = null) =>
+        IReadOnlyDictionary<string, object?>? catalogMetadata = null) =>
         ExportWithElevatedRetryAsync(path, selectedFormatId, documents, catalogScopeItems, null, cancellationToken,
-            tagDefinitions, locationDefinitions);
+            tagDefinitions, catalogMetadata);
 
     internal async Task<string?> ExportWithElevatedRetryAsync(
         string path,
@@ -201,7 +201,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         Func<string, string, Task<bool>>? commitElevated,
         CancellationToken cancellationToken = default,
         IReadOnlyList<TagDocument>? tagDefinitions = null,
-        IReadOnlyList<LocationDocument>? locationDefinitions = null,
+        IReadOnlyDictionary<string, object?>? catalogMetadata = null,
         CatalogFormatMetadata? sourceMetadata = null,
         Func<CatalogSavePreview, Task<bool>>? confirmLoss = null)
     {
@@ -227,7 +227,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             return null;
         }
 
-        var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, locationDefinitions);
+        var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, catalogMetadata);
         if (sourceMetadata is not null)
             payload = payload with { Metadata = sourceMetadata.Merge(formatId, payload.Metadata) };
         await WriteWithElevatedRetryAsync(formatId, path, new CatalogRecordCollection(payload.Records), payload.Metadata, cancellationToken,

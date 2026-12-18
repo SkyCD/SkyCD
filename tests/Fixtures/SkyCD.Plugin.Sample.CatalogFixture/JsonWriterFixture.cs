@@ -28,8 +28,7 @@ public sealed class JsonWriterFixture : IFileExporter
 
         List<FileFormatDataLossItem> result =
         [
-            new("tags", "tagDefinitions", 0),
-            new("locations", "locationDefinitions", 0)
+            new("tags", "tagDefinitions", 0)
         ];
         if (collisions.Count > 0)
         {

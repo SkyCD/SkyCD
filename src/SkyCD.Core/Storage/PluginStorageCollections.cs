@@ -30,6 +30,13 @@ public static class PluginStorageCollections
         return new PluginCollection(name, collection);
     }
 
+    internal static IPluginCollection? OpenExisting(CblDatabase database, string name)
+    {
+        var collection = DatabaseGate.Run(database, () =>
+            database.GetCollection(name, CblCollection.DefaultScopeName));
+        return collection is null ? null : new PluginCollection(name, collection);
+    }
+
     internal static IPluginTemporaryCollection CreateTemporary(CblDatabase database, string name)
     {
         var collection = DatabaseGate.Run(database,

@@ -12,7 +12,7 @@ internal sealed class CatalogFormatMetadata(string formatId, IReadOnlyDictionary
     private static readonly HashSet<string> HostSections = new(StringComparer.Ordinal)
     {
         "nodes", "items", "entries", "catalogScope", "importSummary",
-        CatalogScopeDataService.TagDefinitionsName, CatalogScopeDataService.LocationDefinitionsName
+        CatalogScopeDataService.TagDefinitionsName
     };
 
     internal static CatalogFormatMetadata Capture(object? payload, string formatId)
@@ -25,6 +25,8 @@ internal sealed class CatalogFormatMetadata(string formatId, IReadOnlyDictionary
     }
 
     internal bool Contains(string name) => sections.ContainsKey(name);
+
+    internal IReadOnlyDictionary<string, JsonElement> Sections => sections;
 
     internal bool AppliesTo(string destinationFormat) =>
         string.Equals(formatId, destinationFormat, StringComparison.OrdinalIgnoreCase);

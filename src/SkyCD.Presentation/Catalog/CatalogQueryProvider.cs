@@ -44,7 +44,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
             var name = CatalogQueryTranslation.ReadTextProperty(property.Body, property.Parameters[0])
                 ?? throw new UnsupportedCatalogQueryException("an update selector outside Properties");
             var key = ValidateTextProperty(name);
-            var json = value is JsonElement element ? element : JsonSerializer.SerializeToElement(value);
+            var json = value is JsonElement element ? element : JsonSerializer.SerializeToElement(value, JsonSerializerOptions.Web);
             if (!NativeJsonPropertyValue.TryRead(json, out var stored))
             {
                 throw new UnsupportedCatalogQueryException("a property value that cannot be stored as JSON");

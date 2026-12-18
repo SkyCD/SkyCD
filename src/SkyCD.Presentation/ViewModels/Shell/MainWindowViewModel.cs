@@ -151,8 +151,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly CatalogEditSession? editSession;
     private readonly CatalogTagService? tagService;
     private readonly TagDocumentRepository? tagRepository;
-    private readonly CatalogLocationService? locationService;
-    private readonly LocationDocumentRepository? locationRepository;
     private readonly VirtualCollectionService? collectionService;
     private readonly VirtualCollectionDocumentRepository? collectionRepository;
     private readonly Func<ScanTraversalOptions>? scanTraversalFactory;
@@ -387,10 +385,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.tagService = this.tagRepository is not null
             ? new CatalogTagService(this.catalogRepository, this.tagRepository)
             : null;
-        this.locationRepository = CreateLocationDocuments(this.catalogRepository);
-        this.locationService = this.locationRepository is not null
-            ? new CatalogLocationService(this.catalogRepository, this.locationRepository)
-            : null;
         this.collectionRepository = CreateCollectionDocuments(this.catalogRepository);
         this.captureMetadataQueue = OpenSiblingRepository<CaptureMetadataQueueDocument,
             CaptureMetadataQueueRepository>(this.catalogRepository);
@@ -405,7 +399,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         browserThumbnailProvider = new CatalogThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         this.collectionService = this.collectionRepository is not null
             ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
-                entries => ProjectLocations(entries), BuildContributedSearchFields)
+                contributedFieldsFactory: BuildContributedSearchFields)
             : null;
 
         EnsureSeedData();
@@ -720,20 +714,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshBrowserItemsForSelection();
     }
 
-    private static CatalogRecord ToCatalogRecord(CatalogDocument document)
-    {
-        var record = CatalogRecordProjection.Read(document) with { Path = "/" + document.Name };
-        var location = document.ProjectedLocation;
-        if (location is null)
-        {
-            return record;
-        }
-
-        var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);
-        properties[KnownPropertyKeys.ItemLocation] = location;
-
-        return record with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
-    }
+    private static CatalogRecord ToCatalogRecord(CatalogDocument document) =>
+        CatalogRecordProjection.Read(document) with { Path = "/" + document.Name };
 
     private void OnCatalogFeatureDataChanged(object? sender, EventArgs e)
     {
@@ -789,7 +771,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var byId = entries
             .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-        locationService?.ProjectLocations(entries);
         var projected = entries.Select(entry => ToCatalogRecord(entry) with
         {
             Path = CatalogEntryProjection.BuildPath(entry, byId)
@@ -877,13 +858,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return null;
         }
     }
-
-    /// <summary>
-    /// Opens the location repository on the catalog database without changing
-    /// the view-model constructor surface, matching <see cref="CreateTagDocuments"/>.
-    /// </summary>
-    private static LocationDocumentRepository? CreateLocationDocuments(CatalogDocumentRepository catalog) =>
-        OpenSiblingRepository<LocationDocument, LocationDocumentRepository>(catalog);
 
     /// <summary>
     /// Opens the collections repository on the catalog database without changing
@@ -1929,14 +1903,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         AddToListRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    public CatalogDocument AddTitleOnlyMedia(string? mediaName, string? parentId, string? locationId = null)
+    public CatalogDocument AddTitleOnlyMedia(string? mediaName, string? parentId)
     {
         var document = TitleOnlyMedia.Create(mediaName, parentId);
-        if (!string.IsNullOrWhiteSpace(locationId))
-        {
-            document.Properties[KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = locationId };
-        }
-
         PublishImportedDocuments([document], CancellationToken.None);
         if (treeNodesByKey.TryGetValue(document.Id, out var node))
         {

@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.BackgroundServices;
+using SkyCD.Core.Storage;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Exceptions;
@@ -20,6 +21,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Presentation.Catalog;
@@ -349,6 +351,8 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
         public ICatalogRepository CreateTemporaryCatalogRepository() => host.independentCatalogs.CreateTemporary(pluginId);
 
+        public IPluginCollection? OpenCatalogCollection(string name) => host.OpenCatalogCollection(name);
+
         public Task<bool> SelectItemAsync(string id, CancellationToken cancellationToken = default)
         {
             var generation = host.CatalogGeneration;
@@ -407,6 +411,42 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             string.Equals(registration.PluginId, pluginId, StringComparison.Ordinal)
                 ? registration
                 : throw new InvalidCatalogMediaTokenException();
+    }
+
+    internal IPluginCollection? OpenCatalogCollection(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!name.All(static character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-'))
+        {
+            throw new ArgumentException("Collection names may contain only letters, digits, underscores and hyphens.", nameof(name));
+        }
+
+        if (name.Equals("settings", StringComparison.OrdinalIgnoreCase) ||
+            CatalogCollectionNames.OwnedNames.Contains(name, StringComparer.Ordinal))
+        {
+            return null;
+        }
+
+        var repository = catalog.Repository;
+        if (repository is null)
+        {
+            return null;
+        }
+
+        var database = repository.Collection.Database;
+        var collectionName = repository.Collection.Name;
+        const string catalogSuffix = "_catalog";
+        if (collectionName.EndsWith(catalogSuffix, StringComparison.Ordinal))
+        {
+            var legacy = PluginStorageCollections.OpenExisting(database,
+                collectionName[..^catalogSuffix.Length] + "_" + name);
+            if (legacy is not null)
+            {
+                return legacy;
+            }
+        }
+
+        return PluginStorageCollections.OpenExisting(database, name);
     }
 
     private OpenCatalogState GetApplicationState() => catalog;

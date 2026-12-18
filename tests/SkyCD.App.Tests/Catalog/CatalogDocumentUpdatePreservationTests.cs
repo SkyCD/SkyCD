@@ -91,9 +91,6 @@ public sealed class CatalogDocumentUpdatePreservationTests : IDisposable
         var source = CreateDocument();
         source.SetDisplayName("Preferred title");
         source.SetDecoration("Overdue", "badge-icon", "Return the item", true);
-        var location = new ItemLocation { SourceId = "loc-1", Name = "Shelf" };
-        source.SetProjectedLocation(location);
-
         var renamed = source.WithName("Renamed");
         Assert.Equal("Renamed", renamed.Name);
         AssertProjections(source, renamed);
@@ -136,7 +133,6 @@ public sealed class CatalogDocumentUpdatePreservationTests : IDisposable
 
     private static void AssertProjections(CatalogDocument expected, CatalogDocument actual)
     {
-        Assert.Same(expected.ProjectedLocation, actual.ProjectedLocation);
         Assert.Equal(expected.DisplayName, actual.DisplayName);
         Assert.Equal(expected.BadgeText, actual.BadgeText);
         Assert.Equal(expected.BadgeIcon, actual.BadgeIcon);

@@ -18,38 +18,36 @@ public sealed class CatalogScopeDataServiceTests
     [Fact]
     public void Collect_EmptyCatalog_ReturnsNoItems()
     {
-        var items = CatalogScopeDataService.Collect([], [], [], [], []);
+        var items = CatalogScopeDataService.Collect([], [], [], []);
 
         Assert.Empty(items);
     }
 
     [Fact]
-    public void Collect_ReportsCollectionsTagsAndLocationsWithSamples()
+    public void Collect_ReportsCollectionsAndTagsWithSamples()
     {
         var items = CatalogScopeDataService.Collect(
             [Collection("c1", "Alpha"), Collection("c2", "Beta"), Collection("c3", "Gamma"), Collection("c4", "Delta")],
             Defaults(),
             [new TagDocument { Id = "t1", Name = "Favorite" }],
-            [new LocationDocument { Id = "l1", Name = "Shelf" }],
             []);
 
-        Assert.Equal(3, items.Count);
+        Assert.Equal(2, items.Count);
         var collections = Assert.Single(items, item => item.Name == "virtualCollections");
         Assert.Equal(4, collections.AffectedCount);
         Assert.Equal("Alpha, Beta, Gamma", collections.Sample);
         Assert.Contains(items, item => item.Category == "tags" && item.Name == "tagDefinitions");
-        Assert.Contains(items, item => item.Category == "locations" && item.Name == "locationDefinitions");
     }
 
     [Fact]
     public void Collect_ExcludesDefaultStatusesButKeepsCustomOnes()
     {
-        var withDefaults = CatalogScopeDataService.Collect([], Defaults(), [], [], []);
+        var withDefaults = CatalogScopeDataService.Collect([], Defaults(), [], []);
 
         Assert.DoesNotContain(withDefaults, item => item.Name == "statusDefinitions");
 
         var custom = Defaults().Concat([new StatusVariantDocument { Id = "custom-x", Name = "Custom" }]).ToList();
-        var withCustom = CatalogScopeDataService.Collect([], custom, [], [], []);
+        var withCustom = CatalogScopeDataService.Collect([], custom, [], []);
 
         var statuses = Assert.Single(withCustom, item => item.Name == "statusDefinitions");
         Assert.Equal(1, statuses.AffectedCount);
@@ -62,7 +60,6 @@ public sealed class CatalogScopeDataServiceTests
         var items = CatalogScopeDataService.Collect(
             [],
             Defaults(),
-            [],
             [],
             [
                 new GroupProvider([new CatalogAuxiliaryDataGroup("loans", "borrowers", 2, "Alice")]),

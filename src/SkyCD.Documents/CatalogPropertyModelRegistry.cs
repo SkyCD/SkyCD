@@ -21,8 +21,7 @@ public static class CatalogPropertyModelRegistry
 
     private static readonly KeyValuePair<string, Type>[] BuiltInModels =
     [
-        new(KnownPropertyKeys.LiveSourceConfiguration, typeof(ILiveSourceConfigurationModel)),
-        new(KnownPropertyKeys.ItemLocation, typeof(ItemLocation))
+        new(KnownPropertyKeys.LiveSourceConfiguration, typeof(ILiveSourceConfigurationModel))
     ];
 
     private static volatile Snapshot snapshot = CreateSnapshot(BuiltInModels, Array.Empty<KeyValuePair<string, Type>>());

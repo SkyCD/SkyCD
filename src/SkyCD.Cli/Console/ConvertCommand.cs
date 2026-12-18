@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SkyCD.Core.Catalog;
 using System;
 using System.IO;
@@ -43,7 +44,9 @@ internal sealed class ConvertCommand : ICliPluginCapability, ISupportsJsonOutput
             overwrite,
             context.JsonOutput,
             context.FileFormatManager,
-            context.CancellationToken);
+            context.CancellationToken,
+            context.ImportCapabilities,
+            context.MetadataProviders);
     }
 
     private static async Task<CliExitCodes> ExecuteConvertAsync(
@@ -57,7 +60,9 @@ internal sealed class ConvertCommand : ICliPluginCapability, ISupportsJsonOutput
         bool overwrite,
         bool jsonOutput,
         FileFormatManager fileFormatManager,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<SkyCD.SDK.Capabilities.Catalog.ICatalogImportPluginCapability>? importCapabilities = null,
+        IReadOnlyList<SkyCD.SDK.Capabilities.Catalog.ICatalogMetadataProvider>? metadataProviders = null)
     {
         if (string.IsNullOrWhiteSpace(inputPath) || string.IsNullOrWhiteSpace(outputPath))
         {
@@ -80,7 +85,7 @@ internal sealed class ConvertCommand : ICliPluginCapability, ISupportsJsonOutput
             return CliExitCodes.InvalidArguments;
         }
 
-        var (resolvedInputFormat, resolvedOutputFormat, dataLoss) = await new CatalogConversion(fileFormatManager)
+        var (resolvedInputFormat, resolvedOutputFormat, dataLoss) = await new CatalogConversion(fileFormatManager, importCapabilities, metadataProviders)
             .ConvertAsync(fullInputPath, fullOutputPath, inputFormat, outputFormat, overwrite, cancellationToken);
 
         foreach (var item in dataLoss.DistinctBy(item => (item.Category, item.Name, item.AffectedCount)))

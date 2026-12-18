@@ -143,77 +143,74 @@ public sealed class SaveDataLossTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task CatalogMetadata_PreservesLocationDefinitionsAndAssignments(bool ascd)
+    public async Task CatalogMetadata_PreservesPluginSectionsAndRawProperties(bool ascd)
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
         var formatId = ascd ? "legacy-ascd" : "skycd-json";
         var manager = new FileFormatManager([new JsonWriterFixture(), LegacyAscdReaderFixture.CreateReader()]);
         var service = new CatalogSaveService(manager);
-        LocationDocument[] locations =
-        [
-            new() { Id = "shelf", Name = "Shelf A" },
-            new()
-            {
-                Id = "archive", Name = "Archive", IsGeographic = true,
-                Address = "Gedimino pr. 9", CountryCode = "LT", City = "Vilnius", Floor = "2", Unit = "B",
-                Latitude = 54.6872, Longitude = 25.2797
-            },
-            new() { Id = "office", Name = "Office", IsGeographic = true, Address = "Kaunas, Lithuania" }
-        ];
+        var definitions = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["id"] = "archive",
+            ["name"] = "Archive",
+            ["isGeographic"] = true,
+            ["address"] = "Gedimino pr. 9",
+            ["floor"] = "2"
+        };
+        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["locationDefinitions"] = new[] { definitions }
+        };
+        var assignment = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["sourceId"] = "archive",
+            ["name"] = "Archive"
+        };
         CatalogDocument[] entries =
         [
             new()
             {
                 Id = "disc", Name = "Disc", Type = CatalogDocumentType.Media,
-                Properties = new PropertiesCollection { [KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = "archive" } }
+                Properties = new PropertiesCollection { ["skycd.item_location"] = assignment }
             },
             new() { Id = "folder", Name = "Folder", ParentId = "disc", Type = CatalogDocumentType.Folder }
         ];
-        var scope = CatalogScopeDataService.Collect([], [], [], locations, []);
+        var scope = CatalogScopeDataService.Collect([], [], [], []);
 
         if (ascd)
         {
             Assert.True(await service.SaveAsync(target, entries, scope, _ => Task.FromResult(false),
-                locationDefinitions: locations));
+                catalogMetadata: metadata));
         }
         else
         {
-            await service.ExportAsync(target, formatId, entries, scope, locationDefinitions: locations);
+            await service.ExportAsync(target, formatId, entries, scope, catalogMetadata: metadata);
         }
 
         await using var stream = File.OpenRead(target);
         object? payload = ascd
             ? await CatalogFileImport.ReadAsync(manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None)
             : await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
+        var restoredMetadata = ascd
+            ? Assert.IsType<CatalogFileImport>(payload).Sections["locationDefinitions"]
+            : ((System.Text.Json.JsonElement)payload!).GetProperty("locationDefinitions");
+        var restoredDefinition = Assert.Single(restoredMetadata.EnumerateArray());
+        Assert.Equal("archive", restoredDefinition.GetProperty("id").GetString());
+        Assert.Equal("Archive", restoredDefinition.GetProperty("name").GetString());
+        Assert.Equal("2", restoredDefinition.GetProperty("floor").GetString());
+
         using var databaseManager = new DatabaseManager();
         using var database = databaseManager.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(databaseManager);
-        var locationRepository = repositories.For<LocationDocument>();
-        locationRepository.Save("stale", new LocationDocument { Id = "stale", Name = "Stale" });
         CatalogImport.ReplaceContents(repositories, payload, formatId, () => { });
 
         var catalogRepository = Assert.IsType<SkyCD.Documents.Repository.CatalogDocumentRepository>(
             repositories.For<CatalogDocument>());
-
-        var restored = Assert.IsType<SkyCD.Documents.Repository.LocationDocumentRepository>(locationRepository);
-        var locationsService = new SkyCD.Core.Catalog.CatalogLocationService(catalogRepository, restored);
-        Assert.Equal(3, restored.GetAll().Count);
-        Assert.False(restored.Get("shelf")!.IsGeographic);
-        var archive = Assert.IsType<LocationDocument>(restored.Get("archive"));
-        Assert.Equal("Gedimino pr. 9", archive.Address);
-        Assert.Equal(54.6872, archive.Latitude);
-        Assert.Equal(25.2797, archive.Longitude);
-        Assert.Equal("LT", archive.CountryCode);
-        Assert.Equal("Vilnius", archive.City);
-        Assert.Equal("2", archive.Floor);
-        Assert.Equal("B", archive.Unit);
-        var office = Assert.IsType<LocationDocument>(restored.Get("office"));
-        Assert.Equal("Kaunas, Lithuania", office.Address);
-        Assert.Null(office.Latitude);
-        Assert.Null(office.Longitude);
-        Assert.Equal("Archive", locationsService.GetEffectiveLocationName(catalogRepository.Get("folder")!));
-        Assert.Equal(2, locationsService.CountUsages("archive"));
+        var saved = catalogRepository.Get("disc")!;
+        var savedAssignment = Assert.IsType<Dictionary<string, object?>>(
+            CatalogRecordProjection.NormalizeStorageContainers(saved.Properties["skycd.item_location"], 0));
+        Assert.Equal("archive", savedAssignment["sourceId"]);
     }
 
 #if MARKETPLACE_CONFORMANCE

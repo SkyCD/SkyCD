@@ -11,5 +11,4 @@ public sealed record MediaScanOptions(
     bool IncludeExtendedInfo = false,
     bool IncludeSubfolders = true,
     bool IncludeFiles = true,
-    ScanTraversalOptions? Traversal = null,
-    string? LocationId = null);
+    ScanTraversalOptions? Traversal = null);

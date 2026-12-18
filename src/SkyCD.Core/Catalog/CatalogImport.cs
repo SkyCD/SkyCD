@@ -34,9 +34,7 @@ internal static class CatalogImport
             reportMalformedTypedProperty);
         beforeReplace?.Invoke(entries);
         var tags = ExtractTagDefinitions(payload);
-        var locations = CatalogLocationDefinitionRestoreService.Extract(payload);
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-        var locationRepository = (LocationDocumentRepository)repositories.For<LocationDocument>();
         var tagRepository = (TagDocumentRepository)repositories.For<TagDocument>();
         var database = catalog.Collection.Database;
         DatabaseGate.Run(database, () =>
@@ -45,19 +43,6 @@ internal static class CatalogImport
             {
                 DatabaseGate.InBatch(database, () =>
                 {
-                    if (locations is not null)
-                    {
-                        CatalogLocationDefinitionRestoreService.Replace(locationRepository, locations);
-                    }
-
-                    var locationService = new CatalogLocationService(catalog, locationRepository);
-                    var sourceLocationIds = locations?.Select(static location => location.Id).ToHashSet(StringComparer.Ordinal);
-                    foreach (var entry in entries)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        locationService.BindImportedLocation(entry, sourceLocationIds);
-                    }
-
                     WriteEntriesInBatch(catalog, entries, cancellationToken, progress);
                     CatalogTagDefinitionRestoreService.Replace(tagRepository, tags);
                     cancellationToken.ThrowIfCancellationRequested();

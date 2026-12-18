@@ -133,6 +133,5 @@ public sealed class RequiredFieldRules
     internal static bool IsEditableField(string field) =>
         !string.IsNullOrWhiteSpace(field) &&
         !field.Equals("Status", StringComparison.OrdinalIgnoreCase) &&
-        !field.Equals(KnownPropertyKeys.ItemLocation, StringComparison.OrdinalIgnoreCase) &&
         !ScannerFieldNames.Contains(field);
 }
