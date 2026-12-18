@@ -690,6 +690,8 @@ public sealed class AddToListWindowLayoutTests
 
     private sealed class TestInternetLiveSource : ILiveSource
     {
+        public System.Type ConfigurationModelType => typeof(TestConfiguration);
+        private sealed class TestConfiguration : ILiveSourceConfigurationModel;
         public LiveSourceType Type { get; init; } = LiveSourceType.InternetSource;
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
         public Control Content { get; } = new TextBox { Classes = { "source-field" } };

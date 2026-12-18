@@ -68,8 +68,12 @@ public static class CatalogPropertyProtection
 
     public static bool HasPlaintextSecretField(string name, object? value, IReadOnlySet<string> secretNames) =>
         CatalogObjectProtection.MatchesField(name, value, (path, field) =>
-            secretNames.Contains(path) && field is not null &&
+            CatalogObjectProtection.IsDeclaredSecret(path, secretNames) && field is not null &&
             !IsEncrypted(field));
+
+    public static object? ReadPublicObjectFields(string name, object? value, IReadOnlySet<string>? secretNames) =>
+        CatalogObjectProtection.RemoveFields(name, value, (path, field) => IsEncrypted(field) ||
+            secretNames is not null && CatalogObjectProtection.IsDeclaredSecret(path, secretNames));
 
     public static object? ReadObjectFields(string name, object? value)
     {
@@ -111,6 +115,19 @@ public static class CatalogPropertyProtection
 
         using var operation = Service.Begin(CatalogPassword, new HashSet<string>());
         return Service.Parse(name, value);
+    }
+
+    public static object? ProtectObject(string name, object? value, IReadOnlySet<string> secretNames)
+    {
+        var password = CatalogPassword ?? DefaultPassword;
+        using var operation = Service.Begin(password, secretNames);
+        var protectedValue = Service.PrepareCatalogProperty(name, value);
+        if (!ReferenceEquals(protectedValue, value))
+        {
+            UseCatalogPassword(password);
+        }
+
+        return protectedValue;
     }
 
     public static string Protect(string name, string value)

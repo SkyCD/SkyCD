@@ -107,7 +107,7 @@ internal sealed class EncryptedPropertyService : IEncryptedPropertyService
 
             value = plaintextValue;
         }
-        else if (!operation.SecretNames.Contains(propertyName))
+        else if (!CatalogObjectProtection.IsDeclaredSecret(propertyName, operation.SecretNames))
         {
             return value;
         }

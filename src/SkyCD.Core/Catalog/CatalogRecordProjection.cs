@@ -11,12 +11,21 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Collections;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 
 namespace SkyCD.Core.Catalog;
 
 internal static class CatalogRecordProjection
 {
-    internal const string SourceTypeProperty = "skycd.live_source_type";
+    internal const string SourceTypeProperty = KnownPropertyKeys.LiveSourceType;
+
+    internal static IReadOnlyDictionary<string, object?> ReadSourceConfiguration(CatalogDocument document) =>
+        LiveSourceConfiguration.Read(new Dictionary<string, object?>
+        {
+            [KnownPropertyKeys.LiveSourceConfiguration] = NormalizeStorageContainers(
+                document.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration), 0)
+        });
 
     public static CatalogRecord Read(CatalogDocument document, bool readSourceConfiguration = false,
         IReadOnlySet<string>? secretNames = null, bool copyPropertyValues = false)
@@ -29,7 +38,16 @@ internal static class CatalogRecordProjection
                 continue;
             }
 
-            var value = readSourceConfiguration ? CatalogPropertyProtection.Read(key, stored) : CatalogPropertyProtection.ReadObjectFields(key, stored);
+            var value = key == KnownPropertyKeys.LiveSourceConfiguration
+                ? readSourceConfiguration
+                    ? CatalogPropertyProtection.ReadObjectFields(key, stored)
+                    : CatalogPropertyProtection.ReadPublicObjectFields(key, stored, secretNames)
+                : readSourceConfiguration ? CatalogPropertyProtection.Read(key, stored) : CatalogPropertyProtection.ReadObjectFields(key, stored);
+            if (readSourceConfiguration && key == KnownPropertyKeys.LiveSourceConfiguration &&
+                CatalogPropertyProtection.ContainsEncryptedField(key, value))
+            {
+                throw new SourceRecordImportException();
+            }
             if (CatalogPropertyProtection.IsEncrypted(value))
             {
                 if (readSourceConfiguration)

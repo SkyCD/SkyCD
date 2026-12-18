@@ -26,8 +26,8 @@ namespace SkyCD.Presentation.ViewModels;
 public partial class MainWindowViewModel
 {
     internal const string LiveSourceRoot = "skycd.live_source_root";
-    internal const string LiveSourceOwner = "skycd.live_source_owner";
-    private const string LiveSourceRecordId = "skycd.live_source_record_id";
+    internal const string LiveSourceOwner = KnownPropertyKeys.LiveSourceOwner;
+    private const string LiveSourceRecordId = KnownPropertyKeys.LiveSourceRecordId;
 
     public event Action<string>? LiveSourceDestinationRequested;
 
@@ -87,6 +87,7 @@ public partial class MainWindowViewModel
         ValidateSourceSegment(name);
         var repository = catalogRepository ?? throw new SourceRecordImportException();
         var properties = new PropertiesCollection();
+        var configuration = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var (key, value) in settings)
         {
             if (string.IsNullOrWhiteSpace(key) ||
@@ -99,7 +100,7 @@ public partial class MainWindowViewModel
 
             if (value is not null)
             {
-                properties[key] = secretProperties.Contains(key) ? CatalogPropertyProtection.Protect(key, value) : value;
+                configuration[key] = value;
             }
         }
 
@@ -114,6 +115,8 @@ public partial class MainWindowViewModel
             properties[KnownPropertyKeys.Icon] = CatalogDocument.CaptureFolderIconGlyph;
         }
 
+        properties[KnownPropertyKeys.LiveSourceConfiguration] = CatalogPropertyProtection.ProtectObject(
+            KnownPropertyKeys.LiveSourceConfiguration, configuration, secretProperties);
         properties[CatalogRecordProjection.SourceTypeProperty] = folderType;
         var id = Guid.NewGuid().ToString("N");
         await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
@@ -163,7 +166,12 @@ public partial class MainWindowViewModel
         ArgumentException.ThrowIfNullOrWhiteSpace(record.Id);
         if (record.Kind == CatalogRecordKind.Folder && record.Id == registration.FolderId)
         {
-            await UpdateLiveSourceFolderPropertiesAsync(registration, record.Properties, cancellationToken).ConfigureAwait(false);
+            if (record.Properties.Keys.Any(key => key != KnownPropertyKeys.LiveSourceConfiguration))
+            {
+                throw new SourceRecordImportException();
+            }
+
+            await UpdateLiveSourceFolderPropertiesAsync(registration, record.SourceConfiguration, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -256,6 +264,7 @@ public partial class MainWindowViewModel
             var folder = RequireLiveSourceFolder(registration);
             cancellationToken.ThrowIfCancellationRequested();
             var properties = new PropertiesCollection(folder.Properties);
+            var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfiguration(folder), StringComparer.Ordinal);
             foreach (var (key, value) in settings)
             {
                 if (!key.StartsWith("skycd.", StringComparison.Ordinal) ||
@@ -268,14 +277,16 @@ public partial class MainWindowViewModel
 
                 if (value is null)
                 {
-                    properties.Remove(key);
+                    configuration.Remove(key);
                 }
                 else
                 {
-                    properties[key] = ProtectLiveSourceProperty(registration, key, value);
+                    configuration[key] = value;
                 }
             }
 
+            properties[KnownPropertyKeys.LiveSourceConfiguration] = CatalogPropertyProtection.ProtectObject(
+                KnownPropertyKeys.LiveSourceConfiguration, configuration, registration.SecretProperties);
             repository.Save(folder.Id, folder.WithProperties(properties));
         }), cancellationToken).ConfigureAwait(false);
 

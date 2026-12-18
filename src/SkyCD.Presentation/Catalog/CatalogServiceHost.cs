@@ -220,7 +220,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                                 !Equals(next.Folder.Properties.GetValueOrDefault(MainWindowViewModel.LiveSourceRoot),
                                     entry.Value.Token.PhysicalRoot) ||
                                 entry.Value.Source.Type == LiveSourceType.InternetSource &&
-                                LiveSourceRefreshSettings.IsEnabled(next.Folder.Properties) != entry.Value.AutomaticRefresh)
+                                LiveSourceRefreshSettings.IsEnabled(next.Folder.SourceConfiguration) != entry.Value.AutomaticRefresh)
                 .ToArray();
             foreach (var (id, source) in stale)
             {
@@ -294,7 +294,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
         public ILiveSource Source => source;
         public LiveCatalogRegistration Token => token;
-        public bool AutomaticRefresh => LiveSourceRefreshSettings.IsEnabled(folder.Properties);
+        public bool AutomaticRefresh => LiveSourceRefreshSettings.IsEnabled(folder.SourceConfiguration);
 
         public Task StartAsync(CancellationToken cancellationToken) =>
             CatalogPropertyProtection.RunForPluginPropertiesAsync(source as IHasSecretProperties, async () =>

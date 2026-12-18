@@ -3,14 +3,19 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Couchbase.Lite;
+using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
 internal static class CatalogObjectProtection
 {
-    internal static object? Transform(string name, object? value, Func<string, object?, object?> transform)
+    internal static bool IsDeclaredSecret(string path, IReadOnlySet<string> names) =>
+        names.Contains(path) || (path.StartsWith(KnownPropertyKeys.LiveSourceConfiguration + ".", StringComparison.Ordinal) &&
+            names.Contains(path[(KnownPropertyKeys.LiveSourceConfiguration.Length + 1)..]));
+
+    internal static object? Transform(string name, object? value, Func<string, object?, object?> transform, int depth = 0)
     {
-        if (GetFields(value) is not { } fields)
+        if (depth >= 64 || GetFields(value) is not { } fields)
         {
             return value;
         }
@@ -18,7 +23,12 @@ internal static class CatalogObjectProtection
         Dictionary<string, object?>? changed = null;
         foreach (var (key, field) in fields)
         {
-            var next = transform($"{name}.{key}", field);
+            var path = $"{name}.{key}";
+            var next = transform(path, field);
+            if (ReferenceEquals(next, field))
+            {
+                next = Transform(path, field, transform, depth + 1);
+            }
             if (!ReferenceEquals(next, field))
             {
                 changed ??= new Dictionary<string, object?>(fields, StringComparer.Ordinal);
@@ -29,8 +39,30 @@ internal static class CatalogObjectProtection
         return changed ?? value;
     }
 
-    internal static bool MatchesField(string name, object? value, Func<string, object?, bool> predicate) =>
-        GetFields(value)?.Any(field => predicate($"{name}.{field.Key}", field.Value)) == true;
+    internal static object? RemoveFields(string name, object? value, Func<string, object?, bool> predicate, int depth = 0)
+    {
+        if (depth >= 64 || GetFields(value) is not { } fields)
+        {
+            return value;
+        }
+
+        var filtered = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var (key, field) in fields)
+        {
+            var path = $"{name}.{key}";
+            if (!predicate(path, field))
+            {
+                filtered.Add(key, RemoveFields(path, field, predicate, depth + 1));
+            }
+        }
+
+        return filtered;
+    }
+
+    internal static bool MatchesField(string name, object? value, Func<string, object?, bool> predicate, int depth = 0) =>
+        depth < 64 && GetFields(value)?.Any(field =>
+            predicate($"{name}.{field.Key}", field.Value) ||
+            MatchesField($"{name}.{field.Key}", field.Value, predicate, depth + 1)) == true;
 
     private static IReadOnlyDictionary<string, object?>? GetFields(object? value) => value switch
     {

@@ -121,7 +121,9 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
                         }
                         else
                         {
-                            properties[key] = value;
+                            properties[key] = key == KnownPropertyKeys.LiveSourceConfiguration && resolveSecretNames?.Invoke() is { } secretNames
+                                ? CatalogPropertyProtection.ProtectObject(key, value, secretNames)
+                                : value;
                         }
 
                         entryChanged = true;

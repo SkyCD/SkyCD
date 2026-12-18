@@ -49,10 +49,10 @@ public static class InternetSourceRefreshSettings
     internal static bool IsLiveSyncFolder(CatalogDocument document) =>
         document.Type == CatalogDocumentType.Folder &&
         document.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty) &&
-        document.Properties.ContainsKey(LiveAutomaticSyncKey);
+        CatalogRecordProjection.ReadSourceConfiguration(document).ContainsKey(LiveAutomaticSyncKey);
 
-    internal static bool IsLiveSyncEnabled(IReadOnlyDictionary<string, object?> properties) =>
-        LiveSourceRefreshSettings.IsEnabled(properties);
+    internal static bool IsLiveSyncEnabled(CatalogDocument document) =>
+        LiveSourceRefreshSettings.IsEnabled(CatalogRecordProjection.ReadSourceConfiguration(document));
 
     public static bool IsEnabled(CatalogDocument document) =>
         ReadBoolean(document, EnabledKey) ?? false;

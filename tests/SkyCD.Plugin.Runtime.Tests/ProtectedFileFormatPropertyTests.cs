@@ -125,6 +125,33 @@ public sealed class ProtectedFileFormatPropertyTests
     }
 
     [Fact]
+    public void ProtectingLiveSourceConfigurationEncryptsNestedModelFields()
+    {
+        const string property = SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration;
+        const string secretPath = property + ".connection.password";
+        var encryption = EncryptedPropertyService.Instance;
+        var declared = new HashSet<string> { "connection.password" };
+        var configuration = JsonSerializer.SerializeToElement(new
+        {
+            connection = new { host = "example.test", password = Secret }
+        });
+        JsonElement stored;
+        using (encryption.Begin("catalog password", declared))
+        {
+            stored = JsonSerializer.SerializeToElement(encryption.PrepareCatalogProperty(property, configuration));
+        }
+
+        Assert.Equal("example.test", stored.GetProperty("connection").GetProperty("host").GetString());
+        Assert.DoesNotContain(Secret, stored.GetRawText());
+        Assert.False(CatalogPropertyProtection.CanUnlock([new(property, stored)], "wrong password"));
+        Assert.True(CatalogPropertyProtection.CanUnlock([new(property, stored)], "catalog password"));
+        using (encryption.Begin("catalog password", declared))
+        {
+            Assert.Equal(Secret, encryption.Parse(secretPath, stored.GetProperty("connection").GetProperty("password").GetString()));
+        }
+    }
+
+    [Fact]
     public void ProtectingAnObjectWithRepeatedMemberNamesProtectsTheLastValue()
     {
         const string property = "portable_data";
