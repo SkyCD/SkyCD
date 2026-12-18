@@ -25,7 +25,7 @@ public sealed class OptionsMimeTypesTests
         registry.Refresh([new TestFileReader(), new TestFileReader(withExtension: false)]);
         var types = registry.GetMimeTypes();
         Assert.Contains(types, row => row.MimeType == "image/jpeg" && row.Extensions.Contains(".jpeg"));
-        Assert.Contains(types, row => row.MimeType == "application/a2l" && row.Extensions.Contains(".a2l"));
+        Assert.Contains(types, row => row.MimeType == "application/epub+zip" && row.Extensions.Contains(".epub"));
         Assert.Contains(types, row => row.MimeType == "application/vnd.skycd.test" && row.Extensions.SequenceEqual([".scdmeta"]));
         Assert.DoesNotContain(types, row => row.MimeType.Contains('*'));
         Assert.Equal(types.Count, types.Select(row => row.MimeType).Distinct().Count());
