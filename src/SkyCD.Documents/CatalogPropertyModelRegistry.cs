@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
@@ -17,18 +18,18 @@ public static class CatalogPropertyModelRegistry
 {
     private const string ProtectedPrefix = "skycd:protected:v1:";
 
-    private static readonly CatalogPropertyModel[] BuiltInModels =
+    private static readonly KeyValuePair<string, Type>[] BuiltInModels =
     [
         new(KnownPropertyKeys.ItemLocation, typeof(ItemLocation))
     ];
 
-    private static volatile Snapshot snapshot = CreateSnapshot(BuiltInModels, Array.Empty<CatalogPropertyModel>());
+    private static volatile Snapshot snapshot = CreateSnapshot(BuiltInModels, Array.Empty<KeyValuePair<string, Type>>());
 
-    public static IReadOnlyCollection<CatalogPropertyModel> Registrations => snapshot.Models;
+    public static IReadOnlyDictionary<string, Type> Registrations => snapshot.Models;
 
-    public static void SetPluginModels(IEnumerable<CatalogPropertyModel>? pluginModels)
+    public static void SetPluginModels(IEnumerable<KeyValuePair<string, Type>>? pluginModels)
     {
-        var models = pluginModels?.ToArray() ?? Array.Empty<CatalogPropertyModel>();
+        var models = pluginModels?.ToArray() ?? Array.Empty<KeyValuePair<string, Type>>();
         snapshot = CreateSnapshot(BuiltInModels, models);
     }
 
@@ -46,7 +47,7 @@ public static class CatalogPropertyModelRegistry
             return true;
         }
 
-        return current.Models.Any(model => model.ModelType.IsAssignableFrom(valueType));
+        return current.Models.Values.Any(modelType => modelType.IsAssignableFrom(valueType));
     }
 
     public static bool TrySerializeModelValue(object? value, out object? serialized) =>
@@ -243,33 +244,32 @@ public static class CatalogPropertyModelRegistry
         value is string text && text.StartsWith(ProtectedPrefix, StringComparison.Ordinal);
 
     private static Snapshot CreateSnapshot(
-        IReadOnlyList<CatalogPropertyModel> builtInModels,
-        IReadOnlyList<CatalogPropertyModel> pluginModels)
+        IReadOnlyList<KeyValuePair<string, Type>> builtInModels,
+        IReadOnlyList<KeyValuePair<string, Type>> pluginModels)
     {
         var byName = new Dictionary<string, Registration>(StringComparer.OrdinalIgnoreCase);
         var byType = new Dictionary<Type, Registration>();
-        var models = new List<CatalogPropertyModel>();
+        var models = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var model in builtInModels.Concat(pluginModels))
         {
-            if (TryCreateRegistration(model, out var registration) &&
+            if (TryCreateRegistration(model.Key, model.Value, out var registration) &&
                 byName.TryAdd(registration.PropertyName, registration))
             {
-                models.Add(model);
+                models.Add(registration.PropertyName, registration.ModelType);
                 byType.TryAdd(registration.ModelType, registration);
             }
         }
 
-        return new Snapshot(byName, byType, models.ToArray());
+        return new Snapshot(byName, byType, new ReadOnlyDictionary<string, Type>(models));
     }
 
-    private static bool TryCreateRegistration(CatalogPropertyModel? model, out Registration registration)
+    private static bool TryCreateRegistration(string? propertyName, Type? modelType, out Registration registration)
     {
         registration = null!;
-        if (model is null ||
-            string.IsNullOrWhiteSpace(model.PropertyName) ||
-            model.ModelType is null ||
-            !IsValidModelType(model.ModelType))
+        if (string.IsNullOrWhiteSpace(propertyName) ||
+            modelType is null ||
+            !IsValidModelType(modelType))
         {
             return false;
         }
@@ -277,11 +277,11 @@ public static class CatalogPropertyModelRegistry
         try
         {
             var options = JsonSerializerOptions.Web;
-            var typeInfo = options.GetTypeInfo(model.ModelType);
+            var typeInfo = options.GetTypeInfo(modelType);
             var declaredNames = new HashSet<string>(
                 typeInfo.Properties.Select(property => property.Name),
                 StringComparer.OrdinalIgnoreCase);
-            registration = new Registration(model.PropertyName, model.ModelType, declaredNames);
+            registration = new Registration(propertyName, modelType, declaredNames);
             return true;
         }
         catch (Exception)
@@ -336,9 +336,9 @@ public static class CatalogPropertyModelRegistry
 
         foreach (var candidate in current.Models)
         {
-            if (candidate.ModelType.IsAssignableFrom(valueType))
+            if (candidate.Value.IsAssignableFrom(valueType))
             {
-                if (current.ByName.TryGetValue(candidate.PropertyName, out var found))
+                if (current.ByName.TryGetValue(candidate.Key, out var found))
                 {
                     registration = found;
                     return true;
@@ -564,7 +564,7 @@ public static class CatalogPropertyModelRegistry
         public Snapshot(
             Dictionary<string, Registration> byName,
             Dictionary<Type, Registration> byType,
-            CatalogPropertyModel[] models)
+            IReadOnlyDictionary<string, Type> models)
         {
             ByName = byName;
             ByType = byType;
@@ -573,6 +573,6 @@ public static class CatalogPropertyModelRegistry
 
         public Dictionary<string, Registration> ByName { get; }
         public Dictionary<Type, Registration> ByType { get; }
-        public CatalogPropertyModel[] Models { get; }
+        public IReadOnlyDictionary<string, Type> Models { get; }
     }
 }

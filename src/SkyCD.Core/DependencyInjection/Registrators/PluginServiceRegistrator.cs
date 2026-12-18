@@ -229,10 +229,10 @@ public sealed class PluginServiceRegistrator
         return providers;
     }
 
-    private static IReadOnlyList<CatalogPropertyModel> ReadCatalogPropertyModels(
+    private static IReadOnlyDictionary<string, Type> ReadCatalogPropertyModels(
         IEnumerable<DiscoveredPlugin> plugins)
     {
-        var models = new List<CatalogPropertyModel>();
+        var models = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
         foreach (var plugin in plugins.Where(static plugin => plugin is not null))
         {
             foreach (var provider in plugin.Capabilities.OfType<ICatalogPropertyModelProvider>())
@@ -247,9 +247,9 @@ public sealed class PluginServiceRegistrator
 
                     foreach (var model in declared)
                     {
-                        if (model is not null)
+                        if (!string.IsNullOrWhiteSpace(model.Key) && model.Value is not null)
                         {
-                            models.Add(model);
+                            models.TryAdd(model.Key, model.Value);
                         }
                     }
                 }

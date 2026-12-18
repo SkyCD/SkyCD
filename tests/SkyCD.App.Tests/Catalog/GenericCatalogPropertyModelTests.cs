@@ -137,8 +137,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         {
             container.RegisterInstance(new PluginConfigurationStore(null!));
             PluginServiceRegistrator.RegisterServices(container, [Plugin(LoanKey)]);
-            Assert.Contains(CatalogPropertyModelRegistry.Registrations,
-                model => model.PropertyName == LoanKey && model.ModelType == typeof(LoanModel));
+            Assert.Equal(typeof(LoanModel), CatalogPropertyModelRegistry.Registrations[LoanKey]);
 
             repository.InvalidateSnapshot();
             var hydrated = Assert.IsType<LoanModel>(
@@ -151,8 +150,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         {
             disabled.RegisterInstance(new PluginConfigurationStore(null!));
             PluginServiceRegistrator.RegisterServices(disabled, []);
-            Assert.DoesNotContain(CatalogPropertyModelRegistry.Registrations,
-                model => model.PropertyName == LoanKey);
+            Assert.False(CatalogPropertyModelRegistry.Registrations.ContainsKey(LoanKey));
 
             repository.InvalidateSnapshot();
             var preserved = repository.Get("entry")!;
@@ -175,12 +173,26 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     }
 
     [Fact]
+    public void DuplicatePluginPropertyModelsKeepOnlyOneHandlerPerPropertyName()
+    {
+        using var container = new Container();
+        container.RegisterInstance(new PluginConfigurationStore(null!));
+        PluginServiceRegistrator.RegisterServices(container,
+        [
+            Plugin(LoanKey, "fixture.loans", typeof(LoanModel)),
+            Plugin(LoanKey, "fixture.other", typeof(HookModel))
+        ]);
+
+        Assert.Equal(typeof(LoanModel), CatalogPropertyModelRegistry.Registrations[LoanKey]);
+    }
+
+    [Fact]
     public void PluginModelSerializesAsStandardGraphAndPreservesUnknownBaselineFields()
     {
         CatalogPropertyModelRegistry.SetPluginModels(
         [
-            new CatalogPropertyModel(LoanKey, typeof(LoanModel)),
-            new CatalogPropertyModel(KnownPropertyKeys.ItemLocation, typeof(ItemLocation))
+            new(LoanKey, typeof(LoanModel)),
+            new(KnownPropertyKeys.ItemLocation, typeof(ItemLocation))
         ]);
         var rawLoan = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
@@ -233,9 +245,9 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     {
         CatalogPropertyModelRegistry.SetPluginModels(
         [
-            new CatalogPropertyModel(HookKey, typeof(HookModel)),
-            new CatalogPropertyModel(NullOutKey, typeof(NullOutHookModel)),
-            new CatalogPropertyModel(BothFailKey, typeof(BothFailModel))
+            new(HookKey, typeof(HookModel)),
+            new(NullOutKey, typeof(NullOutHookModel)),
+            new(BothFailKey, typeof(BothFailModel))
         ]);
         using var json = JsonDocument.Parse("""{"value":"hook:abc","extra":"keep"}""");
         var document = new CatalogDocument
@@ -318,7 +330,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     [Fact]
     public void EncryptedAndUnregisteredValuesArePreservedWithoutBeingMarkedMalformed()
     {
-        CatalogPropertyModelRegistry.SetPluginModels([new CatalogPropertyModel(LoanKey, typeof(LoanModel))]);
+        CatalogPropertyModelRegistry.SetPluginModels([new(LoanKey, typeof(LoanModel))]);
         const string protectedValue = "skycd:protected:v1:abc";
         var wholeEncrypted = new CatalogDocument
         {
@@ -357,7 +369,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     public void SerializationFailureFallsBackToStoredBaselineGraph()
     {
         CatalogPropertyModelRegistry.SetPluginModels(
-            [new CatalogPropertyModel(ThrowingWriteKey, typeof(ThrowingGetterModel))]);
+            [new(ThrowingWriteKey, typeof(ThrowingGetterModel))]);
         var raw = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["value"] = "original",
@@ -385,9 +397,9 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     {
         CatalogPropertyModelRegistry.SetPluginModels(
         [
-            new CatalogPropertyModel(HookKey, typeof(HookModel)),
-            new CatalogPropertyModel(BothFailKey, typeof(BothFailModel)),
-            new CatalogPropertyModel("plugin.broken-second", typeof(BothFailModel))
+            new(HookKey, typeof(HookModel)),
+            new(BothFailKey, typeof(BothFailModel)),
+            new("plugin.broken-second", typeof(BothFailModel))
         ]);
         var document = new CatalogDocument
         {
@@ -433,7 +445,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     [Fact]
     public void ImportReportsMalformedKeysBeforeReplacementAndPreservesRawValues()
     {
-        CatalogPropertyModelRegistry.SetPluginModels([new CatalogPropertyModel(BothFailKey, typeof(BothFailModel))]);
+        CatalogPropertyModelRegistry.SetPluginModels([new(BothFailKey, typeof(BothFailModel))]);
         using var workspace = new TestWorkspace();
         using var manager = new DatabaseManager();
         using var connection = manager.Connect("default", workspace.Root);
@@ -486,8 +498,8 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     {
         CatalogPropertyModelRegistry.SetPluginModels(
         [
-            new CatalogPropertyModel(BothFailKey, typeof(BothFailModel)),
-            new CatalogPropertyModel("plugin.broken-second", typeof(BothFailModel))
+            new(BothFailKey, typeof(BothFailModel)),
+            new("plugin.broken-second", typeof(BothFailModel))
         ]);
         var first = MalformedDocument("first", "First", new Dictionary<string, object?>(StringComparer.Ordinal)
         {
@@ -560,8 +572,8 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     {
         CatalogPropertyModelRegistry.SetPluginModels(
         [
-            new CatalogPropertyModel(LoanKey, typeof(LoanModel)),
-            new CatalogPropertyModel(BothFailKey, typeof(BothFailModel))
+            new(LoanKey, typeof(LoanModel)),
+            new(BothFailKey, typeof(BothFailModel))
         ]);
         using var workspace = new TestWorkspace();
         using var databaseManager = new DatabaseManager();
@@ -630,7 +642,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     [Fact]
     public async Task ExportAndImportRoundTripPluginModelAsObjectWithoutHookDependentSerialization()
     {
-        CatalogPropertyModelRegistry.SetPluginModels([new CatalogPropertyModel(LoanKey, typeof(LoanModel))]);
+        CatalogPropertyModelRegistry.SetPluginModels([new(LoanKey, typeof(LoanModel))]);
         using var workspace = new TestWorkspace();
         var document = new CatalogDocument
         {
@@ -674,7 +686,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     [Fact]
     public void ProtectingRegisteredModelPreservesUnknownFieldsAndEncryptsNestedSecrets()
     {
-        CatalogPropertyModelRegistry.SetPluginModels([new CatalogPropertyModel(LoanKey, typeof(LoanModel))]);
+        CatalogPropertyModelRegistry.SetPluginModels([new(LoanKey, typeof(LoanModel))]);
         var document = RawDocument("entry", LoanKey, RawLoan("Alice", "2026-01-01", "top-secret"));
         var formats = new FileFormatManager([new JsonWriterFixture()],
             secretPropertyProviders: [new SecretProvider(LoanKey + ".secret")],
@@ -726,15 +738,16 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             Properties = new PropertiesCollection(new Dictionary<string, object?>(properties, StringComparer.Ordinal))
         };
 
-    private static DiscoveredPlugin Plugin(string propertyName) => new()
-    {
-        Id = "fixture.loans",
-        Name = "fixture.loans",
-        Version = new Version(1, 0, 0),
-        MinHostVersion = new Version(3, 0, 0),
-        FileName = "fixture.loans.dll",
-        Capabilities = [new LoanPropertyProvider(propertyName)]
-    };
+    private static DiscoveredPlugin Plugin(string propertyName, string id = "fixture.loans",
+        Type? modelType = null) => new()
+        {
+            Id = id,
+            Name = id,
+            Version = new Version(1, 0, 0),
+            MinHostVersion = new Version(3, 0, 0),
+            FileName = id + ".dll",
+            Capabilities = [new LoanPropertyProvider(propertyName, modelType)]
+        };
 
     public sealed class LoanModel
     {
@@ -838,10 +851,11 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         }
     }
 
-    private sealed class LoanPropertyProvider(string propertyName) : ICatalogPropertyModelProvider
+    private sealed class LoanPropertyProvider(string propertyName, Type? modelType = null)
+        : ICatalogPropertyModelProvider
     {
-        public IReadOnlyCollection<CatalogPropertyModel> PropertyModels { get; } =
-            [new CatalogPropertyModel(propertyName, typeof(LoanModel))];
+        public IDictionary<string, Type> PropertyModels { get; } =
+            new Dictionary<string, Type> { [propertyName] = modelType ?? typeof(LoanModel) };
     }
 
     private sealed class SecretProvider(string name) : IHasSecretProperties
