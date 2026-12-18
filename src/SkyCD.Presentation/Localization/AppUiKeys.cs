@@ -358,6 +358,10 @@ public static class AppUiKeys
     public const string FileExtensions = "core.window.general.file_extensions";
     public const string SearchMimeTypes = "core.dialog.find.mime_types";
     public const string ResetMimeMappings = "core.window.general.reset_mime_mappings";
+    public const string UpdateMimeTypes = "core.window.general.update_mime_types.button";
+    public const string UpdateMimeTypesConfirm = "core.window.general.update_mime_types.confirm";
+    public const string UpdateMimeTypesScheduled = "core.window.general.update_mime_types.scheduled";
+    public const string UpdateMimeTypesProgress = "core.window.general.update_mime_types.progress";
     public const string InvalidMimeType = "core.window.general.invalid_mime_type";
     public const string InvalidMimeExtensions = "core.window.general.invalid_mime_extensions";
     public const string InvalidRequiredFieldType = "core.window.general.invalid_required_field_type";

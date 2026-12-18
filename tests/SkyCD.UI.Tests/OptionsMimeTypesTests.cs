@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,7 +25,7 @@ public sealed class OptionsMimeTypesTests
         registry.Refresh([new TestFileReader(), new TestFileReader(withExtension: false)]);
         var types = registry.GetMimeTypes();
         Assert.Contains(types, row => row.MimeType == "image/jpeg" && row.Extensions.Contains(".jpeg"));
-        Assert.Contains(types, row => row.MimeType == "application/a2l" && row.Extensions.Contains(".a2l"));
+        Assert.Contains(types, row => row.MimeType == "application/epub+zip" && row.Extensions.Contains(".epub"));
         Assert.Contains(types, row => row.MimeType == "application/vnd.skycd.test" && row.Extensions.SequenceEqual([".scdmeta"]));
         Assert.DoesNotContain(types, row => row.MimeType.Contains('*'));
         Assert.Equal(types.Count, types.Select(row => row.MimeType).Distinct().Count());
@@ -80,6 +81,68 @@ public sealed class OptionsMimeTypesTests
         model.ResetMimeMappingsCommand.Execute(null);
         Assert.Empty(model.GetMimeTypeOverrides());
         Assert.Contains(model.FilteredMimeTypes, row => row.MimeType == "image/jpeg");
+    }
+
+    [Fact]
+    public async Task UpdateAsksThenSchedulesOneCatalogRefresh()
+    {
+        var registry = new MimeTypeRegistry();
+        using var model = new OptionsDialogViewModel(["English"]);
+        model.SetMimeTypes(registry);
+        var confirms = 0;
+        var notices = 0;
+        var scheduled = 0;
+        model.SetMimeCatalogUpdate(
+            (_, _) =>
+            {
+                confirms++;
+                return Task.FromResult(true);
+            },
+            (_, _) =>
+            {
+                notices++;
+                return Task.CompletedTask;
+            },
+            () =>
+            {
+                scheduled++;
+                return Task.CompletedTask;
+            });
+
+        await model.UpdateMimeCatalogCommand.ExecuteAsync(null);
+        Assert.Equal(1, confirms);
+        Assert.Equal(1, notices);
+        Assert.Equal(1, scheduled);
+
+        model.SetMimeCatalogUpdate((_, _) => Task.FromResult(false), (_, _) => Task.CompletedTask, () =>
+        {
+            scheduled++;
+            return Task.CompletedTask;
+        });
+        await model.UpdateMimeCatalogCommand.ExecuteAsync(null);
+        Assert.Equal(1, scheduled);
+    }
+
+    [Fact]
+    public void MissingKeepsTypesAlreadyInTheBundledTable()
+    {
+        var registry = new MimeTypeRegistry();
+        using var stream = new MemoryStream("""
+            {
+              "image/jpeg": { "extensions": ["jpeg", "jpg"] },
+              "application/vnd.skycd.new": { "extensions": ["newfmt"] }
+            }
+            """u8.ToArray());
+        var types = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        MimeTypeRegistry.ReadCatalog(stream, types);
+        var missing = registry.Missing(types.ToDictionary(
+            row => row.Key,
+            row => (IReadOnlyCollection<string>)row.Value,
+            StringComparer.Ordinal));
+        Assert.DoesNotContain(missing, row => row.MimeType == "image/jpeg");
+        var added = Assert.Single(missing);
+        Assert.Equal("application/vnd.skycd.new", added.MimeType);
+        Assert.Equal([".newfmt"], added.Extensions);
     }
 
     private sealed class TestFileReader(bool withExtension = true) : IFileReader

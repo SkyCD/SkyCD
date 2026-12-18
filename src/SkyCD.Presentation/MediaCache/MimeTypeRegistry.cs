@@ -32,8 +32,98 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
 
     public IReadOnlyList<MimeTypeRegistration> GetMimeTypes() => GetMimeTypes(Volatile.Read(ref overrides));
 
-    public void SetOverrides(IEnumerable<MimeTypeMappingDocument> values) =>
-        Volatile.Write(ref overrides, ReadOverrides(values));
+    public void SetOverrides(IEnumerable<MimeTypeMappingDocument> values)
+    {
+        var mappings = ReadOverrides(values);
+        Volatile.Write(ref overrides, mappings);
+        RememberExtensions(mappings);
+    }
+
+    /// <summary>
+    /// Returns candidates whose MIME type is not already in the effective table.
+    /// Existing types keep their extensions.
+    /// </summary>
+    public IReadOnlyList<MimeTypeMappingDocument> Missing(IReadOnlyDictionary<string, IReadOnlyCollection<string>> candidates)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        var known = GetMimeTypes().Select(row => row.MimeType).ToHashSet(StringComparer.Ordinal);
+        var added = new List<MimeTypeMappingDocument>();
+        foreach (var (name, extensions) in candidates)
+        {
+            if (NormalizeMimeType(name) is not { } mimeType || !known.Add(mimeType))
+            {
+                continue;
+            }
+
+            var suffixes = extensions.Select(NormalizeExtension).OfType<string>().Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal).ToArray();
+            if (suffixes.Length == 0)
+            {
+                known.Remove(mimeType);
+                continue;
+            }
+
+            added.Add(new MimeTypeMappingDocument { MimeType = mimeType, Extensions = suffixes.ToList() });
+        }
+
+        return added;
+    }
+
+    /// <summary>Reads a mime-db JSON document into extension sets keyed by MIME type.</summary>
+    internal static void ReadCatalog(Stream stream, Dictionary<string, HashSet<string>> types)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(types);
+        using var catalog = JsonDocument.Parse(stream);
+        foreach (var entry in catalog.RootElement.EnumerateObject())
+        {
+            if (NormalizeMimeType(entry.Name) is not { } mimeType)
+            {
+                continue;
+            }
+
+            if (!types.TryGetValue(mimeType, out var known))
+            {
+                types[mimeType] = known = new HashSet<string>(StringComparer.Ordinal);
+            }
+
+            if (!entry.Value.TryGetProperty("extensions", out var list))
+            {
+                continue;
+            }
+
+            foreach (var extension in list.EnumerateArray().Select(value => NormalizeExtension(value.GetString())).OfType<string>())
+            {
+                known.Add(extension);
+            }
+        }
+    }
+
+    /// <summary>Adds file-format plugin MIME types that have at least one extension.</summary>
+    internal static void AddFormats(Dictionary<string, HashSet<string>> types, IEnumerable<IPluginCapability> capabilities)
+    {
+        ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(capabilities);
+        foreach (var capability in capabilities)
+        {
+            try
+            {
+                switch (capability)
+                {
+                    case IFileReader reader:
+                        AddDescriptor(types, reader.SupportedFormat.MimeTypes, reader.SupportedFormat.Extensions);
+                        break;
+                    case IFileWriter writer:
+                        AddDescriptor(types, writer.SupportedFormat.MimeTypes, writer.SupportedFormat.Extensions);
+                        break;
+                }
+            }
+            catch (Exception exception)
+            {
+                PluginFailure.Publish(capability.GetType(), "mime-types", exception);
+            }
+        }
+    }
 
     internal static Dictionary<string, string[]> ReadOverrides(IEnumerable<MimeTypeMappingDocument> values)
     {
@@ -68,26 +158,7 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
     {
         var types = Defaults.Value.ToDictionary(row => row.MimeType,
             row => row.Extensions.ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
-        foreach (var capability in capabilities)
-        {
-            try
-            {
-                switch (capability)
-                {
-                    case IFileReader reader:
-                        AddDescriptor(types, reader.SupportedFormat.MimeTypes, reader.SupportedFormat.Extensions);
-                        break;
-                    case IFileWriter writer:
-                        AddDescriptor(types, writer.SupportedFormat.MimeTypes, writer.SupportedFormat.Extensions);
-                        break;
-                }
-            }
-            catch (Exception exception)
-            {
-                PluginFailure.Publish(capability.GetType(), "mime-types", exception);
-            }
-        }
-
+        AddFormats(types, capabilities);
         Volatile.Write(ref snapshot, Freeze(types));
     }
 
@@ -130,19 +201,18 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
 
     private static IReadOnlyList<MimeTypeRegistration> ReadDefaults()
     {
-        // Pinned snapshot from https://github.com/jshttp/mime-db/releases/tag/v1.54.0 (MIT).
-        using var stream = typeof(MimeTypeRegistry).Assembly.GetManifestResourceStream(
-            "SkyCD.Presentation.MediaCache.mime-db.json")!;
-        using var catalog = JsonDocument.Parse(stream);
-        var types = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        var byExtension = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in catalog.RootElement.EnumerateObject())
+        // MimeDb.Net 1.54.0 ships mime-db's db.json beside the app. Its lookup opens that file from the
+        // process directory, so the table is read from the application base directory instead.
+        var types = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        using (var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "db.json")))
         {
-            var extensions = entry.Value.TryGetProperty("extensions", out var list)
-                ? list.EnumerateArray().Select(value => NormalizeExtension(value.GetString())).OfType<string>()
-                    .Distinct(StringComparer.Ordinal).ToList()
-                : [];
-            types[entry.Name] = extensions;
+            ReadCatalog(stream, types);
+        }
+
+        var lists = types.ToDictionary(row => row.Key, row => row.Value.Order(StringComparer.Ordinal).ToList(), StringComparer.Ordinal);
+        var byExtension = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (mimeType, extensions) in lists)
+        {
             foreach (var extension in extensions)
             {
                 if (byExtension.TryGetValue(extension, out var current) && !MediaMimeType.IsGeneric(current))
@@ -150,42 +220,31 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
                     continue;
                 }
 
-                byExtension[extension] = entry.Name;
+                byExtension[extension] = mimeType;
             }
         }
 
-        // Pinned Debian media-types 13.0.0 snapshot. Its public-domain mappings augment mime-db.
-        using var debianStream = typeof(MimeTypeRegistry).Assembly.GetManifestResourceStream(
-            "SkyCD.Presentation.MediaCache.debian-mime.types")!;
-        using var debian = new StreamReader(debianStream);
-        while (debian.ReadLine() is { } line)
+        PreferMediaType(lists, byExtension);
+        bundledByExtension = byExtension;
+        return Freeze(lists.Where(row => row.Value.Count > 0).Select(row =>
+            KeyValuePair.Create(row.Key, row.Value.ToHashSet(StringComparer.Ordinal))));
+    }
+
+    private static void RememberExtensions(IReadOnlyDictionary<string, string[]> mappings)
+    {
+        _ = Defaults.Value;
+        foreach (var (mimeType, extensions) in mappings)
         {
-            var fields = line.Split('#', 2)[0].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (fields.Length < 2 || NormalizeMimeType(fields[0]) is not { } mimeType)
+            if (MediaMimeType.IsGeneric(mimeType))
             {
                 continue;
             }
 
-            if (!types.TryGetValue(mimeType, out var known))
+            foreach (var extension in extensions)
             {
-                types[mimeType] = known = [];
-            }
-
-            foreach (var extension in fields.Skip(1).Select(NormalizeExtension).OfType<string>())
-            {
-                if (!known.Contains(extension, StringComparer.Ordinal))
-                {
-                    known.Add(extension);
-                }
-
-                byExtension.TryAdd(extension, mimeType);
+                bundledByExtension.TryAdd(extension, mimeType);
             }
         }
-
-        PreferMediaType(types, byExtension);
-        bundledByExtension = byExtension;
-        return Freeze(types.Where(row => row.Value.Count > 0).Select(row =>
-            KeyValuePair.Create(row.Key, row.Value.ToHashSet(StringComparer.Ordinal))));
     }
 
     /// <summary>

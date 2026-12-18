@@ -1,6 +1,7 @@
 using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
+
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -28,6 +29,7 @@ using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.App.Media;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.UI.Dialogs;
 using SkyCD.Presentation.Localization;
@@ -41,6 +43,7 @@ public partial class MainWindow
     /// <summary>Serializes discovery passes: the runtime manager is not safe for concurrent scans.</summary>
     private readonly SemaphoreSlim pluginScanGate = new(1, 1);
     private readonly MimeTypeRegistry mimeTypeRegistry;
+    private int mimeCatalogUpdateActive;
 
     private void OnOptionsRequested(object? sender, OptionsDialogRequestedEventArgs e) =>
         _ = RunUiActionAsync(() => OptionsRequestedAsync(e));
@@ -62,6 +65,14 @@ public partial class MainWindow
         e.Dialog.SetCustomProperties(options.CustomProperties);
         e.Dialog.SetRequiredFieldRules(options.RequiredFieldRules);
         e.Dialog.SetMimeTypes(mimeTypeRegistry, options.MimeTypeMappings ?? []);
+        e.Dialog.SetMimeCatalogUpdate(
+            async (title, message) => await QuestionDialog.AskAsync(title, message, QuestionButtons.YesNo,
+                icon: QuestionIcon.Question) == QuestionResult.Yes,
+            async (title, message) =>
+            {
+                await QuestionDialog.AskAsync(title, message, QuestionButtons.Ok, icon: QuestionIcon.Information);
+            },
+            () => ScheduleMimeCatalogUpdateAsync(e.Dialog));
         e.Dialog.SetDetailsColumns(DataContext is MainWindowViewModel mainViewModel
             ? mainViewModel.GetDetailsColumnSettings()
             : options.Browser.DetailsColumns);
@@ -456,6 +467,43 @@ public partial class MainWindow
         {
             logger.LogWarning(exception, "Refreshing the plugin list failed; the Options dialog remains usable.");
             throw;
+        }
+    }
+
+    private async Task ScheduleMimeCatalogUpdateAsync(OptionsDialogViewModel dialog)
+    {
+        if (backgroundServices is null || Interlocked.CompareExchange(ref mimeCatalogUpdateActive, 1, 0) != 0)
+        {
+            return;
+        }
+
+        var attached = new TaskCompletionSource<IAsyncDisposable>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            var registration = await backgroundServices.AttachTaskAsync(new MimeCatalogUpdateTask(
+                mimeTypeRegistry,
+                pluginManager.AvailablePlugins,
+                LoadAppOptions,
+                SaveAppOptions,
+                dialog,
+                desktopStatusBar,
+                logger,
+                () =>
+                {
+                    Interlocked.Exchange(ref mimeCatalogUpdateActive, 0);
+                    _ = attached.Task.ContinueWith(
+                        static done => _ = done.Result.DisposeAsync().AsTask(),
+                        CancellationToken.None,
+                        TaskContinuationOptions.ExecuteSynchronously,
+                        TaskScheduler.Default);
+                }));
+            attached.TrySetResult(registration);
+        }
+        catch (Exception exception)
+        {
+            attached.TrySetCanceled();
+            Interlocked.Exchange(ref mimeCatalogUpdateActive, 0);
+            logger.LogWarning(exception, "Scheduling the MIME type update failed.");
         }
     }
 
