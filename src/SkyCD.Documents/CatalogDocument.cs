@@ -2,6 +2,7 @@ using System;
 using SkyCD.SDK.Capabilities.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using IconifyBundle;
 using SkyCD.Database.CouchbaseLite.Attributes;
@@ -43,7 +44,16 @@ public sealed class CatalogDocument
     /// <summary>A status name read from ASCD that has no matching local definition.</summary>
     public string? UnresolvedAscdStatus { get; set; }
 
-    private static readonly JsonSerializerOptions LocationJsonOptions = new() { PropertyNameCaseInsensitive = true };
+    public CatalogDocument()
+    {
+    }
+
+    private CatalogDocument(bool skipPropertyHydration)
+    {
+        this.skipPropertyHydration = skipPropertyHydration;
+    }
+
+    private readonly bool skipPropertyHydration;
     private PropertiesCollection properties = new();
 
     public PropertiesCollection Properties
@@ -52,10 +62,34 @@ public sealed class CatalogDocument
         init
         {
             properties = value;
-            if (properties.TryGetValue(KnownPropertyKeys.ItemLocation, out var raw) && raw is not ItemLocation)
-                properties[KnownPropertyKeys.ItemLocation] = ReadStoredItemLocation(raw);
-            ReadStoredImage(KnownPropertyKeys.Thumbnail);
-            ReadStoredImage(KnownPropertyKeys.CoverImage);
+            if (!skipPropertyHydration)
+            {
+                HydrateProperties();
+                ReadStoredImage(KnownPropertyKeys.Thumbnail);
+                ReadStoredImage(KnownPropertyKeys.CoverImage);
+            }
+        }
+    }
+
+    private void HydrateProperties()
+    {
+        foreach (var key in properties.Keys.ToArray())
+        {
+            if (!properties.TryGetValue(key, out var raw))
+            {
+                continue;
+            }
+
+            var result = CatalogPropertyModelRegistry.Hydrate(key, raw);
+            switch (result.Outcome)
+            {
+                case CatalogPropertyModelRegistry.HydrationOutcome.Hydrated:
+                    properties.SetHydratedValue(key, result.Value, result.HasBaseline, result.Baseline);
+                    break;
+                case CatalogPropertyModelRegistry.HydrationOutcome.Malformed:
+                    properties.MarkMalformed(key);
+                    break;
+            }
         }
     }
 
@@ -97,24 +131,6 @@ public sealed class CatalogDocument
         }
     }
 
-    private static ItemLocation? ReadStoredItemLocation(object? raw)
-    {
-        try
-        {
-            return raw switch
-            {
-                JsonElement { ValueKind: JsonValueKind.Object } json => json.Deserialize<ItemLocation>(LocationJsonOptions),
-                IReadOnlyDictionary<string, object?> fields =>
-                    JsonSerializer.SerializeToElement(fields).Deserialize<ItemLocation>(LocationJsonOptions),
-                _ => null
-            };
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
     /// <summary>
     /// Returns a copy with a different name. The document is immutable, and the resolved location and
     /// feature decoration projections are carried over so a rename does not drop them in the same session.
@@ -123,6 +139,13 @@ public sealed class CatalogDocument
 
     /// <summary>Returns a copy carrying the replacement properties and the current presentation projections.</summary>
     public CatalogDocument WithProperties(PropertiesCollection properties) => CopyWith(Name, properties);
+
+    /// <summary>
+    /// Returns a copy carrying a storage-ready property graph without rehydrating registered models.
+    /// Used when writing serialized or protected properties to the catalog repository.
+    /// </summary>
+    public CatalogDocument WithStorageProperties(PropertiesCollection properties) =>
+        CopyWith(Name, properties, hydrateProperties: false);
 
     /// <summary>Returns a copy carrying replacement catalog status fields and the current presentation projections.</summary>
     public CatalogDocument WithStatus(string? status, string? unresolvedAscdStatus) =>
@@ -135,7 +158,8 @@ public sealed class CatalogDocument
         string? unresolvedAscdStatus = null,
         bool replaceStatus = false,
         long? size = null,
-        long? childrenCount = null) => new()
+        long? childrenCount = null,
+        bool hydrateProperties = true) => new(skipPropertyHydration: !hydrateProperties)
         {
             Id = Id,
             Name = name,

@@ -129,8 +129,25 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         }
     }
 
-    private static CatalogDocument CopyDocument(CatalogDocument document) =>
-        document.WithProperties(new PropertiesCollection(document.Properties.ToDictionary(
-            property => property.Key, property => CatalogRecordProjection.NormalizeStorageContainers(property.Value, depth: 0),
-            StringComparer.Ordinal)));
+    private static CatalogDocument CopyDocument(CatalogDocument document)
+    {
+        var properties = new PropertiesCollection(document.Properties);
+        var malformed = properties.MalformedTypedPropertyKeys.ToHashSet(StringComparer.Ordinal);
+        foreach (var key in properties.Keys.ToArray())
+        {
+            if (malformed.Contains(key))
+            {
+                continue;
+            }
+
+            var value = properties[key];
+            var normalized = CatalogRecordProjection.NormalizeStorageContainers(value, depth: 0);
+            if (!ReferenceEquals(value, normalized))
+            {
+                properties[key] = normalized;
+            }
+        }
+
+        return document.WithProperties(properties);
+    }
 }

@@ -502,6 +502,7 @@ window:
     ai_provider_server_started: "Serverio paleidimas paprašytas; patikrinkite ryšį, kai jis bus paruoštas."
     no_plugin_description: "Aprašymo nėra"
     native_json_properties_imported_as_text: "JSON savybių reikšmės, importuotos kaip tekstas siekiant išsaugoti jų pradinį turinį: {0}."
+    malformed_typed_properties_preserved: "Tipizuotų savybių reikšmės, kurių nepavyko perskaityti, paliktos nepakeistos: {0}."
     details_columns: "Detalių stulpeliai"
     details_columns_description: "Pasirinkite, kurie stulpeliai rodomi detalių sąraše, ir išdėstykite jų tvarką."
     details_column_required_header: "{0} (privalomas)"

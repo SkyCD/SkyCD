@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Couchbase.Lite;
-using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.Documents;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
@@ -60,14 +60,26 @@ internal static class CatalogObjectProtection
             predicate($"{name}.{field.Key}", field.Value) ||
             MatchesField($"{name}.{field.Key}", field.Value, predicate, depth + 1)) == true;
 
-    private static IReadOnlyDictionary<string, object?>? GetFields(object? value) => value switch
+    private static IReadOnlyDictionary<string, object?>? GetFields(object? value)
     {
-        JsonElement { ValueKind: JsonValueKind.Object } json => JsonFields(json),
-        IDictionaryObject dictionary => dictionary.Keys.ToDictionary(key => key, dictionary.GetValue, StringComparer.Ordinal),
-        IReadOnlyDictionary<string, object?> dictionary => dictionary,
-        ILiveSourceConfigurationModel model => JsonFields(JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web)),
-        _ => null
-    };
+        switch (value)
+        {
+            case JsonElement { ValueKind: JsonValueKind.Object } json:
+                return JsonFields(json);
+            case IDictionaryObject dictionary:
+                return dictionary.Keys.ToDictionary(key => key, dictionary.GetValue, StringComparer.Ordinal);
+            case IReadOnlyDictionary<string, object?> dictionary:
+                return dictionary;
+            default:
+                if (CatalogPropertyModelRegistry.TrySerializeModelValue(value, out var serialized) &&
+                    serialized is IReadOnlyDictionary<string, object?> fields)
+                {
+                    return fields;
+                }
+
+                return null;
+        }
+    }
 
     // A parsed object can repeat a member name, which ToDictionary rejects, so the map is built with the
     // same last-value-wins rule the deserializer applies.

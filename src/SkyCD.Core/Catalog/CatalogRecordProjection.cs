@@ -55,7 +55,8 @@ internal static class CatalogRecordProjection
         ReadSourceConfigurationFields(document).GetValueOrDefault("isEnabled") is not false;
 
     public static CatalogRecord Read(CatalogDocument document, bool readSourceConfiguration = false,
-        IReadOnlySet<string>? secretNames = null, bool copyPropertyValues = false)
+        IReadOnlySet<string>? secretNames = null, bool copyPropertyValues = false,
+        bool serializeTypedProperties = false)
     {
         var properties = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var (key, stored) in document.Properties)
@@ -84,10 +85,42 @@ internal static class CatalogRecordProjection
                 continue;
             }
 
+            if (serializeTypedProperties)
+            {
+                var hasBaseline = document.Properties.TryGetOriginalStoredValue(key, out var baseline);
+                if (CatalogPropertyModelRegistry.TrySerializeModel(key, value, hasBaseline, baseline,
+                    out var serialized))
+                {
+                    value = serialized;
+                }
+            }
+            else if (CatalogPropertyModelRegistry.TryConvertProperty(key, value, out var converted))
+            {
+                value = converted;
+            }
+
             properties.Add(key, copyPropertyValues ? CopyPropertyValue(value) : value);
         }
 
         return Project(document, properties);
+    }
+
+    internal static Dictionary<string, object?> SerializeTypedPropertiesForStorage(
+        CatalogDocument document, Dictionary<string, object?> properties)
+    {
+        Dictionary<string, object?>? result = null;
+        foreach (var (key, value) in properties)
+        {
+            var hasBaseline = document.Properties.TryGetOriginalStoredValue(key, out var baseline);
+            if (CatalogPropertyModelRegistry.TrySerializeModel(key, value, hasBaseline, baseline, out var serialized) &&
+                !ReferenceEquals(value, serialized))
+            {
+                result ??= new Dictionary<string, object?>(properties, StringComparer.Ordinal);
+                result[key] = serialized;
+            }
+        }
+
+        return result ?? properties;
     }
 
     internal static CatalogRecord ReadLiveSourceFolder(CatalogDocument document, Type modelType)
@@ -107,6 +140,7 @@ internal static class CatalogRecordProjection
         Blob blob => blob,
         byte[] bytes => (byte[])bytes.Clone(),
         null or string or ValueType => value,
+        _ when CatalogPropertyModelRegistry.IsRegisteredModelValue(value) => value,
         _ => JsonSerializer.SerializeToElement(value)
     };
 
@@ -117,11 +151,6 @@ internal static class CatalogRecordProjection
         {
             properties[SourceTypeProperty] = record.SourceType;
         }
-        if (properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) is ILiveSourceConfigurationModel)
-        {
-            properties[KnownPropertyKeys.LiveSourceConfiguration] = ReadSourceConfigurationFields(properties[KnownPropertyKeys.LiveSourceConfiguration]);
-        }
-
         return new CatalogDocument
         {
             Id = record.Id,

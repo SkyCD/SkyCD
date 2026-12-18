@@ -8,6 +8,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Services;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Properties;
@@ -39,7 +40,8 @@ internal sealed class CatalogWriteSource
         {
             var row = CatalogSaveSnapshot.BuildRow(document);
             if (!standalone)
-                return CatalogRecordProjection.Read(document, secretNames: secretNames) with
+                return CatalogRecordProjection.Read(document, secretNames: secretNames,
+                    serializeTypedProperties: true) with
                 {
                     Path = row.GetValueOrDefault("path") as string
                 };
@@ -59,6 +61,7 @@ internal sealed class CatalogWriteSource
         }, originalParents: standalone);
         Output = CreateView(document => CatalogWritePreparation.ProjectOutput(document,
             CatalogSaveSnapshot.BuildRow(document), locationsById));
+        TypedPropertyLoss = CatalogWritePreparation.TypedPropertyLoss(documents.GetAll());
         var metadata = CatalogWritePreparation.BuildMetadata(tags, locations);
         Metadata = metadata.Count == 0 ? null : metadata;
 
@@ -69,6 +72,7 @@ internal sealed class CatalogWriteSource
 
     public ICatalogReadRepository Assessment { get; }
     public ICatalogReadRepository Output { get; }
+    public IReadOnlyList<FileFormatDataLossItem> TypedPropertyLoss { get; }
     public IReadOnlyDictionary<string, object?>? Metadata { get; }
 
     public void VerifyCurrent()

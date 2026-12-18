@@ -60,8 +60,10 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 return null;
             }
 
-            var records = new CatalogRecordCollection(documents.Select(document => CatalogRecordProjection.Read(document)));
-            var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), records, catalogScopeItems,
+            var records = new CatalogRecordCollection(documents.Select(document =>
+                CatalogRecordProjection.Read(document, serializeTypedProperties: true)));
+            var scopeItems = CatalogWritePreparation.AddMalformedTypedPropertyLoss(catalogScopeItems, documents);
+            var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), records, scopeItems,
                 cancellationToken);
             if (CatalogDataLossText.HasCompatibilityAdvisory(reportedLoss))
             {
@@ -154,8 +156,11 @@ public sealed class CatalogSaveService(FileFormatManager formats)
 
         if (confirmLoss is not null || !forExport)
         {
+            var scopeItems = source.TypedPropertyLoss.Count == 0
+                ? catalogScopeItems
+                : catalogScopeItems.Concat(source.TypedPropertyLoss).ToArray();
             var loss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), source.Assessment,
-                catalogScopeItems, cancellationToken, requireSuccessfulAssessment: true);
+                scopeItems, cancellationToken, requireSuccessfulAssessment: true);
             loss = loss.Concat(metadataLoss).ToArray();
             if (confirmLoss is null)
             {

@@ -24,18 +24,22 @@ public class CatalogDocumentRepository : TreeRepository<CatalogDocument>
     public override void Save(string id, CatalogDocument value)
     {
         var prepared = PrepareForStorage?.Invoke(value) ?? value;
-        var blobs = prepared.Properties.Where(property => property.Value is Blob).ToArray();
+        var storageProperties = CatalogPropertyModelRegistry.SerializeCollectionForStorage(prepared.Properties);
+        var storageDocument = ReferenceEquals(storageProperties, prepared.Properties)
+            ? prepared
+            : prepared.WithStorageProperties(storageProperties);
+        var blobs = storageDocument.Properties.Where(property => property.Value is Blob).ToArray();
         if (blobs.Length == 0)
         {
-            base.Save(id, prepared);
+            base.Save(id, storageDocument);
             return;
         }
 
         DatabaseGate.Run(Collection.Database, () =>
         {
-            var properties = new PropertiesCollection(prepared.Properties.ToDictionary(
+            var properties = new PropertiesCollection(storageDocument.Properties.ToDictionary(
                 property => property.Key, property => property.Value is Blob ? null : property.Value, StringComparer.Ordinal));
-            using var stored = prepared.WithProperties(properties).ToMutableDocument(id);
+            using var stored = storageDocument.WithStorageProperties(properties).ToMutableDocument(id);
             var storedProperties = stored.GetDictionary(nameof(CatalogDocument.Properties))!;
             foreach (var (name, value) in blobs)
             {

@@ -595,6 +595,7 @@ public partial class MainWindow
             MainWindowViewModel? reloadedViewModel = null;
             IReadOnlyList<CatalogRecord> imported = [];
             var nativeJsonPropertyFallbackCount = 0;
+            var malformedTypedProperties = new HashSet<string>(StringComparer.Ordinal);
             // Import hooks reach plugin storage through the open-catalog state, so the repository and path must
             // be visible before the load callback runs. Update them on the UI thread to keep plugin event
             // handlers, which refresh decorations, off the worker thread.
@@ -624,7 +625,8 @@ public partial class MainWindow
 
                                 CatalogPropertyProtection.CatalogPassword = password;
                                 hasLockedProperties = protectedProperties.Length > 0 && password is null;
-                            }, afterCommit: window.openCatalogState.AdvanceGeneration);
+                            }, afterCommit: window.openCatalogState.AdvanceGeneration,
+                            reportMalformedTypedProperty: key => malformedTypedProperties.Add(key));
 
                         // Capture entries for plugin import hooks after the new catalog becomes active.
                         var byId = entries
@@ -670,14 +672,23 @@ public partial class MainWindow
                 await App.SynchronizeLiveSourcesAsync(window.pluginManager);
                 window.openCatalogState.NotifyDocumentsReplaced((source, exception) =>
                     window.logger.LogError(exception, "Catalog change notification failed for {Subscriber}.", source.FullName));
-                window.logger.LogInformation("Opened catalog ({Extension}) with {ImportWarningCount} plugin import warnings and {FallbackCount} property fallbacks.",
-                    extension, outcome.Warnings.Count, nativeJsonPropertyFallbackCount);
+                window.logger.LogInformation("Opened catalog ({Extension}) with {ImportWarningCount} plugin import warnings, {FallbackCount} property fallbacks and {MalformedTypedPropertyCount} malformed typed properties.",
+                    extension, outcome.Warnings.Count, nativeJsonPropertyFallbackCount, malformedTypedProperties.Count);
                 if (nativeJsonPropertyFallbackCount > 0)
                 {
                     var localization = LocalizationService.Current;
                     await QuestionDialog.AskAsync(
                         localization.Get(TextKeys.OpenCatalog),
                         localization.Format(AppUiKeys.NativeJsonPropertiesImportedAsText, nativeJsonPropertyFallbackCount),
+                        QuestionButtons.Ok, icon: QuestionIcon.Warning);
+                }
+                if (malformedTypedProperties.Count > 0)
+                {
+                    var localization = LocalizationService.Current;
+                    var keys = string.Join(", ", malformedTypedProperties.OrderBy(key => key, StringComparer.Ordinal));
+                    await QuestionDialog.AskAsync(
+                        localization.Get(TextKeys.OpenCatalog),
+                        localization.Format(AppUiKeys.MalformedTypedPropertiesPreserved, keys),
                         QuestionButtons.Ok, icon: QuestionIcon.Warning);
                 }
             }

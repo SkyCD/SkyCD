@@ -352,6 +352,7 @@ public static class AppUiKeys
     public const string DataLossContacts = "core.window.general.data_loss_contacts";
     public const string PluginImportWarnings = "core.window.plugins.import_warnings";
     public const string NativeJsonPropertiesImportedAsText = "core.window.general.native_json_properties_imported_as_text";
+    public const string MalformedTypedPropertiesPreserved = "core.window.general.malformed_typed_properties_preserved";
 
     public const string CustomProperties = "core.window.general.custom_properties";
     public const string MimeTypes = "core.window.general.mime_types";

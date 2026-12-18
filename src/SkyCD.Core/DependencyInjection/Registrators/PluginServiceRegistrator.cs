@@ -3,6 +3,7 @@ using SkyCD.SDK.Capabilities.Modal;
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Core.Storage;
+using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
 using SkyCD.Plugin.Runtime.Marketplace.Documents;
@@ -228,9 +230,29 @@ public sealed class PluginServiceRegistrator
         return providers;
     }
 
+    private static IReadOnlyDictionary<string, Type> ReadCatalogPropertyModels(
+        IEnumerable<DiscoveredPlugin> plugins)
+    {
+        var models = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var plugin in plugins)
+        {
+            foreach (var provider in plugin.Capabilities.OfType<ICatalogPropertyModelProvider>())
+            {
+                foreach (var (key, type) in provider.PropertyModels)
+                {
+                    models.TryAdd(key, type);
+                }
+            }
+        }
+
+        return models.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+    }
+
     public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins,
         PluginConfigurationStore? configurationStore = null)
     {
+        CatalogPropertyModelRegistry.SetPluginModels(ReadCatalogPropertyModels(plugins));
         registrator.RegisterInstance<IReadOnlyCollection<DiscoveredPlugin>>(plugins,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterInstance<IReadOnlyDictionary<string, DiscoveredPlugin>>(

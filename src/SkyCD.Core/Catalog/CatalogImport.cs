@@ -16,7 +16,6 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Core.Catalog;
 
@@ -25,12 +24,14 @@ internal static class CatalogImport
     internal static IReadOnlyList<CatalogDocument> ReplaceContents(RepositoryManager repositories,
         object? payload, string formatId, Action reportPropertyFallback, IProgress<int>? progress = null,
         CancellationToken cancellationToken = default,
-        Action<IReadOnlyList<CatalogDocument>>? beforeReplace = null, Action? afterCommit = null)
+        Action<IReadOnlyList<CatalogDocument>>? beforeReplace = null, Action? afterCommit = null,
+        Action<string>? reportMalformedTypedProperty = null)
     {
         var statuses = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
             ? ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered()
             : null;
-        var entries = ExtractCatalogEntriesForFormat(payload, formatId, reportPropertyFallback, statuses);
+        var entries = ExtractCatalogEntriesForFormat(payload, formatId, reportPropertyFallback, statuses,
+            reportMalformedTypedProperty);
         beforeReplace?.Invoke(entries);
         var tags = ExtractTagDefinitions(payload);
         var locations = CatalogLocationDefinitionRestoreService.Extract(payload);
@@ -101,7 +102,8 @@ internal static class CatalogImport
 
     internal static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesForFormat(
         object? payload, string formatId, Action reportPropertyFallback,
-        IReadOnlyList<StatusVariantDocument>? statusVariants = null)
+        IReadOnlyList<StatusVariantDocument>? statusVariants = null,
+        Action<string>? reportMalformedTypedProperty = null)
     {
         var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
         var isJson = formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase);
@@ -119,7 +121,7 @@ internal static class CatalogImport
         }
         else if (isJson)
         {
-            return ExtractCatalogEntriesCore(payload, reportPropertyFallback, nativeJson: true);
+            entries = ExtractCatalogEntriesCore(payload, reportPropertyFallback, nativeJson: true);
         }
         else
         {
@@ -154,7 +156,25 @@ internal static class CatalogImport
             }
         }
 
+        ReportMalformedTypedProperties(entries, reportMalformedTypedProperty);
         return entries;
+    }
+
+    private static void ReportMalformedTypedProperties(IReadOnlyList<CatalogDocument> entries,
+        Action<string>? reportMalformedTypedProperty)
+    {
+        if (reportMalformedTypedProperty is null)
+        {
+            return;
+        }
+
+        foreach (var entry in entries)
+        {
+            foreach (var key in entry.Properties.MalformedTypedPropertyKeys)
+            {
+                reportMalformedTypedProperty(key);
+            }
+        }
     }
 
     private static IReadOnlyList<CatalogDocument> ExtractCatalogEntriesCore(
@@ -188,13 +208,7 @@ internal static class CatalogImport
     {
         var properties = record.Properties.ToDictionary(
             property => property.Key,
-            property => property.Value switch
-            {
-                JsonElement element => element,
-                ILiveSourceConfigurationModel model when property.Key == KnownPropertyKeys.LiveSourceConfiguration =>
-                    JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web),
-                _ => JsonSerializer.SerializeToElement(property.Value)
-            },
+            property => SerializeImportProperty(property.Key, property.Value),
             StringComparer.Ordinal);
         if (record.SourceType is not null)
         {
@@ -215,6 +229,22 @@ internal static class CatalogImport
             ["status"] = record.Status ?? record.UnresolvedStatusName,
             ["properties"] = properties
         };
+    }
+
+    private static JsonElement SerializeImportProperty(string key, object? value)
+    {
+        if (value is JsonElement element)
+        {
+            return element;
+        }
+
+        if (CatalogPropertyModelRegistry.TrySerializeModel(key, value, hasStoredBaseline: false,
+                storedBaseline: null, out var serialized) && serialized is not null)
+        {
+            return JsonSerializer.SerializeToElement(serialized, JsonSerializerOptions.Web);
+        }
+
+        return JsonSerializer.SerializeToElement(value);
     }
 
     internal static IReadOnlyList<TagDocument> ExtractTagDefinitions(object? payload)
@@ -818,7 +848,7 @@ internal static class CatalogImport
                     JsonValueKind.String => prop.Value.GetString() ?? string.Empty,
                     JsonValueKind.Number => prop.Value.GetRawText(),
                     JsonValueKind.True or JsonValueKind.False => prop.Value.GetBoolean(),
-                    JsonValueKind.Object when prop.Name.Equals(KnownPropertyKeys.LiveSourceConfiguration, StringComparison.Ordinal) &&
+                    JsonValueKind.Object when CatalogPropertyModelRegistry.IsRegisteredProperty(prop.Name) &&
                         NativeJsonPropertyValue.TryRead(prop.Value, out var configuration) => configuration,
                     JsonValueKind.Array when prop.Name.Equals("Tags", StringComparison.OrdinalIgnoreCase) =>
                         prop.Value.EnumerateArray().Select(static value => value.ValueKind == JsonValueKind.String

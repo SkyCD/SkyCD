@@ -100,6 +100,7 @@ window:
       id_label: "{0} ID"
   general:
     native_json_properties_imported_as_text: "JSON property values imported as text to preserve their original contents: {0}."
+    malformed_typed_properties_preserved: "Typed property values that could not be read were kept unchanged: {0}."
     adding: "Adding"
     finished: "Finished"
     source_refresh: "Source Refresh"

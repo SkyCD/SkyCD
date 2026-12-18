@@ -1,10 +1,8 @@
-using System.Text.Json;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
@@ -123,9 +121,8 @@ public static class CatalogPropertyProtection
     {
         var password = CatalogPassword ?? DefaultPassword;
         using var operation = Service.Begin(password, secretNames);
-        var storageValue = value is ILiveSourceConfigurationModel model ? CatalogObjectProtection.JsonFields(JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web)) : value;
-        var protectedValue = Service.PrepareCatalogProperty(name, storageValue);
-        if (!ReferenceEquals(protectedValue, storageValue))
+        var protectedValue = Service.PrepareCatalogProperty(name, value);
+        if (!ReferenceEquals(protectedValue, value))
         {
             UseCatalogPassword(password);
         }
