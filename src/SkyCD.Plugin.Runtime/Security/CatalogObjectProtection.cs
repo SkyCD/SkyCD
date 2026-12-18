@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text.Json;
 using Couchbase.Lite;
 using SkyCD.Documents;
-using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
@@ -71,8 +70,6 @@ internal static class CatalogObjectProtection
                 return dictionary.Keys.ToDictionary(key => key, dictionary.GetValue, StringComparer.Ordinal);
             case IReadOnlyDictionary<string, object?> dictionary:
                 return dictionary;
-            case ILiveSourceConfigurationModel model:
-                return JsonFields(JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web));
             default:
                 if (CatalogPropertyModelRegistry.TrySerializeModelValue(value, out var serialized) &&
                     serialized is IReadOnlyDictionary<string, object?> fields)

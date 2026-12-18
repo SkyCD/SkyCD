@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text.Json;
 using SkyCD.Documents.Collections;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 
 namespace SkyCD.Documents;
@@ -20,12 +21,16 @@ public static class CatalogPropertyModelRegistry
 
     private static readonly KeyValuePair<string, Type>[] BuiltInModels =
     [
+        new(KnownPropertyKeys.LiveSourceConfiguration, typeof(ILiveSourceConfigurationModel)),
         new(KnownPropertyKeys.ItemLocation, typeof(ItemLocation))
     ];
 
     private static volatile Snapshot snapshot = CreateSnapshot(BuiltInModels, Array.Empty<KeyValuePair<string, Type>>());
 
     public static IReadOnlyDictionary<string, Type> Registrations => snapshot.Models;
+
+    public static bool IsRegisteredProperty(string propertyName) =>
+        !string.IsNullOrWhiteSpace(propertyName) && snapshot.ByName.ContainsKey(propertyName);
 
     public static void SetPluginModels(IEnumerable<KeyValuePair<string, Type>>? pluginModels)
     {
@@ -148,7 +153,8 @@ public static class CatalogPropertyModelRegistry
     {
         if (!TryGetRegistration(propertyName, out var registration) ||
             stored is null ||
-            registration.ModelType.IsInstanceOfType(stored))
+            registration.ModelType.IsInstanceOfType(stored) ||
+            registration.ModelType.IsInterface)
         {
             return HydrationResult.Skipped;
         }
@@ -276,11 +282,11 @@ public static class CatalogPropertyModelRegistry
 
         try
         {
-            var options = JsonSerializerOptions.Web;
-            var typeInfo = options.GetTypeInfo(modelType);
-            var declaredNames = new HashSet<string>(
-                typeInfo.Properties.Select(property => property.Name),
-                StringComparer.OrdinalIgnoreCase);
+            var declaredNames = modelType.IsInterface
+                ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(
+                    JsonSerializerOptions.Web.GetTypeInfo(modelType).Properties.Select(property => property.Name),
+                    StringComparer.OrdinalIgnoreCase);
             registration = new Registration(propertyName, modelType, declaredNames);
             return true;
         }
@@ -294,12 +300,20 @@ public static class CatalogPropertyModelRegistry
     {
         if (modelType == typeof(object) ||
             modelType == typeof(void) ||
-            modelType.IsAbstract ||
-            modelType.IsInterface ||
             modelType.IsGenericTypeDefinition ||
             modelType.IsPointer ||
             modelType.IsByRef ||
             modelType.ContainsGenericParameters)
+        {
+            return false;
+        }
+
+        if (modelType.IsInterface)
+        {
+            return true;
+        }
+
+        if (modelType.IsAbstract)
         {
             return false;
         }
@@ -497,18 +511,25 @@ public static class CatalogPropertyModelRegistry
             PropertyName = propertyName;
             ModelType = modelType;
             this.declaredNames = declaredNames;
-            TryParseMethod = modelType.GetMethod(
-                "TryParse",
-                BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy,
-                binder: null,
-                types: [typeof(object), modelType.MakeByRefType()],
-                modifiers: null);
-            if (TryParseMethod is not null &&
-                (TryParseMethod.ReturnType != typeof(bool) ||
-                 TryParseMethod.IsGenericMethodDefinition ||
-                 TryParseMethod.ContainsGenericParameters))
+            if (modelType.IsInterface)
             {
                 TryParseMethod = null;
+            }
+            else
+            {
+                TryParseMethod = modelType.GetMethod(
+                    "TryParse",
+                    BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy,
+                    binder: null,
+                    types: [typeof(object), modelType.MakeByRefType()],
+                    modifiers: null);
+                if (TryParseMethod is not null &&
+                    (TryParseMethod.ReturnType != typeof(bool) ||
+                     TryParseMethod.IsGenericMethodDefinition ||
+                     TryParseMethod.ContainsGenericParameters))
+                {
+                    TryParseMethod = null;
+                }
             }
 
             lock (declaredNamesByType)

@@ -85,21 +85,18 @@ internal static class CatalogRecordProjection
                 continue;
             }
 
-            if (key != KnownPropertyKeys.LiveSourceConfiguration)
+            if (serializeTypedProperties)
             {
-                if (serializeTypedProperties)
+                var hasBaseline = document.Properties.TryGetOriginalStoredValue(key, out var baseline);
+                if (CatalogPropertyModelRegistry.TrySerializeModel(key, value, hasBaseline, baseline,
+                    out var serialized))
                 {
-                    var hasBaseline = document.Properties.TryGetOriginalStoredValue(key, out var baseline);
-                    if (CatalogPropertyModelRegistry.TrySerializeModel(key, value, hasBaseline, baseline,
-                        out var serialized))
-                    {
-                        value = serialized;
-                    }
+                    value = serialized;
                 }
-                else if (CatalogPropertyModelRegistry.TryConvertProperty(key, value, out var converted))
-                {
-                    value = converted;
-                }
+            }
+            else if (CatalogPropertyModelRegistry.TryConvertProperty(key, value, out var converted))
+            {
+                value = converted;
             }
 
             properties.Add(key, copyPropertyValues ? CopyPropertyValue(value) : value);
@@ -114,11 +111,6 @@ internal static class CatalogRecordProjection
         Dictionary<string, object?>? result = null;
         foreach (var (key, value) in properties)
         {
-            if (key == KnownPropertyKeys.LiveSourceConfiguration)
-            {
-                continue;
-            }
-
             var hasBaseline = document.Properties.TryGetOriginalStoredValue(key, out var baseline);
             if (CatalogPropertyModelRegistry.TrySerializeModel(key, value, hasBaseline, baseline, out var serialized) &&
                 !ReferenceEquals(value, serialized))
@@ -159,11 +151,6 @@ internal static class CatalogRecordProjection
         {
             properties[SourceTypeProperty] = record.SourceType;
         }
-        if (properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) is ILiveSourceConfigurationModel)
-        {
-            properties[KnownPropertyKeys.LiveSourceConfiguration] = ReadSourceConfigurationFields(properties[KnownPropertyKeys.LiveSourceConfiguration]);
-        }
-
         return new CatalogDocument
         {
             Id = record.Id,

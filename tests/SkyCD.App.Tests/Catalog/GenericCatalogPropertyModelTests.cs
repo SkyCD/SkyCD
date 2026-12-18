@@ -25,6 +25,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
@@ -121,6 +122,53 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         Assert.Equal("loc-2", hydrated.SourceId);
         Assert.True(reopened.Properties.TryGetOriginalStoredValue(KnownPropertyKeys.ItemLocation, out var baseline));
         Assert.True(Assert.IsType<Dictionary<string, object?>>(baseline).ContainsKey("legacyExtra"));
+    }
+
+    [Fact]
+    public void LiveSourceConfigurationIsFirstBuiltInRegistrationAndPreservesRawDictionaries()
+    {
+        var registrations = CatalogPropertyModelRegistry.Registrations;
+        Assert.Equal(KnownPropertyKeys.LiveSourceConfiguration, registrations.Keys.First());
+        Assert.Equal(typeof(ILiveSourceConfigurationModel),
+            registrations[KnownPropertyKeys.LiveSourceConfiguration]);
+
+        var raw = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["isEnabled"] = true,
+            ["filter"] = "documents"
+        };
+        var document = RawDocument("source", KnownPropertyKeys.LiveSourceConfiguration, raw);
+
+        var preserved = Assert.IsType<Dictionary<string, object?>>(
+            document.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
+        Assert.Equal(true, preserved["isEnabled"]);
+        Assert.Equal("documents", preserved["filter"]);
+        Assert.False(CatalogPropertyModelRegistry.TryConvertProperty(
+            KnownPropertyKeys.LiveSourceConfiguration, raw, out _));
+        Assert.Empty(document.Properties.MalformedTypedPropertyKeys);
+    }
+
+    [Fact]
+    public void LiveSourceConfigurationModelSerializesGenericallyAndPreservesUnknownBaselineFields()
+    {
+        var baseline = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["isEnabled"] = false,
+            ["legacy"] = 7L
+        };
+        var model = new TestLiveSourceConfiguration
+        {
+            IsEnabled = true,
+            Filter = "documents"
+        };
+
+        Assert.True(CatalogPropertyModelRegistry.TrySerializeModel(
+            KnownPropertyKeys.LiveSourceConfiguration, model, hasStoredBaseline: true,
+            storedBaseline: baseline, out var serialized));
+        var graph = Assert.IsType<Dictionary<string, object?>>(serialized);
+        Assert.Equal(true, graph["isEnabled"]);
+        Assert.Equal("documents", graph["filter"]);
+        Assert.Equal(7L, graph["legacy"]);
     }
 
     [Fact]
@@ -748,6 +796,12 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             FileName = id + ".dll",
             Capabilities = [new LoanPropertyProvider(propertyName, modelType)]
         };
+
+    public sealed class TestLiveSourceConfiguration : ILiveSourceConfigurationModel
+    {
+        public bool IsEnabled { get; set; } = true;
+        public string Filter { get; set; } = string.Empty;
+    }
 
     public sealed class LoanModel
     {

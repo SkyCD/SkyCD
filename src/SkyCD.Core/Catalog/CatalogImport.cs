@@ -16,7 +16,6 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Core.Catalog;
 
@@ -209,13 +208,7 @@ internal static class CatalogImport
     {
         var properties = record.Properties.ToDictionary(
             property => property.Key,
-            property => property.Value switch
-            {
-                JsonElement element => element,
-                ILiveSourceConfigurationModel model when property.Key == KnownPropertyKeys.LiveSourceConfiguration =>
-                    JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web),
-                _ => JsonSerializer.SerializeToElement(property.Value)
-            },
+            property => SerializeImportProperty(property.Key, property.Value),
             StringComparer.Ordinal);
         if (record.SourceType is not null)
         {
@@ -236,6 +229,22 @@ internal static class CatalogImport
             ["status"] = record.Status ?? record.UnresolvedStatusName,
             ["properties"] = properties
         };
+    }
+
+    private static JsonElement SerializeImportProperty(string key, object? value)
+    {
+        if (value is JsonElement element)
+        {
+            return element;
+        }
+
+        if (CatalogPropertyModelRegistry.TrySerializeModel(key, value, hasStoredBaseline: false,
+                storedBaseline: null, out var serialized) && serialized is not null)
+        {
+            return JsonSerializer.SerializeToElement(serialized, JsonSerializerOptions.Web);
+        }
+
+        return JsonSerializer.SerializeToElement(value);
     }
 
     internal static IReadOnlyList<TagDocument> ExtractTagDefinitions(object? payload)
@@ -839,7 +848,7 @@ internal static class CatalogImport
                     JsonValueKind.String => prop.Value.GetString() ?? string.Empty,
                     JsonValueKind.Number => prop.Value.GetRawText(),
                     JsonValueKind.True or JsonValueKind.False => prop.Value.GetBoolean(),
-                    JsonValueKind.Object when prop.Name.Equals(KnownPropertyKeys.LiveSourceConfiguration, StringComparison.Ordinal) &&
+                    JsonValueKind.Object when CatalogPropertyModelRegistry.IsRegisteredProperty(prop.Name) &&
                         NativeJsonPropertyValue.TryRead(prop.Value, out var configuration) => configuration,
                     JsonValueKind.Array when prop.Name.Equals("Tags", StringComparison.OrdinalIgnoreCase) =>
                         prop.Value.EnumerateArray().Select(static value => value.ValueKind == JsonValueKind.String
