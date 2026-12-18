@@ -11,12 +11,12 @@ using Xunit;
 
 namespace SkyCD.UI.Tests;
 
-public sealed class SkyNumericUpDownTests
+public sealed class NumericUpDownControlTests
 {
     [AvaloniaFact]
     public async Task EditorAcceptsDigitsAndRejectsOtherTypedOrPastedText()
     {
-        var input = new SkyNumericUpDown { Minimum = 0, Maximum = 99, Value = 12 };
+        var input = new NumericUpDownControl { Minimum = 0, Maximum = 99, Value = 12 };
         var window = new Window { Content = input };
         window.Show();
 

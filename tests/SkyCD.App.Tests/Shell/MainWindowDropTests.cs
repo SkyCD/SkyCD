@@ -57,7 +57,7 @@ public class MainWindowDropTests
     public void DropTargetHighlight_ReusesTheSelectionTreatment()
     {
         var treeStyles = ReadRepoFile("src", "SkyCD.App", "Styles", "TreeViewStyles.axaml");
-        var details = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "DetailsListView.axaml");
+        var details = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Grids", "SkyGrid.axaml");
         var browser = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "BrowserItemsView.axaml");
 
         Assert.Contains("TreeViewItem.drop-target", treeStyles, StringComparison.Ordinal);

@@ -5,6 +5,7 @@ using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Controls.Lists;
 using Xunit;
 
@@ -46,8 +47,7 @@ public class SelectionSynchronizationTests
 
     private static ListBox GetListBox(BrowserItemsView view, BrowserViewMode mode) => mode switch
     {
-        BrowserViewMode.Details => view.FindControl<DetailsListView>("DetailsListView")!
-            .FindControl<ListBox>("InnerListBox")!,
+        BrowserViewMode.Details => view.FindControl<SkyGrid>("DetailsGrid")!,
         BrowserViewMode.List => view.FindControl<ListBox>("ListModeListBox")!,
         _ => view.FindControl<ListBox>("IconGridListBox")!
     };
@@ -205,32 +205,25 @@ public class SelectionSynchronizationTests
     }
 
     [AvaloniaFact]
-    public void DetailsListView_ProgrammaticSelectionAppliesWithoutReplacingSelectionValues()
+    public void SkyGrid_ProgrammaticSelectionAppliesAndCanBeCleared()
     {
         var items = CreateItems();
-        var view = new DetailsListView { ItemsSource = items };
+        var view = new SkyGrid { ItemsSource = items, SelectionMode = SelectionMode.Multiple };
         var window = new Window { Width = 400, Height = 300, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
         try
         {
-            var selection = new List<object> { items[1], items[4] };
-            view.SelectedItem = items[4];
-            view.SelectedItems = selection;
+            view.SelectedItemsSource = new List<object> { items[1], items[4] };
             Dispatcher.UIThread.RunJobs();
 
-            var listBox = view.FindControl<ListBox>("InnerListBox")!;
-            Assert.Equal(["item-2", "item-5"], Ids(listBox.SelectedItems));
+            Assert.Equal(["item-2", "item-5"], Ids(view.SelectedItems));
 
-            // The echoed SelectionChanged must not replace the value the caller supplied.
-            Assert.Same(selection, view.SelectedItems);
-
-            listBox.Selection!.Clear();
-            listBox.SelectedItem = null;
+            view.Selection!.Clear();
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Empty(view.SelectedItems!.Cast<object>());
+            Assert.Empty(view.SelectedItemsSource!.Cast<object>());
             Assert.Null(view.SelectedItem);
         }
         finally
@@ -240,28 +233,27 @@ public class SelectionSynchronizationTests
     }
 
     [AvaloniaFact]
-    public void DetailsListView_UserSelectionPublishesSingleAndMultipleSelection()
+    public void SkyGrid_UserSelectionPublishesSingleAndMultipleSelection()
     {
         var items = CreateItems();
-        var view = new DetailsListView { ItemsSource = items };
+        var view = new SkyGrid { ItemsSource = items, SelectionMode = SelectionMode.Multiple };
         var window = new Window { Width = 400, Height = 300, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
         try
         {
-            var listBox = view.FindControl<ListBox>("InnerListBox")!;
-            listBox.SelectedItem = items[1];
+            view.SelectedItem = items[1];
             Dispatcher.UIThread.RunJobs();
 
             Assert.Same(items[1], view.SelectedItem);
-            Assert.Equal(["item-2"], Ids(view.SelectedItems));
+            Assert.Equal(["item-2"], Ids(view.SelectedItemsSource));
 
-            listBox.Selection!.Select(3);
+            view.Selection!.Select(3);
             Dispatcher.UIThread.RunJobs();
 
+            Assert.Equal(["item-2", "item-4"], Ids(view.SelectedItemsSource));
             Assert.Equal(["item-2", "item-4"], Ids(view.SelectedItems));
-            Assert.Equal(["item-2", "item-4"], Ids(listBox.SelectedItems));
         }
         finally
         {

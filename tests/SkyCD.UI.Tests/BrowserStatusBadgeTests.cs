@@ -7,6 +7,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Controls.Lists;
 using Xunit;
 
@@ -30,7 +31,7 @@ public class BrowserStatusBadgeTests
                 value?.ToString() == "test:icon" ? renderedIcon : null)
         };
         var template = mode == BrowserViewMode.Details
-            ? view.FindControl<DetailsListView>("DetailsListView")!.RowTemplate!
+            ? view.FindControl<SkyGrid>("DetailsGrid")!.ItemTemplate!
             : view.FindControl<ListBox>(mode == BrowserViewMode.List ? "ListModeListBox" : "IconGridListBox")!.ItemTemplate!;
         var item = new BadgeItem();
         var row = template.Build(item)!;

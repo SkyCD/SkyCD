@@ -39,31 +39,29 @@ public class Issue161UiContractTests
     }
 
     [Fact]
-    public void PropertiesWindow_UsesSharedTabsAndPropertiesListControls()
+    public void PropertiesWindow_UsesSharedTabsAndPropertiesGridControl()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
 
         Assert.Contains("<TabControl", xaml, StringComparison.Ordinal);
         Assert.Contains("Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.General}}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Properties}}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("<cp:PropertiesList", xaml, StringComparison.Ordinal);
+        Assert.Contains("<g:SkyGrid", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void SharedPropertiesList_SupportsDictionaryDataAndProjectedRows()
+    public void SharedSkyGrid_SupportsDictionaryDataAndProjectedRows()
     {
-        var controlXaml = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml");
-        var controlCode = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml.cs");
+        var controlXaml = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Grids", "SkyGrid.axaml");
+        var controlCode = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Grids", "SkyGrid.axaml.cs");
         var appXaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
 
-        Assert.Contains("ItemsSource=\"{Binding Rows, ElementName=Root}\"", controlXaml,
-            StringComparison.Ordinal);
         Assert.Contains("PropertiesDataProperty", controlCode, StringComparison.Ordinal);
         Assert.Contains("IReadOnlyDictionary<string, object?>", controlCode, StringComparison.Ordinal);
         Assert.DoesNotContain("<Button", controlXaml, StringComparison.Ordinal);
-        Assert.Contains("Rows=\"{Binding InfoRows}\"", appXaml, StringComparison.Ordinal);
-        Assert.Contains("PropertyHeader=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}\"", appXaml, StringComparison.Ordinal);
-        Assert.Contains("ValueHeader=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}\"", appXaml, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{Binding InfoRows}\"", appXaml, StringComparison.Ordinal);
+        Assert.Contains("Text=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}\"", appXaml, StringComparison.Ordinal);
+        Assert.Contains("Text=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}\"", appXaml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -72,8 +70,8 @@ public class Issue161UiContractTests
         var files = new[]
         {
             ComponentSource.Read("SkyCD.UI.Components", "Controls", "Toolbars", "ClassicToolbar.axaml"),
-            ComponentSource.Read("SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml"),
-            ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "DetailsListView.axaml")
+            ComponentSource.Read("SkyCD.UI.Components", "Controls", "Grids", "SkyGrid.axaml"),
+            ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "BrowserItemsView.axaml")
         };
 
         foreach (var xaml in files)
@@ -83,25 +81,23 @@ public class Issue161UiContractTests
     }
 
     [Fact]
-    public void SharedDetailsListView_IsGenericAndTemplateDriven()
+    public void SharedSkyGrid_IsGenericAndTemplateDriven()
     {
-        var controlXaml = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "DetailsListView.axaml");
-        var controlCode = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "DetailsListView.axaml.cs");
+        var controlXaml = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Grids", "SkyGrid.axaml");
+        var controlCode = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Grids", "SkyGrid.axaml.cs");
         var browserItemsViewXaml = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "BrowserItemsView.axaml");
+        var browserItemsViewCode = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Lists", "BrowserItemsView.axaml.cs");
 
-        Assert.Contains("HeaderContent", controlXaml, StringComparison.Ordinal);
-        Assert.Contains("RowTemplate", controlXaml, StringComparison.Ordinal);
-        Assert.Contains("ItemsSourceProperty", controlCode, StringComparison.Ordinal);
-        Assert.Contains("SelectedItemProperty", controlCode, StringComparison.Ordinal);
-        Assert.Contains("ListContextMenuProperty", controlCode, StringComparison.Ordinal);
+        Assert.Contains("PART_HeaderScrollViewer", controlXaml, StringComparison.Ordinal);
+        Assert.Contains("HeaderProperty", controlCode, StringComparison.Ordinal);
+        Assert.Contains("SelectedItemsSourceProperty", controlCode, StringComparison.Ordinal);
+        Assert.Contains("PropertiesDataProperty", controlCode, StringComparison.Ordinal);
         Assert.DoesNotContain("Text=\"Name\"", controlXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Text=\"Type\"", controlXaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Text=\"Size\"", controlXaml, StringComparison.Ordinal);
-        Assert.Contains("<cl:DetailsListView", browserItemsViewXaml, StringComparison.Ordinal);
-        Assert.Contains("HeaderContent=\"{Binding HeaderContent, ElementName=Root}\"", browserItemsViewXaml,
-            StringComparison.Ordinal);
-        Assert.Contains("RowTemplate=\"{Binding DetailsRowTemplate, ElementName=Root}\"", browserItemsViewXaml,
-            StringComparison.Ordinal);
+        Assert.Contains("<gr:SkyGrid x:Name=\"DetailsGrid\"", browserItemsViewXaml, StringComparison.Ordinal);
+        Assert.Contains("detailsGrid.Header = BuildDetailsHeaderContent", browserItemsViewCode, StringComparison.Ordinal);
+        Assert.Contains("detailsGrid.ItemTemplate = BuildDetailsRowTemplate", browserItemsViewCode, StringComparison.Ordinal);
     }
 
     private static string ReadRepoFile(params string[] parts)

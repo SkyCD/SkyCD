@@ -10,7 +10,7 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Controls.Lists;
+using SkyCD.UI.Controls.Grids;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -22,13 +22,13 @@ public sealed class CatalogBrowserAccessibilityTests
     {
         var arrival = new CatalogDocument { Name = "Arrival.mkv" };
         var interstellar = new CatalogDocument { Name = "Interstellar.mkv" };
-        var details = new DetailsListView { ItemsSource = new[] { arrival, interstellar } };
+        var details = new SkyGrid { Classes = { "details" }, ItemsSource = new[] { arrival, interstellar } };
         var window = new Window { Width = 400, Height = 300, Content = details };
         window.Show();
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var list = details.FindControl<ListBox>("InnerListBox")!;
+            var list = details;
             foreach (var item in new[] { arrival, interstellar })
             {
                 var row = Assert.IsType<ListBoxItem>(list.ContainerFromItem(item));

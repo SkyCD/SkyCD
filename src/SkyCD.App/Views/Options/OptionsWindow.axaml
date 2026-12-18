@@ -1046,13 +1046,13 @@
                                 <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginInstallRetryCount}}"
                                            VerticalAlignment="Center"
                                            TextWrapping="Wrap" />
-                                <input:SkyNumericUpDown Grid.Column="1"
-                                                        HorizontalAlignment="Left"
-                                                        Minimum="0"
-                                                        Maximum="2147483647"
-                                                        Increment="1"
-                                                        AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginInstallRetryCount}}"
-                                                        Value="{Binding PluginInstallRetryCount}" />
+                                <input:NumericUpDownControl Grid.Column="1"
+                                                            HorizontalAlignment="Left"
+                                                            Minimum="0"
+                                                            Maximum="2147483647"
+                                                            Increment="1"
+                                                            AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.PluginInstallRetryCount}}"
+                                                            Value="{Binding PluginInstallRetryCount}" />
                             </Grid>
                         </StackPanel>
                         <Grid Grid.Row="2"
@@ -2067,46 +2067,46 @@
                                       IsVisible="{Binding IsManualScanConcurrency}">
                                     <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyManualWorkers}}"
                                                VerticalAlignment="Center" />
-                                    <input:SkyNumericUpDown Grid.Column="1"
-                                                            Width="140"
-                                                            HorizontalAlignment="Left"
-                                                            Minimum="1"
-                                                            Maximum="32"
-                                                            Increment="1"
-                                                            Value="{Binding ScanConcurrencyManualWorkers}" />
+                                    <input:NumericUpDownControl Grid.Column="1"
+                                                                Width="140"
+                                                                HorizontalAlignment="Left"
+                                                                Minimum="1"
+                                                                Maximum="32"
+                                                                Increment="1"
+                                                                Value="{Binding ScanConcurrencyManualWorkers}" />
                                 </Grid>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyCpuShare}}"
                                                VerticalAlignment="Center" />
-                                    <input:SkyNumericUpDown Grid.Column="1"
-                                                            Width="140"
-                                                            HorizontalAlignment="Left"
-                                                            Minimum="1"
-                                                            Maximum="100"
-                                                            Increment="5"
-                                                            Value="{Binding ScanConcurrencyCpuSharePercent}" />
+                                    <input:NumericUpDownControl Grid.Column="1"
+                                                                Width="140"
+                                                                HorizontalAlignment="Left"
+                                                                Minimum="1"
+                                                                Maximum="100"
+                                                                Increment="5"
+                                                                Value="{Binding ScanConcurrencyCpuSharePercent}" />
                                 </Grid>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyLoadShrink}}"
                                                VerticalAlignment="Center" />
-                                    <input:SkyNumericUpDown Grid.Column="1"
-                                                            Width="140"
-                                                            HorizontalAlignment="Left"
-                                                            Minimum="1"
-                                                            Maximum="99"
-                                                            Increment="5"
-                                                            Value="{Binding ScanConcurrencyLoadShrinkPercent}" />
+                                    <input:NumericUpDownControl Grid.Column="1"
+                                                                Width="140"
+                                                                HorizontalAlignment="Left"
+                                                                Minimum="1"
+                                                                Maximum="99"
+                                                                Increment="5"
+                                                                Value="{Binding ScanConcurrencyLoadShrinkPercent}" />
                                 </Grid>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource SkySpaceSm}">
                                     <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyLoadSuspend}}"
                                                VerticalAlignment="Center" />
-                                    <input:SkyNumericUpDown Grid.Column="1"
-                                                            Width="140"
-                                                            HorizontalAlignment="Left"
-                                                            Minimum="2"
-                                                            Maximum="100"
-                                                            Increment="5"
-                                                            Value="{Binding ScanConcurrencyLoadSuspendPercent}" />
+                                    <input:NumericUpDownControl Grid.Column="1"
+                                                                Width="140"
+                                                                HorizontalAlignment="Left"
+                                                                Minimum="2"
+                                                                Maximum="100"
+                                                                Increment="5"
+                                                                Value="{Binding ScanConcurrencyLoadSuspendPercent}" />
                                 </Grid>
                                 <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.ScanConcurrencyHint}}"
                                            FontSize="{DynamicResource SkyFontCaption}"

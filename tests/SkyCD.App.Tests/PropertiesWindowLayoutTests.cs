@@ -60,25 +60,25 @@ public class PropertiesWindowLayoutTests
     }
 
     [Fact]
-    public void CustomProperties_UsesSharedTableAndEditableValueTemplate()
+    public void CustomProperties_UsesSharedGridAndEditableValueTemplate()
     {
         var window = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
-        var table = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Properties", "PropertiesList.axaml");
+        var table = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Grids", "SkyGrid.axaml");
 
-        Assert.Contains("Rows=\"{Binding CustomProperties}\"", window, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{Binding CustomProperties}\"", window, StringComparison.Ordinal);
         Assert.Contains("IsVisible=\"{Binding HasCustomProperties}\"", window, StringComparison.Ordinal);
-        Assert.Contains("<cp:PropertiesList.PropertyCellTemplate>", window, StringComparison.Ordinal);
-        Assert.Contains("<cp:PropertiesList.ValueCellTemplate>", window, StringComparison.Ordinal);
+        Assert.Contains("<g:SkyGrid.PropertyCellTemplate>", window, StringComparison.Ordinal);
+        Assert.Contains("<g:SkyGrid.ValueCellTemplate>", window, StringComparison.Ordinal);
         Assert.Contains("EditValueInPlace=\"True\"", window, StringComparison.Ordinal);
         Assert.Contains("Text=\"{Binding DefaultValue}\"", window, StringComparison.Ordinal);
         Assert.Contains("IsVisible=\"{Binding IsEditing}\"", window, StringComparison.Ordinal);
         Assert.Contains("Text=\"{Binding EditValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}\"", window, StringComparison.Ordinal);
-        Assert.Contains("Classes=\"grid-cell last value-cell\"", table, StringComparison.Ordinal);
-        Assert.Contains("PropertyHeader=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}\"", window, StringComparison.Ordinal);
-        Assert.Contains("ValueHeader=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}\"", window, StringComparison.Ordinal);
-        Assert.Contains("ContentTemplate=\"{Binding PropertyCellTemplate, ElementName=Root}\"", table, StringComparison.Ordinal);
-        Assert.Contains("ContentTemplate=\"{Binding ValueCellTemplate, ElementName=Root}\"", table, StringComparison.Ordinal);
-        Assert.Contains("<sg:SkyGrid", table, StringComparison.Ordinal);
+        Assert.Contains("Classes=\"grid-cell last value-cell\"", window, StringComparison.Ordinal);
+        Assert.Contains("Text=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}\"", window, StringComparison.Ordinal);
+        Assert.Contains("Text=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}\"", window, StringComparison.Ordinal);
+        Assert.Contains("ContentTemplate=\"{Binding $parent[g:SkyGrid].PropertyCellTemplate}\"", window, StringComparison.Ordinal);
+        Assert.Contains("ContentTemplate=\"{Binding $parent[g:SkyGrid].ValueCellTemplate}\"", window, StringComparison.Ordinal);
+        Assert.Contains("x:Class=\"SkyCD.UI.Controls.Grids.SkyGrid\"", table, StringComparison.Ordinal);
     }
 
     [Fact]

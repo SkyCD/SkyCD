@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Controls.Lists;
 using Xunit;
 
@@ -160,9 +161,7 @@ public class BrowserRenameEditorTests
     {
         if (view.ViewMode == BrowserViewMode.Details)
         {
-            return view.FindControl<DetailsListView>("DetailsListView")
-                ?.FindControl<ListBox>("InnerListBox")
-                ?.ContainerFromItem(item);
+            return view.FindControl<SkyGrid>("DetailsGrid")?.ContainerFromItem(item);
         }
 
         var listBoxName = view.ViewMode == BrowserViewMode.List ? "ListModeListBox" : "IconGridListBox";

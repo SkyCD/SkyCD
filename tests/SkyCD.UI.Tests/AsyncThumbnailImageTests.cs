@@ -11,6 +11,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.UI.Controls.Preview;
 using Xunit;
@@ -150,7 +151,7 @@ public class AsyncThumbnailImageTests
     {
         var view = new BrowserItemsView { ViewMode = mode, ThumbnailProvider = provider };
         var template = mode == BrowserViewMode.Details
-            ? view.FindControl<DetailsListView>("DetailsListView")!.RowTemplate!
+            ? view.FindControl<SkyGrid>("DetailsGrid")!.ItemTemplate!
             : view.FindControl<ListBox>(mode == BrowserViewMode.List ? "ListModeListBox" : "IconGridListBox")!.ItemTemplate!;
 
         var row = template.Build(new Item("a"))!;
