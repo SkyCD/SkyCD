@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using SkyCD.Core.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
@@ -129,6 +130,18 @@ public partial class MainWindowViewModel
                 }
 
                 configuration[key] = enumValue;
+            }
+            else if (propertyType is not null && JsonSerializerOptions.Web.GetTypeInfo(propertyType).Kind is
+                     JsonTypeInfoKind.Object or JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary)
+            {
+                try
+                {
+                    configuration[key] = JsonSerializer.Deserialize(value!, propertyType, JsonSerializerOptions.Web);
+                }
+                catch (JsonException)
+                {
+                    throw new SourceRecordImportException();
+                }
             }
             else
             {
