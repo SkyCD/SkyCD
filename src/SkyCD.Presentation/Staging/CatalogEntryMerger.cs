@@ -37,9 +37,8 @@ public sealed class CatalogEntryMerger
             return stagedDocuments;
         }
 
-        // Map existing documents by (ParentId, Name) and Id
+        // Map existing documents by (ParentId, Name)
         var existingByParentAndName = new Dictionary<(string? ParentId, string Name), CatalogDocument>();
-        var existingById = existingDocuments.ToDictionary(d => d.Id, StringComparer.Ordinal);
 
         foreach (var doc in existingDocuments)
         {
@@ -65,8 +64,7 @@ public sealed class CatalogEntryMerger
                 : staged.ContentsState;
 
             var matchKey = (effectiveParentId, staged.Name);
-            var hasAccountIdentity = staged.Properties.GetValueOrDefault("AccountProvider") is string { Length: > 0 };
-            var existing = hasAccountIdentity ? existingById.GetValueOrDefault(staged.Id) : existingByParentAndName.GetValueOrDefault(matchKey);
+            var existing = existingByParentAndName.GetValueOrDefault(matchKey);
             if (existing is not null)
             {
                 idRemap[staged.Id] = existing.Id;

@@ -32,11 +32,9 @@ namespace SkyCD.App.Tests;
 public sealed class NativeJsonTagRoundTripTests
 {
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task CatalogMetadata_PreservesTagDefinitionsAndAssignments(bool legacyStringArray, bool ascd)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CatalogMetadata_PreservesTagDefinitionsAndAssignments(bool ascd)
     {
         using var workspace = new TestWorkspace();
         var sourcePath = workspace.GetPath("source-profile");
@@ -45,13 +43,12 @@ public sealed class NativeJsonTagRoundTripTests
         var sourceRepositories = new RepositoryManager(sourceManager);
         var sourceCatalog = Assert.IsType<CatalogDocumentRepository>(sourceRepositories.For<CatalogDocument>());
         var sourceTags = Assert.IsType<TagDocumentRepository>(sourceRepositories.For<TagDocument>());
-        object assigned = legacyStringArray ? "[\"tag-favorites\"]" : new List<string> { "tag-favorites" };
         sourceCatalog.Save("track-1", new CatalogDocument
         {
             Id = "track-1",
             Name = "Track",
             Type = CatalogDocumentType.Media,
-            Properties = new PropertiesCollection { ["Tags"] = assigned }
+            Properties = new PropertiesCollection { ["Tags"] = new List<string> { "tag-favorites" } }
         });
         var tag = new TagDocument { Id = "tag-favorites", Name = "Favorites VALUES (2026)" };
         sourceTags.Save(tag.Id, tag);

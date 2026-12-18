@@ -15,6 +15,7 @@ using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
@@ -92,9 +93,9 @@ public sealed class TypedJsonCatalogHostTests
                 [KnownPropertyKeys.LastWriteTime] = Modified,
                 ["Reading"] = true,
                 ["reading"] = 42,
-                ["SkyCD.InternetSource.EncryptedConnection"] = ProtectedValue,
+                [InternetSourceRefreshSettings.EncryptedConnectionKey] = ProtectedValue,
                 ["Tags"] = new[] { "favorite" },
-                ["LocationId"] = "shelf"
+                [KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = "shelf" }
             })
         }
     ];
@@ -121,6 +122,5 @@ public sealed class TypedJsonCatalogHostTests
         Assert.Equal(42, properties.GetProperty("reading").GetInt32());
         Assert.True(properties.TryGetProperty(InternetSourceRefreshSettings.EncryptedConnectionKey, out var protection));
         Assert.Equal(ProtectedValue, protection.GetString());
-        Assert.False(properties.TryGetProperty("SkyCD.InternetSource.EncryptedConnection", out _));
     }
 }

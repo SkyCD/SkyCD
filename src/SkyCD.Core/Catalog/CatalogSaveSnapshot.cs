@@ -58,8 +58,6 @@ public static class CatalogSaveSnapshot
         {
             properties.TryAdd(key, value);
         }
-        InternetSourceRefreshSettings.NormalizeEncryptedConnection(properties);
-
         var row = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
             ["id"] = document.Id,
