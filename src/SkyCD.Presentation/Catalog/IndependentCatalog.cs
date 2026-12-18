@@ -108,7 +108,9 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
                     throw new CatalogSaveSourceChangedException();
                 source ??= capture;
                 if (!ReferenceEquals(source.Repository, capture.Repository)) throw new CatalogSaveSourceChangedException();
-                output = CatalogRecordProjection.Project(document, document.Properties.ToDictionary(StringComparer.Ordinal));
+                output = CatalogRecordProjection.Project(document,
+                    CatalogRecordProjection.SerializeTypedPropertiesForStorage(document,
+                        document.Properties.ToDictionary(StringComparer.Ordinal)));
             }
 
             if (output.ParentId is { } parent && !ids.Contains(parent))

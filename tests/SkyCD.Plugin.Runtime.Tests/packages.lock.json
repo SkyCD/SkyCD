@@ -20,9 +20,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.93, 3.0.0-alpha.93]",
-        "resolved": "3.0.0-alpha.93",
-        "contentHash": "/nP8UfDEXP6nstOb6bfjRdHXiqsrqYdZlhqE0WycPLiTX51R5qCs70+G0ZKjdaK2ebNzmnmiAOQxHwolX8MqkA=="
+        "requested": "[3.0.0-alpha.94, 3.0.0-alpha.94]",
+        "resolved": "3.0.0-alpha.94",
+        "contentHash": "y6caGffNUebiNWwPCXG+kGRSrRFdk2mpClgdau7sfUrfnBM3cGP5p0u6tAqufTWotyjeYuzdrDNWU21j//832g=="
       },
       "SkyCD.UI.Localization": {
         "type": "Direct",
@@ -525,7 +525,7 @@
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
           "SkyCD.Logging": "[0.1.0-alpha.1, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.93, 3.0.0-alpha.93]",
+          "SkyCD.SDK": "[3.0.0-alpha.94, 3.0.0-alpha.94]",
           "SkyCD.UI.Localization": "[0.1.0-alpha.6, 0.1.0-alpha.6]"
         }
       },
@@ -536,7 +536,7 @@
           "Couchbase.Lite": "[4.1.3, )",
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
-          "SkyCD.SDK": "[3.0.0-alpha.93, 3.0.0-alpha.93]",
+          "SkyCD.SDK": "[3.0.0-alpha.94, 3.0.0-alpha.94]",
           "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]"
         }
       },
@@ -544,7 +544,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.93, 3.0.0-alpha.93]"
+          "SkyCD.SDK": "[3.0.0-alpha.94, 3.0.0-alpha.94]"
         }
       },
       "skycd.plugin.runtime": {
@@ -561,7 +561,7 @@
           "SkyCD.Documents": "[1.0.0, )",
           "SkyCD.IO.FileSystem": "[1.3.0, 1.3.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
-          "SkyCD.SDK": "[3.0.0-alpha.93, 3.0.0-alpha.93]",
+          "SkyCD.SDK": "[3.0.0-alpha.94, 3.0.0-alpha.94]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )",
           "System.Security.Cryptography.Pkcs": "[10.0.15, )",
           "System.Text.Json": "[11.0.1, )",
@@ -571,7 +571,7 @@
       "skycd.testsupport": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.93, 3.0.0-alpha.93]",
+          "SkyCD.SDK": "[3.0.0-alpha.94, 3.0.0-alpha.94]",
           "SkyCD.Testing": "[3.0.0-alpha.7, 3.0.0-alpha.7]"
         }
       }

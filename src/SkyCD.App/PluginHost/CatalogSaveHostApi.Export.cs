@@ -83,7 +83,10 @@ public sealed partial class CatalogSaveHostApi
         var scope = CaptureScope(working.Repositories ?? repositories);
         var source = new CatalogWriteSource(working.State, scope.Tags, scope.Locations.Count > 0 ? scope.Locations : null,
             GetCatalogSecretPropertyNames(pluginManager()), working);
-        return new ExportContext(formats(), source.Assessment, source.Output, scope.Items, source.Metadata,
+        var scopeItems = source.TypedPropertyLoss.Count == 0
+            ? scope.Items
+            : scope.Items.Concat(source.TypedPropertyLoss).ToArray();
+        return new ExportContext(formats(), source.Assessment, source.Output, scopeItems, source.Metadata,
             source.VerifyCurrent, CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword);
     }
 

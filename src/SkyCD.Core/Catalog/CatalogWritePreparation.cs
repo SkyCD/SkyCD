@@ -38,12 +38,50 @@ internal static class CatalogWritePreparation
         List<Dictionary<string, object?>> rows, IReadOnlyList<FileFormatDataLossItem> lossScopeItems,
         CancellationToken cancellationToken)
     {
-        var records = documents.Select((document, index) => CatalogRecordProjection.Read(document) with
+        var records = documents.Select((document, index) => CatalogRecordProjection.Read(document,
+            serializeTypedProperties: true) with
         {
             Path = rows[index].GetValueOrDefault("path") as string
         });
-        return await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
+        var loss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
             new CatalogRecordCollection(records), lossScopeItems, cancellationToken).ConfigureAwait(false);
+        return AddMalformedTypedPropertyLoss(loss, documents);
+    }
+
+    internal static IReadOnlyList<FileFormatDataLossItem> TypedPropertyLoss(IEnumerable<CatalogDocument> documents) =>
+        AddMalformedTypedPropertyLoss([], documents);
+
+    internal static IReadOnlyList<FileFormatDataLossItem> AddMalformedTypedPropertyLoss(
+        IReadOnlyList<FileFormatDataLossItem> items, IEnumerable<CatalogDocument> documents)
+    {
+        var counts = new Dictionary<string, (int Count, string? Sample)>(StringComparer.Ordinal);
+        foreach (var document in documents)
+        {
+            foreach (var key in document.Properties.MalformedTypedPropertyKeys)
+            {
+                var current = counts.GetValueOrDefault(key);
+                counts[key] = (current.Count + 1, current.Sample ?? document.Name);
+            }
+        }
+
+        if (counts.Count == 0)
+        {
+            return items;
+        }
+
+        var assessed = items.Select(item => (item.Category, item.Name)).ToHashSet();
+        var result = new List<FileFormatDataLossItem>(items);
+        foreach (var (key, entry) in counts.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            var name = FileFormatDataLossFields.PropertyKeyPrefix + key;
+            if (assessed.Add((FileFormatDataLossCategories.Entries, name)))
+            {
+                result.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries, name,
+                    entry.Count, entry.Sample));
+            }
+        }
+
+        return result;
     }
 
     internal static Dictionary<string, object?> BuildMetadata(
@@ -88,6 +126,7 @@ internal static class CatalogWritePreparation
             };
         }
 
+        properties = CatalogRecordProjection.SerializeTypedPropertiesForStorage(document, properties);
         return CatalogRecordProjection.Project(document, properties) with
         {
             Path = row.GetValueOrDefault("path") as string,

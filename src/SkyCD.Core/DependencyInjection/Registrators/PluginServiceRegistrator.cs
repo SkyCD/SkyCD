@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Core.Storage;
+using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
 using SkyCD.Plugin.Runtime.Marketplace.Documents;
@@ -228,9 +229,45 @@ public sealed class PluginServiceRegistrator
         return providers;
     }
 
+    private static IReadOnlyList<CatalogPropertyModel> ReadCatalogPropertyModels(
+        IEnumerable<DiscoveredPlugin> plugins)
+    {
+        var models = new List<CatalogPropertyModel>();
+        foreach (var plugin in plugins.Where(static plugin => plugin is not null))
+        {
+            foreach (var provider in plugin.Capabilities.OfType<ICatalogPropertyModelProvider>())
+            {
+                try
+                {
+                    var declared = provider.PropertyModels;
+                    if (declared is null)
+                    {
+                        continue;
+                    }
+
+                    foreach (var model in declared)
+                    {
+                        if (model is not null)
+                        {
+                            models.Add(model);
+                        }
+                    }
+                }
+                catch (Exception exception)
+                {
+                    PluginFailure.Publish(provider.GetType(), "catalog-property-models", exception,
+                        plugin.Id, "Could not read catalog property models during registration.");
+                }
+            }
+        }
+
+        return models;
+    }
+
     public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins,
         PluginConfigurationStore? configurationStore = null)
     {
+        CatalogPropertyModelRegistry.SetPluginModels(ReadCatalogPropertyModels(plugins));
         registrator.RegisterInstance<IReadOnlyCollection<DiscoveredPlugin>>(plugins,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterInstance<IReadOnlyDictionary<string, DiscoveredPlugin>>(

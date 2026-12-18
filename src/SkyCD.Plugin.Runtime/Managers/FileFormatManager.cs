@@ -61,7 +61,8 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         PropertiesCollection? protectedProperties = null;
         foreach (var (name, value) in document.Properties)
         {
-            var protectedValue = service.PrepareCatalogProperty(name, value);
+            var hasBaseline = document.Properties.TryGetOriginalStoredValue(name, out var baseline);
+            var protectedValue = service.PrepareCatalogProperty(name, value, hasBaseline, baseline);
             if (!ReferenceEquals(protectedValue, value))
             {
                 protectedProperties ??= new PropertiesCollection(document.Properties);
@@ -75,7 +76,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         }
 
         CatalogPropertyProtection.UseCatalogPassword(password);
-        return document.WithProperties(protectedProperties);
+        return document.WithStorageProperties(protectedProperties);
     }
 
     public FileFormatFilterCollection GetOpenFilters()
