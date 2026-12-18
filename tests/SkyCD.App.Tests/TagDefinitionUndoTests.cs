@@ -171,12 +171,12 @@ public sealed class TagDefinitionUndoTests : IDisposable
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task CreateTag_UndoStripsLegacyJsonAssignmentsAndKeepsOtherProperties()
+    public async System.Threading.Tasks.Task CreateTag_UndoStripsAssignmentsAndKeepsOtherProperties()
     {
         using var stack = new Stack();
         var tag = stack.Service.CreateTag("Blue");
         SeedEntry(stack.Catalog, "e1");
-        AddProperty(stack.Catalog, "e1", "Tags", $"[{System.Text.Json.JsonSerializer.Serialize(tag.Id)}]");
+        stack.Service.AssignTags(["e1"], [tag.Id]);
         AddProperty(stack.Catalog, "e1", "Comment", "keep");
 
         stack.Undo.RecordTagCreated(stack.Tags, stack.Catalog, tag.Id, tag.Name);

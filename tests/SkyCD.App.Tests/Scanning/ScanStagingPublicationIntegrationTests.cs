@@ -586,6 +586,31 @@ public sealed class ScanStagingPublicationIntegrationTests : IDisposable
         Assert.Equal("320kbps", mergedTrack.Properties["Bitrate"]?.ToString());
     }
 
+    [Theory]
+    [InlineData("skycd.live_source_type")]
+    [InlineData("skycd.live_source_owner")]
+    public void CatalogEntryMerger_PreservesLiveSourceIdentityWhenNamesChange(string identityProperty)
+    {
+        var existing = new CatalogDocument
+        {
+            Id = "stable-source",
+            Name = "Previous name",
+            Properties = { ["Comment"] = "Source metadata" }
+        };
+        var other = new CatalogDocument { Id = "different-source", Name = "New name" };
+        var staged = new CatalogDocument
+        {
+            Id = existing.Id,
+            Name = other.Name,
+            Properties = { [identityProperty] = "test.source" }
+        };
+
+        var result = Assert.Single(new CatalogEntryMerger().Merge([staged], [existing, other]));
+        Assert.Equal(existing.Id, result.Id);
+        Assert.Equal(staged.Name, result.Name);
+        Assert.Equal("Source metadata", result.Properties["Comment"]);
+    }
+
     [Fact]
     public async Task PublishScanAction_UndoAndRedo_WorksAtomically()
     {

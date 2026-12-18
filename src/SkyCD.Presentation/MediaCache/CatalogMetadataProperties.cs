@@ -89,7 +89,6 @@ internal static class CatalogMetadataProperties
         KnownPropertyKeys.RealDirectoryName,
         KnownPropertyKeys.RootDirectory,
         KnownPropertyKeys.ItemLocation,
-        "LocationId",
         CatalogRecordProjection.SourceTypeProperty
     };
 

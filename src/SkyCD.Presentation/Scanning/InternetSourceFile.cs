@@ -1,12 +1,8 @@
 using SkyCD.Core.Catalog;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;
 
 namespace SkyCD.Presentation.Scanning;
@@ -20,9 +16,7 @@ public sealed record InternetSourceFile(
 
     internal int? CatalogGeneration { get; init; }
 
-    internal Func<Stream, CancellationToken, Task>? CopyLegacyFileAsync { get; init; }
-
-    public bool CanDrop => LiveDocumentId is not null || InternetSourceRefreshSettings.IsEnabled(Source);
+    public bool CanDrop => LiveDocumentId is not null;
 
     internal static InternetSourceFile? Resolve(CatalogDocument file, Func<string, CatalogDocument?> find)
     {

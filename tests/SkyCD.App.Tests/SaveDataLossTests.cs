@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.SDK.Services;
 using SkyCD.Core.Catalog;
 using SkyCD.App.Localization;
@@ -165,7 +166,7 @@ public sealed class SaveDataLossTests
             new()
             {
                 Id = "disc", Name = "Disc", Type = CatalogDocumentType.Media,
-                Properties = new PropertiesCollection { ["LocationId"] = "archive" }
+                Properties = new PropertiesCollection { [KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = "archive" } }
             },
             new() { Id = "folder", Name = "Folder", ParentId = "disc", Type = CatalogDocumentType.Folder }
         ];

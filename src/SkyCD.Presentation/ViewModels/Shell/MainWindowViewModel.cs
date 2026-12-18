@@ -238,10 +238,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         IReadOnlyList<ICatalogFileSource>? fileSources = null, IReadOnlySet<string>? secretNames = null)
     {
         ArgumentNullException.ThrowIfNull(updatedManager);
-        catalogFileSources = fileSources ?? [];
-        catalogFileSecretNames = secretNames;
         mediaMetadataService = new MediaMetadataService(updatedManager, workItems: indexWorkItems,
-            fileSources: catalogFileSources, secretNames: secretNames);
+            fileSources: fileSources ?? [], secretNames: secretNames);
         RequestCaptureMetadataExtraction();
         mediaTargetProvider = mediaTargets;
         scannedMediaMetadataService = mediaTargets is null
@@ -592,12 +590,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsCaptureCatalogOpen => !isDisposed && !IsCatalogLoading && catalogRepository is not null;
     private const string CaptureConfigurationPrefix = "Source factory: ";
     private const string CaptureLocalizationValuePrefix = "i18n:";
-    private const string LegacyCaptureSourceIdProperty = "SkyCD.Capture.SourceId";
     private const string CapturePausedProperty = "CapturePaused";
     private static bool IsCaptureFolder(CatalogDocument document) =>
         document.Type == CatalogDocumentType.Folder &&
-        (document.IconGlyph == CatalogDocument.CaptureFolderIconGlyph ||
-         document.Properties.ContainsKey(LegacyCaptureSourceIdProperty));
+        document.IconGlyph == CatalogDocument.CaptureFolderIconGlyph;
 
     internal static bool IsPausedCaptureFolder(CatalogDocument document) =>
         document.Properties.TryGetValue(CapturePausedProperty, out var value) &&
@@ -724,17 +720,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         var record = CatalogRecordProjection.Read(document) with { Path = "/" + document.Name };
         var location = document.ProjectedLocation;
-        if (location is null && !record.Properties.ContainsKey(CatalogLocationService.LegacyLocationPropertyKey))
+        if (location is null)
         {
             return record;
         }
 
         var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);
-        properties.Remove(CatalogLocationService.LegacyLocationPropertyKey);
-        if (location is not null)
-        {
-            properties[KnownPropertyKeys.ItemLocation] = location;
-        }
+        properties[KnownPropertyKeys.ItemLocation] = location;
 
         return record with { Properties = properties };
     }
@@ -5630,7 +5622,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (isSourceFolder)
         {
             copy.Remove(CapturePausedProperty);
-            copy.Remove(LegacyCaptureSourceIdProperty);
             const string prefix = CaptureConfigurationPrefix;
             const string valuePrefix = CaptureLocalizationValuePrefix;
             var localizer = LocalizationService.Current;

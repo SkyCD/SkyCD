@@ -86,7 +86,6 @@ internal static class CatalogWritePreparation
                 ? CatalogLocationService.ToItemLocation(location)
                 : (document.Properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation) ?? new ItemLocation { SourceId = id }
             };
-            properties.Remove(CatalogLocationService.LegacyLocationPropertyKey);
         }
 
         return CatalogRecordProjection.Project(document, properties) with

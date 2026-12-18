@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text.Json;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
@@ -11,8 +10,7 @@ namespace SkyCD.Presentation.Tags;
 
 /// <summary>
 /// Low-level persistence for the tag-id assignments stored in a catalog entry's <c>Tags</c> property.
-/// Reads accept every representation written by importers, including legacy JSON array strings, and
-/// writes keep the remaining catalog fields intact. Validation, ordering and merge policy stay with callers.
+/// Tag IDs are stored as a collection, and writes keep the remaining catalog fields intact. Validation, ordering and merge policy stay with callers.
 /// </summary>
 internal static class CatalogTagStorage
 {
@@ -28,11 +26,6 @@ internal static class CatalogTagStorage
         if (raw is IEnumerable<string> ids)
         {
             return NormalizeIds(ids);
-        }
-
-        if (raw is string serialized && TryReadSerializedIds(serialized, out var serializedIds))
-        {
-            return NormalizeIds(serializedIds);
         }
 
         if (raw is string)
@@ -68,30 +61,6 @@ internal static class CatalogTagStorage
         {
             [TagsPropertyKey] = tagIds.ToList()
         }));
-    }
-
-    private static bool TryReadSerializedIds(string value, out IReadOnlyList<string?> ids)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(value);
-            if (document.RootElement.ValueKind == JsonValueKind.Array)
-            {
-                ids = document.RootElement.EnumerateArray()
-                    .Select(static item => item.ValueKind == JsonValueKind.String
-                        ? item.GetString()
-                        : item.GetRawText())
-                    .ToArray();
-                return true;
-            }
-        }
-        catch (JsonException)
-        {
-            // Legacy imports could persist arrays as JSON text in the Tags property.
-        }
-
-        ids = [];
-        return false;
     }
 
     private static IReadOnlyList<string> NormalizeIds(IEnumerable<string?> ids)

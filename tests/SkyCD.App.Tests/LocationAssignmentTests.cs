@@ -137,7 +137,6 @@ public sealed class LocationAssignmentTests : IDisposable
         Assert.Equal(location.Id, service.GetEntryOwnLocationId("media"));
         var persisted = reopened.Catalog.Get("media")!.Properties;
         Assert.Equal(location.Id, Assert.IsType<ItemLocation>(persisted[KnownPropertyKeys.ItemLocation]).SourceId);
-        Assert.DoesNotContain("LocationId", persisted.Keys);
         Assert.Equal(location.Id, service.GetEntryEffectiveLocationId("file"));
     }
 
@@ -317,11 +316,10 @@ public sealed class LocationAssignmentTests : IDisposable
         Assert.Equal("2", location.Floor);
         Assert.Equal("Vilnius", location.City);
         Assert.Equal(location.Id, Assert.IsType<ItemLocation>(entry.Properties[KnownPropertyKeys.ItemLocation]).SourceId);
-        Assert.DoesNotContain("LocationId", entry.Properties.Keys);
     }
 
     [Fact]
-    public void LocationId_SurvivesRescanMerge()
+    public void ItemLocation_SurvivesRescanMerge()
     {
         var staged = new[]
         {
@@ -346,13 +344,13 @@ public sealed class LocationAssignmentTests : IDisposable
                 Properties = new PropertiesCollection(new Dictionary<string, object?>
                 {
                     ["Title"] = "media",
-                    ["LocationId"] = "loc-garage"
+                    [KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = "loc-garage" }
                 })
             }
         };
 
         var merged = new CatalogEntryMerger().Merge(staged, existing);
 
-        Assert.Equal("loc-garage", merged.Single().Properties["LocationId"]?.ToString());
+        Assert.Equal("loc-garage", Assert.IsType<ItemLocation>(merged.Single().Properties[KnownPropertyKeys.ItemLocation]).SourceId);
     }
 }

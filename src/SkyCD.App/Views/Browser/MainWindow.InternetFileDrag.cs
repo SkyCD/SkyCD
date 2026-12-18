@@ -129,14 +129,7 @@ public partial class MainWindow
         {
             logger.LogInformation("Downloading internet file {TransferId} from source {SourceId} (catalog size: {ExpectedBytes} bytes).",
                 transferId, file.Source.Id, file.Size);
-            if (file.LiveDocumentId is not null)
-            {
-                await ServiceProvider.Resolve<CatalogServiceHost>().CopyLiveSourceFileAsync(file, target, cancellation.Token);
-            }
-            else
-            {
-                await file.CopyLegacyFileAsync!(target, cancellation.Token);
-            }
+            await ServiceProvider.Resolve<CatalogServiceHost>().CopyLiveSourceFileAsync(file, target, cancellation.Token);
 
             logger.LogInformation("Downloaded internet file {TransferId} ({Bytes} bytes).", transferId, target.Position);
         }

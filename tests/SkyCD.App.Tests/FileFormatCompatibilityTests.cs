@@ -55,13 +55,13 @@ public sealed partial class FileFormatCompatibilityTests
         var manager = new FileFormatManager(CreateProviders());
         var folder = new CatalogDocument { Id = "capture", Name = "Street", Type = CatalogDocumentType.Folder };
         folder.Properties["CapturePaused"] = true;
-        folder.Properties["SkyCD.Capture.SourceId"] = "street-1";
+        folder.Properties["skycd.live_source_type"] = "capture.street";
         var path = workspace.GetPath(fileName);
 
         Assert.True(await new CatalogSaveService(manager).SaveAsync(path, [folder], [], _ => Task.FromResult(true)));
         var reopened = Assert.Single(await ReadEntriesAsync(manager, path));
         Assert.True(bool.Parse(reopened.Properties["CapturePaused"]!.ToString()!));
-        Assert.Equal("street-1", reopened.Properties["SkyCD.Capture.SourceId"]?.ToString());
+        Assert.Equal("capture.street", reopened.Properties["skycd.live_source_type"]?.ToString());
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed partial class FileFormatCompatibilityTests
         var manager = new FileFormatManager(CreateProviders());
         var folder = new CatalogDocument { Id = "capture", Name = "Street", Type = CatalogDocumentType.Folder };
         folder.Properties["CapturePaused"] = true;
-        folder.Properties["SkyCD.Capture.SourceId"] = "street & 1";
+        folder.Properties["skycd.live_source_type"] = "capture.street";
         var sourcePath = workspace.GetPath("source.ascd");
         Assert.True(await new CatalogSaveService(manager).SaveAsync(sourcePath, [folder], [], _ => Task.FromResult(true)));
 
@@ -101,7 +101,7 @@ public sealed partial class FileFormatCompatibilityTests
         }
 
         Assert.True(Assert.IsType<bool>(reopened.Properties["CapturePaused"]));
-        Assert.Equal("street & 1", reopened.Properties["SkyCD.Capture.SourceId"]);
+        Assert.Equal("capture.street", reopened.Properties["skycd.live_source_type"]);
     }
 
 #if MARKETPLACE_CONFORMANCE

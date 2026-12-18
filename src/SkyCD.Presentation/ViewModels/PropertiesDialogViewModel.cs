@@ -55,7 +55,6 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         KnownPropertyKeys.Name,
         KnownPropertyKeys.RealDirectoryName,
         KnownPropertyKeys.Comment,
-        "LocationId",
         KnownPropertyKeys.ItemLocation,
         // The known/unknown marker only drives whether a size row appears; it is not a catalog property.
         CatalogDocument.SizeKnownPropertyKey,
