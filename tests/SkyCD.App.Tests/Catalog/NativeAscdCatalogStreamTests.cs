@@ -117,7 +117,7 @@ public sealed partial class NativeAscdCatalogStreamTests
                     ["Rating"] = "Upper",
                     ["rating"] = false,
                     ["Tags"] = new List<string> { tag.Id },
-                    ["LocationId"] = location.Id
+                    [KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = location.Id }
                 })
             }
         ];
@@ -147,7 +147,6 @@ public sealed partial class NativeAscdCatalogStreamTests
         Assert.Equal("Upper", photo.Properties["Rating"]);
         Assert.False(Assert.IsType<bool>(photo.Properties["rating"]));
         Assert.Equal(location.Id, Assert.IsType<ItemLocation>(photo.Properties[KnownPropertyKeys.ItemLocation]).SourceId);
-        Assert.DoesNotContain("LocationId", photo.Properties.Keys);
         Assert.Equal(tag.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(photo.Properties["Tags"])));
         Assert.Equal(tag.Name, Assert.Single(tags.GetAll()).Name);
         var restoredLocation = Assert.Single(locations.GetAll());

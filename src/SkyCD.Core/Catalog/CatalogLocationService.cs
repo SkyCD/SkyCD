@@ -23,8 +23,6 @@ public sealed class CatalogLocationService(
     CatalogDocumentRepository catalogRepository,
     LocationDocumentRepository locationRepository)
 {
-    internal const string LegacyLocationPropertyKey = "LocationId";
-
     private readonly CatalogDocumentRepository catalogRepository =
         catalogRepository ?? throw new ArgumentNullException(nameof(catalogRepository));
     private readonly LocationDocumentRepository locationRepository =
@@ -267,12 +265,6 @@ public sealed class CatalogLocationService(
     internal void BindImportedLocation(CatalogDocument entry, IReadOnlySet<string>? sourceLocationIds)
     {
         var itemLocation = entry.Properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation;
-        if (itemLocation is null && TryReadDirectLocationId(entry, out var legacyId))
-        {
-            itemLocation = new ItemLocation { SourceId = legacyId };
-        }
-
-        entry.Properties.Remove(LegacyLocationPropertyKey);
         if (itemLocation is null)
         {
             return;
@@ -392,11 +384,7 @@ public sealed class CatalogLocationService(
     internal static bool TryReadDirectLocationId(CatalogDocument entry, out string locationId)
     {
         var location = entry.Properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation;
-        var id = location is not null
-            ? location.SourceId
-            : Convert.ToString(entry.Properties.GetValueOrDefault(LegacyLocationPropertyKey),
-                System.Globalization.CultureInfo.InvariantCulture);
-        locationId = id?.Trim() ?? string.Empty;
+        locationId = location?.SourceId?.Trim() ?? string.Empty;
         return locationId.Length > 0;
     }
 
@@ -412,7 +400,6 @@ public sealed class CatalogLocationService(
         {
             [KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = locationId }
         };
-        properties.Remove(LegacyLocationPropertyKey);
         SaveWithProperties(entry, properties);
     }
 
@@ -426,7 +413,6 @@ public sealed class CatalogLocationService(
 
         var properties = new PropertiesCollection(entry.Properties);
         properties.Remove(KnownPropertyKeys.ItemLocation);
-        properties.Remove(LegacyLocationPropertyKey);
         SaveWithProperties(entry, properties);
     }
 

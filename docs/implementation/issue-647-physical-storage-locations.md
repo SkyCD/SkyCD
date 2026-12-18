@@ -5,9 +5,10 @@
 - `LocationDocument` (`locations` collection): stable `Id` (`loc-<slug>`, suffixed
   `-2`, `-3`, ... on collision) and `Name`. Renaming edits the name only, so
   assignments referenced by id never orphan.
-- Assignments live on each entry as `Properties["LocationId"]`. They travel with the
-  native catalog document, survive repository recreation and restart, and vanish with
-  the entry on delete, so entry deletion cannot orphan references.
+- Assignments live on each entry in the canonical `item_location` property
+  (`ItemLocation.SourceId`). They travel with the native catalog document, survive
+  repository recreation and restart, and vanish with the entry on delete, so entry
+  deletion cannot orphan references.
 - `CatalogDocument.Location` is a projected display name only; it is never persisted.
 
 ## Import canonicalization
@@ -17,8 +18,8 @@
   WinCatalog CSV/XML reports and `ZdcStorageLocation` for CD Catalog Expert (ZDC).
   The bare `Location` key is deliberately not aliased: other importers use it for
   filesystem paths.
-- `CanonicalizeImportedLocation` trims the raw source value, resolves it to a
-  `LocationDocument` (`EnsureLocation`), stores the stable id in `LocationId`, and
+- `BindImportedLocation` resolves the imported `ItemLocation` to a
+  `LocationDocument`, stores the stable id in `ItemLocation.SourceId`, and
   keeps the raw source key in `Properties` untouched, so ZDC export round-trips the
   disc storage location (`L.DS`) byte-losslessly. Blank/whitespace-only values cannot
   be mapped and are reported per plugin in the import summary `SkippedReasons`
