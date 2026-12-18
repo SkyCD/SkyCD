@@ -16,6 +16,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Core.Catalog;
 
@@ -187,7 +188,13 @@ internal static class CatalogImport
     {
         var properties = record.Properties.ToDictionary(
             property => property.Key,
-            property => property.Value is JsonElement element ? element : JsonSerializer.SerializeToElement(property.Value),
+            property => property.Value switch
+            {
+                JsonElement element => element,
+                ILiveSourceConfigurationModel model when property.Key == KnownPropertyKeys.LiveSourceConfiguration =>
+                    JsonSerializer.SerializeToElement(LiveSourceConfiguration.Read(model)),
+                _ => JsonSerializer.SerializeToElement(property.Value)
+            },
             StringComparer.Ordinal);
         if (record.SourceType is not null)
         {
@@ -811,6 +818,8 @@ internal static class CatalogImport
                     JsonValueKind.String => prop.Value.GetString() ?? string.Empty,
                     JsonValueKind.Number => prop.Value.GetRawText(),
                     JsonValueKind.True or JsonValueKind.False => prop.Value.GetBoolean(),
+                    JsonValueKind.Object when prop.Name.Equals(KnownPropertyKeys.LiveSourceConfiguration, StringComparison.Ordinal) &&
+                        NativeJsonPropertyValue.TryRead(prop.Value, out var configuration) => configuration,
                     JsonValueKind.Array when prop.Name.Equals("Tags", StringComparison.OrdinalIgnoreCase) =>
                         prop.Value.EnumerateArray().Select(static value => value.ValueKind == JsonValueKind.String
                             ? value.GetString() ?? string.Empty

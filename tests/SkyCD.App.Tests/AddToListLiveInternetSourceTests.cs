@@ -96,7 +96,10 @@ public sealed class AddToListLiveInternetSourceTests
     private sealed class SetupSource : ILiveSource
     {
         public System.Type ConfigurationModelType => typeof(TestConfiguration);
-        private sealed class TestConfiguration : ILiveSourceConfigurationModel;
+        private sealed class TestConfiguration : ILiveSourceConfigurationModel
+        {
+            public bool IsEnabled { get; init; } = true;
+        }
         public LiveSourceType Type => LiveSourceType.InternetSource;
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
         public (string Type, string? CatalogPath, string? ParentId)? Request { get; private set; }

@@ -59,7 +59,10 @@ public sealed class StoreCapability : ILiveSource
 
     public System.Type ConfigurationModelType => typeof(TestConfiguration);
 
-    private sealed class TestConfiguration : ILiveSourceConfigurationModel;
+    private sealed class TestConfiguration : ILiveSourceConfigurationModel
+    {
+        public bool IsEnabled { get; init; } = true;
+    }
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.store"];

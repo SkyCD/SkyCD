@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
@@ -68,12 +69,12 @@ public static class CatalogPropertyProtection
 
     public static bool HasPlaintextSecretField(string name, object? value, IReadOnlySet<string> secretNames) =>
         CatalogObjectProtection.MatchesField(name, value, (path, field) =>
-            CatalogObjectProtection.IsDeclaredSecret(path, secretNames) && field is not null &&
+            secretNames.Contains(path) && field is not null &&
             !IsEncrypted(field));
 
     public static object? ReadPublicObjectFields(string name, object? value, IReadOnlySet<string>? secretNames) =>
         CatalogObjectProtection.RemoveFields(name, value, (path, field) => IsEncrypted(field) ||
-            secretNames is not null && CatalogObjectProtection.IsDeclaredSecret(path, secretNames));
+            secretNames is not null && secretNames.Contains(path));
 
     public static object? ReadObjectFields(string name, object? value)
     {
@@ -121,8 +122,9 @@ public static class CatalogPropertyProtection
     {
         var password = CatalogPassword ?? DefaultPassword;
         using var operation = Service.Begin(password, secretNames);
-        var protectedValue = Service.PrepareCatalogProperty(name, value);
-        if (!ReferenceEquals(protectedValue, value))
+        var storageValue = value is ILiveSourceConfigurationModel model ? LiveSourceConfiguration.Read(model) : value;
+        var protectedValue = Service.PrepareCatalogProperty(name, storageValue);
+        if (!ReferenceEquals(protectedValue, storageValue))
         {
             UseCatalogPassword(password);
         }

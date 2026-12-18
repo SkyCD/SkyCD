@@ -1,3 +1,4 @@
+using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Localization;
 using Avalonia.Controls;
 using SkyCD.SDK.Capabilities.Configuration;
@@ -177,7 +178,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     internal bool CaptureSettingsNeedPassword => SelectedCaptureOption?.LiveSource is IHasSecretProperties source &&
         acceptedCaptureSettings?.Any(setting => setting.Value is not null &&
-            source.SecretPropertiesNames.Contains(setting.Key, StringComparer.OrdinalIgnoreCase)) == true;
+            source.SecretPropertiesNames.Contains($"{KnownPropertyKeys.LiveSourceConfiguration}.{setting.Key}", StringComparer.OrdinalIgnoreCase)) == true;
 
     public bool HasCaptureSetup => SelectedCaptureOption is not null;
     [ObservableProperty] private object? captureSetupContent;

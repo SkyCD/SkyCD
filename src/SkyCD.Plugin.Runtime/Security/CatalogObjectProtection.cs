@@ -3,16 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Couchbase.Lite;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
 internal static class CatalogObjectProtection
 {
-    internal static bool IsDeclaredSecret(string path, IReadOnlySet<string> names) =>
-        names.Contains(path) || (path.StartsWith(KnownPropertyKeys.LiveSourceConfiguration + ".", StringComparison.Ordinal) &&
-            names.Contains(path[(KnownPropertyKeys.LiveSourceConfiguration.Length + 1)..]));
-
     internal static object? Transform(string name, object? value, Func<string, object?, object?> transform, int depth = 0)
     {
         if (depth >= 64 || GetFields(value) is not { } fields)
@@ -69,6 +65,7 @@ internal static class CatalogObjectProtection
         JsonElement { ValueKind: JsonValueKind.Object } json => JsonFields(json),
         IDictionaryObject dictionary => dictionary.Keys.ToDictionary(key => key, dictionary.GetValue, StringComparer.Ordinal),
         IReadOnlyDictionary<string, object?> dictionary => dictionary,
+        ILiveSourceConfigurationModel model => LiveSourceConfiguration.Read(model),
         _ => null
     };
 

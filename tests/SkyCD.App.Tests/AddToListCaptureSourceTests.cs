@@ -34,7 +34,10 @@ public class AddToListCaptureSourceTests
         public bool OmitPage { get; init; }
         public (string FolderType, string? CatalogPath, string? ParentId)? Context { get; private set; }
         public System.Type ConfigurationModelType => typeof(TestConfiguration);
-        private sealed class TestConfiguration : ILiveSourceConfigurationModel;
+        private sealed class TestConfiguration : ILiveSourceConfigurationModel
+        {
+            public bool IsEnabled { get; init; } = true;
+        }
         public LiveSourceType Type => LiveSourceType.SourceFactory;
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["file", "camera", "mjpeg"];
         public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>

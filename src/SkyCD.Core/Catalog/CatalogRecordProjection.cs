@@ -21,11 +21,8 @@ internal static class CatalogRecordProjection
     internal const string SourceTypeProperty = KnownPropertyKeys.LiveSourceType;
 
     internal static IReadOnlyDictionary<string, object?> ReadSourceConfiguration(CatalogDocument document) =>
-        LiveSourceConfiguration.Read(new Dictionary<string, object?>
-        {
-            [KnownPropertyKeys.LiveSourceConfiguration] = NormalizeStorageContainers(
-                document.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration), 0)
-        });
+        LiveSourceConfiguration.Read(NormalizeStorageContainers(
+            document.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration), 0));
 
     public static CatalogRecord Read(CatalogDocument document, bool readSourceConfiguration = false,
         IReadOnlySet<string>? secretNames = null, bool copyPropertyValues = false)
@@ -63,6 +60,16 @@ internal static class CatalogRecordProjection
         return Project(document, properties);
     }
 
+    internal static CatalogRecord ReadLiveSourceFolder(CatalogDocument document, Type modelType)
+    {
+        var folder = Read(document, readSourceConfiguration: true);
+        var properties = new Dictionary<string, object?>(folder.Properties, StringComparer.Ordinal)
+        {
+            [KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Parse(folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration), modelType)
+        };
+        return folder with { Properties = new ReadOnlyDictionary<string, object?>(properties) };
+    }
+
     internal static object? CopyPropertyValue(object? value) => value switch
     {
         JsonElement element => element.Clone(),
@@ -79,6 +86,10 @@ internal static class CatalogRecordProjection
         if (record.SourceType is not null)
         {
             properties[SourceTypeProperty] = record.SourceType;
+        }
+        if (properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) is ILiveSourceConfigurationModel)
+        {
+            properties[KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Read(properties[KnownPropertyKeys.LiveSourceConfiguration]);
         }
 
         return new CatalogDocument

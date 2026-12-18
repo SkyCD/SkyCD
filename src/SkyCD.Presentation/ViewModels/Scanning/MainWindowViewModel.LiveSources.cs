@@ -20,14 +20,15 @@ using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Presentation.ViewModels;
 
 public partial class MainWindowViewModel
 {
     internal const string LiveSourceRoot = "skycd.live_source_root";
-    internal const string LiveSourceOwner = KnownPropertyKeys.LiveSourceOwner;
-    private const string LiveSourceRecordId = KnownPropertyKeys.LiveSourceRecordId;
+    internal const string LiveSourceOwner = "skycd.live_source_owner";
+    private const string LiveSourceRecordId = "skycd.live_source_record_id";
 
     public event Action<string>? LiveSourceDestinationRequested;
 
@@ -80,14 +81,17 @@ public partial class MainWindowViewModel
     }
 
     internal async Task CreateLiveSourceFolderAsync(int generation, string? parentId, string name,
-        string folderType, IReadOnlyDictionary<string, string?> settings, IReadOnlySet<string> secretProperties, string? physicalRoot,
+        string folderType, Type configurationModelType, IReadOnlyDictionary<string, string?> settings, IReadOnlySet<string> secretProperties, string? physicalRoot,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folderType);
         ValidateSourceSegment(name);
         var repository = catalogRepository ?? throw new SourceRecordImportException();
         var properties = new PropertiesCollection();
-        var configuration = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var configuration = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            [LiveSourceConfiguration.IsEnabledProperty] = true
+        };
         foreach (var (key, value) in settings)
         {
             if (string.IsNullOrWhiteSpace(key) ||
@@ -98,7 +102,16 @@ public partial class MainWindowViewModel
                 throw new SourceRecordImportException();
             }
 
-            if (value is not null)
+            if (key == LiveSourceConfiguration.IsEnabledProperty)
+            {
+                if (!bool.TryParse(value, out var enabled))
+                {
+                    throw new SourceRecordImportException();
+                }
+
+                configuration[key] = enabled;
+            }
+            else if (value is not null)
             {
                 configuration[key] = value;
             }
@@ -115,8 +128,9 @@ public partial class MainWindowViewModel
             properties[KnownPropertyKeys.Icon] = CatalogDocument.CaptureFolderIconGlyph;
         }
 
+        var model = LiveSourceConfiguration.Parse(configuration, configurationModelType);
         properties[KnownPropertyKeys.LiveSourceConfiguration] = CatalogPropertyProtection.ProtectObject(
-            KnownPropertyKeys.LiveSourceConfiguration, configuration, secretProperties);
+            KnownPropertyKeys.LiveSourceConfiguration, model, secretProperties);
         properties[CatalogRecordProjection.SourceTypeProperty] = folderType;
         var id = Guid.NewGuid().ToString("N");
         await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
@@ -171,7 +185,7 @@ public partial class MainWindowViewModel
                 throw new SourceRecordImportException();
             }
 
-            await UpdateLiveSourceFolderPropertiesAsync(registration, record.SourceConfiguration, cancellationToken).ConfigureAwait(false);
+            await UpdateLiveSourceFolderPropertiesAsync(registration, LiveSourceConfiguration.Read(record.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration)), cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -267,7 +281,14 @@ public partial class MainWindowViewModel
             var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfiguration(folder), StringComparer.Ordinal);
             foreach (var (key, value) in settings)
             {
-                if (!key.StartsWith("skycd.", StringComparison.Ordinal) ||
+                if (key == LiveSourceConfiguration.IsEnabledProperty)
+                {
+                    if (value is not bool)
+                    {
+                        throw new SourceRecordImportException();
+                    }
+                }
+                else if (string.IsNullOrWhiteSpace(key) ||
                     key.StartsWith("skycd.live_source_", StringComparison.OrdinalIgnoreCase) ||
                     InternetSourceRefreshSettings.IsCredentialStorageProperty(key) ||
                     CatalogPropertyProtection.IsEncrypted(value))
@@ -291,6 +312,10 @@ public partial class MainWindowViewModel
         }), cancellationToken).ConfigureAwait(false);
 
         await RefreshLiveSourceMutationAsync(registration, metadataQueued: false).ConfigureAwait(false);
+        if (settings.ContainsKey(LiveSourceConfiguration.IsEnabledProperty))
+        {
+            openCatalogState?.NotifyLiveSourceFoldersChanged();
+        }
     }
 
     private static object? ProtectLiveSourceProperty(LiveCatalogRegistration registration, string key, object? value) =>
@@ -337,7 +362,7 @@ public partial class MainWindowViewModel
     {
         if (!registration.IsCurrent || !CanWriteLiveSources(registration.Repository) ||
             registration.Repository.Get(registration.FolderId) is not { Type: CatalogDocumentType.Folder } folder ||
-            IsPausedCaptureFolder(folder) ||
+            registration.SourceKind == LiveSourceType.SourceFactory && !IsLiveSourceEnabled(folder) ||
             !Equals(folder.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty), registration.SourceType) ||
             !Equals(folder.Properties.GetValueOrDefault(LiveSourceRoot), registration.PhysicalRoot))
         {
