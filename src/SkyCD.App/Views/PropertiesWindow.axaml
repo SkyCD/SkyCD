@@ -5,7 +5,6 @@
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
-        xmlns:pv="clr-namespace:SkyCD.UI.Controls.Preview;assembly=SkyCD.UI.Components"
         xmlns:cp="clr-namespace:SkyCD.UI.Controls.Properties;assembly=SkyCD.UI.Components"
         xmlns:rt="clr-namespace:SkyCD.UI.Controls.RichText;assembly=SkyCD.UI.Components"
         xmlns:rating="clr-namespace:SkyCD.UI.Controls.Rating;assembly=SkyCD.UI.Components"
@@ -236,12 +235,8 @@
                 </StackPanel>
             </TabItem>
             <TabItem Header="{i18n:Translate {x:Static appLoc:AppPreviewKeys.PreviewPane}}" IsVisible="{Binding Preview.HasPreview, FallbackValue=False}">
-                <pv:MediaPreviewPane State="{Binding Preview.State}"
-                                     EntryName="{Binding Preview.EntryName}"
-                                     StatusText="{Binding Preview.StatusText}"
-                                     StateMessage="{Binding Preview.StateMessage}"
-                                     PreviewImage="{Binding Preview.PreviewImage}"
-                                     PreviewAutomationName="{Binding Preview.PreviewAutomationName}" />
+                <Image Source="{Binding Preview.PreviewImage}"
+                       AutomationProperties.Name="{Binding Preview.PreviewAutomationName}" />
             </TabItem>
         </TabControl>
 
