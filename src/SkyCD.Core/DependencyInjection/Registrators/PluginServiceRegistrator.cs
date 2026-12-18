@@ -3,6 +3,7 @@ using SkyCD.SDK.Capabilities.Modal;
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -233,35 +234,19 @@ public sealed class PluginServiceRegistrator
         IEnumerable<DiscoveredPlugin> plugins)
     {
         var models = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
-        foreach (var plugin in plugins.Where(static plugin => plugin is not null))
+
+        foreach (var plugin in plugins)
         {
             foreach (var provider in plugin.Capabilities.OfType<ICatalogPropertyModelProvider>())
             {
-                try
+                foreach (var (key, type) in provider.PropertyModels)
                 {
-                    var declared = provider.PropertyModels;
-                    if (declared is null)
-                    {
-                        continue;
-                    }
-
-                    foreach (var model in declared)
-                    {
-                        if (!string.IsNullOrWhiteSpace(model.Key) && model.Value is not null)
-                        {
-                            models.TryAdd(model.Key, model.Value);
-                        }
-                    }
-                }
-                catch (Exception exception)
-                {
-                    PluginFailure.Publish(provider.GetType(), "catalog-property-models", exception,
-                        plugin.Id, "Could not read catalog property models during registration.");
+                    models.TryAdd(key, type);
                 }
             }
         }
 
-        return models;
+        return models.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
 
     public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins,
