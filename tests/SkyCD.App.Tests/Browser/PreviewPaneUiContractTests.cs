@@ -12,22 +12,17 @@ namespace SkyCD.App.Tests;
 public sealed class PreviewPaneUiContractTests
 {
     [Fact]
-    public void Properties_HostsPreviewInAConditionalTab()
+    public void Properties_HostsPreviewImageInAConditionalTab()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "Shell", "MainWindow.axaml");
 
         Assert.DoesNotContain("MediaPreviewPane", xaml, StringComparison.Ordinal);
         xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
 
-        Assert.Contains("xmlns:pv=\"clr-namespace:SkyCD.UI.Controls.Preview;assembly=SkyCD.UI.Components\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("<pv:MediaPreviewPane", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("MediaPreviewPane", xaml, StringComparison.Ordinal);
         Assert.Contains("IsVisible=\"{Binding Preview.HasPreview, FallbackValue=False}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("State=\"{Binding Preview.State}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("PreviewImage=\"{Binding Preview.PreviewImage}\"", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("PreviewText=", xaml, StringComparison.Ordinal);
-        Assert.Contains("StateMessage=\"{Binding Preview.StateMessage}\"", xaml, StringComparison.Ordinal);
-        Assert.DoesNotContain("Fields=\"{Binding Preview.Fields}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("PreviewAutomationName=\"{Binding Preview.PreviewAutomationName}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("<Image Source=\"{Binding Preview.PreviewImage}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.Name=\"{Binding Preview.PreviewAutomationName}\"", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
