@@ -149,7 +149,9 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             ["filter"] = "documents",
             ["anonymous"] = "false",
             ["port"] = "2121",
-            ["tlsMode"] = nameof(RemoteTlsMode.Explicit)
+            ["tlsMode"] = nameof(RemoteTlsMode.Explicit),
+            ["folders"] = """["INBOX","Receipts"]""",
+            ["options"] = """{"limit":25,"collectCodes":true}"""
         };
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
@@ -179,6 +181,10 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.False(Assert.IsType<bool>(fields["anonymous"]));
         Assert.Equal(2121L, Convert.ToInt64(fields["port"]));
         Assert.Equal((long)RemoteTlsMode.Explicit, Convert.ToInt64(fields["tlsMode"]));
+        Assert.Equal(new object?[] { "INBOX", "Receipts" }, Assert.IsAssignableFrom<IEnumerable<object?>>(fields["folders"]));
+        var options = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(fields["options"]);
+        Assert.Equal(25L, Convert.ToInt64(options["limit"]));
+        Assert.True(Assert.IsType<bool>(options["collectCodes"]));
         Assert.Equal("documents", CatalogRecordProjection.ReadSourceConfigurationFields(storedModel)["filter"]);
         var token = Assert.Single(source.Tokens);
 
@@ -823,6 +829,10 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
             public RemoteTlsMode TlsMode { get; init; }
 
+            public IReadOnlyList<string> Folders { get; init; } = [];
+
+            public TestOptions Options { get; init; } = new();
+
             public string? Username { get; init; }
 
             public string? Password { get; init; }
@@ -830,6 +840,8 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             [System.Text.Json.Serialization.JsonExtensionData]
             public Dictionary<string, System.Text.Json.JsonElement>? Settings { get; init; }
         }
+        public sealed record TestOptions(int Limit = 0, bool CollectCodes = false);
+
         public LiveSourceType Type { get; init; } = LiveSourceType.InternetSource;
 
         public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
