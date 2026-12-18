@@ -441,7 +441,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     }
 
     [Fact]
-    public void PropertiesCollectionMetadataSurvivesCopyAndClearsWhenValuesAreReplaced()
+    public void PropertiesCollectionMetadataSurvivesCopyAndFollowsKeyPresence()
     {
         CatalogPropertyModelRegistry.SetPluginModels(
         [
@@ -473,13 +473,17 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(hookBaseline)["extra"]);
         Assert.Contains(BothFailKey, copy.MalformedTypedPropertyKeys);
 
+        copy[HookKey] = "plain";
+        Assert.True(copy.TryGetOriginalStoredValue(HookKey, out var retainedBaseline));
+        Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(retainedBaseline)["extra"]);
+
         Assert.True(copy.Remove(BothFailKey));
         Assert.Equal(["plugin.broken-second"], copy.MalformedTypedPropertyKeys);
         Assert.False(copy.ContainsKey(BothFailKey));
         Assert.False(copy.TryGetOriginalStoredValue(BothFailKey, out _));
 
         copy["plugin.broken-second"] = "plain";
-        Assert.Empty(copy.MalformedTypedPropertyKeys);
+        Assert.Equal(["plugin.broken-second"], copy.MalformedTypedPropertyKeys);
         Assert.False(copy.TryGetOriginalStoredValue("plugin.broken-second", out _));
 
         copy.Add("extra", "value");
