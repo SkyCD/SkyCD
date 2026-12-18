@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Properties;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -66,8 +67,12 @@ public partial class MainWindowViewModel
 
         if (GetLiveInternetSyncFolder(id) is { } liveFolder)
         {
-            var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(liveFolder.Properties);
-            liveFolder.Properties[InternetSourceRefreshSettings.LiveAutomaticSyncKey] = (wasLocked || !enabled).ToString();
+            var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(liveFolder);
+            var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfigurationFields(liveFolder), StringComparer.Ordinal)
+            {
+                ["isEnabled"] = wasLocked || !enabled
+            };
+            liveFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
             PersistCatalogDocument(liveFolder);
             MarkCatalogEdited(isUndoRecorded: false);
             RefreshFeatureContextMenus();
@@ -102,7 +107,7 @@ public partial class MainWindowViewModel
             yield break;
         }
 
-        var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(folder.Properties);
+        var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(folder);
         yield return Separator();
         yield return new MainMenuItemViewModel
         {

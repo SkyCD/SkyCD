@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SkyCD.Core.Catalog;
 using System;
 using System.IO;
@@ -108,7 +109,10 @@ public sealed class InternetSourceRefreshTests
                 Properties =
                 {
                     [CatalogRecordProjection.SourceTypeProperty] = "test.internet",
-                    [InternetSourceRefreshSettings.LiveAutomaticSyncKey] = true
+                    [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
+                    {
+                        ["isEnabled"] = true
+                    }
                 }
             }
             : MakeRemoteRoot();

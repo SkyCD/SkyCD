@@ -590,14 +590,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsCaptureCatalogOpen => !isDisposed && !IsCatalogLoading && catalogRepository is not null;
     private const string CaptureConfigurationPrefix = "Source factory: ";
     private const string CaptureLocalizationValuePrefix = "i18n:";
-    private const string CapturePausedProperty = "CapturePaused";
     private static bool IsCaptureFolder(CatalogDocument document) =>
         document.Type == CatalogDocumentType.Folder &&
         document.IconGlyph == CatalogDocument.CaptureFolderIconGlyph;
 
-    internal static bool IsPausedCaptureFolder(CatalogDocument document) =>
-        document.Properties.TryGetValue(CapturePausedProperty, out var value) &&
-        bool.TryParse(value?.ToString(), out var paused) && paused;
+    internal static bool IsLiveSourceEnabled(CatalogDocument document) =>
+        CatalogRecordProjection.IsSourceEnabled(document);
+
+    private static bool IsPausedCaptureFolder(CatalogDocument document) => !IsLiveSourceEnabled(document);
 
     [RelayCommand]
     private void ToggleCapturePaused(string? folderId)
@@ -615,7 +615,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            folder.Properties[CapturePausedProperty] = !IsPausedCaptureFolder(folder);
+            var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
+            {
+                ["isEnabled"] = !IsLiveSourceEnabled(folder)
+            };
+            folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
             repository.Save(folder.Id, folder);
             liveSourceChanged = folder.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty);
             MarkCatalogEdited(isUndoRecorded: false);
@@ -728,7 +732,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);
         properties[KnownPropertyKeys.ItemLocation] = location;
 
-        return record with { Properties = properties };
+        return record with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
     }
 
     private void OnCatalogFeatureDataChanged(object? sender, EventArgs e)
@@ -5621,7 +5625,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         if (isSourceFolder)
         {
-            copy.Remove(CapturePausedProperty);
             const string prefix = CaptureConfigurationPrefix;
             const string valuePrefix = CaptureLocalizationValuePrefix;
             var localizer = LocalizationService.Current;

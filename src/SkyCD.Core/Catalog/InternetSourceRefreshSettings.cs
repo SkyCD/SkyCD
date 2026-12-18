@@ -44,15 +44,13 @@ public static class InternetSourceRefreshSettings
         return document.Properties.TryGetValue(AddressKey, out var address) ? address as string : null;
     }
 
-    internal const string LiveAutomaticSyncKey = LiveSourceRefreshSettings.AutomaticRefreshProperty;
-
     internal static bool IsLiveSyncFolder(CatalogDocument document) =>
         document.Type == CatalogDocumentType.Folder &&
         document.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty) &&
-        document.Properties.ContainsKey(LiveAutomaticSyncKey);
+        document.IconGlyph != CatalogDocument.CaptureFolderIconGlyph;
 
-    internal static bool IsLiveSyncEnabled(IReadOnlyDictionary<string, object?> properties) =>
-        LiveSourceRefreshSettings.IsEnabled(properties);
+    internal static bool IsLiveSyncEnabled(CatalogDocument document) =>
+        CatalogRecordProjection.IsSourceEnabled(document);
 
     public static bool IsEnabled(CatalogDocument document) =>
         ReadBoolean(document, EnabledKey) ?? false;

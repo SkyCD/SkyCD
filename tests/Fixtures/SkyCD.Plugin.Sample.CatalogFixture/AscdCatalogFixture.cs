@@ -103,7 +103,7 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
             ContentsState = contentsState,
             Status = Text("status"),
             SourceType = Text("sourceType") ?? properties.GetValueOrDefault(SourceTypeKey) as string,
-            Properties = properties
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
         };
     }
 

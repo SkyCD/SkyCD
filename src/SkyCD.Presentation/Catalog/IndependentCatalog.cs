@@ -19,6 +19,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
     private readonly OpenCatalogState state = new();
     private readonly DatabaseManager databases;
     private readonly CatalogSnapshotReader snapshots;
+    private readonly Func<IReadOnlySet<string>>? resolveSecretNames;
     private readonly SemaphoreSlim mutation = new(1, 1);
     private readonly FileStream ownership;
     private readonly string lockPath;
@@ -33,6 +34,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
         this.databases = databases;
         this.temporary = temporary;
         this.released = released;
+        this.resolveSecretNames = resolveSecretNames;
         var database = databases.GetDatabase();
         var locks = Path.Combine(database.Config.Directory, "catalog-locks");
         Directory.CreateDirectory(locks);
@@ -77,7 +79,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
             }
             else
             {
-                await new CatalogRecordReplacement(state).ReplaceAsync(documents, cancellationToken).ConfigureAwait(false);
+                await new CatalogRecordReplacement(state, secretNames: resolveSecretNames?.Invoke()).ReplaceAsync(documents, cancellationToken).ConfigureAwait(false);
             }
         }
         finally
@@ -114,14 +116,14 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
                 originalParents.Add(record.Id, parent);
                 var properties = output.Properties.ToDictionary(StringComparer.Ordinal);
                 properties.Remove("Path");
-                output = output with { ParentId = null, Path = null, Properties = properties };
+                output = output with { ParentId = null, Path = null, Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
             }
             if (output.Kind == CatalogRecordKind.File)
                 output = output with { ChildrenCount = childCounts.GetValueOrDefault(output.Id) };
             staged.Add(output);
         }
 
-        await new CatalogRecordReplacement(state, allowArchiveParent: true, originalParents).ReplaceAsync(staged.ToAsyncEnumerable(), cancellationToken).ConfigureAwait(false);
+        await new CatalogRecordReplacement(state, allowArchiveParent: true, originalParents, resolveSecretNames?.Invoke()).ReplaceAsync(staged.ToAsyncEnumerable(), cancellationToken).ConfigureAwait(false);
         if (source is not null)
         {
             var sourceName = source.Repository.Collection.Name;

@@ -125,6 +125,41 @@ public sealed class ProtectedFileFormatPropertyTests
     }
 
     [Fact]
+    public void ProtectingLiveSourceConfigurationEncryptsNestedModelFields()
+    {
+        const string property = SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration;
+        const string secretPath = property + ".connection.password";
+        var encryption = EncryptedPropertyService.Instance;
+        var declared = new HashSet<string> { secretPath };
+        var configuration = new TestProtectedLiveSourceConfiguration
+        {
+            Connection = new TestConnection("example.test", Secret)
+        };
+        JsonElement stored;
+        using (encryption.Begin("catalog password", declared))
+        {
+            stored = JsonSerializer.SerializeToElement(encryption.PrepareCatalogProperty(property, configuration));
+        }
+
+        Assert.Equal("example.test", stored.GetProperty("connection").GetProperty("host").GetString());
+        Assert.DoesNotContain(Secret, stored.GetRawText());
+        Assert.False(CatalogPropertyProtection.CanUnlock([new(property, stored)], "wrong password"));
+        Assert.True(CatalogPropertyProtection.CanUnlock([new(property, stored)], "catalog password"));
+        using (encryption.Begin("catalog password", declared))
+        {
+            Assert.Equal(Secret, encryption.Parse(secretPath, stored.GetProperty("connection").GetProperty("password").GetString()));
+        }
+    }
+
+    private sealed class TestProtectedLiveSourceConfiguration : SkyCD.SDK.Capabilities.Sources.ILiveSourceConfigurationModel
+    {
+        public bool IsEnabled { get; init; } = true;
+        public required TestConnection Connection { get; init; }
+    }
+
+    private sealed record TestConnection(string Host, string Password);
+
+    [Fact]
     public void ProtectingAnObjectWithRepeatedMemberNamesProtectsTheLastValue()
     {
         const string property = "portable_data";
@@ -156,7 +191,7 @@ public sealed class ProtectedFileFormatPropertyTests
     private static CatalogRecord CreateRecord(object? value) =>
         new("item", "Item", CatalogRecordKind.File)
         {
-            Properties = new Dictionary<string, object?> { [SecretName] = value, ["title"] = "public title" }
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = value, ["title"] = "public title" }
         };
 
     private static ICatalogReadRepository Records(CatalogRecord record) =>

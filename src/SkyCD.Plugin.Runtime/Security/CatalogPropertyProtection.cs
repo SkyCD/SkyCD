@@ -1,8 +1,10 @@
+using System.Text.Json;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Capabilities.Sources;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
@@ -71,6 +73,10 @@ public static class CatalogPropertyProtection
             secretNames.Contains(path) && field is not null &&
             !IsEncrypted(field));
 
+    public static object? ReadPublicObjectFields(string name, object? value, IReadOnlySet<string>? secretNames) =>
+        CatalogObjectProtection.RemoveFields(name, value, (path, field) => IsEncrypted(field) ||
+            secretNames is not null && secretNames.Contains(path));
+
     public static object? ReadObjectFields(string name, object? value)
     {
         if (CatalogPassword is not { } password ||
@@ -111,6 +117,20 @@ public static class CatalogPropertyProtection
 
         using var operation = Service.Begin(CatalogPassword, new HashSet<string>());
         return Service.Parse(name, value);
+    }
+
+    public static object? ProtectObject(string name, object? value, IReadOnlySet<string> secretNames)
+    {
+        var password = CatalogPassword ?? DefaultPassword;
+        using var operation = Service.Begin(password, secretNames);
+        var storageValue = value is ILiveSourceConfigurationModel model ? CatalogObjectProtection.JsonFields(JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web)) : value;
+        var protectedValue = Service.PrepareCatalogProperty(name, storageValue);
+        if (!ReferenceEquals(protectedValue, storageValue))
+        {
+            UseCatalogPassword(password);
+        }
+
+        return protectedValue;
     }
 
     public static string Protect(string name, string value)

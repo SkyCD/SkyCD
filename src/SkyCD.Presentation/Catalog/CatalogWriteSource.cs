@@ -10,6 +10,7 @@ using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Services;
 using SkyCD.Plugin.Runtime.Security;
+using SkyCD.SDK.Properties;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -47,11 +48,13 @@ internal sealed class CatalogWriteSource
             return output with
             {
                 ParentId = document.OriginalParentId ?? output.ParentId,
-                Properties = output.Properties.ToDictionary(property => property.Key,
-                    property => (secretNames?.Contains(property.Key) == true ||
+                Properties = new SkyCD.SDK.Properties.PropertiesCollection(output.Properties.ToDictionary(property => property.Key,
+                    property => property.Key == KnownPropertyKeys.LiveSourceConfiguration
+                        ? CatalogPropertyProtection.ReadPublicObjectFields(property.Key, property.Value, secretNames)
+                        : (secretNames?.Contains(property.Key) == true ||
                         InternetSourceRefreshSettings.IsCredentialStorageProperty(property.Key) ||
                         CatalogPropertyProtection.IsEncrypted(property.Value)) ? "•••" : property.Value,
-                    StringComparer.Ordinal)
+                    StringComparer.Ordinal))
             };
         }, originalParents: standalone);
         Output = CreateView(document => CatalogWritePreparation.ProjectOutput(document,
