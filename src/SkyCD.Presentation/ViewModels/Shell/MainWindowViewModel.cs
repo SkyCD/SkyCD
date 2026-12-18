@@ -732,7 +732,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);
         properties[KnownPropertyKeys.ItemLocation] = location;
 
-        return record with { Properties = properties };
+        return record with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
     }
 
     private void OnCatalogFeatureDataChanged(object? sender, EventArgs e)

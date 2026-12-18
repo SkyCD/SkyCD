@@ -82,7 +82,7 @@ internal static class CatalogRecordProjection
         {
             [KnownPropertyKeys.LiveSourceConfiguration] = JsonSerializer.SerializeToElement(folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) ?? new object(), JsonSerializerOptions.Web).Deserialize(modelType, JsonSerializerOptions.Web) as ILiveSourceConfigurationModel ?? throw new SourceRecordImportException()
         };
-        return folder with { Properties = new ReadOnlyDictionary<string, object?>(properties) };
+        return folder with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
     }
 
     internal static object? CopyPropertyValue(object? value) => value switch
@@ -133,8 +133,7 @@ internal static class CatalogRecordProjection
             Status = document.Status,
             UnresolvedStatusName = document.UnresolvedAscdStatus,
             SourceType = document.Properties.GetValueOrDefault(SourceTypeProperty) as string,
-            Properties = new ReadOnlyDictionary<string, object?>(properties.ToDictionary(property => property.Key,
-                property => NormalizeStorageContainers(property.Value, depth: 0), properties.Comparer))
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties.Select(property => new KeyValuePair<string, object?>(property.Key, NormalizeStorageContainers(property.Value, depth: 0))), properties.Comparer)
         };
 
     internal static object? NormalizeStorageContainers(object? value, int depth)

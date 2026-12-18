@@ -191,7 +191,7 @@ public sealed class ProtectedFileFormatPropertyTests
     private static CatalogRecord CreateRecord(object? value) =>
         new("item", "Item", CatalogRecordKind.File)
         {
-            Properties = new Dictionary<string, object?> { [SecretName] = value, ["title"] = "public title" }
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = value, ["title"] = "public title" }
         };
 
     private static ICatalogReadRepository Records(CatalogRecord record) =>

@@ -116,7 +116,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
                 originalParents.Add(record.Id, parent);
                 var properties = output.Properties.ToDictionary(StringComparer.Ordinal);
                 properties.Remove("Path");
-                output = output with { ParentId = null, Path = null, Properties = properties };
+                output = output with { ParentId = null, Path = null, Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
             }
             if (output.Kind == CatalogRecordKind.File)
                 output = output with { ChildrenCount = childCounts.GetValueOrDefault(output.Id) };

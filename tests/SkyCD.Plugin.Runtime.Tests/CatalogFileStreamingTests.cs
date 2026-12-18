@@ -165,7 +165,7 @@ public sealed class CatalogFileStreamingTests
                 token.ThrowIfCancellationRequested();
                 yield return record with
                 {
-                    Properties = new Dictionary<string, object?>
+                    Properties = new SkyCD.SDK.Properties.PropertiesCollection
                     {
                         [SecretName] = encryption.Parse(SecretName, record.Properties[SecretName])
                     }
@@ -206,7 +206,7 @@ public sealed class CatalogFileStreamingTests
     private static CatalogRecord NewRecord(string id) =>
         new(id, id, CatalogRecordKind.File)
         {
-            Properties = new Dictionary<string, object?> { [SecretName] = Secret, ["public"] = id }
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = Secret, ["public"] = id }
         };
 
     private sealed class FailingRepository(IAsyncEnumerable<CatalogRecord> records) : ICatalogReadRepository

@@ -225,7 +225,7 @@ public sealed class MediaMetadataService
             {
                 [KnownPropertyKeys.MimeType] = expected
             };
-            record = record with { Properties = new ReadOnlyDictionary<string, object?>(properties) };
+            record = record with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
         }
 
         return (record, expected);

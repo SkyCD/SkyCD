@@ -492,7 +492,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             {
                 Name = "Different title",
                 ParentId = null,
-                Properties = new Dictionary<string, object?>
+                Properties = new SkyCD.SDK.Properties.PropertiesCollection
                 {
                     [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
                     {
@@ -506,7 +506,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             await Assert.ThrowsAsync<SourceRecordImportException>(() =>
                 service.GetCatalogRepository().UpsertAsync(token, change with
                 {
-                    Properties = new Dictionary<string, object?> { ["skycd.live_source_type"] = "different" }
+                    Properties = new SkyCD.SDK.Properties.PropertiesCollection { ["skycd.live_source_type"] = "different" }
                 }));
 
             await service.GetCatalogRepository().UpsertAsync(token, change);
@@ -519,7 +519,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
             await service.GetCatalogRepository().UpsertAsync(token, change with
             {
-                Properties = new Dictionary<string, object?>
+                Properties = new SkyCD.SDK.Properties.PropertiesCollection
                 {
                     [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?> { ["review_state"] = null }
                 }
@@ -555,7 +555,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             Assert.False(CatalogRecordProjection.ReadSourceConfiguration(publicFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration]).ContainsKey("live_secret"));
             await service.GetCatalogRepository().UpsertAsync(Assert.Single(source.Tokens), new CatalogRecord("product", "Product", CatalogRecordKind.File)
             {
-                Properties = new Dictionary<string, object?> { ["live_secret"] = "license key" }
+                Properties = new SkyCD.SDK.Properties.PropertiesCollection { ["live_secret"] = "license key" }
             });
 
             var stored = Assert.Single(context.Catalog.GetChildrenOf(source.LastFolder!.Id));
