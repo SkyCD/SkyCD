@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Controls.Lists;
 using Xunit;
 
@@ -22,7 +23,7 @@ public class CatalogVirtualizationTests
     [InlineData(BrowserViewMode.SmallIcons, "IconGridListBox", false)]
     [InlineData(BrowserViewMode.LargeIcons, "IconGridListBox", false)]
     [InlineData(BrowserViewMode.Tiles, "IconGridListBox", false)]
-    [InlineData(BrowserViewMode.Details, "InnerListBox", false)]
+    [InlineData(BrowserViewMode.Details, "DetailsGrid", false)]
     public void BrowserRealizesOnlyNearbyItemsAndPreservesSelectionOnScroll(
         BrowserViewMode mode, string listName, bool scrollHorizontally)
     {
@@ -41,7 +42,9 @@ public class CatalogVirtualizationTests
         {
             Layout(window);
             var list = window.GetVisualDescendants().OfType<ListBox>().Single(x => x.Name == listName);
-            var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            var scroll = list.GetVisualDescendants().OfType<ScrollViewer>()
+                .FirstOrDefault(viewer => viewer.Name == "PART_ScrollViewer")
+                ?? list.GetVisualDescendants().OfType<ScrollViewer>().First();
             var first = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
             var second = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(1));
             if (scrollHorizontally)
@@ -117,12 +120,13 @@ public class CatalogVirtualizationTests
         try
         {
             Layout(window);
-            var list = window.GetVisualDescendants().OfType<ListBox>().Single(x => x.Name == "InnerListBox");
-            var header = window.GetVisualDescendants().OfType<Grid>().Single(x => x.Name == "HeaderRowGrid");
+            var list = Assert.IsType<SkyGrid>(window.GetVisualDescendants().OfType<ListBox>().Single(x => x.Name == "DetailsGrid"));
+            var header = list.Header!;
             var initialGap = GetFirstRowGap();
             Assert.InRange(initialGap, 0, 4);
 
-            var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            var scroll = list.GetVisualDescendants().OfType<ScrollViewer>()
+                .Single(viewer => viewer.Name == "PART_ScrollViewer");
             foreach (var offset in new[] { 24, 48, 72, 96, 150, 300, 600, 12000 })
             {
                 view.ItemsSource = largeFolder;

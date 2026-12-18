@@ -22,7 +22,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Media;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.TestSupport;
-using SkyCD.UI.Controls.Properties;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -35,7 +35,7 @@ namespace SkyCD.UI.Tests;
 public class PropertiesWindowDescriptionRowTests
 {
     [AvaloniaFact]
-    public void PropertiesList_RendersTheIconInsteadOfItsStoredText()
+    public void PropertiesGrid_RendersTheIconInsteadOfItsStoredText()
     {
         const string storedIcon = "data:image/png;base64,stored-icon";
         var (window, viewModel, list) = ShowProperties(new PropertiesCollection { ["Icon"] = storedIcon });
@@ -57,7 +57,7 @@ public class PropertiesWindowDescriptionRowTests
     [InlineData(1.0)]
     [InlineData(1.5)]
     [InlineData(2.0)]
-    public void PropertiesList_ShowsTheStoredDescriptionAndKeepsDialogActionsVisible(double scaling)
+    public void PropertiesGrid_ShowsTheStoredDescriptionAndKeepsDialogActionsVisible(double scaling)
     {
         const string description = "Imported description for a catalog entry with a longer text value.";
         var (window, viewModel, list) = ShowProperties(
@@ -227,7 +227,7 @@ public class PropertiesWindowDescriptionRowTests
         var (window, _, list) = ShowProperties(new PropertiesCollection { ["SHA-256"] = hash });
         try
         {
-            list.Rows = new[] { new PropertiesRow("SHA-256", hash, IsCopyable: true) };
+            list.ItemsSource = new[] { new PropertiesRow("SHA-256", hash, IsCopyable: true) };
             Dispatcher.UIThread.RunJobs();
 
             var value = Assert.Single(list.GetVisualDescendants().OfType<TextBlock>(),
@@ -264,10 +264,10 @@ public class PropertiesWindowDescriptionRowTests
         }
     }
 
-    private static IReadOnlyList<PropertiesRow> GetRows(PropertiesList list) =>
-        Assert.IsAssignableFrom<IReadOnlyList<PropertiesRow>>(list.Rows);
+    private static IReadOnlyList<PropertiesRow> GetRows(SkyGrid list) =>
+        Assert.IsAssignableFrom<IReadOnlyList<PropertiesRow>>(list.ItemsSource);
 
-    private static string[] RowTexts(PropertiesList list, string rowHeader)
+    private static string[] RowTexts(SkyGrid list, string rowHeader)
     {
         var header = Assert.Single(list.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == rowHeader);
         var row = header.GetVisualAncestors().OfType<ListBoxItem>().First();
@@ -283,7 +283,7 @@ public class PropertiesWindowDescriptionRowTests
             .Select(text => text.Text)
             .ToArray();
 
-    private static (PropertiesWindow Window, PropertiesDialogViewModel ViewModel, PropertiesList List) ShowProperties(
+    private static (PropertiesWindow Window, PropertiesDialogViewModel ViewModel, SkyGrid List) ShowProperties(
         PropertiesCollection source)
     {
         var viewModel = new PropertiesDialogViewModel("item", "item", "folder", string.Empty, source);
@@ -296,8 +296,8 @@ public class PropertiesWindowDescriptionRowTests
             .Single(tab => (string?)tab.Header == LocalizationService.Current.Get(AppUiKeys.Properties));
         Dispatcher.UIThread.RunJobs();
 
-        var list = window.FindControl<PropertiesList>("InfoPropertiesList")
-            ?? Assert.Single(window.GetVisualDescendants().OfType<PropertiesList>());
+        var list = window.FindControl<SkyGrid>("InfoPropertiesList")
+            ?? Assert.Single(window.GetVisualDescendants().OfType<SkyGrid>());
         return (window, viewModel, list);
     }
 }

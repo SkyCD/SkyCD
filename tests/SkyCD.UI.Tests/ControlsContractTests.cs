@@ -23,7 +23,7 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Lists;
-using SkyCD.UI.Controls.Properties;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Controls.SearchTextBox;
 using SkyCD.UI.Controls.StatusBar;
 using SkyCD.UI.Controls.Toolbars;
@@ -47,9 +47,9 @@ public class ControlsContractTests
     }
 
     [AvaloniaFact]
-    public void PropertiesList_ProjectsDictionaryIntoRows()
+    public void SkyGrid_ProjectsDictionaryIntoRows()
     {
-        var list = new PropertiesList();
+        var list = new SkyGrid();
         list.PropertiesData = new Dictionary<string, object?>
         {
             ["Type"] = "Audio",
@@ -57,21 +57,21 @@ public class ControlsContractTests
             ["Location"] = "Music"
         };
 
-        Assert.Equal(3, list.PropertiesRows.Count);
-        Assert.Contains(list.PropertiesRows, row => row.Key == "Type" && row.Value == "Audio");
-        Assert.Contains(list.PropertiesRows, row => row.Key == "Size" && row.Value == "414");
-        Assert.Contains(list.PropertiesRows, row => row.Key == "Location" && row.Value == "Music");
+        Assert.Equal(3, Rows(list).Count);
+        Assert.Contains(Rows(list), row => row.Key == "Type" && row.Value == "Audio");
+        Assert.Contains(Rows(list), row => row.Key == "Size" && row.Value == "414");
+        Assert.Contains(Rows(list), row => row.Key == "Location" && row.Value == "Music");
     }
 
     [AvaloniaTheory]
     [InlineData(1.0)]
     [InlineData(1.25)]
     [InlineData(1.5)]
-    public void PropertiesList_AlignsHeaderAndRowDividersWithAndWithoutScrollbar(double scaling)
+    public void SkyGrid_AlignsHeaderAndRowDividersWithAndWithoutScrollbar(double scaling)
     {
         foreach (var (width, rowCount) in new[] { (411, 1), (411, 100), (640, 100), (640, 1) })
         {
-            var table = new PropertiesList
+            var table = new SkyGrid
             {
                 PropertyHeader = "Property",
                 ValueHeader = "Value",
@@ -89,7 +89,8 @@ public class ControlsContractTests
                 var headerLabel = Assert.Single(table.GetVisualDescendants().OfType<TextBlock>(),
                     text => text.Text == "Property");
                 var headerCell = Assert.IsType<Border>(headerLabel.GetVisualParent());
-                var scrollViewer = Assert.Single(table.GetVisualDescendants().OfType<ScrollViewer>());
+                var scrollViewer = Assert.Single(table.GetVisualDescendants().OfType<ScrollViewer>(),
+                    viewer => viewer.Name == "PART_ScrollViewer");
                 Assert.Equal(rowCount > 1, scrollViewer.Extent.Height > scrollViewer.Viewport.Height);
                 var rows = table.GetVisualDescendants().OfType<ListBoxItem>().ToArray();
                 Assert.NotEmpty(rows);
@@ -126,13 +127,13 @@ public class ControlsContractTests
             Assert.Contains(table.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "42");
             Assert.Contains(table.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "default");
             Assert.Contains(table.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Existing");
-            Assert.Same(viewModel.CustomProperties, table.Rows);
+            Assert.Same(viewModel.CustomProperties, table.ItemsSource);
             Assert.Equal(42, viewModel.GetProperties()["Existing"]);
 
             var firstRow = RowContainer(table, viewModel.CustomProperties[0])!;
             var secondRow = RowContainer(table, viewModel.CustomProperties[1])!;
             var secondEditor = ClickValueCell(window, secondRow);
-            Assert.Same(viewModel.CustomProperties[1], table.GetVisualDescendants().OfType<ListBox>().Single().SelectedItem);
+            Assert.Same(viewModel.CustomProperties[1], table.SelectedItem);
             Assert.True(secondEditor.IsFocused);
             Assert.Equal("default", secondEditor.Text);
             Assert.Equal(secondEditor.Text!.Length, secondEditor.SelectionEnd);
@@ -170,7 +171,7 @@ public class ControlsContractTests
     }
 
     [AvaloniaFact]
-    public void PropertiesList_BindsFilteredRowsAndHidesEmptyTab()
+    public void SkyGrid_BindsFilteredRowsAndHidesEmptyTab()
     {
         var vm = new PropertiesDialogViewModel("key", "item", "icon", "note", new PropertiesCollection
         {
@@ -180,9 +181,9 @@ public class ControlsContractTests
             ["Comments"] = "imported note",
             [KnownPropertyKeys.FullName] = "/item"
         });
-        var list = new PropertiesList();
+        var list = new SkyGrid();
         var tab = new TabItem { Content = list, DataContext = vm };
-        using var listBinding = list.Bind(PropertiesList.PropertiesDataProperty, new Binding(nameof(vm.InfoProperties)));
+        using var listBinding = list.Bind(SkyGrid.PropertiesDataProperty, new Binding(nameof(vm.InfoProperties)));
         using var tabBinding = tab.Bind(TabItem.IsVisibleProperty, new Binding(nameof(vm.HasInfoTab)));
         var window = new Window { Content = tab };
         try
@@ -190,7 +191,7 @@ public class ControlsContractTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
             Assert.True(tab.IsVisible);
-            Assert.Collection(list.PropertiesRows,
+            Assert.Collection(Rows(list),
                 row => { Assert.Equal("Comments", row.Key); Assert.Equal("imported note", row.Value); },
                 row => { Assert.Equal("Full name", row.Key); Assert.Equal("/item", row.Value); });
 
@@ -200,7 +201,7 @@ public class ControlsContractTests
                 ["Comment"] = "note"
             });
             Dispatcher.UIThread.RunJobs();
-            Assert.Empty(list.PropertiesRows);
+            Assert.Empty(Rows(list));
             Assert.False(tab.IsVisible);
         }
         finally
@@ -210,7 +211,7 @@ public class ControlsContractTests
     }
 
     [AvaloniaFact]
-    public void PropertiesList_DisplaysFormattedSizesAndPreservesOtherValues()
+    public void SkyGrid_DisplaysFormattedSizesAndPreservesOtherValues()
     {
         var previous = CultureInfo.CurrentUICulture;
         try
@@ -218,11 +219,11 @@ public class ControlsContractTests
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
             var source = new PropertiesCollection { ["Size"] = "1536", ["FileSize"] = "1.5 MB", ["Attributes"] = "32" };
             var vm = new PropertiesDialogViewModel("key", "name", "icon", "", source);
-            var list = new PropertiesList { PropertiesData = vm.InfoProperties };
+            var list = new SkyGrid { PropertiesData = vm.InfoProperties };
 
-            Assert.Contains(list.PropertiesRows, row => row.Key == "Size" && row.Value == "1.5 KB (1,536 bytes)");
-            Assert.Contains(list.PropertiesRows, row => row.Key == "File size" && row.Value == "1.5 MB");
-            Assert.Contains(list.PropertiesRows, row => row.Key == "Attributes" && row.Value == "Archive");
+            Assert.Contains(Rows(list), row => row.Key == "Size" && row.Value == "1.5 KB (1,536 bytes)");
+            Assert.Contains(Rows(list), row => row.Key == "File size" && row.Value == "1.5 MB");
+            Assert.Contains(Rows(list), row => row.Key == "Attributes" && row.Value == "Archive");
             Assert.Equal("1536", vm.GetProperties()["Size"]);
             Assert.Equal("32", vm.GetProperties()["Attributes"]);
         }
@@ -241,8 +242,8 @@ public class ControlsContractTests
         var (window, table) = ShowCustomProperties(viewModel);
         try
         {
-            var list = table.GetVisualDescendants().OfType<ListBox>().Single();
-            var scroller = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            var list = table;
+            var scroller = list.GetVisualDescendants().OfType<ScrollViewer>().First(viewer => viewer.Name == "PART_ScrollViewer");
             Assert.Equal(411, window.Bounds.Width);
             Assert.Equal(560, window.Bounds.Height);
             Assert.True(scroller.Extent.Width <= scroller.Viewport.Width);
@@ -297,15 +298,16 @@ public class ControlsContractTests
         {
             LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo("en"));
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(LocalizationService.Current[AppUiKeys.Property], table.PropertyHeader);
-            Assert.Equal(LocalizationService.Current[AppUiKeys.Value], table.ValueHeader);
-            var englishHeader = table.PropertyHeader;
+            var englishHeader = HeaderTexts(table);
+            Assert.Contains(LocalizationService.Current[AppUiKeys.Property], englishHeader);
+            Assert.Contains(LocalizationService.Current[AppUiKeys.Value], englishHeader);
 
             LocalizationService.Current.SetCulture(CultureInfo.GetCultureInfo("lt"));
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(LocalizationService.Current[AppUiKeys.Property], table.PropertyHeader);
-            Assert.Equal(LocalizationService.Current[AppUiKeys.Value], table.ValueHeader);
-            Assert.NotEqual(englishHeader, table.PropertyHeader);
+            var lithuanianHeader = HeaderTexts(table);
+            Assert.Contains(LocalizationService.Current[AppUiKeys.Property], lithuanianHeader);
+            Assert.Contains(LocalizationService.Current[AppUiKeys.Value], lithuanianHeader);
+            Assert.NotEqual(string.Join('|', englishHeader), string.Join('|', lithuanianHeader));
         }
         finally
         {
@@ -330,7 +332,7 @@ public class ControlsContractTests
 
             tabs.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();
-            var table = Assert.IsType<PropertiesList>(Assert.IsType<TabItem>(tabs.Items[1]).Content);
+            var table = Assert.IsType<SkyGrid>(Assert.IsType<TabItem>(tabs.Items[1]).Content);
             Assert.Contains(table.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Format");
             Assert.Contains(table.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Audio");
             Assert.Empty(table.GetVisualDescendants().OfType<TextBox>());
@@ -377,8 +379,17 @@ public class ControlsContractTests
         }
     }
 
+    private static string[] HeaderTexts(SkyGrid grid) =>
+        grid.Header?.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? string.Empty).ToArray()
+        ?? [];
+
+    private static List<PropertiesRow> Rows(SkyGrid grid) =>
+        grid.ItemsSource is null
+            ? []
+            : Assert.IsAssignableFrom<IEnumerable<PropertiesRow>>(grid.ItemsSource).ToList();
+
     /// <summary>Realized row container; the headless ListBox does not resolve containers from the item.</summary>
-    internal static ListBoxItem RowContainer(PropertiesList table, object item) =>
+    internal static ListBoxItem RowContainer(SkyGrid table, object item) =>
         table.GetVisualDescendants().OfType<ListBoxItem>()
             .Single(row => ReferenceEquals(row.DataContext, item));
 
@@ -415,7 +426,7 @@ public class ControlsContractTests
     private static TextBox EditorOf(ListBoxItem row) =>
         row.GetVisualDescendants().OfType<TextBox>().Single(textBox => textBox.IsEffectivelyVisible);
 
-    private static (PropertiesWindow Window, PropertiesList Table) ShowCustomProperties(PropertiesDialogViewModel viewModel)
+    private static (PropertiesWindow Window, SkyGrid Table) ShowCustomProperties(PropertiesDialogViewModel viewModel)
     {
         var window = new PropertiesWindow { DataContext = viewModel };
         window.Show();
@@ -423,28 +434,10 @@ public class ControlsContractTests
         var tabs = window.GetVisualDescendants().OfType<TabControl>().Single();
         tabs.SelectedIndex = 3;
         Dispatcher.UIThread.RunJobs();
-        var table = Assert.IsType<PropertiesList>(Assert.IsType<TabItem>(tabs.Items[3]).Content);
+        var table = Assert.IsType<SkyGrid>(Assert.IsType<TabItem>(tabs.Items[3]).Content);
         return (window, table);
     }
 
-    [AvaloniaFact]
-    public void DetailsListView_ExposesGenericBindableProperties()
-    {
-        var view = new DetailsListView();
-        var source = new[] { "a", "b" };
-        var selected = "b";
-        var contextMenu = new ContextMenu();
-
-        view.ItemsSource = source;
-        view.SelectedItem = selected;
-        view.ListMinWidth = 240;
-        view.ListContextMenu = contextMenu;
-
-        Assert.Equal(source, view.ItemsSource);
-        Assert.Equal(selected, view.SelectedItem);
-        Assert.Equal(240, view.ListMinWidth);
-        Assert.Same(contextMenu, view.ListContextMenu);
-    }
 
     [AvaloniaFact]
     public void BrowserItemsView_ExposesBindablePropertiesAndViewModeFlags()

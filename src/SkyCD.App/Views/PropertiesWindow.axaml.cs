@@ -12,7 +12,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Controls.Properties;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 

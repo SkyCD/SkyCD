@@ -5,7 +5,7 @@
         xmlns:input="using:SkyCD.UI.Controls.Inputs"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"
         xmlns:vm="clr-namespace:SkyCD.Presentation.ViewModels;assembly=SkyCD.Presentation"
-        xmlns:cp="clr-namespace:SkyCD.UI.Controls.Properties;assembly=SkyCD.UI.Components"
+        xmlns:g="clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI.Components"
         xmlns:rt="clr-namespace:SkyCD.UI.Controls.RichText;assembly=SkyCD.UI.Components"
         xmlns:rating="clr-namespace:SkyCD.UI.Controls.Rating;assembly=SkyCD.UI.Components"
         xmlns:converters="clr-namespace:SkyCD.App.Converters"
@@ -111,14 +111,17 @@
                 </Grid>
             </TabItem>
             <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.Properties}}" IsVisible="{Binding HasInfoTab}">
-                <cp:PropertiesList x:Name="InfoPropertiesList"
-                                   Rows="{Binding InfoRows}"
-                                   KeyDown="OnInfoPropertiesKeyDown"
-                                   PropertyHeader="{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}"
-                                   ValueHeader="{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}">
+                <g:SkyGrid x:Name="InfoPropertiesList"
+                           ItemsSource="{Binding InfoRows}"
+                           KeyDown="OnInfoPropertiesKeyDown">
+                    <g:SkyGrid.PropertyCellTemplate>
+                        <DataTemplate x:DataType="g:PropertiesRow">
+                            <TextBlock Text="{Binding Key}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </g:SkyGrid.PropertyCellTemplate>
                     <!-- The description row shows the unified value with its source annotation and metadata actions. -->
-                    <cp:PropertiesList.ValueCellTemplate>
-                        <DataTemplate x:DataType="cp:PropertiesRow">
+                    <g:SkyGrid.ValueCellTemplate>
+                        <DataTemplate x:DataType="g:PropertiesRow">
                             <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
                                 <Border IsVisible="{Binding IsTextRow}"
                                         Background="Transparent"
@@ -172,8 +175,40 @@
                                            TextWrapping="Wrap" />
                             </StackPanel>
                         </DataTemplate>
-                    </cp:PropertiesList.ValueCellTemplate>
-                </cp:PropertiesList>
+                    </g:SkyGrid.ValueCellTemplate>
+                    <g:SkyGrid.Header>
+                        <Grid UseLayoutRounding="False">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="183" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Classes="grid-cell heading">
+                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}" />
+                            </Border>
+                            <Border Grid.Column="1" Classes="grid-cell last heading">
+                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}" />
+                            </Border>
+                        </Grid>
+                    </g:SkyGrid.Header>
+                    <g:SkyGrid.ItemTemplate>
+                        <DataTemplate>
+                            <Grid UseLayoutRounding="False">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="183" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Classes="grid-cell">
+                                    <ContentPresenter Content="{Binding}"
+                                                      ContentTemplate="{Binding $parent[g:SkyGrid].PropertyCellTemplate}" />
+                                </Border>
+                                <Border Grid.Column="1" Classes="grid-cell last value-cell">
+                                    <ContentPresenter Content="{Binding}"
+                                                      ContentTemplate="{Binding $parent[g:SkyGrid].ValueCellTemplate}" />
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </g:SkyGrid.ItemTemplate>
+                </g:SkyGrid>
             </TabItem>
             <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.Tags}}" IsVisible="{Binding HasTagsTab}">
                 <ScrollViewer>
@@ -187,24 +222,22 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.CustomProperties}}" IsVisible="{Binding HasCustomProperties}">
-                <cp:PropertiesList x:Name="CustomPropertiesList"
-                                   Rows="{Binding CustomProperties}"
-                                   RowIsTabStop="False"
-                                   EditValueInPlace="True"
-                                   PropertyHeader="{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}"
-                                   ValueHeader="{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}">
+                <g:SkyGrid x:Name="CustomPropertiesList"
+                           ItemsSource="{Binding CustomProperties}"
+                           RowIsTabStop="False"
+                           EditValueInPlace="True">
                     <!-- Tab navigation cannot reach unrealized rows. -->
-                    <cp:PropertiesList.RowsPanel>
+                    <g:SkyGrid.ItemsPanel>
                         <ItemsPanelTemplate>
                             <StackPanel />
                         </ItemsPanelTemplate>
-                    </cp:PropertiesList.RowsPanel>
-                    <cp:PropertiesList.PropertyCellTemplate>
+                    </g:SkyGrid.ItemsPanel>
+                    <g:SkyGrid.PropertyCellTemplate>
                         <DataTemplate x:DataType="vm:CustomPropertyItemViewModel">
                             <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
                         </DataTemplate>
-                    </cp:PropertiesList.PropertyCellTemplate>
-                    <cp:PropertiesList.ValueCellTemplate>
+                    </g:SkyGrid.PropertyCellTemplate>
+                    <g:SkyGrid.ValueCellTemplate>
                         <DataTemplate x:DataType="vm:CustomPropertyItemViewModel">
                             <!-- The value text stays in the row; the editor only covers it while editing. -->
                             <Panel>
@@ -220,16 +253,48 @@
                                          KeyDown="OnCustomPropertyValueKeyDown" />
                             </Panel>
                         </DataTemplate>
-                    </cp:PropertiesList.ValueCellTemplate>
-                </cp:PropertiesList>
+                    </g:SkyGrid.ValueCellTemplate>
+                    <g:SkyGrid.Header>
+                        <Grid UseLayoutRounding="False">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="183" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Classes="grid-cell heading">
+                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Property}}" />
+                            </Border>
+                            <Border Grid.Column="1" Classes="grid-cell last heading">
+                                <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.Value}}" />
+                            </Border>
+                        </Grid>
+                    </g:SkyGrid.Header>
+                    <g:SkyGrid.ItemTemplate>
+                        <DataTemplate>
+                            <Grid UseLayoutRounding="False">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="183" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Classes="grid-cell">
+                                    <ContentPresenter Content="{Binding}"
+                                                      ContentTemplate="{Binding $parent[g:SkyGrid].PropertyCellTemplate}" />
+                                </Border>
+                                <Border Grid.Column="1" Classes="grid-cell last value-cell">
+                                    <ContentPresenter Content="{Binding}"
+                                                      ContentTemplate="{Binding $parent[g:SkyGrid].ValueCellTemplate}" />
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </g:SkyGrid.ItemTemplate>
+                </g:SkyGrid>
             </TabItem>
             <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.SourceRefresh}}" IsVisible="{Binding HasInternetSourceSettings}">
                 <StackPanel Spacing="{DynamicResource SkySpaceXs}">
                     <TextBlock Text="{i18n:Translate {x:Static appLoc:AppUiKeys.InternetSourceSyncEvery}}" />
-                    <input:SkyNumericUpDown Value="{Binding InternetSourceSyncMinutes}"
-                                            Minimum="1" Maximum="{x:Static catalog:InternetSourceRefreshSettings.MaximumIntervalMinutes}"
-                                            Increment="1"
-                                            AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.InternetSourceSyncEvery}}" />
+                    <input:NumericUpDownControl Value="{Binding InternetSourceSyncMinutes}"
+                                                Minimum="1" Maximum="{x:Static catalog:InternetSourceRefreshSettings.MaximumIntervalMinutes}"
+                                                Increment="1"
+                                                AutomationProperties.Name="{i18n:Translate {x:Static appLoc:AppUiKeys.InternetSourceSyncEvery}}" />
                     <TextBlock Text="{Binding InternetSourceSyncError}" TextWrapping="Wrap"
                                Foreground="{DynamicResource SkyErrorForeground}" />
                 </StackPanel>

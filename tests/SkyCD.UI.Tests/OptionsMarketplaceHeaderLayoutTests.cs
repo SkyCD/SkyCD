@@ -87,7 +87,7 @@ public sealed class OptionsMarketplaceHeaderLayoutTests
     }
 
     [AvaloniaFact]
-    public void InstalledAndMarketplaceExpandIndependently()
+    public async System.Threading.Tasks.Task InstalledAndMarketplaceExpandIndependently()
     {
         using var vm = new OptionsDialogViewModel(["English"]);
         vm.RestoreSettingCategory("plugins");
@@ -115,12 +115,14 @@ public sealed class OptionsMarketplaceHeaderLayoutTests
 
             Assert.False(vm.IsInstalledSectionExpanded);
             Assert.False(vm.IsMarketplaceSectionExpanded);
+            await SettleExpansionAsync(installedBody, visible: false);
             Assert.DoesNotContain(installedBody, window.GetVisualDescendants().Where(control => control.IsEffectivelyVisible));
             Assert.True(header.IsEffectivelyVisible);
             Assert.Equal(vm.InstalledSectionToggleLabel, ToolTip.GetTip(header));
 
             marketplace.IsExpanded = true;
             Dispatcher.UIThread.RunJobs();
+            await SettleExpansionAsync(marketplaceBody, visible: true);
 
             Assert.True(vm.IsMarketplaceSectionExpanded);
             Assert.DoesNotContain(installedBody, window.GetVisualDescendants().Where(control => control.IsEffectivelyVisible));
@@ -129,6 +131,17 @@ public sealed class OptionsMarketplaceHeaderLayoutTests
         finally
         {
             window.Close();
+        }
+    }
+
+    // ExpansionItem animates the content height for 300 ms; let the transition finish before checking visibility.
+    private static async System.Threading.Tasks.Task SettleExpansionAsync(Control content, bool visible)
+    {
+        for (var attempt = 0; attempt < 10 && content.IsEffectivelyVisible != visible; attempt++)
+        {
+            await System.Threading.Tasks.Task.Delay(100);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
         }
     }
 

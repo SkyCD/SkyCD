@@ -30,8 +30,8 @@ public sealed class AiDescriptionUiContractTests
         var generalTab = SectionOf(xaml, "<TabItem Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.General}}\"");
 
         // The description row lives in the Properties list, not as a block under the comments editor.
-        Assert.Contains("<cp:PropertiesList x:Name=\"InfoPropertiesList\"", propertiesTab, StringComparison.Ordinal);
-        Assert.Contains("<cp:PropertiesList.ValueCellTemplate>", propertiesTab, StringComparison.Ordinal);
+        Assert.Contains("<g:SkyGrid x:Name=\"InfoPropertiesList\"", propertiesTab, StringComparison.Ordinal);
+        Assert.Contains("<g:SkyGrid.ValueCellTemplate>", propertiesTab, StringComparison.Ordinal);
         Assert.Contains("IsVisible=\"{Binding IsDescriptionRow}\"", propertiesTab, StringComparison.Ordinal);
         Assert.Contains(".Description.DescriptionText}", propertiesTab, StringComparison.Ordinal);
         Assert.Contains(".Description.SourceText}", propertiesTab, StringComparison.Ordinal);

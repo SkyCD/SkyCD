@@ -13,12 +13,13 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Controls.Lists;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
 
-public class DetailsListViewTests
+public class BrowserDetailsGridTests
 {
     private static List<BrowserViewModesTests.TestBrowserItem> CreateSeededItems(int count = 100)
     {
@@ -109,8 +110,8 @@ public class DetailsListViewTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var detailsListView = view.FindControl<DetailsListView>("DetailsListView")!;
-        var headerGrid = Assert.IsType<Grid>(detailsListView.HeaderContent);
+        var detailsGrid = view.FindControl<SkyGrid>("DetailsGrid")!;
+        var headerGrid = Assert.IsType<Grid>(detailsGrid.Header);
         Assert.Equal(3, headerGrid.ColumnDefinitions.Count); // col0, col1, filler
 
         // Header cell 0 has splitter
@@ -163,22 +164,19 @@ public class DetailsListViewTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var detailsListView = view.FindControl<DetailsListView>("DetailsListView")!;
-        var headerScrollViewer = detailsListView.FindControl<ScrollViewer>("HeaderScrollViewer")!;
-        var innerListBox = detailsListView.FindControl<ListBox>("InnerListBox")!;
-        innerListBox.ApplyTemplate();
+        var detailsGrid = view.FindControl<SkyGrid>("DetailsGrid")!;
+        detailsGrid.ApplyTemplate();
         Dispatcher.UIThread.RunJobs();
 
-        var listScrollViewer = innerListBox.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()
-                               ?? detailsListView.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(s => s != headerScrollViewer);
+        var headerScrollViewer = Assert.Single(detailsGrid.GetVisualDescendants().OfType<ScrollViewer>(),
+            viewer => viewer.Name == "PART_HeaderScrollViewer");
+        var listScrollViewer = Assert.Single(detailsGrid.GetVisualDescendants().OfType<ScrollViewer>(),
+            viewer => viewer.Name == "PART_ScrollViewer");
 
-        if (listScrollViewer is not null)
-        {
-            // Scroll horizontally
-            listScrollViewer.Offset = new Vector(150, 0);
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(150, headerScrollViewer.Offset.X);
-        }
+        // Scroll horizontally
+        listScrollViewer.Offset = new Vector(150, 0);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(150, headerScrollViewer.Offset.X);
 
         window.Close();
     }
@@ -207,8 +205,8 @@ public class DetailsListViewTests
             ViewMode = BrowserViewMode.Details
         };
 
-        var detailsListView = view.FindControl<DetailsListView>("DetailsListView")!;
-        var rowTemplate = detailsListView.RowTemplate!;
+        var detailsGrid = view.FindControl<SkyGrid>("DetailsGrid")!;
+        var rowTemplate = detailsGrid.ItemTemplate!;
         var item = new BrowserViewModesTests.TestBrowserItem
         {
             Name = "Very_Long_Filename_Designed_To_Verify_Text_Trimming_Ellipsis_Without_Overlapping_Adjacent_Columns.dat",
@@ -273,8 +271,8 @@ public class DetailsListViewTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var detailsListView = view.FindControl<DetailsListView>("DetailsListView")!;
-        var listBox = detailsListView.FindControl<ListBox>("InnerListBox")!;
+        var detailsGrid = view.FindControl<SkyGrid>("DetailsGrid")!;
+        var listBox = detailsGrid;
 
         // Type 'B' -> should select Beta.iso
         listBox.RaiseEvent(new TextInputEventArgs
@@ -285,7 +283,7 @@ public class DetailsListViewTests
         });
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(items[1], detailsListView.SelectedItem);
+        Assert.Equal(items[1], detailsGrid.SelectedItem);
 
         // Type 'B' again -> should cycle to Bravo.mp3
         listBox.RaiseEvent(new TextInputEventArgs
@@ -296,7 +294,7 @@ public class DetailsListViewTests
         });
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(items[2], detailsListView.SelectedItem);
+        Assert.Equal(items[2], detailsGrid.SelectedItem);
 
         // Type 'C' after pause -> should select Charlie.doc
         System.Threading.Thread.Sleep(1100);
@@ -308,7 +306,7 @@ public class DetailsListViewTests
         });
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(items[3], detailsListView.SelectedItem);
+        Assert.Equal(items[3], detailsGrid.SelectedItem);
 
         // Ctrl+A -> Select all
         listBox.RaiseEvent(new KeyEventArgs
@@ -320,7 +318,7 @@ public class DetailsListViewTests
         });
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(5, detailsListView.SelectedItems?.Count);
+        Assert.Equal(5, detailsGrid.SelectedItems?.Count);
 
         window.Close();
     }
@@ -355,8 +353,8 @@ public class DetailsListViewTests
             DetailsColumns = columns,
             ViewMode = BrowserViewMode.Details
         };
-        var detailsListView = view.FindControl<DetailsListView>("DetailsListView")!;
-        var headerGrid = Assert.IsType<Grid>(detailsListView.HeaderContent);
+        var detailsGrid = view.FindControl<SkyGrid>("DetailsGrid")!;
+        var headerGrid = Assert.IsType<Grid>(detailsGrid.Header);
         Assert.Equal(new GridLength(175, GridUnitType.Pixel), headerGrid.ColumnDefinitions[1].Width);
     }
 
@@ -568,16 +566,16 @@ public class DetailsListViewTests
                 text => text.Text is "▲" or "▼");
 
             view.SortColumnId = DetailsColumnsCatalog.SizeId;
-            var detailsListView = view.FindControl<DetailsListView>("DetailsListView")!;
+            var detailsGrid = view.FindControl<SkyGrid>("DetailsGrid")!;
 
-            var ascendingHeader = Assert.IsType<Grid>(detailsListView.HeaderContent);
+            var ascendingHeader = Assert.IsType<Grid>(detailsGrid.Header);
             var ascendingSizeCell = Assert.IsType<Grid>(ascendingHeader.Children[1]);
             Assert.Contains(ascendingSizeCell.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "▲");
             var nameCell = Assert.IsType<Grid>(ascendingHeader.Children[0]);
             Assert.DoesNotContain(nameCell.GetVisualDescendants().OfType<TextBlock>(), text => text.Text is "▲" or "▼");
 
             view.IsSortDescending = true;
-            var descendingHeader = Assert.IsType<Grid>(detailsListView.HeaderContent);
+            var descendingHeader = Assert.IsType<Grid>(detailsGrid.Header);
             var descendingSizeCell = Assert.IsType<Grid>(descendingHeader.Children[1]);
             Assert.Contains(descendingSizeCell.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "▼");
             Assert.DoesNotContain(descendingSizeCell.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "▲");
@@ -785,14 +783,14 @@ public class DetailsListViewTests
             ViewMode = BrowserViewMode.Details
         };
 
-        var detailsListView = view.FindControl<DetailsListView>("DetailsListView")!;
+        var detailsGrid = view.FindControl<SkyGrid>("DetailsGrid")!;
         var item = new BrowserViewModesTests.TestBrowserItem
         {
             Name = "Alpha.dat",
             DisplaySize = "1 KB"
         };
 
-        var renderedRow = detailsListView.RowTemplate!.Build(item)!;
+        var renderedRow = detailsGrid.ItemTemplate!.Build(item)!;
         renderedRow.DataContext = item;
         Dispatcher.UIThread.RunJobs();
 
@@ -840,15 +838,15 @@ public class DetailsListViewTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var detailsListView = view.FindControl<DetailsListView>("DetailsListView")!;
-        var headerGrid = Assert.IsType<Grid>(detailsListView.HeaderContent);
+        var detailsGrid = view.FindControl<SkyGrid>("DetailsGrid")!;
+        var headerGrid = Assert.IsType<Grid>(detailsGrid.Header);
         Assert.True(headerGrid.Bounds.Width > 0, "the details header must be laid out");
 
         return (window, view, headerGrid);
     }
 
     [AvaloniaFact]
-    public void DoubleTapped_EventForwardsFromInnerListBox()
+    public void DoubleTapped_EventForwardsFromDetailsGrid()
     {
         var items = CreateSeededItems(5);
         var col0 = new BrowserDetailsColumn { Header = "Name", ValuePath = "Name" };
@@ -868,11 +866,11 @@ public class DetailsListViewTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var detailsListView = view.FindControl<DetailsListView>("DetailsListView")!;
+        var detailsGrid = view.FindControl<SkyGrid>("DetailsGrid")!;
         var doubleTappedFired = false;
-        detailsListView.DoubleTapped += (_, _) => doubleTappedFired = true;
+        view.DoubleTapped += (_, _) => doubleTappedFired = true;
 
-        var innerListBox = detailsListView.FindControl<ListBox>("InnerListBox")!;
+        var innerListBox = detailsGrid!;
         var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         var pointerArgs = new PointerReleasedEventArgs(innerListBox, pointer, innerListBox, new Point(0, 0), 0, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left);
         innerListBox.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, pointerArgs));
