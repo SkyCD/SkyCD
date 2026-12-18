@@ -2,8 +2,6 @@ using SkyCD.SDK.Capabilities.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Globalization;
-using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.UI.Configuration;
 using SkyCD.Documents;
 
@@ -43,7 +41,7 @@ public partial class MainWindowViewModel
 
     /// <summary>Returns catalog locations and optional presets for the add-to-list picker.</summary>
     public IReadOnlyList<LocationItemViewModel> GetLocationChoices(
-        IReadOnlyList<PluginDocumentRecord>? presets = null)
+        IReadOnlyList<LocationPresetRecord>? presets = null)
     {
         if (locationService is null)
         {
@@ -55,7 +53,7 @@ public partial class MainWindowViewModel
         var names = choices.Select(static choice => choice.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var preset in presets ?? [])
         {
-            if (ReadLocationPreset(preset.Fields) is { } location && names.Add(location.Name))
+            if (ReadLocationPreset(preset) is { } location && names.Add(location.Name))
             {
                 choices.Add(new LocationItemViewModel($"preset:{preset.Id}", location.Name) { Preset = location });
             }
@@ -75,34 +73,28 @@ public partial class MainWindowViewModel
         return string.IsNullOrEmpty(choice?.LocationId) ? null : choice.LocationId;
     }
 
-    private static LocationDocument? ReadLocationPreset(IReadOnlyDictionary<string, object?> fields)
+    private static LocationDocument? ReadLocationPreset(LocationPresetRecord preset)
     {
-        string? ReadText(string key) => fields.GetValueOrDefault(key) is string text && !string.IsNullOrWhiteSpace(text)
-            ? text.Trim()
-            : null;
+        string? ReadText(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-        double? ReadNumber(string key) => double.TryParse(
-            Convert.ToString(fields.GetValueOrDefault(key), CultureInfo.InvariantCulture),
-            NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
-
-        if (ReadText("name") is not { } name)
+        if (ReadText(preset.Name) is not { } name)
         {
             return null;
         }
 
-        var latitude = ReadNumber("latitude");
-        var longitude = ReadNumber("longitude");
+        var latitude = preset.Latitude;
+        var longitude = preset.Longitude;
         if (!LocationGeography.HasValidCoordinates(latitude, longitude))
         {
             latitude = null;
             longitude = null;
         }
 
-        var address = ReadText("address");
-        var country = ReadText("countryCode");
-        var city = ReadText("city");
-        var floor = ReadText("floor");
-        var unit = ReadText("unit");
+        var address = ReadText(preset.Address);
+        var country = ReadText(preset.CountryCode);
+        var city = ReadText(preset.City);
+        var floor = ReadText(preset.Floor);
+        var unit = ReadText(preset.Unit);
         return new LocationDocument
         {
             Name = name,

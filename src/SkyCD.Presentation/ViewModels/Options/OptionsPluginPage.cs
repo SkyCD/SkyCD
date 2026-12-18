@@ -29,7 +29,7 @@ public enum PluginPageSaveStatus
 /// <summary>One visited draft's contribution to an Options save.</summary>
 public sealed record PluginPagePreparation(
     PluginPageSaveStatus Status,
-    IReadOnlyDictionary<string, string?>? Settings = null);
+    PluginSettingsSnapshot? Settings = null);
 
 /// <summary>Keeps one plugin draft alive across navigation, filtering and pending enable-state changes.</summary>
 public sealed partial class OptionsPluginPage(PluginConfigurationRegistration registration,
@@ -37,7 +37,7 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
 {
     private readonly CancellationTokenSource lifetime = new();
     private Task? loadTask;
-    private PluginConfigurationPage? page;
+    private PluginConfigurationPageSession? page;
     private bool disposed;
     private bool visited;
 
@@ -49,8 +49,7 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
     public string? Group => Registration.Descriptor.Group;
     public int Order => Registration.Descriptor.Order;
     public bool IsVisited => visited;
-    internal IReadOnlyDictionary<string, string?> InitialSettings { get; private set; } =
-        new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+    internal PluginSettingsSnapshot? InitialSettings { get; private set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HostVerticalScrollBarVisibility))]
     private object? content;
@@ -129,7 +128,7 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
                 return;
             }
 
-            InitialSettings = outcome.Settings;
+            InitialSettings = outcome.Settings ?? created.InitialSettings;
             page = created;
             Content = view;
         }

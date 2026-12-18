@@ -5,12 +5,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.Plugin.Runtime.Managers;
+using SkyCD.Plugin.Runtime.Discovery;
 
 namespace SkyCD.Plugin.Runtime.Configuration;
 
-/// <summary>Creates isolated Options drafts and persists settings only when the host accepts them.</summary>
+/// <summary>Creates isolated Options drafts and persists typed settings only when the host accepts them.</summary>
 public sealed class PluginConfigurationManager(PluginManager pluginManager, PluginConfigurationStore store)
 {
     /// <summary>Lists enabled configuration plugins, or all available plugins for pending Options toggles.</summary>
@@ -28,7 +30,7 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
                 continue;
             }
 
-            var capability = plugin.Capabilities.OfType<IPluginConfigurationCapability>().FirstOrDefault();
+            var capability = PluginConfigurationReflection.FindConfigurationCapability(plugin, out var settingsType);
             if (capability is null)
             {
                 continue;
@@ -37,7 +39,7 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
             try
             {
                 var index = 0;
-                foreach (var descriptor in capability.Configurations)
+                foreach (var descriptor in PluginConfigurationReflection.GetConfigurations(capability, settingsType))
                 {
                     registrations.Add(new PluginConfigurationRegistration(plugin.Id, plugin.Name, descriptor, index++));
                 }
@@ -57,66 +59,82 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
             .ThenBy(p => p.DescriptorIndex).ToArray();
     }
 
-    /// <summary>Loads stored settings into a new draft without creating UI or persisting anything.</summary>
+    /// <summary>Loads stored settings into a new typed draft without creating UI or persisting anything.</summary>
     public Task<PluginConfigurationOutcome> CreatePageAsync(string pluginId, string configurationId, TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {
-        var capability = ResolveCapability(pluginId);
-        if (capability is null || !OffersConfiguration(capability, configurationId))
+        var resolved = ResolveCapability(pluginId);
+        if (resolved is null || !OffersConfiguration(resolved.Value.Capability,
+                resolved.Value.SettingsType, configurationId))
+        {
             return Task.FromResult(new PluginConfigurationOutcome
             {
                 Status = PluginConfigurationStatus.NotSupported,
                 Error = $"Plugin '{pluginId}' does not provide a configuration page '{configurationId}'."
             });
+        }
 
+        var capability = resolved.Value.Capability;
+        var settingsType = resolved.Value.SettingsType;
         return RunAsync(pluginId, capability.GetType(), async token =>
         {
-            var settings = store.GetSettings(pluginId);
-            var task = capability.CreatePageAsync(new PluginConfigurationRequest
-            {
-                ConfigurationId = configurationId,
-                CurrentSettings = new Dictionary<string, string?>(settings, StringComparer.OrdinalIgnoreCase)
-            }, token);
+            var settings = store.GetSnapshot(pluginId, settingsType);
+            Task<object>? pageTask = null;
             try
             {
-                var page = await task.WaitAsync(token);
-                return new PluginConfigurationOutcome { Status = PluginConfigurationStatus.Succeeded, Page = page, Settings = settings };
+                pageTask = PluginConfigurationReflection.CreatePageAsync(capability, settingsType,
+                    configurationId, settings, token);
+                var page = await pageTask.WaitAsync(token);
+                return new PluginConfigurationOutcome
+                {
+                    Status = PluginConfigurationStatus.Succeeded,
+                    Page = new PluginConfigurationPageSession(page, settingsType, settings),
+                    Settings = settings
+                };
             }
             catch (OperationCanceledException)
             {
                 // An uncooperative asynchronous plugin can finish after the host timeout/close.
-                _ = DisposeAbandonedPageAsync(task);
+                if (pageTask is not null)
+                {
+                    _ = DisposeAbandonedPageAsync(pageTask, settingsType);
+                }
+
                 throw;
             }
         }, timeout, cancellationToken);
     }
 
-    /// <summary>Validates and snapshots a draft. Does not persist or apply values.</summary>
-    public Task<PluginConfigurationOutcome> AcceptPageAsync(string pluginId, PluginConfigurationPage page,
-        TimeSpan timeout, CancellationToken cancellationToken = default) =>
-        RunAsync(pluginId, ResolveCapability(pluginId)?.GetType() ?? page.GetType(), async token =>
+    /// <summary>Validates and snapshots a typed draft. Does not persist or apply values.</summary>
+    public Task<PluginConfigurationOutcome> AcceptPageAsync(string pluginId, PluginConfigurationPageSession page,
+        TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var type = ResolveCapability(pluginId)?.Capability.GetType() ?? page.GetType();
+        return RunAsync(pluginId, type, async token =>
         {
             var result = await page.AcceptAsync(token).WaitAsync(token);
             return new PluginConfigurationOutcome
             {
                 Status = !result.Success ? PluginConfigurationStatus.Failed : result.Canceled
                     ? PluginConfigurationStatus.Canceled : PluginConfigurationStatus.Succeeded,
-                Settings = new Dictionary<string, string?>(result.Settings, StringComparer.OrdinalIgnoreCase),
+                Settings = result.Settings,
                 Error = result.Success ? null : result.Error ?? "The plugin configuration failed."
             };
         }, timeout, cancellationToken);
+    }
 
     /// <summary>
     /// Persists an already validated batch. Headless hosts can also use the store directly.
     /// Consumer failures are reported independently: persisted values remain authoritative.
     /// </summary>
-    public void SaveSettings(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings)
+    public void SaveSettings(IReadOnlyDictionary<string, PluginSettingsSnapshot> settings)
     {
         _ = SaveSettings(settings, static () => true);
     }
 
-    /// <summary>Persists a settings batch only when its deferred external settings commit succeeds.</summary>
-    public bool SaveSettings(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings,
+    /// <summary>Persists a typed settings batch only when its deferred external settings commit succeeds.</summary>
+    public bool SaveSettings(IReadOnlyDictionary<string, PluginSettingsSnapshot> settings,
         Func<bool> commitDeferredSettings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -135,12 +153,12 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
 
         foreach (var plugin in pluginManager.AvailablePlugins)
         {
-            if (!settings.TryGetValue(plugin.Id, out var values)) continue;
-            foreach (var consumer in plugin.Capabilities.OfType<IPluginSettingsConsumer>())
+            if (!settings.ContainsKey(plugin.Id))
             {
-                try { consumer.ApplySettings(values); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "configure", exception); }
+                continue;
             }
+
+            ApplyConsumers(plugin);
         }
 
         return true;
@@ -151,11 +169,25 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
     {
         foreach (var plugin in pluginManager.Plugins)
         {
-            var values = store.GetSettings(plugin.Id);
-            foreach (var consumer in plugin.Capabilities.OfType<IPluginSettingsConsumer>())
+            ApplyConsumers(plugin);
+        }
+    }
+
+    private void ApplyConsumers(DiscoveredPlugin plugin)
+    {
+        foreach (var capability in plugin.Capabilities)
+        {
+            foreach (var settingsType in PluginConfigurationReflection.GetConsumerContracts(capability.GetType()))
             {
-                try { consumer.ApplySettings(values); }
-                catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "configure", exception); }
+                try
+                {
+                    var snapshot = store.GetSnapshot(plugin.Id, settingsType);
+                    PluginConfigurationReflection.ApplySettings(capability, settingsType, snapshot.ToObject());
+                }
+                catch (Exception exception)
+                {
+                    PluginFailure.Publish(capability.GetType(), "configure", exception);
+                }
             }
         }
     }
@@ -189,22 +221,38 @@ public sealed class PluginConfigurationManager(PluginManager pluginManager, Plug
         }
     }
 
-    private static async Task DisposeAbandonedPageAsync(Task<PluginConfigurationPage> task)
+    private static async Task DisposeAbandonedPageAsync(Task<object> task, Type settingsType)
     {
-        try { (await task).Dispose(); }
-        catch (Exception exception) { PluginFailure.Publish(typeof(PluginConfigurationPage), "configure", exception); }
+        try { PluginConfigurationReflection.DisposePage(await task, settingsType); }
+        catch (Exception exception) { PluginFailure.Publish(typeof(PluginConfigurationPageSession), "configure", exception); }
     }
 
-    private IPluginConfigurationCapability? ResolveCapability(string? pluginId) => pluginManager.AvailablePlugins
-        .Where(p => p.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase))
-        .SelectMany(p => p.Capabilities.OfType<IPluginConfigurationCapability>()).FirstOrDefault();
+    private (IPluginCapability Capability, Type SettingsType)? ResolveCapability(string? pluginId)
+    {
+        foreach (var plugin in pluginManager.AvailablePlugins)
+        {
+            if (!plugin.Id.Equals(pluginId, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
 
-    private static bool OffersConfiguration(IPluginConfigurationCapability capability, string configurationId)
+            var capability = PluginConfigurationReflection.FindConfigurationCapability(plugin, out var settingsType);
+            if (capability is not null)
+            {
+                return (capability, settingsType);
+            }
+        }
+
+        return null;
+    }
+
+    private static bool OffersConfiguration(IPluginCapability capability, Type settingsType, string configurationId)
     {
         try
         {
-            return capability.Configurations.Any(descriptor =>
-                descriptor.ConfigurationId.Equals(configurationId, StringComparison.OrdinalIgnoreCase));
+            return PluginConfigurationReflection.GetConfigurations(capability, settingsType)
+                .Any(descriptor =>
+                    descriptor.ConfigurationId.Equals(configurationId, StringComparison.OrdinalIgnoreCase));
         }
         catch (Exception exception)
         {

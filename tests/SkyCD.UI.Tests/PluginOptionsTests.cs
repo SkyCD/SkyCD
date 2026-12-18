@@ -19,6 +19,9 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.Plugin.Runtime.Configuration;
+using SkyCD.Plugin.Runtime.Storage;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
@@ -31,6 +34,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.Plugin.Host.SettingsFixture;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.UI.Tests;
 
@@ -879,7 +883,17 @@ public sealed class PluginOptionsTests : IDisposable
     }
 }
 
-public sealed class OptionsTestCapability : IPluginConfigurationCapability, IPluginSettingsConsumer
+public sealed class OptionsTestSettings : IModel
+{
+    public string? Value { get; set; }
+
+    public string? Other { get; set; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
+}
+
+public sealed class OptionsTestCapability : IPluginConfigurationCapability<OptionsTestSettings>, IPluginSettingsConsumer<OptionsTestSettings>
 {
     public static bool UseMultiplePages { get; set; }
     public static bool Invalid { get; set; }
@@ -907,20 +921,24 @@ public sealed class OptionsTestCapability : IPluginConfigurationCapability, IPlu
         Applied = null;
     }
 
-    public async Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
+    public async Task<PluginConfigurationPage<OptionsTestSettings>> CreatePageAsync(
+        PluginConfigurationRequest<OptionsTestSettings> request,
         CancellationToken cancellationToken = default)
     {
         if (FailCreation) throw new InvalidOperationException("Deliberate test creation failure");
         if (DelayCreation) await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
-        var key = request.ConfigurationId == "options.second" ? "other" : "value";
+        var otherPage = request.ConfigurationId == "options.second";
         TextBox? input = null;
         object CreateContent()
         {
             if (NonEmbeddableContent) return "not an Avalonia control";
-            return input = new TextBox { Text = request.CurrentSettings.GetValueOrDefault(key) ?? "initial" };
+            return input = new TextBox
+            {
+                Text = (otherPage ? request.CurrentSettings.Other : request.CurrentSettings.Value) ?? "initial"
+            };
         }
 
-        return new PluginConfigurationPage(
+        return new PluginConfigurationPage<OptionsTestSettings>(
             CreateContent,
             async token =>
             {
@@ -928,17 +946,21 @@ public sealed class OptionsTestCapability : IPluginConfigurationCapability, IPlu
                     ? token.Register(() => throw new InvalidOperationException("Deliberate test cancellation failure"))
                     : default;
                 if (DelayAcceptance) await Task.Delay(TimeSpan.FromSeconds(10), token);
-                return new PluginConfigurationResult
+                var accepted = new OptionsTestSettings
+                {
+                    Value = otherPage ? request.CurrentSettings.Value : input?.Text ?? "initial",
+                    Other = otherPage ? input?.Text ?? "initial" : request.CurrentSettings.Other,
+                    Extra = request.CurrentSettings.Extra
+                };
+                return new PluginConfigurationResult<OptionsTestSettings>
                 {
                     Success = !Invalid,
                     Error = Invalid ? "Invalid test draft" : null,
-                    Settings = new Dictionary<string, string?>(request.CurrentSettings, StringComparer.OrdinalIgnoreCase)
-                    {
-                        [key] = input?.Text ?? "initial"
-                    }
+                    Settings = accepted
                 };
             }, () => Disposals++);
     }
 
-    public void ApplySettings(IReadOnlyDictionary<string, string?> settings) => Applied = settings;
+    public void ApplySettings(OptionsTestSettings settings) =>
+        Applied = PluginModelSerializer.ToLegacyStrings(PluginSettingsSnapshot.FromModel(settings).Values);
 }

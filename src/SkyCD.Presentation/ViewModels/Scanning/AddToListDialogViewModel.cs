@@ -182,7 +182,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     public bool HasCaptureSetup => SelectedCaptureOption is not null;
     [ObservableProperty] private object? captureSetupContent;
-    private PluginConfigurationPage? captureSetupPage;
+    private PluginFormPage? captureSetupPage;
     private bool captureSetupOmitted;
     private CancellationTokenSource? captureSetupCancellation;
     private Task? captureSetupTask;
@@ -201,7 +201,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     private async Task LoadCaptureSetupCoreAsync(ILiveSource source, string folderType, string displayName, CancellationToken token)
     {
-        PluginConfigurationPage? created = null;
+        PluginFormPage? created = null;
         try
         {
             var parentId = CanTargetSelectedFolder
@@ -236,7 +236,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static void DisposeSourceSetupPage(PluginConfigurationPage? page)
+    private static void DisposeSourceSetupPage(PluginFormPage? page)
     {
         try { page?.Dispose(); }
         catch (Exception) { /* Plugin cleanup must not prevent the host from closing. */ }
@@ -278,7 +278,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
                     result.Canceled ? TextKeys.PluginConfigurationCanceled : TextKeys.PluginConfigurationRejected, CaptureSourceDisplayName);
                 return false;
             }
-            acceptedCaptureSettings = new Dictionary<string, string?>(result.Settings);
+            acceptedCaptureSettings = new Dictionary<string, string?>(result.Values);
             CaptureMessage = null;
             return true;
         }

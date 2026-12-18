@@ -67,9 +67,9 @@ public sealed class StoreCapability : ILiveSource
     public LiveSourceType Type => LiveSourceType.InternetSource;
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.store"];
 
-    public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
+    public Task<PluginFormPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
         string? catalogParentId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<PluginConfigurationPage?>(null);
+        Task.FromResult<PluginFormPage?>(null);
 
     public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
         RecordAsync("register", cancellationToken);

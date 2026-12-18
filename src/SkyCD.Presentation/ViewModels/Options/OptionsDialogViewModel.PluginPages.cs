@@ -218,7 +218,7 @@ public partial class OptionsDialogViewModel
     }
 
     private async Task<bool> PreparePluginSettingsAsync(
-        Dictionary<string, IReadOnlyDictionary<string, string?>> settings, List<OptionsSettingCategory> deferred)
+        Dictionary<string, PluginSettingsSnapshot> settings, List<OptionsSettingCategory> deferred)
     {
         foreach (var category in SettingCategories.Where(category => category.PluginPage?.IsVisited == true).ToArray())
         {
@@ -243,37 +243,15 @@ public partial class OptionsDialogViewModel
     }
 
     private static void MergePluginPageSettings(
-        Dictionary<string, IReadOnlyDictionary<string, string?>> settings,
+        Dictionary<string, PluginSettingsSnapshot> settings,
         OptionsPluginPage page,
-        IReadOnlyDictionary<string, string?> accepted)
+        PluginSettingsSnapshot accepted)
     {
         var pluginId = page.Registration.PluginId;
-        if (!settings.TryGetValue(pluginId, out var previous))
-        {
-            settings[pluginId] = accepted;
-            return;
-        }
-
-        // Each draft is loaded independently. Apply only changes relative to this draft's own baseline
-        // so an unchanged value does not replace an edit accepted from another page.
-        var merged = new Dictionary<string, string?>(previous, StringComparer.OrdinalIgnoreCase);
-        foreach (var (key, value) in accepted)
-        {
-            if (!page.InitialSettings.TryGetValue(key, out var initialValue) || value != initialValue)
-            {
-                merged[key] = value;
-            }
-        }
-
-        foreach (var key in page.InitialSettings.Keys)
-        {
-            if (!accepted.ContainsKey(key))
-            {
-                merged.Remove(key);
-            }
-        }
-
-        settings[pluginId] = merged;
+        var initial = page.InitialSettings ?? accepted;
+        settings[pluginId] = settings.TryGetValue(pluginId, out var previous)
+            ? PluginSettingsSnapshot.Merge(previous, initial, accepted)
+            : accepted;
     }
 
     private bool CommitDeferredPluginSettings(List<OptionsSettingCategory> deferred)
@@ -294,7 +272,7 @@ public partial class OptionsDialogViewModel
         return true;
     }
 
-    private bool SavePluginSettings(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings,
+    private bool SavePluginSettings(IReadOnlyDictionary<string, PluginSettingsSnapshot> settings,
         Func<bool> commitDeferredSettings)
     {
         try

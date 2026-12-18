@@ -865,9 +865,9 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         public LiveSourceType Type { get; init; } = LiveSourceType.InternetSource;
 
-        public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
+        public Task<PluginFormPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
             string? catalogParentId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PluginConfigurationPage?>(null);
+            Task.FromResult<PluginFormPage?>(null);
 
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
 

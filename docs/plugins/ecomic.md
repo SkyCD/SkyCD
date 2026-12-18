@@ -15,13 +15,13 @@ Three independently discovered capabilities in one assembly:
 |---|---|---|
 | ComicInfo metadata, preferred name, writer tags | `EComicMetadataPlugin : IMetadataGatherer` | `skycd.ecomic.metadata` |
 | First-page cover | `EComicCoverPlugin : IMetadataGatherer` | `skycd.ecomic.preview` |
-| Configuration surface | `EComicConfigurationPlugin : IPluginConfigurationCapability` | `ecomic.settings` |
+| Configuration surface | `EComicConfigurationPlugin : IPluginConfigurationCapability<TSettings>` | `ecomic.settings` |
 
 The two gatherers use `GatherAsync` with `MetadataGatheringInput` and write into the supplied
 property dictionary. The cover gatherer publishes JPEG bytes under `KnownPropertyKeys.Thumbnail`;
 unsupported or unreadable inputs return `MetadataGatheringResult.Skip` without a thumbnail.
 
-Both extraction capabilities also implement `IPluginSettingsConsumer`, so a saved option applies to the next
+Both extraction capabilities also implement `IPluginSettingsConsumer<TSettings>`, so a saved option applies to the next
 indexing pass without a restart. Discovery uses assembly metadata and implemented capability types only —
 there is no `plugin.json`. The standalone assembly test checks that the assembly exposes plugin capability
 types and a `PluginId` attribute.

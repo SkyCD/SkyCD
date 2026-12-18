@@ -43,18 +43,18 @@ public class AddToListCaptureSourceTests
         public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
             Task.CompletedTask;
         public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
-        public TaskCompletionSource<PluginConfigurationPage>? Pending { get; set; }
+        public TaskCompletionSource<PluginFormPage>? Pending { get; set; }
         public CancellationToken SetupToken { get; private set; }
 
-        public PluginConfigurationPage CreatePage() => new(() => new Control(), _ =>
-            Task.FromResult(new PluginConfigurationResult
+        public PluginFormPage CreatePage() => new(() => new Control(), _ =>
+            Task.FromResult(new PluginFormResult
             {
                 Success = !Invalid,
                 Error = Invalid ? "Invalid test draft" : null,
-                Settings = new Dictionary<string, string?> { ["account_id"] = "account-1" }
+                Values = new Dictionary<string, string?> { ["account_id"] = "account-1" }
             }), () => Disposals++);
 
-        public async Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath, string? catalogParentId,
+        public async Task<PluginFormPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath, string? catalogParentId,
             CancellationToken cancellationToken = default)
         {
             Context = (folderType, catalogPath, catalogParentId);
@@ -108,7 +108,7 @@ public class AddToListCaptureSourceTests
     [Fact]
     public async Task APageThatFinishesAfterSwitchingIsDisposed()
     {
-        var first = new SetupProvider { Pending = new TaskCompletionSource<PluginConfigurationPage>() };
+        var first = new SetupProvider { Pending = new TaskCompletionSource<PluginFormPage>() };
         var second = new SetupProvider { OmitPage = true };
         using var vm = CreateViewModel(new AddToListCaptureSource("first", "Camera", first, "camera"), new("second", "File", second, "file"));
         vm.SourceMode = AddToListSourceMode.CaptureSource;

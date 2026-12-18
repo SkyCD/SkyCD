@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,7 +10,6 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Host.Exceptions;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
 
 namespace SkyCD.Plugin.Host.Media;
@@ -26,7 +24,7 @@ public sealed partial class MediaExtensionManager
 {
     private readonly MediaProvider[] providers;
     private readonly MediaExecutionLimits limits;
-    private readonly Func<string, IReadOnlyDictionary<string, string?>>? settingsSource;
+    private readonly Func<string, IPluginCapability, string?>? settingsApplier;
     private readonly SemaphoreSlim slots;
     private readonly ILogger<MediaExtensionManager>? logger;
 
@@ -35,14 +33,14 @@ public sealed partial class MediaExtensionManager
     public MetadataSuggestionsService Suggestions { get; }
 
     public MediaExtensionManager(IEnumerable<MediaProvider> providers, MediaExecutionLimits? limits = null,
-        Func<string, IReadOnlyDictionary<string, string?>>? settingsSource = null,
+        Func<string, IPluginCapability, string?>? settingsApplier = null,
         ILogger<MediaExtensionManager>? logger = null, MetadataWorkQueue? metadataQueue = null,
         Func<IEnumerable<IProvidesMetadataSuggestions>>? resolveSuggestions = null)
     {
         this.providers = providers.Where(IsMetadataProvider).ToArray();
         lookupProviders = new(() => SelectLookupProviders(this.providers));
         this.limits = limits ?? new MediaExecutionLimits();
-        this.settingsSource = settingsSource;
+        this.settingsApplier = settingsApplier;
         this.logger = logger;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.SourceBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.ArtifactBytes);
@@ -167,7 +165,7 @@ public sealed partial class MediaExtensionManager
     {
         ArgumentNullException.ThrowIfNull(item);
 
-        var revisions = SettingsRevisions(ApplySettings());
+        var revisions = ApplySettings();
         var identities = new List<MediaProviderIdentity>();
         foreach (var (provider, descriptor) in SelectProviders(selection, CancellationToken.None))
         {
@@ -187,66 +185,32 @@ public sealed partial class MediaExtensionManager
     }
 
     /// <summary>
-    /// Pushes the persisted settings of each plugin to its capability before descriptors are resolved, so a
+    /// Pushes the persisted typed settings of each plugin capability before descriptors are resolved, so a
     /// configured extension list or an enabled/disabled option is visible to matching and extraction alike.
-    /// Returns the settings that were pushed, keyed by plugin.
+    /// Returns the stable per-plugin settings revision used by provider identities.
     /// </summary>
-    private Dictionary<string, IReadOnlyDictionary<string, string?>> ApplySettings()
+    private Dictionary<string, string> ApplySettings()
     {
-        var byPlugin = new Dictionary<string, IReadOnlyDictionary<string, string?>>(StringComparer.OrdinalIgnoreCase);
-        if (settingsSource is null)
+        var revisions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (settingsApplier is null)
         {
-            return byPlugin;
+            return revisions;
         }
 
         foreach (var provider in providers)
         {
-            if (provider.Capability is not IPluginSettingsConsumer consumer)
-            {
-                continue;
-            }
-
             try
             {
-                if (!byPlugin.TryGetValue(provider.PluginId, out var settings))
+                var revision = settingsApplier(provider.PluginId, provider.Capability);
+                if (!string.IsNullOrEmpty(revision))
                 {
-                    settings = settingsSource(provider.PluginId)
-                               ?? new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-                    byPlugin[provider.PluginId] = settings;
+                    revisions[provider.PluginId] = revision;
                 }
-
-                consumer.ApplySettings(settings);
             }
             catch (Exception exception)
             {
                 PluginFailure.Publish(provider.Capability.GetType(), "media-settings", exception);
             }
-        }
-
-        return byPlugin;
-    }
-
-    /// <summary>
-    /// Stable per-plugin digest of the persisted settings; empty when none are stored. Providers report it in
-    /// their identity, so changing an option makes earlier cached results stale like a schema change does.
-    /// </summary>
-    private static Dictionary<string, string> SettingsRevisions(
-        Dictionary<string, IReadOnlyDictionary<string, string?>> settingsByPlugin)
-    {
-        var revisions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (pluginId, settings) in settingsByPlugin)
-        {
-            if (settings.Count == 0)
-            {
-                continue;
-            }
-
-            var canonical = string.Join('\n', settings
-                .Where(setting => !string.IsNullOrWhiteSpace(setting.Key))
-                .OrderBy(setting => setting.Key, StringComparer.Ordinal)
-                .Select(setting => setting.Key + '=' + setting.Value));
-            revisions[pluginId] = Convert.ToHexString(SHA256.HashData(Encoding.Unicode.GetBytes(canonical)))
-                .ToLowerInvariant();
         }
 
         return revisions;

@@ -699,10 +699,10 @@ public sealed class AddToListWindowLayoutTests
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
         public Control Content { get; } = new TextBox { Classes = { "source-field" } };
 
-        public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
+        public Task<PluginFormPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
             string? catalogParentId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PluginConfigurationPage?>(new(() => Content,
-                _ => Task.FromResult(new PluginConfigurationResult { Success = true })));
+            Task.FromResult<PluginFormPage?>(new(() => Content,
+                _ => Task.FromResult(new PluginFormResult { Success = true })));
 
         public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
             Task.CompletedTask;

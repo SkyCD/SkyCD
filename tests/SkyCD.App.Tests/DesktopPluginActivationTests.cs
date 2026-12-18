@@ -15,6 +15,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -84,7 +85,12 @@ public sealed class DesktopPluginActivationTests
         Capabilities = [capability]
     };
 
-    private sealed class SettingsAwareCapability : IPluginSettingsConsumer, IActivatablePluginCapability
+    private sealed class SettingsAwareSettings : IModel
+    {
+        public string? Backend { get; set; }
+    }
+
+    private sealed class SettingsAwareCapability : IPluginSettingsConsumer<SettingsAwareSettings>, IActivatablePluginCapability
     {
         public Action? OnStop { get; init; }
 
@@ -92,8 +98,7 @@ public sealed class DesktopPluginActivationTests
 
         public string? BackendAtActivation { get; private set; }
 
-        public void ApplySettings(IReadOnlyDictionary<string, string?> settings) =>
-            Backend = settings.GetValueOrDefault("backend");
+        public void ApplySettings(SettingsAwareSettings settings) => Backend = settings.Backend;
 
         public Task ActivateAsync(CancellationToken cancellationToken = default)
         {

@@ -13,6 +13,8 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Plugins;
 
+using SkyCD.Plugin.Runtime.Configuration;
+
 namespace SkyCD.Presentation.ViewModels;
 
 public partial class OptionsDialogViewModel : ObservableObject, IDisposable
@@ -544,7 +546,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         // OK commits the field like Enter does; the plugin pages below must reflect the typed folder.
         await CommitPluginPathAsync();
         if (disposed) return;
-        var pluginSettings = new Dictionary<string, IReadOnlyDictionary<string, string?>>(StringComparer.OrdinalIgnoreCase);
+        var pluginSettings = new Dictionary<string, PluginSettingsSnapshot>(StringComparer.OrdinalIgnoreCase);
         var deferredSettings = new List<OptionsSettingCategory>();
         if (!await PreparePluginSettingsAsync(pluginSettings, deferredSettings) || disposed) return;
         if (!ValidateRuntimeSelections()) return;

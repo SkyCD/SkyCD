@@ -17,7 +17,7 @@ public partial class AddToListDialogViewModel
 {
     private CancellationTokenSource? liveInternetSetupLifetime;
     private Task<bool>? liveInternetSetupTask;
-    private PluginConfigurationPage? liveInternetSetupPage;
+    private PluginFormPage? liveInternetSetupPage;
 
     [ObservableProperty] private object? liveInternetSetupContent;
     [ObservableProperty] private string? liveInternetSetupMessage;
@@ -43,7 +43,7 @@ public partial class AddToListDialogViewModel
 
     private async Task<bool> LoadLiveInternetSetupAsync(AddToListInternetSource selection, CancellationToken token)
     {
-        PluginConfigurationPage? page = null;
+        PluginFormPage? page = null;
         try
         {
             var parentId = IsTargetSelectedFolder
@@ -124,7 +124,7 @@ public partial class AddToListDialogViewModel
                 return false;
             }
 
-            AcceptedLiveInternetSettings = new Dictionary<string, string?>(result.Settings);
+            AcceptedLiveInternetSettings = new Dictionary<string, string?>(result.Values);
             return true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
