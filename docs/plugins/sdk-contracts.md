@@ -100,9 +100,12 @@ envelope so the catalog can be unlocked later.
 - `IModalPluginCapability`
   - Declares modal descriptors with size hints, permission requirements, and typed input/output contracts
   - Uses `ModalPayload` (`TypeId` + value) for input/output envelopes
-- `IPluginConfigurationCapability` (`Capabilities.Configuration`)
+- `IPluginConfigurationCapability<TSettings>` (`Capabilities.Configuration`)
   - The single mechanism for contributing pages to Tools > Options (`PluginConfigurationDescriptor`)
-  - Contributes one or more pages; each page is rendered in the Options sidebar and owns its content
+  - Contributes one or more typed settings pages; each page is rendered in the Options sidebar and owns its content
+- `IPluginSettingsConsumer<TSettings>` (`Capabilities.Configuration`)
+  - Receives the plugin's typed persisted settings before capabilities run and after Options saves, so a
+    persisted change applies without restarting the host
 - `ICliPluginCapability`
   - Marker contract for plugin-provided CLI command classes
   - A command class declares its path with `[Command]`/`[Subcommand]` attributes and joins the
@@ -172,52 +175,80 @@ provider is lost. The saved enabled state of the replaced plugin is carried over
 that have no explicit choice, and the replaced plugin is hidden from Options while a replacement
 stays installed. Removing the replacement makes the old plugin visible and available again.
 
-## Plugin document storage
+## Plugin storage and typed settings
 
-Inject `IPluginDatabaseService` for application-wide records such as trusted remote host keys or ACP agent settings.
-The desktop and CLI hosts namespace collections by plugin ID. The collections survive restarts and are available
-without an open catalog. Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates
-an independent collection that is deleted when its handle is disposed.
+Models exchanged with catalog and plugin repositories implement `SkyCD.SDK.Models.IModel`, and catalog,
+plugin-table and plugin-settings repositories implement `SkyCD.SDK.Repositories.IRepository<TModel>` with
+database-backed `Query()`.
+
+Inject `IPluginDatabaseService` for plugin-owned application data such as trusted remote host keys, location
+presets or ACP agent settings. The desktop and CLI hosts scope storage by plugin ID in the local application
+database. It survives restarts and is available without an open catalog, and a plugin cannot read or write
+another plugin's settings or tables.
+
+- `OpenMainTable<TSettings>()` returns `IPluginSettingsRepository<TSettings>` for the shared main plugin
+  table, which physically stores one record per plugin while the host isolates each record to its owner.
+  `Get()` returns persisted settings or a default instance; `Save(settings)` replaces the plugin's record.
+  Use `class, IModel, new()` settings models with public CLR properties; property names are persisted as
+  camel-case JSON. Legacy dictionary values remain readable when they match the typed model.
+- `OpenTable<TRecord>(name)` returns `IPluginTableRepository<TRecord>` for a plugin-owned named table used
+  for lists and advanced data. Records implement `IPluginRecord` with a stable string `Id`. The repository
+  offers `Name`, `Query()`, `Get(id)`, `GetAll()`, `Upsert(record)` and `Delete(id)`.
+- `Query()` returns a database-backed `IQueryable<TRecord>` mirroring the catalog query API. Filters,
+  ordering, paging, scalar projections, `Count`, `LongCount` and `Any` over supported scalar properties and
+  captured values run in the plugin store. Unsupported expressions throw `NotSupportedException` when
+  executed.
+- `CreateTemporaryTable<TRecord>(name)` returns `IPluginTemporaryTableRepository<TRecord>`. Each call
+  creates an independent operation-scoped table that is deleted when the handle is disposed; disposing a
+  temporary table makes it unusable.
+
+The typed settings model used by the main table and the model exchanged through Options configuration are
+the same record. `IPluginDatabaseService` exposes that persisted data to capabilities, while Options pages
+edit a draft that the host validates and persists only on Save.
 
 Use `ICatalogService` and live-source folder registration for records that belong to a catalog. Live writes use
 the token issued by the host for the source folder.
 
 ## Embedded Options configuration (SDK 2.0 migration, #828)
 
-`IPluginConfigurationCapability.CreatePageAsync(request, cancellationToken)` replaces the former
+`IPluginConfigurationCapability<TSettings>.CreatePageAsync(request, cancellationToken)` replaces the former
 modal `ConfigureAsync` contract. Recompile configuration plugins against SDK 2.0; remove their
 configuration Windows and the descriptor's Width/Height arguments. Other capabilities are unchanged.
 
 SDK 3.0 (#1340) makes this the only Options mechanism: plugins contribute one or more pages through
 `Configurations`, operational surfaces such as the catalog contacts manager or the AI provider settings
-are configuration pages too, and `IOptionsPageCapability` no longer exists.
+are configuration pages too, and `IOptionsPageCapability` no longer exists. SDK 3.0.0-alpha.95 replaces
+the dictionary-based settings request/result and consumer contracts with typed settings models.
 
 - `PluginConfigurationDescriptor(ConfigurationId, Title, Group, Order)` identifies one page. Keep the ID
   stable; the host uses plugin ID plus configuration ID, not the possibly duplicated/translated title.
   `Group` is optional: pages sharing a group are nested under one parent in the Options sidebar, while
   pages without a group stay top-level. `Order` sorts plugin pages; lower values come first.
-- Return a fresh `PluginConfigurationPage` for each Options session. Its `createContent` callback must
+- `PluginConfigurationRequest<TSettings>` carries `ConfigurationId` and typed `CurrentSettings`. Return a
+  fresh `PluginConfigurationPage<TSettings>` for each Options session. Its `createContent` callback must
   return an embeddable Avalonia `Control`, never a `Window`. The framework-neutral `object` boundary
   keeps Avalonia out of the abstractions/runtime assemblies. Content is created lazily on the UI thread.
 - Load `request.CurrentSettings` into a private editor. The page and control are retained when navigating,
   searching, or disabling/re-enabling the plugin within the same dialog.
-- The page's `AcceptAsync` callback validates and returns a snapshot in `PluginConfigurationResult`.
+- The page's `AcceptAsync` callback validates and returns a typed `PluginConfigurationResult<TSettings>`.
   It may run repeatedly after a failed Save. Plugin-side work belongs here, not in `CreatePageAsync`:
   a page that manages host state accepts by performing that work and returning `request.CurrentSettings`
   unchanged, while a settings page must not persist settings or change consumers itself.
   A validation failure stays inline on that page and prevents Options from closing.
 - A draft that cannot be created or embedded is reported inline on its page but contributes no settings,
   so it does not block saving built-in or other plugin settings. Its category remains available for review.
-- The host validates all visited, enabled pages before committing through `PluginConfigurationStore`,
-  then applies settings to `IPluginSettingsConsumer` instances. Unvisited or disabled pages are not saved.
-  Cancel/close disposes drafts without accepting them; supply a disposal callback for owned resources.
+- The host validates all visited, enabled pages before committing typed snapshots through
+  `PluginConfigurationStore`, then applies settings to `IPluginSettingsConsumer<TSettings>` instances.
+  Unvisited or disabled pages are not saved. Cancel/close disposes drafts without accepting them; supply a
+  disposal callback for owned resources.
 - Creation and acceptance must honor cancellation and return promptly. Asynchronous timeouts appear inline;
   the host disposes late-created pages. Synchronous UI callbacks must not block: in-process plugins cannot
   be forcibly terminated. A failed or timed-out load is retried when the page is selected again, without
   retrying on a timer.
-- CLI/headless hosts use `PluginConfigurationStore.GetSettings` / `SaveSettings` without creating a page.
-  They may also create/accept a page without accessing `Content` to normalize a settings dictionary.
-  `PluginConfigurationManager.SaveSettings` additionally refreshes currently loaded consumers.
+- CLI/headless hosts can use `PluginConfigurationStore` with typed snapshots without creating a page; legacy
+  dictionary access stays available for migrations. They may also create/accept a page without accessing
+  `Content` to normalize settings. `PluginConfigurationManager.SaveSettings` additionally refreshes
+  currently loaded consumers.
 
 See the [Sample Configuration source](https://github.com/SkyCD/SkyCD.Plugin.Sample.Config/tree/main/src/SkyCD.Plugin.Sample.Config/Configuration) for the editor, lazy control and acceptance callbacks. The four production
 examples are Audio, EBook, EComic and Fonts. Discovery remains assembly/capability based.
@@ -237,7 +268,7 @@ before the first package is published.
 
 Request `IUserConfigurationService` from `SkyCD.SDK.Services` in the plugin capability constructor.
 Call `OpenPageAsync` with a `PluginConfigurationDescriptor.ConfigurationId` from that plugin's
-`IPluginConfigurationCapability.Configurations`. The desktop host selects that page in Options and
+`IPluginConfigurationCapability<TSettings>.Configurations`. The desktop host selects that page in Options and
 the task completes when Options closes. If the page or desktop UI is unavailable, the task completes
 without opening a dialog.
 

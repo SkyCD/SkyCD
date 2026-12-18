@@ -24,6 +24,7 @@ using PluginLogger = SkyCD.SDK.Capabilities.Logging.ILogger;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
+using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Plugin.Runtime.Security;
@@ -448,9 +449,10 @@ public sealed class DiscoveredPluginFactory
     {
         try
         {
-            if (capability is IPluginConfigurationCapability configuration)
+            if (PluginConfigurationReflection.TryGetConfigurationContract(capability.GetType(),
+                    out var settingsType))
             {
-                _ = configuration.Configurations;
+                _ = PluginConfigurationReflection.GetConfigurations(capability, settingsType);
             }
 
             return true;

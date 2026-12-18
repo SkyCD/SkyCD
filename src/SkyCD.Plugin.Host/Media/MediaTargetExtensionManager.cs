@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Indexing;
 
@@ -30,13 +31,16 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
     private readonly MetadataWorkQueue metadataQueue;
     private readonly IndexWorkItemSequence workItems;
     private readonly Func<string, IReadOnlyDictionary<string, string?>>? settingsResolver;
+    private readonly Func<string, IPluginCapability, string?>? settingsApplier;
 
     public MediaTargetExtensionManager(IEnumerable<MediaTargetProvider> providers,
-        Func<string, IReadOnlyDictionary<string, string?>>? settingsResolver = null, MetadataWorkQueue? metadataQueue = null, IndexWorkItemSequence? workItems = null)
+        Func<string, IReadOnlyDictionary<string, string?>>? settingsResolver = null, MetadataWorkQueue? metadataQueue = null,
+        IndexWorkItemSequence? workItems = null, Func<string, IPluginCapability, string?>? settingsApplier = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
         this.providers = providers.ToArray();
         this.settingsResolver = settingsResolver;
+        this.settingsApplier = settingsApplier;
         this.metadataQueue = metadataQueue ?? new MetadataWorkQueue();
         this.workItems = workItems ?? new IndexWorkItemSequence(new MediaExtensionManager(
             this.providers.Select(provider => new MediaProvider(provider.PluginId, provider.PluginVersion, provider.Capability)),
@@ -57,6 +61,7 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
         bool includeIndexing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
+        ApplySettings();
 
         var captures = new List<MediaTargetProviderCapture>();
         var pipeline = new MetadataPipeline(metadataQueue, MetadataPipeline.CreateCollection(target.Facts?.Where(pair => pair.Value is not null)
@@ -107,6 +112,26 @@ public sealed class MediaTargetExtensionManager : IMediaTargetMetadataProvider
             catch (Exception exception)
             {
                 PluginFailure.Publish(provider.ImplementationType, "media-target", exception);
+            }
+        }
+    }
+
+    private void ApplySettings()
+    {
+        if (settingsApplier is null)
+        {
+            return;
+        }
+
+        foreach (var provider in providers)
+        {
+            try
+            {
+                settingsApplier(provider.PluginId, provider.Capability);
+            }
+            catch (Exception exception)
+            {
+                PluginFailure.Publish(provider.ImplementationType, "media-target-settings", exception);
             }
         }
     }

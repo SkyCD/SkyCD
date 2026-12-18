@@ -25,7 +25,7 @@ public sealed class OptionsConfigurationNavigationTests
         });
         var plugin = factory.BuildFromAssembly(typeof(FixtureConfigurationCapability).Assembly);
         var menu = Assert.Single(plugin.Capabilities.OfType<IMenuPluginCapability>());
-        var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(menu);
+        var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability<FixtureSettings>>(menu);
         var page = Assert.Single(capability.Configurations);
 
         await menu.ExecuteMenuCommandAsync(FixtureConfigurationCapability.CommandId, new MenuCommandContext(), cancellation.Token);

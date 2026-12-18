@@ -7,12 +7,19 @@ using SkyCD.SDK.Attributes;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Models;
 
 [assembly: PluginId(SkyCD.Plugin.Host.SettingsFixture.FixtureConfigurationCapability.Id)]
 
 namespace SkyCD.Plugin.Host.SettingsFixture;
 
-public sealed class FixtureConfigurationCapability : IPluginConfigurationCapability, IMenuPluginCapability
+public sealed class FixtureSettings : IModel
+{
+    public string? Greeting { get; set; }
+    public string? Signature { get; set; }
+}
+
+public sealed class FixtureConfigurationCapability : IPluginConfigurationCapability<FixtureSettings>, IMenuPluginCapability
 {
     public const string Id = "fixture.configuration";
     public const string PageId = "fixture.configuration.general";
@@ -47,21 +54,22 @@ public sealed class FixtureConfigurationCapability : IPluginConfigurationCapabil
 
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations => [new(PageId, Title)];
 
-    public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
+    public Task<PluginConfigurationPage<FixtureSettings>> CreatePageAsync(
+        PluginConfigurationRequest<FixtureSettings> request,
         CancellationToken cancellationToken = default)
     {
         TextBox? input = null;
-        var greeting = request.CurrentSettings.GetValueOrDefault(Greeting) ?? DefaultGreeting;
-        var signature = request.CurrentSettings.GetValueOrDefault(Signature) ?? DefaultSignature;
-        return Task.FromResult(new PluginConfigurationPage(
+        var greeting = request.CurrentSettings.Greeting ?? DefaultGreeting;
+        var signature = request.CurrentSettings.Signature ?? DefaultSignature;
+        return Task.FromResult(new PluginConfigurationPage<FixtureSettings>(
             () => input = new TextBox { Text = greeting },
-            _ => Task.FromResult(new PluginConfigurationResult
+            _ => Task.FromResult(new PluginConfigurationResult<FixtureSettings>
             {
                 Success = true,
-                Settings = new Dictionary<string, string?>
+                Settings = new FixtureSettings
                 {
-                    [Greeting] = input?.Text ?? greeting,
-                    [Signature] = signature
+                    Greeting = input?.Text ?? greeting,
+                    Signature = signature
                 }
             })));
     }

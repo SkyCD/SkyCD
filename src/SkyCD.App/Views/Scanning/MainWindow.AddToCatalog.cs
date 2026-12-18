@@ -281,7 +281,7 @@ public partial class MainWindow
                         plugin.Id.Equals("skycd.locations", StringComparison.OrdinalIgnoreCase));
                     var presets = hasLocationsPlugin
                         ? ServiceProvider.Resolve<AppPluginStorageApiFactory>().ForPlugin("skycd.locations")
-                            .OpenCollection("location-presets").GetAll()
+                            .OpenTable<LocationPresetRecord>("location-presets").GetAll()
                         : null;
                     return vm.GetLocationChoices(presets);
                 }, preparationToken);

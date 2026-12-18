@@ -107,15 +107,15 @@ public sealed class AddToListLiveInternetSourceTests
         public bool Reject { get; init; }
         public int Disposals { get; private set; }
 
-        public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
+        public Task<PluginFormPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
             string? catalogParentId, CancellationToken cancellationToken = default)
         {
             Request = (folderType, catalogPath, catalogParentId);
-            return Task.FromResult<PluginConfigurationPage?>(new(() => Content, _ => Task.FromResult(new PluginConfigurationResult
+            return Task.FromResult<PluginFormPage?>(new(() => Content, _ => Task.FromResult(new PluginFormResult
             {
                 Success = !Reject,
                 Error = Reject ? "Select an account." : null,
-                Settings = new Dictionary<string, string?> { ["account"] = "selected" },
+                Values = new Dictionary<string, string?> { ["account"] = "selected" },
             }), () => Disposals++));
         }
 

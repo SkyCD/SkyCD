@@ -103,6 +103,26 @@ The four production configuration plugins and [Sample Configuration](https://git
 the new contract. See [SDK contracts](sdk-contracts.md#embedded-options-configuration-sdk-20-migration-828) for
 threading, draft ownership, cancellation and headless use. Other capability signatures are unchanged.
 
+## SDK 3.0 typed plugin storage and settings (alpha.95)
+
+Plugin settings and plugin-owned tables now use typed models, repositories and database-side queries that
+mirror the catalog repository API. Catalog records, plugin records and settings models implement `IModel`;
+their repositories implement `IRepository<TModel>`. The shared main table keeps one isolated record per plugin; named tables
+store plugin lists and advanced data; temporary tables are deleted on disposal. Options pages, consumers
+and the main-table repository exchange the same typed settings model.
+
+| Previous contract | SDK 3.0.0-alpha.95 replacement |
+|---|---|
+| `IPluginDatabaseService.OpenCollection(name)` / `IPluginCollection` | `OpenTable<TRecord>(name)` returning `IPluginTableRepository<TRecord>` (`TRecord : class, IPluginRecord`) |
+| `IPluginDatabaseService.CreateTemporaryCollection(name)` | `CreateTemporaryTable<TRecord>(name)` returning disposable `IPluginTemporaryTableRepository<TRecord>` |
+| `PluginDocumentRecord` with raw field dictionary | Plugin-defined typed `IPluginRecord` models persisted as camel-case JSON |
+| Dictionary-based `IPluginConfigurationCapability` / `PluginConfigurationRequest` / `Result` / `Page` | Generic `IPluginConfigurationCapability<TSettings>` with typed request, result and page models |
+| `IPluginSettingsConsumer` dictionary callback | `IPluginSettingsConsumer<TSettings>.ApplySettings(TSettings)` |
+| Shared settings dictionary record | `OpenMainTable<TSettings>()` typed settings repository over the same shared plugin record table |
+
+Existing stored values remain readable through legacy dictionary access and case-tolerant model
+deserialization. Plugin IDs, configuration IDs and stored settings keys keep their values.
+
 ## Capability Evolution
 - Additive capability changes should prefer new interfaces (e.g. `IMenuPluginCapabilityV2`) to avoid breaking existing plugins.
 - Host should probe capabilities dynamically at runtime.
