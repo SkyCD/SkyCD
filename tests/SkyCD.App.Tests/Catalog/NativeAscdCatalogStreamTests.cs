@@ -143,7 +143,7 @@ public sealed partial class NativeAscdCatalogStreamTests
         Assert.Equal(CatalogContentsState.Incomplete, source.ContentsState);
         Assert.Equal(1L, source.ChildrenCount);
         Assert.Equal("test.capture", source.Properties[KnownPropertyKeys.LiveSourceType]);
-        var configuration = CatalogRecordProjection.ReadSourceConfiguration(source);
+        var configuration = CatalogRecordProjection.ReadSourceConfigurationFields(source);
         Assert.Equal("https://example.test/stream", configuration["endpoint"]);
         Assert.Equal(protectedValue, configuration["password"]);
         Assert.Equal(protectedValue, source.Properties["Serial number"]);

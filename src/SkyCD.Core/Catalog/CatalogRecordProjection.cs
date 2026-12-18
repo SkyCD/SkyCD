@@ -20,10 +20,25 @@ internal static class CatalogRecordProjection
 {
     internal const string SourceTypeProperty = KnownPropertyKeys.LiveSourceType;
 
-    internal static IReadOnlyDictionary<string, object?> ReadSourceConfiguration(CatalogDocument document) =>
-        ReadSourceConfiguration(document.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration));
+    internal static ILiveSourceConfigurationModel ReadSourceConfiguration(object? value, Type modelType)
+    {
+        if (value is ILiveSourceConfigurationModel model && modelType.IsInstanceOfType(model))
+        {
+            return model;
+        }
 
-    internal static IReadOnlyDictionary<string, object?> ReadSourceConfiguration(object? value)
+        var normalized = NormalizeStorageContainers(value, 0);
+        var json = normalized is JsonElement element
+            ? element
+            : JsonSerializer.SerializeToElement(normalized ?? new object(), JsonSerializerOptions.Web);
+        return json.Deserialize(modelType, JsonSerializerOptions.Web) as ILiveSourceConfigurationModel
+            ?? throw new SourceRecordImportException();
+    }
+
+    internal static IReadOnlyDictionary<string, object?> ReadSourceConfigurationFields(CatalogDocument document) =>
+        ReadSourceConfigurationFields(document.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration));
+
+    internal static IReadOnlyDictionary<string, object?> ReadSourceConfigurationFields(object? value)
     {
         var normalized = NormalizeStorageContainers(value, 0);
         if (normalized is IReadOnlyDictionary<string, object?> fields)
@@ -37,7 +52,7 @@ internal static class CatalogRecordProjection
     }
 
     internal static bool IsSourceEnabled(CatalogDocument document) =>
-        ReadSourceConfiguration(document).GetValueOrDefault("isEnabled") is not false;
+        ReadSourceConfigurationFields(document).GetValueOrDefault("isEnabled") is not false;
 
     public static CatalogRecord Read(CatalogDocument document, bool readSourceConfiguration = false,
         IReadOnlySet<string>? secretNames = null, bool copyPropertyValues = false)
@@ -80,7 +95,7 @@ internal static class CatalogRecordProjection
         var folder = Read(document, readSourceConfiguration: true);
         var properties = new Dictionary<string, object?>(folder.Properties, StringComparer.Ordinal)
         {
-            [KnownPropertyKeys.LiveSourceConfiguration] = JsonSerializer.SerializeToElement(folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) ?? new object(), JsonSerializerOptions.Web).Deserialize(modelType, JsonSerializerOptions.Web) as ILiveSourceConfigurationModel ?? throw new SourceRecordImportException()
+            [KnownPropertyKeys.LiveSourceConfiguration] = ReadSourceConfiguration(folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration), modelType)
         };
         return folder with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
     }
@@ -104,7 +119,7 @@ internal static class CatalogRecordProjection
         }
         if (properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) is ILiveSourceConfigurationModel)
         {
-            properties[KnownPropertyKeys.LiveSourceConfiguration] = ReadSourceConfiguration(properties[KnownPropertyKeys.LiveSourceConfiguration]);
+            properties[KnownPropertyKeys.LiveSourceConfiguration] = ReadSourceConfigurationFields(properties[KnownPropertyKeys.LiveSourceConfiguration]);
         }
 
         return new CatalogDocument

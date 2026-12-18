@@ -1,4 +1,3 @@
-using System.Text.Json;
 using SkyCD.Core.Catalog;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
@@ -129,7 +128,7 @@ public partial class MainWindowViewModel
             properties[KnownPropertyKeys.Icon] = CatalogDocument.CaptureFolderIconGlyph;
         }
 
-        var model = JsonSerializer.SerializeToElement(configuration, JsonSerializerOptions.Web).Deserialize(configurationModelType, JsonSerializerOptions.Web) as ILiveSourceConfigurationModel ?? throw new SourceRecordImportException();
+        var model = CatalogRecordProjection.ReadSourceConfiguration(configuration, configurationModelType);
         properties[KnownPropertyKeys.LiveSourceConfiguration] = CatalogPropertyProtection.ProtectObject(
             KnownPropertyKeys.LiveSourceConfiguration, model, secretProperties);
         properties[CatalogRecordProjection.SourceTypeProperty] = folderType;
@@ -186,7 +185,7 @@ public partial class MainWindowViewModel
                 throw new SourceRecordImportException();
             }
 
-            await UpdateLiveSourceFolderPropertiesAsync(registration, CatalogRecordProjection.ReadSourceConfiguration(record.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration)), cancellationToken).ConfigureAwait(false);
+            await UpdateLiveSourceFolderPropertiesAsync(registration, CatalogRecordProjection.ReadSourceConfigurationFields(record.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration)), cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -279,7 +278,7 @@ public partial class MainWindowViewModel
             var folder = RequireLiveSourceFolder(registration);
             cancellationToken.ThrowIfCancellationRequested();
             var properties = new PropertiesCollection(folder.Properties);
-            var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfiguration(folder), StringComparer.Ordinal);
+            var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal);
             foreach (var (key, value) in settings)
             {
                 if (key == "isEnabled")
