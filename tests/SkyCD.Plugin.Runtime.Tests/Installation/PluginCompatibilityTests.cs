@@ -2,7 +2,8 @@ using System;
 using System.IO;
 using System.Reflection;
 using SkyCD.Plugin.Runtime.Discovery;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -49,9 +50,9 @@ public sealed class PluginCompatibilityTests
             MaxHostVersion = "4.0.0"
         };
 
-        Assert.True(snapshot.IsCompatibleWith(new Version(3, 5, 0)));
-        Assert.False(snapshot.IsCompatibleWith(new Version(4, 0, 1)));
-        Assert.Equal(new Version(3, 0, 0), snapshot.EffectiveMinHostVersion);
+        Assert.True(snapshot.IsCompatibleWith(new Version(3, 5, 0), PluginRuntimeProfile.DefaultMinHostVersion));
+        Assert.False(snapshot.IsCompatibleWith(new Version(4, 0, 1), PluginRuntimeProfile.DefaultMinHostVersion));
+        Assert.Equal(new Version(3, 0, 0), snapshot.GetEffectiveMinHostVersion(PluginRuntimeProfile.DefaultMinHostVersion));
         Assert.Equal(new Version(4, 0, 0), snapshot.EffectiveMaxHostVersion);
     }
 
@@ -68,15 +69,15 @@ public sealed class PluginCompatibilityTests
             MaxHostVersion = "bogus"
         };
 
-        Assert.True(snapshot.IsCompatibleWith(new Version(3, 5, 0)));
-        Assert.Equal(new Version(3, 0, 0), snapshot.EffectiveMinHostVersion);
+        Assert.True(snapshot.IsCompatibleWith(new Version(3, 5, 0), PluginRuntimeProfile.DefaultMinHostVersion));
+        Assert.Equal(new Version(3, 0, 0), snapshot.GetEffectiveMinHostVersion(PluginRuntimeProfile.DefaultMinHostVersion));
         Assert.Null(snapshot.EffectiveMaxHostVersion);
     }
 
     [Fact]
     public void Reader_ReadsSliceIdentityWithoutLoading()
     {
-        var attributes = PluginAssemblyAttributes.TryRead(SlicePath("Slice.dll"));
+        var attributes = PluginAssemblyAttributes.TryRead(SlicePath("Slice.dll"), PluginRuntimeProfile.Options);
 
         Assert.NotNull(attributes);
         Assert.Equal("SkyCD.Plugin.SlipSlice", attributes.AssemblyName);
@@ -89,7 +90,7 @@ public sealed class PluginCompatibilityTests
     [Fact]
     public void Reader_ReadsMissingMaxAsAbsent()
     {
-        var attributes = PluginAssemblyAttributes.TryRead(SlicePath("ForeignSlice.dll"));
+        var attributes = PluginAssemblyAttributes.TryRead(SlicePath("ForeignSlice.dll"), PluginRuntimeProfile.Options);
 
         Assert.NotNull(attributes);
         Assert.Equal("skycd.plugin.foreign-slice", attributes.PluginId);
@@ -101,13 +102,10 @@ public sealed class PluginCompatibilityTests
     public void Reader_ReturnsNullPluginIdForNonPluginAssembly()
     {
         var sdkPath = typeof(SkyCD.SDK.Attributes.PluginIdAttribute).Assembly.Location;
-        var attributes = PluginAssemblyAttributes.TryRead(sdkPath);
+        var attributes = PluginAssemblyAttributes.TryRead(sdkPath, PluginRuntimeProfile.Options);
 
         Assert.NotNull(attributes);
         Assert.Null(attributes.PluginId);
-        Assert.True(PluginAssemblyAttributes.IsSdkAssemblyName(attributes.AssemblyName));
-        Assert.False(PluginAssemblyAttributes.IsSdkAssemblyName("SkyCD.Plugin.Something"));
-        Assert.False(PluginAssemblyAttributes.IsSdkAssemblyName(null));
     }
 
     private static string SlicePath(string fileName) =>

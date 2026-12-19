@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Runtime.Installation;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
-using SkyCD.Plugin.Runtime.Marketplace.Services;
+using SkyCD.Runtime.PluginMarketplace.Installation;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
 using SkyCD.Plugin.Runtime.Marketplace.Transport;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
@@ -22,7 +22,7 @@ public sealed class PluginMarketplaceService(
     IPluginPackageInstaller installer,
     IPluginInstallStateSource installStates) : IPluginMarketplaceService, IDisposable
 {
-    private readonly MarketplacePluginArtwork artwork = new();
+    private readonly MarketplacePluginArtwork artwork = new(catalog.Options);
 
     public Task<PluginCatalogSnapshot> LoadAsync(bool forceRefresh, CancellationToken cancellationToken) =>
         LoadAsync(forceRefresh, static _ => { }, cancellationToken, cancellationToken);

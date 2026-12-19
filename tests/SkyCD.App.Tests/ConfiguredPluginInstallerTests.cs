@@ -11,7 +11,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.TestSupport;
 using Xunit;
 

@@ -23,7 +23,7 @@ using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Plugins;

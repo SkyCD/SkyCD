@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using SkyCD.Plugin.Runtime.Collections;
-using SkyCD.Plugin.Runtime.Loading;
+using SkyCD.Runtime.PluginMarketplace.Loading;
 using SkyCD.Plugin.Runtime.Documents;
 
 namespace SkyCD.Plugin.Runtime.Discovery;

@@ -2,10 +2,11 @@ using System;
 using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Runtime.Marketplace.Documents;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Plugin.Runtime.Marketplace.Repositories;
-using SkyCD.Plugin.Runtime.Marketplace.Services;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
 using SkyCD.Plugin.Runtime.Marketplace.Transport;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Transport;
 using SkyCD.TestSupport;
 using Xunit;
 
