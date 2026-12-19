@@ -29,6 +29,9 @@ public partial class OptionsDialogViewModel
     public Func<string, Task<bool>>? ConfirmPluginUninstallAsync { get; set; }
     public Func<string, Task>? ShowPluginUninstallUnavailableAsync { get; set; }
 
+    /// <summary>Lets the view play the row removal before the item leaves the installed list.</summary>
+    public Func<OptionsPluginItem, Task>? AnimatePluginRemovalAsync { get; set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPluginActionAlert))]
     private string pluginActionAlertMessage = string.Empty;
@@ -223,7 +226,7 @@ public partial class OptionsDialogViewModel
                 var result = await uninstaller.UninstallAsync(pluginId, CancellationToken.None);
                 if (result.IsSuccess)
                 {
-                    ApplyUninstalledPlugin(pluginId);
+                    await ApplyUninstalledPluginAsync(pluginId);
                     return;
                 }
 
@@ -241,7 +244,7 @@ public partial class OptionsDialogViewModel
             if (externalPluginRemoval is { } removal)
             {
                 var outcome = await removal.RemoveAsync(pluginId, CancellationToken.None);
-                ApplyExternalRemovalResult(displayName, pluginId, outcome);
+                await ApplyExternalRemovalResultAsync(displayName, pluginId, outcome);
             }
         }
         catch (Exception exception)
@@ -256,20 +259,20 @@ public partial class OptionsDialogViewModel
         }
     }
 
-    private void ApplyExternalRemovalResult(string displayName, string pluginId, ExternalPluginRemovalResult outcome)
+    private async Task ApplyExternalRemovalResultAsync(string displayName, string pluginId, ExternalPluginRemovalResult outcome)
     {
         switch (outcome.Status)
         {
             case ExternalPluginRemovalStatus.Removed:
-                ApplyUninstalledPlugin(pluginId);
+                await ApplyUninstalledPluginAsync(pluginId);
                 break;
             case ExternalPluginRemovalStatus.FilesAlreadyGone:
-                ApplyUninstalledPlugin(pluginId);
+                await ApplyUninstalledPluginAsync(pluginId);
                 PluginActionAlertMessage = LocalizationService.Current.Format(
                     TextKeys.PluginUninstallExternalFilesAlreadyGone, displayName);
                 break;
             case ExternalPluginRemovalStatus.FilesLeftBehind:
-                ApplyUninstalledPlugin(pluginId);
+                await ApplyUninstalledPluginAsync(pluginId);
                 PluginActionAlertMessage = LocalizationService.Current.Format(
                     TextKeys.PluginUninstallExternalFilesLeftBehind, displayName,
                     outcome.Folder ?? string.Empty);
@@ -293,7 +296,7 @@ public partial class OptionsDialogViewModel
     }
 
     // The dialog keeps its own plugin instances; the folder is gone, so the item and its pressed state must go too.
-    private void ApplyUninstalledPlugin(string pluginId)
+    private async Task ApplyUninstalledPluginAsync(string pluginId)
     {
         pendingPluginStates.Remove(pluginId);
         disabledPluginIds.Remove(pluginId);
@@ -302,13 +305,29 @@ public partial class OptionsDialogViewModel
             string.Equals(plugin.Id, pluginId, StringComparison.OrdinalIgnoreCase));
         if (installed is not null)
         {
-            Plugins.Remove(installed);
-            FilteredPlugins.Remove(installed);
-            if (ReferenceEquals(SelectedPlugin, installed))
+            if (AnimatePluginRemovalAsync is { } animate)
             {
-                SelectedPlugin = FilteredPlugins.FirstOrDefault();
+                try
+                {
+                    await animate(installed);
+                }
+                catch (Exception)
+                {
+                    // The files are already deleted; a failed visual transition must not keep the row listed.
+                }
             }
 
+            // Move selection off the row before the list drops it, so the ListBox keeps the new choice
+            // instead of clearing SelectedItem to null after its selected container disappears.
+            if (ReferenceEquals(SelectedPlugin, installed))
+            {
+                SelectedPlugin = FilteredPlugins.FirstOrDefault(plugin => !ReferenceEquals(plugin, installed));
+            }
+
+            Plugins.Remove(installed);
+            FilteredPlugins.Remove(installed);
+
+            InfoMessage = LocalizationService.Current.Format(TextKeys.LoadedPluginS, Plugins.Count);
             NotifyPluginsPageChanged();
         }
 
@@ -322,8 +341,8 @@ public partial class OptionsDialogViewModel
         OnPropertyChanged(nameof(HasAvailableMarketplaceUpdates));
         UpdateAllPluginsCommand.NotifyCanExecuteChanged();
 
-        // Discovery keeps its snapshot until the host rescans the plugin root.
-        RefreshPluginsRequested?.Invoke(this, EventArgs.Empty);
+        // Discovery keeps its snapshot until the host rescans the plugin root; the list itself stays as is.
+        PluginUninstalled?.Invoke(this, pluginId);
     }
 
     private static string DescribeUninstallFailure(PluginInstallFailureReason reason) => reason switch

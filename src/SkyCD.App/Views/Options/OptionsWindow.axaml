@@ -427,7 +427,8 @@
                                                               IsExpanded="{Binding IsInstalledSectionExpanded, Mode=TwoWay}"
                                                               ToggleToolTip="{Binding InstalledSectionToggleLabel}">
                                         <StackPanel Spacing="{DynamicResource SkySpaceXxs}">
-                                            <ListBox ItemsSource="{Binding FilteredPlugins}"
+                                            <ListBox x:Name="InstalledPluginsList"
+                                                     ItemsSource="{Binding FilteredPlugins}"
                                                      SelectedItem="{Binding SelectedPlugin}"
                                                      IsVisible="{Binding !ShowInstalledPluginsEmptyState}"
                                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
