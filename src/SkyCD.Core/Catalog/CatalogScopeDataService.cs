@@ -60,7 +60,7 @@ public static class CatalogScopeDataService
 
         foreach (var provider in auxiliaryProviders)
         {
-            IReadOnlyList<CatalogAuxiliaryDataGroup> groups;
+            IReadOnlyList<FileFormatDataLossItem> groups;
             try
             {
                 groups = provider.GetAuxiliaryData();
@@ -74,7 +74,7 @@ public static class CatalogScopeDataService
             {
                 if (group.AffectedCount > 0)
                 {
-                    items.Add(new FileFormatDataLossItem(group.Category, group.Name, group.AffectedCount, group.Sample));
+                    items.Add(group);
                 }
             }
         }

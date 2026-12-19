@@ -56,14 +56,14 @@ public sealed class CatalogScopeDataServiceTests
     }
 
     [Fact]
-    public void Collect_MergesAuxiliaryGroupsSkipsFailuresAndZeroCounts()
+    public void Collect_MergesAuxiliaryItemsSkipsFailuresAndZeroCounts()
     {
         var items = CatalogScopeDataService.Collect(
             [],
             Defaults(),
             [],
             [
-                new GroupProvider([new CatalogAuxiliaryDataGroup("loans", "borrowers", 2, "Alice")]),
+                new GroupProvider([new FileFormatDataLossItem("loans", "borrowers", 2, "Alice")]),
                 new GroupProvider([]),
                 new ThrowingProvider(),
             ]);
@@ -79,14 +79,14 @@ public sealed class CatalogScopeDataServiceTests
     private static List<StatusVariantDocument> Defaults() =>
         new StatusVariantDocumentRepository().CreateDefaultEntries().ToList();
 
-    private sealed class GroupProvider(IReadOnlyList<CatalogAuxiliaryDataGroup> groups) : ICatalogAuxiliaryDataProvider
+    private sealed class GroupProvider(IReadOnlyList<FileFormatDataLossItem> groups) : ICatalogAuxiliaryDataProvider
     {
-        public IReadOnlyList<CatalogAuxiliaryDataGroup> GetAuxiliaryData() => groups;
+        public IReadOnlyList<FileFormatDataLossItem> GetAuxiliaryData() => groups;
     }
 
     private sealed class ThrowingProvider : ICatalogAuxiliaryDataProvider
     {
-        public IReadOnlyList<CatalogAuxiliaryDataGroup> GetAuxiliaryData() =>
+        public IReadOnlyList<FileFormatDataLossItem> GetAuxiliaryData() =>
             throw new System.InvalidOperationException("Auxiliary source unavailable.");
     }
 }
