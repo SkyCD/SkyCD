@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
@@ -70,7 +72,7 @@ public sealed partial class NativeAscdCatalogStreamTests
     }
 
     [Fact]
-    public async Task HostSaveAndLoad_RoundTripsRecordTreeAndItemLocationThroughNativeCodec()
+    public async Task HostSaveAndLoad_RoundTripsRecordTreeAndCatalogLocationsThroughNativeCodec()
     {
         const string protectedValue = "skycd:protected:v1:already-protected";
         using var workspace = new TestWorkspace();
@@ -119,23 +121,51 @@ public sealed partial class NativeAscdCatalogStreamTests
                     ["Rating"] = "Upper",
                     ["rating"] = false,
                     ["Tags"] = new List<string> { tag.Id },
-                    ["skycd.item_location"] = new Dictionary<string, object?>
-                    {
-                        ["sourceId"] = "room",
-                        ["name"] = "Archive room",
-                        ["floor"] = "2"
-                    }
+                    ["LocationId"] = "room"
                 })
             }
         ];
         var scope = CatalogScopeDataService.Collect([], [], [tag]);
+        var catalogProperties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["locationDefinitions"] = new List<object?>
+            {
+                new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["id"] = "room",
+                    ["name"] = "Archive room",
+                    ["isGeographic"] = false,
+                    ["floor"] = "2"
+                }
+            }
+        });
 
         Assert.True(await new CatalogSaveService(formats).SaveAsync(file, documents, scope,
             preview =>
             {
                 Assert.Equal("propertyNameOlderReaderCompatibility", Assert.Single(preview.Items).Name);
                 return Task.FromResult(true);
-            }, selectedFormatId: "legacy-ascd", tagDefinitions: [tag]));
+            }, selectedFormatId: "legacy-ascd", tagDefinitions: [tag], catalogProperties: catalogProperties));
+
+        var content = await ReadCompressedAsync(file);
+        var lines = content.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.TrimEnd('\r')).ToArray();
+        var metadataLine = Assert.Single(lines, line => line.StartsWith("# skycd.metadata ", StringComparison.Ordinal));
+        using (var metadata = JsonDocument.Parse(metadataLine["# skycd.metadata ".Length..]))
+        {
+            var definition = Assert.Single(metadata.RootElement.GetProperty("locationDefinitions").EnumerateArray());
+            Assert.Equal("room", definition.GetProperty("id").GetString());
+            Assert.Equal("Archive room", definition.GetProperty("name").GetString());
+            Assert.Equal("2", definition.GetProperty("floor").GetString());
+        }
+
+        var rowLine = Assert.Single(lines, line => line.Contains("\"id\":\"photo\"", StringComparison.Ordinal));
+        using (var row = JsonDocument.Parse(rowLine))
+        {
+            var properties = row.RootElement.GetProperty("properties");
+            Assert.Equal("room", properties.GetProperty("LocationId").GetString());
+            Assert.False(properties.TryGetProperty("skycd.item_location", out _));
+        }
 
         var loaded = await LoadAsync(formats, file, repositories);
         Assert.Equal(2, loaded.Count);
@@ -156,13 +186,18 @@ public sealed partial class NativeAscdCatalogStreamTests
         Assert.Equal(24L, photo.Size);
         Assert.Equal("Upper", photo.Properties["Rating"]);
         Assert.False(Assert.IsType<bool>(photo.Properties["rating"]));
-        var assignment = Assert.IsType<Dictionary<string, object?>>(
-            CatalogItemProjection.NormalizeStorageContainers(photo.Properties["skycd.item_location"], 0));
-        Assert.Equal("room", assignment["sourceId"]);
-        Assert.Equal("Archive room", assignment["name"]);
-        Assert.Equal("2", assignment["floor"]);
+        Assert.Equal("room", photo.Properties["LocationId"]);
+        Assert.False(photo.Properties.ContainsKey("skycd.item_location"));
         Assert.Equal(tag.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(photo.Properties["Tags"])));
         Assert.Equal(tag.Name, Assert.Single(tags.GetAll()).Name);
+        var storedProperties = ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())
+            .ReadProperties();
+        var definitions = Assert.IsAssignableFrom<IEnumerable<object?>>(
+            CatalogItemProjection.NormalizeStorageContainers(storedProperties["locationDefinitions"], 0));
+        var storedDefinition = Assert.IsType<Dictionary<string, object?>>(Assert.Single(definitions));
+        Assert.Equal("room", storedDefinition["id"]);
+        Assert.Equal("Archive room", storedDefinition["name"]);
+        Assert.Equal("2", storedDefinition["floor"]);
     }
 
     [Fact]
@@ -202,6 +237,14 @@ public sealed partial class NativeAscdCatalogStreamTests
             return CatalogImport.ReplaceContents(repositories, typed, formatId,
                 () => throw new InvalidOperationException("The test properties must retain their types."), progress);
         }, new Progress<int>());
+
+    private static async Task<string> ReadCompressedAsync(string path)
+    {
+        await using var source = File.OpenRead(path);
+        await using var decompressed = new DeflateStream(source, CompressionMode.Decompress);
+        using var reader = new StreamReader(decompressed);
+        return await reader.ReadToEndAsync();
+    }
 
     private static async Task WriteCompressedAsync(string path, string content)
     {

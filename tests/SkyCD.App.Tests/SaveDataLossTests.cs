@@ -16,6 +16,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.FileFormats;
 #if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.Csv.Export;
@@ -144,25 +145,32 @@ public sealed class SaveDataLossTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ItemLocationSnapshot_RoundTripsRawProperties(bool ascd)
+    public async Task CatalogLocations_RoundTripDefinitionsAndItemReferences(bool ascd)
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
         var formatId = ascd ? "legacy-ascd" : "skycd-json";
         var manager = new FileFormatManager([new JsonWriterFixture(), LegacyAscdReaderFixture.CreateReader()]);
         var service = new CatalogSaveService(manager);
-        var assignment = new Dictionary<string, object?>(StringComparer.Ordinal)
+        var catalogProperties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["sourceId"] = "archive",
-            ["name"] = "Archive",
-            ["floor"] = "2"
-        };
+            ["locationDefinitions"] = new List<object?>
+            {
+                new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["id"] = "archive",
+                    ["name"] = "Archive",
+                    ["isGeographic"] = false,
+                    ["floor"] = "2"
+                }
+            }
+        });
         CatalogDocument[] entries =
         [
             new()
             {
                 Id = "disc", Name = "Disc", Type = CatalogDocumentType.Media,
-                Properties = new PropertiesCollection { ["skycd.item_location"] = assignment }
+                Properties = new PropertiesCollection { ["LocationId"] = "archive" }
             },
             new() { Id = "folder", Name = "Folder", ParentId = "disc", Type = CatalogDocumentType.Folder }
         ];
@@ -170,17 +178,25 @@ public sealed class SaveDataLossTests
 
         if (ascd)
         {
-            Assert.True(await service.SaveAsync(target, entries, scope, _ => Task.FromResult(false)));
+            Assert.True(await service.SaveAsync(target, entries, scope, _ => Task.FromResult(false),
+                catalogProperties: catalogProperties));
         }
         else
         {
-            await service.ExportAsync(target, formatId, entries, scope);
+            await service.ExportAsync(target, formatId, entries, scope, catalogProperties: catalogProperties);
         }
 
-        await using var stream = File.OpenRead(target);
-        object? payload = ascd
-            ? await CatalogFileImport.ReadAsync(await manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None)
-            : await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
+        object? payload;
+        if (ascd)
+        {
+            using var readCatalog = await manager.ReadCatalog(target, formatId);
+            payload = await CatalogFileImport.ReadAsync(readCatalog, System.Threading.CancellationToken.None);
+        }
+        else
+        {
+            await using var stream = File.OpenRead(target);
+            payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
+        }
 
         using var databaseManager = new DatabaseManager();
         using var database = databaseManager.Connect("default", workspace.Root);
@@ -190,11 +206,16 @@ public sealed class SaveDataLossTests
         var catalogRepository = Assert.IsType<SkyCD.Documents.Repository.CatalogDocumentRepository>(
             repositories.For<CatalogDocument>());
         var saved = catalogRepository.Get("disc")!;
-        var savedAssignment = Assert.IsType<Dictionary<string, object?>>(
-            CatalogItemProjection.NormalizeStorageContainers(saved.Properties["skycd.item_location"], 0));
-        Assert.Equal("archive", savedAssignment["sourceId"]);
-        Assert.Equal("Archive", savedAssignment["name"]);
-        Assert.Equal("2", savedAssignment["floor"]);
+        Assert.Equal("archive", saved.Properties["LocationId"]);
+        Assert.False(saved.Properties.ContainsKey("skycd.item_location"));
+        var savedCatalogProperties = ((CatalogPropertiesDocumentRepository)
+            repositories.For<CatalogPropertiesDocument>()).ReadProperties();
+        var definitions = Assert.IsAssignableFrom<IEnumerable<object?>>(
+            CatalogItemProjection.NormalizeStorageContainers(savedCatalogProperties["locationDefinitions"], 0));
+        var definition = Assert.IsType<Dictionary<string, object?>>(Assert.Single(definitions));
+        Assert.Equal("archive", definition["id"]);
+        Assert.Equal("Archive", definition["name"]);
+        Assert.Equal("2", definition["floor"]);
     }
 
 #if MARKETPLACE_CONFORMANCE
