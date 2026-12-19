@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Catalog;
@@ -40,10 +41,12 @@ public partial class MainWindowViewModel
 
     public string ActiveToolbarId => ActivePluginToolbar?.Id ?? FileToolbarId;
 
-    public IReadOnlyList<ToolbarCustomizationTarget> CreateToolbarCustomizationTargets()
+    public IReadOnlyList<ToolbarCustomizationTarget> CreateToolbarCustomizationTargets(
+        Func<string?, IImage?>? iconResolver = null)
     {
         ToolbarCustomizationTarget Target(string id, string title, IReadOnlyList<ToolbarItemDocument> defaults) =>
-            new(id, title, new ToolbarCustomizationViewModel(GetToolbarCommands(id), GetToolbarEntries(id), defaults));
+            new(id, title, new ToolbarCustomizationViewModel(
+                GetToolbarCommands(id), GetToolbarEntries(id), defaults, iconResolver));
 
         return
         [

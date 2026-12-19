@@ -11,6 +11,7 @@ public class OptionsWindowLayoutTests
 {
     private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
     private static readonly XNamespace Grids = "clr-namespace:SkyCD.UI.Controls.Grids;assembly=SkyCD.UI.Components";
+    private static readonly XNamespace Toolbars = "clr-namespace:SkyCD.UI.Controls.Toolbars;assembly=SkyCD.UI.Components";
     private static readonly XNamespace Xaml2006 = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     [Fact]
@@ -155,43 +156,49 @@ public class OptionsWindowLayoutTests
     }
 
     [Fact]
-    public void ToolbarSection_HostsTheToolbarCustomizationControls()
+    public void ToolbarSection_HostsTheToolbarCustomizationControl()
     {
         var section = GetToolbarSection();
         Assert.Equal("Auto,*", (string?)section.Attribute("RowDefinitions"));
         Assert.Contains("AppUiKeys.CustomizeToolbarHint", section.ToString(), StringComparison.Ordinal);
 
-        var commands = section.Descendants(Avalonia + "Button")
-            .Select(button => button.Attribute("Command")?.Value ?? string.Empty)
-            .ToArray();
-        Assert.Equal(
-        [
-            "{Binding Toolbar.AddCommand}",
-            "{Binding Toolbar.RemoveCommand}",
-            "{Binding Toolbar.AddSeparatorCommand}",
-            "{Binding Toolbar.MoveUpCommand}",
-            "{Binding Toolbar.MoveDownCommand}",
-            "{Binding Toolbar.ResetCommand}"
-        ], commands);
-        Assert.Contains("Toolbar.AvailableCommands", section.ToString(), StringComparison.Ordinal);
-        Assert.Contains("Toolbar.SelectedItems", section.ToString(), StringComparison.Ordinal);
+        var configurator = Assert.Single(section.Descendants(Toolbars + "ToolbarConfigurator"));
+        Assert.Equal("ToolbarEditor", (string?)configurator.Attribute(Xaml2006 + "Name"));
+        Assert.Equal("{i18n:Translate {x:Static appLoc:AppUiKeys.ToolbarCommands}}",
+            (string?)configurator.Attribute("AvailableHeader"));
+        Assert.Equal("{i18n:Translate {x:Static appLoc:AppUiKeys.ToolbarButtons}}",
+            (string?)configurator.Attribute("ConfiguredHeader"));
+        Assert.Equal("{i18n:Translate {x:Static appLoc:AppUiKeys.AddToolbarButton}}",
+            (string?)configurator.Attribute("AddText"));
+        Assert.Equal("{i18n:Translate {x:Static appLoc:AppUiKeys.RemoveToolbarButton}}",
+            (string?)configurator.Attribute("RemoveText"));
+        Assert.Equal("{i18n:Translate {x:Static appLoc:AppUiKeys.AddSeparator}}",
+            (string?)configurator.Attribute("AddSeparatorText"));
+        Assert.Equal("{i18n:Translate {x:Static appLoc:AppUiKeys.MoveUp}}",
+            (string?)configurator.Attribute("MoveUpText"));
+        Assert.Equal("{i18n:Translate {x:Static appLoc:AppUiKeys.MoveDown}}",
+            (string?)configurator.Attribute("MoveDownText"));
+        Assert.Equal("{i18n:Translate {x:Static appLoc:AppUiKeys.ResetToolbar}}",
+            (string?)configurator.Attribute("ResetText"));
+        Assert.Equal("{i18n:Translate {x:Static appLoc:AppUiKeys.Separator}}",
+            (string?)configurator.Attribute("SeparatorText"));
+        Assert.Empty(section.Descendants(Avalonia + "Button"));
+        Assert.Empty(section.Descendants(Avalonia + "ListBox"));
     }
 
     [Theory]
-    [InlineData("MoveUp", "MoveDetailsColumnUpCommand", "Toolbar.MoveUpCommand")]
-    [InlineData("MoveDown", "MoveDetailsColumnDownCommand", "Toolbar.MoveDownCommand")]
+    [InlineData("MoveUp", "MoveDetailsColumnUpCommand", "MoveUpText")]
+    [InlineData("MoveDown", "MoveDetailsColumnDownCommand", "MoveDownText")]
     public void DetailsColumnsAndToolbar_UseTheSameLocalizedReorderLabels(
-        string labelKey, string detailsCommand, string toolbarCommand)
+        string labelKey, string detailsCommand, string toolbarProperty)
     {
         var detailsButton = AssertRowAction(GetSection("ShowDetailsColumnsSection"), detailsCommand);
-        var toolbarButton = Assert.Single(GetToolbarSection().Descendants(Avalonia + "Button"),
-            button => (string?)button.Attribute("Command") == "{Binding " + toolbarCommand + "}");
+        var configurator = Assert.Single(GetToolbarSection().Descendants(Toolbars + "ToolbarConfigurator"));
 
         var expected = "{i18n:Translate {x:Static appLoc:AppUiKeys." + labelKey + "}}";
         Assert.Equal(expected, (string?)detailsButton.Attribute("ToolTip.Tip"));
         Assert.Equal(expected, (string?)detailsButton.Attribute("AutomationProperties.Name"));
-        Assert.Equal(expected, (string?)toolbarButton.Attribute("ToolTip.Tip"));
-        Assert.Equal(expected, (string?)toolbarButton.Attribute("AutomationProperties.Name"));
+        Assert.Equal(expected, (string?)configurator.Attribute(toolbarProperty));
     }
 
     private static XElement AssertRowAction(XElement section, string command)
@@ -204,19 +211,22 @@ public class OptionsWindowLayoutTests
     }
 
     [Fact]
-    public void ToolbarSection_ShowsACommandIconInBothLists()
+    public void ToolbarConfigurator_ShowsACommandIconInBothLists()
     {
         // Issue #933: commands are recognizable before they are added, so both lists carry the icon column.
-        var section = GetToolbarSection();
-        var lists = section.Descendants(Avalonia + "ListBox").ToArray();
+        var xaml = File.ReadAllText(ComponentSource.PathFor(
+            "SkyCD.UI.Components", "Controls", "Toolbars", "ToolbarConfigurator.axaml"));
+        var document = XDocument.Parse(xaml);
+        var lists = document.Descendants(Avalonia + "ListBox").ToArray();
         Assert.Equal(2, lists.Length);
+        Assert.Equal("AvailableList", (string?)lists[0].Attribute(Xaml2006 + "Name"));
+        Assert.Equal("ConfiguredList", (string?)lists[1].Attribute(Xaml2006 + "Name"));
 
         foreach (var list in lists)
         {
             var template = Assert.Single(list.Descendants(Avalonia + "DataTemplate"));
             var icon = Assert.Single(template.Descendants(Avalonia + "Image"));
-            Assert.Contains("IconPath", (string?)icon.Attribute("Source"), StringComparison.Ordinal);
-            Assert.Contains("ToolbarIconConverter", (string?)icon.Attribute("Source"), StringComparison.Ordinal);
+            Assert.Equal("{Binding Icon}", (string?)icon.Attribute("Source"));
             Assert.Equal("{DynamicResource SkyIconSize}", (string?)icon.Attribute("Width"));
             Assert.Equal("{DynamicResource SkyIconSize}", (string?)icon.Attribute("Height"));
 
@@ -226,8 +236,9 @@ public class OptionsWindowLayoutTests
             Assert.Equal("Auto,*", (string?)row.Attribute("ColumnDefinitions"));
             Assert.Null(icon.Attribute("Grid.Column"));
             string ColumnOf(XElement element) => element.AncestorsAndSelf()
+                .TakeWhile(node => node != row.Parent)
                 .Select(node => (string?)node.Attribute("Grid.Column"))
-                .First(column => column is not null)!;
+                .FirstOrDefault(column => column is not null) ?? "0";
             var label = row.Descendants().First(element => (string?)element.Attribute("Text") == "{Binding Label}");
             var separatorLine = row.Descendants()
                 .Where(element => (string?)element.Attribute("IsVisible") == "{Binding IsSeparator}")

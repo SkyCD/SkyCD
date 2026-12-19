@@ -177,7 +177,6 @@ message:
     remove_required_field_rule_confirm: "Pašalinti privalomų laukų taisyklę „{0}“?"
     remove_scan_exclusion_confirm: "Pašalinti nuskaitymo išimtį „{0}“?"
     remove_plugin_repository_confirm: "Pašalinti papildinių saugyklą „{0}“?"
-    remove_toolbar_entry_confirm: "Pašalinti „{0}“ iš įrankių juostos?"
     history_capacity_reached: "Atšaukimo istorija perpildyta; „{0}“ atšaukti nebegalima."
     operation_not_undoable: "Ši operacija per didelė, kad ją būtų galima atšaukti. Ji įvykdyta ir negali būti atstatyta."
     advanced_find: "Išplėstinė paieška..."
