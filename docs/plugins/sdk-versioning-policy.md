@@ -205,8 +205,16 @@ keeps item mutation methods.
 | `ICatalogService.SelectItemAsync(id, cancellationToken)` | `ICatalogCollection.SelectItemAsync(id, cancellationToken)` |
 | `SkyCD.SDK.Services.ICatalogService` | Removed; inject `ICatalogCollection` |
 
-`ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` now returns `FileFormatDataLossItem` values, the same
-type `IFileWriter.AssessDataLossAsync` returns. The duplicate `CatalogAuxiliaryDataGroup` record is removed.
+## SDK 3.0 alpha.95 catalog auxiliary data provider removal (#223)
+
+`ICatalogAuxiliaryDataProvider` and `CatalogAuxiliaryDataGroup` are removed. Feature plugins store
+catalog-scope data in `ICatalog.Properties` or item properties with registered property models, and
+`IFileWriter.AssessDataLossAsync` reports values the selected output format cannot preserve.
+
+| Previous contract | SDK 3.0 replacement |
+|---|---|
+| `ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` | Catalog or item properties assessed by `IFileWriter.AssessDataLossAsync` |
+| `CatalogAuxiliaryDataGroup` | Removed; `FileFormatDataLossItem` returned by `IFileWriter.AssessDataLossAsync` |
 
 ## SDK 3.0 alpha.95 import hook removal (#223)
 

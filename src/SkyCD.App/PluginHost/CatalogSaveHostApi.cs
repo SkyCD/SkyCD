@@ -7,7 +7,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Security;
@@ -23,12 +22,11 @@ public sealed partial class CatalogSaveHostApi(
 {
     private CatalogScopeSnapshot CaptureScope(RepositoryManager catalogRepositories)
     {
-        var manager = pluginManager();
         var tags = ((TagDocumentRepository)catalogRepositories.For<TagDocument>()).GetOrdered();
         var items = CatalogScopeDataService.Collect(
             ((VirtualCollectionDocumentRepository)catalogRepositories.For<VirtualCollectionDocument>()).GetOrdered(),
             ((StatusVariantDocumentRepository)catalogRepositories.For<StatusVariantDocument>()).GetOrdered(),
-            tags, manager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
+            tags);
         return new CatalogScopeSnapshot(items, tags);
     }
 

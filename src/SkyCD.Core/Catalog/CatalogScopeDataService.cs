@@ -2,15 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
-using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Models;
 
 namespace SkyCD.Core.Catalog;
 
 /// <summary>
-/// Collects catalog-scope data present in the open catalog that file formats may not be able to store.
-/// Defaults that the host recreates on open are excluded so only real data is reported.
+/// Collects host-owned catalog-scope data present in the open catalog that file formats may not be able
+/// to store. Defaults that the host recreates on open are excluded so only real data is reported.
 /// </summary>
 public static class CatalogScopeDataService
 {
@@ -21,8 +20,7 @@ public static class CatalogScopeDataService
     public static IReadOnlyList<FileFormatDataLossItem> Collect(
         IReadOnlyList<VirtualCollectionDocument> collections,
         IReadOnlyList<StatusVariantDocument> statuses,
-        IReadOnlyList<TagDocument> tags,
-        IEnumerable<ICatalogAuxiliaryDataProvider> auxiliaryProviders)
+        IReadOnlyList<TagDocument> tags)
     {
         var items = new List<FileFormatDataLossItem>();
 
@@ -56,27 +54,6 @@ public static class CatalogScopeDataService
                 "statusDefinitions",
                 customStatuses.Count,
                 Sample(customStatuses.Select(static status => status.Name))));
-        }
-
-        foreach (var provider in auxiliaryProviders)
-        {
-            IReadOnlyList<FileFormatDataLossItem> groups;
-            try
-            {
-                groups = provider.GetAuxiliaryData();
-            }
-            catch
-            {
-                continue;
-            }
-
-            foreach (var group in groups)
-            {
-                if (group.AffectedCount > 0)
-                {
-                    items.Add(group);
-                }
-            }
         }
 
         return items;

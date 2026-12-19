@@ -274,9 +274,8 @@ the file.
   `FileFormatDataLossFields`; custom property losses use one item per key named `property:<key>`.
   Older provider builds that emit English display labels are shown verbatim; upgrading the provider
   to the current SDK canonical identifiers restores host localization without catalog migration.
-- Feature plugins can contribute catalog-scope loss items by implementing
-  `ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` and returning `FileFormatDataLossItem` values,
-  the same type `IFileWriter.AssessDataLossAsync` returns.
+- Feature plugins keep catalog- or item-level data in properties with registered models; the selected
+  writer reports values the target format cannot preserve in `AssessDataLossAsync`.
 - The host dialog localizes categories and fields, groups items with counts and examples, and defaults to
   "No, Do Not Save" (Esc closes without writing).
 - Catalog-wide properties travel on `ICatalog.Properties`; mutate that collection and call

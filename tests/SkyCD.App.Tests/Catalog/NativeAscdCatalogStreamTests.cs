@@ -128,7 +128,7 @@ public sealed partial class NativeAscdCatalogStreamTests
                 })
             }
         ];
-        var scope = CatalogScopeDataService.Collect([], [], [tag], []);
+        var scope = CatalogScopeDataService.Collect([], [], [tag]);
 
         Assert.True(await new CatalogSaveService(formats).SaveAsync(file, documents, scope,
             preview =>

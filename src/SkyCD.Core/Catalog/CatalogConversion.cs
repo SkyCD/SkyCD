@@ -43,7 +43,7 @@ internal sealed class CatalogConversion(FileFormatManager formats)
 
             var documents = repositories.For<CatalogDocument>().GetAll();
             var tags = ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered();
-            var catalogScope = CatalogScopeDataService.Collect([], [], tags, []);
+            var catalogScope = CatalogScopeDataService.Collect([], [], tags);
             var catalogProperties = ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())
                 .ReadProperties();
 

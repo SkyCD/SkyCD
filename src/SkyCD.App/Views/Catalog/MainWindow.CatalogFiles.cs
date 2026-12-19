@@ -31,7 +31,6 @@ using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
@@ -384,8 +383,7 @@ public partial class MainWindow
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
-                    tags,
-                    window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
+                    tags);
                 var source = new CatalogWriteSource(window.openCatalogState, tags,
                     CatalogSaveHostApi.GetCatalogSecretPropertyNames(window.pluginManager));
                 var savedFormatId = await new CatalogSaveService(window.fileFormatManager).SaveRepositoryAsync(
@@ -483,8 +481,7 @@ public partial class MainWindow
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
-                    tags,
-                    window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
+                    tags);
                 var source = new CatalogWriteSource(window.openCatalogState, tags,
                     CatalogSaveHostApi.GetCatalogSecretPropertyNames(window.pluginManager));
                 var exportedFormatId = await new CatalogSaveService(manager).SaveRepositoryAsync(
