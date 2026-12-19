@@ -13,7 +13,7 @@ it), and owns its menu entry, dialog and split service. The host no longer carri
 Split is published to GitHub Packages and the SkyCD marketplace, and is installed, enabled and
 removed through Options > Plugins like any other plugin. Discovery reads the plugin assembly alone:
 there is no `plugin.json`. The plugin contributes the File > Split... entry through
-`IMenuPluginCapability.GetMenuContributions` only while it is loaded, so a host without the plugin
+`IMenuPluginCapability.MenuContributions` only while it is loaded, so a host without the plugin
 shows no Split entry and no separator left behind for the empty menu group. The entry needs an open
 catalog and a loaded format that can write the parts; while no loaded format can write, the host
 keeps the entry disabled, exactly as it does for Save As. After a plugin refresh — for example after

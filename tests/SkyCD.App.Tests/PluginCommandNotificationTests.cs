@@ -39,7 +39,7 @@ public sealed class PluginCommandNotificationTests
 
     private sealed class NotifyingMenu : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> MenuContributions =>
             [new("test.notify", "Notify", "Tools")];
 
         public async Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
@@ -49,7 +49,7 @@ public sealed class PluginCommandNotificationTests
 
     private sealed class SilentMenu : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> MenuContributions =>
             [new("test.silent", "Silent", "Tools")];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,

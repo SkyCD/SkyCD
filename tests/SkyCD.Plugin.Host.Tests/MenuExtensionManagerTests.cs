@@ -284,9 +284,9 @@ public class MenuExtensionManagerTests
     {
         public string? ExecutedId { get; private set; }
 
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() => commands;
+        public IReadOnlyCollection<MenuContribution> MenuContributions => commands;
 
-        public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() => context ?? [];
+        public IReadOnlyCollection<MenuContribution> ContextMenuContributions => context ?? [];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default)
@@ -298,9 +298,9 @@ public class MenuExtensionManagerTests
 
     private sealed class ThrowingContextMenu : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [];
+        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
 
-        public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
             throw new InvalidOperationException("context boom");
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
@@ -309,7 +309,7 @@ public class MenuExtensionManagerTests
 
     private sealed class ThrowingMenu : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> MenuContributions =>
             throw new MissingMethodException("Simulates a plugin built against an older SDK contract.");
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
@@ -318,7 +318,7 @@ public class MenuExtensionManagerTests
 
     private sealed class HealthyMenu(Task? execution = null) : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> MenuContributions =>
             [new("healthy", "Healthy", "Tools", 5)];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,

@@ -7,7 +7,7 @@ namespace Tests.PluginProvisioningProvider;
 
 public sealed class ProvisioningProviderCapability : IMenuPluginCapability
 {
-    public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [];
+    public IReadOnlyCollection<MenuContribution> MenuContributions => [];
 
     public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
         CancellationToken cancellationToken = default) => Task.CompletedTask;

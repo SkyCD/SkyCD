@@ -49,11 +49,11 @@ public class FeatureDetailsTabTests
 
         public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) => [];
 
-        public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => [];
+        public IReadOnlyList<DetailsColumnContribution> DetailsColumns => [];
 
-        public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields() => [];
+        public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => [];
 
-        public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => [];
+        public IReadOnlyList<EntryCommandContribution> EntryCommands => [];
 
         public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogItem entry,
             CancellationToken cancellationToken = default)
@@ -67,7 +67,7 @@ public class FeatureDetailsTabTests
             new("demo.details", "Demo", 0, () => new EntryDetailsTab(() => new object()))
         ];
 
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> MenuContributions =>
         [
             new("demo.lend", "Lend", "Demo", 10)
         ];

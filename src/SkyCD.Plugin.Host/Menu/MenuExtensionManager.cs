@@ -34,7 +34,7 @@ public sealed class MenuExtensionManager
         {
             try
             {
-                menuBindings.AddRange(capability.GetMenuContributions()
+                menuBindings.AddRange(capability.MenuContributions
                     .Select(contribution => (capability, contribution)));
             }
             catch (Exception exception)
@@ -45,7 +45,7 @@ public sealed class MenuExtensionManager
 
             try
             {
-                contextBindings.AddRange(capability.GetContextMenuContributions()
+                contextBindings.AddRange(capability.ContextMenuContributions
                     .Select(contribution => (capability, contribution)));
             }
             catch (Exception exception)

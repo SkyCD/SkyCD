@@ -216,9 +216,9 @@ public sealed class PluginToolbarTests
 
         public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) => [];
 
-        public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => [];
+        public IReadOnlyList<DetailsColumnContribution> DetailsColumns => [];
 
-        public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields() => [];
+        public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => [];
 
         public IReadOnlyList<EntryCommandContribution> EntryCommands { get; init; } =
         [
@@ -229,9 +229,7 @@ public sealed class PluginToolbarTests
             }
         ];
 
-        public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => EntryCommands;
-
-        public IReadOnlyList<ToolbarContribution> GetToolbars() =>
+        public IReadOnlyList<ToolbarContribution> Toolbars =>
         [
             new(ToolbarId, "Test toolbar", 0,
             [

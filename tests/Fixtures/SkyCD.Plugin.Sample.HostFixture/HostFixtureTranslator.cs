@@ -11,7 +11,7 @@ public sealed class HostFixtureTranslator : IAutomaticTranslatorCapability
     public byte[] Icon => [];
     public IReadOnlyList<AutomaticTranslationMethod> Methods => [new("fixture", Name)];
 
-    public IReadOnlyList<string> GetConfiguredMethodIds() => ["fixture"];
+    public IReadOnlyList<string> ConfiguredMethodIds => ["fixture"];
 
     public Task<string> TranslateAsync(string methodId, string text, string? langFrom, string langTo, CancellationToken cancellationToken = default) =>
         Task.FromResult($"{text} ({langTo})");

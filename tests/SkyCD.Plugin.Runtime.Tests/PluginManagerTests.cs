@@ -177,7 +177,7 @@ public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFi
     public FileFormatDescriptor SupportedFormat =>
         new("test", "Test", [".test"], ["application/x-test"], true, false);
 
-    public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+    public IReadOnlyCollection<MenuContribution> MenuContributions =>
     [
         new("tests.command", "Tests", "Tools")
     ];

@@ -96,7 +96,7 @@ public sealed class MenuCapabilityRegistrationTests
 
     private sealed class FixtureMenu : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> MenuContributions =>
             [new("fixture.menu.open", "Open fixture", "Tools")];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
