@@ -11,16 +11,15 @@ service, picker, metadata section or specialized collection handling.
   through `ICatalogPropertyModelProvider`; the host preserves catalog properties
   generically on save, open, import, export and catalog conversion. Each
   definition carries a stable id, name and optional geographic details.
-- Item assignments are scalar references in the `LocationId` item property. The
-  Locations plugin registers the typed `LocationReference` model, which
-  serializes as the referenced definition id. Assigning a location updates or
-  adds the catalog definition and sets the item reference; clearing removes the
-  reference. The reference travels with the entry and disappears when it is
-  deleted.
-- Legacy item snapshots stored as `skycd.item_location` remain readable and are
-  preserved unchanged for older catalogs and external format imports. The
-  Locations plugin registers the `ItemLocation` model for those snapshots, but
-  new ASCD catalogs use the catalog definition plus item reference shape.
+- Item assignments are `ItemLocation` values in the `skycd.item_location` item
+  property. The Locations plugin registers the typed `ItemLocation` model, and a
+  reference sets `sourceId` to the referenced catalog definition id. Assigning a
+  location updates or adds the catalog definition and sets the item reference;
+  clearing removes the property. The reference travels with the entry and
+  disappears when it is deleted.
+- Existing `skycd.item_location` snapshots without a matching catalog definition
+  remain readable and are preserved unchanged for older catalogs and external
+  format imports.
 - Reusable location presets are plugin-owned app options in the
   `location-presets` collection. Assigning a preset copies it into the catalog
   definitions and references that definition from each selected entry, so later
@@ -29,11 +28,11 @@ service, picker, metadata section or specialized collection handling.
 ## Importing locations
 
 File-format plugins preserve catalog-level `locationDefinitions` and item-level
-`LocationId` values through the SDK's generic catalog and item property
+`skycd.item_location` values through the SDK's generic catalog and item property
 collections. NativeSkyCD writes ASCD catalogs in their catalog-metadata plus
 item-reference shape: location definitions in the catalog metadata line and
-scalar `LocationId` references on item rows. It does not require any old
-location-specific host or SDK contract.
+`ItemLocation` references with `sourceId` under `skycd.item_location` on item
+rows. It does not require any old location-specific host or SDK contract.
 
 External format plugins that still import item snapshots write them under
 `skycd.item_location`; the Locations plugin interprets those snapshots when
@@ -44,10 +43,10 @@ plugin is disabled.
 
 A location reference on a media/volume entry is inherited by its descendants;
 any entry may carry its own override. Effective location resolution walks the
-parent chain to the nearest item-level assignment. A scalar reference resolves
-against the catalog `locationDefinitions` entry and takes precedence over a
-legacy snapshot on the same item; a snapshot is used when no matching catalog
-definition is available. The plugin manages preset create/rename/delete and
+parent chain to the nearest item-level assignment. An `ItemLocation` resolves
+against the catalog `locationDefinitions` entry named by `sourceId` and takes
+precedence over its own snapshot fields; the snapshot is used when no matching
+catalog definition is available. The plugin manages preset create/rename/delete and
 provides the details column, advanced search field, entry commands and picker
 UI.
 
