@@ -54,9 +54,29 @@ update the `using` directives, rebuild against `SkyCD.SDK` 3.0 and reinstall the
 `OpticalDisc`, `Folder`, `File`, `NetworkFolder`, `NetworkResource` or `SourceFolder` (a plugin-filled
 source folder with no address of its own). `Location` carries the path, UNC path or URL and is `null`
 for `SourceFolder`; `Name` is the catalog entry name; `Facts` exposes the entry properties the host
-already captured (`VolumeLabel`, `DriveType`, `URL`, ...) under their catalog keys. A capability that
-serves several kinds returns `true` from `Supports` for each of them and reads `Kind` and `Location`
-in `CaptureAsync`; captures are merged into the media, folder, remote and disc roots alike.
+already captured (`VolumeLabel`, `DriveType`, `URL`, ...) under their catalog keys. A gatherer
+receives it as `MetadataGatheringInput.MediaRoot`, returns `true` from `IsSupported` for each kind
+it serves and reads `Kind` and `Location` in `GatherAsync`; results are merged into the media,
+folder, remote and disc roots alike.
+
+### Unified metadata gatherer (#2736)
+
+All metadata plugins implement `IMetadataGatherer`. The separate file, media-root, online and
+description capability contracts were retired and their host paths now run through the same
+gatherer pipeline.
+
+| Retired contract | SDK 3.0 replacement |
+|---|---|
+| `IMediaMetadataCapability`, `ILocalMediaMetadataCapability` | `IMetadataGatherer` with file input (`MetadataGatheringInput` `FileName`, `Path`, `Stream`, `OpenFileStream`) |
+| `IMediaPreviewCapability`, `ILocalMediaPreviewCapability` | `IMetadataGatherer` publishing preview images into the standard catalog properties |
+| `IMediaTargetMetadataCapability` (`Supports`, `CaptureAsync`) | `IMetadataGatherer` over `MetadataGatheringInput.MediaRoot` (`IsSupported`, `GatherAsync`) |
+| `IOnlineMetadataSourceCapability` | `IMetadataGatherer` with `MetadataTarget` kind `Url` or `Text`, `SourceId`, `KnownHosts` and `IsOptIn` |
+| `IDescriptionGeneratorCapability` | `IMetadataGatherer` writing `KnownPropertyKeys.Description`; metadata suggestions stay on `IProvidesMetadataSuggestions` |
+
+Gatherers declare priority through `GatheringPriority` or the `SkyCD.Metadata.Priority` assembly
+metadata override, and opt into explicit-only work through `IsOptIn`. Archive and container plugins
+still contribute entries through `IIndexWorkItemProvider`; the host passes the index source through
+`MetadataGatheringInput.IndexSource` and queues contributed items through `IndexQueue`.
 
 ## SDK 3.0 Options unification (#1340)
 
@@ -130,7 +150,9 @@ Generated descriptions and the Options implementation identity now share one cap
 | `IAiDescriptionImplementationCapability` | Removed; identity lives on `IDescriptionGeneratorCapability` |
 | `AiDescriptionImplementationIds` (SDK) | Removed; each plugin owns its own stable id |
 
-`DescriptionGenerationPlan` and `IDescriptionGenerationPlanner` keep their provider-neutral shape.
+`IDescriptionGeneratorCapability`, `DescriptionGenerationPlan` and `IDescriptionGenerationPlanner`
+were removed again in SDK 3.0.0-alpha.80 (#3029); descriptions now use `IMetadataGatherer` and
+`KnownPropertyKeys.Description`.
 
 ## SDK 3.0 description entry facts (#1342)
 
@@ -167,7 +189,7 @@ moved next to the host code that owns them.
 
 | Previous contract | SDK 3.0 replacement |
 |---|---|
-| `SkyCD.SDK.Capabilities.Media.IMediaTargetMetadataProvider` / `MediaTargetProviderCapture` | `SkyCD.Plugin.Host.Media.*`; plugins implement `IMediaTargetMetadataCapability` over `MediaTarget` |
+| `SkyCD.SDK.Capabilities.Media.IMediaTargetMetadataProvider` / `MediaTargetProviderCapture` | `SkyCD.Plugin.Host.Media.*`; plugins implement `IMetadataGatherer` and receive `MediaTarget` as `MetadataGatheringInput.MediaRoot` |
 | `SkyCD.SDK.Localization.ILocalizationService` / `LanguagePack` | `SkyCD.UI.Localization.*`; plugins keep constructor-injected `ITranslationService` |
 
 ## SDK 3.0 item action contract removal (#1358)

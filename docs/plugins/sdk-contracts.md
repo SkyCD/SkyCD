@@ -117,22 +117,32 @@ envelope so the catalog can be unlocked later.
   - Plugins return an empty set for inputs they do not handle; hosts never run contributed items without
     an enabled metadata provider.
 - `IMetadataGatherer` (`Capabilities.Media`)
-  - `Scopes` declares participation in file scans, media-root scans, explicit lookup, or
-    more than one of those operations. File and root gatherers supply the matching descriptor.
-  - `GatherAsync` receives a read-only `MetadataTarget` and an editable properties dictionary.
-    The target contains one value classified as text, a filesystem path, or a URL. Additional
-    input, such as a known ID, language or content type, is carried in the properties.
-  - A gatherer can return named facts, typed file extraction, or a typed media-root capture.
-  - File, path, media-root and lookup gatherers submit work to the same host queue, including
-    installed plugins that use legacy callbacks. Pending work runs in descending plugin priority,
-    with arrival order breaking ties. Successful edits pass to later gatherers for that entry.
+  - The single metadata contract for file scans, media-root scans, explicit lookup and descriptions.
+    The retired file, local, media-target, online and description capability contracts are not part
+    of the SDK.
+  - `SourceId` and `DisplayName` identify the provider; `KnownHosts` lists domains recognized when
+    an entry includes a URL. `IsOptIn` keeps the gatherer out of implicit scans and runs it only on
+    explicit metadata requests.
+  - `IsSupported` receives a `MetadataGatheringInput` describing the work: file facts (`FileName`,
+    `Path`, `MimeType`, `FileExtension`, `GroupKey`), a bounded `Stream` or `OpenFileStream`, a
+    `MediaRoot` `MediaTarget`, an `IndexSource` for archive indexing, an `IndexQueue` for contributed
+    items and progress. Check input facts there and do I/O during gathering.
+  - `GatherAsync` receives a `MetadataTarget` (kind `Text`, `FilePath` or `Url` and its value), an
+    editable properties dictionary and the same input. The dictionary starts from the entry's
+    current properties: write catalog fields (use `KnownPropertyKeys`) and preview images, and the
+    host infers the value type (string, long, double, bool, DateTimeOffset or an encoded byte
+    array). Return `MetadataGatheringResult.Skip` when intentionally declining the input and throw
+    an exception when gathering fails.
+  - Media roots are passed through `MetadataGatheringInput.MediaRoot`: a `MediaTarget` carrying the
+    medium `Kind` (`MediaTargetKind`: volume, optical disc, folder, file, network folder, network
+    resource or plugin-filled source folder), a nullable `Location` (path, UNC path or URL), the
+    root `Name` and the `Facts` the host already knows. A gatherer that serves several kinds accepts
+    each of them in `IsSupported` and reads `Kind` and `Location` during gathering; captures are
+    merged into the root catalog entry by the scanning, folder, remote and disc flows.
+  - Every gatherer submits work to the same host queue, including archive items contributed through
+    `IIndexWorkItemProvider`. Pending work runs in descending plugin priority, with arrival order
+    breaking ties. Successful edits pass to later gatherers for that entry.
   - See [online metadata sources](online-metadata.md) for the shipped lookup plugins.
-- `IMediaTargetMetadataCapability` (`Capabilities.Media`, SDK 3.0)
-  - Collects metadata addressed by a catalog media root instead of by file bytes. `MediaTarget` carries
-    the medium `Kind` (volume, optical disc, folder, file, network folder, network resource or
-    plugin-filled source folder), a nullable `Location` (path, UNC path or URL), the root name and the
-    facts the host already knows. `Supports(MediaTarget)` lets one capability serve several kinds, and
-    captures are merged into the root catalog entry by the scanning, folder, remote and disc flows.
 - For a provider that produces a catalog description on request, implement `IMetadataGatherer`,
   write `KnownPropertyKeys.Description` to the properties dictionary in
   `GatherAsync`. Set `IsOptIn` when the provider should run only on request, and use
@@ -149,14 +159,14 @@ using System.Reflection;
 [assembly: AssemblyMetadata("SkyCD.Metadata.Priority", "100")]
 ```
 
-Higher values run first for stream-based and local-path file metadata, media target
-metadata, online metadata, and indexing work-item providers. Description generation
-uses priority to choose the default implementation when no available implementation
-was selected. An explicit selection takes precedence.
+Higher values run first for every metadata path: stream-based and local-path file metadata, media
+root metadata, online metadata, and indexing work-item providers. Description generation uses
+priority to choose the default implementation when no available implementation was selected. An
+explicit selection takes precedence.
 
-When the setting is absent or invalid, file and media-target metadata use their
-capability descriptor's priority. Online metadata, work-item providers and description
-generators default to zero. Equal priorities keep each pipeline's existing tie-breaker.
+When the setting is absent or invalid, gatherers use `GatheringPriority`, which defaults to zero.
+Indexing work-item providers also default to zero. Equal priorities keep each pipeline's existing
+tie-breaker.
 
 ## Plugin replacement
 
