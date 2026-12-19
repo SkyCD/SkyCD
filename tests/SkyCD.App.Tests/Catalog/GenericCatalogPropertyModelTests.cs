@@ -99,7 +99,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         {
             var properties = stored!.GetDictionary(nameof(CatalogDocument.Properties))!;
             var graph = Assert.IsType<Dictionary<string, object?>>(
-                CatalogRecordProjection.NormalizeStorageContainers(properties.GetValue(LoanKey), 0));
+                CatalogItemProjection.NormalizeStorageContainers(properties.GetValue(LoanKey), 0));
             Assert.Equal("Bob", graph["borrower"]);
             Assert.Equal("2026-02-02", graph["since"]);
             Assert.Equal("new-secret", graph["secret"]);
@@ -196,7 +196,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             repository.InvalidateSnapshot();
             var preserved = repository.Get("entry")!;
             var graph = Assert.IsType<Dictionary<string, object?>>(
-                CatalogRecordProjection.NormalizeStorageContainers(preserved.Properties[LoanKey], 0));
+                CatalogItemProjection.NormalizeStorageContainers(preserved.Properties[LoanKey], 0));
             Assert.Equal("Alice", graph["borrower"]);
             Assert.Equal("keep-me", graph["secret"]);
             Assert.Equal("keep", graph["legacyExtra"]);
@@ -254,7 +254,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
 
         var serialized = CatalogPropertyModelRegistry.SerializeCollectionForStorage(document.Properties);
         var loanGraph = Assert.IsType<Dictionary<string, object?>>(
-            CatalogRecordProjection.NormalizeStorageContainers(serialized[LoanKey], 0));
+            CatalogItemProjection.NormalizeStorageContainers(serialized[LoanKey], 0));
         Assert.Equal("Bob", loanGraph["borrower"]);
         Assert.Equal("2026-02-02", loanGraph["since"]);
         Assert.DoesNotContain("Borrower", loanGraph.Keys);
@@ -688,7 +688,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         Assert.DoesNotContain("hook", exported.GetRawText(), StringComparison.OrdinalIgnoreCase);
 
         var import = new CatalogFileImport(
-            [new CatalogRecord("entry", "Entry", CatalogRecordKind.File)
+            [new CatalogItem("entry", "Entry", CatalogItemKind.File)
             {
                 Properties = new SkyCD.SDK.Properties.PropertiesCollection
                 {
@@ -714,7 +714,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         var protectedDocument = formats.ProtectForStorage(document);
 
         var graph = Assert.IsType<Dictionary<string, object?>>(
-            CatalogRecordProjection.NormalizeStorageContainers(protectedDocument.Properties[LoanKey], 0));
+            CatalogItemProjection.NormalizeStorageContainers(protectedDocument.Properties[LoanKey], 0));
         Assert.Equal("Alice", graph["borrower"]);
         Assert.Equal("2026-01-01", graph["since"]);
         Assert.Equal("keep", graph["legacyExtra"]);
@@ -727,7 +727,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
 
         var unlocked = CatalogPropertyProtection.ReadObjectFields(LoanKey, protectedDocument.Properties[LoanKey]);
         var unlockedGraph = Assert.IsType<Dictionary<string, object?>>(
-            CatalogRecordProjection.NormalizeStorageContainers(unlocked, 0));
+            CatalogItemProjection.NormalizeStorageContainers(unlocked, 0));
         Assert.Equal("top-secret", unlockedGraph["secret"]);
         Assert.Equal("keep", unlockedGraph["legacyExtra"]);
     }
@@ -796,13 +796,13 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         {
             var properties = stored!.GetDictionary(nameof(CatalogPropertiesDocument.Properties))!;
             var graph = Assert.IsType<Dictionary<string, object?>>(
-                CatalogRecordProjection.NormalizeStorageContainers(properties.GetValue(LoanKey), 0));
+                CatalogItemProjection.NormalizeStorageContainers(properties.GetValue(LoanKey), 0));
             Assert.Equal("Bob", graph["borrower"]);
             Assert.Equal("2026-02-02", graph["since"]);
             Assert.Equal("new-secret", graph["secret"]);
             Assert.Equal("keep", graph["legacyExtra"]);
             Assert.Equal(7L, Assert.IsType<Dictionary<string, object?>>(
-                CatalogRecordProjection.NormalizeStorageContainers(properties.GetValue("plugin.unregistered"), 0))["value"]);
+                CatalogItemProjection.NormalizeStorageContainers(properties.GetValue("plugin.unregistered"), 0))["value"]);
         }
 
         Assert.Equal("Bob", Assert.IsType<LoanModel>(repository.Get(CatalogPropertiesDocument.DocumentId)!
@@ -811,7 +811,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         CatalogPropertyModelRegistry.SetPluginModels([], []);
         var disabled = repository.Get(CatalogPropertiesDocument.DocumentId)!;
         var preserved = Assert.IsType<Dictionary<string, object?>>(
-            CatalogRecordProjection.NormalizeStorageContainers(disabled.Properties[LoanKey], 0));
+            CatalogItemProjection.NormalizeStorageContainers(disabled.Properties[LoanKey], 0));
         Assert.Equal("Bob", preserved["borrower"]);
         Assert.Equal("keep", preserved["legacyExtra"]);
         Assert.Empty(disabled.Properties.MalformedTypedPropertyKeys);
@@ -887,7 +887,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         Assert.True(imported.TryGetOriginalStoredValue(LoanKey, out var importedBaseline));
         Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(importedBaseline)["legacyExtra"]);
         Assert.Equal(9L, Assert.IsType<Dictionary<string, object?>>(
-            CatalogRecordProjection.NormalizeStorageContainers(imported["plugin.unregistered"], 0))["value"]);
+            CatalogItemProjection.NormalizeStorageContainers(imported["plugin.unregistered"], 0))["value"]);
 
         var export = workspace.GetPath("export.json");
         await saver.ExportAsync(export, FormatId, [], [], catalogProperties: imported);
@@ -910,7 +910,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         Assert.True(converted.TryGetOriginalStoredValue(LoanKey, out var convertedBaseline));
         Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(convertedBaseline)["legacyExtra"]);
         Assert.Equal(9L, Assert.IsType<Dictionary<string, object?>>(
-            CatalogRecordProjection.NormalizeStorageContainers(converted["plugin.unregistered"], 0))["value"]);
+            CatalogItemProjection.NormalizeStorageContainers(converted["plugin.unregistered"], 0))["value"]);
     }
 
     [Fact]
@@ -1002,7 +1002,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             Assert.True(raw.TryGetOriginalStoredValue(LoanKey, out var baseline));
             Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(baseline)["legacyExtra"]);
             Assert.Equal(5L, Assert.IsType<Dictionary<string, object?>>(
-                CatalogRecordProjection.NormalizeStorageContainers(raw["plugin.unregistered"], 0))["value"]);
+                CatalogItemProjection.NormalizeStorageContainers(raw["plugin.unregistered"], 0))["value"]);
         }
 
         using var temporary = service.CreateTemporaryCatalog();
@@ -1052,7 +1052,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         Assert.Equal("new", stored["plugin.note"]);
         Assert.Equal("host-value", stored[InternetSourceRefreshSettings.EncryptedConnectionKey]);
         Assert.Equal(5L, Assert.IsType<Dictionary<string, object?>>(
-            CatalogRecordProjection.NormalizeStorageContainers(stored["plugin.unregistered"], 0))["value"]);
+            CatalogItemProjection.NormalizeStorageContainers(stored["plugin.unregistered"], 0))["value"]);
         Assert.True(stored.TryGetOriginalStoredValue(LoanKey, out var baseline));
         Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(baseline)["legacyExtra"]);
         Assert.Equal("Bob", Assert.IsType<LoanModel>(displayed.Properties[LoanKey]).Borrower);
@@ -1096,7 +1096,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         {
             var properties = stored!.GetDictionary(nameof(CatalogPropertiesDocument.Properties))!;
             var graph = Assert.IsType<List<object?>>(
-                CatalogRecordProjection.NormalizeStorageContainers(properties.GetValue(definitionsKey), 0));
+                CatalogItemProjection.NormalizeStorageContainers(properties.GetValue(definitionsKey), 0));
             var item = Assert.IsType<Dictionary<string, object?>>(graph[0]);
             Assert.Equal("archive", item["id"]);
             Assert.Equal("Archive 2", item["name"]);
@@ -1106,7 +1106,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         CatalogPropertyModelRegistry.SetPluginModels([], []);
         var disabled = repository.Get(CatalogPropertiesDocument.DocumentId)!;
         var preserved = Assert.IsType<List<object?>>(
-            CatalogRecordProjection.NormalizeStorageContainers(disabled.Properties[definitionsKey], 0));
+            CatalogItemProjection.NormalizeStorageContainers(disabled.Properties[definitionsKey], 0));
         var preservedItem = Assert.IsType<Dictionary<string, object?>>(preserved[0]);
         Assert.Equal("Archive 2", preservedItem["name"]);
         Assert.Equal("keep-me", preservedItem["legacyExtra"]);

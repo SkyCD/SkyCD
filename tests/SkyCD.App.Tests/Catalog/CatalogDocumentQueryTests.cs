@@ -113,13 +113,13 @@ public sealed class CatalogDocumentQueryTests : IDisposable
 
         using var bound = catalog.GetCatalog();
         var query = bound.Items;
-        Assert.Equal(1, query.Count(record => record.Kind == CatalogRecordKind.File));
-        Assert.Equal([CatalogRecordKind.Folder], await query.Where(record => record.Id == "folder")
+        Assert.Equal(1, query.Count(record => record.Kind == CatalogItemKind.File));
+        Assert.Equal([CatalogItemKind.Folder], await query.Where(record => record.Id == "folder")
             .Select(record => record.Kind).ToListAsync());
         Assert.Equal(1, query.Count(record => record.Properties.ContainsKey("public")));
     }
 
-    private static IQueryable<CatalogRecord> ChildrenOf(IQueryable<CatalogRecord> source, string parentId) =>
+    private static IQueryable<CatalogItem> ChildrenOf(IQueryable<CatalogItem> source, string parentId) =>
         source.Where(record => record.ParentId == parentId);
 
     [Fact]

@@ -81,7 +81,7 @@ internal static class CatalogPropertiesProjection
                 value = serialized;
             }
 
-            properties.Add(key, CatalogRecordProjection.NormalizeStorageContainers(value, 0));
+            properties.Add(key, CatalogItemProjection.NormalizeStorageContainers(value, 0));
         }
 
         return new SdkProperties(properties);
@@ -110,7 +110,7 @@ internal static class CatalogPropertiesProjection
                 value = converted;
             }
 
-            properties.Add(key, CatalogRecordProjection.CopyCatalogPropertyValue(value));
+            properties.Add(key, CatalogItemProjection.CopyCatalogPropertyValue(value));
         }
 
         return new SdkProperties(properties);
@@ -129,7 +129,7 @@ internal static class CatalogPropertiesProjection
                 value = serialized;
             }
 
-            properties.Add(key, CatalogRecordProjection.NormalizeStorageContainers(value, 0));
+            properties.Add(key, CatalogItemProjection.NormalizeStorageContainers(value, 0));
         }
 
         return new SdkProperties(properties);

@@ -69,10 +69,10 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         await SynchronizeAsync(sources).ConfigureAwait(false);
     }
 
-    internal async Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> records,
+    internal async Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> records,
         IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
     {
-        await new CatalogRecordReplacement(catalog, secretNames: resolveSecretNames?.Invoke()).ReplaceAsync(records, cancellationToken).ConfigureAwait(false);
+        await new CatalogItemReplacement(catalog, secretNames: resolveSecretNames?.Invoke()).ReplaceAsync(records, cancellationToken).ConfigureAwait(false);
         await SynchronizeAsync(sources).ConfigureAwait(false);
         catalog.NotifyDocumentsReplaced(reportFailure);
     }
@@ -80,23 +80,23 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     internal async Task RefreshViewedSourceAsync(string folderId, IProgress<int> progress,
         CancellationToken cancellationToken)
     {
-        (ActiveSource Source, CatalogRecord Folder)? target;
+        (ActiveSource Source, CatalogItem Folder)? target;
         await synchronization.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var repository = catalog.Repository;
-            target = repository is null ? null : DatabaseGate.Run<(ActiveSource, CatalogRecord)?>(repository.Collection.Database, () =>
+            target = repository is null ? null : DatabaseGate.Run<(ActiveSource, CatalogItem)?>(repository.Collection.Database, () =>
             {
                 var visited = new HashSet<string>(StringComparer.Ordinal);
                 string? currentId = folderId;
                 while (currentId is not null && visited.Add(currentId) &&
                        repository.Get(currentId) is { } folder)
                 {
-                    if (folder.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty) is string sourceType)
+                    if (folder.Properties.GetValueOrDefault(CatalogItemProjection.SourceTypeProperty) is string sourceType)
                     {
                         return activeSources.TryGetValue(currentId, out var active) && active.Token.IsCurrent &&
                                string.Equals(active.Token.SourceType, sourceType, StringComparison.Ordinal)
-                            ? (active, CatalogRecordProjection.ReadLiveSourceFolder(folder, active.Source.ConfigurationModelType))
+                            ? (active, CatalogItemProjection.ReadLiveSourceFolder(folder, active.Source.ConfigurationModelType))
                             : null;
                     }
 
@@ -181,7 +181,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 return;
             }
 
-            var expected = new Dictionary<string, (CatalogRecord Folder, string PluginId, ILiveSource Source)>(
+            var expected = new Dictionary<string, (CatalogItem Folder, string PluginId, ILiveSource Source)>(
                 StringComparer.Ordinal);
 
             if (repository is not null && resolveViewModel().CanWriteLiveSources(repository))
@@ -189,11 +189,11 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 var folders = DatabaseGate.Run(repository.Collection.Database, () =>
                     repository.GetAll()
                         .Where(entry => entry.Type == CatalogDocumentType.Folder &&
-                                        entry.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty))
+                                        entry.Properties.ContainsKey(CatalogItemProjection.SourceTypeProperty))
                         .ToArray());
                 foreach (var folder in folders)
                 {
-                    if (folder.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty) is not string type)
+                    if (folder.Properties.GetValueOrDefault(CatalogItemProjection.SourceTypeProperty) is not string type)
                     {
                         continue;
                     }
@@ -208,7 +208,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
                         try
                         {
-                            var record = CatalogRecordProjection.ReadLiveSourceFolder(folder, match.Source.ConfigurationModelType);
+                            var record = CatalogItemProjection.ReadLiveSourceFolder(folder, match.Source.ConfigurationModelType);
                             if (match.Source.Type == LiveSourceType.InternetSource || IsEnabled(record))
                             {
                                 expected.Add(folder.Id, (record, match.PluginId, match.Source));
@@ -300,10 +300,10 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         }
     }
 
-    private static bool IsEnabled(CatalogRecord folder) =>
+    private static bool IsEnabled(CatalogItem folder) =>
         folder.Properties.GetValue<ILiveSourceConfigurationModel>(KnownPropertyKeys.LiveSourceConfiguration)?.IsEnabled == true;
 
-    private sealed class ActiveSource(ILiveSource source, LiveCatalogRegistration token, CatalogRecord folder,
+    private sealed class ActiveSource(ILiveSource source, LiveCatalogRegistration token, CatalogItem folder,
         AppBackgroundServiceHost backgroundServices) : IAppBackgroundService
     {
         private readonly List<IAsyncDisposable> tasks = [];
@@ -364,7 +364,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     }
 
     private sealed class DisplayedCatalogRepository(CatalogServiceHost host, string pluginId,
-        OpenCatalogState.CatalogIdentity boundIdentity, string id) : IWorkingCatalogRepository, ICatalogItemsCollection, IAsyncEnumerable<CatalogRecord>
+        OpenCatalogState.CatalogIdentity boundIdentity, string id) : IWorkingCatalogRepository, ICatalogItemsCollection, IAsyncEnumerable<CatalogItem>
     {
         private bool disposed;
 
@@ -436,9 +436,9 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             if (boundIdentity.Generation != host.CatalogGeneration) throw new CatalogSaveSourceChangedException();
         }
 
-        private IQueryable<CatalogRecord>? query;
+        private IQueryable<CatalogItem>? query;
 
-        private IQueryable<CatalogRecord> Queryable
+        private IQueryable<CatalogItem> Queryable
         {
             get
             {
@@ -447,19 +447,19 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             }
         }
 
-        public Type ElementType => typeof(CatalogRecord);
+        public Type ElementType => typeof(CatalogItem);
         public Expression Expression => Queryable.Expression;
         public IQueryProvider Provider => Queryable.Provider;
-        public IEnumerator<CatalogRecord> GetEnumerator() => Queryable.GetEnumerator();
+        public IEnumerator<CatalogItem> GetEnumerator() => Queryable.GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-        public IAsyncEnumerator<CatalogRecord> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
-            ((IAsyncEnumerable<CatalogRecord>)Queryable).GetAsyncEnumerator(cancellationToken);
+        public IAsyncEnumerator<CatalogItem> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+            ((IAsyncEnumerable<CatalogItem>)Queryable).GetAsyncEnumerator(cancellationToken);
 
-        private IQueryable<CatalogRecord> CreateQuery()
+        private IQueryable<CatalogItem> CreateQuery()
         {
             var reader = host.CreateBoundReader(boundIdentity.Generation, () => !disposed);
             var update = host.itemProperties.BindQueryUpdate();
-            return new CatalogDocumentQuery<CatalogRecord>(new CatalogQueryProvider(reader, update is null ? null :
+            return new CatalogDocumentQuery<CatalogItem>(new CatalogQueryProvider(reader, update is null ? null :
                 (plan, values, token) =>
                 {
                     ObjectDisposedException.ThrowIf(disposed, this);
@@ -467,11 +467,11 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 }), null);
         }
 
-        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) =>
             Task.FromException(new UnauthorizedAccessException("Replacing the catalog is reserved for the host."));
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
             CancellationToken cancellationToken = default) =>
             host.ResolveViewModel().UpsertLiveSourceRecordAsync(Validate(token), record, cancellationToken);
 

@@ -17,7 +17,7 @@ using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogItemsCollection, IAsyncEnumerable<CatalogRecord>
+internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogItemsCollection, IAsyncEnumerable<CatalogItem>
 {
     private readonly OpenCatalogState state = new();
     private readonly DatabaseManager databases;
@@ -104,14 +104,14 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         }
     }
 
-    private IQueryable<CatalogRecord>? query;
+    private IQueryable<CatalogItem>? query;
 
-    private IQueryable<CatalogRecord> Queryable
+    private IQueryable<CatalogItem> Queryable
     {
         get
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            return query ??= new CatalogDocumentQuery<CatalogRecord>(
+            return query ??= new CatalogDocumentQuery<CatalogItem>(
                 new CatalogQueryProvider(snapshots, preserveInsertionOrder: temporary), null);
         }
     }
@@ -119,12 +119,12 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     public Type ElementType => Queryable.ElementType;
     public System.Linq.Expressions.Expression Expression => Queryable.Expression;
     public IQueryProvider Provider => Queryable.Provider;
-    public IEnumerator<CatalogRecord> GetEnumerator() => Queryable.GetEnumerator();
+    public IEnumerator<CatalogItem> GetEnumerator() => Queryable.GetEnumerator();
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
-    public IAsyncEnumerator<CatalogRecord> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
-        ((IAsyncEnumerable<CatalogRecord>)Queryable).GetAsyncEnumerator(cancellationToken);
+    public IAsyncEnumerator<CatalogItem> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+        ((IAsyncEnumerable<CatalogItem>)Queryable).GetAsyncEnumerator(cancellationToken);
 
-    public async Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+    public async Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> documents,
         CancellationToken cancellationToken = default)
     {
         await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -137,7 +137,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
             }
             else
             {
-                await new CatalogRecordReplacement(state, secretNames: resolveSecretNames?.Invoke()).ReplaceAsync(documents, cancellationToken).ConfigureAwait(false);
+                await new CatalogItemReplacement(state, secretNames: resolveSecretNames?.Invoke()).ReplaceAsync(documents, cancellationToken).ConfigureAwait(false);
             }
         }
         finally
@@ -146,7 +146,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         }
     }
 
-    private async Task ReplaceTemporaryAsync(IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
+    private async Task ReplaceTemporaryAsync(IAsyncEnumerable<CatalogItem> records, CancellationToken cancellationToken)
     {
         var selected = await records.ToArrayAsync(cancellationToken).ConfigureAwait(false);
         var ids = selected.Select(record => record.Id).ToHashSet(StringComparer.Ordinal);
@@ -154,7 +154,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
             .GroupBy(record => record.ParentId!, StringComparer.Ordinal).ToDictionary(group => group.Key, group => (long)group.Count(), StringComparer.Ordinal);
         var originalParents = new Dictionary<string, string?>(StringComparer.Ordinal);
         CatalogSnapshotReader.Capture? source = null;
-        var staged = new List<CatalogRecord>(selected.Length);
+        var staged = new List<CatalogItem>(selected.Length);
         foreach (var record in selected)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -166,8 +166,8 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
                     throw new CatalogSaveSourceChangedException();
                 source ??= capture;
                 if (!ReferenceEquals(source.Repository, capture.Repository)) throw new CatalogSaveSourceChangedException();
-                output = CatalogRecordProjection.Project(document,
-                    CatalogRecordProjection.SerializeTypedPropertiesForStorage(document,
+                output = CatalogItemProjection.Project(document,
+                    CatalogItemProjection.SerializeTypedPropertiesForStorage(document,
                         document.Properties.ToDictionary(StringComparer.Ordinal)));
             }
 
@@ -178,12 +178,12 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
                 properties.Remove("Path");
                 output = output with { ParentId = null, Path = null, Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
             }
-            if (output.Kind == CatalogRecordKind.File)
+            if (output.Kind == CatalogItemKind.File)
                 output = output with { ChildrenCount = childCounts.GetValueOrDefault(output.Id) };
             staged.Add(output);
         }
 
-        await new CatalogRecordReplacement(state, allowArchiveParent: true, originalParents, resolveSecretNames?.Invoke()).ReplaceAsync(staged.ToAsyncEnumerable(), cancellationToken).ConfigureAwait(false);
+        await new CatalogItemReplacement(state, allowArchiveParent: true, originalParents, resolveSecretNames?.Invoke()).ReplaceAsync(staged.ToAsyncEnumerable(), cancellationToken).ConfigureAwait(false);
         if (source is not null)
         {
             var sourceName = source.Repository.Collection.Name;
@@ -208,7 +208,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         });
     }
 
-    public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record, CancellationToken cancellationToken = default) =>
+    public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record, CancellationToken cancellationToken = default) =>
         Task.FromException(new UnauthorizedAccessException("Live source tokens belong to the displayed catalog."));
 
     public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId, CancellationToken cancellationToken = default) =>

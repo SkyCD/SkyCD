@@ -12,8 +12,8 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class CatalogImportExtensionManagerTests
 {
-    private static IReadOnlyList<CatalogRecord> Entries() =>
-        [new CatalogRecord("1", "name", CatalogRecordKind.File) { Path = "a/b", Size = 1 }];
+    private static IReadOnlyList<CatalogItem> Entries() =>
+        [new CatalogItem("1", "name", CatalogItemKind.File) { Path = "a/b", Size = 1 }];
 
     [Fact]
     public async Task RunAsync_AggregatesWarningsAndSkipsNullAndIsolatesFailure()
@@ -113,7 +113,7 @@ public class CatalogImportExtensionManagerTests
     [Fact]
     public async Task RunAsync_PassesEntriesToHook()
     {
-        IReadOnlyList<CatalogRecord>? seenEntries = null;
+        IReadOnlyList<CatalogItem>? seenEntries = null;
         var capability = new CallbackImportCapability((entries, _) =>
         {
             seenEntries = entries;
@@ -129,11 +129,11 @@ public class CatalogImportExtensionManagerTests
     }
 
     private sealed class CallbackImportCapability(
-        Func<IReadOnlyList<CatalogRecord>, CancellationToken, Task<ImportOutcome?>> callback)
+        Func<IReadOnlyList<CatalogItem>, CancellationToken, Task<ImportOutcome?>> callback)
         : ICatalogImportPluginCapability
     {
         public Task<ImportOutcome?> OnEntriesImportedAsync(
-            IReadOnlyList<CatalogRecord> entries,
+            IReadOnlyList<CatalogItem> entries,
             CancellationToken cancellationToken = default) =>
             callback(entries, cancellationToken);
     }
@@ -155,7 +155,7 @@ public class CatalogImportExtensionManagerTests
         : ICatalogImportPluginCapability
     {
         public Task<ImportOutcome?> OnEntriesImportedAsync(
-            IReadOnlyList<CatalogRecord> entries,
+            IReadOnlyList<CatalogItem> entries,
             CancellationToken cancellationToken = default)
         {
             if (throws)

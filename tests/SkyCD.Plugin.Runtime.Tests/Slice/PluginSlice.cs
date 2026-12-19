@@ -21,7 +21,7 @@ public sealed class SliceFormatCapability : IFileReader
 
     public FileReadResult
         ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-        new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
+        new(AsyncEnumerable.Empty<CatalogItem>(), new Dictionary<string, object?>());
 }
 
 /// <summary>Marker that would run code if the installer loaded assemblies.</summary>

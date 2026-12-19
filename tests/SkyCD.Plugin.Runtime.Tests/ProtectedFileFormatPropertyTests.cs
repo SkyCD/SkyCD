@@ -188,14 +188,14 @@ public sealed class ProtectedFileFormatPropertyTests
         new([new JsonFileFormat(EncryptedPropertyService.Instance)], secretPropertyProviders: [new PropertyProvider()],
             protectionPassword: () => password);
 
-    private static CatalogRecord CreateRecord(object? value) =>
-        new("item", "Item", CatalogRecordKind.File)
+    private static CatalogItem CreateRecord(object? value) =>
+        new("item", "Item", CatalogItemKind.File)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = value, ["title"] = "public title" }
         };
 
-    private static ICatalog Records(CatalogRecord record) =>
-        new CatalogRecordCollection([record]);
+    private static ICatalog Records(CatalogItem record) =>
+        new CatalogItemCollection([record]);
 
     private static async Task<object?> ReadAsync(FileFormatManager manager, string path)
     {
@@ -218,7 +218,7 @@ public sealed class ProtectedFileFormatPropertyTests
             ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
             new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
 
-        private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+        private async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string sourcePath,
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             await using var source = File.OpenRead(sourcePath);

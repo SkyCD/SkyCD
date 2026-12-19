@@ -55,8 +55,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
         if (confirmLoss is null)
         {
-            var records = new CatalogRecordCollection(documents.Select(document =>
-                CatalogRecordProjection.Read(document, serializeTypedProperties: true)),
+            var records = new CatalogItemCollection(documents.Select(document =>
+                CatalogItemProjection.Read(document, serializeTypedProperties: true)),
                 CatalogWritePreparation.BuildProperties(tagDefinitions,
                     catalogProperties is null ? null : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, null)));
             var scopeItems = catalogScopeItems.Concat(
@@ -90,7 +90,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
 
         var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, catalogProperties);
         await WriteWithElevatedRetryAsync(formatId, path,
-            new CatalogRecordCollection(payload.Records, payload.Properties), cancellationToken,
+            new CatalogItemCollection(payload.Records, payload.Properties), cancellationToken,
             retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
         return formatId;
     }
@@ -214,7 +214,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
 
         var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, catalogProperties);
         await WriteWithElevatedRetryAsync(formatId, path,
-            new CatalogRecordCollection(payload.Records, payload.Properties), cancellationToken,
+            new CatalogItemCollection(payload.Records, payload.Properties), cancellationToken,
             commitElevated, allowInPlaceFallback: false);
         return formatId;
     }

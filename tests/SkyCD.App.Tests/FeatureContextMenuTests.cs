@@ -239,7 +239,7 @@ public class FeatureContextMenuTests
             remove { }
         }
 
-        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries) => [];
+        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) => [];
 
         public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => [];
 
@@ -250,7 +250,7 @@ public class FeatureContextMenuTests
         public int MenuExecutions { get; private set; }
         public string? LastMenuCommandId { get; private set; }
 
-        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogRecord entry,
+        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogItem entry,
             CancellationToken cancellationToken = default)
         {
             EntryExecutions++;

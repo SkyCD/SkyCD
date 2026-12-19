@@ -145,7 +145,7 @@ public sealed partial class NativeAscdCatalogStreamTests
         Assert.Equal(CatalogContentsState.Incomplete, source.ContentsState);
         Assert.Equal(1L, source.ChildrenCount);
         Assert.Equal("test.capture", source.Properties[KnownPropertyKeys.LiveSourceType]);
-        var configuration = CatalogRecordProjection.ReadSourceConfigurationFields(source);
+        var configuration = CatalogItemProjection.ReadSourceConfigurationFields(source);
         Assert.Equal("https://example.test/stream", configuration["endpoint"]);
         Assert.Equal(protectedValue, configuration["password"]);
         Assert.Equal(protectedValue, source.Properties["Serial number"]);
@@ -157,7 +157,7 @@ public sealed partial class NativeAscdCatalogStreamTests
         Assert.Equal("Upper", photo.Properties["Rating"]);
         Assert.False(Assert.IsType<bool>(photo.Properties["rating"]));
         var assignment = Assert.IsType<Dictionary<string, object?>>(
-            CatalogRecordProjection.NormalizeStorageContainers(photo.Properties["skycd.item_location"], 0));
+            CatalogItemProjection.NormalizeStorageContainers(photo.Properties["skycd.item_location"], 0));
         Assert.Equal("room", assignment["sourceId"]);
         Assert.Equal("Archive room", assignment["name"]);
         Assert.Equal("2", assignment["floor"]);

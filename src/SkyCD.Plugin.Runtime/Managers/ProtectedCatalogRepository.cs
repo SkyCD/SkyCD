@@ -13,9 +13,9 @@ using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
-internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogRecord>
+internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogItem>
 {
-    private readonly ProjectedCatalogQuery<CatalogRecord> query =
+    private readonly ProjectedCatalogQuery<CatalogItem> query =
         new(source.Items, Protect);
     private readonly PropertiesCollection properties = ProtectProperties(source.Properties);
 
@@ -28,12 +28,12 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
     public Type ElementType => query.ElementType;
     public Expression Expression => query.Expression;
     public IQueryProvider Provider => query.Provider;
-    public IEnumerator<CatalogRecord> GetEnumerator() => query.GetEnumerator();
+    public IEnumerator<CatalogItem> GetEnumerator() => query.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-    public IAsyncEnumerator<CatalogRecord> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+    public IAsyncEnumerator<CatalogItem> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
         query.GetAsyncEnumerator(cancellationToken);
 
-    public async IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(
+    public async IAsyncEnumerable<CatalogItem> ReadDocumentsAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         await foreach (var record in source.Items.ReadDocumentsAsync(cancellationToken).WithCancellation(cancellationToken)
@@ -45,10 +45,10 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
 
     public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+    public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> documents,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+    public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
@@ -73,7 +73,7 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
         return protectedProperties;
     }
 
-    private static CatalogRecord Protect(CatalogRecord record)
+    private static CatalogItem Protect(CatalogItem record)
     {
         Dictionary<string, object?>? protectedProperties = null;
         foreach (var (name, value) in record.Properties)

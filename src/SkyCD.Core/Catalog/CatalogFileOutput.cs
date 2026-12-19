@@ -5,4 +5,4 @@ using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
 namespace SkyCD.Core.Catalog;
 
 internal sealed record CatalogFileOutput(
-    IEnumerable<CatalogRecord> Records, SdkProperties Properties);
+    IEnumerable<CatalogItem> Records, SdkProperties Properties);

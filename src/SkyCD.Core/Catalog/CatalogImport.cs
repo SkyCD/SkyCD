@@ -212,7 +212,7 @@ internal static class CatalogImport
     private static bool HasStructuredRecords(CatalogFileImport import) =>
         import.Records.All(record => !string.IsNullOrWhiteSpace(record.Id) && record.Name.Length > 0);
 
-    private static Dictionary<string, object?> BuildFileImportRow(CatalogRecord record)
+    private static Dictionary<string, object?> BuildFileImportRow(CatalogItem record)
     {
         var properties = record.Properties.ToDictionary(
             property => property.Key,
@@ -220,7 +220,7 @@ internal static class CatalogImport
             StringComparer.Ordinal);
         if (record.SourceType is not null)
         {
-            properties[CatalogRecordProjection.SourceTypeProperty] = JsonSerializer.SerializeToElement(record.SourceType);
+            properties[CatalogItemProjection.SourceTypeProperty] = JsonSerializer.SerializeToElement(record.SourceType);
         }
 
         return new Dictionary<string, object?>

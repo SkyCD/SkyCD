@@ -33,16 +33,16 @@ public sealed class LegacyFormatCancellationTests
             new LegacyCscdPlugin()
 #endif
         ]);
-        CatalogRecord[] records =
+        CatalogItem[] records =
         [
-            new("file-1", "first.txt", CatalogRecordKind.File) { Size = 10 },
-            new("file-2", "second.txt", CatalogRecordKind.File) { Size = 20 }
+            new("file-1", "first.txt", CatalogItemKind.File) { Size = 10 },
+            new("file-2", "second.txt", CatalogItemKind.File) { Size = 20 }
         ];
         using var workspace = new TestWorkspace();
         var output = workspace.GetPath("catalog.out");
         using var writeCancellation = new CancellationTokenSource();
         var consumed = 0;
-        var canceledRecords = new CatalogRecordCollection(records.Select(record =>
+        var canceledRecords = new CatalogItemCollection(records.Select(record =>
         {
             if (++consumed == 2)
             {
@@ -58,7 +58,7 @@ public sealed class LegacyFormatCancellationTests
         Assert.Equal(2, consumed);
         Assert.False(File.Exists(output));
 
-        await manager.WriteCatalogFileAsync(formatId, output, new CatalogRecordCollection(records));
+        await manager.WriteCatalogFileAsync(formatId, output, new CatalogItemCollection(records));
         using var readCancellation = new CancellationTokenSource();
         await using var reader = manager.ReadCatalog(output, formatId, readCancellation.Token).Records.GetAsyncEnumerator();
         Assert.True(await reader.MoveNextAsync());

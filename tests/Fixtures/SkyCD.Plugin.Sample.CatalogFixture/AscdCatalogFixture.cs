@@ -25,7 +25,7 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
         return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken), metadata);
     }
 
-    private static async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string path,
+    private static async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string path,
         Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await using var file = File.OpenRead(path);
@@ -67,7 +67,7 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
         }
     }
 
-    private static CatalogRecord ReadRecord(JsonElement row)
+    private static CatalogItem ReadRecord(JsonElement row)
     {
         var fields = row.EnumerateObject().ToDictionary(property => property.Name, property => property.Value,
             StringComparer.OrdinalIgnoreCase);
@@ -87,9 +87,9 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
             }
         }
 
-        Enum.TryParse<CatalogRecordKind>(Text("kind") ?? Text("type"), ignoreCase: true, out var kind);
-        Enum.TryParse<CatalogRecordContentsState>(Text("contentsState"), ignoreCase: true, out var contentsState);
-        return new CatalogRecord(Text("id") ?? Text("nodeId") ?? string.Empty, Text("name") ?? string.Empty, kind)
+        Enum.TryParse<CatalogItemKind>(Text("kind") ?? Text("type"), ignoreCase: true, out var kind);
+        Enum.TryParse<CatalogItemContentsState>(Text("contentsState"), ignoreCase: true, out var contentsState);
+        return new CatalogItem(Text("id") ?? Text("nodeId") ?? string.Empty, Text("name") ?? string.Empty, kind)
         {
             ParentId = Text("parentId") is { } parent && parent != "-1" ? parent : null,
             Path = Text("fullPath") ?? Text("path"),

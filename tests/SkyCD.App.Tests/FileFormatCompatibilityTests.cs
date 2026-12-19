@@ -65,7 +65,7 @@ public sealed partial class FileFormatCompatibilityTests
 
         Assert.True(await new CatalogSaveService(manager).SaveAsync(path, [folder], [], _ => Task.FromResult(true)));
         var reopened = Assert.Single(await ReadEntriesAsync(manager, path));
-        Assert.False(CatalogRecordProjection.IsSourceEnabled(reopened));
+        Assert.False(CatalogItemProjection.IsSourceEnabled(reopened));
         Assert.Equal("capture.street", reopened.Properties["skycd.live_source_type"]?.ToString());
     }
 
@@ -108,7 +108,7 @@ public sealed partial class FileFormatCompatibilityTests
             reopened = Assert.Single(CatalogImportTests.Extract(await CatalogImportTests.ReadExportedJsonPayloadAsync(jsonStream)));
         }
 
-        Assert.False(CatalogRecordProjection.IsSourceEnabled(reopened));
+        Assert.False(CatalogItemProjection.IsSourceEnabled(reopened));
         Assert.Equal("capture.street", reopened.Properties["skycd.live_source_type"]);
     }
 
@@ -171,13 +171,13 @@ public sealed partial class FileFormatCompatibilityTests
         var manager = new FileFormatManager(CreateProviders());
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(name);
-        CatalogRecord[] records =
+        CatalogItem[] records =
         [
-            new("1", "Root", CatalogRecordKind.Folder),
-            new("2", "Track.mp3", CatalogRecordKind.File) { ParentId = "1", Size = 42 }
+            new("1", "Root", CatalogItemKind.Folder),
+            new("2", "Track.mp3", CatalogItemKind.File) { ParentId = "1", Size = 42 }
         ];
         Assert.Equal(format, manager.ResolveFormatId(null, name, forWrite: true));
-        await manager.WriteCatalogFileAsync(format, target, new CatalogRecordCollection(records));
+        await manager.WriteCatalogFileAsync(format, target, new CatalogItemCollection(records));
         var text = await File.ReadAllTextAsync(target);
         Assert.Contains("Root", text);
         Assert.Contains("Track.mp3", text);
@@ -230,7 +230,7 @@ public sealed partial class FileFormatCompatibilityTests
     }
 
     private static Task WriteImportAsync(FileFormatManager manager, string formatId, string path, CatalogFileImport import) =>
-        manager.WriteCatalogFileAsync(formatId, path, new CatalogRecordCollection(import.Records,
+        manager.WriteCatalogFileAsync(formatId, path, new CatalogItemCollection(import.Records,
             new SkyCD.SDK.Properties.PropertiesCollection(
                 import.Sections.ToDictionary(section => section.Key, section => (object?)section.Value))));
 

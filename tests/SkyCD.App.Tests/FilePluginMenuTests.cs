@@ -134,7 +134,7 @@ public class FilePluginMenuTests
     }
 
     private static bool HasSingleCatalogFile(MenuCommandAvailabilityContext context) =>
-        context.Selection is [{ Kind: CatalogRecordKind.File }];
+        context.Selection is [{ Kind: CatalogItemKind.File }];
 
     private static IReadOnlyList<CatalogDocument> Catalog()
     {

@@ -125,7 +125,7 @@ public sealed class SaveDataLossTests
         var path = workspace.GetPath("catalog" + extension);
 
         var output = CatalogWritePreparation.BuildOutput(BuildDocuments(), rows, null);
-        await manager.WriteCatalogFileAsync(formatId, path, new CatalogRecordCollection(output.Records, output.Properties));
+        await manager.WriteCatalogFileAsync(formatId, path, new CatalogItemCollection(output.Records, output.Properties));
         var text = await ReadOutputAsync(formatId, path);
         Assert.Contains("Track.mp3", text);
         Assert.Contains("Root Folder", text);
@@ -190,7 +190,7 @@ public sealed class SaveDataLossTests
             repositories.For<CatalogDocument>());
         var saved = catalogRepository.Get("disc")!;
         var savedAssignment = Assert.IsType<Dictionary<string, object?>>(
-            CatalogRecordProjection.NormalizeStorageContainers(saved.Properties["skycd.item_location"], 0));
+            CatalogItemProjection.NormalizeStorageContainers(saved.Properties["skycd.item_location"], 0));
         Assert.Equal("archive", savedAssignment["sourceId"]);
         Assert.Equal("Archive", savedAssignment["name"]);
         Assert.Equal("2", savedAssignment["floor"]);
@@ -487,7 +487,7 @@ public sealed class SaveDataLossTests
     ];
 
     private static ICatalog BuildEntries() =>
-        new CatalogRecordCollection(BuildDocuments().Select(document => CatalogRecordProjection.Read(document)));
+        new CatalogItemCollection(BuildDocuments().Select(document => CatalogItemProjection.Read(document)));
 
     private static List<Dictionary<string, object?>> BuildRows() =>
         BuildDocuments().Select(document =>
@@ -530,7 +530,7 @@ public sealed class SaveDataLossTests
         var rows = CatalogSaveSnapshot.BuildStandaloneRows([file]);
         var output = CatalogWritePreparation.BuildOutput([file], rows, null);
         Assert.Null(Assert.Single(output.Records).ParentId);
-        await manager.WriteCatalogFileAsync(formatId, path, new CatalogRecordCollection(output.Records, output.Properties));
+        await manager.WriteCatalogFileAsync(formatId, path, new CatalogItemCollection(output.Records, output.Properties));
         var import = await CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
         var reopened = CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { });
         var entry = Assert.Single(reopened, document => document.Name == "test.txt");

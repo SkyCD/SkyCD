@@ -186,7 +186,7 @@ public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFi
 
     public FileReadResult
         ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-        new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
+        new(AsyncEnumerable.Empty<CatalogItem>(), new Dictionary<string, object?>());
 }
 
 public sealed class StandaloneFileFormatCapability : IFileReader
@@ -196,7 +196,7 @@ public sealed class StandaloneFileFormatCapability : IFileReader
 
     public FileReadResult
         ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-        new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
+        new(AsyncEnumerable.Empty<CatalogItem>(), new Dictionary<string, object?>());
 }
 
 public sealed class ConstructorLoggingCapability : IPluginCapability

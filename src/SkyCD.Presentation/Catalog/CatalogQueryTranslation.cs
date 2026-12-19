@@ -16,7 +16,7 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
 
     public Parameters Parameters { get; } = new();
 
-    public string TranslateFilter(Expression<Func<CatalogRecord, bool>> predicate) =>
+    public string TranslateFilter(Expression<Func<CatalogItem, bool>> predicate) =>
         TranslateCondition(predicate.Body, predicate.Parameters[0]);
 
     public string TranslateSort(LambdaExpression selector) =>
@@ -33,7 +33,7 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
         if (expression is MethodCallExpression
             {
                 Method.Name: "ContainsKey",
-                Object: MemberExpression { Member.Name: nameof(CatalogRecord.Properties) } member,
+                Object: MemberExpression { Member.Name: nameof(CatalogItem.Properties) } member,
                 Arguments.Count: 1
             } call && member.Expression == record && ReadValue(call.Arguments[0]) is string name)
         {
@@ -104,7 +104,7 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
         if (expression is MethodCallExpression
             {
                 Method.Name: "get_Item",
-                Object: MemberExpression { Member.Name: nameof(CatalogRecord.Properties) } member,
+                Object: MemberExpression { Member.Name: nameof(CatalogItem.Properties) } member,
                 Arguments.Count: 1
             } call && member.Expression == record && ReadValue(call.Arguments[0]) is string name)
         {
@@ -123,16 +123,16 @@ internal sealed class CatalogQueryTranslation(Func<string, string> validateTextP
 
         return member.Member.Name switch
         {
-            nameof(CatalogRecord.Id) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Id)}, '')",
-            nameof(CatalogRecord.Kind) => ReadEnumField<CatalogRecordKind>(nameof(CatalogDocument.Type), CatalogRecordKind.File),
-            nameof(CatalogRecord.ContentsState) => ReadEnumField<CatalogRecordContentsState>(nameof(CatalogDocument.ContentsState), CatalogRecordContentsState.Known),
-            nameof(CatalogRecord.Name) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Name)}, '')",
-            nameof(CatalogRecord.ParentId) => originalParents
+            nameof(CatalogItem.Id) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Id)}, '')",
+            nameof(CatalogItem.Kind) => ReadEnumField<CatalogItemKind>(nameof(CatalogDocument.Type), CatalogItemKind.File),
+            nameof(CatalogItem.ContentsState) => ReadEnumField<CatalogItemContentsState>(nameof(CatalogDocument.ContentsState), CatalogItemContentsState.Known),
+            nameof(CatalogItem.Name) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Name)}, '')",
+            nameof(CatalogItem.ParentId) => originalParents
                 ? $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.OriginalParentId)}, doc.{nameof(CatalogDocument.ParentId)}, NULL)"
                 : $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.ParentId)}, NULL)",
-            nameof(CatalogRecord.Status) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Status)}, NULL)",
-            nameof(CatalogRecord.Size) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Size)}, 0)",
-            nameof(CatalogRecord.ChildrenCount) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.ChildrenCount)}, 0)",
+            nameof(CatalogItem.Status) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Status)}, NULL)",
+            nameof(CatalogItem.Size) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.Size)}, 0)",
+            nameof(CatalogItem.ChildrenCount) => $"IFMISSINGORNULL(doc.{nameof(CatalogDocument.ChildrenCount)}, 0)",
             _ => throw new UnsupportedCatalogQueryException($"the field '{member.Member.Name}'")
         };
     }

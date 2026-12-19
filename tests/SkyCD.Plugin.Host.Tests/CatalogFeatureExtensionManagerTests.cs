@@ -12,8 +12,8 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class CatalogFeatureExtensionManagerTests
 {
-    private static CatalogRecord Entry(string id = "1") =>
-        new(id, "name", CatalogRecordKind.File) { Path = "a/b", Size = 1 };
+    private static CatalogItem Entry(string id = "1") =>
+        new(id, "name", CatalogItemKind.File) { Path = "a/b", Size = 1 };
 
     [Fact]
     public void GetDetailsColumns_DeduplicatesByKeyAndOrders()
@@ -170,7 +170,7 @@ public class CatalogFeatureExtensionManagerTests
 
         public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
-        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries) =>
+        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) =>
             decorations ?? [];
 
         public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns()
@@ -188,10 +188,10 @@ public class CatalogFeatureExtensionManagerTests
         public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => commands ?? [];
         public IReadOnlyList<ToolbarContribution> GetToolbars() => toolbars ?? [];
 
-        public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogRecord entry) => tabs ?? [];
+        public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) => tabs ?? [];
 
         public Task<bool> ExecuteEntryCommandAsync(
-            string commandId, CatalogRecord entry, CancellationToken cancellationToken = default)
+            string commandId, CatalogItem entry, CancellationToken cancellationToken = default)
         {
             if (commandError)
             {

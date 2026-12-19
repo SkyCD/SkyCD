@@ -152,7 +152,7 @@ so the host neither synthesizes aliases nor merges a separate metadata cache.
 
 | Previous contract | SDK 3.0 replacement |
 |---|---|
-| `IDescriptionEntryFactsApi.GetEntryFactsAsync` | Removed; read `CatalogRecord.Properties` from `ICatalog.Items.ReadDocumentsAsync` |
+| `IDescriptionEntryFactsApi.GetEntryFactsAsync` | Removed; read `CatalogItem.Properties` from `ICatalog.Items.ReadDocumentsAsync` |
 | `IDescriptionEntryFactsConsumer.InitializeDescriptionEntryFacts` | Removed; take `ICatalogService` as an optional constructor parameter |
 | `DescriptionEntryFacts` | Removed; plugins own their entry read model |
 

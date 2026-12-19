@@ -10,13 +10,13 @@ using SkyCD.SDK.Capabilities.FileFormats;
 namespace SkyCD.Core.Catalog;
 
 internal sealed record CatalogFileImport(
-    IReadOnlyList<CatalogRecord> Records, IReadOnlyDictionary<string, JsonElement> Sections)
+    IReadOnlyList<CatalogItem> Records, IReadOnlyDictionary<string, JsonElement> Sections)
 {
     internal static async Task<CatalogFileImport> ReadAsync(
         FileReadResult input,
         CancellationToken cancellationToken)
     {
-        var records = new List<CatalogRecord>();
+        var records = new List<CatalogItem>();
         await foreach (var record in input.Records.WithCancellation(cancellationToken).ConfigureAwait(false))
         {
             cancellationToken.ThrowIfCancellationRequested();

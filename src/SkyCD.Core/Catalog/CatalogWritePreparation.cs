@@ -42,7 +42,7 @@ internal static class CatalogWritePreparation
         DocumentProperties? catalogProperties = null, IReadOnlySet<string>? secretNames = null,
         IReadOnlyList<TagDocument>? tagDefinitions = null)
     {
-        var records = documents.Select((document, index) => CatalogRecordProjection.Read(document,
+        var records = documents.Select((document, index) => CatalogItemProjection.Read(document,
             serializeTypedProperties: true) with
         {
             Path = rows[index].GetValueOrDefault("path") as string
@@ -51,7 +51,7 @@ internal static class CatalogWritePreparation
             ? null
             : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, secretNames));
         var loss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
-            new CatalogRecordCollection(records, properties), lossScopeItems, cancellationToken).ConfigureAwait(false);
+            new CatalogItemCollection(records, properties), lossScopeItems, cancellationToken).ConfigureAwait(false);
         return CatalogPropertiesProjection.AddMalformedTypedPropertyLoss(
             AddMalformedTypedPropertyLoss(loss, documents), catalogProperties);
     }
@@ -120,11 +120,11 @@ internal static class CatalogWritePreparation
         return new CatalogFileOutput(records, properties);
     }
 
-    internal static CatalogRecord ProjectOutput(CatalogDocument document, Dictionary<string, object?> row)
+    internal static CatalogItem ProjectOutput(CatalogDocument document, Dictionary<string, object?> row)
     {
         var properties = (Dictionary<string, object?>)row["properties"]!;
-        properties = CatalogRecordProjection.SerializeTypedPropertiesForStorage(document, properties);
-        return CatalogRecordProjection.Project(document, properties) with
+        properties = CatalogItemProjection.SerializeTypedPropertiesForStorage(document, properties);
+        return CatalogItemProjection.Project(document, properties) with
         {
             Path = row.GetValueOrDefault("path") as string,
             ParentId = row["parentId"] as string,

@@ -68,7 +68,7 @@ public partial class MainWindowViewModel
         if (GetLiveInternetSyncFolder(id) is { } liveFolder)
         {
             var enabled = InternetSourceRefreshSettings.IsLiveSyncEnabled(liveFolder);
-            var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfigurationFields(liveFolder), StringComparer.Ordinal)
+            var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(liveFolder), StringComparer.Ordinal)
             {
                 ["isEnabled"] = wasLocked || !enabled
             };

@@ -87,7 +87,7 @@ internal static class CatalogMetadataProperties
         KnownPropertyKeys.RealDirectoryFullName,
         KnownPropertyKeys.RealDirectoryName,
         KnownPropertyKeys.RootDirectory,
-        CatalogRecordProjection.SourceTypeProperty
+        CatalogItemProjection.SourceTypeProperty
     };
 
     private static bool IsImage(string key) =>

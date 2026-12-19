@@ -41,7 +41,7 @@ internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty
     public void AddFilter(LambdaExpression predicate)
     {
         RequireUnpagedRecords();
-        if (predicate is not Expression<Func<CatalogRecord, bool>> filter)
+        if (predicate is not Expression<Func<CatalogItem, bool>> filter)
         {
             throw new UnsupportedCatalogQueryException("this filter signature");
         }
@@ -76,7 +76,7 @@ internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty
 
     private void Read(Expression expression, CatalogQueryProvider provider)
     {
-        if (expression is ConstantExpression { Value: CatalogDocumentQuery<CatalogRecord> root }
+        if (expression is ConstantExpression { Value: CatalogDocumentQuery<CatalogItem> root }
             && ReferenceEquals(root.Provider, provider) && ReferenceEquals(root.Expression, expression))
         {
             return;
@@ -143,7 +143,7 @@ internal sealed class CatalogQueryPlan(Func<string, string> validateTextProperty
     private void Select(LambdaExpression selector)
     {
         if (Projection is not null || selector.Parameters.Count != 1
-            || selector.Parameters[0].Type != typeof(CatalogRecord))
+            || selector.Parameters[0].Type != typeof(CatalogItem))
         {
             throw new UnsupportedCatalogQueryException("this projection");
         }

@@ -453,11 +453,11 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         ReadCatalog(IFileReader provider, string sourcePath, CancellationToken cancellationToken)
     {
         var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
-        return new FileReadResult(ReadCatalogRecordsAsync(provider, sourcePath, metadata, cancellationToken),
+        return new FileReadResult(ReadCatalogItemsAsync(provider, sourcePath, metadata, cancellationToken),
             new ReadOnlyDictionary<string, object?>(metadata));
     }
 
-    private async IAsyncEnumerable<CatalogRecord> ReadCatalogRecordsAsync(IFileReader provider, string sourcePath,
+    private async IAsyncEnumerable<CatalogItem> ReadCatalogItemsAsync(IFileReader provider, string sourcePath,
         Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var formatId = provider.SupportedFormat.FormatId;
@@ -465,7 +465,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             formatId, provider.GetType().FullName);
         var password = protectionPassword is null ? CatalogPropertyProtection.DefaultPassword : protectionPassword();
         var encryption = EncryptedPropertyService.Instance;
-        IAsyncEnumerator<CatalogRecord> reader;
+        IAsyncEnumerator<CatalogItem> reader;
         IReadOnlyDictionary<string, object?> sourceMetadata;
         try
         {
@@ -490,7 +490,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         {
             while (true)
             {
-                CatalogRecord record;
+                CatalogItem record;
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();

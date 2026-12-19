@@ -108,7 +108,7 @@ public sealed class InternetSourceRefreshTests
                 Type = CatalogDocumentType.Folder,
                 Properties =
                 {
-                    [CatalogRecordProjection.SourceTypeProperty] = "test.internet",
+                    [CatalogItemProjection.SourceTypeProperty] = "test.internet",
                     [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
                     {
                         ["isEnabled"] = true

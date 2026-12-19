@@ -77,7 +77,7 @@ public sealed class RuntimeCoverageTests
 
         using var workspace = new TestWorkspace();
         var output = workspace.GetPath("data.json");
-        var length = await manager.WriteCatalogAsync("json", output, new CatalogRecordCollection([]));
+        var length = await manager.WriteCatalogAsync("json", output, new CatalogItemCollection([]));
         Assert.Equal(0, length);
         Assert.True(File.Exists(output));
         Assert.Throws<FileFormatReadOnlyException>(() => manager.GetWriterForFormat("xml"));
@@ -235,7 +235,7 @@ public sealed class RuntimeCoverageTests
 
         public FileReadResult
             ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
+            new(AsyncEnumerable.Empty<CatalogItem>(), new Dictionary<string, object?>());
     }
 
     private sealed class FakeFileFormatCapability(FileFormatDescriptor descriptor)

@@ -593,7 +593,7 @@ public partial class MainWindow
             var previousStatus = vm.BeginCatalogLoad();
             var progress = new Progress<int>(vm.ReportCatalogLoadProgress);
             MainWindowViewModel? reloadedViewModel = null;
-            IReadOnlyList<CatalogRecord> imported = [];
+            IReadOnlyList<CatalogItem> imported = [];
             var nativeJsonPropertyFallbackCount = 0;
             var malformedTypedProperties = new HashSet<string>(StringComparer.Ordinal);
             // Import hooks reach plugin storage through the open-catalog state, so the repository and path must
@@ -636,7 +636,7 @@ public partial class MainWindow
                         var byId = entries
                             .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
                             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-                        imported = entries.Select(entry => CatalogRecordProjection.Read(entry) with
+                        imported = entries.Select(entry => CatalogItemProjection.Read(entry) with
                         {
                             Path = CatalogEntryProjection.BuildPath(entry, byId)
                         }).ToArray();

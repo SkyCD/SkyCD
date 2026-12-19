@@ -14,9 +14,9 @@ using SkyCD.Plugin.Runtime.Security;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool allowArchiveParent = false, IReadOnlyDictionary<string, string?>? originalParents = null, IReadOnlySet<string>? secretNames = null)
+internal sealed class CatalogItemReplacement(OpenCatalogState catalog, bool allowArchiveParent = false, IReadOnlyDictionary<string, string?>? originalParents = null, IReadOnlySet<string>? secretNames = null)
 {
-    public async Task ReplaceAsync(IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
+    public async Task ReplaceAsync(IAsyncEnumerable<CatalogItem> records, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(records);
         var repository = catalog.Repository ?? throw new InvalidCatalogMediaTokenException();
@@ -29,10 +29,10 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool al
                 (!allowArchiveParent && string.IsNullOrWhiteSpace(record.Name)) ||
                 record.Properties is null || (!allowArchiveParent && record.Size < 0) || !Enum.IsDefined(record.Kind) ||
                 !Enum.IsDefined(record.ContentsState) ||
-                record.SourceType is not null && record.Kind != CatalogRecordKind.Folder ||
+                record.SourceType is not null && record.Kind != CatalogItemKind.Folder ||
                 !staged.TryAdd(record.Id, Import(record, originalParents?.GetValueOrDefault(record.Id))))
             {
-                throw new InvalidCatalogRecordStreamException();
+                throw new InvalidCatalogItemStreamException();
             }
         }
 
@@ -57,9 +57,9 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool al
         });
     }
 
-    private CatalogDocument Import(CatalogRecord record, string? originalParentId)
+    private CatalogDocument Import(CatalogItem record, string? originalParentId)
     {
-        var document = CatalogRecordProjection.Import(record, originalParentId);
+        var document = CatalogItemProjection.Import(record, originalParentId);
         if (secretNames is not null && document.Properties.TryGetValue(KnownPropertyKeys.LiveSourceConfiguration, out var configuration))
         {
             document.Properties[KnownPropertyKeys.LiveSourceConfiguration] = CatalogPropertyProtection.ProtectObject(
@@ -82,7 +82,7 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool al
             {
                 if (!visited.Add(current.Id))
                 {
-                    throw new InvalidCatalogRecordStreamException();
+                    throw new InvalidCatalogItemStreamException();
                 }
 
                 if (current.ParentId is null)
@@ -93,7 +93,7 @@ internal sealed class CatalogRecordReplacement(OpenCatalogState catalog, bool al
                 if (!staged.TryGetValue(current.ParentId, out var parent) || (!DropDestination.IsContainer(parent.Type) &&
                     !(allowArchiveParent && parent.Type == SkyCD.Documents.Enum.CatalogDocumentType.File && parent.ChildrenCount > 0)))
                 {
-                    throw new InvalidCatalogRecordStreamException();
+                    throw new InvalidCatalogItemStreamException();
                 }
 
                 current = parent;

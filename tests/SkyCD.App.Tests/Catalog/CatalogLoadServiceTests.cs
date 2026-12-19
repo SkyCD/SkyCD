@@ -417,14 +417,14 @@ public sealed class CatalogLoadServiceTests
             ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
             new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
 
-        private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+        private async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string sourcePath,
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             await using var source = File.OpenRead(sourcePath);
             Source = source;
             Entered.TrySetResult();
             if (!release.Wait(TimeSpan.FromSeconds(10), cancellationToken)) throw new TimeoutException();
-            yield return new CatalogRecord("one", "catalog", CatalogRecordKind.File);
+            yield return new CatalogItem("one", "catalog", CatalogItemKind.File);
         }
     }
 }

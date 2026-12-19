@@ -24,7 +24,7 @@ public sealed class AtomicFileFormatWriteTests
         var path = Path.Combine(directory, "existing.fixture");
         await File.WriteAllTextAsync(path, "original");
         var manager = new FileFormatManager([new FailingWriter()]);
-        await Assert.ThrowsAsync<FileFormatWriteFailedException>(() => manager.WriteCatalogFileAsync("fail", path, new CatalogRecordCollection([])));
+        await Assert.ThrowsAsync<FileFormatWriteFailedException>(() => manager.WriteCatalogFileAsync("fail", path, new CatalogItemCollection([])));
         Assert.Equal("original", await File.ReadAllTextAsync(path));
         Assert.Single(Directory.GetFileSystemEntries(directory));
     }

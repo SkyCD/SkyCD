@@ -47,17 +47,17 @@ public sealed partial class CatalogImportTests
     [InlineData("legacy-cscd")]
     public async Task LegacyTextImportPreservesCaseDistinctPaths(string formatId)
     {
-        CatalogRecord[] records =
+        CatalogItem[] records =
         [
-            new("upper", "Folder", CatalogRecordKind.Folder),
-            new("upper-file", "z.txt", CatalogRecordKind.File) { ParentId = "upper", Size = 1 },
-            new("lower", "folder", CatalogRecordKind.Folder),
-            new("lower-file", "a.txt", CatalogRecordKind.File) { ParentId = "lower", Size = 1 }
+            new("upper", "Folder", CatalogItemKind.Folder),
+            new("upper-file", "z.txt", CatalogItemKind.File) { ParentId = "upper", Size = 1 },
+            new("lower", "folder", CatalogItemKind.Folder),
+            new("lower-file", "a.txt", CatalogItemKind.File) { ParentId = "lower", Size = 1 }
         ];
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath(formatId == "legacy-cscd" ? "catalog.cscd" : "catalog.scd");
         var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
-        await formats.GetWriterForFormat(formatId).WriteAsync(path, new CatalogRecordCollection(records));
+        await formats.GetWriterForFormat(formatId).WriteAsync(path, new CatalogItemCollection(records));
         var catalog = await CatalogFileImport.ReadAsync(formats.ReadCatalog(path, formatId), CancellationToken.None);
 
         var documents = CatalogImport.ExtractCatalogEntriesForFormat(catalog, formatId, () => { });

@@ -391,7 +391,7 @@ public sealed class DiscoveredPluginFactoryTests
 
     private sealed class StubCatalogService : ICatalogService, ICatalog, ICatalogItemsCollection
     {
-        private readonly IQueryable<CatalogRecord> query = Array.Empty<CatalogRecord>().AsQueryable();
+        private readonly IQueryable<CatalogItem> query = Array.Empty<CatalogItem>().AsQueryable();
 
         public SkyCD.SDK.Properties.PropertiesCollection Properties => new();
         public string Id => "stub";
@@ -403,15 +403,15 @@ public sealed class DiscoveredPluginFactoryTests
         public Type ElementType => query.ElementType;
         public Expression Expression => query.Expression;
         public IQueryProvider Provider => query.Provider;
-        public IEnumerator<CatalogRecord> GetEnumerator() => query.GetEnumerator();
+        public IEnumerator<CatalogItem> GetEnumerator() => query.GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,

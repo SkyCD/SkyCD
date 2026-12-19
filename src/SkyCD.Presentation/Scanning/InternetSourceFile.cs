@@ -40,7 +40,7 @@ public sealed record InternetSourceFile(
         while (current.ParentId is { } parentId && visited.Add(parentId) &&
                find(parentId) is { Type: CatalogDocumentType.Folder } parent)
         {
-            if (parent.Properties.GetValueOrDefault(CatalogRecordProjection.SourceTypeProperty) is string folderType)
+            if (parent.Properties.GetValueOrDefault(CatalogItemProjection.SourceTypeProperty) is string folderType)
             {
                 return new InternetSourceFile(file.Name, file.Size, parent)
                 {

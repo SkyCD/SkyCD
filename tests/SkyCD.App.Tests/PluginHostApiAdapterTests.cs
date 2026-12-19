@@ -49,7 +49,7 @@ public sealed class PluginHostApiAdapterTests
         Assert.Equal(3, entries.Length);
         var movie = Assert.Single(entries, entry => entry.Id == "matrix");
         Assert.Equal("/Library/Movies/The Matrix", movie.Path);
-        Assert.Equal(CatalogRecordKind.Media, movie.Kind);
+        Assert.Equal(CatalogItemKind.Media, movie.Kind);
         Assert.Equal("movies", movie.ParentId);
         Assert.Equal(42, movie.Size);
         Assert.DoesNotContain(entries, entry => entry.Id == "missing");

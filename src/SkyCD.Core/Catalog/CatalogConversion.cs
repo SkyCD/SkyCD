@@ -49,7 +49,7 @@ internal sealed class CatalogConversion(
             var documents = repositories.For<CatalogDocument>().GetAll();
             var imported = documents.Select(document =>
             {
-                var record = CatalogRecordProjection.Read(document);
+                var record = CatalogItemProjection.Read(document);
                 return record with { Path = "/" + document.Name };
             }).ToArray();
             await RunImportCapabilitiesAsync(imported, cancellationToken);
@@ -64,7 +64,7 @@ internal sealed class CatalogConversion(
                 cancellationToken, catalogProperties, tagDefinitions: tags);
             var output = CatalogWritePreparation.BuildOutput(documents, rows, tags, catalogProperties);
             await formats.WriteCatalogFileAsync(destinationFormat, destination,
-                new CatalogRecordCollection(output.Records, output.Properties),
+                new CatalogItemCollection(output.Records, output.Properties),
                 overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
 
             return (sourceFormat, destinationFormat, [.. unrestoredScope, .. loss]);
@@ -83,7 +83,7 @@ internal sealed class CatalogConversion(
     }
 
     private async Task RunImportCapabilitiesAsync(
-        IReadOnlyList<CatalogRecord> entries,
+        IReadOnlyList<CatalogItem> entries,
         CancellationToken cancellationToken)
     {
         if (importCapabilities is null)

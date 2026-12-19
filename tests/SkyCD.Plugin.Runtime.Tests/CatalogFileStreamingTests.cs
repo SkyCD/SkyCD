@@ -71,12 +71,12 @@ public sealed class CatalogFileStreamingTests
             PluginFailure.Reported -= Reported;
         }
 
-        async IAsyncEnumerable<CatalogRecord> ReadAsync()
+        async IAsyncEnumerable<CatalogItem> ReadAsync()
         {
             readStarted = true;
             try
             {
-                yield return new CatalogRecord("one", "One", CatalogRecordKind.File);
+                yield return new CatalogItem("one", "One", CatalogItemKind.File);
                 await Task.Yield();
                 throw error;
             }
@@ -101,7 +101,7 @@ public sealed class CatalogFileStreamingTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cursor.MoveNextAsync().AsTask());
         Assert.True(disposed);
 
-        async IAsyncEnumerable<CatalogRecord> ReadAsync([EnumeratorCancellation] CancellationToken token)
+        async IAsyncEnumerable<CatalogItem> ReadAsync([EnumeratorCancellation] CancellationToken token)
         {
             try
             {
@@ -121,7 +121,7 @@ public sealed class CatalogFileStreamingTests
     public async Task WritersReceiveProtectedPropertiesAndReadProtectionLastsAcrossItems()
     {
         var encryption = EncryptedPropertyService.Instance;
-        var written = new List<CatalogRecord>();
+        var written = new List<CatalogItem>();
         var properties = new SkyCD.SDK.Properties.PropertiesCollection { ["tags"] = new[] { "marked" } };
         var records = new[]
         {
@@ -143,7 +143,7 @@ public sealed class CatalogFileStreamingTests
 
         using var workspace = new TestWorkspace();
         await manager.WriteCatalogAsync("typed", workspace.GetPath("catalog.catalog"),
-            new CatalogRecordCollection(records, properties));
+            new CatalogItemCollection(records, properties));
         Assert.Equal(2, written.Count);
         Assert.All(records, record => Assert.Equal(Secret, record.Properties[SecretName]));
 
@@ -159,7 +159,7 @@ public sealed class CatalogFileStreamingTests
 
         Assert.Equal(["one", "two"], ids);
 
-        async IAsyncEnumerable<CatalogRecord> ReadAsync([EnumeratorCancellation] CancellationToken token)
+        async IAsyncEnumerable<CatalogItem> ReadAsync([EnumeratorCancellation] CancellationToken token)
         {
             foreach (var record in written)
             {
@@ -197,7 +197,7 @@ public sealed class CatalogFileStreamingTests
         Assert.Equal("existing data", await File.ReadAllTextAsync(path));
         Assert.Empty(Directory.GetDirectories(workspace.Root, ".skycd-save-*"));
 
-        static async IAsyncEnumerable<CatalogRecord> FailingRecords()
+        static async IAsyncEnumerable<CatalogItem> FailingRecords()
         {
             yield return NewRecord("one");
             await Task.Yield();
@@ -205,13 +205,13 @@ public sealed class CatalogFileStreamingTests
         }
     }
 
-    private static CatalogRecord NewRecord(string id) =>
-        new(id, id, CatalogRecordKind.File)
+    private static CatalogItem NewRecord(string id) =>
+        new(id, id, CatalogItemKind.File)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = Secret, ["public"] = id }
         };
 
-    private sealed class FailingRepository(IAsyncEnumerable<CatalogRecord> records) : ICatalog, ICatalogItemsCollection
+    private sealed class FailingRepository(IAsyncEnumerable<CatalogItem> records) : ICatalog, ICatalogItemsCollection
     {
         public string Id => string.Empty;
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
@@ -219,14 +219,14 @@ public sealed class CatalogFileStreamingTests
         public Type ElementType => throw SourceFailed();
         public Expression Expression => throw SourceFailed();
         public IQueryProvider Provider => throw SourceFailed();
-        public IEnumerator<CatalogRecord> GetEnumerator() => throw SourceFailed();
+        public IEnumerator<CatalogItem> GetEnumerator() => throw SourceFailed();
         IEnumerator IEnumerable.GetEnumerator() => throw SourceFailed();
-        public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) => records;
+        public IAsyncEnumerable<CatalogItem> ReadDocumentsAsync(CancellationToken cancellationToken = default) => records;
         private static InvalidDataException SourceFailed() => new("The source failed.");
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -244,11 +244,11 @@ public sealed class CatalogFileStreamingTests
 
         public FileReadResult
             ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
+            new(AsyncEnumerable.Empty<CatalogItem>(), new Dictionary<string, object?>());
     }
 
     private sealed class TypedFormat(
-        Func<string, CancellationToken, IAsyncEnumerable<CatalogRecord>>? read = null,
+        Func<string, CancellationToken, IAsyncEnumerable<CatalogItem>>? read = null,
         Func<string, ICatalog, CancellationToken, Task>? write = null)
         : IFileReader, IFileWriter
     {

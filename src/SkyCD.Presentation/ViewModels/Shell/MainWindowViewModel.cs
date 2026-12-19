@@ -589,7 +589,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         document.IconGlyph == CatalogDocument.CaptureFolderIconGlyph;
 
     internal static bool IsLiveSourceEnabled(CatalogDocument document) =>
-        CatalogRecordProjection.IsSourceEnabled(document);
+        CatalogItemProjection.IsSourceEnabled(document);
 
     private static bool IsPausedCaptureFolder(CatalogDocument document) => !IsLiveSourceEnabled(document);
 
@@ -609,13 +609,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
+            var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
             {
                 ["isEnabled"] = !IsLiveSourceEnabled(folder)
             };
             folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
             repository.Save(folder.Id, folder);
-            liveSourceChanged = folder.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty);
+            liveSourceChanged = folder.Properties.ContainsKey(CatalogItemProjection.SourceTypeProperty);
             MarkCatalogEdited(isUndoRecorded: false);
         });
         if (liveSourceChanged)
@@ -705,7 +705,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 ValuePath = "Plugin:" + contribution.Key,
                 Width = new Avalonia.Controls.GridLength(140, Avalonia.Controls.GridUnitType.Pixel),
                 ValueSelector = item => item is CatalogDocument document
-                    ? contribution.SelectValue(ToCatalogRecord(document))
+                    ? contribution.SelectValue(ToCatalogItem(document))
                     : null
             }));
         OnPropertyChanged(nameof(BrowserDetailsColumns));
@@ -714,8 +714,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshBrowserItemsForSelection();
     }
 
-    private static CatalogRecord ToCatalogRecord(CatalogDocument document) =>
-        CatalogRecordProjection.Read(document) with { Path = "/" + document.Name };
+    private static CatalogItem ToCatalogItem(CatalogDocument document) =>
+        CatalogItemProjection.Read(document) with { Path = "/" + document.Name };
 
     private void OnCatalogFeatureDataChanged(object? sender, EventArgs e)
     {
@@ -771,7 +771,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var byId = entries
             .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-        var projected = entries.Select(entry => ToCatalogRecord(entry) with
+        var projected = entries.Select(entry => ToCatalogItem(entry) with
         {
             Path = CatalogEntryProjection.BuildPath(entry, byId)
         }).ToArray();
@@ -1391,10 +1391,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             .Select(field => new ContributedSearchFieldDefinition(
                 field.Key,
                 field.Title,
-                document => field.Matches(ToCatalogRecord(document)),
+                document => field.Matches(ToCatalogItem(document)),
                 field.SelectValue is null
                     ? null
-                    : document => field.SelectValue(ToCatalogRecord(document))))
+                    : document => field.SelectValue(ToCatalogItem(document))))
             .ToArray() ?? [];
 
     public string? ResolveAddToListParentId(AddToListTargetPlacement placement, string? targetParentId)
@@ -4031,7 +4031,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void AttachDetailsTabs(PropertiesDialogViewModel dialog, string? initialDetailsTabKey)
     {
         dialog.InitialDetailsTabKey = initialDetailsTabKey;
-        if (catalogFeatures is null || GetSelectedCatalogRecord() is not { } entry)
+        if (catalogFeatures is null || GetSelectedCatalogItem() is not { } entry)
         {
             return;
         }
@@ -4790,7 +4790,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool hasRewritableFormat = true;
 
     private bool CanExecutePluginMenuContribution(MenuContribution contribution,
-        IReadOnlyList<CatalogRecord>? selection = null) =>
+        IReadOnlyList<CatalogItem>? selection = null) =>
         CanExecutePluginMenuContribution(contribution.CommandId, contribution.RequiresWritableFormat,
             contribution.RequiresLocalFile,
             contribution.CanExecute is null ? null
@@ -5211,7 +5211,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? catalogRepository?.Get(key) ?? inMemoryCatalogEntries?.FirstOrDefault(entry => entry.Id == key)
             : null;
 
-    private CatalogRecord? GetSelectedCatalogRecord()
+    private CatalogItem? GetSelectedCatalogItem()
     {
         var document = SelectedBrowserItem;
         if (document is null && ActivePane == ActivePane.Tree && SelectedTreeNode?.Key is { Length: > 0 } key)
@@ -5220,13 +5220,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 .FirstOrDefault(entry => entry.Id == key);
         }
 
-        return document is null ? null : ToCatalogRecord(document);
+        return document is null ? null : ToCatalogItem(document);
     }
 
-    private IReadOnlyList<CatalogRecord> GetFeatureSelection() =>
+    private IReadOnlyList<CatalogItem> GetFeatureSelection() =>
         ActivePane == ActivePane.Tree
-            ? GetSelectedTreeDocument() is { } entry ? [ToCatalogRecord(entry)] : []
-            : GetSelectedBrowserItems().Select(ToCatalogRecord).ToArray();
+            ? GetSelectedTreeDocument() is { } entry ? [ToCatalogItem(entry)] : []
+            : GetSelectedBrowserItems().Select(ToCatalogItem).ToArray();
 
     private bool CanExecuteFeatureCommand(EntryCommandContribution command) =>
         CatalogFeatureExtensionManager.CanExecute(command, GetFeatureSelection());
@@ -5243,7 +5243,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var commands = (catalogFeatures?.GetEntryCommands() ?? [])
             .Where(command => !groupedIds.Contains(command.CommandId))
             .ToArray();
-        if (commands.Length == 0 || GetSelectedCatalogRecord() is null)
+        if (commands.Length == 0 || GetSelectedCatalogItem() is null)
         {
             return [];
         }
@@ -5273,7 +5273,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             : ExecuteFeatureEntryCommandAsync(selection => features.ExecuteEntryCommandAsync(commandId, selection));
     }
 
-    private async Task ExecuteFeatureEntryCommandAsync(Func<IReadOnlyList<CatalogRecord>, Task<bool>> executeAsync)
+    private async Task ExecuteFeatureEntryCommandAsync(Func<IReadOnlyList<CatalogItem>, Task<bool>> executeAsync)
     {
         var selection = GetFeatureSelection();
         if (selection.Count == 0)
@@ -5526,7 +5526,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             }
         }
 
-        if (removedDocuments.Any(document => document.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty)))
+        if (removedDocuments.Any(document => document.Properties.ContainsKey(CatalogItemProjection.SourceTypeProperty)))
         {
             openCatalogState?.NotifyLiveSourceFoldersChanged();
         }

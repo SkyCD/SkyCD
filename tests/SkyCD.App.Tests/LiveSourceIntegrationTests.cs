@@ -173,11 +173,11 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal("test.feed", source.LastFolder?.SourceType);
         var model = Assert.IsAssignableFrom<ILiveSourceConfigurationModel>(source.LastFolder!.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
         Assert.Equal(source.ConfigurationModelType, model.GetType());
-        Assert.Same(model, CatalogRecordProjection.ReadSourceConfiguration(model, source.ConfigurationModelType));
-        var storedModel = CatalogRecordProjection.ReadSourceConfiguration(folder.Properties[KnownPropertyKeys.LiveSourceConfiguration], source.ConfigurationModelType);
+        Assert.Same(model, CatalogItemProjection.ReadSourceConfiguration(model, source.ConfigurationModelType));
+        var storedModel = CatalogItemProjection.ReadSourceConfiguration(folder.Properties[KnownPropertyKeys.LiveSourceConfiguration], source.ConfigurationModelType);
         Assert.Equal(source.ConfigurationModelType, storedModel.GetType());
         Assert.True(storedModel.IsEnabled);
-        var fields = CatalogRecordProjection.ReadSourceConfigurationFields(storedModel);
+        var fields = CatalogItemProjection.ReadSourceConfigurationFields(storedModel);
         Assert.False(Assert.IsType<bool>(fields["anonymous"]));
         Assert.Equal(2121L, Convert.ToInt64(fields["port"]));
         Assert.Equal((long)RemoteTlsMode.Explicit, Convert.ToInt64(fields["tlsMode"]));
@@ -185,7 +185,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var options = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(fields["options"]);
         Assert.Equal(25L, Convert.ToInt64(options["limit"]));
         Assert.True(Assert.IsType<bool>(options["collectCodes"]));
-        Assert.Equal("documents", CatalogRecordProjection.ReadSourceConfigurationFields(storedModel)["filter"]);
+        Assert.Equal("documents", CatalogItemProjection.ReadSourceConfigurationFields(storedModel)["filter"]);
         var token = Assert.Single(source.Tokens);
 
         context.Catalog.Delete(folder.Id);
@@ -217,13 +217,13 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             new Dictionary<string, string?> { ["isEnabled"] = "false" }, null, sources, CancellationToken.None);
         Assert.Empty(source.Tokens);
         var folder = Assert.Single(context.Catalog.GetChildrenOf("library"));
-        var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
+        var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
         {
             ["isEnabled"] = true
         };
         folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
         context.Catalog.Save(folder.Id, folder);
-        Assert.True(CatalogRecordProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
+        Assert.True(CatalogItemProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
 
         await host.SynchronizeAsync(sources);
         Assert.Single(source.Tokens);
@@ -253,7 +253,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var frame = Path.Combine(context.MediaDirectory, "frame.jpg");
         await File.WriteAllBytesAsync(frame, [42]);
         await host.ForPlugin("skycd.test").GetCatalog().Items.UpsertAsync(Assert.Single(source.Tokens),
-            new CatalogRecord("frame", "frame.jpg", CatalogRecordKind.File) { SourceFilePath = frame });
+            new CatalogItem("frame", "frame.jpg", CatalogItemKind.File) { SourceFilePath = frame });
 
         Assert.Null(viewModel.CurrentCatalogPath);
         Assert.True(viewModel.IsDirtyDocument);
@@ -278,16 +278,16 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var physicalDirectory = Directory.CreateDirectory(Path.Combine(context.MediaDirectory, "2026-12-09"));
         var physicalPath = Path.Combine(physicalDirectory.FullName, "Frame.jpg");
         await File.WriteAllBytesAsync(physicalPath, [1, 2, 3]);
-        var record = new CatalogRecord("frame", "Frame.jpg", CatalogRecordKind.File) { SourceFilePath = physicalPath };
+        var record = new CatalogItem("frame", "Frame.jpg", CatalogItemKind.File) { SourceFilePath = physicalPath };
 
         viewModel.ToggleCapturePausedCommand.Execute(folder.Id);
-        Assert.False(CatalogRecordProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
+        Assert.False(CatalogItemProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
         await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() => service.GetCatalog().Items.UpsertAsync(first, record));
         await host.SynchronizeAsync(sources);
         Assert.Same(first, Assert.Single(source.Revoked));
 
         viewModel.ToggleCapturePausedCommand.Execute(folder.Id);
-        Assert.True(CatalogRecordProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
+        Assert.True(CatalogItemProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
         await host.SynchronizeAsync(sources);
         var second = source.Tokens[1];
         await service.GetCatalog().Items.UpsertAsync(second, record);
@@ -344,8 +344,8 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var newPath = Path.Combine(destination, "current.jpg");
         await File.WriteAllBytesAsync(oldPath, [1]);
         await File.WriteAllBytesAsync(newPath, [2]);
-        var oldRecord = new CatalogRecord("old", "previous.jpg", CatalogRecordKind.File) { SourceFilePath = oldPath };
-        var newRecord = new CatalogRecord("new", "current.jpg", CatalogRecordKind.File) { SourceFilePath = newPath };
+        var oldRecord = new CatalogItem("old", "previous.jpg", CatalogItemKind.File) { SourceFilePath = oldPath };
+        var newRecord = new CatalogItem("new", "current.jpg", CatalogItemKind.File) { SourceFilePath = newPath };
         var catalog = host.ForPlugin("skycd.test");
         await catalog.GetCatalog().Items.UpsertAsync(oldToken, oldRecord);
 
@@ -380,7 +380,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
         var token = Assert.Single(source.Tokens);
         var service = host.ForPlugin("skycd.test");
-        var record = new CatalogRecord("asset", "file.txt", CatalogRecordKind.File) { Path = "remote/files/file.txt" };
+        var record = new CatalogItem("asset", "file.txt", CatalogItemKind.File) { Path = "remote/files/file.txt" };
 
         await Assert.ThrowsAsync<SourceRecordImportException>(() =>
             service.GetCatalog().Items.UpsertAsync(token, record with { Path = "../file.txt" }));
@@ -425,7 +425,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var second = source.LastFolder!;
         var transferPath = $"/{first.Id}/reports/asset.txt";
         await host.ForPlugin("skycd.test").GetCatalog().Items.UpsertAsync(firstToken,
-            new CatalogRecord(transferPath, "asset.txt", CatalogRecordKind.File) { Path = "reports/asset.txt" });
+            new CatalogItem(transferPath, "asset.txt", CatalogItemKind.File) { Path = "reports/asset.txt" });
         var directory = Assert.Single(context.Catalog.GetChildrenOf(first.Id));
         var entry = Assert.Single(context.Catalog.GetChildrenOf(directory.Id));
         var download = Assert.IsType<InternetSourceFile>(viewModel.GetInternetSourceFile(entry.Id));
@@ -534,8 +534,8 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             var saved = context.Catalog.Get(folder.Id)!;
             Assert.Equal("Inbox", saved.Name);
             Assert.Equal("library", saved.ParentId);
-            Assert.Equal("reviewed", CatalogRecordProjection.ReadSourceConfigurationFields(saved)["review_state"]);
-            Assert.True(CatalogPropertyProtection.IsEncrypted(CatalogRecordProjection.ReadSourceConfigurationFields(saved)["skycd.test_credentials"]));
+            Assert.Equal("reviewed", CatalogItemProjection.ReadSourceConfigurationFields(saved)["review_state"]);
+            Assert.True(CatalogPropertyProtection.IsEncrypted(CatalogItemProjection.ReadSourceConfigurationFields(saved)["skycd.test_credentials"]));
             Assert.Empty(context.Queue.GetPending());
 
             await service.GetCatalog().Items.UpsertAsync(token, change with
@@ -545,7 +545,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
                     [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?> { ["review_state"] = null }
                 }
             });
-            Assert.False(CatalogRecordProjection.ReadSourceConfigurationFields(context.Catalog.Get(folder.Id)!).ContainsKey("review_state"));
+            Assert.False(CatalogItemProjection.ReadSourceConfigurationFields(context.Catalog.Get(folder.Id)!).ContainsKey("review_state"));
         }
         finally
         {
@@ -577,20 +577,20 @@ public sealed class LiveSourceIntegrationTests : IDisposable
                     ["port"] = "2121",
                     ["options"] = """{"limit":25,"collectCodes":true}"""
                 }, null, sources, CancellationToken.None);
-            var configuration = CatalogRecordProjection.ReadSourceConfigurationFields(source.LastFolder!.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
+            var configuration = CatalogItemProjection.ReadSourceConfigurationFields(source.LastFolder!.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
             Assert.Equal("source credentials", configuration["live_secret"]);
             Assert.Equal("reader", configuration["username"]);
             Assert.Equal("connection password", configuration["password"]);
             Assert.Equal(2121L, Convert.ToInt64(configuration["port"]));
             var options = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(configuration["options"]);
             Assert.Equal(25L, Convert.ToInt64(options["limit"]));
-            var storedFields = CatalogRecordProjection.ReadSourceConfigurationFields(context.Catalog.Get(source.LastFolder.Id)!);
+            var storedFields = CatalogItemProjection.ReadSourceConfigurationFields(context.Catalog.Get(source.LastFolder.Id)!);
             Assert.True(CatalogPropertyProtection.IsEncrypted(storedFields["live_secret"]));
             Assert.True(CatalogPropertyProtection.IsEncrypted(storedFields["username"]));
             Assert.True(CatalogPropertyProtection.IsEncrypted(storedFields["password"]));
             Assert.True(CatalogPropertyProtection.IsEncrypted(storedFields["options"]));
-            var publicFolder = Assert.IsType<CatalogRecord>(await service.GetCatalog().Items.FindByIdAsync(source.LastFolder.Id));
-            var publicFields = CatalogRecordProjection.ReadSourceConfigurationFields(publicFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
+            var publicFolder = Assert.IsType<CatalogItem>(await service.GetCatalog().Items.FindByIdAsync(source.LastFolder.Id));
+            var publicFields = CatalogItemProjection.ReadSourceConfigurationFields(publicFolder.Properties[KnownPropertyKeys.LiveSourceConfiguration]);
             Assert.False(publicFields.ContainsKey("live_secret"));
             Assert.False(publicFields.ContainsKey("username"));
             Assert.False(publicFields.ContainsKey("password"));
@@ -607,12 +607,12 @@ public sealed class LiveSourceIntegrationTests : IDisposable
                 }
             });
             var updated = context.Catalog.Get(source.LastFolder.Id)!;
-            Assert.True(CatalogPropertyProtection.IsEncrypted(CatalogRecordProjection.ReadSourceConfigurationFields(updated)["options"]));
-            var rehydrated = CatalogRecordProjection.ReadLiveSourceFolder(updated, source.ConfigurationModelType);
-            var updatedOptions = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(CatalogRecordProjection.ReadSourceConfigurationFields(rehydrated.Properties[KnownPropertyKeys.LiveSourceConfiguration])["options"]);
+            Assert.True(CatalogPropertyProtection.IsEncrypted(CatalogItemProjection.ReadSourceConfigurationFields(updated)["options"]));
+            var rehydrated = CatalogItemProjection.ReadLiveSourceFolder(updated, source.ConfigurationModelType);
+            var updatedOptions = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(CatalogItemProjection.ReadSourceConfigurationFields(rehydrated.Properties[KnownPropertyKeys.LiveSourceConfiguration])["options"]);
             Assert.Equal(50L, Convert.ToInt64(updatedOptions["limit"]));
 
-            await service.GetCatalog().Items.UpsertAsync(Assert.Single(source.Tokens), new CatalogRecord("product", "Product", CatalogRecordKind.File)
+            await service.GetCatalog().Items.UpsertAsync(Assert.Single(source.Tokens), new CatalogItem("product", "Product", CatalogItemKind.File)
             {
                 Properties = new SkyCD.SDK.Properties.PropertiesCollection { ["live_secret"] = "license key" }
             });
@@ -622,7 +622,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             Assert.Equal("license key", CatalogPropertyProtection.Read("live_secret", stored.Properties["live_secret"]));
             var read = Assert.Single(await service.GetCatalog().Items.ReadDocumentsAsync().ToArrayAsync(), record => record.Id == stored.Id);
             Assert.False(read.Properties.ContainsKey("live_secret"));
-            var lookup = Assert.IsType<CatalogRecord>(await service.GetCatalog().Items.FindByIdAsync(stored.Id));
+            var lookup = Assert.IsType<CatalogItem>(await service.GetCatalog().Items.FindByIdAsync(stored.Id));
             Assert.Equal(read.ParentId, lookup.ParentId);
             Assert.False(lookup.Properties.ContainsKey("live_secret"));
             Assert.Null(await service.GetCatalog().Items.FindByIdAsync("missing-record"));
@@ -649,10 +649,10 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.GetCatalog().Items.ReplaceDocumentsAsync(AsyncEnumerable.Empty<CatalogRecord>()));
+            service.GetCatalog().Items.ReplaceDocumentsAsync(AsyncEnumerable.Empty<CatalogItem>()));
 
-        var root = new CatalogRecord("library", "Library", CatalogRecordKind.Folder);
-        var folder = new CatalogRecord("feed", "Feed", CatalogRecordKind.Folder)
+        var root = new CatalogItem("library", "Library", CatalogItemKind.Folder);
+        var folder = new CatalogItem("feed", "Feed", CatalogItemKind.Folder)
         {
             ParentId = root.Id,
             SourceType = "test.feed"
@@ -663,7 +663,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(folder.Id, source.LastFolder?.Id);
         var snapshot = service.GetCatalog().Items.ReadDocumentsAsync();
 
-        var entry = new CatalogRecord("one", "New record", CatalogRecordKind.File) { ParentId = root.Id };
+        var entry = new CatalogItem("one", "New record", CatalogItemKind.File) { ParentId = root.Id };
         await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(async () =>
             await host.ForPlugin("skycd.other").GetCatalog().Items.UpsertAsync(first, entry));
         await service.GetCatalog().Items.UpsertAsync(first, entry);
@@ -683,7 +683,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.NotNull(context.Catalog.Get(inserted.Id));
 
         var orphan = folder with { ParentId = "missing" };
-        await Assert.ThrowsAsync<InvalidCatalogRecordStreamException>(() =>
+        await Assert.ThrowsAsync<InvalidCatalogItemStreamException>(() =>
             host.ReplaceDocumentsAsync(new[] { root, orphan }.ToAsyncEnumerable(), sources, CancellationToken.None));
         Assert.Empty(source.Revoked);
         Assert.NotNull(context.Catalog.Get(inserted.Id));
@@ -759,7 +759,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Second", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
         await host.ForPlugin("skycd.test").GetCatalog().Items.UpsertAsync(firstToken,
-            new CatalogRecord($"/{first.Id}/reports/old.txt", "old.txt", CatalogRecordKind.File) { Path = "reports/old.txt" });
+            new CatalogItem($"/{first.Id}/reports/old.txt", "old.txt", CatalogItemKind.File) { Path = "reports/old.txt" });
         var directory = Assert.Single(context.Catalog.GetChildrenOf(first.Id));
         var sourceFolder = Assert.IsType<CatalogDocument>(context.Catalog.Get(first.Id));
         context.Catalog.Save(first.Id, sourceFolder.WithName("Current source name"));
@@ -785,7 +785,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.False(viewModel.IsCatalogInteractionEnabled);
         Assert.True(viewModel.IsStatusBarShown);
         Assert.True(viewModel.IsProgressVisible);
-        var refreshedFolder = Assert.IsType<CatalogRecord>(source.RefreshedFolder);
+        var refreshedFolder = Assert.IsType<CatalogItem>(source.RefreshedFolder);
         Assert.Equal(first.Id, refreshedFolder.Id);
         Assert.Equal(first.ParentId, refreshedFolder.ParentId);
         Assert.Equal("Current source name", refreshedFolder.Name);
@@ -823,10 +823,10 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public CatalogRecord? RefreshedFolder { get; private set; }
+        public CatalogItem? RefreshedFolder { get; private set; }
         public ICatalogMediaToken? RefreshedToken { get; private set; }
 
-        public override Task RefreshAsync(CatalogRecord folder, ICatalogMediaToken token, IProgress<int>? progress,
+        public override Task RefreshAsync(CatalogItem folder, ICatalogMediaToken token, IProgress<int>? progress,
             CancellationToken cancellationToken)
         {
             RefreshedFolder = folder;
@@ -885,22 +885,22 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         public RecordingFolderTask? FolderTask { get; init; }
 
         public IReadOnlyList<SkyCD.SDK.Plugins.IBackgroundTask> CreateBackgroundTasks(
-            CatalogRecord folder, ICatalogMediaToken token)
+            CatalogItem folder, ICatalogMediaToken token)
         {
             Assert.Contains(token, Tokens);
             return FolderTask is { } task ? [task] : [];
         }
 
-        public CatalogRecord? LastFolder { get; private set; }
+        public CatalogItem? LastFolder { get; private set; }
 
-        public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+        public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken)
         {
             LastFolder = folder;
             Tokens.Add(token);
             return Task.CompletedTask;
         }
 
-        public virtual Task RefreshAsync(CatalogRecord folder, ICatalogMediaToken token, IProgress<int>? progress,
+        public virtual Task RefreshAsync(CatalogItem folder, ICatalogMediaToken token, IProgress<int>? progress,
             CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)

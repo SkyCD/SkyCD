@@ -30,7 +30,7 @@ public sealed class FileFormatDataLossAssessmentTests
         var loss = await manager.AssessDataLossAsync(
             "test",
             "catalog.ascd",
-            new CatalogRecordCollection([]),
+            new CatalogItemCollection([]),
             [new FileFormatDataLossItem("collections", "qa-set", 1, "QA Set")],
             CancellationToken.None);
 
@@ -51,7 +51,7 @@ public sealed class FileFormatDataLossAssessmentTests
         var loss = await manager.AssessDataLossAsync(
             "test",
             "catalog.ascd",
-            new CatalogRecordCollection([]),
+            new CatalogItemCollection([]),
             [new FileFormatDataLossItem("collections", "qa-set", 1, "QA Set")],
             CancellationToken.None);
 
@@ -68,7 +68,7 @@ public sealed class FileFormatDataLossAssessmentTests
         var loss = await manager.AssessDataLossAsync(
             "test",
             "catalog.ascd",
-            new CatalogRecordCollection([]),
+            new CatalogItemCollection([]),
             fallback,
             CancellationToken.None);
 

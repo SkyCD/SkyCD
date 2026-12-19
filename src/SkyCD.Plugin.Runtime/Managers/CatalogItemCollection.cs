@@ -11,15 +11,15 @@ using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
-/// <summary>Exposes records already in memory through the catalog contract.</summary>
-public sealed class CatalogRecordCollection : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogRecord>
+/// <summary>Exposes items already in memory through the catalog contract.</summary>
+public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogItem>
 {
-    private readonly ProjectedCatalogQuery<CatalogRecord> query;
+    private readonly ProjectedCatalogQuery<CatalogItem> query;
 
-    public CatalogRecordCollection(IEnumerable<CatalogRecord> records, PropertiesCollection? properties = null)
+    public CatalogItemCollection(IEnumerable<CatalogItem> records, PropertiesCollection? properties = null)
     {
         Properties = properties ?? new PropertiesCollection();
-        query = new ProjectedCatalogQuery<CatalogRecord>(records.AsQueryable(), static record => record);
+        query = new ProjectedCatalogQuery<CatalogItem>(records.AsQueryable(), static record => record);
     }
 
     public string Id => string.Empty;
@@ -31,17 +31,17 @@ public sealed class CatalogRecordCollection : ICatalog, ICatalogItemsCollection,
     public Type ElementType => query.ElementType;
     public Expression Expression => query.Expression;
     public IQueryProvider Provider => query.Provider;
-    public IEnumerator<CatalogRecord> GetEnumerator() => query.GetEnumerator();
+    public IEnumerator<CatalogItem> GetEnumerator() => query.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-    public IAsyncEnumerator<CatalogRecord> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+    public IAsyncEnumerator<CatalogItem> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
         query.GetAsyncEnumerator(cancellationToken);
 
     public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+    public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> documents,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+    public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,

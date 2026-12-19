@@ -397,18 +397,18 @@ public sealed class ExportFormatTests
             ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
             new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
 
-        private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+        private async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string sourcePath,
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             var name = await File.ReadAllTextAsync(sourcePath, cancellationToken);
-            yield return new CatalogRecord("fixture", name, CatalogRecordKind.File);
+            yield return new CatalogItem("fixture", name, CatalogItemKind.File);
         }
     }
 
     private abstract class FixtureWriter(string id, string extension, bool canRead, int priority) : IFileWriter
     {
         public FileFormatDescriptor SupportedFormat => new(id, id, [extension], [], canRead, true) { Priority = priority };
-        public IReadOnlyList<CatalogRecord> Records { get; private set; } = [];
+        public IReadOnlyList<CatalogItem> Records { get; private set; } = [];
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {

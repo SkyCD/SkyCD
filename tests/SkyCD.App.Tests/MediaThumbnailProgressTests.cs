@@ -231,7 +231,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     {
         public int Opens { get; private set; }
 
-        public Task<Stream> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken)
+        public Task<Stream> OpenCatalogItemAsStreamAsync(CatalogItem file, CancellationToken cancellationToken)
         {
             Opens++;
             Assert.Equal("application/pdf", file.Properties[KnownPropertyKeys.MimeType]);

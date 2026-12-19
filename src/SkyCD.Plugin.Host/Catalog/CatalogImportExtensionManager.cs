@@ -29,7 +29,7 @@ public sealed class CatalogImportExtensionManager
     }
 
     public async Task<CatalogImportResult> RunAsync(
-        IReadOnlyList<CatalogRecord> entries,
+        IReadOnlyList<CatalogItem> entries,
         TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {

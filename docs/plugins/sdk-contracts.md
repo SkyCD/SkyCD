@@ -265,7 +265,7 @@ the file.
 - Get the active catalog with `ICatalogService.GetCatalog()` or pass an opaque identifier to
   work with a named catalog. Call `CreateTemporaryCatalog()` to prepare a temporary selection.
   Dispose catalogs when finished. Temporary working catalogs are removed on disposal.
-  `ICatalog.Items` is an `IQueryable<CatalogRecord>` that also exposes `FindById`,
+  `ICatalog.Items` is an `IQueryable<CatalogItem>` that also exposes `FindById`,
   `FindByIdAsync` and `ReadDocumentsAsync`; mutations live on the same collection as
   `UpsertAsync`, `DeleteAsync` and `ReplaceDocumentsAsync`.
 - Categories come from `FileFormatDataLossCategories` (`entries`, `collections`, `statuses`, `loans`,

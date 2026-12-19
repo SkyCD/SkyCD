@@ -67,7 +67,7 @@ public sealed class CatalogEntryMerger
                 : staged.ContentsState;
 
             var matchKey = (effectiveParentId, staged.Name);
-            var hasLiveSourceIdentity = staged.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty) ||
+            var hasLiveSourceIdentity = staged.Properties.ContainsKey(CatalogItemProjection.SourceTypeProperty) ||
                 staged.Properties.ContainsKey(MainWindowViewModel.LiveSourceOwner);
             var existing = hasLiveSourceIdentity ? existingById.GetValueOrDefault(staged.Id) : existingByParentAndName.GetValueOrDefault(matchKey);
             if (existing is not null)

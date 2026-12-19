@@ -32,7 +32,7 @@ public sealed class LegacyScdBinaryFormatRoutingTests
         Assert.Equal("legacy-ascd", manager.ResolveFormatId(null, output, forWrite: true));
 
         await manager.WriteCatalogFileAsync("fixture-alternate", output,
-            new CatalogRecordCollection([new CatalogRecord("row", "File.txt", CatalogRecordKind.File)]));
+            new CatalogItemCollection([new CatalogItem("row", "File.txt", CatalogItemKind.File)]));
 
         Assert.Equal("File.txt", await File.ReadAllTextAsync(output));
     }
@@ -75,7 +75,7 @@ public sealed class LegacyScdBinaryFormatRoutingTests
         try
         {
             var path = Path.Combine(directory.FullName, "catalog.scd");
-            var entry = new CatalogRecord("", "File.txt", CatalogRecordKind.File) { Path = @"[Disk]\File.txt", Size = 1 };
+            var entry = new CatalogItem("", "File.txt", CatalogItemKind.File) { Path = @"[Disk]\File.txt", Size = 1 };
             await manager.WriteCatalogFileAsync("legacy-scd-binary", path, new[] { entry }.ToAsyncEnumerable());
             Assert.Equal("# SkyCD File", System.Text.Encoding.ASCII.GetString(await File.ReadAllBytesAsync(path), 0, 12));
         }
