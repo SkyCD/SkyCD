@@ -205,6 +205,13 @@ keeps item mutation methods.
 | `ICatalogService.SelectItemAsync(id, cancellationToken)` | `ICatalogCollection.SelectItemAsync(id, cancellationToken)` |
 | `SkyCD.SDK.Services.ICatalogService` | Removed; inject `ICatalogCollection` |
 
+## SDK 3.0 alpha.95 catalog object save (#223)
+
+`ICatalog` and `CatalogItem` implement `ICatalogObject`, which exposes `Id`, `Properties` and
+`SaveAsync`. Mutate `CatalogItem.Properties` on an item from a writable host catalog and call
+`SaveAsync()` to persist changed item properties; writer, assessment and reader items remain
+read-only and reject `SaveAsync()` with `NotSupportedException`. Catalog saving is unchanged.
+
 ## SDK 3.0 alpha.95 catalog auxiliary data provider removal (#223)
 
 `ICatalogAuxiliaryDataProvider` and `CatalogAuxiliaryDataGroup` are removed. Feature plugins store

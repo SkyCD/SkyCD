@@ -17,7 +17,8 @@ namespace SkyCD.Presentation.Catalog;
 
 internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
     Func<IReadOnlySet<string>>? resolveSecretNames = null, int? boundGeneration = null, Func<bool>? isAvailable = null, Func<CatalogDocument, CatalogItem>? projectRecord = null,
-    Action? verifySource = null)
+    Action? verifySource = null,
+    Func<CatalogItem, CatalogDocumentRepository, int, CatalogItem>? bindItem = null)
 {
     private static readonly ConditionalWeakTable<CatalogItem, Capture> Captures = new();
 
@@ -113,6 +114,11 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
                 var projected = blobRecords.GetValueOrDefault(document.Id) ??
                     CatalogItemProjection.Read(document, secretNames: secretNames, copyPropertyValues: true);
                 var record = projected with { Path = CatalogItemProjection.BuildPath(document, documents) };
+                if (bindItem is not null)
+                {
+                    record = bindItem(record, repository, generation);
+                }
+
                 Captures.Add(record, capture);
                 yield return record;
             }

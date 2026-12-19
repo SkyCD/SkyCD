@@ -715,8 +715,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshBrowserItemsForSelection();
     }
 
-    private static CatalogItem ToCatalogItem(CatalogDocument document) =>
-        CatalogItemProjection.Read(document) with { Path = "/" + document.Name };
+    private CatalogItem ToCatalogItem(CatalogDocument document)
+    {
+        var item = CatalogItemProjection.Read(document) with { Path = "/" + document.Name };
+        if (catalogSourceHost is null || openCatalogState?.Repository is not { } repository ||
+            catalogRepository is null || !ReferenceEquals(repository, catalogRepository))
+        {
+            return item;
+        }
+
+        return catalogSourceHost.BindItem(item, repository, openCatalogState.Generation,
+            () => ObjectDisposedException.ThrowIf(isDisposed, this));
+    }
 
     private void OnCatalogFeatureDataChanged(object? sender, EventArgs e)
     {

@@ -53,8 +53,12 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
             propertyRepository = (CatalogPropertiesDocumentRepository)Repositories.For<CatalogPropertiesDocument>();
             propertyRepository.PrepareForStorage = document =>
                 CatalogPropertyProtection.ProtectCatalogPropertiesForStorage(document, resolveSecretNames?.Invoke());
-            state.Attach((CatalogDocumentRepository)Repositories.For<CatalogDocument>());
-            snapshots = new CatalogSnapshotReader(state, resolveSecretNames, isAvailable: () => !disposed);
+            var itemRepository = (CatalogDocumentRepository)Repositories.For<CatalogDocument>();
+            itemRepository.PrepareForStorage = document =>
+                CatalogPropertyProtection.ProtectCatalogItemForStorage(document, resolveSecretNames?.Invoke());
+            state.Attach(itemRepository);
+            snapshots = new CatalogSnapshotReader(state, resolveSecretNames, isAvailable: () => !disposed,
+                bindItem: BindItemSave);
         }
         catch
         {
@@ -104,6 +108,26 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         {
             mutation.Release();
         }
+    }
+
+    private CatalogItem BindItemSave(CatalogItem item, CatalogDocumentRepository repository, int generation)
+    {
+        var save = CatalogItemSave.Create(item, repository, generation, state, resolveSecretNames,
+            ensurePassword: null,
+            verifyAvailable: () => ObjectDisposedException.ThrowIf(disposed, this));
+        return item.BindSave(async (current, cancellationToken) =>
+        {
+            await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                ObjectDisposedException.ThrowIf(disposed, this);
+                await save.SaveAsync(current, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                mutation.Release();
+            }
+        });
     }
 
     private IQueryable<CatalogItem>? query;

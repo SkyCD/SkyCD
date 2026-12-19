@@ -15,6 +15,7 @@ using Avalonia.Threading;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Documents.Enum;
+using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Scanning;
@@ -485,7 +486,8 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
         private IQueryable<CatalogItem> CreateQuery()
         {
-            var reader = host.CreateBoundReader(boundIdentity.Generation, () => !disposed);
+            var reader = host.CreateBoundReader(boundIdentity.Generation, () => !disposed,
+                () => ObjectDisposedException.ThrowIf(disposed, this));
             var update = host.itemProperties.BindQueryUpdate();
             return new CatalogDocumentQuery<CatalogItem>(new CatalogQueryProvider(reader, update is null ? null :
                 (plan, values, token) =>
@@ -534,8 +536,14 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         return new DisplayedCatalogRepository(this, pluginId, identity, GetApplicationCatalogId());
     }
 
-    private CatalogSnapshotReader CreateBoundReader(int generation, Func<bool> isAvailable) =>
-        new(catalog, resolveSecretNames, generation, isAvailable);
+    private CatalogSnapshotReader CreateBoundReader(int generation, Func<bool> isAvailable,
+        Action verifyAvailable) =>
+        new(catalog, resolveSecretNames, generation, isAvailable,
+            bindItem: itemProperties.BindItemSave(verifyAvailable));
+
+    internal CatalogItem BindItem(CatalogItem item, CatalogDocumentRepository repository, int generation,
+        Action? verifyAvailable = null) =>
+        itemProperties.BindItem(item, repository, generation, verifyAvailable);
 
     private int CatalogGeneration => catalog.Generation;
 

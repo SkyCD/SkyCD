@@ -281,6 +281,12 @@ the file.
 - Catalog-wide properties travel on `ICatalog.Properties`; mutate that collection and call
   `ICatalog.SaveAsync()` to persist changes. Formats that preserve them serialize these properties
   alongside records; see [json-catalog.md](json-catalog.md).
+- `ICatalog` and `CatalogItem` implement `ICatalogObject` (`Id`, `Properties` and `SaveAsync`).
+  For an item obtained from a writable host catalog, mutate `Properties` and call
+  `CatalogItem.SaveAsync()` to persist only the changed properties; the item's snapshot fields
+  stay read-only. Items supplied to readers, writers or assessment views are not bound to a
+  writable catalog and reject `SaveAsync()` with `NotSupportedException`. A stale or disposed
+  catalog rejects the save.
 
 ## Plugin icon (SDK 3.0)
 

@@ -10,6 +10,7 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 using SkyCD.Core.Catalog;
 using SkyCD.Plugin.Runtime.Security;
+using SkyCD.SDK.Models;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.ViewModels;
 
@@ -35,6 +36,34 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
         }
 
         return name;
+    }
+
+    internal Func<CatalogItem, CatalogDocumentRepository, int, CatalogItem> BindItemSave(Action verifyAvailable) =>
+        (item, repository, generation) => BindItem(item, repository, generation, verifyAvailable);
+
+    internal CatalogItem BindItem(CatalogItem item, CatalogDocumentRepository repository, int generation,
+        Action? verifyAvailable = null)
+    {
+        var save = CatalogItemSave.Create(item, repository, generation, catalog, resolveSecretNames,
+            ensurePassword, verifyAvailable,
+            canWrite: repository => ResolveViewModel().CanWriteLiveSources(repository),
+            afterSave: (repository, generation) =>
+                ResolveViewModel().RefreshAfterPluginItemPropertyEdit(repository, generation));
+        return item.BindSave((current, cancellationToken) => SaveOnUiAsync(save, current, cancellationToken));
+    }
+
+    private static async Task SaveOnUiAsync(CatalogItemSave save, CatalogItem item,
+        CancellationToken cancellationToken)
+    {
+        if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
+        {
+            await save.SaveAsync(item, cancellationToken);
+            return;
+        }
+
+        var pending = await Dispatcher.UIThread.InvokeAsync(
+            () => save.SaveAsync(item, cancellationToken), DispatcherPriority.Normal, cancellationToken);
+        await pending;
     }
 
     internal Func<CatalogQueryPlan, IReadOnlyDictionary<string, object?>, CancellationToken, Task<int>> BindQueryUpdate()

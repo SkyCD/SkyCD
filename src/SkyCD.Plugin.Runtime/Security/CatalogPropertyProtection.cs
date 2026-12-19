@@ -120,6 +120,38 @@ public static class CatalogPropertyProtection
             : document.WithStorageProperties(protectedProperties);
     }
 
+    public static CatalogDocument ProtectCatalogItemForStorage(CatalogDocument document,
+        IReadOnlySet<string>? secretNames)
+    {
+        if (secretNames is null || secretNames.Count == 0)
+        {
+            return document;
+        }
+
+        var password = CatalogPassword ?? DefaultPassword;
+        using var operation = Service.Begin(password, secretNames);
+        PropertiesCollection? protectedProperties = null;
+        foreach (var (name, value) in document.Properties)
+        {
+            var hasBaseline = document.Properties.TryGetOriginalStoredValue(name, out var baseline);
+            var protectedValue = Service.PrepareCatalogProperty(name, value, hasBaseline, baseline);
+            if (!ReferenceEquals(protectedValue, value))
+            {
+                protectedProperties ??= new PropertiesCollection(document.Properties);
+                protectedProperties[name] = protectedValue;
+            }
+        }
+
+        if (protectedProperties is not null)
+        {
+            UseCatalogPassword(password);
+        }
+
+        return protectedProperties is null
+            ? document
+            : document.WithStorageProperties(protectedProperties);
+    }
+
     public static object? ReadPublicObjectFields(string name, object? value, IReadOnlySet<string>? secretNames) =>
         ReadPublicObjectFields(name, value, secretNames, catalogScope: false);
 
