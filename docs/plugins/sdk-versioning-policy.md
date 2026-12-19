@@ -193,8 +193,9 @@ AI request failures use specific exception types derived from `AiGenerationExcep
 ## SDK 3.0 alpha.95 catalog collection (#223)
 
 `ICatalogCollection` replaces `ICatalogService`. Both `ICatalogCollection` and `ICatalogItemsCollection`
-derive from `ICatalogQueryableCollection<T>`, which provides the string indexer, `FindById`,
-`FindByIdAsync` and `GetAll`; `ICatalogItemsCollection` keeps item mutation methods.
+derive from `ICatalogQueryableCollection<T>`, which extends `IQueryable<T>` and `ICollection<T>` and
+provides the string indexer, `FindById`, `FindByIdAsync` and `GetAll`; `ICatalogItemsCollection`
+keeps item mutation methods.
 
 | Previous contract | SDK 3.0 replacement |
 |---|---|
