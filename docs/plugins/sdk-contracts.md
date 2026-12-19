@@ -14,7 +14,7 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogService`, `IHostCommandApi`, `IPluginDatabaseService`);
+  (`ICatalogCollection`, `IHostCommandApi`, `IPluginDatabaseService`);
   plugin translations use constructor-injected `ITranslationService`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
@@ -179,7 +179,7 @@ The desktop and CLI hosts namespace collections by plugin ID. The collections su
 without an open catalog. Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates
 an independent collection that is deleted when its handle is disposed.
 
-Use `ICatalogService` and live-source folder registration for records that belong to a catalog. Live writes use
+Use `ICatalogCollection` and live-source folder registration for records that belong to a catalog. Live writes use
 the token issued by the host for the source folder.
 
 ## Embedded Options configuration (SDK 2.0 migration, #828)
@@ -262,12 +262,13 @@ the file.
   available from `ICatalog.Properties`, while catalog entries are exposed through
   the queryable `ICatalog.Items` collection.
 - Each `FileFormatDataLossItem` has `Category`, `Name`, `AffectedCount` and an optional `Sample`.
-- Get the active catalog with `ICatalogService.GetCatalog()` or pass an opaque identifier to
-  work with a named catalog. Call `CreateTemporaryCatalog()` to prepare a temporary selection.
-  Dispose catalogs when finished. Temporary working catalogs are removed on disposal.
-  `ICatalog.Items` is an `IQueryable<CatalogItem>` that also exposes `FindById`,
-  `FindByIdAsync` and `GetAll`; mutations live on the same collection as
-  `UpsertAsync`, `DeleteAsync` and `ReplaceAsync`.
+- Get the active catalog with `ICatalogCollection.Active` or look up an opaque identifier
+  through `FindById` or the indexer to work with a named catalog. Call `CreateTemporaryCatalog()`
+  to prepare a temporary selection. Dispose catalogs when finished. Temporary working catalogs
+  are removed on disposal. `ICatalogCollection` and `ICatalog.Items` share the queryable
+  `ICatalogQueryableCollection<T>` base with `FindById`, `FindByIdAsync` and `GetAll`. `ICatalog.Items`
+  is an `ICollection<CatalogItem>` and exposes mutations as `UpsertAsync`, `DeleteAsync` and
+  `ReplaceAsync`.
 - Categories come from `FileFormatDataLossCategories` (`entries`, `collections`, `statuses`, `loans`,
   `borrowers`, `scanExclusions`, `aiScanExclusions`). Entry item names come from
   `FileFormatDataLossFields`; custom property losses use one item per key named `property:<key>`.

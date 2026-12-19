@@ -21,6 +21,7 @@ using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Views;
 using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Collections;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities.Configuration;
@@ -245,7 +246,7 @@ public sealed class OptionsContributedPageLayoutTests
         Assert.Equal(cancellation.Token, service.CancellationToken);
     }
 
-    private static ICatalogService OpenPluginCatalog(MainWindowViewModel viewModel)
+    private static ICatalogCollection OpenPluginCatalog(MainWindowViewModel viewModel)
     {
         var state = new OpenCatalogState();
         viewModel.AttachOpenCatalogState(state);

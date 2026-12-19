@@ -146,14 +146,14 @@ description generator, so it moved next to the generator contracts in `Capabilit
 ## SDK 3.0 description entry facts removal (#2771)
 
 Template variables now come from the selected entry's stored media properties, which any
-plugin reads through constructor-injected `ICatalogService` (#2750). No host callback and no
+plugin reads through constructor-injected `ICatalogCollection` (#2750). No host callback and no
 description-specific facts contract remain: GenDesc binds the stored property keys directly,
 so the host neither synthesizes aliases nor merges a separate metadata cache.
 
 | Previous contract | SDK 3.0 replacement |
 |---|---|
 | `IDescriptionEntryFactsApi.GetEntryFactsAsync` | Removed; read `CatalogItem.Properties` from `ICatalog.Items.GetAll` |
-| `IDescriptionEntryFactsConsumer.InitializeDescriptionEntryFacts` | Removed; take `ICatalogService` as an optional constructor parameter |
+| `IDescriptionEntryFactsConsumer.InitializeDescriptionEntryFacts` | Removed; take `ICatalogCollection` as an optional constructor parameter |
 | `DescriptionEntryFacts` | Removed; plugins own their entry read model |
 
 The host stops implementing and injecting the callback. Delete the three types from
@@ -190,3 +190,17 @@ The host qualifies service IDs with their owning plugin IDs. Providers return pl
 and can accept explicit binary attachments through `AskAsync`. Description, translation,
 and filtering prompts live in their respective consumers.
 AI request failures use specific exception types derived from `AiGenerationException`.
+
+## SDK 3.0 alpha.95 catalog collection (#223)
+
+`ICatalogCollection` replaces `ICatalogService`. Both `ICatalogCollection` and `ICatalogItemsCollection`
+derive from `ICatalogQueryableCollection<T>`, which provides the string indexer, `FindById`,
+`FindByIdAsync` and `GetAll`; `ICatalogItemsCollection` keeps item mutation methods.
+
+| Previous contract | SDK 3.0 replacement |
+|---|---|
+| `ICatalogService.GetCatalog()` | `ICatalogCollection.Active` |
+| `ICatalogService.GetCatalog(catalogId)` | `ICatalogCollection.FindById(catalogId)` or `catalogs[catalogId]` |
+| `ICatalogService.CreateTemporaryCatalog()` | `ICatalogCollection.CreateTemporaryCatalog()` |
+| `ICatalogService.SelectItemAsync(id, cancellationToken)` | `ICatalogCollection.SelectItemAsync(id, cancellationToken)` |
+| `SkyCD.SDK.Services.ICatalogService` | Removed; inject `ICatalogCollection` |

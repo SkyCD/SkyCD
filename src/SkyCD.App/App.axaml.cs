@@ -227,7 +227,7 @@ public partial class App : Avalonia.Application
             appServiceProvider.Resolve<DatabaseManager>());
         appServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance(catalogHost);
-        ServiceProvider.RegisterInstance<PluginCatalogServiceResolver>(catalogHost.ForPlugin);
+        ServiceProvider.RegisterInstance<PluginCatalogCollectionResolver>(catalogHost.ForPlugin);
         ServiceProvider.RegisterInstance<UserConfigurationServiceResolver>(pluginId => new UserConfigurationService(this, pluginId));
         ServiceProvider.RegisterInstance<IFileFormatService>(exportHost.FileFormats);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();

@@ -31,9 +31,9 @@ public sealed class IndependentCatalogTests
         using var host = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databases);
         var service = host.ForPlugin("catalog-test");
-        using var active = service.GetCatalog();
-        using (var first = service.GetCatalog("5241545"))
-        using (var second = service.GetCatalog("52415A9"))
+        using var active = service.Active;
+        using (var first = service["5241545"])
+        using (var second = service["52415A9"])
         {
             await first.Items.ReplaceAsync(new[] { new CatalogItem("same", "First", CatalogItemKind.File) { Size = 1 } }.ToAsyncEnumerable());
             await second.Items.ReplaceAsync(new[] { new CatalogItem("same", "Second", CatalogItemKind.File) { Size = 2 } }.ToAsyncEnumerable());
@@ -47,7 +47,7 @@ public sealed class IndependentCatalogTests
             Assert.NotNull(databases.GetDatabase().GetCollection("52415A9_catalog"));
         }
 
-        using (var reopened = service.GetCatalog("5241545"))
+        using (var reopened = service["5241545"])
         {
             Assert.Equal("First", (await reopened.Items.FindByIdAsync("same"))!.Name);
         }
@@ -74,7 +74,7 @@ public sealed class IndependentCatalogTests
         state.Attach((CatalogDocumentRepository)application);
         using var host = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databases);
-        using var catalog = host.ForPlugin("catalog-test").GetCatalog("collections");
+        using var catalog = host.ForPlugin("catalog-test")["collections"];
 
         catalog.Items["first"] = new CatalogItem("first", "First", CatalogItemKind.File) { Size = 1 };
         catalog.Items.Add(new CatalogItem("second", "Second", CatalogItemKind.File) { Size = 2 });

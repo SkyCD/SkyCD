@@ -84,7 +84,7 @@ public sealed partial class CatalogImportTests
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: sourceManager);
         var catalogService = catalogHost.ForPlugin("writer-test");
-        using var catalog = catalogService.GetCatalog();
+        using var catalog = catalogService.Active;
         var path = workspace.GetPath("catalog-part" + extension);
         var writer = host.FileFormats.GetWriter(formatId);
         Assert.Empty(await writer.AssessDataLossAsync(Path.GetFileName(path), catalog));

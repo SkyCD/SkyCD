@@ -629,7 +629,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         var writer = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats)
             .FileFormats.GetWriter(FormatId);
 
-        using var active = service.GetCatalog();
+        using var active = service.Active;
         var losses = await writer.AssessDataLossAsync("part.json", active);
         var malformedLoss = Assert.Single(losses, item => item.Name == "property:" + BothFailKey);
         Assert.Equal(1, malformedLoss.AffectedCount);
@@ -975,10 +975,10 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var service = catalogHost.ForPlugin("catalog-properties-test");
-        using var displayed = service.GetCatalog();
+        using var displayed = service.Active;
         Assert.IsType<LoanModel>(displayed.Properties[LoanKey]);
 
-        using (var independent = service.GetCatalog("5241545"))
+        using (var independent = service["5241545"])
         {
             ((CatalogPropertiesDocumentRepository)((IndependentCatalog)independent)
                 .Repositories.For<CatalogPropertiesDocument>()).Replace(new PropertiesCollection(
@@ -1039,7 +1039,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var service = catalogHost.ForPlugin("catalog-properties-displayed-test");
-        using var displayed = service.GetCatalog();
+        using var displayed = service.Active;
 
         var displayedProperties = displayed.Properties;
         displayedProperties[LoanKey] = new LoanModel { Borrower = "Bob", Since = "2026-02-02" };

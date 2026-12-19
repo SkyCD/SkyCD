@@ -41,7 +41,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     private readonly SemaphoreSlim synchronization = new(1, 1);
     private readonly Dictionary<string, ActiveSource> activeSources = new(StringComparer.Ordinal);
 
-    public ICatalogService ForPlugin(string pluginId) => new PluginCatalogService(this, pluginId);
+    public ICatalogCollection ForPlugin(string pluginId) => new PluginCatalogCollection(this, pluginId);
 
     private Func<IReadOnlySet<string>>? ResolveSecretNames => resolveSecretNames;
 
@@ -347,12 +347,24 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         }
     }
 
-    private sealed class PluginCatalogService(CatalogServiceHost host, string pluginId) : ICatalogService
+    private sealed class PluginCatalogCollection(CatalogServiceHost host, string pluginId)
+        : ICatalogCollection, IAsyncEnumerable<ICatalog>
     {
-        public ICatalog GetCatalog(string? catalogId = null) =>
-            catalogId is null || catalogId == host.GetApplicationCatalogId()
+        public ICatalog Active => host.GetDisplayedCatalog(pluginId);
+
+        public ICatalog? FindById(string id)
+        {
+            ArgumentNullException.ThrowIfNull(id);
+            return string.Equals(id, host.GetApplicationCatalogId(), StringComparison.Ordinal)
                 ? host.GetDisplayedCatalog(pluginId)
-                : host.independentCatalogs.Get(pluginId, catalogId);
+                : host.independentCatalogs.Get(pluginId, id);
+        }
+
+        public Task<ICatalog?> FindByIdAsync(string id, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult<ICatalog?>(FindById(id));
+        }
 
         public ICatalog CreateTemporaryCatalog() => host.independentCatalogs.CreateTemporary(pluginId);
 
@@ -363,6 +375,19 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 () => host.HasCatalog && host.CatalogGeneration == generation &&
                     host.ResolveViewModel().SelectCatalogItem(id), DispatcherPriority.Normal, cancellationToken).GetTask();
         }
+
+        private ICatalog[] Snapshot() =>
+            [host.GetDisplayedCatalog(pluginId), .. host.independentCatalogs.GetOwned(pluginId)];
+
+        private IQueryable<ICatalog> Queryable => Snapshot().AsQueryable();
+
+        public Type ElementType => Queryable.ElementType;
+        public System.Linq.Expressions.Expression Expression => Queryable.Expression;
+        public IQueryProvider Provider => Queryable.Provider;
+        public IEnumerator<ICatalog> GetEnumerator() => Queryable.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        public IAsyncEnumerator<ICatalog> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+            Snapshot().ToAsyncEnumerable().GetAsyncEnumerator(cancellationToken);
     }
 
     private sealed class DisplayedCatalogRepository(CatalogServiceHost host, string pluginId,

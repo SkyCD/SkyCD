@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -32,6 +31,16 @@ internal sealed class IndependentCatalogRegistry(DatabaseManager? databases, Fun
 
     public ICatalog CreateTemporary(string pluginId) =>
         GetOrCreate(pluginId, "tmp" + Guid.NewGuid().ToString("N"), temporary: true);
+
+    public IReadOnlyList<ICatalog> GetOwned(string pluginId)
+    {
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            return catalogs.Values.Where(entry => entry.Owner == pluginId)
+                .Select(entry => entry.Catalog).ToArray();
+        }
+    }
 
     private ICatalog GetOrCreate(string pluginId, string catalogId, bool temporary)
     {

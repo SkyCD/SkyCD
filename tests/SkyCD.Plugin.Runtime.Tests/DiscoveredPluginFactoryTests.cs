@@ -77,9 +77,9 @@ public sealed class DiscoveredPluginFactoryTests
         var beforeRegistration = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
         Assert.Empty(beforeRegistration.Capabilities.OfType<FileFormatServiceCapability>());
         Assert.Null(Assert.Single(beforeRegistration.Capabilities.OfType<OptionalCatalogServiceCapability>()).Catalog);
-        var catalog = new StubCatalogService();
+        var catalog = new StubCatalogCollection();
         var formats = new StubFileFormatService();
-        container.RegisterInstance<PluginCatalogServiceResolver>(_ => catalog);
+        container.RegisterInstance<PluginCatalogCollectionResolver>(_ => catalog);
         container.RegisterInstance<IFileFormatService>(formats);
 
         var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
@@ -297,7 +297,7 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Contains(assembly.Location, candidates);
 
         var plugin = new DiscoveredPluginFactory(
-            resolveCatalogService: _ => new StubCatalogService()).BuildFromAssembly(assembly);
+            resolveCatalogCollection: _ => new StubCatalogCollection()).BuildFromAssembly(assembly);
         Assert.Equal(supported, plugin.Capabilities.Any(capability => capability.GetType() == capabilityType));
     }
 
@@ -319,8 +319,8 @@ public sealed class DiscoveredPluginFactoryTests
     [Fact]
     public void BuildFromAssembly_InjectsExactCatalogService()
     {
-        var service = new StubCatalogService();
-        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => service);
+        var service = new StubCatalogCollection();
+        var factory = new DiscoveredPluginFactory(resolveCatalogCollection: _ => service);
 
         var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
 
@@ -338,8 +338,8 @@ public sealed class DiscoveredPluginFactoryTests
     [Fact]
     public void BuildFromAssembly_InjectsOptionalCatalogServiceWhenAvailable()
     {
-        var service = new StubCatalogService();
-        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => service);
+        var service = new StubCatalogCollection();
+        var factory = new DiscoveredPluginFactory(resolveCatalogCollection: _ => service);
 
         var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
 
@@ -358,9 +358,9 @@ public sealed class DiscoveredPluginFactoryTests
     [Fact]
     public void BuildFromAssembly_InjectsCatalogAndFileFormatServicesSeparately()
     {
-        var catalog = new StubCatalogService();
+        var catalog = new StubCatalogCollection();
         var formats = new StubFileFormatService();
-        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => catalog,
+        var factory = new DiscoveredPluginFactory(resolveCatalogCollection: _ => catalog,
             resolveFileFormatService: () => formats);
         var assembly = Assembly.GetExecutingAssembly();
 
@@ -369,7 +369,7 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Same(catalog, capability.Catalog);
         Assert.Same(formats, capability.FileFormats);
 
-        var withoutFormats = new DiscoveredPluginFactory(resolveCatalogService: _ => catalog).BuildFromAssembly(assembly);
+        var withoutFormats = new DiscoveredPluginFactory(resolveCatalogCollection: _ => catalog).BuildFromAssembly(assembly);
         Assert.Empty(withoutFormats.Capabilities.OfType<FileFormatServiceCapability>());
     }
 
@@ -384,22 +384,41 @@ public sealed class DiscoveredPluginFactoryTests
         public IFileWriter GetWriter(string formatId) => throw new NotSupportedException();
     }
 
-    private sealed class FileFormatServiceCapability(ICatalogService catalog, IFileFormatService fileFormats)
+    private sealed class FileFormatServiceCapability(ICatalogCollection catalog, IFileFormatService fileFormats)
         : IPluginCapability
     {
-        public ICatalogService Catalog { get; } = catalog;
+        public ICatalogCollection Catalog { get; } = catalog;
         public IFileFormatService FileFormats { get; } = fileFormats;
     }
 
-    private sealed class StubCatalogService : ICatalogService, ICatalog, ICatalogItemsCollection
+    private sealed class StubCatalogCollection : ICatalogCollection
+    {
+        private readonly StubCatalog catalog = new();
+        private readonly IQueryable<ICatalog> query;
+
+        public StubCatalogCollection()
+        {
+            query = new[] { (ICatalog)catalog }.AsQueryable();
+        }
+
+        public ICatalog Active => catalog;
+        public ICatalog? FindById(string id) => id == catalog.Id ? catalog : null;
+        public ICatalog CreateTemporaryCatalog() => throw new NotSupportedException();
+
+        public Type ElementType => query.ElementType;
+        public Expression Expression => query.Expression;
+        public IQueryProvider Provider => query.Provider;
+        public IEnumerator<ICatalog> GetEnumerator() => query.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    private sealed class StubCatalog : ICatalog, ICatalogItemsCollection
     {
         private readonly IQueryable<CatalogItem> query = Array.Empty<CatalogItem>().AsQueryable();
 
         public SkyCD.SDK.Properties.PropertiesCollection Properties => new();
         public string Id => "stub";
         public ICatalogItemsCollection Items => this;
-        public ICatalog GetCatalog(string? catalogId = null) => this;
-        public ICatalog CreateTemporaryCatalog() => throw new NotSupportedException();
         public void Dispose() { }
 
         public Type ElementType => query.ElementType;
@@ -425,14 +444,14 @@ public sealed class DiscoveredPluginFactoryTests
         public IArtifactIntelligentService Services { get; } = services;
     }
 
-    private sealed class CatalogServiceCapability(ICatalogService catalog) : IPluginCapability
+    private sealed class CatalogServiceCapability(ICatalogCollection catalog) : IPluginCapability
     {
-        public ICatalogService Catalog { get; } = catalog;
+        public ICatalogCollection Catalog { get; } = catalog;
     }
 
-    private sealed class OptionalCatalogServiceCapability(ICatalogService? catalog = null) : IPluginCapability
+    private sealed class OptionalCatalogServiceCapability(ICatalogCollection? catalog = null) : IPluginCapability
     {
-        public ICatalogService? Catalog { get; } = catalog;
+        public ICatalogCollection? Catalog { get; } = catalog;
     }
 
     private sealed class NetworkOnlyCapability(INetworkAvailability network) : IPluginCapability

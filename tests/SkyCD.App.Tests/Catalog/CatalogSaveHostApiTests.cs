@@ -50,7 +50,7 @@ public sealed class CatalogSaveHostApiTests
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var service = catalogHost.ForPlugin("export-test");
-        using var catalog = service.GetCatalog();
+        using var catalog = service.Active;
         var records = await catalog.Items.GetAll().ToArrayAsync();
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
@@ -117,7 +117,7 @@ public sealed class CatalogSaveHostApiTests
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var catalogService = catalogHost.ForPlugin("snapshot-test");
-        using var active = catalogService.GetCatalog();
+        using var active = catalogService.Active;
         using var part = catalogService.CreateTemporaryCatalog();
         await part.Items.ReplaceAsync(active.Items.GetAll());
         var record = Assert.Single(await part.Items.GetAll().ToArrayAsync());
@@ -154,7 +154,7 @@ public sealed class CatalogSaveHostApiTests
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var catalogService = catalogHost.ForPlugin("split-test");
-        using var active = catalogService.GetCatalog();
+        using var active = catalogService.Active;
         using var part = catalogService.CreateTemporaryCatalog();
         await part.Items.ReplaceAsync(active.Items.GetAll().OrderByDescending(entry => entry.Id));
         var formats = new FileFormatManager([new JsonWriterFixture()]);
@@ -189,7 +189,7 @@ public sealed class CatalogSaveHostApiTests
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var catalogService = catalogHost.ForPlugin("export-test");
-        using var active = catalogService.GetCatalog();
+        using var active = catalogService.Active;
         using var part = catalogService.CreateTemporaryCatalog();
         await part.Items.ReplaceAsync(active.Items.GetAll().Where(entry => entry.Id == "child"));
         var formats = new FileFormatManager([new ParentAssessmentWriter()]);
@@ -212,7 +212,7 @@ public sealed class CatalogSaveHostApiTests
         var state = new OpenCatalogState(); state.Attach(repository);
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
-        using var catalog = catalogHost.ForPlugin("query-test").GetCatalog();
+        using var catalog = catalogHost.ForPlugin("query-test").Active;
         var formats = new FileFormatManager([new QueryWriter()]);
         var writer = CreateFileFormats(repositories, state, () => formats).GetWriter("query-test");
         Assert.Single(await writer.AssessDataLossAsync("selection.txt", catalog));

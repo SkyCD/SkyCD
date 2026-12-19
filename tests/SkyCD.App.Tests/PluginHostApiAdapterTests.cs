@@ -43,7 +43,7 @@ public sealed class PluginHostApiAdapterTests
         var api = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, _) => { }).ForPlugin("skycd.read-test");
 
-        using var boundRepository = api.GetCatalog();
+        using var boundRepository = api.Active;
         var entries = await boundRepository.Items.GetAll().ToArrayAsync();
 
         Assert.NotEmpty(boundRepository.Id);

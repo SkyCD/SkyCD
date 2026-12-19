@@ -121,7 +121,7 @@ public sealed class CatalogPropertyCollisionLossTests
             using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
                 (_, exception) => throw exception, catalogDatabases: database);
             var catalogService = catalogHost.ForPlugin("writer-test");
-            using var catalog = catalogService.GetCatalog();
+            using var catalog = catalogService.Active;
             var partPath = workspace.GetPath("catalog-part.ascd");
             var writer = host.FileFormats.GetWriter("legacy-ascd");
             AssertWarning(await writer.AssessDataLossAsync(Path.GetFileName(partPath), catalog));
@@ -186,7 +186,7 @@ public sealed class CatalogPropertyCollisionLossTests
             using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
                 (_, exception) => throw exception, catalogDatabases: database);
             var catalogService = catalogHost.ForPlugin("writer-test");
-            using var catalog = catalogService.GetCatalog();
+            using var catalog = catalogService.Active;
             var entries = await catalog.Items.GetAll().ToArrayAsync();
             Assert.Equal(2, entries.Length);
             var writer = host.FileFormats.GetWriter("skycd-json");
