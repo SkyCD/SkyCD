@@ -26,7 +26,7 @@ namespace SkyCD.App.Tests;
 public sealed class TypedJsonCatalogHostTests
 {
     private const string JsonFormat = "skycd-json";
-    private const string AscdFormat = "legacy-ascd";
+    private const string AscdFormat = "advanced-skycd";
     private const string Modified = "2026-12-10T02:45:37+02:00";
     private const string ProtectedValue = "skycd:protected:v1:LockedFixtureValue";
 

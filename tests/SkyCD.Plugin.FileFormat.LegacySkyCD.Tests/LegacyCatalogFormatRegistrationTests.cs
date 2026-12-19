@@ -15,7 +15,7 @@ public sealed class LegacyCatalogFormatRegistrationTests
         var formats = CreateManager().GetSaveFormats();
 
         Assert.Equal(
-            ["legacy-ascd", "legacy-cscd", "legacy-scd-binary", "legacy-scd"],
+            ["advanced-skycd", "legacy-cscd", "legacy-scd-binary", "legacy-scd"],
             formats.Select(format => format.FormatId).ToArray());
         Assert.Equal([".ascd"], formats[0].Extensions);
         Assert.Equal([".cscd"], formats[1].Extensions);
@@ -29,7 +29,7 @@ public sealed class LegacyCatalogFormatRegistrationTests
         var formats = CreateManager().GetOpenFormats();
 
         Assert.Equal(
-            ["legacy-ascd", "legacy-cscd", "legacy-scd"],
+            ["advanced-skycd", "legacy-cscd", "legacy-scd"],
             formats.Select(format => format.FormatId).ToArray());
     }
 

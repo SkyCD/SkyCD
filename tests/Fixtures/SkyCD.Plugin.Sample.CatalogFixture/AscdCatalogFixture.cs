@@ -18,7 +18,7 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
     private const string SourceTypeKey = "skycd.live_source_type";
 
     public FileFormatDescriptor SupportedFormat { get; } =
-        new("legacy-ascd", "Fixture ASCD catalog", [".ascd"], [], true, true) { Priority = 1 };
+        new("advanced-skycd", "Fixture ASCD catalog", [".ascd"], [], true, true) { Priority = 1 };
 
     public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken = default)
     {

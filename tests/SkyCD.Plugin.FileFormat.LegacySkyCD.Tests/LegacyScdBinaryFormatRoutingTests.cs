@@ -28,9 +28,9 @@ public sealed class LegacyScdBinaryFormatRoutingTests
         var output = workspace.GetPath("catalog.ascd");
 
         Assert.Empty(new FileFormatManager([alternative]).GetRewritableFormats());
-        Assert.Equal(["legacy-ascd", "fixture-alternate"],
+        Assert.Equal(["advanced-skycd", "fixture-alternate"],
             manager.GetRewritableFormats().Select(format => format.FormatId));
-        Assert.Equal("legacy-ascd", manager.ResolveFormatId(null, output, forWrite: true));
+        Assert.Equal("advanced-skycd", manager.ResolveFormatId(null, output, forWrite: true));
 
         await manager.WriteCatalogFileAsync("fixture-alternate", output,
             new CatalogItemCollection([new CatalogItem("row", "File.txt", CatalogItemKind.File)]));

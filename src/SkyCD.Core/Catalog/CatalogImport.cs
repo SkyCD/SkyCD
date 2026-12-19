@@ -29,7 +29,7 @@ internal static class CatalogImport
         Action<string>? reportMalformedTypedProperty = null,
         Action<IReadOnlyList<CatalogDocument>, PropertiesCollection>? beforeReplaceWithCatalog = null)
     {
-        var statuses = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
+        var statuses = formatId.Equals("advanced-skycd", StringComparison.OrdinalIgnoreCase)
             ? ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered()
             : null;
         var entries = ExtractCatalogEntriesForFormat(payload, formatId, reportPropertyFallback, statuses,
@@ -114,7 +114,7 @@ internal static class CatalogImport
         IReadOnlyList<StatusVariantDocument>? statusVariants = null,
         Action<string>? reportMalformedTypedProperty = null)
     {
-        var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
+        var isAscd = formatId.Equals("advanced-skycd", StringComparison.OrdinalIgnoreCase);
         var isJson = formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase);
         IReadOnlyList<CatalogDocument> entries;
         if (payload is CatalogFileImport structuredImport)

@@ -54,7 +54,7 @@ public sealed class NativeJsonTagRoundTripTests
         sourceTags.Save(tag.Id, tag);
 
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
-        var formatId = ascd ? "legacy-ascd" : "skycd-json";
+        var formatId = ascd ? "advanced-skycd" : "skycd-json";
         var formats = new FileFormatManager([new NativeJsonExportFixture(), LegacyAscdReaderFixture.CreateReader()]);
         var save = new CatalogSaveService(formats);
         var tagScope = Assert.Single(CatalogScopeDataService.Collect([], [], sourceTags.GetOrdered()));

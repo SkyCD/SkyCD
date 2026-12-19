@@ -82,7 +82,7 @@ public sealed class SaveDataLossTests
 
     [Theory]
     [InlineData("skycd-json", ".json", "")]
-    [InlineData("legacy-ascd", ".ascd", "")]
+    [InlineData("advanced-skycd", ".ascd", "")]
 #if MARKETPLACE_CONFORMANCE
     [InlineData("legacy-scd", ".scd", "id|parentId|status|property:custom-property|property:Path")]
     [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path")]
@@ -149,7 +149,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
-        var formatId = ascd ? "legacy-ascd" : "skycd-json";
+        var formatId = ascd ? "advanced-skycd" : "skycd-json";
         var manager = new FileFormatManager([new JsonWriterFixture(), LegacyAscdReaderFixture.CreateReader()]);
         var service = new CatalogSaveService(manager);
         var catalogProperties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
@@ -465,7 +465,7 @@ public sealed class SaveDataLossTests
 
     private static async Task<string> ReadOutputAsync(string formatId, string path)
     {
-        if (formatId is "legacy-cscd" or "legacy-ascd")
+        if (formatId is "legacy-cscd" or "advanced-skycd")
         {
             await using var file = File.OpenRead(path);
             using var deflate = new DeflateStream(file, CompressionMode.Decompress);
@@ -539,7 +539,7 @@ public sealed class SaveDataLossTests
         }).ToList();
 
     [Theory]
-    [InlineData("legacy-ascd", ".ascd")]
+    [InlineData("advanced-skycd", ".ascd")]
     public async Task SplitPartCanReopenWhenItsParentWasWrittenToAnotherPart(string formatId, string extension)
     {
         var folder = new CatalogDocument { Id = "folder", Name = "Folder A", Type = CatalogDocumentType.Folder };

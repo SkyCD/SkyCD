@@ -23,7 +23,7 @@ public sealed class LegacyFormatCancellationTests
     [InlineData("legacy-scd")]
     [InlineData("legacy-cscd")]
 #endif
-    [InlineData("legacy-ascd")]
+    [InlineData("advanced-skycd")]
     public async Task LegacyFormats_PropagateCancellationFromInsideReadAndWrite(string formatId)
     {
         var manager = new FileFormatManager(

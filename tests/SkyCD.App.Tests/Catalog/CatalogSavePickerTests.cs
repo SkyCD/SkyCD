@@ -176,7 +176,7 @@ public sealed class CatalogSavePickerTests
                 LegacyAscdReaderFixture.CreateReader(), new LegacyScdPlugin()]);
         var options = CatalogSavePicker.Create(() => manager, "Save catalog", null, out var formats);
 
-        Assert.Equal(["legacy-ascd", "legacy-scd"], formats.Select(format => format.FormatId));
+        Assert.Equal(["advanced-skycd", "legacy-scd"], formats.Select(format => format.FormatId));
         Assert.Equal(["*.ascd"], options!.FileTypeChoices![0].Patterns);
         Assert.Equal("catalog.ascd", options.SuggestedFileName);
         Assert.Equal(["skycd-csv", "skycd-csv-list", "skycd-json"],

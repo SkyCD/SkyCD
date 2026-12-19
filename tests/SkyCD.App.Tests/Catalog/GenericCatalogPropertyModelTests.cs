@@ -878,7 +878,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         var loan = Assert.IsType<LoanModel>(catalogProperties.Properties[LoanKey]);
         loan.Borrower = "Bob";
 
-        Assert.True(await saver.SaveAsync(source, [], [], confirmLoss: null, selectedFormatId: "legacy-ascd",
+        Assert.True(await saver.SaveAsync(source, [], [], confirmLoss: null, selectedFormatId: "advanced-skycd",
             catalogProperties: catalogProperties.Properties));
 
         var imported = await LoadCatalogPropertiesAsync(formats, source, workspace, "loaded");
@@ -903,8 +903,8 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
 
         var destination = workspace.GetPath("converted.ascd");
         var result = await new CatalogConversion(formats).ConvertAsync(source, destination,
-            "legacy-ascd", "legacy-ascd", overwrite: false, CancellationToken.None);
-        Assert.Equal("legacy-ascd", result.OutputFormatId);
+            "advanced-skycd", "advanced-skycd", overwrite: false, CancellationToken.None);
+        Assert.Equal("advanced-skycd", result.OutputFormatId);
         var converted = await LoadCatalogPropertiesAsync(formats, destination, workspace, "converted");
         var convertedLoan = Assert.IsType<LoanModel>(converted[LoanKey]);
         Assert.Equal("Bob", convertedLoan.Borrower);

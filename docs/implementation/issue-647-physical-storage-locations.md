@@ -30,9 +30,10 @@ service, picker, metadata section or specialized collection handling.
 
 File-format plugins preserve catalog-level `locationDefinitions` and item-level
 `LocationId` values through the SDK's generic catalog and item property
-collections. NativeSkyCD writes ASCD catalogs in the historical shape: location
-definitions in the catalog metadata line and scalar `LocationId` references on
-item rows. It does not require any old location-specific host or SDK contract.
+collections. NativeSkyCD writes ASCD catalogs in their catalog-metadata plus
+item-reference shape: location definitions in the catalog metadata line and
+scalar `LocationId` references on item rows. It does not require any old
+location-specific host or SDK contract.
 
 External format plugins that still import item snapshots write them under
 `skycd.item_location`; the Locations plugin interprets those snapshots when

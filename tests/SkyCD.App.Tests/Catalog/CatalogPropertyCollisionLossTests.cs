@@ -104,7 +104,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 saveWarnings++;
                 AssertWarning(preview.Items);
                 return Task.FromResult(true);
-            }, selectedFormatId: "legacy-ascd"));
+            }, selectedFormatId: "advanced-skycd"));
             Assert.Equal(1, saveWarnings);
 
             using var database = new DatabaseManager();
@@ -123,7 +123,7 @@ public sealed class CatalogPropertyCollisionLossTests
             var catalogService = catalogHost.ForPlugin("writer-test");
             using var catalog = catalogService.Active;
             var partPath = workspace.GetPath("catalog-part.ascd");
-            var writer = host.FileFormats.GetWriter("legacy-ascd");
+            var writer = host.FileFormats.GetWriter("advanced-skycd");
             AssertWarning(await writer.AssessDataLossAsync(Path.GetFileName(partPath), catalog));
             Assert.False(File.Exists(partPath));
             await writer.WriteAsync(partPath, catalog);

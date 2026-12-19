@@ -135,7 +135,7 @@ public sealed class CliCommandServiceTests
         var result = await bridge.ExecuteAsync("open", new Dictionary<string, JsonNode?>
         {
             ["file"] = inputPath,
-            ["format"] = "legacy-ascd"
+            ["format"] = "advanced-skycd"
         });
 
         Assert.NotNull(result);

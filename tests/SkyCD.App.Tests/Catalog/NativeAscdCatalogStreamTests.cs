@@ -58,7 +58,7 @@ public sealed partial class NativeAscdCatalogStreamTests
         ];
 
         Assert.True(await new CatalogSaveService(formats).SaveAsync(file, documents, [],
-            _ => Task.FromResult(true), selectedFormatId: "legacy-ascd"));
+            _ => Task.FromResult(true), selectedFormatId: "advanced-skycd"));
         var record = Assert.Single(await LoadAsync(formats, file, repositories));
         var stored = record.Properties[property];
         Assert.True(CatalogPropertyProtection.ContainsEncryptedField(property, stored));
@@ -145,7 +145,7 @@ public sealed partial class NativeAscdCatalogStreamTests
             {
                 Assert.Equal("propertyNameOlderReaderCompatibility", Assert.Single(preview.Items).Name);
                 return Task.FromResult(true);
-            }, selectedFormatId: "legacy-ascd", tagDefinitions: [tag], catalogProperties: catalogProperties));
+            }, selectedFormatId: "advanced-skycd", tagDefinitions: [tag], catalogProperties: catalogProperties));
 
         var content = await ReadCompressedAsync(file);
         var lines = content.Split('\n', StringSplitOptions.RemoveEmptyEntries)

@@ -60,7 +60,7 @@ public sealed partial class CatalogImportTests
     }
 
     [Theory]
-    [InlineData("legacy-ascd", ".ascd")]
+    [InlineData("advanced-skycd", ".ascd")]
     public async Task StructuredWriterReopensWhitespaceOnlyFolderAndFileIntoFreshCatalog(
         string formatId, string extension)
     {
@@ -198,7 +198,7 @@ public sealed partial class CatalogImportTests
 
     [Theory]
     [InlineData("example-format")]
-    [InlineData("legacy-ascd")]
+    [InlineData("advanced-skycd")]
     [InlineData("skycd-json")]
     public void StructuredPluginRecordsKeepParentsEvenWhenPathsSuggestAnotherTree(string formatId)
     {

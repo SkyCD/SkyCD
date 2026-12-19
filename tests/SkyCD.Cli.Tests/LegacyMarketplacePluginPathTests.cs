@@ -40,7 +40,7 @@ public sealed class LegacyMarketplacePluginPathTests
                     IFileWriter writer => writer.SupportedFormat,
                     _ => null
                 }).OfType<FileFormatDescriptor>().ToArray();
-            Assert.Contains(formats, format => format.FormatId == "legacy-ascd" && format.CanRead && format.CanWrite);
+            Assert.Contains(formats, format => format.FormatId == "advanced-skycd" && format.CanRead && format.CanWrite);
         }
         finally
         {

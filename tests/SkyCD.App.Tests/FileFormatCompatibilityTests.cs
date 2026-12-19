@@ -98,9 +98,9 @@ public sealed partial class FileFormatCompatibilityTests
         Assert.True(await new CatalogSaveService(manager).SaveAsync(sourcePath, [folder], [], _ => Task.FromResult(true)));
 
         var ascdPath = workspace.GetPath("copy.ascd");
-        await WriteImportAsync(manager, "legacy-ascd", ascdPath, await ReadImportAsync(manager, sourcePath));
+        await WriteImportAsync(manager, "advanced-skycd", ascdPath, await ReadImportAsync(manager, sourcePath));
         var import = await ReadImportAsync(manager, ascdPath);
-        var reopened = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(import, "legacy-ascd", () => { }));
+        var reopened = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(import, "advanced-skycd", () => { }));
         if (convertBackToJson)
         {
             var jsonPath = workspace.GetPath("reopened.json");
