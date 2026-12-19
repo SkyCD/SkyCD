@@ -269,9 +269,9 @@ public sealed class DiscoveredPluginFactoryTests
     [Fact]
     public void BuildFromAssembly_InjectsTheConfiguredEnvironmentManagerForThePlugin()
     {
-        var runtime = SkyCD.Plugin.Runtime.ExternalRuntimes.ExternalRuntimeService.Instance.ForEnvironmentPlugin("test");
+        var runtime = SkyCD.Plugin.Runtime.ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin("test");
         string? requestedPluginId = null;
-        var factory = new DiscoveredPluginFactory(resolveEnvironmentRuntimeService: pluginId =>
+        var factory = new DiscoveredPluginFactory(resolveRuntimeService: pluginId =>
         {
             requestedPluginId = pluginId;
             return runtime;

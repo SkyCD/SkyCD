@@ -9,18 +9,16 @@ using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.ExternalRuntimes.Exceptions;
+using SkyCD.Runtime.Environments.Discovery;
 using SkyCD.Runtime.Environments.Exceptions;
 using SkyCD.Runtime.Environments.Management;
 using SkyCD.Runtime.Environments.Models;
 using SkyCD.Runtime.Environments.Providers;
-using SkyCD.SDK.Services;
-using EnvironmentManager = SkyCD.Runtime.Environments.Management.IRuntimeManager;
-using LegacyManager = SkyCD.SDK.Services.IRuntimeManager;
 
 namespace SkyCD.Plugin.Runtime.ExternalRuntimes;
 
-/// <summary>Connects shared environment management to SkyCD preferences, ownership and plugin service lifetimes.</summary>
-public sealed class ExternalRuntimeService : EnvironmentManager
+/// <summary>Connects shared environment management to SkyCD preferences and plugin ownership.</summary>
+public sealed class ExternalRuntimeService : IRuntimeManager
 {
     private static readonly string DefaultRoot = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SkyCD", "runtimes");
@@ -30,9 +28,6 @@ public sealed class ExternalRuntimeService : EnvironmentManager
     private readonly IRepository<RuntimeUsageDocument>? usageRepository;
     private readonly ConcurrentDictionary<string, RuntimeUsageDocument> transientUsage = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim operations = new(1);
-    private readonly object serviceGate = new();
-    private readonly Dictionary<RuntimeServiceProcess, string?> runtimeServices = [];
-    private bool exiting;
 
     public static ExternalRuntimeService Instance { get; } = new(DefaultRoot);
 
@@ -63,11 +58,9 @@ public sealed class ExternalRuntimeService : EnvironmentManager
     }
 
     public IReadOnlyList<RuntimeRequirement> ReadRequirements(string assemblyPath) =>
-        PluginRuntimeRequirementReader.Read(assemblyPath, SupportedProviderTypes);
+        RuntimeRequirementReader.Read(assemblyPath, SupportedProviderTypes);
 
-    public EnvironmentManager ForEnvironmentPlugin(string pluginId) => new PluginEnvironmentManager(this, pluginId);
-
-    public LegacyManager ForPlugin(string pluginId) => new LegacyRuntimeManager(this, pluginId);
+    public IRuntimeManager ForPlugin(string pluginId) => new PluginEnvironmentManager(this, pluginId);
 
     public Task<string?> ResolveRuntimePathAsync(Type providerType, Version? minimumVersion = null,
         CancellationToken cancellationToken = default) =>
@@ -110,51 +103,6 @@ public sealed class ExternalRuntimeService : EnvironmentManager
     public Task<int?> RunManagerAsync(Type providerType, string runtimePath, IReadOnlyList<string> arguments,
         string workingDirectory, IReadOnlyDictionary<string, string?>? environment = null, CancellationToken cancellationToken = default) =>
         manager.RunManagerAsync(providerType, runtimePath, arguments, workingDirectory, environment, cancellationToken);
-
-    internal Task<IRuntimeServiceHandle?> StartServiceForPluginAsync(string? pluginId, Type providerType,
-        string runtimePath, IReadOnlyList<string> arguments, string workingDirectory,
-        IReadOnlyDictionary<string, string?>? environment, CancellationToken cancellationToken) =>
-        WithLockAsync<IRuntimeServiceHandle?>(async () =>
-        {
-            var launch = await manager.ResolveRuntimeLaunchAsync(providerType, runtimePath, cancellationToken);
-            if (launch is null) return null;
-
-            var start = RuntimeProcess.CreateLaunch(launch.ExecutablePath, launch.PrefixArguments.Concat(arguments),
-                workingDirectory, launch.Environment, environment);
-            lock (serviceGate)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (exiting || RuntimeProcess.TryStart(start) is not { } process) return null;
-
-                var service = new RuntimeServiceProcess(process, start);
-                if (runtimeServices.Count == 0) AppDomain.CurrentDomain.ProcessExit += StopServicesOnExit;
-                runtimeServices.Add(service, pluginId);
-                _ = service.Completion.ContinueWith(_ => ForgetService(service), CancellationToken.None,
-                    TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-                return service;
-            }
-        }, cancellationToken);
-
-    private void ForgetService(RuntimeServiceProcess service)
-    {
-        lock (serviceGate)
-        {
-            runtimeServices.Remove(service);
-            if (runtimeServices.Count == 0) AppDomain.CurrentDomain.ProcessExit -= StopServicesOnExit;
-        }
-    }
-
-    private void StopServicesOnExit(object? sender, EventArgs args)
-    {
-        RuntimeServiceProcess[] services;
-        lock (serviceGate)
-        {
-            exiting = true;
-            services = runtimeServices.Keys.ToArray();
-        }
-
-        Task.WhenAll(services.Select(service => service.DisposeAsync().AsTask())).GetAwaiter().GetResult();
-    }
 
     public async Task<RuntimeStatus> InspectAsync(Type providerType, CancellationToken cancellationToken)
     {
@@ -267,14 +215,6 @@ public sealed class ExternalRuntimeService : EnvironmentManager
     public Task ReleasePluginAsync(string pluginId) =>
         WithLockAsync(async () =>
         {
-            RuntimeServiceProcess[] services;
-            lock (serviceGate)
-            {
-                services = runtimeServices.Where(pair => string.Equals(pair.Value, pluginId, StringComparison.OrdinalIgnoreCase))
-                    .Select(pair => pair.Key).ToArray();
-            }
-
-            await Task.WhenAll(services.Select(service => service.DisposeAsync().AsTask()));
             foreach (var kind in manager.SupportedProviderTypes) MarkReleased(kind, pluginId);
             await PruneUnusedAsync(CancellationToken.None);
             return true;

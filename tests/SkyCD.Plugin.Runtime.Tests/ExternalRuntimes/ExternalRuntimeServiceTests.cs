@@ -24,12 +24,9 @@ using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Plugin.Runtime.Installation;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Tests.Installation;
-using SkyCD.SDK.Attributes;
-using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using Xunit;
 
-[assembly: RequiresRuntime(RuntimeKind.NodeJs, "91.0")]
 [assembly: SkyCD.Runtime.Environments.Attributes.RequiresRuntime(typeof(NodeJsRuntimeProvider), "91.0")]
 
 namespace SkyCD.Plugin.Runtime.Tests.ExternalRuntimes;
@@ -64,55 +61,6 @@ public sealed class ExternalRuntimeServiceTests
         Assert.Null((await service.InspectAsync(typeof(NodeJsRuntimeProvider), CancellationToken.None)).Local);
     }
 
-    [Theory]
-    [InlineData(false, 1)]
-    [InlineData(true, 2)]
-    public async Task SupervisesRuntimeUntilCleanExitOrPluginRelease(bool crashes, int expectedStarts)
-    {
-        if (!OperatingSystem.IsLinux()) return;
-        using var workspace = new TestWorkspace();
-        using var http = new HttpClient(new NodeFeed(checksumMatches: true));
-        var system = workspace.CreateDirectory("system");
-        var python = Path.Combine(system, "python3");
-        WriteExecutable(python, "python:3.14.0");
-        File.AppendAllText(python, """
-            if [ "$1" != "-I" ]; then
-              echo started >> starts.txt
-              if [ "$ACP_CRASH" = "yes" ]; then
-                if [ -f crashed ]; then
-                  echo ready > ready.txt
-                  sleep 30
-                else
-                  touch crashed
-                  exit 7
-                fi
-              fi
-            fi
-            """);
-        WriteExecutable(Path.Combine(system, "uv"), "uv 0.13.0");
-        var provider = new TestRuntimeProvider([new RuntimeInstallation(python, new Version(3, 14, 0), Path.Combine(system, "uv"))]);
-        var runtime = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http, providers: [provider]);
-        var manager = runtime.ForEnvironmentPlugin("supervised");
-        var path = Assert.IsType<string>(await manager.ResolveRuntimePathAsync(typeof(TestRuntimeProvider)));
-        var directory = workspace.CreateDirectory("working directory");
-        var environment = new Dictionary<string, string?> { ["ACP_CRASH"] = crashes ? "yes" : "no" };
-
-        var running = await runtime.StartServiceForPluginAsync("supervised", typeof(TestRuntimeProvider), path, ["service.py"], directory, environment, CancellationToken.None);
-        Assert.NotNull(running);
-        await using var handle = running;
-        if (crashes)
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            while (!File.Exists(Path.Combine(directory, "ready.txt")))
-                await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
-            Assert.False(handle.Completion.IsCompleted);
-            await runtime.ReleasePluginAsync("supervised");
-        }
-
-        await handle.Completion.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(expectedStarts, File.ReadAllLines(Path.Combine(directory, "starts.txt")).Length);
-    }
-
     [Fact]
     public async Task BadChecksumLeavesNoInstallationAndCanBeRetried()
     {
@@ -134,9 +82,8 @@ public sealed class ExternalRuntimeServiceTests
     [Fact]
     public void ReadsRuntimeDeclarationFromAssemblyWithoutExecutingPlugin()
     {
-        var requirements = PluginRuntimeRequirementReader.Read(typeof(ExternalRuntimeServiceTests).Assembly.Location, [typeof(NodeJsRuntimeProvider)]);
-        Assert.Equal(2, requirements.Count);
-        Assert.All(requirements, requirement => Assert.Equal(new RuntimeRequirement(typeof(NodeJsRuntimeProvider), new Version(91, 0)), requirement));
+        var requirements = SkyCD.Runtime.Environments.Discovery.RuntimeRequirementReader.Read(typeof(ExternalRuntimeServiceTests).Assembly.Location, [typeof(NodeJsRuntimeProvider)]);
+        Assert.Equal(new RuntimeRequirement(typeof(NodeJsRuntimeProvider), new Version(91, 0)), Assert.Single(requirements));
     }
 
     [Fact]
@@ -184,8 +131,8 @@ public sealed class ExternalRuntimeServiceTests
         Assert.True(status.PreferLocal);
         Assert.Equal(new[] { "one", "two" }, status.PluginIds);
         Assert.True(repository.Get("NodeJs")!.PreferLocal);
-        Assert.Equal(status.Local?.ExecutablePath, await service.ForEnvironmentPlugin("one").ResolveRuntimePathAsync(typeof(NodeJsRuntimeProvider)));
-        Assert.Equal(status.Local?.ExecutablePath, await service.ForPlugin("two").ResolveRuntimePathAsync(RuntimeKind.NodeJs));
+        Assert.Equal(status.Local?.ExecutablePath, await service.ForPlugin("one").ResolveRuntimePathAsync(typeof(NodeJsRuntimeProvider)));
+        Assert.Equal(status.Local?.ExecutablePath, await service.ForPlugin("two").ResolveRuntimePathAsync(typeof(NodeJsRuntimeProvider)));
         var executable = Assert.IsType<RuntimeInstallation>(status.Local).ExecutablePath;
         await service.ReleasePluginAsync("one");
         Assert.True(File.Exists(executable));
@@ -216,7 +163,7 @@ public sealed class ExternalRuntimeServiceTests
         File.WriteAllText(Path.Combine(npm, "package.json"), """{"name":"npm","version":"10.0.0"}""");
         var service = new ExternalRuntimeService(workspace.CreateDirectory("runtimes"), http, repository,
             [new TestRuntimeProvider([new RuntimeInstallation(node, new Version(90, 0, 0), cli)])]);
-        var plugin = service.ForEnvironmentPlugin("test");
+        var plugin = service.ForPlugin("test");
 
         Assert.Equal(node, await plugin.ResolveRuntimePathAsync(typeof(TestRuntimeProvider)));
         Assert.Null((await service.InspectAsync(typeof(TestRuntimeProvider), CancellationToken.None)).Local);
@@ -326,7 +273,7 @@ public sealed class ExternalRuntimeServiceTests
         service = new ExternalRuntimeService(root, http, repository, [provider]);
         Assert.Equal(olderNode, (await service.InspectAsync(typeof(TestRuntimeProvider), CancellationToken.None)).ActiveSystemPath);
         Assert.Equal(olderNode, await service.ResolveRuntimePathAsync(typeof(TestRuntimeProvider)));
-        Assert.Null(await service.ForEnvironmentPlugin("test").ResolveRuntimePathAsync(typeof(TestRuntimeProvider), new Version(24, 0)));
+        Assert.Null(await service.ForPlugin("test").ResolveRuntimePathAsync(typeof(TestRuntimeProvider), new Version(24, 0)));
         var activated = false;
         var error = await Assert.ThrowsAsync<RuntimeVersionTooOldException>(() =>
             service.ActivatePluginAsync("test", [new RuntimeRequirement(typeof(TestRuntimeProvider), new Version(24, 0))],
