@@ -123,6 +123,7 @@ internal sealed class CatalogWriteSource
         public string Id => string.Empty;
         public SdkProperties Properties { get; } = properties;
         public ICatalogItemsCollection Items => this;
+        bool ICollection<CatalogItem>.IsReadOnly => true;
 
         private IQueryable<CatalogItem>? query;
 

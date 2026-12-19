@@ -41,7 +41,7 @@ public sealed class IndependentCatalogTests
             Assert.Equal("First", (await first.Items.FindByIdAsync("same"))!.Name);
             Assert.Equal("Second", (await second.Items.FindByIdAsync("same"))!.Name);
             Assert.Equal("Application", (await active.Items.FindByIdAsync("same"))!.Name);
-            Assert.Equal(1, first.Items.Count());
+            Assert.Single(first.Items);
             Assert.Equal([2L], await second.Items.Select(entry => entry.Size).ToListAsync());
             Assert.NotNull(databases.GetDatabase().GetCollection("5241545_catalog"));
             Assert.NotNull(databases.GetDatabase().GetCollection("52415A9_catalog"));
@@ -58,8 +58,40 @@ public sealed class IndependentCatalogTests
         var query = temporary.Items;
         temporary.Dispose();
         Assert.Null(databases.GetDatabase().GetCollection(temporaryCollection));
-        Assert.Throws<ObjectDisposedException>(() => query.Count());
+        Assert.Throws<ObjectDisposedException>(() => query.Count);
         Assert.Equal("Application", application.Get("same")!.Name);
+    }
+
+    [Fact]
+    public async Task CatalogItemsSupportIndexerAndCollectionMutations()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var container = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(container);
+        var databases = container.Resolve<DatabaseManager>();
+        var application = container.Resolve<RepositoryManager>().For<CatalogDocument>();
+        var state = new OpenCatalogState();
+        state.Attach((CatalogDocumentRepository)application);
+        using var host = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception, catalogDatabases: databases);
+        using var catalog = host.ForPlugin("catalog-test").GetCatalog("collections");
+
+        catalog.Items["first"] = new CatalogItem("first", "First", CatalogItemKind.File) { Size = 1 };
+        catalog.Items.Add(new CatalogItem("second", "Second", CatalogItemKind.File) { Size = 2 });
+        Assert.Equal("First", catalog.Items["first"]?.Name);
+        Assert.Collection(catalog.Items.OrderBy(item => item.Id),
+            item => Assert.Equal("first", item.Id),
+            item => Assert.Equal("second", item.Id));
+        Assert.True(catalog.Items.Contains(new CatalogItem("second", "Other", CatalogItemKind.File)));
+
+        catalog.Items["first"] = new CatalogItem("first", "Updated", CatalogItemKind.File) { Size = 3 };
+        Assert.Equal("Updated", (await catalog.Items.FindByIdAsync("first"))!.Name);
+        Assert.True(catalog.Items.Remove(new CatalogItem("second", "Other", CatalogItemKind.File)));
+        Assert.False(catalog.Items.Remove(new CatalogItem("missing", "Missing", CatalogItemKind.File)));
+        Assert.Null(catalog.Items["second"]);
+
+        catalog.Items.Clear();
+        Assert.Empty(await catalog.Items.GetAll().ToArrayAsync());
     }
 
     [Fact]

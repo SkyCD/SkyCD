@@ -372,6 +372,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
         public string Id => id;
         public ICatalogItemsCollection Items => this;
+        bool ICollection<CatalogItem>.IsReadOnly => true;
         public OpenCatalogState State => host.GetApplicationState();
         public RepositoryManager? Repositories => null;
         public bool IsTemporary => false;

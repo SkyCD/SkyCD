@@ -27,6 +27,8 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
 
     public ICatalogItemsCollection Items => this;
 
+    bool ICollection<CatalogItem>.IsReadOnly => true;
+
     public Type ElementType => query.ElementType;
     public Expression Expression => query.Expression;
     public IQueryProvider Provider => query.Provider;
