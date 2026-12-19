@@ -33,9 +33,9 @@
       },
       "SkyCD.UI.Components": {
         "type": "Direct",
-        "requested": "[0.1.1, 0.1.1]",
-        "resolved": "0.1.1",
-        "contentHash": "lCMCNOor7YDJKU+r9pF37qKIFIO9Jz0GYwWqloceDa4AWBPDK8d8Qw0ULHpF8OTJtghiEjUltmdUAzFiXVPzdQ==",
+        "requested": "[0.2.0, 0.2.0]",
+        "resolved": "0.2.0",
+        "contentHash": "2xp4vq3vLp2QXkMQrjzhSoaP5zPX6jSlepS1H4mW/U2n7ViZjnIa2rlru6C7LxMoBvJsxiD2F56BzsRs7ePoQw==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",

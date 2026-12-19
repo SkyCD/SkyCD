@@ -36,10 +36,6 @@ public partial class OptionsDialogViewModel
     public void SetDeleteConfirmation(Func<string, string, Task<bool>>? confirm)
     {
         deleteConfirmation = confirm;
-        foreach (var target in ToolbarTargets)
-        {
-            target.Editor.SetDeleteConfirmation(confirm);
-        }
     }
 
     /// <summary>
@@ -53,11 +49,6 @@ public partial class OptionsDialogViewModel
 
     public void SetToolbarCustomization(IReadOnlyList<ToolbarCustomizationTarget> targets, string selectedId)
     {
-        foreach (var target in targets)
-        {
-            target.Editor.SetDeleteConfirmation(deleteConfirmation);
-        }
-
         ToolbarTargets = targets;
         OnPropertyChanged(nameof(ToolbarTargets));
         SelectedToolbarTarget = targets.FirstOrDefault(target => StringComparer.OrdinalIgnoreCase.Equals(target.Id, selectedId))

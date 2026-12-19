@@ -82,7 +82,8 @@ public partial class MainWindow
             PluginConfigurationTimeout, pluginManager.Plugins.Select(static plugin => plugin.Id));
         if (DataContext is MainWindowViewModel toolbarViewModel)
         {
-            e.Dialog.SetToolbarCustomization(toolbarViewModel.CreateToolbarCustomizationTargets(), toolbarViewModel.ActiveToolbarId);
+            e.Dialog.SetToolbarCustomization(
+                toolbarViewModel.CreateToolbarCustomizationTargets(ToolbarIconResolver.Resolve), toolbarViewModel.ActiveToolbarId);
         }
         e.Dialog.IsInstalledSectionExpanded = options.IsInstalledSectionExpanded;
         e.Dialog.IsMarketplaceSectionExpanded = options.IsMarketplaceSectionExpanded;

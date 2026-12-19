@@ -12,6 +12,7 @@ using CommunityToolkit.Mvvm.Input;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Toolbars;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -32,43 +33,44 @@ public sealed class OptionsDragPreviewTests
         var window = ShowOptions(vm, "toolbar", dark);
         try
         {
-            var commands = window.FindControl<ListBox>("ToolbarCommandsList")!;
-            var layout = window.FindControl<ListBox>("ToolbarLayoutList")!;
-            var marker = window.FindControl<Border>("ToolbarInsertionMarker")!;
+            var configurator = window.FindControl<ToolbarConfigurator>("ToolbarEditor")!;
+            var commands = configurator.FindControl<ListBox>("AvailableList")!;
+            var layout = configurator.FindControl<ListBox>("ConfiguredList")!;
+            var marker = configurator.FindControl<Border>("InsertionMarker")!;
             var start = RowPoint(commands, 0, 0.5);
             var drop = RowPoint(layout, 0, 0.75);
 
             window.MouseDown(start, MouseButton.Left);
             MovePointer(window, start + new Vector(1, 0));
-            Assert.False(Preview(window).IsVisible);
+            Assert.False(ToolbarPreview(configurator).IsVisible);
             MovePointer(window, drop);
-            AssertPreview(window, commands, label);
+            AssertToolbarPreview(configurator, commands, label);
             Assert.True(marker.IsVisible);
             window.MouseUp(drop, MouseButton.Left);
-            Assert.False(Preview(window).IsVisible);
-            Assert.Equal("search", toolbar.SelectedItems[1].CommandId);
+            Assert.False(ToolbarPreview(configurator).IsVisible);
+            Assert.Equal("search", toolbar.ConfiguredButtons[1].Id);
             Dispatcher.UIThread.RunJobs();
 
-            var separator = toolbar.SelectedItems[0];
+            var separator = toolbar.ConfiguredButtons[0];
             start = RowPoint(layout, 0, 0.5);
             drop = RowPoint(layout, 1, 0.75);
             window.MouseDown(start, MouseButton.Left);
             MovePointer(window, drop);
-            AssertPreview(window, layout, separator.Label);
+            AssertToolbarPreview(configurator, layout, separator.Label);
             Assert.True(marker.IsVisible);
             window.MouseUp(drop, MouseButton.Left);
-            Assert.Same(separator, toolbar.SelectedItems[1]);
+            Assert.Same(separator, toolbar.ConfiguredButtons[1]);
             Dispatcher.UIThread.RunJobs();
 
             start = RowPoint(layout, 0, 0.5);
             drop = RowPoint(commands, 0, 0.5);
             window.MouseDown(start, MouseButton.Left);
             MovePointer(window, drop);
-            AssertPreview(window, layout, label);
-            Assert.True(window.FindControl<Border>("ToolbarRemovalMarker")!.IsVisible);
+            AssertToolbarPreview(configurator, layout, label);
+            Assert.True(configurator.FindControl<Border>("RemovalMarker")!.IsVisible);
             window.MouseUp(drop, MouseButton.Left);
-            Assert.False(Preview(window).IsVisible);
-            Assert.Same(separator, Assert.Single(toolbar.SelectedItems));
+            Assert.False(ToolbarPreview(configurator).IsVisible);
+            Assert.Same(separator, Assert.Single(toolbar.ConfiguredButtons));
         }
         finally
         {
@@ -143,6 +145,20 @@ public sealed class OptionsDragPreviewTests
     }
 
     private static Border Preview(Window window) => window.FindControl<Border>("SettingsDragPreview")!;
+
+    private static Border ToolbarPreview(ToolbarConfigurator configurator) =>
+        configurator.FindControl<Border>("DragPreview")!;
+
+    private static void AssertToolbarPreview(ToolbarConfigurator configurator, ListBox source, string label)
+    {
+        var preview = ToolbarPreview(configurator);
+        Assert.True(preview.IsEffectivelyVisible);
+        Assert.Equal(source.Bounds.Width, preview.Bounds.Width);
+        Assert.Equal(label, configurator.FindControl<TextBlock>("DragPreviewLabel")!.Text);
+        Assert.NotNull(preview.Background);
+        Assert.NotNull(preview.BorderBrush);
+        Assert.False(configurator.FindControl<Canvas>("DragOverlay")!.IsHitTestVisible);
+    }
 
     private static void AssertPreview(Window window, ListBox source, string label)
     {

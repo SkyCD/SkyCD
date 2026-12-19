@@ -104,7 +104,7 @@ public partial class OptionsWindow : Window
     {
         InitializeComponent();
         InitializeDetailsColumnDrag();
-        InitializeToolbarDrag();
+        InitializeToolbarConfigurator();
         foreach (var page in this.GetLogicalDescendants().OfType<Control>())
         {
             if (page.Tag is string tag && tag.StartsWith("options:", StringComparison.Ordinal))
@@ -149,6 +149,8 @@ public partial class OptionsWindow : Window
             vm.CollectionsPage?.WatchCatalogChanges(action => Dispatcher.UIThread.Post(action));
             vm.SetSettingLabelSearch(MatchesSettingLabel);
         }
+
+        BindToolbarConfigurator();
     }
 
     private void DetachViewModel()
@@ -315,6 +317,11 @@ public partial class OptionsWindow : Window
             Dispatcher.UIThread.Post(HighlightSettingMatches, DispatcherPriority.Background);
         }
 
+        if (e.PropertyName == nameof(OptionsDialogViewModel.Toolbar))
+        {
+            BindToolbarConfigurator();
+        }
+
         if (sender is OptionsDialogViewModel vm &&
             e.PropertyName == nameof(OptionsDialogViewModel.DialogAccepted) &&
             vm.DialogAccepted)
@@ -400,14 +407,6 @@ public partial class OptionsWindow : Window
             collections.AddCollectionCommand.CanExecute(null))
         {
             collections.AddCollectionCommand.Execute(null);
-        }
-    }
-
-    private void OnToolbarCommandDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if (DataContext is OptionsDialogViewModel { Toolbar: { AddCommand: var add } } && add.CanExecute(null))
-        {
-            add.Execute(null);
         }
     }
 
