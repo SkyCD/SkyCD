@@ -13,6 +13,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.SDK.Plugins;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 

@@ -12,6 +12,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Catalog;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 

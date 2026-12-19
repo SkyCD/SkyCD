@@ -10,6 +10,7 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Sources;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 

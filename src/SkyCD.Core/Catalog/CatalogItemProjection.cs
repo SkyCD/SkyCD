@@ -13,6 +13,7 @@ using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Core.Catalog;
 

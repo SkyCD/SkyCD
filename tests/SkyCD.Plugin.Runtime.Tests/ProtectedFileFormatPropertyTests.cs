@@ -14,6 +14,7 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 

@@ -10,6 +10,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
 using CblDatabase = Couchbase.Lite.Database;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 

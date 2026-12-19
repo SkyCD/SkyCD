@@ -4,6 +4,7 @@ using System.Linq;
 using SkyCD.Documents;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Core.Catalog;
 

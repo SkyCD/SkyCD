@@ -24,6 +24,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.Catalog;
 

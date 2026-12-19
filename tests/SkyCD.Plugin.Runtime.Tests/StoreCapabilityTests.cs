@@ -12,6 +12,7 @@ using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Factories;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 

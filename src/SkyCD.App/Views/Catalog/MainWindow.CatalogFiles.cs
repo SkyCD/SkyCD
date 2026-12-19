@@ -37,6 +37,7 @@ using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.UI.Controls.Lists;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Views;
 

@@ -36,6 +36,7 @@ using Xunit;
 using SkyCD.TestSupport;
 using SkyCD.TestFixtures;
 using CblDatabase = Couchbase.Lite.Database;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 

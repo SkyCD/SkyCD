@@ -11,6 +11,7 @@ using IResultSet = Couchbase.Lite.Query.IResultSet;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.Catalog;
 

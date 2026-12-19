@@ -5,6 +5,7 @@ using System.Threading;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Models;
 #if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 #endif

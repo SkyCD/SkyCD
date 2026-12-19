@@ -16,6 +16,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Core.Catalog;
 

@@ -20,6 +20,7 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Services;
 using Xunit;
 using SkyCD.TestSupport;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 

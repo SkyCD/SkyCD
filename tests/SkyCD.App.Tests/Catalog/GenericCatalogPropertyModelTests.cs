@@ -32,6 +32,7 @@ using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using Xunit;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 

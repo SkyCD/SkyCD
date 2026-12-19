@@ -11,6 +11,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Extensions;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 

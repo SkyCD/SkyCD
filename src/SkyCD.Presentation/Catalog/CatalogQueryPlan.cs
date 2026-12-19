@@ -6,6 +6,7 @@ using Couchbase.Lite;
 using IQuery = Couchbase.Lite.Query.IQuery;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.Catalog;
 

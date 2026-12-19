@@ -29,6 +29,7 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using SkyCD.SDK.Models;
 #if MARKETPLACE_CONFORMANCE
 using System.IO.Compression;
 #endif

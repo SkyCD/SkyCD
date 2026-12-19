@@ -17,6 +17,7 @@ using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.TestFixtures;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 

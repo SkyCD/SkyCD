@@ -12,6 +12,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Core.Catalog;
 

@@ -7,6 +7,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Host.Catalog;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Host.Tests;
 

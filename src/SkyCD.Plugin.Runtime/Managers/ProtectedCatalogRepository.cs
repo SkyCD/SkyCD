@@ -10,6 +10,7 @@ using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Properties;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 

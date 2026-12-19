@@ -23,6 +23,7 @@ using SkyCD.SDK.Services;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Loading;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 

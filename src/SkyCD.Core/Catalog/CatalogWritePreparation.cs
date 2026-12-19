@@ -11,6 +11,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
 using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Core.Catalog;
 

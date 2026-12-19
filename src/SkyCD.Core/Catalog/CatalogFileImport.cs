@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Core.Catalog;
 

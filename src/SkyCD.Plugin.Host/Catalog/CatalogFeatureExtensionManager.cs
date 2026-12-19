@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Toolbars;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Host.Catalog;
 

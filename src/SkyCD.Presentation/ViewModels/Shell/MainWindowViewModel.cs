@@ -53,6 +53,7 @@ using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Presentation.Collections;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Scanning;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.ViewModels;
 

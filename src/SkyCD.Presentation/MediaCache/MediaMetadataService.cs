@@ -24,6 +24,7 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Operations;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.MediaCache;
 

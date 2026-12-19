@@ -11,6 +11,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Properties;
 using SkyCD.Plugin.Runtime.Security;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.Catalog;
 

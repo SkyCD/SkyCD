@@ -23,6 +23,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.ViewModels;
 

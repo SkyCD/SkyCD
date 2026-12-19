@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Extensions;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 

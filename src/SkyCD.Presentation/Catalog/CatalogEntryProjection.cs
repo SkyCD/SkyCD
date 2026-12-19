@@ -7,6 +7,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.Catalog;
 

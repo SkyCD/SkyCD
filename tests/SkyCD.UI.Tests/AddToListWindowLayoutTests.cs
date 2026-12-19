@@ -32,6 +32,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.UI.Tests;
 
