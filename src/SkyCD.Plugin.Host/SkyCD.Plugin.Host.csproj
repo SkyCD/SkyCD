@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
+        <PackageReference Include="MimeDb.Net" Version="[1.54.0]" GeneratePathProperty="true" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
+        <Content Include="$(PkgMimeDb_Net)/db.json" Link="db.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="SkyCD.Presentation" />

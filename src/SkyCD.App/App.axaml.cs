@@ -298,6 +298,7 @@ public partial class App : Avalonia.Application
         var options = (AppOptionsDocumentRepository)appServiceProvider.Resolve<RepositoryManager>().For<AppOptionsDocument>();
         mimeTypes.SetOverrides(options.GetOrCreateAppOptions().MimeTypeMappings ?? []);
         mimeTypes.Refresh(pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities));
+        appServiceProvider.Resolve<MediaExtensionManager>().SetExtensionMimeTypeResolver(mimeTypes.ResolveExtension);
         foreach (var consumer in pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities)
                      .OfType<IMimeTypeRegistryConsumer>())
         {

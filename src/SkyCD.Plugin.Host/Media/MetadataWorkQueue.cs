@@ -22,14 +22,16 @@ public sealed class MetadataWorkQueue
         this.concurrency = concurrency;
     }
 
+    internal bool IsNested => current.Value is { Active: true };
+
     internal async Task<T> EnqueueAsync<T>(int priority, Func<CancellationToken, Task<T>> run,
-        CancellationToken cancellationToken, bool background = false)
+        CancellationToken cancellationToken, bool background = false, bool inlineNested = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         // A plugin can ask the host for metadata while it is already gathering. Keep that work in its
         // current slot so a gatherer awaiting a nested lookup cannot deadlock the queue.
-        if (current.Value is { Active: true })
+        if (inlineNested && IsNested)
             return await run(cancellationToken).ConfigureAwait(false);
 
         var job = new Job<T>(run, cancellationToken);

@@ -12,9 +12,10 @@ using SkyCD.SDK.Capabilities.Media;
 namespace SkyCD.Presentation.Scanning;
 
 public sealed class FolderCatalogScanner(IScanFileSystem? fileSystem = null,
-    IMediaTargetMetadataProvider? mediaTargets = null)
+    IMediaTargetMetadataProvider? mediaTargets = null, MediaExtensionManager? media = null)
 {
     private readonly IScanFileSystem fileSystem = fileSystem ?? new RealScanFileSystem();
+    private readonly MediaExtensionManager media = media ?? new MediaExtensionManager([]);
 
     public IReadOnlyList<CatalogDocument> Scan(
         FolderScanOptions options,
@@ -55,7 +56,7 @@ public sealed class FolderCatalogScanner(IScanFileSystem? fileSystem = null,
 
         var documents = new List<CatalogDocument>();
         var rootId = $"folder-{Guid.NewGuid():N}";
-        var traverser = new FileSystemCatalogTraverser(context);
+        var traverser = new FileSystemCatalogTraverser(context, media);
 
         var (totalSize, directChildrenCount, rootProperties, contentsState) = traverser.Traverse(
             options.FolderPath,
