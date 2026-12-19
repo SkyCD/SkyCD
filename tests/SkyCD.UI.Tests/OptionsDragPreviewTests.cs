@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -92,23 +93,23 @@ public sealed class OptionsDragPreviewTests
             var column = vm.DetailsColumns[0];
             var start = RowPoint(list, 0, 0.5);
             var drop = RowPoint(list, 2, 0.75);
-            var dropRow = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(2));
 
             window.MouseDown(start, MouseButton.Left);
             MovePointer(window, drop);
-            AssertPreview(window, list, column.Header);
-            Assert.Contains("drop-after", dropRow.Classes);
+            var overlay = Assert.Single(AdornerLayer.GetAdornerLayer(list)!.Children.OfType<Canvas>());
+            Assert.False(overlay.IsHitTestVisible);
+            Assert.Equal(2, overlay.Children.OfType<Border>().Count());
+            Assert.Null(window.FindControl<Border>("SettingsDragPreview"));
             window.KeyPress(Key.Escape, RawInputModifiers.LeftMouseButton, PhysicalKey.Escape, null);
             window.MouseUp(drop, MouseButton.Left);
-            Assert.False(Preview(window).IsVisible);
-            Assert.DoesNotContain("drop-after", dropRow.Classes);
+            Assert.Empty(AdornerLayer.GetAdornerLayer(list)!.Children.OfType<Canvas>());
             Assert.Same(column, vm.DetailsColumns[0]);
 
             window.MouseDown(start, MouseButton.Left);
             MovePointer(window, drop);
-            AssertPreview(window, list, column.Header);
+            Assert.Null(window.FindControl<Border>("SettingsDragPreview"));
             window.MouseUp(drop, MouseButton.Left);
-            Assert.False(Preview(window).IsVisible);
+            Assert.Empty(AdornerLayer.GetAdornerLayer(list)!.Children.OfType<Canvas>());
             Assert.Same(column, vm.DetailsColumns[2]);
         }
         finally
@@ -144,8 +145,6 @@ public sealed class OptionsDragPreviewTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static Border Preview(Window window) => window.FindControl<Border>("SettingsDragPreview")!;
-
     private static Border ToolbarPreview(ToolbarConfigurator configurator) =>
         configurator.FindControl<Border>("DragPreview")!;
 
@@ -160,14 +159,4 @@ public sealed class OptionsDragPreviewTests
         Assert.False(configurator.FindControl<Canvas>("DragOverlay")!.IsHitTestVisible);
     }
 
-    private static void AssertPreview(Window window, ListBox source, string label)
-    {
-        var preview = Preview(window);
-        Assert.True(preview.IsEffectivelyVisible);
-        Assert.Equal(source.Bounds.Width, preview.Bounds.Width);
-        Assert.Equal(label, window.FindControl<TextBlock>("SettingsDragPreviewLabel")!.Text);
-        Assert.NotNull(preview.Background);
-        Assert.NotNull(preview.BorderBrush);
-        Assert.False(window.FindControl<Canvas>("SettingsDragOverlay")!.IsHitTestVisible);
-    }
 }

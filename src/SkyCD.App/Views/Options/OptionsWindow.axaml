@@ -2125,6 +2125,7 @@
                                    Opacity="0.8" />
 
                         <sg:SkyGrid Grid.Row="1" x:Name="DetailsColumnsList"
+                                    CanReorderRows="True"
                                     ItemsSource="{Binding DetailsColumns}"
                                     SelectedItem="{Binding SelectedDetailsColumn}">
                             <sg:SkyGrid.Header>
@@ -2146,17 +2147,6 @@
                             <sg:SkyGrid.Styles>
                                 <Style Selector="ListBoxItem">
                                     <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Header}" />
-                                </Style>
-                                <Style Selector="Border.column-drop-marker">
-                                    <Setter Property="IsVisible" Value="False" />
-                                </Style>
-                                <Style Selector="ListBoxItem.drop-before Border.column-drop-marker">
-                                    <Setter Property="IsVisible" Value="True" />
-                                    <Setter Property="VerticalAlignment" Value="Top" />
-                                </Style>
-                                <Style Selector="ListBoxItem.drop-after Border.column-drop-marker">
-                                    <Setter Property="IsVisible" Value="True" />
-                                    <Setter Property="VerticalAlignment" Value="Bottom" />
                                 </Style>
                             </sg:SkyGrid.Styles>
                             <sg:SkyGrid.ItemTemplate>
@@ -2206,10 +2196,6 @@
                                                 </Button>
                                             </StackPanel>
                                         </Border>
-                                        <Border Grid.ColumnSpan="4" Classes="column-drop-marker"
-                                                IsHitTestVisible="False"
-                                                Height="{DynamicResource SkySpaceXxs}"
-                                                Background="{DynamicResource ThemeAccentBrush}" />
                                     </Grid>
                                 </DataTemplate>
                             </sg:SkyGrid.ItemTemplate>
@@ -2270,23 +2256,5 @@
                         Click="OnCancelClicked" />
             </StackPanel>
         </Border>
-        <Canvas x:Name="SettingsDragOverlay" Grid.RowSpan="2"
-                ClipToBounds="True" IsHitTestVisible="False">
-            <Border x:Name="SettingsDragPreview" IsVisible="False"
-                    Background="{DynamicResource ThemeBackgroundBrush}"
-                    BorderBrush="{DynamicResource ThemeAccentBrush}"
-                    BorderThickness="1" CornerRadius="{DynamicResource SkyCornerRadiusSmall}"
-                    Padding="{DynamicResource SkyInsetXs}">
-                <DockPanel LastChildFill="True">
-                    <Image x:Name="SettingsDragPreviewIcon" DockPanel.Dock="Left"
-                           Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}"
-                           Margin="{DynamicResource SkyGapRightSm}" Stretch="Uniform" />
-                    <TextBlock x:Name="SettingsDragPreviewLabel"
-                               Foreground="{DynamicResource ThemeForegroundBrush}"
-                               FontSize="{DynamicResource SkyFontBody}" FontWeight="SemiBold"
-                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                </DockPanel>
-            </Border>
-        </Canvas>
     </Grid>
 </Window>
