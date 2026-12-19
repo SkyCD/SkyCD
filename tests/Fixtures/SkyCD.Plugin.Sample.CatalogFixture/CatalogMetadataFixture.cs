@@ -10,11 +10,6 @@ public sealed class CatalogMetadataFixture : ICatalogImportPluginCapability, ICa
     private static readonly ConcurrentDictionary<string, Dictionary<string, object?>> MetadataByCatalog =
         new(StringComparer.Ordinal);
 
-    public Task<ImportOutcome?> OnEntriesImportedAsync(
-        IReadOnlyList<CatalogRecord> entries,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult<ImportOutcome?>(null);
-
     public Task<ImportOutcome?> OnCatalogImportedAsync(
         IReadOnlyList<CatalogRecord> entries,
         IReadOnlyDictionary<string, JsonElement> metadata,

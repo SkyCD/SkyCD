@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -12,6 +13,10 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class CatalogImportExtensionManagerTests
 {
+    private const string CatalogId = "catalog-test";
+    private static readonly IReadOnlyDictionary<string, JsonElement> NoMetadata =
+        new Dictionary<string, JsonElement>();
+
     private static IReadOnlyList<CatalogRecord> Entries() =>
         [new CatalogRecord("1", "name", CatalogRecordKind.File) { Path = "a/b", Size = 1 }];
 
@@ -23,7 +28,7 @@ public class CatalogImportExtensionManagerTests
         var bad = new FakeImportCapability(throws: true);
 
         var manager = new CatalogImportExtensionManager([ok, none, bad]);
-        var result = await manager.RunAsync(Entries(), Timeout.InfiniteTimeSpan);
+        var result = await manager.RunAsync(Entries(), NoMetadata, CatalogId, Timeout.InfiniteTimeSpan);
 
         Assert.Equal(new[] { "warn-a" }, result.Warnings.ToArray());
         Assert.Equal(1, result.AffectedEntries);
@@ -59,7 +64,7 @@ public class CatalogImportExtensionManagerTests
         PluginFailure.Reported += Capture;
         try
         {
-            var run = Task.Run(() => manager.RunAsync(Entries(), TimeSpan.FromSeconds(30)));
+            var run = Task.Run(() => manager.RunAsync(Entries(), NoMetadata, CatalogId, TimeSpan.FromSeconds(30)));
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(clock.FirstTimer!.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan));
             var result = await run.WaitAsync(TimeSpan.FromSeconds(5));
@@ -96,7 +101,7 @@ public class CatalogImportExtensionManagerTests
         var manager = new CatalogImportExtensionManager([slow, following]);
         try
         {
-            var run = manager.RunAsync(Entries(), Timeout.InfiniteTimeSpan, cancellation.Token);
+            var run = manager.RunAsync(Entries(), NoMetadata, CatalogId, Timeout.InfiniteTimeSpan, cancellation.Token);
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             cancellation.Cancel();
 
@@ -108,6 +113,43 @@ public class CatalogImportExtensionManagerTests
         {
             pending.TrySetResult(null);
         }
+    }
+
+    [Fact]
+    public async Task RunAsync_PassesMetadataAndCatalogIdToCatalogHook()
+    {
+        using var document = JsonDocument.Parse("""{"sample":true}""");
+        IReadOnlyDictionary<string, JsonElement> metadata = new Dictionary<string, JsonElement>
+        {
+            ["sample"] = document.RootElement.Clone()
+        };
+        string? seenCatalogId = null;
+        IReadOnlyDictionary<string, JsonElement>? seenMetadata = null;
+        var capability = new CatalogImportCapability((entries, sections, catalogId, _) =>
+        {
+            seenCatalogId = catalogId;
+            seenMetadata = sections;
+            return Task.FromResult<ImportOutcome?>(new ImportOutcome([], entries.Count));
+        });
+        var manager = new CatalogImportExtensionManager([capability]);
+
+        var result = await manager.RunAsync(Entries(), metadata, CatalogId, Timeout.InfiniteTimeSpan);
+
+        Assert.Equal(CatalogId, seenCatalogId);
+        Assert.Same(metadata, seenMetadata);
+        Assert.Equal(1, result.AffectedEntries);
+    }
+
+    private sealed class CatalogImportCapability(
+        Func<IReadOnlyList<CatalogRecord>, IReadOnlyDictionary<string, JsonElement>, string, CancellationToken,
+            Task<ImportOutcome?>> callback) : ICatalogImportPluginCapability
+    {
+        public Task<ImportOutcome?> OnCatalogImportedAsync(
+            IReadOnlyList<CatalogRecord> entries,
+            IReadOnlyDictionary<string, JsonElement> metadata,
+            string catalogId,
+            CancellationToken cancellationToken = default) =>
+            callback(entries, metadata, catalogId, cancellationToken);
     }
 
     private sealed class CallbackImportCapability(Func<CancellationToken, Task<ImportOutcome?>> callback)

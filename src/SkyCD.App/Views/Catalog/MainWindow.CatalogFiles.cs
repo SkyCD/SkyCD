@@ -604,7 +604,6 @@ public partial class MainWindow
             var previousCatalogPassword = CatalogPropertyProtection.CatalogPassword;
             var hasLockedProperties = false;
             CatalogFormatMetadata? loadedMetadata = null;
-            IReadOnlyDictionary<string, JsonElement> loadedSections = new Dictionary<string, JsonElement>();
             window.openCatalogState.Path = localPath;
             window.openCatalogState.Attach(window.catalogRepository);
             var loaded = false;
@@ -614,10 +613,6 @@ public partial class MainWindow
                     () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
                         loadedMetadata = CatalogFormatMetadata.Capture(payload, formatId);
-                        if (payload is CatalogFileImport fileImport)
-                        {
-                            loadedSections = fileImport.Sections;
-                        }
                         var entries = CatalogImport.ReplaceContents(window.repositoryManager, payload, formatId,
                             () => nativeJsonPropertyFallbackCount++, importProgress, beforeReplace: documents =>
                             {
@@ -668,8 +663,10 @@ public partial class MainWindow
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
                 var outcome = await ServiceProvider.Resolve<CatalogImportExtensionManager>()
-                    .RunAsync(imported, loadedSections, CatalogSaveHostApi.GetCatalogId(window.openCatalogState),
-                        TimeSpan.FromSeconds(30));
+                    .RunAsync(imported,
+                        loadedMetadata?.Sections ??
+                        (IReadOnlyDictionary<string, JsonElement>)new Dictionary<string, JsonElement>(),
+                        CatalogSaveHostApi.GetCatalogId(window.openCatalogState), TimeSpan.FromSeconds(30));
                 if (outcome.Warnings.Count > 0 && window.DataContext is MainWindowViewModel activeCatalog)
                 {
                     activeCatalog.StatusText = LocalizationService.Current.Format(AppUiKeys.PluginImportWarnings,
