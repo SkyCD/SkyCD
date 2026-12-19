@@ -11,7 +11,7 @@ using SkyCD.Core.Versioning;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
 

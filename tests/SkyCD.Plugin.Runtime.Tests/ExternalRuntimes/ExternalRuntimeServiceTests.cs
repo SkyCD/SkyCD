@@ -17,7 +17,9 @@ using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
 using SkyCD.Plugin.Runtime.ExternalRuntimes.Exceptions;
+using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Tests.Installation;
 using SkyCD.SDK.Attributes;
 using SkyCD.SDK.Services;
@@ -204,8 +206,8 @@ public sealed class ExternalRuntimeServiceTests
     [Fact]
     public void ReadsRuntimeDeclarationFromAssemblyWithoutExecutingPlugin()
     {
-        var attributes = PluginAssemblyAttributes.TryRead(typeof(ExternalRuntimeServiceTests).Assembly.Location);
-        var requirement = Assert.Single(attributes!.RuntimeRequirements);
+        var requirements = PluginRuntimeRequirementReader.Read(typeof(ExternalRuntimeServiceTests).Assembly.Location);
+        var requirement = Assert.Single(requirements);
         Assert.Equal(new RuntimeRequirement(RuntimeKind.NodeJs, new Version(91, 0)), requirement);
     }
 
@@ -347,7 +349,8 @@ public sealed class ExternalRuntimeServiceTests
         packageFeed.AddPackage(fixture.PackageId, fixture.Version, fixtures.Build(fixture));
         var layout = new PluginInstallLayout(workspace.CreateDirectory("plugins"), workspace.CreateDirectory("staging"));
         var installer = new PluginInstallService(layout, new Version(3, 0, 0),
-            NullLogger<PluginInstallService>.Instance, packageFeed, runtimes: service);
+            NullLogger<PluginInstallService>.Instance, packageFeed,
+            runtimeOptions: PluginRuntimeProfile.Options, lifecycle: new PluginInstallLifecycle(service));
 
         var result = await installer.InstallFreshAsync(
             new PluginPackageRequest(FakeNuGetFeed.ServiceIndexUrl, fixture.PackageId, fixture.Version));

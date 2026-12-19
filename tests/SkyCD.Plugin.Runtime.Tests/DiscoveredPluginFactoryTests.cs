@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities;
@@ -22,7 +23,7 @@ using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Plugins;
-using SkyCD.Plugin.Runtime.Loading;
+using SkyCD.Runtime.PluginMarketplace.Loading;
 using Xunit;
 using SkyCD.SDK.Models;
 
@@ -293,7 +294,7 @@ public sealed class DiscoveredPluginFactoryTests
 
         Assert.Equal(supported, DiscoveredPluginFactory.SupportsMetadataConstructor(metadataCapability));
 
-        var candidates = PluginEntryScanner.FindEntryAssemblyPaths(AppContext.BaseDirectory, resolver);
+        var candidates = PluginEntryScanner.FindEntryAssemblyPaths(AppContext.BaseDirectory, resolver, PluginRuntimeProfile.Options);
         Assert.Contains(assembly.Location, candidates);
 
         var plugin = new DiscoveredPluginFactory(
@@ -307,9 +308,10 @@ public sealed class DiscoveredPluginFactoryTests
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
         var gatherer = Assert.Single(plugin.Capabilities.OfType<OptionalOptionsGatherer>());
         var manager = new MediaExtensionManager([new MediaProvider(plugin.Id, plugin.Version.ToString(), gatherer)]);
-        var item = new MediaScanItem(".fake", "application/fake", 0);
+        using var input = new MetadataGatheringInput { FileName = "source.fake", MimeType = "application/fake" };
 
-        var result = Assert.Single(await manager.ProcessAsync(item, _ => Task.FromResult(Stream.Null)));
+        var result = Assert.Single(await manager.ProcessAsync(MetadataTarget.Text("source.fake"), input,
+            _ => Task.FromResult(Stream.Null)));
 
         Assert.False(result.Failed);
         Assert.Equal("default-title", result.Properties!["title"]);

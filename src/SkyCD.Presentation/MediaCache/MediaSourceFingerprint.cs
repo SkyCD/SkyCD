@@ -78,6 +78,18 @@ public static class MediaSourceFingerprint
         return string.IsNullOrWhiteSpace(extension) ? string.Empty : extension;
     }
 
+    /// <summary>
+    /// Hash of the containing folder, used by providers enforcing per-folder limits. The real identifier never
+    /// leaves the host, and a missing parent yields no group.
+    /// </summary>
+    public static string? GroupKeyFor(CatalogDocument entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return string.IsNullOrEmpty(entry.ParentId)
+            ? null
+            : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(entry.ParentId)))[..16].ToLowerInvariant();
+    }
+
     /// <summary>The last write time recorded by the scanner, when extended info was captured.</summary>
     public static DateTimeOffset? ReadLastModifiedUtc(CatalogDocument entry)
     {

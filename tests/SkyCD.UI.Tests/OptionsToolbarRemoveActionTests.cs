@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Toolbars;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -30,16 +31,15 @@ public sealed class OptionsToolbarRemoveActionTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var lists = window.GetVisualDescendants().OfType<ListBox>().ToArray();
-            var commandsList = Assert.Single(lists, list => ReferenceEquals(list.ItemsSource, toolbar.AvailableCommands));
-            var toolbarList = Assert.Single(lists, list => ReferenceEquals(list.ItemsSource, toolbar.SelectedItems));
+            var configurator = window.FindControl<ToolbarConfigurator>("ToolbarEditor")!;
+            var commandsList = configurator.FindControl<ListBox>("AvailableList")!;
+            var toolbarList = configurator.FindControl<ListBox>("ConfiguredList")!;
 
             var row = Assert.IsType<ListBoxItem>(toolbarList.ContainerFromIndex(0));
             Assert.DoesNotContain(row.GetVisualDescendants().OfType<Button>(),
-                button => ReferenceEquals(button.Command, toolbar.RemoveCommand));
+                button => button.Name == "RemoveButton");
 
-            var remove = Assert.Single(window.GetVisualDescendants().OfType<Button>(),
-                button => ReferenceEquals(button.Command, toolbar.RemoveCommand));
+            var remove = configurator.FindControl<Button>("RemoveButton")!;
             var dash = Assert.Single(remove.GetVisualDescendants().OfType<Rectangle>());
             Assert.True(dash.Bounds.Width > dash.Bounds.Height, "remove icon should render as a flat dash");
 

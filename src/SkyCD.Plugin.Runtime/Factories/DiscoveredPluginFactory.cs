@@ -26,7 +26,8 @@ using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Exceptions;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Hosting;
+using PackageAssemblyAttributes = SkyCD.Runtime.PluginMarketplace.Installation.PluginAssemblyAttributes;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Plugin.Runtime.Managers;
 
@@ -499,7 +500,7 @@ public sealed class DiscoveredPluginFactory
     /// Reads raw identity attributes from the assembly file without touching loaded metadata.
     /// Returns <c>null</c> when the file is missing or unreadable; the caller falls back to reflection.
     /// </summary>
-    private static PluginAssemblyAttributes? TryReadFileBackedIdentity(Assembly assembly)
+    private static PackageAssemblyAttributes? TryReadFileBackedIdentity(Assembly assembly)
     {
         var location = assembly.Location;
         if (string.IsNullOrWhiteSpace(location) || !File.Exists(location))
@@ -509,7 +510,7 @@ public sealed class DiscoveredPluginFactory
 
         try
         {
-            return PluginAssemblyAttributes.TryRead(location);
+            return PackageAssemblyAttributes.TryRead(location, PluginRuntimeProfile.Options);
         }
         catch (BadImageFormatException)
         {

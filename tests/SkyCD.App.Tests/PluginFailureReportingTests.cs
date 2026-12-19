@@ -225,8 +225,9 @@ public sealed class PluginFailureReportingTests
             var manager = new MediaExtensionManager(
                 [new MediaProvider("test.preview", "1.0", new ThrowingPreviewCapability())]);
 
+            using var input = new MetadataGatheringInput { FileName = "source.mp4", MimeType = "video/mp4" };
             var results = await manager.ProcessAsync(
-                new MediaScanItem(".mp4", "video/mp4", 10),
+                MetadataTarget.Text("source.mp4"), input,
                 _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])));
 
             var failed = Assert.Single(results, static result => result.Failed);
@@ -247,8 +248,9 @@ public sealed class PluginFailureReportingTests
         var manager = new MediaExtensionManager(
             [new MediaProvider("test.metadata", "1.0", new ThrowingMetadataCapability())]);
 
+        using var input = new MetadataGatheringInput { FileName = "source.mp3", MimeType = "audio/mpeg" };
         var results = await manager.ProcessAsync(
-            new MediaScanItem(".mp3", "audio/mpeg", 10),
+            MetadataTarget.Text("source.mp3"), input,
             _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])));
 
         var failed = Assert.Single(results, static result => result.Failed);
@@ -266,10 +268,15 @@ public sealed class PluginFailureReportingTests
             var manager = new MediaExtensionManager(
                 [new MediaProvider("test.poster", "1.0", new UnavailablePreviewCapability())]);
 
+            using var input = new MetadataGatheringInput
+            {
+                FileName = "clip.mp4",
+                Path = Path.Combine("Videos", "clip.mp4"),
+                MimeType = "video/mp4"
+            };
             var results = await manager.ProcessAsync(
-                new MediaScanItem(".mp4", "video/mp4", 10),
-                _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])),
-                sourcePath: Path.Combine("Videos", "clip.mp4"));
+                MetadataTarget.Text("clip.mp4"), input,
+                _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])));
 
             Assert.Empty(results);
             var failure = Assert.Single(received);

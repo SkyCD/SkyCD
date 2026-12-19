@@ -54,10 +54,10 @@ public sealed class OptionsMimeTypesTests
     [Fact]
     public void ExtensionLookupUsesBundledMimeTables()
     {
-        Assert.Equal("image/png", FileMimeTypeResolver.FromExtension("PNG"));
-        Assert.Equal("application/pdf", FileMimeTypeResolver.FromExtension(".pdf"));
-        Assert.Equal("application/x-msdos-program", FileMimeTypeResolver.FromExtension(".exe"));
-        Assert.Null(FileMimeTypeResolver.FromExtension(".not-a-real-extension"));
+        Assert.Equal("image/png", MimeTypeRegistry.ResolveBundledExtension("PNG"));
+        Assert.Equal("application/pdf", MimeTypeRegistry.ResolveBundledExtension(".pdf"));
+        Assert.Equal("application/x-msdos-program", MimeTypeRegistry.ResolveBundledExtension(".exe"));
+        Assert.Null(MimeTypeRegistry.ResolveBundledExtension(".not-a-real-extension"));
     }
 
     [Fact]

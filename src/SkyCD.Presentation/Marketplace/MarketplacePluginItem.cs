@@ -1,8 +1,8 @@
 using System;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
-using SkyCD.Plugin.Runtime.Installation;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Installation;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;

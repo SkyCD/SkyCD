@@ -33,8 +33,8 @@ public sealed class MediaCapabilityTests
         enabled.Import([plugin], [descriptor]);
         var manager = new MediaExtensionManager(enabled.SelectMany(p => p.Capabilities.Select(c =>
             new MediaProvider(p.Id, p.Version.ToString(), c))));
-        var results = await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open);
-        var result = Assert.Single(results, r => r.Descriptor?.SchemaId == "test");
+        var results = await Process(manager, ".fake", null, Open);
+        var result = Assert.Single(results, r => r.Capability == typeof(FakeMediaCapability).FullName);
         Assert.Equal(plugin.Id, result.PluginId);
         Assert.Equal(plugin.Version.ToString(), result.PluginVersion);
         Assert.Equal(3L, result.Properties!["length"]);
@@ -45,7 +45,7 @@ public sealed class MediaCapabilityTests
     {
         var stream = new MemoryStream([1, 2, 3]);
         var manager = Create(new FakeMediaCapability(), new MediaExecutionLimits(SourceBytes: 2));
-        var result = Assert.Single(await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), _ => Task.FromResult<Stream>(stream)));
+        var result = Assert.Single(await Process(manager, ".fake", null, _ => Task.FromResult<Stream>(stream)));
         Assert.True(result.Failed);
         Assert.False(stream.CanRead);
     }
@@ -55,14 +55,12 @@ public sealed class MediaCapabilityTests
     {
         var defaults = new MediaExecutionLimits(SourceBytes: 2, ArtifactBytes: 128);
         var manager = Create(new FakeMediaCapability(), defaults);
-        var item = new MediaScanItem(".fake", null, 3);
-
-        var limits = manager.GetWholeFileReadLimits(item.Length);
+        var limits = manager.GetWholeFileReadLimits(3);
         Assert.Equal(defaults with { SourceBytes = 3 }, limits);
-        var result = Assert.Single(await manager.ProcessAsync(item, Open, limits: limits));
+        var result = Assert.Single(await Process(manager, ".fake", null, Open, limits: limits));
         Assert.False(result.Failed);
         Assert.Equal(3L, result.Properties!["length"]);
-        Assert.True(Assert.Single(await manager.ProcessAsync(item, Open)).Failed);
+        Assert.True(Assert.Single(await Process(manager, ".fake", null, Open)).Failed);
     }
 
     [Fact]
@@ -70,12 +68,12 @@ public sealed class MediaCapabilityTests
     {
         var plugin = new FakePreviewCapability();
         var manager = Create(plugin);
-        var result = Assert.Single(await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open));
+        var result = Assert.Single(await Process(manager, ".fake", null, Open));
         plugin.Bytes[0] = 99;
         Assert.Equal(1, Assert.IsType<byte[]>(result.Properties![KnownPropertyKeys.Thumbnail])[0]);
         Assert.Equal(4, Assert.IsType<byte[]>(result.Properties![KnownPropertyKeys.CoverImage])[0]);
         manager = Create(plugin, new MediaExecutionLimits(ArtifactBytes: 3));
-        Assert.True(Assert.Single(await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open)).Failed);
+        Assert.True(Assert.Single(await Process(manager, ".fake", null, Open)).Failed);
     }
 
     [Fact]
@@ -84,7 +82,7 @@ public sealed class MediaCapabilityTests
         var manager = new MediaExtensionManager([
             new MediaProvider("z", "2", new FakeMediaCapability()),
             new MediaProvider("a", "1", new FakeMediaCapability())]);
-        var results = await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open);
+        var results = await Process(manager, ".fake", null, Open);
         Assert.Equal(new[] { "a", "z" }, results.Select(r => r.PluginId));
         Assert.All(results, r => Assert.Equal("length", Assert.Single(r.Properties!).Key));
     }
@@ -95,7 +93,7 @@ public sealed class MediaCapabilityTests
         var manager = new MediaExtensionManager([
             new MediaProvider("a", "1", new FakeMediaCapability { Fail = true }),
             new MediaProvider("b", "1", new FakeMediaCapability())]);
-        var results = await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open);
+        var results = await Process(manager, ".fake", null, Open);
         Assert.Single(results, r => r.Failed);
         Assert.Single(results, r => !r.Failed);
     }
@@ -104,11 +102,11 @@ public sealed class MediaCapabilityTests
     public async Task TimeoutAndCallerCancellationAreDistinct()
     {
         var manager = Create(new FakeMediaCapability { Delay = true }, new MediaExecutionLimits(TimeoutMilliseconds: 50));
-        Assert.True(Assert.Single(await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open)).TimedOut);
+        Assert.True(Assert.Single(await Process(manager, ".fake", null, Open)).TimedOut);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => manager.ProcessAsync(
-            new MediaScanItem(".fake", null, 3), Open, cancellationToken: cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Process(manager, ".fake", null, Open,
+            cancellationToken: cancellation.Token));
     }
 
     [Fact]
@@ -127,10 +125,10 @@ public sealed class MediaCapabilityTests
         }
         try
         {
-            var first = manager.ProcessAsync(new MediaScanItem(".fake", null, 3), OpenTracked);
+            var first = Process(manager, ".fake", null, OpenTracked);
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
             Assert.True(Assert.Single(await first).TimedOut);
-            Assert.True(Assert.Single(await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), OpenTracked)).TimedOut);
+            Assert.True(Assert.Single(await Process(manager, ".fake", null, OpenTracked)).TimedOut);
             Assert.Equal(1, opens);
             Assert.False(exited.Task.IsCompleted);
         }
@@ -148,7 +146,7 @@ public sealed class MediaCapabilityTests
         var manager = new MediaExtensionManager([new MediaProvider("test", "1", provider)]);
 
         Assert.True(manager.HasMetadataProviders);
-        var results = await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open,
+        var results = await Process(manager, ".fake", null, Open,
             selection: MediaProviderSelection.StandardMetadata);
 
         Assert.Empty(results);
@@ -163,7 +161,7 @@ public sealed class MediaCapabilityTests
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("evidence.bin");
 
-        var results = await manager.ProcessAsync(new MediaScanItem(".fake", "application/fake", 3), Open,
+        var results = await Process(manager, ".fake", "application/fake", Open,
             selection: MediaProviderSelection.StandardMetadata, sourcePath: path);
 
         var result = Assert.Single(results);
@@ -182,20 +180,22 @@ public sealed class MediaCapabilityTests
             [new MediaProvider("test", "1", new FakeLocalMetadataCapability { InvalidValue = true })],
             new MediaExecutionLimits());
 
-        var result = Assert.Single(await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open,
+        var result = Assert.Single(await Process(manager, ".fake", null, Open,
             selection: MediaProviderSelection.StandardMetadata, sourcePath: Path.GetFullPath("somewhere.bin")));
 
         Assert.True(result.Failed);
     }
 
     [Fact]
-    public void LocalMetadataProvider_IsResolvedForStandardMetadataOnly()
+    public async Task LocalMetadataProvider_IsResolvedForStandardMetadataOnly()
     {
         var manager = new MediaExtensionManager([new MediaProvider("test", "1", new FakeLocalMetadataCapability())]);
-        var item = new MediaScanItem(".fake", null, 3);
+        var path = Path.GetFullPath("fixture.fake");
 
-        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.StandardMetadata, Path.GetFullPath("fixture.fake")));
-        Assert.Empty(manager.ResolveProviders(item, MediaProviderSelection.OptInMetadata));
+        Assert.Single(await Process(manager, ".fake", null, Open,
+            selection: MediaProviderSelection.StandardMetadata, sourcePath: path));
+        Assert.Empty(await Process(manager, ".fake", null, Open,
+            selection: MediaProviderSelection.OptInMetadata, sourcePath: path));
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public sealed class MediaCapabilityTests
         var manager = new MediaExtensionManager([new MediaProvider("test", "1", provider)]);
 
         Assert.True(manager.HasMetadataProviders);
-        var results = await manager.ProcessAsync(new MediaScanItem(".fake", null, 3), Open,
+        var results = await Process(manager, ".fake", null, Open,
             selection: MediaProviderSelection.StandardMetadata);
 
         Assert.Empty(results);
@@ -220,7 +220,7 @@ public sealed class MediaCapabilityTests
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("launcher.desktop");
 
-        var results = await manager.ProcessAsync(new MediaScanItem(".fake", "application/fake", 3), Open,
+        var results = await Process(manager, ".fake", "application/fake", Open,
             selection: MediaProviderSelection.StandardMetadata, sourcePath: path);
 
         var result = Assert.Single(results);
@@ -234,14 +234,14 @@ public sealed class MediaCapabilityTests
     }
 
     [Fact]
-    public void LocalPreviewProvider_IsResolvedAsAFileGatherer()
+    public async Task LocalPreviewProvider_IsResolvedAsAFileGatherer()
     {
         var manager = new MediaExtensionManager([new MediaProvider("test", "1", new FakeLocalPreviewCapability())]);
-        var item = new MediaScanItem(".fake", null, 3);
+        var path = Path.GetFullPath("fixture.fake");
 
-        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.Standard, Path.GetFullPath("fixture.fake")));
-        Assert.Single(manager.ResolveProviders(item, MediaProviderSelection.StandardMetadata, Path.GetFullPath("fixture.fake")));
-        Assert.Empty(manager.ResolveProviders(item, MediaProviderSelection.OptInMetadata));
+        Assert.Single(await Process(manager, ".fake", null, Open, selection: MediaProviderSelection.Standard, sourcePath: path));
+        Assert.Single(await Process(manager, ".fake", null, Open, selection: MediaProviderSelection.StandardMetadata, sourcePath: path));
+        Assert.Empty(await Process(manager, ".fake", null, Open, selection: MediaProviderSelection.OptInMetadata, sourcePath: path));
         Assert.True(manager.HasMetadataProviders);
     }
 
@@ -253,8 +253,8 @@ public sealed class MediaCapabilityTests
         byte[] bytes = [1, 2, 3, 4, 5, 6, 7, 8];
         using Stream source = forwardOnly ? new NonSeekableStream(bytes) : new MemoryStream(bytes);
         var manager = Create(new HeaderAndTailGatherer(), new MediaExecutionLimits(SourceBytes: bytes.Length));
-        var result = Assert.Single(await manager.ProcessAsync(new MediaScanItem(".script", null, bytes.Length),
-            _ => Task.FromResult(source)));
+        var result = Assert.Single(await Process(manager, ".script", null,
+            _ => Task.FromResult(source), length: bytes.Length));
         Assert.False(result.Failed);
         Assert.Equal(108L, result.Properties!["value"]);
     }
@@ -267,8 +267,8 @@ public sealed class MediaCapabilityTests
             .Where(capability => capability is ProbeAcceptingMetadataCapability or ProbeRejectingMetadataCapability)
             .Select(capability => new MediaProvider(plugin.Id, plugin.Version.ToString(), capability)));
 
-        var result = Assert.Single(await manager.ProcessAsync(new MediaScanItem(".probe", null, 8),
-            _ => Task.FromResult<Stream>(new MemoryStream([1, 2, 3, 4, 5, 6, 7, 8]))));
+        var result = Assert.Single(await Process(manager, ".probe", null,
+            _ => Task.FromResult<Stream>(new MemoryStream([1, 2, 3, 4, 5, 6, 7, 8])), length: 8));
         Assert.Equal(typeof(ProbeAcceptingMetadataCapability).FullName, result.Capability);
         Assert.Equal("accept", result.Properties!["format"]);
     }
@@ -329,6 +329,25 @@ public sealed class MediaCapabilityTests
             base.Dispose(disposing);
             disposed.TrySetResult();
         }
+    }
+
+    private static Task<IReadOnlyList<MediaProviderResult>> Process(MediaExtensionManager manager,
+        string extension, string? mimeType, Func<CancellationToken, Task<Stream>> open,
+        MediaProviderSelection selection = MediaProviderSelection.Standard, string? sourcePath = null,
+        long length = 3, MediaExecutionLimits? limits = null, CancellationToken cancellationToken = default)
+    {
+        var fileName = sourcePath is not null ? Path.GetFileName(sourcePath) : "source" + extension;
+        var target = sourcePath is not null && Path.IsPathFullyQualified(sourcePath)
+            ? MetadataTarget.FilePath(sourcePath)
+            : MetadataTarget.Text(fileName);
+        using var input = new MetadataGatheringInput
+        {
+            FileName = fileName,
+            Path = sourcePath,
+            MimeType = mimeType
+        };
+        return manager.ProcessAsync(target, input, open, length: length, cancellationToken: cancellationToken,
+            limits: limits, selection: selection);
     }
 
     private static MediaExtensionManager Create(SkyCD.SDK.Capabilities.IPluginCapability capability,

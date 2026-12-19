@@ -6,7 +6,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
+using SkyCD.Plugin.Runtime.Marketplace;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -27,7 +28,7 @@ public partial class OptionsDialogViewModel
         IsPluginsSettingsCategorySelected &&
         IsCurrentCategoryVisibleInSearch;
 
-    public string BuiltInCatalogUrl => PluginCatalogOptions.DefaultCatalogEndpoint.AbsoluteUri;
+    public string BuiltInCatalogUrl => PluginCatalogDefaults.DefaultCatalogEndpoint.AbsoluteUri;
 
     /// <summary>Builds the staged list from the saved repository URLs; a built-in catalog address is not repeatable.</summary>
     public void SetPluginRepositories(IEnumerable<string>? entries)
@@ -161,7 +162,7 @@ public partial class OptionsDialogViewModel
         }
         else
         {
-            entry.Error = PluginCatalogOptions.IsBuiltInCatalogEndpoint(uri)
+            entry.Error = PluginCatalogDefaults.IsBuiltInCatalogEndpoint(uri)
                 ? LocalizationService.Current.Get(AppUiKeys.PluginRepositoryBuiltInUrl)
                 : string.Empty;
         }
@@ -208,6 +209,6 @@ public partial class OptionsDialogViewModel
 
     private static bool IsBuiltInCatalogUrl(string url)
     {
-        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && PluginCatalogOptions.IsBuiltInCatalogEndpoint(uri);
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && PluginCatalogDefaults.IsBuiltInCatalogEndpoint(uri);
     }
 }

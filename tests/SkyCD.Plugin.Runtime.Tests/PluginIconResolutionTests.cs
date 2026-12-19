@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Factories;
+using PluginIconFrame = SkyCD.Runtime.PluginMarketplace.Factories.PluginIconFrame;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -41,22 +42,6 @@ public sealed class PluginIconResolutionTests
         var document = plugin.ToDocument();
 
         Assert.Equal(Convert.ToBase64String(plugin.Icon!), document.IconPng);
-    }
-
-    [Fact]
-    public void Read_RejectsPayloadsThatAreNotIco()
-    {
-        using var stream = new MemoryStream("not a png icon"u8.ToArray());
-
-        Assert.Null(PluginIconResolver.Read(stream));
-    }
-
-    [Fact]
-    public void Read_RejectsOversizedPayloads()
-    {
-        using var stream = new MemoryStream(new byte[PluginIconResolver.MaxIconBytes + 1]);
-
-        Assert.Null(PluginIconResolver.Read(stream));
     }
 
     [Fact]
@@ -117,22 +102,5 @@ public sealed class PluginIconResolutionTests
     {
         Assert.Equal(expectedSize, BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4)));
         Assert.Equal(expectedSize, BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4)));
-    }
-
-    [Fact]
-    public void Read_RejectsOutOfBoundsImageEntries()
-    {
-        using var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(PluginIconResolver.EmbeddedIconResourceName)!;
-        using var copy = new MemoryStream();
-        resource.CopyTo(copy);
-        var bytes = copy.ToArray();
-        var count = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4));
-        for (var i = 0; i < count; i++)
-        {
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(6 + (16 * i) + 12), uint.MaxValue);
-        }
-
-        using var stream = new MemoryStream(bytes);
-        Assert.Null(PluginIconResolver.Read(stream));
     }
 }

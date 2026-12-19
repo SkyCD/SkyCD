@@ -5,6 +5,8 @@ using System.Linq;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Documents;
@@ -31,8 +33,28 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository,
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var type = requiredFields.ResolveFileType(entry);
-        FileMimeTypeResolver.SaveResolvedType(repository, entry, type);
+        SaveResolvedType(repository, entry, type);
         return requiredFields.ForMimeType(type).Where(field => !populated.Contains(field)).ToArray();
+    }
+
+    private static void SaveResolvedType(CatalogDocumentRepository repository, CatalogDocument entry, string? mimeType)
+    {
+        if (mimeType is null || entry.Type != CatalogDocumentType.File ||
+            Equals(entry.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType), mimeType))
+            return;
+
+        DatabaseGate.Run(repository.Collection.Database, () =>
+        {
+            var current = repository.Get(entry.Id);
+            if (current is null || current.Type != CatalogDocumentType.File || current.Name != entry.Name ||
+                !Equals(current.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType),
+                    entry.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType)) ||
+                Equals(current.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType), mimeType))
+                return;
+
+            current.Properties[KnownPropertyKeys.MimeType] = mimeType;
+            repository.Save(current.Id, current);
+        });
     }
 
     public void Save(string entryId, IReadOnlyDictionary<string, string?> values)

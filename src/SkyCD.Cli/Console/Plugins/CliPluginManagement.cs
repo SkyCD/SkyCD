@@ -7,9 +7,9 @@ using SkyCD.Cli.Enum;
 using SkyCD.Cli.Exceptions;
 using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using static System.Console;
 
 namespace SkyCD.Cli.Console.Plugins;

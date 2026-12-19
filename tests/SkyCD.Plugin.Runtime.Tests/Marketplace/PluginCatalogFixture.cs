@@ -1,9 +1,9 @@
 using System;
 using System.Globalization;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
-using SkyCD.Plugin.Runtime.Marketplace.Services;
-using SkyCD.Plugin.Runtime.Marketplace.Transport;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Transport;
 
 namespace SkyCD.Plugin.Runtime.Tests.Marketplace;
 

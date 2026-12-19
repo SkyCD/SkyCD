@@ -15,7 +15,8 @@ using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Presentation.MediaCache;
+using SkyCD.Plugin.Host.Media;
+using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Operations;
 
 namespace SkyCD.Presentation.Scanning;
@@ -28,6 +29,7 @@ namespace SkyCD.Presentation.Scanning;
 internal sealed class FileSystemCatalogTraverser
 {
     private readonly ScanOperationContext context;
+    private readonly MediaExtensionManager media;
     private readonly HashSet<string> visitedIdentities;
     private readonly object visitedGate = new();
     private readonly DocumentStore store = new();
@@ -39,9 +41,10 @@ internal sealed class FileSystemCatalogTraverser
     private bool includeFiles;
     private bool includeExtendedInfo;
 
-    public FileSystemCatalogTraverser(ScanOperationContext context)
+    public FileSystemCatalogTraverser(ScanOperationContext context, MediaExtensionManager media)
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
+        this.media = media ?? throw new ArgumentNullException(nameof(media));
         visitedIdentities = new HashSet<string>(
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     }
@@ -298,11 +301,16 @@ internal sealed class FileSystemCatalogTraverser
                     PopulateFileProperties(fileProperties, entry);
                 }
 
-                if (context.FileSystem is RealScanFileSystem && !entry.IsLinkOrReparsePoint &&
-                    FileMimeTypeResolver.DetectFromFile(entry.FullPath, entry.Length) is { } detectedMimeType)
+                using var metadataInput = new MetadataGatheringInput
                 {
-                    fileProperties[KnownPropertyKeys.MimeType] = detectedMimeType;
-                }
+                    FileName = entry.Name,
+                    Path = entry.FullPath
+                };
+                var metadataTarget = Path.IsPathFullyQualified(entry.FullPath)
+                    ? MetadataTarget.FilePath(entry.FullPath)
+                    : MetadataTarget.Text(entry.Name);
+                media.ProcessBuiltInsAsync(metadataTarget, metadataInput, fileProperties, entry.Length,
+                    context.CancellationToken).GetAwaiter().GetResult();
 
                 var fileDoc = new CatalogDocument
                 {
@@ -314,11 +322,6 @@ internal sealed class FileSystemCatalogTraverser
                     ChildrenCount = 0,
                     Properties = fileProperties
                 };
-
-                if (FileMimeTypeResolver.Resolve(fileDoc) is { } mimeType)
-                {
-                    fileProperties[KnownPropertyKeys.MimeType] = mimeType;
-                }
 
                 store.Add(entry.FullPath, fileDoc);
                 totalSize += entry.Length;

@@ -90,7 +90,7 @@ public sealed class RequiredFieldRules
         var extension = Path.GetExtension(entry.Name);
         return MimeTypeRegistry.NormalizeMimeType(storedType?.ToString()) ??
             mimeTypes?.ResolveConfiguredExtension(extension) ??
-            FileMimeTypeResolver.FromExtension(extension) ??
+            MimeTypeRegistry.ResolveBundledExtension(extension) ??
             mimeTypes?.ResolveExtension(extension);
     }
 

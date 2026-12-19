@@ -84,11 +84,11 @@ non-seekable source works too. A probe that throws or exceeds its budget is a re
 failure — a foreign file is expected input, so nothing is published. Only a provider that
 probes `true` and then throws during extraction produces the usual failed record.
 
-Rejections are per extraction and are not persisted: the provider simply has no record for that
-file, `ResolveProviders` and cache identity never invoke a probe (they stay IO-free), and a
-rejected file with a record from an older plugin version is left to the normal supersede/stale
-logic. Multiple providers may accept and all still capture; priority only orders their results
-and the first thumbnail, and there is no exclusivity or conflict resolution.
+Rejections are per extraction and are not persisted: a rejected provider simply produces no record
+for that file, cache identity never invokes a probe (it stays IO-free), and a rejected file with a
+record from an older plugin version is left to the normal supersede/stale logic. Multiple providers
+may accept and all still capture; priority only orders their results and the first thumbnail, and
+there is no exclusivity or conflict resolution.
 
 Probes must be read-only and side-effect free: no writes, no referenced or sibling files, no
 state that outlives the call, and no persisted paths. Path-addressed capabilities implement
@@ -104,28 +104,29 @@ field named `MimeType` is a **content-type detector**: `SkyCD.Plugin.Metadata.Mi
 first-party one, and any plugin can act as one by publishing that field. The host treats the field
 name as the contract; no SDK type or host reference is needed.
 
-`MediaExtensionManager.ProcessAsync` resolves the matching providers, partitions detectors from the
-other collectors, and — only while `MediaItem.ContentType` is generic or absent — runs each detector
-first with a bounded source. Each detector reads at most its own header budget through `IMediaSource`
-(the first-party detector uses 64 KiB). Detection is best effort: reader errors, timeouts and thrown
-exceptions produce no result, no failed record and no `PluginFailure`, and the remaining collectors
-run normally. A detector that returns one specific type is accepted only when the detectors agree on
-a single non-generic value; otherwise the original type is kept. The accepted type replaces
-`ContentType` for every later provider, and providers that only match the refined type are resolved
-again and added to the same pass, so downstream collectors route by the detected type.
+`MediaExtensionManager.ProcessAsync` builds the metadata stages in one priority queue: the built-in
+`ConfigFileMimeTypeGatherer` and `ExtensionMimeTypeGatherer` run at the highest priorities, followed
+by plugin gatherers in descending priority order. A metadata provider that writes a field named
+`MimeType` is a **content-type detector**: `SkyCD.Plugin.Metadata.MimeTypeDetect` is the first-party
+one, and any plugin can act as one by writing that field. The host treats the field name as the
+contract; no SDK type or host reference is needed. Each detector reads at most its own header budget
+through `IMediaSource` (the first-party detector uses 64 KiB). Detection is best effort: reader
+errors, timeouts and thrown exceptions leave the current type unchanged, and the remaining gatherers
+run normally. Later stages read the refined `MimeType` from the same property snapshot, so collectors
+that only match the detected type route by it.
 
 Detectors never second-guess a specific type: when the item's content type is already specific the
-host skips them (and `ResolveProviders` leaves them out of the cache identity for that file). The
-first-party detector also refuses to publish archive aliases such as `application/x-compressed`,
-because a ZIP signature does not identify the format inside the container. Refinement is applied
-only when metadata collection is enabled, like every metadata provider.
+host skips them. The first-party detector also refuses to publish archive aliases such as
+`application/x-compressed`, because a ZIP signature does not identify the format inside the
+container. Refinement is applied only when metadata collection is enabled, like every metadata
+provider.
 
 The presentation layer persists the refined type: `MediaMetadataService` replaces a generic
-`ContentType` with the detected value and always records it in the `mimetype` property, which
-`FileMimeTypeResolver.Resolve` reads after a specific `ContentType` and before the extension map. AI
-scan exclusions and descriptions therefore keep using the refined type after the source is gone.
-Ordering, cache identity, ambiguity handling and the third-party signature-pack evaluation are
-described in [mime-type-detection.md](mime-type-detection.md).
+`MimeType` with the detected value and records it in the `MimeType` property. `RequiredFieldRules`
+and later reads use that stored type before falling back to the built-in extension and configured
+extension resolution. AI scan exclusions and descriptions therefore keep using the refined type
+after the source is gone. Ordering, cache identity, ambiguity handling and the third-party
+signature-pack evaluation are described in [mime-type-detection.md](mime-type-detection.md).
 
 ## OS-assigned metadata
 

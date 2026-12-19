@@ -376,7 +376,8 @@ public partial class MainWindow
                 Traversal: scanTraversal);
 
             var scanner = new MediaCatalogScanner(mediaDriveProvider,
-                mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
+                mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>(),
+                media: ServiceProvider.Resolve<MediaExtensionManager>());
             var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
             {
                 CanCancel = true,
@@ -465,7 +466,9 @@ public partial class MainWindow
                 IncludeExtendedInfo: scanErrorOptions.IncludeMetadata,
                 Traversal: scanTraversal);
 
-            var scanner = new FolderCatalogScanner(mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
+            var scanner = new FolderCatalogScanner(
+                mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>(),
+                media: ServiceProvider.Resolve<MediaExtensionManager>());
             var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
             {
                 CanCancel = true,

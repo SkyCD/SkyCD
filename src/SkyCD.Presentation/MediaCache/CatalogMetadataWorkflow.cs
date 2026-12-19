@@ -50,7 +50,7 @@ public sealed class CatalogMetadataWorkflow
         }
 
         var originalProperties = new PropertiesCollection(entry.Properties);
-        var contentType = FileMimeTypeResolver.Resolve(entry);
+        var contentType = await ResolveContentTypeAsync(entry, cancellationToken).ConfigureAwait(false);
         var fingerprint = MediaSourceFingerprint.ForCatalogEntry(entry, id => repository.Get(id));
         var run = await GatherOnlineMetadataAsync(entry, contentType, requestedField, includeOptIn,
             attachOriginalFile, providerProperties, providerIds, missingFields, cancellationToken).ConfigureAwait(false);
@@ -220,16 +220,44 @@ public sealed class CatalogMetadataWorkflow
         if (!file.Exists || file.Length != entry.Size || !MediaMetadataService.MatchesRecordedTimestamp(entry, file))
             return new PropertiesCollection();
 
-        var parent = entry.ParentId is { } parentId ? repository.Get(parentId) : null;
-        var request = MediaExtractionRequest.ForCatalogEntry(entry,
-            token => MediaMetadataService.OpenReadAsync(path, token), parent is null ? [] : [parent],
-            providerSelection: MediaProviderSelection.OptInMetadata);
-        await sources.ProcessAsync(request.Item, request.OpenSource, cancellationToken: cancellationToken,
-            limits: sources.GetWholeFileReadLimits(file.Length), selection: request.ProviderSelection,
-            sourcePath: request.SourcePath).ConfigureAwait(false);
-        return CatalogMetadataProperties.Create(request.Item.Properties
+        var properties = new PropertiesCollection();
+        using var input = new MetadataGatheringInput
+        {
+            FileName = entry.Name,
+            Path = path,
+            MimeType = MediaMimeType.Normalize(ReadString(entry.Properties, KnownPropertyKeys.MimeType)),
+            GroupKey = MediaSourceFingerprint.GroupKeyFor(entry)
+        };
+        await sources.ProcessAsync(MetadataTarget.FilePath(path), input,
+            token => MediaMetadataService.OpenReadAsync(path, token), properties,
+            length: file.Length, cancellationToken: cancellationToken,
+            limits: sources.GetWholeFileReadLimits(file.Length),
+            selection: MediaProviderSelection.OptInMetadata).ConfigureAwait(false);
+        return CatalogMetadataProperties.Create(properties
             .Where(pair => pair.Value is not null).ToDictionary(pair => pair.Key, pair => pair.Value!));
     }
+
+    private async Task<string?> ResolveContentTypeAsync(CatalogDocument entry, CancellationToken cancellationToken)
+    {
+        var stored = MediaMimeType.Normalize(ReadString(entry.Properties, KnownPropertyKeys.MimeType));
+        var path = ReadString(entry.Properties, KnownPropertyKeys.FullName);
+        var properties = new PropertiesCollection();
+        using var input = new MetadataGatheringInput
+        {
+            FileName = entry.Name,
+            Path = path,
+            MimeType = stored
+        };
+        var target = !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path)
+            ? MetadataTarget.FilePath(path)
+            : MetadataTarget.Text(entry.Name);
+        await sources.ProcessBuiltInsAsync(target, input, properties, entry.Size, cancellationToken)
+            .ConfigureAwait(false);
+        return MediaMimeType.Normalize(ReadString(properties, KnownPropertyKeys.MimeType)) ?? stored;
+    }
+
+    private static string? ReadString(PropertiesCollection properties, string key) =>
+        properties.TryGetValue(key, out var value) && value is not null ? value.ToString() : null;
 
     private sealed class CatalogMetadataSource(long length) : MemoryStream([], writable: false)
     {

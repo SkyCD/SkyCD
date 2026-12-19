@@ -1,8 +1,8 @@
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
-using SkyCD.Documents;
-using SkyCD.Documents.Enum;
-using SkyCD.Presentation.MediaCache;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities.Media;
 using Xunit;
 
@@ -10,76 +10,94 @@ namespace SkyCD.App.Tests;
 
 public sealed class MediaMimeTypePersistenceTests
 {
-    [Fact]
-    public void DetectionReplacesAGenericContentTypeAndKeepsTheResolvedType()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("application/octet-stream")]
+    public async Task ExtensionStageFillsAnAbsentOrGenericContentType(string? stored)
     {
-        var entry = FileEntry("photo", "IMG_0001.bin");
-        entry.Properties[KnownPropertyKeys.MimeType] = "application/octet-stream";
+        var properties = Properties(stored);
+        await ProcessAsync(new MediaExtensionManager([]), "photo.png", stored, properties);
 
-        MediaMetadataService.ApplyDetectedMimeType(entry, entry.Properties, ["image/png"]);
-
-        Assert.Equal("image/png", entry.Properties[KnownPropertyKeys.MimeType]);
-        Assert.Equal("image/png", FileMimeTypeResolver.Resolve(entry));
+        Assert.Equal("image/png", properties[KnownPropertyKeys.MimeType]);
     }
 
     [Fact]
-    public void DetectionFillsAnAbsentContentType()
+    public async Task StoredSpecificContentTypeIsKeptWhenTheExtensionDiffers()
     {
-        var entry = FileEntry("scan", "scan");
+        var properties = Properties("application/pdf");
+        await ProcessAsync(new MediaExtensionManager([]), "photo.png", "application/pdf", properties);
 
-        MediaMetadataService.ApplyDetectedMimeType(entry, entry.Properties, ["application/pdf"]);
-
-        Assert.Equal("application/pdf", entry.Properties[KnownPropertyKeys.MimeType]);
+        Assert.Equal("application/pdf", properties[KnownPropertyKeys.MimeType]);
     }
 
     [Fact]
-    public void DetectionNeverOverwritesASpecificContentType()
+    public async Task DetectionRefinesAGenericContentTypeInTheSharedQueue()
     {
-        var entry = FileEntry("document", "document");
-        entry.Properties[KnownPropertyKeys.MimeType] = "application/pdf";
+        var detector = new Detector("image/png");
+        var properties = Properties("application/octet-stream");
+        await ProcessAsync(new MediaExtensionManager([new MediaProvider("detector", "1", detector)]),
+            "IMG_0001.bin", "application/octet-stream", properties);
 
-        MediaMetadataService.ApplyDetectedMimeType(entry, entry.Properties, ["application/zip"]);
-
-        Assert.Equal("application/pdf", entry.Properties[KnownPropertyKeys.MimeType]);
+        Assert.Equal("image/png", properties[KnownPropertyKeys.MimeType]);
+        Assert.Equal(1, detector.Calls);
     }
 
     [Fact]
-    public void DetectionKeepsTheTypeWhenDetectorsDisagree()
+    public async Task DetectionIsNotInvokedForASpecificContentType()
     {
-        var entry = FileEntry("ambiguous", "blob");
-        entry.Properties[KnownPropertyKeys.MimeType] = "application/octet-stream";
+        var detector = new Detector("image/png");
+        var properties = Properties("application/pdf");
+        await ProcessAsync(new MediaExtensionManager([new MediaProvider("detector", "1", detector)]),
+            "document", "application/pdf", properties);
 
-        MediaMetadataService.ApplyDetectedMimeType(entry, entry.Properties, ["image/png", "image/jpeg"]);
-
-        Assert.Equal("application/octet-stream", entry.Properties[KnownPropertyKeys.MimeType]);
+        Assert.Equal("application/pdf", properties[KnownPropertyKeys.MimeType]);
+        Assert.Equal(0, detector.Calls);
     }
 
     [Fact]
-    public void DetectionLeavesFoldersUntouched()
+    public async Task ConfigFileDetectionRunsBeforeTheExtensionTable()
     {
-        var entry = new CatalogDocument { Id = "folder", Name = "folder", Type = CatalogDocumentType.Folder };
+        var properties = Properties(null);
+        var manager = new MediaExtensionManager([]);
+        manager.SetExtensionMimeTypeResolver(extension => extension == ".config" ? "text/plain" : null);
 
-        MediaMetadataService.ApplyDetectedMimeType(entry, entry.Properties, ["image/png"]);
+        await ProcessAsync(manager, "config", null, properties, ".git/config");
 
-        Assert.False(entry.Properties.ContainsKey(KnownPropertyKeys.MimeType));
+        Assert.Equal("text/x-git-config", properties[KnownPropertyKeys.MimeType]);
     }
 
-    [Fact]
-    public void ResolverPrefersTheStoredMimeTypeAndFallsBackToTheExtension()
+    private static Dictionary<string, object?> Properties(string? mimeType) => mimeType is null
+        ? []
+        : new Dictionary<string, object?> { [KnownPropertyKeys.MimeType] = mimeType };
+
+    private static Task ProcessAsync(MediaExtensionManager manager, string fileName, string? mimeType,
+        IDictionary<string, object?> properties, string? path = null)
     {
-        var generic = FileEntry("generic", "photo.png");
-        generic.Properties[KnownPropertyKeys.MimeType] = "image/webp";
-        Assert.Equal("image/webp", FileMimeTypeResolver.Resolve(generic));
-
-        var specific = FileEntry("specific", "photo.png");
-        specific.Properties[KnownPropertyKeys.MimeType] = "application/pdf";
-        Assert.Equal("application/pdf", FileMimeTypeResolver.Resolve(specific));
-
-        var byExtension = FileEntry("extension", "photo.png");
-        byExtension.Properties[KnownPropertyKeys.MimeType] = "application/octet-stream";
-        Assert.Equal("image/png", FileMimeTypeResolver.Resolve(byExtension));
+        using var input = new MetadataGatheringInput { FileName = fileName, Path = path, MimeType = mimeType };
+        return manager.ProcessAsync(MetadataTarget.Text(fileName), input,
+            _ => Task.FromResult(System.IO.Stream.Null), properties, length: 12);
     }
 
-    private static CatalogDocument FileEntry(string id, string name) =>
-        new() { Id = id, Name = name, Type = CatalogDocumentType.File, Size = 12 };
+    private sealed class Detector(string mimeType) : IMetadataGatherer
+    {
+        public string SourceId => "test.detector";
+        public string DisplayName => "Detector";
+        public int GatheringPriority => 1000;
+        public int Calls { get; private set; }
+
+        public bool IsSupported(MetadataGatheringInput input) =>
+            input.FileName is not null && MediaMimeType.IsGeneric(input.MimeType);
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, CancellationToken cancellationToken) =>
+            Task.FromResult(MetadataGatheringResult.Success(SourceId));
+
+        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
+        {
+            Calls++;
+            properties[KnownPropertyKeys.MimeType] = mimeType;
+            return Task.FromResult(MetadataGatheringResult.Success(SourceId));
+        }
+    }
 }

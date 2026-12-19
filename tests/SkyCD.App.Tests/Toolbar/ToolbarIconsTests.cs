@@ -5,7 +5,6 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Media;
 
-using SkyCD.App.Converters;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
@@ -100,33 +99,41 @@ public sealed class ToolbarIconsTests : IDisposable
     [Fact]
     public void OptionsLists_ExposeTheCommandIconAndKeepSeparatorsPlain()
     {
+        ToolbarIconResolver.ArtworkLoaderOverride = _ => CreateGlyphImage();
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var dialog = new ToolbarCustomizationViewModel(vm.ToolbarCommands(), ToolbarLayout.CreateDefault());
+        var dialog = new ToolbarCustomizationViewModel(
+            vm.ToolbarCommands(),
+            ToolbarLayout.CreateDefault(),
+            iconResolver: ToolbarIconResolver.Resolve);
 
-        Assert.All(dialog.AvailableCommands, choice => Assert.False(string.IsNullOrWhiteSpace(choice.IconPath)));
+        Assert.All(dialog.AvailableButtons, item => Assert.NotNull(item.Icon));
         Assert.All(
-            dialog.SelectedItems.Where(item => !item.IsSeparator),
-            item => Assert.False(string.IsNullOrWhiteSpace(item.IconPath)));
-        Assert.Null(Assert.Single(dialog.SelectedItems, item => item.IsSeparator).IconPath);
+            dialog.ConfiguredButtons.Where(item => !item.IsSeparator),
+            item => Assert.NotNull(item.Icon));
+        Assert.Null(Assert.Single(dialog.ConfiguredButtons, item => item.IsSeparator).Icon);
     }
 
     [Fact]
-    public void ToolbarIconConverter_ResolvesCommandsAndLeavesSeparatorsWithoutAnImage()
+    public void Customization_ResolvesEachCommandIconThroughTheResolver()
     {
-        var converter = new ToolbarIconConverter();
-        var requested = new System.Collections.Generic.List<string>();
-        ToolbarIconResolver.ArtworkLoaderOverride = key =>
-        {
-            requested.Add(key);
-            return CreateGlyphImage();
-        };
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        var commands = vm.ToolbarCommands();
+        var requested = new System.Collections.Generic.List<string?>();
+        var dialog = new ToolbarCustomizationViewModel(
+            commands,
+            ToolbarLayout.CreateDefault(),
+            iconResolver: key =>
+            {
+                requested.Add(key);
+                return CreateGlyphImage();
+            });
 
-        var image = converter.Convert("ToolbarIcon.Undo", typeof(object), null, CultureInfo.InvariantCulture);
-        var separator = converter.Convert(null, typeof(object), null, CultureInfo.InvariantCulture);
-
-        Assert.IsAssignableFrom<IImage>(image);
-        Assert.Null(separator);
-        Assert.Equal(["ToolbarIcon.Undo"], requested);
+        Assert.Equal(commands.Select(command => command.IconPath), requested);
+        Assert.All(dialog.AvailableButtons, item => Assert.IsAssignableFrom<IImage>(item.Icon));
+        Assert.All(
+            dialog.ConfiguredButtons.Where(item => !item.IsSeparator),
+            item => Assert.IsAssignableFrom<IImage>(item.Icon));
+        Assert.Null(Assert.Single(dialog.ConfiguredButtons, item => item.IsSeparator).Icon);
     }
 
     [Theory]
