@@ -121,7 +121,10 @@ public sealed partial class NativeAscdCatalogStreamTests
                     ["Rating"] = "Upper",
                     ["rating"] = false,
                     ["Tags"] = new List<string> { tag.Id },
-                    ["LocationId"] = "room"
+                    ["skycd.item_location"] = new Dictionary<string, object?>
+                    {
+                        ["sourceId"] = "room"
+                    }
                 })
             }
         ];
@@ -163,8 +166,8 @@ public sealed partial class NativeAscdCatalogStreamTests
         using (var row = JsonDocument.Parse(rowLine))
         {
             var properties = row.RootElement.GetProperty("properties");
-            Assert.Equal("room", properties.GetProperty("LocationId").GetString());
-            Assert.False(properties.TryGetProperty("skycd.item_location", out _));
+            Assert.Equal("room", properties.GetProperty("skycd.item_location").GetProperty("sourceId").GetString());
+            Assert.False(properties.TryGetProperty("LocationId", out _));
         }
 
         var loaded = await LoadAsync(formats, file, repositories);
@@ -186,8 +189,9 @@ public sealed partial class NativeAscdCatalogStreamTests
         Assert.Equal(24L, photo.Size);
         Assert.Equal("Upper", photo.Properties["Rating"]);
         Assert.False(Assert.IsType<bool>(photo.Properties["rating"]));
-        Assert.Equal("room", photo.Properties["LocationId"]);
-        Assert.False(photo.Properties.ContainsKey("skycd.item_location"));
+        var location = Assert.IsType<Dictionary<string, object?>>(photo.Properties["skycd.item_location"]);
+        Assert.Equal("room", location["sourceId"]);
+        Assert.False(photo.Properties.ContainsKey("LocationId"));
         Assert.Equal(tag.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(photo.Properties["Tags"])));
         Assert.Equal(tag.Name, Assert.Single(tags.GetAll()).Name);
         var storedProperties = ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())

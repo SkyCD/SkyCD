@@ -170,7 +170,13 @@ public sealed class SaveDataLossTests
             new()
             {
                 Id = "disc", Name = "Disc", Type = CatalogDocumentType.Media,
-                Properties = new PropertiesCollection { ["LocationId"] = "archive" }
+                Properties = new PropertiesCollection
+                {
+                    ["skycd.item_location"] = new Dictionary<string, object?>
+                    {
+                        ["sourceId"] = "archive"
+                    }
+                }
             },
             new() { Id = "folder", Name = "Folder", ParentId = "disc", Type = CatalogDocumentType.Folder }
         ];
@@ -206,8 +212,9 @@ public sealed class SaveDataLossTests
         var catalogRepository = Assert.IsType<SkyCD.Documents.Repository.CatalogDocumentRepository>(
             repositories.For<CatalogDocument>());
         var saved = catalogRepository.Get("disc")!;
-        Assert.Equal("archive", saved.Properties["LocationId"]);
-        Assert.False(saved.Properties.ContainsKey("skycd.item_location"));
+        var location = Assert.IsType<Dictionary<string, object?>>(saved.Properties["skycd.item_location"]);
+        Assert.Equal("archive", location["sourceId"]);
+        Assert.False(saved.Properties.ContainsKey("LocationId"));
         var savedCatalogProperties = ((CatalogPropertiesDocumentRepository)
             repositories.For<CatalogPropertiesDocument>()).ReadProperties();
         var definitions = Assert.IsAssignableFrom<IEnumerable<object?>>(
