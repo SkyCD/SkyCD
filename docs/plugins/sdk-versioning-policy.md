@@ -200,7 +200,7 @@ derive from `ICatalogQueryableCollection<T>`, which provides the string indexer,
 |---|---|
 | `ICatalogService.GetCatalog()` | `ICatalogCollection.Active` |
 | `ICatalogService.GetCatalog(catalogId)` | `ICatalogCollection.FindById(catalogId)` or `catalogs[catalogId]` |
-| `ICatalogService.CreateTemporaryCatalog()` | `ICatalogCollection.CreateTemporaryCatalog()` |
+| `ICatalogService.CreateTemporaryCatalog()` | `ICatalogCollection.CreateTemporary()` |
 | `ICatalogService.SelectItemAsync(id, cancellationToken)` | `ICatalogCollection.SelectItemAsync(id, cancellationToken)` |
 | `SkyCD.SDK.Services.ICatalogService` | Removed; inject `ICatalogCollection` |
 

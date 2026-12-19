@@ -193,7 +193,7 @@ public sealed class CatalogPropertyCollisionLossTests
             foreach (var entry in entries)
             {
                 var path = workspace.GetPath(entry.Id + ".json");
-                using var part = catalogService.CreateTemporaryCatalog();
+                using var part = catalogService.CreateTemporary();
                 await part.Items.ReplaceAsync(new[] { entry }.ToAsyncEnumerable());
                 AssertCollisionWarning(await writer.AssessDataLossAsync(Path.GetFileName(path), part), entry.Id, 1);
                 Assert.False(File.Exists(path));

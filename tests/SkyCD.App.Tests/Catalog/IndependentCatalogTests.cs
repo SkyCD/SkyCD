@@ -52,7 +52,7 @@ public sealed class IndependentCatalogTests
             Assert.Equal("First", (await reopened.Items.FindByIdAsync("same"))!.Name);
         }
 
-        var temporary = service.CreateTemporaryCatalog();
+        var temporary = service.CreateTemporary();
         var temporaryCollection = temporary.Id + "_catalog";
         await temporary.Items.ReplaceAsync(new[] { new CatalogItem("same", "Temporary", CatalogItemKind.File) }.ToAsyncEnumerable());
         var query = temporary.Items;

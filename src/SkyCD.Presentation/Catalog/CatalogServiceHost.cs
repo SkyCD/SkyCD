@@ -366,7 +366,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             return Task.FromResult<ICatalog?>(FindById(id));
         }
 
-        public ICatalog CreateTemporaryCatalog() => host.independentCatalogs.CreateTemporary(pluginId);
+        public ICatalog CreateTemporary() => host.independentCatalogs.CreateTemporary(pluginId);
 
         public Task<bool> SelectItemAsync(string id, CancellationToken cancellationToken = default)
         {

@@ -69,7 +69,7 @@ public sealed class CatalogSaveHostApiTests
         Assert.Contains(parsed, entry => entry.Path == @"Library\note.txt");
 
         var rootOnly = workspace.GetPath("root-only.scd");
-        using var part = service.CreateTemporaryCatalog();
+        using var part = service.CreateTemporary();
         await part.Items.ReplaceAsync(records.Where(record => record.Id == "library").ToAsyncEnumerable());
         await writer.WriteAsync(rootOnly, part);
         using var rootCatalog = new CatalogItemCollection([]);
@@ -118,7 +118,7 @@ public sealed class CatalogSaveHostApiTests
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var catalogService = catalogHost.ForPlugin("snapshot-test");
         using var active = catalogService.Active;
-        using var part = catalogService.CreateTemporaryCatalog();
+        using var part = catalogService.CreateTemporary();
         await part.Items.ReplaceAsync(active.Items.GetAll());
         var record = Assert.Single(await part.Items.GetAll().ToArrayAsync());
         Assert.Equal("Original", record.Name);
@@ -155,7 +155,7 @@ public sealed class CatalogSaveHostApiTests
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var catalogService = catalogHost.ForPlugin("split-test");
         using var active = catalogService.Active;
-        using var part = catalogService.CreateTemporaryCatalog();
+        using var part = catalogService.CreateTemporary();
         await part.Items.ReplaceAsync(active.Items.GetAll().OrderByDescending(entry => entry.Id));
         var formats = new FileFormatManager([new JsonWriterFixture()]);
         var writer = CreateFileFormats(repositories, state, () => formats).GetWriter("skycd-json");
@@ -166,7 +166,7 @@ public sealed class CatalogSaveHostApiTests
         Assert.Equal(["second", "first"], rows.EnumerateArray().Select(row => row.GetProperty("id").GetString()));
         Assert.Equal("original", rows[1].GetProperty("status").GetString());
         repository.Save("first", new CatalogDocument { Id = "first", Name = "First", Status = "updated" });
-        using var updated = catalogService.CreateTemporaryCatalog();
+        using var updated = catalogService.CreateTemporary();
         await updated.Items.ReplaceAsync(active.Items.GetAll().Where(entry => entry.Id == "first"));
         var path = workspace.GetPath("updated.json");
         await writer.WriteAsync(path, updated);
@@ -190,7 +190,7 @@ public sealed class CatalogSaveHostApiTests
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var catalogService = catalogHost.ForPlugin("export-test");
         using var active = catalogService.Active;
-        using var part = catalogService.CreateTemporaryCatalog();
+        using var part = catalogService.CreateTemporary();
         await part.Items.ReplaceAsync(active.Items.GetAll().Where(entry => entry.Id == "child"));
         var formats = new FileFormatManager([new ParentAssessmentWriter()]);
         var writer = CreateFileFormats(repositories, state, () => formats).GetWriter("parent-assessment");

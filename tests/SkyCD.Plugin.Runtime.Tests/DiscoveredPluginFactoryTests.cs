@@ -403,7 +403,7 @@ public sealed class DiscoveredPluginFactoryTests
 
         public ICatalog Active => catalog;
         public ICatalog? FindById(string id) => id == catalog.Id ? catalog : null;
-        public ICatalog CreateTemporaryCatalog() => throw new NotSupportedException();
+        public ICatalog CreateTemporary() => throw new NotSupportedException();
 
         public Type ElementType => query.ElementType;
         public Expression Expression => query.Expression;

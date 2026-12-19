@@ -638,7 +638,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         await writer.WriteAsync(activeExport, active);
         AssertTypedJson(activeExport);
 
-        using var part = service.CreateTemporaryCatalog();
+        using var part = service.CreateTemporary();
         await part.Items.ReplaceAsync(active.Items.GetAll());
         var partExport = workspace.GetPath("part.json");
         await writer.WriteAsync(partExport, part);
@@ -1006,7 +1006,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
                 CatalogItemProjection.NormalizeStorageContainers(raw["plugin.unregistered"], 0))["value"]);
         }
 
-        using var temporary = service.CreateTemporaryCatalog();
+        using var temporary = service.CreateTemporary();
         await temporary.Items.ReplaceAsync(displayed.Items.GetAll());
         Assert.Equal("Alice", Assert.IsType<LoanModel>(temporary.Properties[LoanKey]).Borrower);
         var temporaryProperties = temporary.Properties;

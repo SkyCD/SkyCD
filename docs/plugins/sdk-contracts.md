@@ -263,7 +263,7 @@ the file.
   the queryable `ICatalog.Items` collection.
 - Each `FileFormatDataLossItem` has `Category`, `Name`, `AffectedCount` and an optional `Sample`.
 - Get the active catalog with `ICatalogCollection.Active` or look up an opaque identifier
-  through `FindById` or the indexer to work with a named catalog. Call `CreateTemporaryCatalog()`
+  through `FindById` or the indexer to work with a named catalog. Call `CreateTemporary()`
   to prepare a temporary selection. Dispose catalogs when finished. Temporary working catalogs
   are removed on disposal. `ICatalogCollection` and `ICatalog.Items` share the queryable
   `ICatalogQueryableCollection<T>` base with `FindById`, `FindByIdAsync` and `GetAll`. `ICatalog.Items`
