@@ -230,8 +230,9 @@ public sealed partial class FileFormatCompatibilityTests
     }
 
     private static Task WriteImportAsync(FileFormatManager manager, string formatId, string path, CatalogFileImport import) =>
-        manager.WriteCatalogFileAsync(formatId, path, new CatalogRecordCollection(import.Records),
-            import.Sections.ToDictionary(section => section.Key, section => (object?)section.Value));
+        manager.WriteCatalogFileAsync(formatId, path, new CatalogRecordCollection(import.Records,
+            new SkyCD.SDK.Properties.PropertiesCollection(
+                import.Sections.ToDictionary(section => section.Key, section => (object?)section.Value))));
 
     private static SkyCD.SDK.Capabilities.IPluginCapability[] CreateProviders() =>
     [

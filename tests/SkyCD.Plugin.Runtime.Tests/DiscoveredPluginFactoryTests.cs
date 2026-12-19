@@ -387,14 +387,19 @@ public sealed class DiscoveredPluginFactoryTests
         public IFileFormatService FileFormats { get; } = fileFormats;
     }
 
-    private sealed class StubCatalogService : ICatalogService, ICatalogRepository
+    private sealed class StubCatalogService : ICatalogService, ICatalogRepository, ICatalogItemRepository
     {
+        public SkyCD.SDK.Properties.PropertiesCollection Properties => new();
         public string Id => "stub";
+        public ICatalogItemRepository Items => this;
         public ICatalogRepository GetCatalogRepository(string? catalogId = null) => this;
         public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
         public void Dispose() { }
 
         public IQueryable<CatalogRecord> QueryDocuments() => Array.Empty<CatalogRecord>().AsQueryable();
+
+        public Task SavePropertiesAsync(SkyCD.SDK.Properties.PropertiesCollection properties,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();

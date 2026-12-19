@@ -230,29 +230,37 @@ public sealed class PluginServiceRegistrator
         return providers;
     }
 
-    private static IReadOnlyDictionary<string, Type> ReadCatalogPropertyModels(
-        IEnumerable<DiscoveredPlugin> plugins)
+    private static (IReadOnlyDictionary<string, Type> Item, IReadOnlyDictionary<string, Type> Catalog)
+        ReadCatalogPropertyModels(IEnumerable<DiscoveredPlugin> plugins)
     {
-        var models = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
+        var itemModels = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
+        var catalogModels = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var plugin in plugins)
         {
             foreach (var provider in plugin.Capabilities.OfType<ICatalogPropertyModelProvider>())
             {
-                foreach (var (key, type) in provider.PropertyModels)
+                foreach (var (key, type) in provider.ItemPropertyModels)
                 {
-                    models.TryAdd(key, type);
+                    itemModels.TryAdd(key, type);
+                }
+
+                foreach (var (key, type) in provider.CatalogPropertyModels)
+                {
+                    catalogModels.TryAdd(key, type);
                 }
             }
         }
 
-        return models.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+        return (itemModels.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
+            catalogModels.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
     }
 
     public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins,
         PluginConfigurationStore? configurationStore = null)
     {
-        CatalogPropertyModelRegistry.SetPluginModels(ReadCatalogPropertyModels(plugins));
+        var catalogPropertyModels = ReadCatalogPropertyModels(plugins);
+        CatalogPropertyModelRegistry.SetPluginModels(catalogPropertyModels.Item, catalogPropertyModels.Catalog);
         registrator.RegisterInstance<IReadOnlyCollection<DiscoveredPlugin>>(plugins,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterInstance<IReadOnlyDictionary<string, DiscoveredPlugin>>(

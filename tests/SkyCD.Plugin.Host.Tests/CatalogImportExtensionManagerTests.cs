@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -13,10 +12,6 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class CatalogImportExtensionManagerTests
 {
-    private const string CatalogId = "catalog-test";
-    private static readonly IReadOnlyDictionary<string, JsonElement> NoMetadata =
-        new Dictionary<string, JsonElement>();
-
     private static IReadOnlyList<CatalogRecord> Entries() =>
         [new CatalogRecord("1", "name", CatalogRecordKind.File) { Path = "a/b", Size = 1 }];
 
@@ -28,7 +23,7 @@ public class CatalogImportExtensionManagerTests
         var bad = new FakeImportCapability(throws: true);
 
         var manager = new CatalogImportExtensionManager([ok, none, bad]);
-        var result = await manager.RunAsync(Entries(), NoMetadata, CatalogId, Timeout.InfiniteTimeSpan);
+        var result = await manager.RunAsync(Entries(), Timeout.InfiniteTimeSpan);
 
         Assert.Equal(new[] { "warn-a" }, result.Warnings.ToArray());
         Assert.Equal(1, result.AffectedEntries);
@@ -42,7 +37,7 @@ public class CatalogImportExtensionManagerTests
         var pending = new TaskCompletionSource<ImportOutcome?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reported = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var slow = new CallbackImportCapability(_ =>
+        var slow = new CallbackImportCapability((_, _) =>
         {
             started.SetResult();
             return blocksBeforeReturningTask
@@ -64,7 +59,7 @@ public class CatalogImportExtensionManagerTests
         PluginFailure.Reported += Capture;
         try
         {
-            var run = Task.Run(() => manager.RunAsync(Entries(), NoMetadata, CatalogId, TimeSpan.FromSeconds(30)));
+            var run = Task.Run(() => manager.RunAsync(Entries(), TimeSpan.FromSeconds(30)));
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(clock.FirstTimer!.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan));
             var result = await run.WaitAsync(TimeSpan.FromSeconds(5));
@@ -88,12 +83,12 @@ public class CatalogImportExtensionManagerTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var pending = new TaskCompletionSource<ImportOutcome?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var followingCalls = 0;
-        var slow = new CallbackImportCapability(_ =>
+        var slow = new CallbackImportCapability((_, _) =>
         {
             started.SetResult();
             return pending.Task;
         });
-        var following = new CallbackImportCapability(_ =>
+        var following = new CallbackImportCapability((_, _) =>
         {
             Interlocked.Increment(ref followingCalls);
             return Task.FromResult<ImportOutcome?>(null);
@@ -101,7 +96,7 @@ public class CatalogImportExtensionManagerTests
         var manager = new CatalogImportExtensionManager([slow, following]);
         try
         {
-            var run = manager.RunAsync(Entries(), NoMetadata, CatalogId, Timeout.InfiniteTimeSpan, cancellation.Token);
+            var run = manager.RunAsync(Entries(), Timeout.InfiniteTimeSpan, cancellation.Token);
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             cancellation.Cancel();
 
@@ -116,51 +111,31 @@ public class CatalogImportExtensionManagerTests
     }
 
     [Fact]
-    public async Task RunAsync_PassesMetadataAndCatalogIdToCatalogHook()
+    public async Task RunAsync_PassesEntriesToHook()
     {
-        using var document = JsonDocument.Parse("""{"sample":true}""");
-        IReadOnlyDictionary<string, JsonElement> metadata = new Dictionary<string, JsonElement>
+        IReadOnlyList<CatalogRecord>? seenEntries = null;
+        var capability = new CallbackImportCapability((entries, _) =>
         {
-            ["sample"] = document.RootElement.Clone()
-        };
-        string? seenCatalogId = null;
-        IReadOnlyDictionary<string, JsonElement>? seenMetadata = null;
-        var capability = new CatalogImportCapability((entries, sections, catalogId, _) =>
-        {
-            seenCatalogId = catalogId;
-            seenMetadata = sections;
+            seenEntries = entries;
             return Task.FromResult<ImportOutcome?>(new ImportOutcome([], entries.Count));
         });
         var manager = new CatalogImportExtensionManager([capability]);
+        var entries = Entries();
 
-        var result = await manager.RunAsync(Entries(), metadata, CatalogId, Timeout.InfiniteTimeSpan);
+        var result = await manager.RunAsync(entries, Timeout.InfiniteTimeSpan);
 
-        Assert.Equal(CatalogId, seenCatalogId);
-        Assert.Same(metadata, seenMetadata);
+        Assert.Same(entries, seenEntries);
         Assert.Equal(1, result.AffectedEntries);
     }
 
-    private sealed class CatalogImportCapability(
-        Func<IReadOnlyList<CatalogRecord>, IReadOnlyDictionary<string, JsonElement>, string, CancellationToken,
-            Task<ImportOutcome?>> callback) : ICatalogImportPluginCapability
-    {
-        public Task<ImportOutcome?> OnCatalogImportedAsync(
-            IReadOnlyList<CatalogRecord> entries,
-            IReadOnlyDictionary<string, JsonElement> metadata,
-            string catalogId,
-            CancellationToken cancellationToken = default) =>
-            callback(entries, metadata, catalogId, cancellationToken);
-    }
-
-    private sealed class CallbackImportCapability(Func<CancellationToken, Task<ImportOutcome?>> callback)
+    private sealed class CallbackImportCapability(
+        Func<IReadOnlyList<CatalogRecord>, CancellationToken, Task<ImportOutcome?>> callback)
         : ICatalogImportPluginCapability
     {
-        public Task<ImportOutcome?> OnCatalogImportedAsync(
+        public Task<ImportOutcome?> OnEntriesImportedAsync(
             IReadOnlyList<CatalogRecord> entries,
-            IReadOnlyDictionary<string, JsonElement> metadata,
-            string catalogId,
             CancellationToken cancellationToken = default) =>
-            callback(cancellationToken);
+            callback(entries, cancellationToken);
     }
 
     private sealed class ManualTimeoutProvider : TimeProvider
@@ -179,10 +154,8 @@ public class CatalogImportExtensionManagerTests
     private sealed class FakeImportCapability(ImportOutcome? outcome = null, bool throws = false)
         : ICatalogImportPluginCapability
     {
-        public Task<ImportOutcome?> OnCatalogImportedAsync(
+        public Task<ImportOutcome?> OnEntriesImportedAsync(
             IReadOnlyList<CatalogRecord> entries,
-            IReadOnlyDictionary<string, JsonElement> metadata,
-            string catalogId,
             CancellationToken cancellationToken = default)
         {
             if (throws)

@@ -33,8 +33,7 @@ public sealed class AtomicFileFormatWriteTests
     {
         public FileFormatDescriptor SupportedFormat => new("fail", "Failing", [".fixture"], [], false, true);
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             await target.WriteAsync(new byte[] { 1, 2, 3 }, cancellationToken);

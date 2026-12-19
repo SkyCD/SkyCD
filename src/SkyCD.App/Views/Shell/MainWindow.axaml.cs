@@ -123,6 +123,9 @@ public partial class MainWindow : Window
         // window is resolved from; a constructor-injected facade would stay empty for the whole session.
         fileFormatManager = ServiceProvider.Resolve<FileFormatManager>();
         catalogRepository.PrepareForStorage = document => fileFormatManager.ProtectForStorage(document);
+        ((CatalogPropertiesDocumentRepository)repositoryManager.For<CatalogPropertiesDocument>())
+            .PrepareForStorage = document => fileFormatManager.ProtectForStorage(document);
+        WireCatalogPropertiesStorage();
         scanCompletionService = new ScanCompletionService(
             mediaEjector,
             new DesktopMainWindowLocator(),

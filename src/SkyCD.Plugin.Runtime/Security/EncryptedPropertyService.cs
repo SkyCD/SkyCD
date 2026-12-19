@@ -92,6 +92,21 @@ internal sealed class EncryptedPropertyService : IEncryptedPropertyService
             : prepared;
     }
 
+    internal object? PrepareCatalogScopeProperty(string name, object? value,
+        bool hasStoredBaseline = false, object? storedBaseline = null)
+    {
+        if (CatalogPropertyModelRegistry.TrySerializeCatalogModel(name, value, hasStoredBaseline, storedBaseline,
+                out var serialized) && !ReferenceEquals(serialized, value))
+        {
+            value = serialized;
+        }
+
+        var prepared = Prepare(name, value);
+        return ReferenceEquals(prepared, value)
+            ? CatalogObjectProtection.Transform(name, value, Prepare, catalogScope: true)
+            : prepared;
+    }
+
     public object? Prepare(string propertyName, object? value)
     {
         var operation = current.Value;

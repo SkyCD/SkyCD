@@ -144,6 +144,17 @@ internal static class CatalogRecordProjection
         _ => JsonSerializer.SerializeToElement(value)
     };
 
+    internal static object? CopyCatalogPropertyValue(object? value) => value switch
+    {
+        JsonElement element => element.Clone(),
+        Blob { Content: { } content } blob => new Blob(blob.ContentType ?? "application/octet-stream", content),
+        Blob blob => blob,
+        byte[] bytes => (byte[])bytes.Clone(),
+        null or string or ValueType => value,
+        _ when CatalogPropertyModelRegistry.IsRegisteredCatalogModelValue(value) => value,
+        _ => JsonSerializer.SerializeToElement(value)
+    };
+
     public static CatalogDocument Import(CatalogRecord record, string? originalParentId = null)
     {
         var properties = new PropertiesCollection(record.Properties.ToDictionary(StringComparer.Ordinal));

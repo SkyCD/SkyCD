@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Couchbase.Lite.Query;
 using SkyCD.Core.Catalog;
 using SkyCD.Core.Catalog.Exceptions;
@@ -12,6 +14,8 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Services;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Properties;
+using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
+using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -20,21 +24,34 @@ internal sealed class CatalogWriteSource
 {
     private readonly OpenCatalogState state;
     private readonly CatalogDocumentRepository documents;
+    private readonly CatalogPropertiesDocumentRepository? propertiesRepository;
+    private readonly DocumentProperties? catalogProperties;
     private readonly int generation;
     private readonly (long Count, long Sequence) version;
+    private readonly (long Count, long Sequence) propertiesVersion;
     private readonly Action? verifyAccess;
 
     public CatalogWriteSource(OpenCatalogState state, IReadOnlyList<TagDocument>? tags,
-        IReadOnlyDictionary<string, object?>? catalogMetadata = null, IReadOnlySet<string>? secretNames = null,
-        IWorkingCatalogRepository? working = null)
+        IReadOnlySet<string>? secretNames = null, IWorkingCatalogRepository? working = null)
     {
         this.state = state;
         verifyAccess = working is null ? null : working.VerifyAccess;
         verifyAccess?.Invoke();
         documents = state.Repository ?? throw new CatalogSaveSourceChangedException();
+        propertiesRepository = state.PropertiesRepository;
+        catalogProperties = propertiesRepository?.ReadProperties();
         generation = state.Generation;
-        version = ReadVersion();
+        version = ReadVersion(documents.Collection);
+        propertiesVersion = propertiesRepository is null ? default : ReadVersion(propertiesRepository.Collection);
         var standalone = working?.IsTemporary == true;
+        var assessmentProperties = catalogProperties is null
+            ? new SdkProperties()
+            : standalone
+                ? CatalogPropertiesProjection.ProjectStandaloneForAssessment(catalogProperties, secretNames)
+                : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, secretNames);
+        var outputProperties = catalogProperties is null
+            ? new SdkProperties()
+            : CatalogPropertiesProjection.ProjectForOutput(catalogProperties);
         Assessment = CreateView(document =>
         {
             var row = CatalogSaveSnapshot.BuildRow(document);
@@ -57,45 +74,69 @@ internal sealed class CatalogWriteSource
                         CatalogPropertyProtection.IsEncrypted(property.Value)) ? "•••" : property.Value,
                     StringComparer.Ordinal))
             };
-        }, originalParents: standalone);
+        }, originalParents: standalone, properties: CatalogWritePreparation.BuildProperties(tags, assessmentProperties));
         Output = CreateView(document => CatalogWritePreparation.ProjectOutput(document,
-            CatalogSaveSnapshot.BuildRow(document)));
-        TypedPropertyLoss = CatalogWritePreparation.TypedPropertyLoss(documents.GetAll());
-        var metadata = CatalogWritePreparation.BuildMetadata(tags, catalogMetadata);
-        Metadata = metadata.Count == 0 ? null : metadata;
+            CatalogSaveSnapshot.BuildRow(document)), properties: CatalogWritePreparation.BuildProperties(tags, outputProperties));
+        TypedPropertyLoss = CatalogWritePreparation.TypedPropertyLoss(documents.GetAll(), catalogProperties);
 
-        ICatalogReadRepository CreateView(Func<CatalogDocument, CatalogRecord> project, bool originalParents = false) => new WriterView(
-            new CatalogSnapshotReader(state, secretNames is null ? null : () => secretNames, generation,
-                projectRecord: project, verifySource: VerifyCurrent), standalone, originalParents);
+        ICatalogRepository CreateView(Func<CatalogDocument, CatalogRecord> project,
+            bool originalParents = false, SdkProperties? properties = null) =>
+            new WriterView(new CatalogSnapshotReader(state, secretNames is null ? null : () => secretNames, generation,
+                projectRecord: project, verifySource: VerifyCurrent), standalone, originalParents,
+                properties ?? new SdkProperties());
     }
 
-    public ICatalogReadRepository Assessment { get; }
-    public ICatalogReadRepository Output { get; }
+    public ICatalogRepository Assessment { get; }
+    public ICatalogRepository Output { get; }
     public IReadOnlyList<FileFormatDataLossItem> TypedPropertyLoss { get; }
-    public IReadOnlyDictionary<string, object?>? Metadata { get; }
 
     public void VerifyCurrent()
     {
         verifyAccess?.Invoke();
-        if (!ReferenceEquals(state.Repository, documents) || state.Generation != generation || ReadVersion() != version)
+        if (!ReferenceEquals(state.Repository, documents) || state.Generation != generation ||
+            !ReferenceEquals(state.PropertiesRepository, propertiesRepository) ||
+            ReadVersion(documents.Collection) != version ||
+            propertiesRepository is not null && ReadVersion(propertiesRepository.Collection) != propertiesVersion)
         {
             throw new CatalogSaveSourceChangedException();
         }
     }
 
-    private (long Count, long Sequence) ReadVersion() => DatabaseGate.Run(documents.Collection.Database, () =>
+    private static (long Count, long Sequence) ReadVersion(Couchbase.Lite.Collection collection) =>
+        DatabaseGate.Run(collection.Database, () =>
     {
         using var query = QueryBuilder.Select(SelectResult.Expression(Function.Count(Meta.ID)).As("count"),
                 SelectResult.Expression(Function.Max(Meta.Sequence)).As("sequence"))
-            .From(DataSource.Collection(documents.Collection));
+            .From(DataSource.Collection(collection));
         using var results = query.Execute();
         var row = results.Single();
         return (row.GetLong("count"), row.GetLong("sequence"));
     });
 
-    private sealed class WriterView(CatalogSnapshotReader reader, bool preserveInsertionOrder, bool originalParents) : ICatalogReadRepository
+    private sealed class WriterView(CatalogSnapshotReader reader, bool preserveInsertionOrder, bool originalParents,
+        SdkProperties properties) : ICatalogRepository, ICatalogItemRepository
     {
+        public string Id => string.Empty;
+        public SdkProperties Properties { get; } = properties;
+        public ICatalogItemRepository Items => this;
+
         public IQueryable<CatalogRecord> QueryDocuments() => new CatalogDocumentQuery<CatalogRecord>(
             new CatalogQueryProvider(reader, preserveInsertionOrder: preserveInsertionOrder, originalParents: originalParents), null);
+
+        public Task SavePropertiesAsync(SdkProperties properties,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public void Dispose()
+        {
+        }
     }
 }

@@ -103,9 +103,9 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
     }
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        ICatalogReadRepository catalog, CancellationToken cancellationToken = default)
+        ICatalogRepository catalog, CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
         var collisions = new List<string>();
         var alternateComparer = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
         await foreach (var record in records.WithCancellation(cancellationToken))
@@ -133,18 +133,18 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
         return results;
     }
 
-    public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-        IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default)
+    public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog,
+        CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
         await using var file = new FileStream(destinationPath, FileMode.CreateNew);
         await using (var compressed = new DeflateStream(file, CompressionMode.Compress, leaveOpen: true))
         await using (var writer = new StreamWriter(compressed))
         {
             await writer.WriteLineAsync(Header.AsMemory(), cancellationToken);
-            if (metadata is { Count: > 0 })
+            if (catalog.Properties is { Count: > 0 } properties)
             {
-                var section = MetadataPrefix + JsonSerializer.Serialize(metadata, JsonSerializerOptions.Web);
+                var section = MetadataPrefix + JsonSerializer.Serialize(properties, JsonSerializerOptions.Web);
                 await writer.WriteLineAsync(section.AsMemory(), cancellationToken);
             }
 

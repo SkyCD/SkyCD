@@ -39,7 +39,7 @@ public sealed class TypedJsonCatalogHostTests
         Assert.IsAssignableFrom<IFileExporter>(formats.GetWriterForFormat(JsonFormat));
 
         await new CatalogSaveService(formats).ExportAsync(target, JsonFormat, CreateEntries(), [],
-            tagDefinitions: [CreateTag()], catalogMetadata: CreateMetadata());
+            tagDefinitions: [CreateTag()]);
 
         await AssertJsonV1Async(target);
     }
@@ -68,10 +68,9 @@ public sealed class TypedJsonCatalogHostTests
         Assert.IsAssignableFrom<IFileExporter>(formats.GetWriterForFormat(JsonFormat));
         Assert.True(await new CatalogSaveService(formats).SaveAsync(source, CreateEntries(), [],
             _ => Task.FromResult(true), selectedFormatId: AscdFormat,
-            tagDefinitions: [CreateTag()], catalogMetadata: CreateMetadata()));
+            tagDefinitions: [CreateTag()]));
 
-        var metadataCapability = new CatalogMetadataFixture();
-        var result = await new CatalogConversion(formats, [metadataCapability], [metadataCapability])
+        var result = await new CatalogConversion(formats)
             .ConvertAsync(source, target, AscdFormat, JsonFormat, overwrite: false, CancellationToken.None);
 
         Assert.Equal(AscdFormat, result.InputFormatId);
@@ -80,16 +79,6 @@ public sealed class TypedJsonCatalogHostTests
     }
 
     private static TagDocument CreateTag() => new() { Id = "favorite", Name = "Favorite" };
-
-    private static IReadOnlyDictionary<string, object?> CreateMetadata() =>
-        new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
-            ["pluginSection"] = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["id"] = "shelf",
-                ["name"] = "Shelf"
-            }
-        };
 
     private static CatalogDocument[] CreateEntries() =>
     [
@@ -117,7 +106,6 @@ public sealed class TypedJsonCatalogHostTests
         var payload = envelope.GetProperty("payload");
         Assert.Equal("favorite", Assert.Single(payload.GetProperty("tagDefinitions").EnumerateArray())
             .GetProperty("id").GetString());
-        Assert.Equal("shelf", payload.GetProperty("pluginSection").GetProperty("id").GetString());
         var nodes = payload.GetProperty("nodes").EnumerateArray().ToArray();
         Assert.Equal(2, nodes.Length);
         var track = Assert.Single(nodes, node => node.GetProperty("id").GetString() == "track");

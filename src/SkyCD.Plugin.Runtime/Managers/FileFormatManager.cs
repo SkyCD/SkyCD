@@ -79,6 +79,34 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         return document.WithStorageProperties(protectedProperties);
     }
 
+    public CatalogPropertiesDocument ProtectForStorage(CatalogPropertiesDocument document)
+    {
+        var password = protectionPassword is null
+            ? CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword
+            : protectionPassword();
+        var service = EncryptedPropertyService.Instance;
+        using var protection = service.Begin(password, secretPropertyNames);
+        PropertiesCollection? protectedProperties = null;
+        foreach (var (name, value) in document.Properties)
+        {
+            var hasBaseline = document.Properties.TryGetOriginalStoredValue(name, out var baseline);
+            var protectedValue = service.PrepareCatalogScopeProperty(name, value, hasBaseline, baseline);
+            if (!ReferenceEquals(protectedValue, value))
+            {
+                protectedProperties ??= new PropertiesCollection(document.Properties);
+                protectedProperties[name] = protectedValue;
+            }
+        }
+
+        if (protectedProperties is null)
+        {
+            return document;
+        }
+
+        CatalogPropertyProtection.UseCatalogPassword(password);
+        return document.WithStorageProperties(protectedProperties);
+    }
+
     public FileFormatFilterCollection GetOpenFilters()
     {
         return BuildFilters(GetOpenFormats());
@@ -380,7 +408,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
-        string formatId, string fileName, ICatalogReadRepository catalog,
+        string formatId, string fileName, ICatalogRepository catalog,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken,
         bool requireSuccessfulAssessment = false)
     {
@@ -544,9 +572,9 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     /// <summary>Writes a catalog beside the destination and replaces it after successful serialization.</summary>
-    public async Task WriteCatalogFileAsync(string formatId, string path, ICatalogReadRepository catalog,
-        IReadOnlyDictionary<string, object?>? metadata = null, bool overwrite = true,
-        CancellationToken cancellationToken = default, bool allowInPlaceFallback = true, Action? verifySource = null)
+    public async Task WriteCatalogFileAsync(string formatId, string path, ICatalogRepository catalog,
+        bool overwrite = true, CancellationToken cancellationToken = default,
+        bool allowInPlaceFallback = true, Action? verifySource = null)
     {
         var destination = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(destination)!;
@@ -567,7 +595,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             }
 
             var target = Path.Combine(staging.FullName, Path.GetFileName(destination));
-            await WriteCatalogAsync(formatId, target, catalog, metadata, cancellationToken).ConfigureAwait(false);
+            await WriteCatalogAsync(formatId, target, catalog, cancellationToken).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
             verifySource?.Invoke();
@@ -631,19 +659,17 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     public Task<long> WriteCatalogAsync(string formatId, string destinationPath,
-        ICatalogReadRepository catalog, IReadOnlyDictionary<string, object?>? metadata = null,
-        CancellationToken cancellationToken = default) =>
-        WriteCatalogAsync(formatId, destinationPath, catalog, metadata, BeginWriteProtection, cancellationToken);
+        ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
+        WriteCatalogAsync(formatId, destinationPath, catalog, BeginWriteProtection, cancellationToken);
 
     public Task<long> WriteCatalogPartAsync(string formatId, string destinationPath,
-        ICatalogReadRepository catalog, IReadOnlyDictionary<string, object?>? metadata,
-        string? snapshotPassword, CancellationToken cancellationToken = default) =>
-        WriteCatalogAsync(formatId, destinationPath, catalog, metadata,
+        ICatalogRepository catalog, string? snapshotPassword, CancellationToken cancellationToken = default) =>
+        WriteCatalogAsync(formatId, destinationPath, catalog,
             () => EncryptedPropertyService.Instance.Begin(snapshotPassword, secretPropertyNames, allowRead: false),
             cancellationToken);
 
     private async Task<long> WriteCatalogAsync(string formatId, string destinationPath,
-        ICatalogReadRepository catalog, IReadOnlyDictionary<string, object?>? metadata,
+        ICatalogRepository catalog,
         Func<EncryptedPropertyService.Operation> beginProtection, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -653,8 +679,9 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         using var protection = beginProtection();
         try
         {
-            var bytes = await provider.WriteAsync(destinationPath, new ProtectedCatalogReadRepository(catalog),
-                metadata, cancellationToken).ConfigureAwait(false);
+            var protectedCatalog = new ProtectedCatalogRepository(catalog);
+            var bytes = await provider.WriteAsync(destinationPath, protectedCatalog,
+                cancellationToken).ConfigureAwait(false);
             logger?.LogDebug("Catalog format {FormatId} write completed.", formatId);
             return bytes;
         }

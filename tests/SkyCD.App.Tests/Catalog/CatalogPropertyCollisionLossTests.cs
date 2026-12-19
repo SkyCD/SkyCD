@@ -186,14 +186,14 @@ public sealed class CatalogPropertyCollisionLossTests
                 (_, exception) => throw exception, catalogDatabases: database);
             var catalogService = catalogHost.ForPlugin("writer-test");
             using var catalog = catalogService.GetCatalogRepository();
-            var entries = await catalog.ReadDocumentsAsync().ToArrayAsync();
+            var entries = await catalog.Items.ReadDocumentsAsync().ToArrayAsync();
             Assert.Equal(2, entries.Length);
             var writer = host.FileFormats.GetWriter("skycd-json");
             foreach (var entry in entries)
             {
                 var path = workspace.GetPath(entry.Id + ".json");
                 using var part = catalogService.CreateTemporaryCatalogRepository();
-                await part.ReplaceDocumentsAsync(new[] { entry }.ToAsyncEnumerable());
+                await part.Items.ReplaceDocumentsAsync(new[] { entry }.ToAsyncEnumerable());
                 AssertCollisionWarning(await writer.AssessDataLossAsync(Path.GetFileName(path), part), entry.Id, 1);
                 Assert.False(File.Exists(path));
                 await writer.WriteAsync(path, part);
@@ -215,12 +215,11 @@ public sealed class CatalogPropertyCollisionLossTests
         public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { CanRead = true };
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
-            ((IFileWriter)writer).AssessDataLossAsync(fileName, catalog, cancellationToken);
+            ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
+            writer.AssessDataLossAsync(fileName, catalog, cancellationToken);
 
-        public Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken) =>
-            writer.WriteAsync(destinationPath, catalog, metadata, cancellationToken);
+        public Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken) =>
+            writer.WriteAsync(destinationPath, catalog, cancellationToken);
     }
 
     private static CatalogDocument MakeDocument(string id) => new()

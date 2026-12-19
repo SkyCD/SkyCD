@@ -249,8 +249,7 @@ public sealed class CliHost(
                 pluginPath,
                 cancellationToken,
                 CreateManagement,
-                discoveredPlugins.SelectMany(plugin => plugin.Capabilities.OfType<ICatalogImportPluginCapability>()).ToArray(),
-                discoveredPlugins.SelectMany(plugin => plugin.Capabilities.OfType<ICatalogMetadataProvider>()).ToArray());
+                discoveredPlugins.SelectMany(plugin => plugin.Capabilities.OfType<ICatalogImportPluginCapability>()).ToArray());
             try
             {
                 CliCommandExecutionContextScope.Current = context;

@@ -9,6 +9,8 @@ using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
+using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
 
 namespace SkyCD.Core.Catalog;
 
@@ -36,20 +38,28 @@ internal static class CatalogWritePreparation
     internal static async Task<IReadOnlyList<FileFormatDataLossItem>> AssessAsync(
         FileFormatManager formats, string formatId, string path, IReadOnlyList<CatalogDocument> documents,
         List<Dictionary<string, object?>> rows, IReadOnlyList<FileFormatDataLossItem> lossScopeItems,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DocumentProperties? catalogProperties = null, IReadOnlySet<string>? secretNames = null,
+        IReadOnlyList<TagDocument>? tagDefinitions = null)
     {
         var records = documents.Select((document, index) => CatalogRecordProjection.Read(document,
             serializeTypedProperties: true) with
         {
             Path = rows[index].GetValueOrDefault("path") as string
         });
+        var properties = BuildProperties(tagDefinitions, catalogProperties is null
+            ? null
+            : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, secretNames));
         var loss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
-            new CatalogRecordCollection(records), lossScopeItems, cancellationToken).ConfigureAwait(false);
-        return AddMalformedTypedPropertyLoss(loss, documents);
+            new CatalogRecordCollection(records, properties), lossScopeItems, cancellationToken).ConfigureAwait(false);
+        return CatalogPropertiesProjection.AddMalformedTypedPropertyLoss(
+            AddMalformedTypedPropertyLoss(loss, documents), catalogProperties);
     }
 
-    internal static IReadOnlyList<FileFormatDataLossItem> TypedPropertyLoss(IEnumerable<CatalogDocument> documents) =>
-        AddMalformedTypedPropertyLoss([], documents);
+    internal static IReadOnlyList<FileFormatDataLossItem> TypedPropertyLoss(IEnumerable<CatalogDocument> documents,
+        DocumentProperties? catalogProperties = null) =>
+        CatalogPropertiesProjection.AddMalformedTypedPropertyLoss(
+            AddMalformedTypedPropertyLoss([], documents), catalogProperties);
 
     internal static IReadOnlyList<FileFormatDataLossItem> AddMalformedTypedPropertyLoss(
         IReadOnlyList<FileFormatDataLossItem> items, IEnumerable<CatalogDocument> documents)
@@ -84,29 +94,30 @@ internal static class CatalogWritePreparation
         return result;
     }
 
-    internal static Dictionary<string, object?> BuildMetadata(
+    internal static SdkProperties BuildProperties(
         IReadOnlyList<TagDocument>? tagDefinitions,
-        IReadOnlyDictionary<string, object?>? catalogMetadata = null)
+        IReadOnlyDictionary<string, object?>? catalogProperties = null)
     {
-        var metadata = catalogMetadata is null
-            ? new Dictionary<string, object?>(StringComparer.Ordinal)
-            : new Dictionary<string, object?>(catalogMetadata, StringComparer.Ordinal);
+        var properties = catalogProperties is null
+            ? new SdkProperties()
+            : new SdkProperties(catalogProperties);
         if (tagDefinitions is { Count: > 0 })
         {
-            metadata[CatalogScopeDataService.TagDefinitionsName] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
+            properties[CatalogScopeDataService.TagDefinitionsName] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
         }
 
-        return metadata;
+        return properties;
     }
 
     internal static CatalogFileOutput BuildOutput(
         IReadOnlyList<CatalogDocument> documents, List<Dictionary<string, object?>> rows,
-        IReadOnlyList<TagDocument>? tagDefinitions,
-        IReadOnlyDictionary<string, object?>? catalogMetadata = null)
+        IReadOnlyList<TagDocument>? tagDefinitions, DocumentProperties? catalogProperties = null)
     {
         var records = documents.Select((document, index) => ProjectOutput(document, rows[index]));
-        var metadata = BuildMetadata(tagDefinitions, catalogMetadata);
-        return new CatalogFileOutput(records, metadata.Count == 0 ? null : metadata);
+        var properties = BuildProperties(tagDefinitions, catalogProperties is null
+            ? null
+            : CatalogPropertiesProjection.ProjectForOutput(catalogProperties));
+        return new CatalogFileOutput(records, properties);
     }
 
     internal static CatalogRecord ProjectOutput(CatalogDocument document, Dictionary<string, object?> row)

@@ -6,40 +6,33 @@ service, picker, metadata section or specialized collection handling.
 
 ## Storage
 
-- Location definitions are stored in the plugin-owned `location-definitions`
-  collection, scoped by catalog identifier. A stable definition ID is used so
-  renaming edits the name only and assignments referenced by ID never orphan.
-- Assignments live on each entry as a typed `ItemLocation` under the
-  `skycd.item_location` catalog property. The Locations plugin registers the
-  property model through `ICCatalogPropertyModelProvider`; the host hydrates and
-  stores the value generically. A stored location is a snapshot of the
-  definition's name and geographic details plus its `SourceId`. Assignments
-  travel with the entry and disappear when it is deleted.
-- Existing databases that still hold the former host `locations` collection are
-  read through the generic `ICatalogService.OpenCatalogCollection` contract and
-  migrated into the plugin-owned definitions store. Portable catalogs retain
-  definitions in the `locationDefinitions` metadata section.
+- Locations are item-level snapshots. Each assignment lives on an entry as a
+  typed `ItemLocation` under the `skycd.item_location` catalog property. The
+  Locations plugin registers the property model through
+  `ICatalogPropertyModelProvider`; the host hydrates and stores the value
+  generically. A stored location carries its `SourceId`, name and geographic
+  details, travels with the entry and disappears when it is deleted.
+- Reusable location presets are plugin-owned app options in the
+  `location-presets` collection. Assigning a preset copies a full snapshot onto
+  each selected entry, so later preset edits or renames do not change existing
+  assignments.
 
 ## Importing locations
 
 File-format plugins write source locations under `skycd.item_location` as a raw
-property graph. When the Locations plugin is enabled, its import capability
-resolves the source ID from definitions or finds or creates a destination
-location from the supplied name and geographic details. The raw value is retained
-for subsequent reads and exports even when the plugin is disabled.
+property graph that already includes the location snapshot. When the Locations
+plugin is enabled, it offers those item snapshots as picker choices and resolves
+their names directly. The raw value is retained for subsequent reads and exports
+even when the plugin is disabled. No catalog-level location metadata is imported
+or exported.
 
 ## Resolution
 
 A location assigned to a media/volume entry is inherited by its descendants; any
 entry may carry its own override. Effective location resolution walks the parent
-chain to the nearest assignment. The plugin manages create/rename/delete and
-provides the details column, advanced search field, entry commands and picker UI.
-
-## In-use reporting
-
-Delete confirmation counts entries whose effective location (own or inherited) is
-the given location. Entries referencing a retained definition stay associated
-with it.
+chain to the nearest item-level assignment. The plugin manages preset
+create/rename/delete and provides the details column, advanced search field, entry
+commands and picker UI.
 
 ## Export limitations
 
@@ -53,5 +46,5 @@ with it.
 
 The standalone WinCatalog, NativeSkyCD and CDCatalogExpert repositories cover
 blank-value reporting and raw value preservation on import. The Locations plugin
-repository covers model registration, assignment, clearing, inheritance, legacy
-collection migration and portable round trips.
+repository covers model registration, item snapshot assignment and clearing,
+preset handling, inheritance and snapshot choice scoping.

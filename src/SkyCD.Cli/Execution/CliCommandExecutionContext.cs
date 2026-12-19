@@ -16,5 +16,4 @@ internal sealed record CliCommandExecutionContext(
     string? PluginDirectory,
     CancellationToken CancellationToken,
     Func<CliPluginManagement>? CreatePluginManagement = null,
-    IReadOnlyList<ICatalogImportPluginCapability>? ImportCapabilities = null,
-    IReadOnlyList<ICatalogMetadataProvider>? MetadataProviders = null);
+    IReadOnlyList<ICatalogImportPluginCapability>? ImportCapabilities = null);

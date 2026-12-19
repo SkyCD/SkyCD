@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
@@ -45,14 +46,14 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
 
     public GenericCatalogPropertyModelTests()
     {
-        CatalogPropertyModelRegistry.SetPluginModels([]);
+        CatalogPropertyModelRegistry.SetPluginModels([], []);
         HookModel.Reset();
         NullOutHookModel.Reset();
     }
 
     public void Dispose()
     {
-        CatalogPropertyModelRegistry.SetPluginModels([]);
+        CatalogPropertyModelRegistry.SetPluginModels([], []);
         CatalogPropertyProtection.CatalogPassword = null;
         CatalogPropertyProtection.DefaultPassword = null;
         CatalogPropertyProtection.NextSavePassword = null;
@@ -122,6 +123,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         Assert.Equal(KnownPropertyKeys.LiveSourceConfiguration, registrations.Keys.First());
         Assert.Equal(typeof(ILiveSourceConfigurationModel),
             registrations[KnownPropertyKeys.LiveSourceConfiguration]);
+        Assert.Empty(CatalogPropertyModelRegistry.CatalogRegistrations);
 
         var raw = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
@@ -636,7 +638,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         AssertTypedJson(activeExport);
 
         using var part = service.CreateTemporaryCatalogRepository();
-        await part.ReplaceDocumentsAsync(active.ReadDocumentsAsync());
+        await part.Items.ReplaceDocumentsAsync(active.Items.ReadDocumentsAsync());
         var partExport = workspace.GetPath("part.json");
         await writer.WriteAsync(partExport, part);
         AssertTypedJson(partExport);
@@ -730,6 +732,405 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         Assert.Equal("keep", unlockedGraph["legacyExtra"]);
     }
 
+    [Fact]
+    public void PluginProviderRegistersSeparateItemAndCatalogModelsForTheSameKey()
+    {
+        using var container = new Container();
+        container.RegisterInstance(new PluginConfigurationStore(null!));
+        PluginServiceRegistrator.RegisterServices(container,
+            [Plugin(LoanKey, modelType: typeof(LoanModel), catalogModelType: typeof(CatalogSettingsModel))]);
+
+        Assert.Equal(typeof(LoanModel), CatalogPropertyModelRegistry.Registrations[LoanKey]);
+        Assert.Equal(typeof(CatalogSettingsModel), CatalogPropertyModelRegistry.CatalogRegistrations[LoanKey]);
+
+        var itemDocument = RawDocument("entry", LoanKey, new Dictionary<string, object?>
+        {
+            ["borrower"] = "Alice"
+        });
+        Assert.Equal("Alice", Assert.IsType<LoanModel>(itemDocument.Properties[LoanKey]).Borrower);
+
+        var catalogDocument = new CatalogPropertiesDocument
+        {
+            Properties = new PropertiesCollection(new Dictionary<string, object?>
+            {
+                [LoanKey] = new Dictionary<string, object?> { ["label"] = "Catalog label" }
+            })
+        };
+        Assert.Equal("Catalog label",
+            Assert.IsType<CatalogSettingsModel>(catalogDocument.Properties[LoanKey]).Label);
+    }
+
+    [Fact]
+    public void CatalogPropertyModelsHydrateSerializeAndPreserveDisabledValues()
+    {
+        CatalogPropertyModelRegistry.SetPluginModels([], [new(LoanKey, typeof(LoanModel))]);
+        using var workspace = new TestWorkspace();
+        using var manager = new DatabaseManager();
+        using var connection = manager.Connect("default", workspace.Root);
+        var repository = (CatalogPropertiesDocumentRepository)
+            new RepositoryManager(manager).For<CatalogPropertiesDocument>();
+        var rawLoan = RawLoan("Alice", "2026-01-01", "keep-me");
+        var rawDocument = new CatalogPropertiesDocument().WithStorageProperties(
+            new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                [LoanKey] = rawLoan,
+                ["plugin.unregistered"] = new Dictionary<string, object?> { ["value"] = 7L }
+            }));
+        repository.Save(CatalogPropertiesDocument.DocumentId, rawDocument);
+
+        var loaded = repository.Get(CatalogPropertiesDocument.DocumentId)!;
+        var loan = Assert.IsType<LoanModel>(loaded.Properties[LoanKey]);
+        Assert.Equal("Alice", loan.Borrower);
+        Assert.Equal("keep-me", loan.Secret);
+        Assert.Empty(loaded.Properties.MalformedTypedPropertyKeys);
+        Assert.True(loaded.Properties.TryGetOriginalStoredValue(LoanKey, out var importedBaseline));
+        Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(importedBaseline)["legacyExtra"]);
+        Assert.Equal(7L, Assert.IsType<Dictionary<string, object?>>(loaded.Properties["plugin.unregistered"])["value"]);
+
+        loan.Borrower = "Bob";
+        loan.Since = "2026-02-02";
+        loan.Secret = "new-secret";
+        repository.Save(CatalogPropertiesDocument.DocumentId, loaded);
+
+        using (var stored = repository.Collection.GetDocument(CatalogPropertiesDocument.DocumentId))
+        {
+            var properties = stored!.GetDictionary(nameof(CatalogPropertiesDocument.Properties))!;
+            var graph = Assert.IsType<Dictionary<string, object?>>(
+                CatalogRecordProjection.NormalizeStorageContainers(properties.GetValue(LoanKey), 0));
+            Assert.Equal("Bob", graph["borrower"]);
+            Assert.Equal("2026-02-02", graph["since"]);
+            Assert.Equal("new-secret", graph["secret"]);
+            Assert.Equal("keep", graph["legacyExtra"]);
+            Assert.Equal(7L, Assert.IsType<Dictionary<string, object?>>(
+                CatalogRecordProjection.NormalizeStorageContainers(properties.GetValue("plugin.unregistered"), 0))["value"]);
+        }
+
+        Assert.Equal("Bob", Assert.IsType<LoanModel>(repository.Get(CatalogPropertiesDocument.DocumentId)!
+            .Properties[LoanKey]).Borrower);
+
+        CatalogPropertyModelRegistry.SetPluginModels([], []);
+        var disabled = repository.Get(CatalogPropertiesDocument.DocumentId)!;
+        var preserved = Assert.IsType<Dictionary<string, object?>>(
+            CatalogRecordProjection.NormalizeStorageContainers(disabled.Properties[LoanKey], 0));
+        Assert.Equal("Bob", preserved["borrower"]);
+        Assert.Equal("keep", preserved["legacyExtra"]);
+        Assert.Empty(disabled.Properties.MalformedTypedPropertyKeys);
+    }
+
+    [Fact]
+    public async Task MalformedCatalogTypedPropertyIsReportedAsMetadataLossAndPreservedWhenConfirmed()
+    {
+        CatalogPropertyModelRegistry.SetPluginModels([], [new(BothFailKey, typeof(BothFailModel))]);
+        using var workspace = new TestWorkspace();
+        var path = workspace.CreateFile("catalog.json", "previous");
+        var catalogProperties = new CatalogPropertiesDocument
+        {
+            Properties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                [BothFailKey] = "not-a-model",
+                ["plugin.note"] = "kept"
+            })
+        };
+        var properties = catalogProperties.Properties;
+        Assert.Equal([BothFailKey], properties.MalformedTypedPropertyKeys);
+        var formats = new FileFormatManager([new SaveJsonWriter()]);
+        var saver = new CatalogSaveService(formats);
+
+        Assert.False(await saver.SaveAsync(path, [], [], preview =>
+        {
+            var item = Assert.Single(preview.Items);
+            Assert.Equal(CatalogPropertiesProjection.CatalogMetadataCategory, item.Category);
+            Assert.Equal(FileFormatDataLossFields.PropertyKeyPrefix + BothFailKey, item.Name);
+            Assert.Equal(1, item.AffectedCount);
+            return Task.FromResult(false);
+        }, selectedFormatId: FormatId, catalogProperties: properties));
+        Assert.Equal("previous", await File.ReadAllTextAsync(path));
+
+        Assert.True(await saver.SaveAsync(path, [], [], preview =>
+        {
+            Assert.Contains(preview.Items, item => item.Category == CatalogPropertiesProjection.CatalogMetadataCategory &&
+                item.Name == FileFormatDataLossFields.PropertyKeyPrefix + BothFailKey);
+            return Task.FromResult(true);
+        }, selectedFormatId: FormatId, catalogProperties: properties));
+        using var json = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+        var payload = json.RootElement.GetProperty("payload");
+        Assert.Equal("not-a-model", payload.GetProperty(BothFailKey).GetString());
+        Assert.Equal("kept", payload.GetProperty("plugin.note").GetString());
+    }
+
+    [Fact]
+    public async Task CatalogPropertiesRoundTripThroughSaveLoadExportAndConversion()
+    {
+        CatalogPropertyModelRegistry.SetPluginModels([], [new(LoanKey, typeof(LoanModel))]);
+        using var workspace = new TestWorkspace();
+        var formats = new FileFormatManager([new AscdCatalogFixture(), new JsonWriterFixture()]);
+        var saver = new CatalogSaveService(formats);
+        var source = workspace.GetPath("source.ascd");
+        var catalogProperties = new CatalogPropertiesDocument
+        {
+            Properties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                [LoanKey] = RawLoan("Alice", "2026-01-01", "keep-me"),
+                ["plugin.unregistered"] = new Dictionary<string, object?> { ["value"] = 9L }
+            })
+        };
+        var loan = Assert.IsType<LoanModel>(catalogProperties.Properties[LoanKey]);
+        loan.Borrower = "Bob";
+
+        Assert.True(await saver.SaveAsync(source, [], [], confirmLoss: null, selectedFormatId: "legacy-ascd",
+            catalogProperties: catalogProperties.Properties));
+
+        var imported = await LoadCatalogPropertiesAsync(formats, source, workspace, "loaded");
+        var importedLoan = Assert.IsType<LoanModel>(imported[LoanKey]);
+        Assert.Equal("Bob", importedLoan.Borrower);
+        Assert.Equal("2026-01-01", importedLoan.Since);
+        Assert.True(imported.TryGetOriginalStoredValue(LoanKey, out var importedBaseline));
+        Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(importedBaseline)["legacyExtra"]);
+        Assert.Equal(9L, Assert.IsType<Dictionary<string, object?>>(
+            CatalogRecordProjection.NormalizeStorageContainers(imported["plugin.unregistered"], 0))["value"]);
+
+        var export = workspace.GetPath("export.json");
+        await saver.ExportAsync(export, FormatId, [], [], catalogProperties: imported);
+        using (var json = JsonDocument.Parse(await File.ReadAllTextAsync(export)))
+        {
+            var payload = json.RootElement.GetProperty("payload");
+            var exportedLoan = payload.GetProperty(LoanKey);
+            Assert.Equal("Bob", exportedLoan.GetProperty("borrower").GetString());
+            Assert.Equal("keep", exportedLoan.GetProperty("legacyExtra").GetString());
+            Assert.Equal(9L, payload.GetProperty("plugin.unregistered").GetProperty("value").GetInt64());
+        }
+
+        var destination = workspace.GetPath("converted.ascd");
+        var result = await new CatalogConversion(formats).ConvertAsync(source, destination,
+            "legacy-ascd", "legacy-ascd", overwrite: false, CancellationToken.None);
+        Assert.Equal("legacy-ascd", result.OutputFormatId);
+        var converted = await LoadCatalogPropertiesAsync(formats, destination, workspace, "converted");
+        var convertedLoan = Assert.IsType<LoanModel>(converted[LoanKey]);
+        Assert.Equal("Bob", convertedLoan.Borrower);
+        Assert.True(converted.TryGetOriginalStoredValue(LoanKey, out var convertedBaseline));
+        Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(convertedBaseline)["legacyExtra"]);
+        Assert.Equal(9L, Assert.IsType<Dictionary<string, object?>>(
+            CatalogRecordProjection.NormalizeStorageContainers(converted["plugin.unregistered"], 0))["value"]);
+    }
+
+    [Fact]
+    public async Task WriterAssessmentControlsCatalogPropertyLoss()
+    {
+        using var workspace = new TestWorkspace();
+        var properties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["plugin.note"] = "kept"
+        });
+
+        var plain = new PlainMetadataWriter();
+        var plainPath = workspace.CreateFile("plain.meta", "previous");
+        var plainSaved = await new CatalogSaveService(new FileFormatManager([plain])).SaveAsync(plainPath, [], [], preview =>
+        {
+            var item = Assert.Single(preview.Items);
+            Assert.Equal(CatalogPropertiesProjection.CatalogMetadataCategory, item.Category);
+            Assert.Equal("plugin.note", item.Name);
+            return Task.FromResult(false);
+        }, selectedFormatId: plain.SupportedFormat.FormatId, catalogProperties: properties);
+        Assert.False(plainSaved);
+        Assert.Equal("previous", await File.ReadAllTextAsync(plainPath));
+        Assert.Null(plain.WrittenMetadata);
+
+        Assert.True(await new CatalogSaveService(new FileFormatManager([plain])).SaveAsync(plainPath, [], [], preview =>
+        {
+            Assert.Contains(preview.Items, item => item.Category == CatalogPropertiesProjection.CatalogMetadataCategory &&
+                item.Name == "plugin.note");
+            return Task.FromResult(true);
+        }, selectedFormatId: plain.SupportedFormat.FormatId, catalogProperties: properties));
+        Assert.Equal("kept", plain.WrittenMetadata!["plugin.note"]);
+
+        var preserving = new PreservingMetadataWriter();
+        var preservingPath = workspace.GetPath("preserving.meta");
+        var preservingSaved = await new CatalogSaveService(new FileFormatManager([preserving])).SaveAsync(preservingPath, [], [],
+            preview => throw new InvalidOperationException("A writer that preserves metadata should not prompt."),
+            selectedFormatId: preserving.SupportedFormat.FormatId, catalogProperties: properties);
+        Assert.True(preservingSaved);
+        Assert.Equal("kept", preserving.WrittenMetadata!["plugin.note"]);
+    }
+
+    [Fact]
+    public async Task IndependentAndTemporaryCatalogsPersistCatalogPropertiesAndPreserveHostValues()
+    {
+        CatalogPropertyModelRegistry.SetPluginModels([], [new(LoanKey, typeof(LoanModel))]);
+        using var workspace = new TestWorkspace();
+        using var databaseManager = new DatabaseManager();
+        databaseManager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(databaseManager);
+        var entries = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        entries.Save("entry", new CatalogDocument { Id = "entry", Name = "Entry" });
+        var propertiesRepository = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
+        propertiesRepository.Replace(new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            [LoanKey] = RawLoan("Alice", "2026-01-01", "keep-me"),
+            ["plugin.unregistered"] = new Dictionary<string, object?> { ["value"] = 5L },
+            [InternetSourceRefreshSettings.EncryptedConnectionKey] = "host-value"
+        }));
+        var state = new OpenCatalogState();
+        state.Attach(entries);
+        using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception, catalogDatabases: databaseManager);
+        var service = catalogHost.ForPlugin("catalog-properties-test");
+        using var displayed = service.GetCatalogRepository();
+        Assert.IsType<LoanModel>(displayed.Properties[LoanKey]);
+
+        using (var independent = service.GetCatalogRepository("5241545"))
+        {
+            ((CatalogPropertiesDocumentRepository)((IndependentCatalog)independent)
+                .Repositories.For<CatalogPropertiesDocument>()).Replace(new PropertiesCollection(
+                new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    [LoanKey] = RawLoan("Alice", "2026-01-01", "keep-me"),
+                    ["plugin.unregistered"] = new Dictionary<string, object?> { ["value"] = 5L },
+                    [InternetSourceRefreshSettings.EncryptedConnectionKey] = "host-value"
+                }));
+            await independent.SavePropertiesAsync(new SkyCD.SDK.Properties.PropertiesCollection
+            {
+                [LoanKey] = new LoanModel { Borrower = "Bob", Since = "2026-02-02" },
+                ["plugin.note"] = "new"
+            });
+            var hydrated = Assert.IsType<LoanModel>(independent.Properties[LoanKey]);
+            Assert.Equal("Bob", hydrated.Borrower);
+            Assert.Equal("new", independent.Properties["plugin.note"]);
+            Assert.Equal("host-value",
+                ((IndependentCatalog)independent).Repositories.For<CatalogPropertiesDocument>()
+                    .Get(CatalogPropertiesDocument.DocumentId)!.Properties[InternetSourceRefreshSettings.EncryptedConnectionKey]);
+            var raw = ((IndependentCatalog)independent).Repositories.For<CatalogPropertiesDocument>()
+                .Get(CatalogPropertiesDocument.DocumentId)!.Properties;
+            Assert.True(raw.TryGetOriginalStoredValue(LoanKey, out var baseline));
+            Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(baseline)["legacyExtra"]);
+            Assert.Equal(5L, Assert.IsType<Dictionary<string, object?>>(
+                CatalogRecordProjection.NormalizeStorageContainers(raw["plugin.unregistered"], 0))["value"]);
+        }
+
+        using var temporary = service.CreateTemporaryCatalogRepository();
+        await temporary.Items.ReplaceDocumentsAsync(displayed.Items.ReadDocumentsAsync());
+        Assert.Equal("Alice", Assert.IsType<LoanModel>(temporary.Properties[LoanKey]).Borrower);
+        await temporary.SavePropertiesAsync(new SkyCD.SDK.Properties.PropertiesCollection
+        {
+            [LoanKey] = new LoanModel { Borrower = "Temporary", Since = "2026-03-03" },
+            ["plugin.note"] = "temporary"
+        });
+        Assert.Equal("Temporary", Assert.IsType<LoanModel>(temporary.Properties[LoanKey]).Borrower);
+        Assert.Equal("temporary", temporary.Properties["plugin.note"]);
+    }
+
+    [Fact]
+    public async Task DisplayedCatalogPersistsCatalogPropertiesAndPreservesHostValues()
+    {
+        CatalogPropertyModelRegistry.SetPluginModels([], [new(LoanKey, typeof(LoanModel))]);
+        using var workspace = new TestWorkspace();
+        using var databaseManager = new DatabaseManager();
+        databaseManager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(databaseManager);
+        var entries = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        entries.Save("entry", new CatalogDocument { Id = "entry", Name = "Entry" });
+        var propertiesRepository = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
+        propertiesRepository.Replace(new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            [LoanKey] = RawLoan("Alice", "2026-01-01", "keep-me"),
+            ["plugin.unregistered"] = new Dictionary<string, object?> { ["value"] = 5L },
+            [InternetSourceRefreshSettings.EncryptedConnectionKey] = "host-value"
+        }));
+        var state = new OpenCatalogState();
+        state.Attach(entries);
+        using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception, catalogDatabases: databaseManager);
+        var service = catalogHost.ForPlugin("catalog-properties-displayed-test");
+        using var displayed = service.GetCatalogRepository();
+
+        await displayed.SavePropertiesAsync(new SkyCD.SDK.Properties.PropertiesCollection
+        {
+            [LoanKey] = new LoanModel { Borrower = "Bob", Since = "2026-02-02" },
+            ["plugin.note"] = "new",
+            [InternetSourceRefreshSettings.EncryptedConnectionKey] = "plugin-value"
+        });
+
+        var stored = propertiesRepository.ReadProperties();
+        var loan = Assert.IsType<LoanModel>(stored[LoanKey]);
+        Assert.Equal("Bob", loan.Borrower);
+        Assert.Equal("new", stored["plugin.note"]);
+        Assert.Equal("host-value", stored[InternetSourceRefreshSettings.EncryptedConnectionKey]);
+        Assert.Equal(5L, Assert.IsType<Dictionary<string, object?>>(
+            CatalogRecordProjection.NormalizeStorageContainers(stored["plugin.unregistered"], 0))["value"]);
+        Assert.True(stored.TryGetOriginalStoredValue(LoanKey, out var baseline));
+        Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(baseline)["legacyExtra"]);
+        Assert.Equal("Bob", Assert.IsType<LoanModel>(displayed.Properties[LoanKey]).Borrower);
+    }
+
+    [Fact]
+    public void CatalogArrayModelRoundTripsAndPreservesUnknownElementFields()
+    {
+        const string definitionsKey = "plugin.definitions";
+        CatalogPropertyModelRegistry.SetPluginModels([], [new(definitionsKey, typeof(CatalogDefinitionList))]);
+        using var workspace = new TestWorkspace();
+        using var manager = new DatabaseManager();
+        using var connection = manager.Connect("default", workspace.Root);
+        var repository = (CatalogPropertiesDocumentRepository)
+            new RepositoryManager(manager).For<CatalogPropertiesDocument>();
+        repository.Replace(new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            [definitionsKey] = new List<object?>
+            {
+                new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["id"] = "archive", ["name"] = "Archive", ["legacyExtra"] = "keep-me"
+                }
+            }
+        }));
+
+        var loaded = repository.Get(CatalogPropertiesDocument.DocumentId)!;
+        var definitions = Assert.IsType<CatalogDefinitionList>(loaded.Properties[definitionsKey]);
+        var definition = Assert.Single(definitions);
+        Assert.Equal("archive", definition.Id);
+        Assert.Equal("Archive", definition.Name);
+        Assert.True(loaded.Properties.TryGetOriginalStoredValue(definitionsKey, out var baseline));
+        var baselineItem = Assert.IsType<Dictionary<string, object?>>(
+            Assert.IsType<List<object?>>(baseline)[0]);
+        Assert.Equal("keep-me", baselineItem["legacyExtra"]);
+
+        definition.Name = "Archive 2";
+        repository.Save(CatalogPropertiesDocument.DocumentId, loaded);
+
+        using (var stored = repository.Collection.GetDocument(CatalogPropertiesDocument.DocumentId))
+        {
+            var properties = stored!.GetDictionary(nameof(CatalogPropertiesDocument.Properties))!;
+            var graph = Assert.IsType<List<object?>>(
+                CatalogRecordProjection.NormalizeStorageContainers(properties.GetValue(definitionsKey), 0));
+            var item = Assert.IsType<Dictionary<string, object?>>(graph[0]);
+            Assert.Equal("archive", item["id"]);
+            Assert.Equal("Archive 2", item["name"]);
+            Assert.Equal("keep-me", item["legacyExtra"]);
+        }
+
+        CatalogPropertyModelRegistry.SetPluginModels([], []);
+        var disabled = repository.Get(CatalogPropertiesDocument.DocumentId)!;
+        var preserved = Assert.IsType<List<object?>>(
+            CatalogRecordProjection.NormalizeStorageContainers(disabled.Properties[definitionsKey], 0));
+        var preservedItem = Assert.IsType<Dictionary<string, object?>>(preserved[0]);
+        Assert.Equal("Archive 2", preservedItem["name"]);
+        Assert.Equal("keep-me", preservedItem["legacyExtra"]);
+    }
+
+    private static async Task<PropertiesCollection> LoadCatalogPropertiesAsync(FileFormatManager formats,
+        string path, TestWorkspace workspace, string databaseName)
+    {
+        using var databaseManager = new DatabaseManager();
+        using var connection = databaseManager.Connect("default", workspace.GetPath(databaseName));
+        var repositories = new RepositoryManager(databaseManager);
+        await new CatalogLoadService(formats).LoadWithFormatAsync(path,
+            (payload, formatId, _) =>
+            {
+                CatalogImport.ReplaceContents(repositories, payload, formatId, () => { });
+                return 0;
+            }, new Progress<int>());
+        return ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())
+            .ReadProperties();
+    }
+
     private static CatalogDocument RawDocument(string id, string propertyName, object? value) => new()
     {
         Id = id,
@@ -757,14 +1158,14 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         };
 
     private static DiscoveredPlugin Plugin(string propertyName, string id = "fixture.loans",
-        Type? modelType = null) => new()
+        Type? modelType = null, Type? catalogModelType = null) => new()
         {
             Id = id,
             Name = id,
             Version = new Version(1, 0, 0),
             MinHostVersion = new Version(3, 0, 0),
             FileName = id + ".dll",
-            Capabilities = [new LoanPropertyProvider(propertyName, modelType)]
+            Capabilities = [new LoanPropertyProvider(propertyName, modelType, catalogModelType)]
         };
 
     public sealed class TestLiveSourceConfiguration : ILiveSourceConfigurationModel
@@ -778,6 +1179,84 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         public string Borrower { get; set; } = string.Empty;
         public string Since { get; set; } = string.Empty;
         public string Secret { get; set; } = string.Empty;
+    }
+
+    public sealed class CatalogSettingsModel
+    {
+        public string Label { get; set; } = string.Empty;
+    }
+
+    public sealed class CatalogDefinition
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = string.Empty;
+
+        [JsonPropertyName("name")]
+        public string Name { get; set; } = string.Empty;
+    }
+
+    [JsonConverter(typeof(CatalogDefinitionListConverter))]
+    public sealed class CatalogDefinitionList : List<CatalogDefinition>
+    {
+        public CatalogDefinitionList()
+        {
+        }
+
+        public CatalogDefinitionList(IEnumerable<CatalogDefinition> definitions) : base(definitions)
+        {
+        }
+
+        public static bool TryParse(object? stored, out CatalogDefinitionList model)
+        {
+            model = new CatalogDefinitionList();
+            if (stored is string or null || stored is not System.Collections.IEnumerable items)
+            {
+                return false;
+            }
+
+            foreach (var item in items)
+            {
+                if (item is not IReadOnlyDictionary<string, object?> fields ||
+                    !fields.TryGetValue("id", out var rawId) || rawId is not string id ||
+                    string.IsNullOrWhiteSpace(id) ||
+                    !fields.TryGetValue("name", out var rawName) || rawName is not string name ||
+                    string.IsNullOrWhiteSpace(name))
+                {
+                    return false;
+                }
+
+                model.Add(new CatalogDefinition { Id = id, Name = name });
+            }
+
+            return true;
+        }
+    }
+
+    public sealed class CatalogDefinitionListConverter : JsonConverter<CatalogDefinitionList>
+    {
+        public override CatalogDefinitionList Read(ref Utf8JsonReader reader, Type typeToConvert,
+            JsonSerializerOptions options)
+        {
+            var items = JsonSerializer.Deserialize<List<CatalogDefinition>>(ref reader, options);
+            if (items is null)
+            {
+                throw new JsonException("Expected a definition array.");
+            }
+
+            return new CatalogDefinitionList(items);
+        }
+
+        public override void Write(Utf8JsonWriter writer, CatalogDefinitionList value,
+            JsonSerializerOptions options)
+        {
+            writer.WriteStartArray();
+            foreach (var definition in value)
+            {
+                JsonSerializer.Serialize(writer, definition, options);
+            }
+
+            writer.WriteEndArray();
+        }
     }
 
     public sealed class HookModel
@@ -875,16 +1354,59 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         }
     }
 
-    private sealed class LoanPropertyProvider(string propertyName, Type? modelType = null)
-        : ICatalogPropertyModelProvider
+    private sealed class LoanPropertyProvider(string propertyName, Type? modelType = null,
+        Type? catalogModelType = null) : ICatalogPropertyModelProvider
     {
-        public IDictionary<string, Type> PropertyModels { get; } =
+        public IDictionary<string, Type> ItemPropertyModels { get; } =
             new Dictionary<string, Type> { [propertyName] = modelType ?? typeof(LoanModel) };
+
+        public IDictionary<string, Type> CatalogPropertyModels { get; } = catalogModelType is null
+            ? new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
+            {
+                [propertyName] = catalogModelType
+            };
     }
 
     private sealed class SecretProvider(string name) : IHasSecretProperties
     {
         public string[] SecretPropertiesNames => [name];
+    }
+
+    private class PlainMetadataWriter : IFileWriter
+    {
+        public virtual FileFormatDescriptor SupportedFormat => new("plain-metadata", "Plain metadata", [".meta"], [], false, true);
+        public Dictionary<string, object?>? WrittenMetadata { get; private set; }
+
+        public virtual Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+            ICatalogRepository catalog, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
+                catalog.Properties.Select(pair => new FileFormatDataLossItem(
+                    FileFormatDataLossCategories.CatalogMetadata, pair.Key, 1)).ToArray());
+
+        public Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
+        {
+            WrittenMetadata = catalog.Properties.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+            return WriteMarkerAsync(destinationPath, cancellationToken);
+        }
+
+        private static async Task<long> WriteMarkerAsync(string destinationPath,
+            CancellationToken cancellationToken)
+        {
+            var bytes = "written"u8.ToArray();
+            await File.WriteAllBytesAsync(destinationPath, bytes, cancellationToken);
+            return bytes.Length;
+        }
+    }
+
+    private sealed class PreservingMetadataWriter : PlainMetadataWriter
+    {
+        public override FileFormatDescriptor SupportedFormat =>
+            new("preserving-metadata", "Preserving metadata", [".meta"], [], false, true);
+
+        public override Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+            ICatalogRepository catalog, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>([]);
     }
 
     private sealed class SaveJsonWriter : IFileWriter
@@ -894,11 +1416,10 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { CanRead = true };
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
+            ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
             writer.AssessDataLossAsync(fileName, catalog, cancellationToken);
 
-        public Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken) =>
-            writer.WriteAsync(destinationPath, catalog, metadata, cancellationToken);
+        public Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken) =>
+            writer.WriteAsync(destinationPath, catalog, cancellationToken);
     }
 }

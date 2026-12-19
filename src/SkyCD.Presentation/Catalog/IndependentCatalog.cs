@@ -8,16 +8,20 @@ using SkyCD.Core.Catalog;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
+using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Services;
+using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class IndependentCatalog : IWorkingCatalogRepository
+internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogItemRepository
 {
     private readonly OpenCatalogState state = new();
     private readonly DatabaseManager databases;
+    private readonly CatalogPropertiesDocumentRepository propertyRepository;
     private readonly CatalogSnapshotReader snapshots;
     private readonly Func<IReadOnlySet<string>>? resolveSecretNames;
     private readonly SemaphoreSlim mutation = new(1, 1);
@@ -44,6 +48,9 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
         try
         {
             Repositories = new RepositoryManager(databases, null, CatalogCollectionNames.ForCatalog(id));
+            propertyRepository = (CatalogPropertiesDocumentRepository)Repositories.For<CatalogPropertiesDocument>();
+            propertyRepository.PrepareForStorage = document =>
+                CatalogPropertyProtection.ProtectCatalogPropertiesForStorage(document, resolveSecretNames?.Invoke());
             state.Attach((CatalogDocumentRepository)Repositories.For<CatalogDocument>());
             snapshots = new CatalogSnapshotReader(state, resolveSecretNames, isAvailable: () => !disposed);
         }
@@ -55,10 +62,40 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
     }
 
     public string Id { get; }
+    public ICatalogItemRepository Items => this;
     public OpenCatalogState State => state;
     public RepositoryManager Repositories { get; }
     public bool IsTemporary => temporary;
     public void VerifyAccess() => ObjectDisposedException.ThrowIf(disposed, this);
+
+    public SdkProperties Properties
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            return CatalogPropertiesProjection.ReadForPlugin(propertyRepository.ReadProperties(),
+                resolveSecretNames?.Invoke());
+        }
+    }
+
+    public async Task SavePropertiesAsync(SdkProperties properties,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(properties);
+        await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            cancellationToken.ThrowIfCancellationRequested();
+            var existing = propertyRepository.ReadProperties();
+            var replacement = CatalogPropertySave.Merge(existing, properties, resolveSecretNames);
+            propertyRepository.Replace(replacement);
+        }
+        finally
+        {
+            mutation.Release();
+        }
+    }
 
     public IQueryable<CatalogRecord> QueryDocuments()
     {
@@ -135,6 +172,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository
                 : new RepositoryManager(databases);
             CopyMetadata<TagDocument>(sourceRepositories, tag => tag.Id);
             CopyMetadata<VirtualCollectionDocument>(sourceRepositories, collection => collection.Id);
+            CopyMetadata<CatalogPropertiesDocument>(sourceRepositories, document => document.Id);
         }
     }
 

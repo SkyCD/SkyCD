@@ -21,7 +21,7 @@ public sealed partial class CatalogSaveHostApi(
     Func<PluginManager> pluginManager,
     Func<FileFormatManager> formats)
 {
-    private CatalogScopeSnapshot CaptureScope(RepositoryManager catalogRepositories, string catalogId)
+    private CatalogScopeSnapshot CaptureScope(RepositoryManager catalogRepositories)
     {
         var manager = pluginManager();
         var tags = ((TagDocumentRepository)catalogRepositories.For<TagDocument>()).GetOrdered();
@@ -29,45 +29,9 @@ public sealed partial class CatalogSaveHostApi(
             ((VirtualCollectionDocumentRepository)catalogRepositories.For<VirtualCollectionDocument>()).GetOrdered(),
             ((StatusVariantDocumentRepository)catalogRepositories.For<StatusVariantDocument>()).GetOrdered(),
             tags, manager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
-        return new CatalogScopeSnapshot(items, tags, CollectCatalogMetadata(manager, catalogId));
-    }
-
-    internal static string GetCatalogId(OpenCatalogState state)
-    {
-        const string suffix = "_catalog";
-        var name = state.Repository?.Collection.Name;
-        return name is not null && name.EndsWith(suffix, StringComparison.Ordinal)
-            ? name[..^suffix.Length]
-            : state.Identity.Id.ToString("N");
-    }
-
-    internal static IReadOnlyDictionary<string, object?>? CollectCatalogMetadata(
-        PluginManager manager, string catalogId)
-    {
-        Dictionary<string, object?>? metadata = null;
-        foreach (var provider in manager.GetCapabilities<ICatalogMetadataProvider>())
-        {
-            IReadOnlyDictionary<string, object?> sections;
-            try
-            {
-                sections = provider.GetCatalogMetadata(catalogId);
-            }
-            catch (Exception exception)
-            {
-                PluginFailure.Publish(provider.GetType(), "catalog-metadata", exception);
-                continue;
-            }
-
-            foreach (var (key, value) in sections)
-            {
-                metadata ??= new Dictionary<string, object?>(StringComparer.Ordinal);
-                metadata[key] = value;
-            }
-        }
-
-        return metadata is { Count: > 0 } ? metadata : null;
+        return new CatalogScopeSnapshot(items, tags);
     }
 
     private sealed record CatalogScopeSnapshot(IReadOnlyList<FileFormatDataLossItem> Items,
-        IReadOnlyList<TagDocument> Tags, IReadOnlyDictionary<string, object?>? Metadata);
+        IReadOnlyList<TagDocument> Tags);
 }

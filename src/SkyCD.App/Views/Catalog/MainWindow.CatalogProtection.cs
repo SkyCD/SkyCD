@@ -37,9 +37,19 @@ public partial class MainWindow
         entries.SelectMany(entry => entry.Properties).Where(property => CatalogPropertyProtection.ContainsEncryptedField(property.Key, property.Value))
             .ToArray();
 
-    private async Task<string?> RequestCatalogPasswordAsync(KeyValuePair<string, object?>[] properties, string? initialPassword)
+    private static KeyValuePair<string, object?>[] GetProtectedCatalogProperties(
+        IEnumerable<KeyValuePair<string, object?>> properties) =>
+        properties.Where(property => CatalogPropertyProtection.ContainsEncryptedCatalogField(property.Key, property.Value))
+            .ToArray();
+
+    private async Task<string?> RequestCatalogPasswordAsync(KeyValuePair<string, object?>[] properties,
+        string? initialPassword, KeyValuePair<string, object?>[]? catalogProperties = null)
     {
-        if (await Task.Run(() => CatalogPropertyProtection.CanUnlock(properties, initialPassword)))
+        bool CanUnlock(string? password) =>
+            CatalogPropertyProtection.CanUnlock(properties, password) &&
+            CatalogPropertyProtection.CanUnlockCatalog(catalogProperties ?? [], password);
+
+        if (await Task.Run(() => CanUnlock(initialPassword)))
         {
             return initialPassword;
         }
@@ -49,7 +59,7 @@ public partial class MainWindow
         {
             var password = await new CatalogPasswordWindow(AppUiKeys.CatalogPasswordTitle, prompt, AppUiKeys.CatalogPasswordUnlock)
                 .ShowDialog<string?>(this);
-            if (password is null || await Task.Run(() => CatalogPropertyProtection.CanUnlock(properties, password)))
+            if (password is null || await Task.Run(() => CanUnlock(password)))
             {
                 return password;
             }
@@ -98,8 +108,10 @@ public partial class MainWindow
             return true;
         }
 
+        var catalogProperties = openCatalogState.PropertiesRepository?.ReadProperties();
         var password = await RequestCatalogPasswordAsync(GetProtectedProperties(vm.GetAllCatalogEntries()),
-            CatalogPropertyProtection.DefaultPassword);
+            CatalogPropertyProtection.DefaultPassword,
+            catalogProperties is null ? null : GetProtectedCatalogProperties(catalogProperties));
         if (!ReferenceEquals(DataContext, vm) || password is null)
         {
             return false;

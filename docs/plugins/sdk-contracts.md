@@ -253,17 +253,20 @@ Before writing a catalog, the host asks the routed writer what the target format
 shows a confirmation dialog when anything would be lost. Declining never creates, truncates or replaces
 the file.
 
-- `IFileWriter.AssessDataLossAsync(fileName, catalog, cancellationToken)` receives a read-only
-  repository for the output and returns the entry data-loss items. The default implementation
-  returns an empty list. Implementations can filter, count and project data directly in the
-  catalog store.
-- `IFileWriter.WriteAsync(destinationPath, catalog, metadata, cancellationToken)` receives a
-  repository for the same catalog selection, with protected properties prepared for writing.
+- `IFileWriter.AssessDataLossAsync(fileName, catalog, cancellationToken)` receives a catalog
+  repository for the output and returns the data-loss items. The default implementation returns an
+  empty list. Implementations access entries through `ICatalogRepository.Items` and can filter, count
+  and project data directly in the catalog store.
+- `IFileWriter.WriteAsync(destinationPath, catalog, cancellationToken)` receives a repository for the
+  same catalog selection, with protected properties prepared for writing. Catalog-wide properties are
+  available from `ICatalogRepository.Properties`, while catalog entries are exposed through
+  `ICatalogRepository.Items` (`ICatalogItemRepository`).
 - Each `FileFormatDataLossItem` has `Category`, `Name`, `AffectedCount` and an optional `Sample`.
 - Get the application's repository with `ICatalogService.GetCatalogRepository()` or pass an
   opaque identifier to work with a named catalog. Call `CreateTemporaryCatalogRepository()`
   to prepare a temporary selection. Dispose repositories when finished. Temporary working
-  collections are removed on disposal.
+  collections are removed on disposal. Item reads, queries and mutations live on the separate
+  `ICatalogItemRepository` view exposed as `ICatalogRepository.Items`.
 - Categories come from `FileFormatDataLossCategories` (`entries`, `collections`, `statuses`, `loans`,
   `borrowers`, `scanExclusions`, `aiScanExclusions`). Entry item names come from
   `FileFormatDataLossFields`; custom property losses use one item per key named `property:<key>`.
@@ -273,8 +276,8 @@ the file.
   `ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` and returning `CatalogAuxiliaryDataGroup` values.
 - The host dialog localizes categories and fields, groups items with counts and examples, and defaults to
   "No, Do Not Save" (Esc closes without writing).
-- The `metadata` dictionary carries the catalog-wide data to writers. Formats that preserve
-  metadata serialize this data alongside records; see [json-catalog.md](json-catalog.md).
+- Catalog-wide properties travel on `ICatalogRepository.Properties`. Formats that preserve them
+  serialize these properties alongside records; see [json-catalog.md](json-catalog.md).
 
 ## Plugin icon (SDK 3.0)
 

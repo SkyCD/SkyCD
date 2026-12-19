@@ -16,10 +16,10 @@ internal sealed class NativeJsonExportFixture : IFileExporter
     public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { DisplayName = "Fixture JSON export" };
 
     public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
-        ((IFileWriter)writer).AssessDataLossAsync(fileName, catalog, cancellationToken);
+        ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
+        writer.AssessDataLossAsync(fileName, catalog, cancellationToken);
 
-    public Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken) =>
-        writer.WriteAsync(destinationPath, catalog, metadata, cancellationToken);
+    public Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog,
+            CancellationToken cancellationToken) =>
+        writer.WriteAsync(destinationPath, catalog, cancellationToken);
 }

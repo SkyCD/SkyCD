@@ -29,36 +29,6 @@ internal static class CatalogPayloadMetadata
             }
         }
 
-        IEnumerable<KeyValuePair<string, JsonElement>> fields = payload switch
-        {
-            CatalogFileImport import => import.Sections,
-            JsonElement { ValueKind: JsonValueKind.Object } json => json.EnumerateObject()
-                .Select(property => KeyValuePair.Create(property.Name, property.Value)),
-            IReadOnlyDictionary<string, object?> values => values.Where(field => field.Value is JsonElement)
-                .Select(field => KeyValuePair.Create(field.Key, (JsonElement)field.Value!)),
-            _ => []
-        };
-        foreach (var (key, value) in fields)
-        {
-            if (key is "nodes" or "items" or "entries" or "catalogScope" or CatalogScopeDataService.TagDefinitionsName)
-            {
-                continue;
-            }
-
-            var count = value.ValueKind switch
-            {
-                JsonValueKind.Array => value.GetArrayLength(),
-                JsonValueKind.Object => value.EnumerateObject().Count(),
-                JsonValueKind.Null or JsonValueKind.Undefined => 0,
-                JsonValueKind.String when string.IsNullOrWhiteSpace(value.GetString()) => 0,
-                _ => 1
-            };
-            if (count > 0)
-            {
-                scope.Add(new FileFormatDataLossItem("catalogMetadata", key, count));
-            }
-        }
-
         return scope;
     }
 

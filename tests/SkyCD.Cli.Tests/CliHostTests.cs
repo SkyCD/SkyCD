@@ -497,7 +497,7 @@ public sealed partial class CliHostTests
     }
 
     [Fact]
-    public async Task Convert_AscdThroughAscd_PreservesCatalogMetadata()
+    public async Task Convert_AscdThroughAscd_PreservesEntriesAndTags()
     {
         using var workspace = new TestWorkspace();
         var inputPath = workspace.GetPath("catalog.ascd");
@@ -505,8 +505,7 @@ public sealed partial class CliHostTests
         await WriteAscdFixtureAsync(inputPath, """
             {"schemaVersion":"skycd.catalog.v1","payload":{
                 "nodes":[{"id":"folder","name":"Root","type":"Folder"}],
-                "tagDefinitions":[{"id":"favorite","name":"Favorite"}],
-                "locationDefinitions":[{"id":"shelf","name":"Shelf"}]
+                "tagDefinitions":[{"id":"favorite","name":"Favorite"}]
             }}
             """);
         using var output = new StringWriter();
@@ -520,7 +519,6 @@ public sealed partial class CliHostTests
 
         Assert.True(converted.ExitCode == CliExitCodes.Success, error.ToString());
         Assert.DoesNotContain("tagDefinitions", error.ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("locationDefinitions", error.ToString(), StringComparison.Ordinal);
         Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["open", outputPath])).ExitCode);
 
         await using (var file = File.OpenRead(outputPath))
@@ -536,7 +534,6 @@ public sealed partial class CliHostTests
         using var roundTrip = JsonDocument.Parse(await File.ReadAllTextAsync(roundTripPath));
         var payload = roundTrip.RootElement.GetProperty("payload");
         Assert.Equal("Favorite", payload.GetProperty("tagDefinitions")[0].GetProperty("name").GetString());
-        Assert.Equal("Shelf", payload.GetProperty("locationDefinitions")[0].GetProperty("name").GetString());
         Assert.Equal("Root", payload.GetProperty("nodes")[0].GetProperty("name").GetString());
     }
 

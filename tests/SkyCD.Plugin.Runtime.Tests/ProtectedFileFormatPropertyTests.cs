@@ -31,7 +31,7 @@ public sealed class ProtectedFileFormatPropertyTests
             protectionPassword: () => "later active catalog password");
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("catalog.json");
-        await manager.WriteCatalogPartAsync("test", path, Records(CreateRecord(Secret)), null, "snapshot password");
+        await manager.WriteCatalogPartAsync("test", path, Records(CreateRecord(Secret)), "snapshot password");
 
         Assert.True(encryption.IsPropertyEncrypted(writer.ValueVisibleDuringWrite));
         Assert.Equal(Secret, await ReadAsync(CreateManager("snapshot password"), path));
@@ -194,7 +194,7 @@ public sealed class ProtectedFileFormatPropertyTests
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = value, ["title"] = "public title" }
         };
 
-    private static ICatalogReadRepository Records(CatalogRecord record) =>
+    private static ICatalogRepository Records(CatalogRecord record) =>
         new CatalogRecordCollection([record]);
 
     private static async Task<object?> ReadAsync(FileFormatManager manager, string path)
@@ -227,10 +227,9 @@ public sealed class ProtectedFileFormatPropertyTests
             yield return CreateRecord(encryption.Parse(SecretName, serialized));
         }
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
         {
-            var records = catalog.ReadDocumentsAsync(cancellationToken);
+            var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
             var record = await records.SingleAsync(cancellationToken);
             ValueVisibleDuringWrite = encryption.Parse(SecretName, record.Properties[SecretName]);
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);

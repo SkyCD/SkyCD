@@ -45,8 +45,7 @@ internal sealed class ConvertCommand : ICliPluginCapability, ISupportsJsonOutput
             context.JsonOutput,
             context.FileFormatManager,
             context.CancellationToken,
-            context.ImportCapabilities,
-            context.MetadataProviders);
+            context.ImportCapabilities);
     }
 
     private static async Task<CliExitCodes> ExecuteConvertAsync(
@@ -61,8 +60,7 @@ internal sealed class ConvertCommand : ICliPluginCapability, ISupportsJsonOutput
         bool jsonOutput,
         FileFormatManager fileFormatManager,
         CancellationToken cancellationToken,
-        IReadOnlyList<SkyCD.SDK.Capabilities.Catalog.ICatalogImportPluginCapability>? importCapabilities = null,
-        IReadOnlyList<SkyCD.SDK.Capabilities.Catalog.ICatalogMetadataProvider>? metadataProviders = null)
+        IReadOnlyList<SkyCD.SDK.Capabilities.Catalog.ICatalogImportPluginCapability>? importCapabilities = null)
     {
         if (string.IsNullOrWhiteSpace(inputPath) || string.IsNullOrWhiteSpace(outputPath))
         {
@@ -85,7 +83,7 @@ internal sealed class ConvertCommand : ICliPluginCapability, ISupportsJsonOutput
             return CliExitCodes.InvalidArguments;
         }
 
-        var (resolvedInputFormat, resolvedOutputFormat, dataLoss) = await new CatalogConversion(fileFormatManager, importCapabilities, metadataProviders)
+        var (resolvedInputFormat, resolvedOutputFormat, dataLoss) = await new CatalogConversion(fileFormatManager, importCapabilities)
             .ConvertAsync(fullInputPath, fullOutputPath, inputFormat, outputFormat, overwrite, cancellationToken);
 
         foreach (var item in dataLoss.DistinctBy(item => (item.Category, item.Name, item.AffectedCount)))

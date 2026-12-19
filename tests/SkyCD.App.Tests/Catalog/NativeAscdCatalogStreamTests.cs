@@ -70,7 +70,7 @@ public sealed partial class NativeAscdCatalogStreamTests
     }
 
     [Fact]
-    public async Task HostSaveAndLoad_RoundTripsRecordTreeAndPluginMetadataThroughNativeCodec()
+    public async Task HostSaveAndLoad_RoundTripsRecordTreeAndItemLocationThroughNativeCodec()
     {
         const string protectedValue = "skycd:protected:v1:already-protected";
         using var workspace = new TestWorkspace();
@@ -87,18 +87,6 @@ public sealed partial class NativeAscdCatalogStreamTests
         var formats = new FileFormatManager([native]);
         var file = workspace.GetPath("catalog.ascd");
         var tag = new TagDocument { Id = "photos", Name = "Photos VALUES (2026)" };
-        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
-            ["locationDefinitions"] = new[]
-            {
-                new Dictionary<string, object?>(StringComparer.Ordinal)
-                {
-                    ["id"] = "room",
-                    ["name"] = "Archive room",
-                    ["floor"] = "2"
-                }
-            }
-        };
         CatalogDocument[] documents =
         [
             new()
@@ -134,7 +122,8 @@ public sealed partial class NativeAscdCatalogStreamTests
                     ["skycd.item_location"] = new Dictionary<string, object?>
                     {
                         ["sourceId"] = "room",
-                        ["name"] = "Archive room"
+                        ["name"] = "Archive room",
+                        ["floor"] = "2"
                     }
                 })
             }
@@ -146,7 +135,7 @@ public sealed partial class NativeAscdCatalogStreamTests
             {
                 Assert.Equal("propertyNameOlderReaderCompatibility", Assert.Single(preview.Items).Name);
                 return Task.FromResult(true);
-            }, selectedFormatId: "legacy-ascd", tagDefinitions: [tag], catalogMetadata: metadata));
+            }, selectedFormatId: "legacy-ascd", tagDefinitions: [tag]));
 
         var loaded = await LoadAsync(formats, file, repositories);
         Assert.Equal(2, loaded.Count);
@@ -171,14 +160,9 @@ public sealed partial class NativeAscdCatalogStreamTests
             CatalogRecordProjection.NormalizeStorageContainers(photo.Properties["skycd.item_location"], 0));
         Assert.Equal("room", assignment["sourceId"]);
         Assert.Equal("Archive room", assignment["name"]);
+        Assert.Equal("2", assignment["floor"]);
         Assert.Equal(tag.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(photo.Properties["Tags"])));
         Assert.Equal(tag.Name, Assert.Single(tags.GetAll()).Name);
-
-        var imported = await CatalogFileImport.ReadAsync(formats.ReadCatalog(file, "legacy-ascd"),
-            System.Threading.CancellationToken.None);
-        var definition = Assert.Single(imported.Sections["locationDefinitions"].EnumerateArray());
-        Assert.Equal("room", definition.GetProperty("id").GetString());
-        Assert.Equal("2", definition.GetProperty("floor").GetString());
     }
 
     [Fact]

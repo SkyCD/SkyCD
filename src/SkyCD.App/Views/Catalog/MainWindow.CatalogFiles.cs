@@ -11,7 +11,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -154,6 +153,14 @@ public partial class MainWindow
         }
     }
 
+    private void WireCatalogPropertiesStorage()
+    {
+        if (openCatalogState.PropertiesRepository is { } repository)
+        {
+            repository.PrepareForStorage = document => fileFormatManager.ProtectForStorage(document);
+        }
+    }
+
     private sealed class CatalogFileActions(MainWindow window)
     {
         private static readonly Lazy<TextWriter> exportErrorWriter = new(CliStdIo.CreateErrorWriter);
@@ -213,8 +220,8 @@ public partial class MainWindow
 
             CatalogPropertyProtection.CatalogPassword = null;
             CatalogPropertyProtection.NextSavePassword = null;
-            window.openCatalogState.FormatMetadata = null;
             newCatalog.AttachOpenCatalogState(window.openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
+            window.WireCatalogPropertiesStorage();
             window.DataContext = newCatalog;
             window.openCatalogState.AdvanceGeneration();
             window.sessionState.SaveCatalogPath(null);
@@ -374,28 +381,23 @@ public partial class MainWindow
             try
             {
                 var tags = ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered();
-                var catalogId = CatalogSaveHostApi.GetCatalogId(window.openCatalogState);
-                var catalogMetadata = CatalogSaveHostApi.CollectCatalogMetadata(window.pluginManager, catalogId);
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
                     tags,
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
-                var source = new CatalogWriteSource(window.openCatalogState, tags, catalogMetadata,
+                var source = new CatalogWriteSource(window.openCatalogState, tags,
                     CatalogSaveHostApi.GetCatalogSecretPropertyNames(window.pluginManager));
                 var savedFormatId = await new CatalogSaveService(window.fileFormatManager).SaveRepositoryAsync(
                     targetPath, selectedFormatId, source, scopeItems,
                     choosingDestination ? preview => ConfirmSaveDataLossAsync(preview) : null,
-                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null, forExport: false,
-                    sourceMetadata: window.openCatalogState.FormatMetadata);
+                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null, forExport: false);
                 if (savedFormatId is null)
                 {
                     window.logger.LogInformation("Catalog save was declined.");
                     return false;
                 }
 
-                if (window.openCatalogState.FormatMetadata?.AppliesTo(savedFormatId) == false)
-                    window.openCatalogState.FormatMetadata = null;
                 if (saveAs) vm.CompleteSaveCatalogAs(targetPath, savedFormatId);
                 else vm.CompleteSaveCatalog(targetPath, savedFormatId);
                 window.sessionState.SaveCatalogPath(targetPath);
@@ -478,20 +480,17 @@ public partial class MainWindow
             {
                 var selectedIndex = result.SelectedFileType is { } fileType ? filters.IndexOf(fileType) : -1;
                 var tags = ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered();
-                var catalogId = CatalogSaveHostApi.GetCatalogId(window.openCatalogState);
-                var catalogMetadata = CatalogSaveHostApi.CollectCatalogMetadata(window.pluginManager, catalogId);
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered(),
                     tags,
                     window.pluginManager.GetCapabilities<ICatalogAuxiliaryDataProvider>());
-                var source = new CatalogWriteSource(window.openCatalogState, tags, catalogMetadata,
+                var source = new CatalogWriteSource(window.openCatalogState, tags,
                     CatalogSaveHostApi.GetCatalogSecretPropertyNames(window.pluginManager));
                 var exportedFormatId = await new CatalogSaveService(manager).SaveRepositoryAsync(
                     targetPath, selectedIndex >= 0 ? formats[selectedIndex].FormatId : null, source, scopeItems,
                     preview => ConfirmSaveDataLossAsync(preview),
-                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null, forExport: true,
-                    sourceMetadata: window.openCatalogState.FormatMetadata);
+                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null, forExport: true);
                 if (exportedFormatId is null)
                     return;
 
@@ -603,29 +602,33 @@ public partial class MainWindow
             var previousCatalogPath = window.openCatalogState.Path;
             var previousCatalogPassword = CatalogPropertyProtection.CatalogPassword;
             var hasLockedProperties = false;
-            CatalogFormatMetadata? loadedMetadata = null;
             window.openCatalogState.Path = localPath;
             window.openCatalogState.Attach(window.catalogRepository);
+            window.WireCatalogPropertiesStorage();
             var loaded = false;
             try
             {
                 reloadedViewModel = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
                     () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
-                        loadedMetadata = CatalogFormatMetadata.Capture(payload, formatId);
                         var entries = CatalogImport.ReplaceContents(window.repositoryManager, payload, formatId,
-                            () => nativeJsonPropertyFallbackCount++, importProgress, beforeReplace: documents =>
+                            () => nativeJsonPropertyFallbackCount++, importProgress,
+                            beforeReplaceWithCatalog: (documents, catalogProperties) =>
                             {
                                 var protectedProperties = GetProtectedProperties(documents);
+                                var protectedCatalogProperties = GetProtectedCatalogProperties(catalogProperties);
                                 var password = CatalogPropertyProtection.DefaultPassword;
-                                if (!CatalogPropertyProtection.CanUnlock(protectedProperties, password))
+                                if (!CatalogPropertyProtection.CanUnlock(protectedProperties, password) ||
+                                    !CatalogPropertyProtection.CanUnlockCatalog(protectedCatalogProperties, password))
                                 {
                                     password = Dispatcher.UIThread.InvokeAsync(() =>
-                                        window.RequestCatalogPasswordAsync(protectedProperties, null)).GetAwaiter().GetResult();
+                                        window.RequestCatalogPasswordAsync(protectedProperties, null,
+                                            protectedCatalogProperties)).GetAwaiter().GetResult();
                                 }
 
                                 CatalogPropertyProtection.CatalogPassword = password;
-                                hasLockedProperties = protectedProperties.Length > 0 && password is null;
+                                hasLockedProperties = (protectedProperties.Length > 0 ||
+                                    protectedCatalogProperties.Length > 0) && password is null;
                             }, afterCommit: window.openCatalogState.AdvanceGeneration,
                             reportMalformedTypedProperty: key => malformedTypedProperties.Add(key));
 
@@ -658,15 +661,12 @@ public partial class MainWindow
                 window.SaveAppOptions(options);
                 reloadedViewModel.CompleteOpenCatalog();
                 reloadedViewModel.AttachOpenCatalogState(window.openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
-                window.openCatalogState.FormatMetadata = loadedMetadata;
+                window.WireCatalogPropertiesStorage();
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
                 var outcome = await ServiceProvider.Resolve<CatalogImportExtensionManager>()
-                    .RunAsync(imported,
-                        loadedMetadata?.Sections ??
-                        (IReadOnlyDictionary<string, JsonElement>)new Dictionary<string, JsonElement>(),
-                        CatalogSaveHostApi.GetCatalogId(window.openCatalogState), TimeSpan.FromSeconds(30));
+                    .RunAsync(imported, TimeSpan.FromSeconds(30));
                 if (outcome.Warnings.Count > 0 && window.DataContext is MainWindowViewModel activeCatalog)
                 {
                     activeCatalog.StatusText = LocalizationService.Current.Format(AppUiKeys.PluginImportWarnings,

@@ -205,8 +205,7 @@ public sealed class FileFormatAtomicWriteTests
 
         public FileFormatDescriptor SupportedFormat { get; }
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken = default)
+        public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken = default)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             await target.WriteAsync(NewPayload, cancellationToken);

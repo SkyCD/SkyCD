@@ -1,6 +1,11 @@
 using SkyCD.Core.Catalog;
 using System;
+using System.Linq;
+using System.Reflection;
 using System.Threading;
+using SkyCD.Database.CouchbaseLite;
+using SkyCD.Database.CouchbaseLite.Attributes;
+using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 
 namespace SkyCD.Presentation.Catalog;
@@ -16,13 +21,14 @@ public sealed class OpenCatalogState
 
     internal sealed record CatalogIdentity(Guid Id, int Generation);
 
-    internal CatalogFormatMetadata? FormatMetadata { get; set; }
-
     internal CatalogIdentity Identity => Volatile.Read(ref identity);
     internal int Generation => Identity.Generation;
 
     /// <summary>Gets the repository of the open catalog, or null when no catalog is open.</summary>
     public CatalogDocumentRepository? Repository { get; private set; }
+
+    /// <summary>Gets the repository of the open catalog's properties, or null when no catalog is open.</summary>
+    public CatalogPropertiesDocumentRepository? PropertiesRepository { get; private set; }
 
     /// <summary>Gets or sets the on-disk path of the open catalog, or null when none is open.</summary>
     public string? Path
@@ -82,13 +88,49 @@ public sealed class OpenCatalogState
     /// <summary>Attaches the repository of a newly opened catalog.</summary>
     public void Attach(CatalogDocumentRepository? repository)
     {
-        if (repository is not null && ReferenceEquals(Repository, repository))
+        var sameRepository = repository is not null && ReferenceEquals(Repository, repository);
+        Repository = repository;
+        PropertiesRepository = repository is null ? null : OpenPropertiesRepository(repository);
+        if (sameRepository)
         {
             return;
         }
 
-        Repository = repository;
         AdvanceGeneration();
         Changed?.Invoke(this, repository is null ? OpenCatalogChange.Closed : OpenCatalogChange.Opened);
+    }
+
+    private static CatalogPropertiesDocumentRepository? OpenPropertiesRepository(CatalogDocumentRepository catalog)
+    {
+        try
+        {
+            var catalogCollection = catalog.Collection;
+            if (catalogCollection is null)
+            {
+                return null;
+            }
+
+            var mapping = typeof(CatalogPropertiesDocument)
+                .GetCustomAttributes(typeof(CouchbaseDocument), inherit: false)
+                .OfType<CouchbaseDocument>()
+                .FirstOrDefault();
+            if (mapping is null || string.IsNullOrWhiteSpace(mapping.CollectionName))
+            {
+                return null;
+            }
+
+            var name = CatalogCollectionNames.Sibling(catalogCollection.Name, typeof(CatalogPropertiesDocument),
+                mapping.CollectionName);
+            var database = catalogCollection.Database;
+            var collection = database.GetCollection(name, global::Couchbase.Lite.Collection.DefaultScopeName)
+                ?? database.CreateCollection(name, global::Couchbase.Lite.Collection.DefaultScopeName);
+            var repository = new CatalogPropertiesDocumentRepository();
+            repository.Initialize(typeof(CatalogPropertiesDocument), name, collection);
+            return repository;
+        }
+        catch
+        {
+            return null;
+        }
     }
 }

@@ -30,8 +30,6 @@ public sealed class CatalogImportExtensionManager
 
     public async Task<CatalogImportResult> RunAsync(
         IReadOnlyList<CatalogRecord> entries,
-        IReadOnlyDictionary<string, System.Text.Json.JsonElement> metadata,
-        string catalogId,
         TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {
@@ -48,7 +46,7 @@ public sealed class CatalogImportExtensionManager
                 var token = linkedCts.Token;
                 // The callback can block before returning a task or continue after cancellation.
                 var execution = Task.Run(
-                    () => capability.OnCatalogImportedAsync(entries, metadata, catalogId, token), token);
+                    () => capability.OnEntriesImportedAsync(entries, token), token);
                 _ = execution.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
                     TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
                     TaskScheduler.Default);

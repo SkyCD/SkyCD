@@ -19,32 +19,92 @@ public static class CatalogPropertyModelRegistry
 {
     private const string ProtectedPrefix = "skycd:protected:v1:";
 
-    private static readonly KeyValuePair<string, Type>[] BuiltInModels =
+    private static readonly KeyValuePair<string, Type>[] BuiltInItemModels =
     [
         new(KnownPropertyKeys.LiveSourceConfiguration, typeof(ILiveSourceConfigurationModel))
     ];
 
-    private static volatile Snapshot snapshot = CreateSnapshot(BuiltInModels, Array.Empty<KeyValuePair<string, Type>>());
+    private static readonly KeyValuePair<string, Type>[] BuiltInCatalogModels = [];
 
-    public static IReadOnlyDictionary<string, Type> Registrations => snapshot.Models;
+    private static volatile RegistrySnapshot snapshot = CreateSnapshot(BuiltInItemModels,
+        Array.Empty<KeyValuePair<string, Type>>(), BuiltInCatalogModels, Array.Empty<KeyValuePair<string, Type>>());
 
-    public static bool IsRegisteredProperty(string propertyName) =>
-        !string.IsNullOrWhiteSpace(propertyName) && snapshot.ByName.ContainsKey(propertyName);
+    public static IReadOnlyDictionary<string, Type> Registrations => snapshot.Item.Models;
 
-    public static void SetPluginModels(IEnumerable<KeyValuePair<string, Type>>? pluginModels)
+    public static IReadOnlyDictionary<string, Type> CatalogRegistrations => snapshot.Catalog.Models;
+
+    public static bool IsRegisteredProperty(string propertyName) => IsRegisteredProperty(propertyName, CatalogPropertyScope.Item);
+
+    public static bool IsRegisteredCatalogProperty(string propertyName) => IsRegisteredProperty(propertyName, CatalogPropertyScope.Catalog);
+
+    public static void SetPluginModels(IEnumerable<KeyValuePair<string, Type>>? pluginModels,
+        IEnumerable<KeyValuePair<string, Type>>? catalogPluginModels = null)
     {
-        var models = pluginModels?.ToArray() ?? Array.Empty<KeyValuePair<string, Type>>();
-        snapshot = CreateSnapshot(BuiltInModels, models);
+        var itemModels = pluginModels?.ToArray() ?? Array.Empty<KeyValuePair<string, Type>>();
+        var catalogModels = catalogPluginModels?.ToArray() ?? Array.Empty<KeyValuePair<string, Type>>();
+        snapshot = CreateSnapshot(BuiltInItemModels, itemModels, BuiltInCatalogModels, catalogModels);
     }
 
-    public static bool IsRegisteredModelValue(object? value)
+    public static bool IsRegisteredModelValue(object? value) =>
+        IsRegisteredModelValue(value, CatalogPropertyScope.Item);
+
+    public static bool IsRegisteredCatalogModelValue(object? value) =>
+        IsRegisteredModelValue(value, CatalogPropertyScope.Catalog);
+
+    public static bool TrySerializeModelValue(object? value, out object? serialized) =>
+        TrySerializeModelValue(value, CatalogPropertyScope.Item, out serialized);
+
+    public static bool TrySerializeCatalogModelValue(object? value, out object? serialized) =>
+        TrySerializeModelValue(value, CatalogPropertyScope.Catalog, out serialized);
+
+    public static bool TrySerializeModel(
+        string? propertyName,
+        object? value,
+        bool hasStoredBaseline,
+        object? storedBaseline,
+        out object? serialized) =>
+        TrySerializeModel(CatalogPropertyScope.Item, propertyName, value, hasStoredBaseline, storedBaseline, out serialized);
+
+    public static bool TrySerializeCatalogModel(
+        string? propertyName,
+        object? value,
+        bool hasStoredBaseline,
+        object? storedBaseline,
+        out object? serialized) =>
+        TrySerializeModel(CatalogPropertyScope.Catalog, propertyName, value, hasStoredBaseline, storedBaseline, out serialized);
+
+    public static bool TryConvertProperty(string propertyName, object? stored, out object? value) =>
+        TryConvertProperty(CatalogPropertyScope.Item, propertyName, stored, out value);
+
+    public static bool TryConvertCatalogProperty(string propertyName, object? stored, out object? value) =>
+        TryConvertProperty(CatalogPropertyScope.Catalog, propertyName, stored, out value);
+
+    public static PropertiesCollection SerializeCollectionForStorage(PropertiesCollection source) =>
+        SerializeCollection(source, CatalogPropertyScope.Item);
+
+    public static PropertiesCollection SerializeCatalogCollectionForStorage(PropertiesCollection source) =>
+        SerializeCollection(source, CatalogPropertyScope.Catalog);
+
+    internal static bool TryGetRegistration(string propertyName, out Registration registration) =>
+        TryGetRegistration(CatalogPropertyScope.Item, propertyName, out registration);
+
+    internal static HydrationResult Hydrate(string propertyName, object? stored) =>
+        Hydrate(CatalogPropertyScope.Item, propertyName, stored);
+
+    internal static HydrationResult HydrateCatalog(string propertyName, object? stored) =>
+        Hydrate(CatalogPropertyScope.Catalog, propertyName, stored);
+
+    private static bool IsRegisteredProperty(string propertyName, CatalogPropertyScope scope) =>
+        !string.IsNullOrWhiteSpace(propertyName) && GetScope(scope).ByName.ContainsKey(propertyName);
+
+    private static bool IsRegisteredModelValue(object? value, CatalogPropertyScope scope)
     {
         if (value is null)
         {
             return false;
         }
 
-        var current = snapshot;
+        var current = GetScope(scope);
         var valueType = value.GetType();
         if (current.ByType.ContainsKey(valueType))
         {
@@ -54,10 +114,11 @@ public static class CatalogPropertyModelRegistry
         return current.Models.Values.Any(modelType => modelType.IsAssignableFrom(valueType));
     }
 
-    public static bool TrySerializeModelValue(object? value, out object? serialized) =>
-        TrySerializeModel(propertyName: null, value, hasStoredBaseline: false, storedBaseline: null, out serialized);
+    private static bool TrySerializeModelValue(object? value, CatalogPropertyScope scope, out object? serialized) =>
+        TrySerializeModel(scope, propertyName: null, value, hasStoredBaseline: false, storedBaseline: null, out serialized);
 
-    public static bool TrySerializeModel(
+    private static bool TrySerializeModel(
+        CatalogPropertyScope scope,
         string? propertyName,
         object? value,
         bool hasStoredBaseline,
@@ -65,7 +126,7 @@ public static class CatalogPropertyModelRegistry
         out object? serialized)
     {
         serialized = value;
-        if (value is null || !TryResolveRegistration(propertyName, value, out var registration))
+        if (value is null || !TryResolveRegistration(scope, propertyName, value, out var registration))
         {
             return false;
         }
@@ -74,18 +135,11 @@ public static class CatalogPropertyModelRegistry
         {
             var element = JsonSerializer.SerializeToElement(value, value.GetType(), JsonSerializerOptions.Web);
             var graph = NormalizeJsonElement(element);
-            if (hasStoredBaseline && graph is Dictionary<string, object?> output &&
-                TryNormalizeBaseline(storedBaseline, out var normalizedBaseline) &&
-                normalizedBaseline is Dictionary<string, object?> baseline)
+            if (hasStoredBaseline && graph is not null &&
+                TryNormalizeBaseline(storedBaseline, out var normalizedBaseline))
             {
-                var declaredNames = registration.GetDeclaredNames(value.GetType());
-                foreach (var (key, preserved) in baseline)
-                {
-                    if (!declaredNames.Contains(key))
-                    {
-                        output[key] = preserved;
-                    }
-                }
+                graph = PreserveUnknownFields(graph, normalizedBaseline,
+                    registration.GetDeclaredNames(value.GetType()), registration, value.GetType());
             }
 
             serialized = graph;
@@ -104,10 +158,52 @@ public static class CatalogPropertyModelRegistry
         }
     }
 
-    public static bool TryConvertProperty(string propertyName, object? stored, out object? value)
+    private static object PreserveUnknownFields(object graph, object? baseline, HashSet<string> declaredNames,
+        Registration registration, Type runtimeType)
+    {
+        if (graph is Dictionary<string, object?> output &&
+            baseline is Dictionary<string, object?> storedDictionary)
+        {
+            foreach (var (key, preserved) in storedDictionary)
+            {
+                if (!declaredNames.Contains(key) && !output.ContainsKey(key))
+                {
+                    output[key] = preserved;
+                }
+            }
+
+            return output;
+        }
+
+        if (graph is List<object?> outputList &&
+            baseline is List<object?> storedList &&
+            registration.GetElementDeclaredNames(runtimeType) is { } elementNames)
+        {
+            var count = Math.Min(outputList.Count, storedList.Count);
+            for (var index = 0; index < count; index++)
+            {
+                if (outputList[index] is Dictionary<string, object?> item &&
+                    storedList[index] is Dictionary<string, object?> storedItem)
+                {
+                    foreach (var (key, preserved) in storedItem)
+                    {
+                        if (!elementNames.Contains(key) && !item.ContainsKey(key))
+                        {
+                            item[key] = preserved;
+                        }
+                    }
+                }
+            }
+        }
+
+        return graph;
+    }
+
+    private static bool TryConvertProperty(CatalogPropertyScope scope, string propertyName, object? stored,
+        out object? value)
     {
         value = stored;
-        var result = Hydrate(propertyName, stored);
+        var result = Hydrate(scope, propertyName, stored);
         if (result.Outcome != HydrationOutcome.Hydrated)
         {
             return false;
@@ -117,13 +213,13 @@ public static class CatalogPropertyModelRegistry
         return true;
     }
 
-    public static PropertiesCollection SerializeCollectionForStorage(PropertiesCollection source)
+    private static PropertiesCollection SerializeCollection(PropertiesCollection source, CatalogPropertyScope scope)
     {
         List<(string Key, object? Value)>? updates = null;
         foreach (var pair in source)
         {
             var hasBaseline = source.TryGetOriginalStoredValue(pair.Key, out var baseline);
-            if (TrySerializeModel(pair.Key, pair.Value, hasBaseline, baseline, out var serialized) &&
+            if (TrySerializeModel(scope, pair.Key, pair.Value, hasBaseline, baseline, out var serialized) &&
                 !ReferenceEquals(pair.Value, serialized))
             {
                 updates ??= [];
@@ -145,12 +241,12 @@ public static class CatalogPropertyModelRegistry
         return copy;
     }
 
-    internal static bool TryGetRegistration(string propertyName, out Registration registration) =>
-        snapshot.ByName.TryGetValue(propertyName, out registration!);
+    private static bool TryGetRegistration(CatalogPropertyScope scope, string propertyName, out Registration registration) =>
+        GetScope(scope).ByName.TryGetValue(propertyName, out registration!);
 
-    internal static HydrationResult Hydrate(string propertyName, object? stored)
+    private static HydrationResult Hydrate(CatalogPropertyScope scope, string propertyName, object? stored)
     {
-        if (!TryGetRegistration(propertyName, out var registration) ||
+        if (!TryGetRegistration(scope, propertyName, out var registration) ||
             stored is null ||
             registration.ModelType.IsInstanceOfType(stored) ||
             registration.ModelType.IsInterface)
@@ -180,6 +276,9 @@ public static class CatalogPropertyModelRegistry
 
         return HydrationResult.Malformed;
     }
+
+    private static Snapshot GetScope(CatalogPropertyScope scope) =>
+        scope == CatalogPropertyScope.Catalog ? snapshot.Catalog : snapshot.Item;
 
     internal static object? NormalizeValue(object? value)
     {
@@ -248,25 +347,34 @@ public static class CatalogPropertyModelRegistry
     internal static bool IsEncryptedStoredValue(object? value) =>
         value is string text && text.StartsWith(ProtectedPrefix, StringComparison.Ordinal);
 
-    private static Snapshot CreateSnapshot(
-        IReadOnlyList<KeyValuePair<string, Type>> builtInModels,
-        IReadOnlyList<KeyValuePair<string, Type>> pluginModels)
+    private static RegistrySnapshot CreateSnapshot(
+        IReadOnlyList<KeyValuePair<string, Type>> builtInItemModels,
+        IReadOnlyList<KeyValuePair<string, Type>> pluginItemModels,
+        IReadOnlyList<KeyValuePair<string, Type>> builtInCatalogModels,
+        IReadOnlyList<KeyValuePair<string, Type>> pluginCatalogModels)
+    {
+        return new RegistrySnapshot(
+            CreateScopeSnapshot(builtInItemModels.Concat(pluginItemModels)),
+            CreateScopeSnapshot(builtInCatalogModels.Concat(pluginCatalogModels)));
+    }
+
+    private static Snapshot CreateScopeSnapshot(IEnumerable<KeyValuePair<string, Type>> models)
     {
         var byName = new Dictionary<string, Registration>(StringComparer.OrdinalIgnoreCase);
         var byType = new Dictionary<Type, Registration>();
-        var models = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
+        var registered = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var model in builtInModels.Concat(pluginModels))
+        foreach (var model in models)
         {
             if (TryCreateRegistration(model.Key, model.Value, out var registration) &&
                 byName.TryAdd(registration.PropertyName, registration))
             {
-                models.Add(registration.PropertyName, registration.ModelType);
+                registered.Add(registration.PropertyName, registration.ModelType);
                 byType.TryAdd(registration.ModelType, registration);
             }
         }
 
-        return new Snapshot(byName, byType, new ReadOnlyDictionary<string, Type>(models));
+        return new Snapshot(byName, byType, new ReadOnlyDictionary<string, Type>(registered));
     }
 
     private static bool TryCreateRegistration(string? propertyName, Type? modelType, out Registration registration)
@@ -329,9 +437,10 @@ public static class CatalogPropertyModelRegistry
             modifiers: null) is not null;
     }
 
-    private static bool TryResolveRegistration(string? propertyName, object value, out Registration registration)
+    private static bool TryResolveRegistration(CatalogPropertyScope scope, string? propertyName, object value,
+        out Registration registration)
     {
-        var current = snapshot;
+        var current = GetScope(scope);
         if (!string.IsNullOrWhiteSpace(propertyName) &&
             current.ByName.TryGetValue(propertyName, out var named) &&
             named.ModelType.IsInstanceOfType(value))
@@ -483,6 +592,12 @@ public static class CatalogPropertyModelRegistry
         }
     }
 
+    private enum CatalogPropertyScope
+    {
+        Item,
+        Catalog
+    }
+
     internal enum HydrationOutcome
     {
         Skipped,
@@ -503,6 +618,7 @@ public static class CatalogPropertyModelRegistry
     internal sealed class Registration
     {
         private readonly Dictionary<Type, HashSet<string>> declaredNamesByType = new();
+        private readonly Dictionary<Type, HashSet<string>?> elementDeclaredNamesByType = new();
         private readonly HashSet<string> declaredNames;
 
         public Registration(string propertyName, Type modelType, HashSet<string> declaredNames)
@@ -577,6 +693,70 @@ public static class CatalogPropertyModelRegistry
 
             return computed;
         }
+
+        public HashSet<string>? GetElementDeclaredNames(Type runtimeType)
+        {
+            lock (elementDeclaredNamesByType)
+            {
+                if (elementDeclaredNamesByType.TryGetValue(runtimeType, out var names))
+                {
+                    return names;
+                }
+            }
+
+            HashSet<string>? computed = null;
+            var elementType = FindElementType(runtimeType);
+            if (elementType is not null && elementType != typeof(object) &&
+                elementType != typeof(string) && !elementType.IsPrimitive)
+            {
+                try
+                {
+                    computed = new HashSet<string>(
+                        JsonSerializerOptions.Web.GetTypeInfo(elementType).Properties.Select(property => property.Name),
+                        StringComparer.OrdinalIgnoreCase);
+                }
+                catch (Exception)
+                {
+                    computed = null;
+                }
+            }
+
+            lock (elementDeclaredNamesByType)
+            {
+                elementDeclaredNamesByType[runtimeType] = computed;
+            }
+
+            return computed;
+        }
+
+        private static Type? FindElementType(Type runtimeType)
+        {
+            foreach (var candidate in new[] { typeof(IList<>), typeof(ICollection<>), typeof(IEnumerable<>) })
+            {
+                var match = runtimeType.GetInterfaces()
+                    .Prepend(runtimeType)
+                    .FirstOrDefault(type => type.IsGenericType &&
+                        type.GetGenericTypeDefinition() == candidate);
+                if (match is not null)
+                {
+                    return match.GetGenericArguments()[0];
+                }
+            }
+
+            return null;
+        }
+    }
+
+    private sealed class RegistrySnapshot
+    {
+        public RegistrySnapshot(Snapshot item, Snapshot catalog)
+        {
+            Item = item;
+            Catalog = catalog;
+        }
+
+        public Snapshot Item { get; }
+        public Snapshot Catalog { get; }
     }
 
     private sealed class Snapshot

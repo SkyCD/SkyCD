@@ -25,17 +25,39 @@ internal static class CatalogImport
         object? payload, string formatId, Action reportPropertyFallback, IProgress<int>? progress = null,
         CancellationToken cancellationToken = default,
         Action<IReadOnlyList<CatalogDocument>>? beforeReplace = null, Action? afterCommit = null,
-        Action<string>? reportMalformedTypedProperty = null)
+        Action<string>? reportMalformedTypedProperty = null,
+        Action<IReadOnlyList<CatalogDocument>, PropertiesCollection>? beforeReplaceWithCatalog = null)
     {
         var statuses = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
             ? ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered()
             : null;
         var entries = ExtractCatalogEntriesForFormat(payload, formatId, reportPropertyFallback, statuses,
             reportMalformedTypedProperty);
-        beforeReplace?.Invoke(entries);
+        var catalogProperties = new CatalogPropertiesDocument
+        {
+            Properties = CatalogPropertiesProjection.ExtractFromPayload(payload, reportPropertyFallback)
+        };
+        if (reportMalformedTypedProperty is not null)
+        {
+            foreach (var key in catalogProperties.Properties.MalformedTypedPropertyKeys)
+            {
+                reportMalformedTypedProperty(key);
+            }
+        }
+
+        if (beforeReplaceWithCatalog is not null)
+        {
+            beforeReplaceWithCatalog(entries, catalogProperties.Properties);
+        }
+        else
+        {
+            beforeReplace?.Invoke(entries);
+        }
+
         var tags = ExtractTagDefinitions(payload);
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
         var tagRepository = (TagDocumentRepository)repositories.For<TagDocument>();
+        var propertiesRepository = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
         var database = catalog.Collection.Database;
         DatabaseGate.Run(database, () =>
         {
@@ -45,6 +67,7 @@ internal static class CatalogImport
                 {
                     WriteEntriesInBatch(catalog, entries, cancellationToken, progress);
                     CatalogTagDefinitionRestoreService.Replace(tagRepository, tags);
+                    propertiesRepository.Replace(catalogProperties.Properties);
                     cancellationToken.ThrowIfCancellationRequested();
                 });
                 afterCommit?.Invoke();
