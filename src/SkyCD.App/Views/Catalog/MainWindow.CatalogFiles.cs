@@ -37,7 +37,6 @@ using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.UI.Controls.Lists;
-using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Views;
 
@@ -594,12 +593,10 @@ public partial class MainWindow
             var previousStatus = vm.BeginCatalogLoad();
             var progress = new Progress<int>(vm.ReportCatalogLoadProgress);
             MainWindowViewModel? reloadedViewModel = null;
-            IReadOnlyList<CatalogItem> imported = [];
             var nativeJsonPropertyFallbackCount = 0;
             var malformedTypedProperties = new HashSet<string>(StringComparer.Ordinal);
-            // Import hooks reach plugin storage through the open-catalog state, so the repository and path must
-            // be visible before the load callback runs. Update them on the UI thread to keep plugin event
-            // handlers, which refresh decorations, off the worker thread.
+            // Keep the open-catalog repository and path visible before the load callback runs.
+            // Update them on the UI thread so plugin event handlers stay off the worker thread.
             var previousCatalogPath = window.openCatalogState.Path;
             var previousCatalogPassword = CatalogPropertyProtection.CatalogPassword;
             var hasLockedProperties = false;
@@ -612,7 +609,7 @@ public partial class MainWindow
                 reloadedViewModel = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
                     () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
-                        var entries = CatalogImport.ReplaceContents(window.repositoryManager, payload, formatId,
+                        CatalogImport.ReplaceContents(window.repositoryManager, payload, formatId,
                             () => nativeJsonPropertyFallbackCount++, importProgress,
                             beforeReplaceWithCatalog: (documents, catalogProperties) =>
                             {
@@ -633,14 +630,6 @@ public partial class MainWindow
                             }, afterCommit: window.openCatalogState.AdvanceGeneration,
                             reportMalformedTypedProperty: key => malformedTypedProperties.Add(key));
 
-                        // Capture entries for plugin import hooks after the new catalog becomes active.
-                        var byId = entries
-                            .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
-                            .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-                        imported = entries.Select(entry => CatalogItemProjection.Read(entry) with
-                        {
-                            Path = CatalogItemProjection.BuildPath(entry, byId)
-                        }).ToArray();
                         importProgress.Report(90);
                         return new MainWindowViewModel(window.repositoryManager);
                     }, progress),
@@ -666,19 +655,11 @@ public partial class MainWindow
                 window.DataContext = reloadedViewModel;
                 reloadedViewModel = null; // Ownership passes to the window.
                 loaded = true;
-                var outcome = await ServiceProvider.Resolve<CatalogImportExtensionManager>()
-                    .RunAsync(imported, TimeSpan.FromSeconds(30));
-                if (outcome.Warnings.Count > 0 && window.DataContext is MainWindowViewModel activeCatalog)
-                {
-                    activeCatalog.StatusText = LocalizationService.Current.Format(AppUiKeys.PluginImportWarnings,
-                        string.Join("; ", outcome.Warnings));
-                }
-
                 await App.SynchronizeLiveSourcesAsync(window.pluginManager);
                 window.openCatalogState.NotifyDocumentsReplaced((source, exception) =>
                     window.logger.LogError(exception, "Catalog change notification failed for {Subscriber}.", source.FullName));
-                window.logger.LogInformation("Opened catalog ({Extension}) with {ImportWarningCount} plugin import warnings, {FallbackCount} property fallbacks and {MalformedTypedPropertyCount} malformed typed properties.",
-                    extension, outcome.Warnings.Count, nativeJsonPropertyFallbackCount, malformedTypedProperties.Count);
+                window.logger.LogInformation("Opened catalog ({Extension}) with {FallbackCount} property fallbacks and {MalformedTypedPropertyCount} malformed typed properties.",
+                    extension, nativeJsonPropertyFallbackCount, malformedTypedProperties.Count);
                 if (nativeJsonPropertyFallbackCount > 0)
                 {
                     var localization = LocalizationService.Current;

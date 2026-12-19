@@ -294,14 +294,10 @@ public sealed class PluginServiceRegistrator
             plugin.Capabilities.OfType<IContentFilterCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        // Catalog feature contributions (decorations, columns, search fields, entry commands) and post-import
-        // hooks aggregate over enabled plugins. The managers are domain-neutral: no specific feature is referenced.
+        // Catalog feature contributions (decorations, columns, search fields, entry commands) aggregate over
+        // enabled plugins. The manager is domain-neutral: no specific feature is referenced.
         registrator.RegisterInstance(new CatalogFeatureExtensionManager(plugins.SelectMany(plugin =>
             plugin.Capabilities.OfType<ICatalogFeaturePluginCapability>())),
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-
-        registrator.RegisterInstance(new CatalogImportExtensionManager(plugins.SelectMany(plugin =>
-            plugin.Capabilities.OfType<ICatalogImportPluginCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Capture-time settings are read from the configuration store so a persisted change applies to the

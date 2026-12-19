@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite;
@@ -9,16 +8,11 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Documents.Collections;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Models;
 
 namespace SkyCD.Core.Catalog;
 
-internal sealed class CatalogConversion(
-    FileFormatManager formats,
-    IReadOnlyList<ICatalogImportPluginCapability>? importCapabilities = null)
+internal sealed class CatalogConversion(FileFormatManager formats)
 {
     internal async Task<(string InputFormatId, string OutputFormatId, IReadOnlyList<FileFormatDataLossItem> Loss)>
         ConvertAsync(string inputPath, string destination, string? inputFormat, string? outputFormat, bool overwrite,
@@ -48,13 +42,6 @@ internal sealed class CatalogConversion(
                 }, new Progress<int>(), cancellationToken, inputFormat);
 
             var documents = repositories.For<CatalogDocument>().GetAll();
-            var imported = documents.Select(document =>
-            {
-                var record = CatalogItemProjection.Read(document);
-                return record with { Path = "/" + document.Name };
-            }).ToArray();
-            await RunImportCapabilitiesAsync(imported, cancellationToken);
-
             var tags = ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered();
             var catalogScope = CatalogScopeDataService.Collect([], [], tags, []);
             var catalogProperties = ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())
@@ -79,37 +66,6 @@ internal sealed class CatalogConversion(
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-            }
-        }
-    }
-
-    private async Task RunImportCapabilitiesAsync(
-        IReadOnlyList<CatalogItem> entries,
-        CancellationToken cancellationToken)
-    {
-        if (importCapabilities is null)
-        {
-            return;
-        }
-
-        foreach (var capability in importCapabilities)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
-            try
-            {
-                var token = linkedCts.Token;
-                await Task.Run(() => capability.OnEntriesImportedAsync(entries, token), token)
-                    .WaitAsync(token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                PluginFailure.Publish(capability.GetType(), "import", exception);
             }
         }
     }

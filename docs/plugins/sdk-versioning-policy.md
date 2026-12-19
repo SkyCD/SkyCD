@@ -42,7 +42,6 @@ unreleased `3.0.0` major, so no additional major bump is required and no transit
 | `SkyCD.SDK.PluginFailure` | `SkyCD.SDK.Plugins.PluginFailure` |
 | `SkyCD.SDK.Capabilities.Catalog.ToolbarContribution` / `ToolbarButtonContribution` | `SkyCD.SDK.Capabilities.Toolbars.*` |
 | `SkyCD.SDK.Capabilities.Catalog.ILocationApi` (and the location exceptions, `CatalogLocationInfo`) | `SkyCD.SDK.Capabilities.Catalog.Locations.*` |
-| `SkyCD.SDK.Capabilities.Import.ICatalogImportPluginCapability` (and `ImportOutcome`) | `SkyCD.SDK.Capabilities.Catalog.ICatalogImportPluginCapability` and `SkyCD.SDK.Capabilities.Catalog.ImportOutcome` |
 
 Only type and namespace names changed. `PluginId`, `FormatId`, attribute values, existing
 `[assembly: PluginId(...)]` strings and persisted plugin state keep their exact values. External authors
@@ -204,3 +203,14 @@ derive from `ICatalogQueryableCollection<T>`, which provides the string indexer,
 | `ICatalogService.CreateTemporaryCatalog()` | `ICatalogCollection.CreateTemporaryCatalog()` |
 | `ICatalogService.SelectItemAsync(id, cancellationToken)` | `ICatalogCollection.SelectItemAsync(id, cancellationToken)` |
 | `SkyCD.SDK.Services.ICatalogService` | Removed; inject `ICatalogCollection` |
+
+## SDK 3.0 alpha.95 import hook removal (#223)
+
+`ICatalogImportPluginCapability` and `ImportOutcome` are removed. Core converts imported property values
+through the models registered with `ICatalogPropertyModelProvider`, so plugins no longer implement a
+post-import hook.
+
+| Previous contract | SDK 3.0 replacement |
+|---|---|
+| `SkyCD.SDK.Capabilities.Catalog.ICatalogImportPluginCapability` | Removed; register property models through `ICatalogPropertyModelProvider` |
+| `SkyCD.SDK.Capabilities.Catalog.ImportOutcome` | Removed |

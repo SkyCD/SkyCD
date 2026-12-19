@@ -49,7 +49,6 @@ window:
     project_link_label: "Projekto puslapis"
     author_link_label: "Autoriaus puslapis"
     catalog_page: "Įdiegti papildiniai ir prekyvietė"
-    import_warnings: "Įspėjimai dėl papildinių importo: {0}"
     command_timed_out: "Baigėsi papildinio komandos „{0}“ vykdymo laikas."
     command_error: "Papildinio komandos klaida: {0}"
     error_during_operation: "Papildinio klaida veiksmo „{0}“ metu ({1} — {2}): {3}"
