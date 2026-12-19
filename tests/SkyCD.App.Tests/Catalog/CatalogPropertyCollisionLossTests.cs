@@ -186,14 +186,14 @@ public sealed class CatalogPropertyCollisionLossTests
                 (_, exception) => throw exception, catalogDatabases: database);
             var catalogService = catalogHost.ForPlugin("writer-test");
             using var catalog = catalogService.GetCatalog();
-            var entries = await catalog.Items.ReadDocumentsAsync().ToArrayAsync();
+            var entries = await catalog.Items.GetAll().ToArrayAsync();
             Assert.Equal(2, entries.Length);
             var writer = host.FileFormats.GetWriter("skycd-json");
             foreach (var entry in entries)
             {
                 var path = workspace.GetPath(entry.Id + ".json");
                 using var part = catalogService.CreateTemporaryCatalog();
-                await part.Items.ReplaceDocumentsAsync(new[] { entry }.ToAsyncEnumerable());
+                await part.Items.ReplaceAsync(new[] { entry }.ToAsyncEnumerable());
                 AssertCollisionWarning(await writer.AssessDataLossAsync(Path.GetFileName(path), part), entry.Id, 1);
                 Assert.False(File.Exists(path));
                 await writer.WriteAsync(path, part);

@@ -105,7 +105,7 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
         ICatalog catalog, CancellationToken cancellationToken = default)
     {
-        var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var collisions = new List<string>();
         var alternateComparer = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
         await foreach (var record in records.WithCancellation(cancellationToken))
@@ -136,7 +136,7 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
     public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
         CancellationToken cancellationToken = default)
     {
-        var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         await using var file = new FileStream(destinationPath, FileMode.CreateNew);
         await using (var compressed = new DeflateStream(file, CompressionMode.Compress, leaveOpen: true))
         await using (var writer = new StreamWriter(compressed))

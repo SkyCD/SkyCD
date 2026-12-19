@@ -620,7 +620,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             var stored = Assert.Single(context.Catalog.GetChildrenOf(source.LastFolder!.Id));
             Assert.True(CatalogPropertyProtection.IsEncrypted(stored.Properties["live_secret"]));
             Assert.Equal("license key", CatalogPropertyProtection.Read("live_secret", stored.Properties["live_secret"]));
-            var read = Assert.Single(await service.GetCatalog().Items.ReadDocumentsAsync().ToArrayAsync(), record => record.Id == stored.Id);
+            var read = Assert.Single(await service.GetCatalog().Items.GetAll().ToArrayAsync(), record => record.Id == stored.Id);
             Assert.False(read.Properties.ContainsKey("live_secret"));
             var lookup = Assert.IsType<CatalogItem>(await service.GetCatalog().Items.FindByIdAsync(stored.Id));
             Assert.Equal(read.ParentId, lookup.ParentId);
@@ -649,7 +649,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.GetCatalog().Items.ReplaceDocumentsAsync(AsyncEnumerable.Empty<CatalogItem>()));
+            service.GetCatalog().Items.ReplaceAsync(AsyncEnumerable.Empty<CatalogItem>()));
 
         var root = new CatalogItem("library", "Library", CatalogItemKind.Folder);
         var folder = new CatalogItem("feed", "Feed", CatalogItemKind.Folder)
@@ -657,11 +657,11 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             ParentId = root.Id,
             SourceType = "test.feed"
         };
-        await host.ReplaceDocumentsAsync(new[] { root, folder }.ToAsyncEnumerable(), sources, CancellationToken.None);
+        await host.ReplaceAsync(new[] { root, folder }.ToAsyncEnumerable(), sources, CancellationToken.None);
         Assert.Equal((OpenCatalogChange.Changed, 1), Assert.Single(changes));
         var first = Assert.Single(source.Tokens);
         Assert.Equal(folder.Id, source.LastFolder?.Id);
-        var snapshot = service.GetCatalog().Items.ReadDocumentsAsync();
+        var snapshot = service.GetCatalog().Items.GetAll();
 
         var entry = new CatalogItem("one", "New record", CatalogItemKind.File) { ParentId = root.Id };
         await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(async () =>
@@ -678,17 +678,17 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            host.ReplaceDocumentsAsync(new[] { root }.ToAsyncEnumerable(), sources, cancelled.Token));
+            host.ReplaceAsync(new[] { root }.ToAsyncEnumerable(), sources, cancelled.Token));
         Assert.Empty(source.Revoked);
         Assert.NotNull(context.Catalog.Get(inserted.Id));
 
         var orphan = folder with { ParentId = "missing" };
         await Assert.ThrowsAsync<InvalidCatalogItemStreamException>(() =>
-            host.ReplaceDocumentsAsync(new[] { root, orphan }.ToAsyncEnumerable(), sources, CancellationToken.None));
+            host.ReplaceAsync(new[] { root, orphan }.ToAsyncEnumerable(), sources, CancellationToken.None));
         Assert.Empty(source.Revoked);
         Assert.NotNull(context.Catalog.Get(inserted.Id));
 
-        await host.ReplaceDocumentsAsync(new[] { root, folder }.ToAsyncEnumerable(), sources, CancellationToken.None);
+        await host.ReplaceAsync(new[] { root, folder }.ToAsyncEnumerable(), sources, CancellationToken.None);
         Assert.Equal(new[] { (OpenCatalogChange.Changed, 1), (OpenCatalogChange.Changed, 2) }, changes);
         Assert.Same(first, Assert.Single(source.Revoked));
         Assert.Equal(2, source.Tokens.Count);

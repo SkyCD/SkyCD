@@ -159,7 +159,7 @@ public sealed class CatalogDocumentQueryTests : IDisposable
     {
         Save("root", "Photos");
         using var cancellation = new CancellationTokenSource();
-        var snapshot = catalog.GetCatalog().Items.ReadDocumentsAsync(cancellation.Token);
+        var snapshot = catalog.GetCatalog().Items.GetAll(cancellation.Token);
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await snapshot.ToArrayAsync());

@@ -33,10 +33,10 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
     public IAsyncEnumerator<CatalogItem> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
         query.GetAsyncEnumerator(cancellationToken);
 
-    public async IAsyncEnumerable<CatalogItem> ReadDocumentsAsync(
+    public async IAsyncEnumerable<CatalogItem> GetAll(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        await foreach (var record in source.Items.ReadDocumentsAsync(cancellationToken).WithCancellation(cancellationToken)
+        await foreach (var record in source.Items.GetAll(cancellationToken).WithCancellation(cancellationToken)
                            .ConfigureAwait(false))
         {
             yield return Protect(record);
@@ -45,7 +45,7 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
 
     public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> documents,
+    public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,

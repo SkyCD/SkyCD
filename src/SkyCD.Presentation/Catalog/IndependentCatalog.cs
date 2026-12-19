@@ -124,7 +124,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     public IAsyncEnumerator<CatalogItem> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
         ((IAsyncEnumerable<CatalogItem>)Queryable).GetAsyncEnumerator(cancellationToken);
 
-    public async Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> documents,
+    public async Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
         CancellationToken cancellationToken = default)
     {
         await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);

@@ -412,7 +412,7 @@ public sealed class ExportFormatTests
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
-            var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
+            var records = catalog.Items.GetAll(cancellationToken);
             Records = await records.ToArrayAsync(cancellationToken);
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             await target.WriteAsync(System.Text.Encoding.UTF8.GetBytes(id), cancellationToken);

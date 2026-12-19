@@ -229,7 +229,7 @@ public sealed class ProtectedFileFormatPropertyTests
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
-            var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
+            var records = catalog.Items.GetAll(cancellationToken);
             var record = await records.SingleAsync(cancellationToken);
             ValueVisibleDuringWrite = encryption.Parse(SecretName, record.Properties[SecretName]);
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);

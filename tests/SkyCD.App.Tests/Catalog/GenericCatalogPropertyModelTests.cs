@@ -638,7 +638,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         AssertTypedJson(activeExport);
 
         using var part = service.CreateTemporaryCatalog();
-        await part.Items.ReplaceDocumentsAsync(active.Items.ReadDocumentsAsync());
+        await part.Items.ReplaceAsync(active.Items.GetAll());
         var partExport = workspace.GetPath("part.json");
         await writer.WriteAsync(partExport, part);
         AssertTypedJson(partExport);
@@ -1006,7 +1006,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         }
 
         using var temporary = service.CreateTemporaryCatalog();
-        await temporary.Items.ReplaceDocumentsAsync(displayed.Items.ReadDocumentsAsync());
+        await temporary.Items.ReplaceAsync(displayed.Items.GetAll());
         Assert.Equal("Alice", Assert.IsType<LoanModel>(temporary.Properties[LoanKey]).Borrower);
         var temporaryProperties = temporary.Properties;
         temporaryProperties[LoanKey] = new LoanModel { Borrower = "Temporary", Since = "2026-03-03" };

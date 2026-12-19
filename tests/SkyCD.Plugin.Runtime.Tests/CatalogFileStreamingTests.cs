@@ -131,7 +131,7 @@ public sealed class CatalogFileStreamingTests
         var writer = new TypedFormat(write: async (_, catalog, token) =>
         {
             Assert.Same(properties["tags"], catalog.Properties["tags"]);
-            await foreach (var record in catalog.Items.ReadDocumentsAsync(token).WithCancellation(token))
+            await foreach (var record in catalog.Items.GetAll(token).WithCancellation(token))
             {
                 Assert.True(encryption.IsPropertyEncrypted(record.Properties[SecretName]));
                 Assert.Equal(record.Id, record.Properties["public"]);
@@ -184,7 +184,7 @@ public sealed class CatalogFileStreamingTests
         var manager = new FileFormatManager([new TypedFormat(write: async (destinationPath, catalog, token) =>
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
-            await foreach (var record in catalog.Items.ReadDocumentsAsync(token).WithCancellation(token))
+            await foreach (var record in catalog.Items.GetAll(token).WithCancellation(token))
             {
                 await target.WriteAsync(Encoding.UTF8.GetBytes(record.Id), token);
             }
@@ -221,10 +221,10 @@ public sealed class CatalogFileStreamingTests
         public IQueryProvider Provider => throw SourceFailed();
         public IEnumerator<CatalogItem> GetEnumerator() => throw SourceFailed();
         IEnumerator IEnumerable.GetEnumerator() => throw SourceFailed();
-        public IAsyncEnumerable<CatalogItem> ReadDocumentsAsync(CancellationToken cancellationToken = default) => records;
+        public IAsyncEnumerable<CatalogItem> GetAll(CancellationToken cancellationToken = default) => records;
         private static InvalidDataException SourceFailed() => new("The source failed.");
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> documents,
+        public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();

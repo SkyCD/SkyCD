@@ -43,7 +43,7 @@ public sealed class PluginHostApiAdapterTests
             (_, _) => { }).ForPlugin("skycd.read-test");
 
         using var boundRepository = api.GetCatalog();
-        var entries = await boundRepository.Items.ReadDocumentsAsync().ToArrayAsync();
+        var entries = await boundRepository.Items.GetAll().ToArrayAsync();
 
         Assert.NotEmpty(boundRepository.Id);
         Assert.Equal(3, entries.Length);

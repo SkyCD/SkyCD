@@ -50,7 +50,7 @@ public sealed class CatalogSaveHostApiTests
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var service = catalogHost.ForPlugin("export-test");
         using var catalog = service.GetCatalog();
-        var records = await catalog.Items.ReadDocumentsAsync().ToArrayAsync();
+        var records = await catalog.Items.GetAll().ToArrayAsync();
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
@@ -67,7 +67,7 @@ public sealed class CatalogSaveHostApiTests
 
         var rootOnly = workspace.GetPath("root-only.scd");
         using var part = service.CreateTemporaryCatalog();
-        await part.Items.ReplaceDocumentsAsync(records.Where(record => record.Id == "library").ToAsyncEnumerable());
+        await part.Items.ReplaceAsync(records.Where(record => record.Id == "library").ToAsyncEnumerable());
         await writer.WriteAsync(rootOnly, part);
         var rootRecord = Assert.Single(await new LegacyScdPlugin().ReadAsync(rootOnly).Records.ToArrayAsync());
         Assert.Equal(@"Library\", rootRecord.Path);
@@ -114,8 +114,8 @@ public sealed class CatalogSaveHostApiTests
         var catalogService = catalogHost.ForPlugin("snapshot-test");
         using var active = catalogService.GetCatalog();
         using var part = catalogService.CreateTemporaryCatalog();
-        await part.Items.ReplaceDocumentsAsync(active.Items.ReadDocumentsAsync());
-        var record = Assert.Single(await part.Items.ReadDocumentsAsync().ToArrayAsync());
+        await part.Items.ReplaceAsync(active.Items.GetAll());
+        var record = Assert.Single(await part.Items.GetAll().ToArrayAsync());
         Assert.Equal("Original", record.Name);
         Assert.False(record.Properties.ContainsKey(InternetSourceRefreshSettings.ProtectedCredentialReferenceKey));
         var formats = new FileFormatManager([new JsonWriterFixture(), new AscdCatalogFixture()]);
@@ -151,7 +151,7 @@ public sealed class CatalogSaveHostApiTests
         var catalogService = catalogHost.ForPlugin("split-test");
         using var active = catalogService.GetCatalog();
         using var part = catalogService.CreateTemporaryCatalog();
-        await part.Items.ReplaceDocumentsAsync(active.Items.ReadDocumentsAsync().OrderByDescending(entry => entry.Id));
+        await part.Items.ReplaceAsync(active.Items.GetAll().OrderByDescending(entry => entry.Id));
         var formats = new FileFormatManager([new JsonWriterFixture()]);
         var writer = CreateFileFormats(repositories, state, () => formats).GetWriter("skycd-json");
         var target = workspace.GetPath("measured.json");
@@ -162,7 +162,7 @@ public sealed class CatalogSaveHostApiTests
         Assert.Equal("original", rows[1].GetProperty("status").GetString());
         repository.Save("first", new CatalogDocument { Id = "first", Name = "First", Status = "updated" });
         using var updated = catalogService.CreateTemporaryCatalog();
-        await updated.Items.ReplaceDocumentsAsync(active.Items.ReadDocumentsAsync().Where(entry => entry.Id == "first"));
+        await updated.Items.ReplaceAsync(active.Items.GetAll().Where(entry => entry.Id == "first"));
         var path = workspace.GetPath("updated.json");
         await writer.WriteAsync(path, updated);
         using var written = JsonDocument.Parse(await File.ReadAllTextAsync(path));
@@ -186,7 +186,7 @@ public sealed class CatalogSaveHostApiTests
         var catalogService = catalogHost.ForPlugin("export-test");
         using var active = catalogService.GetCatalog();
         using var part = catalogService.CreateTemporaryCatalog();
-        await part.Items.ReplaceDocumentsAsync(active.Items.ReadDocumentsAsync().Where(entry => entry.Id == "child"));
+        await part.Items.ReplaceAsync(active.Items.GetAll().Where(entry => entry.Id == "child"));
         var formats = new FileFormatManager([new ParentAssessmentWriter()]);
         var writer = CreateFileFormats(repositories, state, () => formats).GetWriter("parent-assessment");
         var losses = await writer.AssessDataLossAsync("selection.txt", part);
@@ -237,7 +237,7 @@ public sealed class CatalogSaveHostApiTests
             ICatalog catalog,
             System.Threading.CancellationToken cancellationToken = default)
         {
-            var record = Assert.Single(await catalog.Items.ReadDocumentsAsync(cancellationToken).ToArrayAsync(cancellationToken));
+            var record = Assert.Single(await catalog.Items.GetAll(cancellationToken).ToArrayAsync(cancellationToken));
             Assert.Null(record.Path);
             var query = catalog.Items;
             Assert.Equal(1, query.Count(entry => entry.ParentId == "parent"));

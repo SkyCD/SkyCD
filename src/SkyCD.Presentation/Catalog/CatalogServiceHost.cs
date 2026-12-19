@@ -69,7 +69,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         await SynchronizeAsync(sources).ConfigureAwait(false);
     }
 
-    internal async Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> records,
+    internal async Task ReplaceAsync(IAsyncEnumerable<CatalogItem> records,
         IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
     {
         await new CatalogItemReplacement(catalog, secretNames: resolveSecretNames?.Invoke()).ReplaceAsync(records, cancellationToken).ConfigureAwait(false);
@@ -467,7 +467,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 }), null);
         }
 
-        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> documents,
+        public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) =>
             Task.FromException(new UnauthorizedAccessException("Replacing the catalog is reserved for the host."));
 

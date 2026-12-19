@@ -34,8 +34,8 @@ public sealed class IndependentCatalogTests
         using (var first = service.GetCatalog("5241545"))
         using (var second = service.GetCatalog("52415A9"))
         {
-            await first.Items.ReplaceDocumentsAsync(new[] { new CatalogItem("same", "First", CatalogItemKind.File) { Size = 1 } }.ToAsyncEnumerable());
-            await second.Items.ReplaceDocumentsAsync(new[] { new CatalogItem("same", "Second", CatalogItemKind.File) { Size = 2 } }.ToAsyncEnumerable());
+            await first.Items.ReplaceAsync(new[] { new CatalogItem("same", "First", CatalogItemKind.File) { Size = 1 } }.ToAsyncEnumerable());
+            await second.Items.ReplaceAsync(new[] { new CatalogItem("same", "Second", CatalogItemKind.File) { Size = 2 } }.ToAsyncEnumerable());
 
             Assert.Equal("First", (await first.Items.FindByIdAsync("same"))!.Name);
             Assert.Equal("Second", (await second.Items.FindByIdAsync("same"))!.Name);
@@ -53,7 +53,7 @@ public sealed class IndependentCatalogTests
 
         var temporary = service.CreateTemporaryCatalog();
         var temporaryCollection = temporary.Id + "_catalog";
-        await temporary.Items.ReplaceDocumentsAsync(new[] { new CatalogItem("same", "Temporary", CatalogItemKind.File) }.ToAsyncEnumerable());
+        await temporary.Items.ReplaceAsync(new[] { new CatalogItem("same", "Temporary", CatalogItemKind.File) }.ToAsyncEnumerable());
         var query = temporary.Items;
         temporary.Dispose();
         Assert.Null(databases.GetDatabase().GetCollection(temporaryCollection));

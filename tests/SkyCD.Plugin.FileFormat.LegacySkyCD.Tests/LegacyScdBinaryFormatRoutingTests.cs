@@ -44,7 +44,7 @@ public sealed class LegacyScdBinaryFormatRoutingTests
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
-            var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
+            var records = catalog.Items.GetAll(cancellationToken);
             var record = await records.SingleAsync(cancellationToken);
             await File.WriteAllTextAsync(destinationPath, record.Name, cancellationToken);
             return new FileInfo(destinationPath).Length;

@@ -578,7 +578,7 @@ public sealed class SaveDataLossTests
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
-            var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
+            var records = catalog.Items.GetAll(cancellationToken);
             await using var target = File.Create(destinationPath);
             await using var output = new StreamWriter(target, leaveOpen: true);
             await foreach (var record in records.WithCancellation(cancellationToken))

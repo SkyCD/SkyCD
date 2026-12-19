@@ -38,7 +38,7 @@ public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, I
 
     public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogItem> documents,
+    public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,

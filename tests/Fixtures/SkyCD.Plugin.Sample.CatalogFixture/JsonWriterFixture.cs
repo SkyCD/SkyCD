@@ -13,7 +13,7 @@ public sealed class JsonWriterFixture : IFileExporter
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
         ICatalog catalog, CancellationToken cancellationToken = default)
     {
-        var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var collisions = new List<string>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
@@ -41,7 +41,7 @@ public sealed class JsonWriterFixture : IFileExporter
     public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
         CancellationToken cancellationToken = default)
     {
-        var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var rows = new List<Dictionary<string, object?>>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
