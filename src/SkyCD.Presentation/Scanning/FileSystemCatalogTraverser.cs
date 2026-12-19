@@ -298,12 +298,6 @@ internal sealed class FileSystemCatalogTraverser
                     PopulateFileProperties(fileProperties, entry);
                 }
 
-                if (context.FileSystem is RealScanFileSystem && !entry.IsLinkOrReparsePoint &&
-                    FileMimeTypeResolver.DetectFromFile(entry.FullPath, entry.Length) is { } detectedMimeType)
-                {
-                    fileProperties[KnownPropertyKeys.MimeType] = detectedMimeType;
-                }
-
                 var fileDoc = new CatalogDocument
                 {
                     Id = $"file-{Guid.NewGuid():N}",
