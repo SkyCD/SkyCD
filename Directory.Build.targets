@@ -36,13 +36,7 @@
         </ItemGroup>
     </Target>
 
-    <!--
-      Issue #3168: executable output keeps the apphost and entry assembly in the output root
-      and copies dependency libraries into a libraries subfolder. Files that already have a
-      destination subdirectory (runtimes/, satellite cultures, content links) stay put.
-      The host still looks up dependency file names beside the entry assembly, so each
-      executable compiles build/SkyCDLibraryResolver.cs and loads those libraries from the subfolder.
-    -->
+    <!-- Native assets follow managed dependencies because package loaders probe assembly-relative paths. -->
     <PropertyGroup>
         <SkyCDLibraryDirectoryName Condition="'$(SkyCDLibraryDirectoryName)' == ''">libraries</SkyCDLibraryDirectoryName>
         <SkyCDGatherLibraries Condition="'$(SkyCDGatherLibraries)' == '' and '$(IsTestProject)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">true</SkyCDGatherLibraries>
@@ -65,8 +59,8 @@
             BeforeTargets="_CopyFilesMarkedCopyLocal"
             Condition="'$(SkyCDGatherLibraries)' == 'true'">
         <ItemGroup>
-            <ReferenceCopyLocalPaths Update="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == ''">
-                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)</DestinationSubDirectory>
+            <ReferenceCopyLocalPaths Update="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == '' or ('%(ReferenceCopyLocalPaths.AssetType)' == 'native' and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').StartsWith('$(SkyCDLibraryDestinationSubDirectory)')))">
+                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)%(ReferenceCopyLocalPaths.DestinationSubDirectory)</DestinationSubDirectory>
             </ReferenceCopyLocalPaths>
         </ItemGroup>
     </Target>
@@ -76,14 +70,14 @@
             BeforeTargets="_ComputeResolvedCopyLocalPublishAssets"
             Condition="'$(SkyCDGatherLibraries)' == 'true'">
         <ItemGroup>
-            <ReferenceCopyLocalPaths Update="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == ''">
-                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)</DestinationSubDirectory>
+            <ReferenceCopyLocalPaths Update="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == '' or ('%(ReferenceCopyLocalPaths.AssetType)' == 'native' and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.DestinationSubDirectory)').StartsWith('$(SkyCDLibraryDestinationSubDirectory)')))">
+                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)%(ReferenceCopyLocalPaths.DestinationSubDirectory)</DestinationSubDirectory>
             </ReferenceCopyLocalPaths>
-            <_ResolvedCopyLocalPublishAssets Update="@(_ResolvedCopyLocalPublishAssets)" Condition="'%(_ResolvedCopyLocalPublishAssets.AssetType)' == 'runtime' and '%(_ResolvedCopyLocalPublishAssets.DestinationSubDirectory)' == ''">
-                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)</DestinationSubDirectory>
+            <_ResolvedCopyLocalPublishAssets Update="@(_ResolvedCopyLocalPublishAssets)" Condition="('%(_ResolvedCopyLocalPublishAssets.AssetType)' == 'runtime' and '%(_ResolvedCopyLocalPublishAssets.DestinationSubDirectory)' == '') or ('%(_ResolvedCopyLocalPublishAssets.AssetType)' == 'native' and !$([System.String]::Copy('%(_ResolvedCopyLocalPublishAssets.DestinationSubDirectory)').StartsWith('$(SkyCDLibraryDestinationSubDirectory)')))">
+                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)%(_ResolvedCopyLocalPublishAssets.DestinationSubDirectory)</DestinationSubDirectory>
             </_ResolvedCopyLocalPublishAssets>
-            <_ResolvedCopyLocalBuildAssets Update="@(_ResolvedCopyLocalBuildAssets)" Condition="'%(_ResolvedCopyLocalBuildAssets.AssetType)' == 'runtime' and '%(_ResolvedCopyLocalBuildAssets.DestinationSubDirectory)' == ''">
-                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)</DestinationSubDirectory>
+            <_ResolvedCopyLocalBuildAssets Update="@(_ResolvedCopyLocalBuildAssets)" Condition="('%(_ResolvedCopyLocalBuildAssets.AssetType)' == 'runtime' and '%(_ResolvedCopyLocalBuildAssets.DestinationSubDirectory)' == '') or ('%(_ResolvedCopyLocalBuildAssets.AssetType)' == 'native' and !$([System.String]::Copy('%(_ResolvedCopyLocalBuildAssets.DestinationSubDirectory)').StartsWith('$(SkyCDLibraryDestinationSubDirectory)')))">
+                <DestinationSubDirectory>$(SkyCDLibraryDestinationSubDirectory)%(_ResolvedCopyLocalBuildAssets.DestinationSubDirectory)</DestinationSubDirectory>
             </_ResolvedCopyLocalBuildAssets>
         </ItemGroup>
     </Target>
