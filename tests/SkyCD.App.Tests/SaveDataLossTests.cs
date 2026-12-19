@@ -178,7 +178,7 @@ public sealed class SaveDataLossTests
 
         await using var stream = File.OpenRead(target);
         object? payload = ascd
-            ? await CatalogFileImport.ReadAsync(manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None)
+            ? await CatalogFileImport.ReadAsync(await manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None)
             : await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
 
         using var databaseManager = new DatabaseManager();
@@ -227,7 +227,7 @@ public sealed class SaveDataLossTests
         Assert.Equal(1, loss.AffectedCount);
         Assert.Equal("Demo disc", loss.Sample);
 
-        var import = await CatalogFileImport.ReadAsync(manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None);
+        var import = await CatalogFileImport.ReadAsync(await manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None);
         var disc = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { }),
             entry => entry.Name == "Demo disc");
         Assert.Equal(CatalogDocumentType.Folder, disc.Type);
@@ -531,7 +531,7 @@ public sealed class SaveDataLossTests
         var output = CatalogWritePreparation.BuildOutput([file], rows, null);
         Assert.Null(Assert.Single(output.Records).ParentId);
         await manager.WriteCatalogFileAsync(formatId, path, new CatalogItemCollection(output.Records, output.Properties));
-        var import = await CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
+        var import = await CatalogFileImport.ReadAsync(await manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
         var reopened = CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { });
         var entry = Assert.Single(reopened, document => document.Name == "test.txt");
         Assert.Equal(CatalogDocumentType.File, entry.Type);

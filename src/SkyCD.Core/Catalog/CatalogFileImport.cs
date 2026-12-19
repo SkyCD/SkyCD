@@ -5,8 +5,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Models;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Core.Catalog;
 
@@ -14,18 +14,18 @@ internal sealed record CatalogFileImport(
     IReadOnlyList<CatalogItem> Records, IReadOnlyDictionary<string, JsonElement> Sections)
 {
     internal static async Task<CatalogFileImport> ReadAsync(
-        FileReadResult input,
+        ICatalog input,
         CancellationToken cancellationToken)
     {
         var records = new List<CatalogItem>();
-        await foreach (var record in input.Records.WithCancellation(cancellationToken).ConfigureAwait(false))
+        await foreach (var record in input.Items.GetAll(cancellationToken).WithCancellation(cancellationToken).ConfigureAwait(false))
         {
             cancellationToken.ThrowIfCancellationRequested();
             records.Add(record);
         }
 
         var sections = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        foreach (var (name, value) in input.Metadata)
+        foreach (var (name, value) in input.Properties)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(name) || value is JsonElement { ValueKind: JsonValueKind.Undefined })

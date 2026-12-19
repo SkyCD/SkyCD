@@ -52,7 +52,9 @@ public sealed class ExportFormatTests
         IFileFormatService service = new FileFormatManager([new FixtureCatalog("catalog", ".scd")]);
 
         IFileReader reader = service.GetReader(path);
-        var result = await reader.ReadAsync(path).Records.SingleAsync();
+        using var catalog = new CatalogItemCollection([]);
+        await reader.ReadAsync(path, catalog);
+        var result = await catalog.Items.GetAll().SingleAsync();
 
         Assert.Equal("catalog", reader.SupportedFormat.FormatId);
         Assert.Equal("catalog contents", result.Name);
@@ -88,7 +90,7 @@ public sealed class ExportFormatTests
 
         await service.ExportAsync(path, "fixture-csv", BuildDocuments(), []);
         Assert.Equal("fixture-csv", await File.ReadAllTextAsync(path));
-        Assert.Throws<FileFormatNotReadableException>(() => manager.ReadCatalog(path, "fixture-csv"));
+        await Assert.ThrowsAsync<FileFormatNotReadableException>(() => manager.ReadCatalog(path, "fixture-csv"));
     }
 
     [Fact]
@@ -394,15 +396,17 @@ public sealed class ExportFormatTests
     private class FixtureCatalog(string id, string extension, int priority = 0)
         : FixtureWriter(id, extension, canRead: true, priority), IFileReader
     {
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
-
-        private async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string sourcePath,
-            [EnumeratorCancellation] CancellationToken cancellationToken)
+        public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken)
         {
             var name = await File.ReadAllTextAsync(sourcePath, cancellationToken);
-            yield return new CatalogItem("fixture", name, CatalogItemKind.File);
+            var record = new CatalogItem("fixture", name, CatalogItemKind.File);
+            await catalog.Items.ReplaceAsync(ReadRecordsAsync(record), cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(CatalogItem record)
+        {
+            await Task.Yield();
+            yield return record;
         }
     }
 

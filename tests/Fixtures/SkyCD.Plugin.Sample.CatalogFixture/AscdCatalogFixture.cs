@@ -20,10 +20,15 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
     public FileFormatDescriptor SupportedFormat { get; } =
         new("legacy-ascd", "Fixture ASCD catalog", [".ascd"], [], true, true) { Priority = 1 };
 
-    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
+    public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken = default)
     {
         var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
-        return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken), metadata);
+        await catalog.Items.ReplaceAsync(ReadRecordsAsync(sourcePath, metadata, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+        foreach (var (key, value) in metadata)
+        {
+            catalog.Properties[key] = value;
+        }
     }
 
     private static async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string path,

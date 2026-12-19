@@ -59,7 +59,7 @@ public sealed partial class CatalogImportTests
         var path = workspace.GetPath(formatId == "legacy-cscd" ? "catalog.cscd" : "catalog.scd");
         var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
         await formats.GetWriterForFormat(formatId).WriteAsync(path, new CatalogItemCollection(records));
-        var catalog = await CatalogFileImport.ReadAsync(formats.ReadCatalog(path, formatId), CancellationToken.None);
+        var catalog = await CatalogFileImport.ReadAsync(await formats.ReadCatalog(path, formatId), CancellationToken.None);
 
         var documents = CatalogImport.ExtractCatalogEntriesForFormat(catalog, formatId, () => { });
 
@@ -78,7 +78,7 @@ public sealed partial class CatalogImportTests
     {
         const string formatId = "legacy-scd";
         var manager = new FileFormatManager([new LegacyScdPlugin()]);
-        var payload = await CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
+        var payload = await CatalogFileImport.ReadAsync(await manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
         return CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId, () => { });
     }
 

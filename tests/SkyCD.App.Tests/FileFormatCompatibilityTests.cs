@@ -71,14 +71,14 @@ public sealed partial class FileFormatCompatibilityTests
     }
 
     [Fact]
-    public void ExistingJsonCatalog_IsExportOnlyEvenWhenTheReaderIsSelectedExplicitly()
+    public async Task ExistingJsonCatalog_IsExportOnlyEvenWhenTheReaderIsSelectedExplicitly()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "FormatFixtures", "catalog-v1.json");
         var manager = new FileFormatManager(CreateProviders());
         Assert.DoesNotContain(manager.GetCatalogSaveFormats(), format => format.Extensions.Contains(".json"));
         Assert.Throws<UnsupportedFileFormatException>(() => manager.GetReaderFor(path, null));
 
-        Assert.Throws<FileFormatNotReadableException>(() => manager.ReadCatalog(path, "skycd-json"));
+        await Assert.ThrowsAsync<FileFormatNotReadableException>(() => manager.ReadCatalog(path, "skycd-json"));
     }
 
     [Theory]
@@ -182,7 +182,7 @@ public sealed partial class FileFormatCompatibilityTests
         var text = await File.ReadAllTextAsync(target);
         Assert.Contains("Root", text);
         Assert.Contains("Track.mp3", text);
-        Assert.Throws<UnsupportedFileFormatException>(() => manager.ReadCatalog(target));
+        await Assert.ThrowsAsync<UnsupportedFileFormatException>(() => manager.ReadCatalog(target));
     }
 
     [Theory]
@@ -220,8 +220,8 @@ public sealed partial class FileFormatCompatibilityTests
     }
 #endif
 
-    private static Task<CatalogFileImport> ReadImportAsync(FileFormatManager manager, string path, string? formatId = null) =>
-        CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), CancellationToken.None);
+    private static async Task<CatalogFileImport> ReadImportAsync(FileFormatManager manager, string path, string? formatId = null) =>
+        await CatalogFileImport.ReadAsync(await manager.ReadCatalog(path, formatId), CancellationToken.None);
 
     private static async Task<IReadOnlyList<CatalogDocument>> ReadEntriesAsync(FileFormatManager manager, string path,
         string? formatId = null)

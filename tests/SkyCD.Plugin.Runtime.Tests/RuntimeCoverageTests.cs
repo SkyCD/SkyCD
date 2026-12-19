@@ -73,7 +73,8 @@ public sealed class RuntimeCoverageTests
         Assert.Equal("json", manager.GetPreferredSaveExtension());
         Assert.Same(readWriteCapability, manager.GetReaderFor("data.JSON"));
 
-        var items = await manager.ReadCatalog("data.json", "json").Records.ToArrayAsync();
+        using var catalog = await manager.ReadCatalog("data.json", "json");
+        var items = await catalog.Items.GetAll().ToArrayAsync();
         Assert.Empty(items);
 
         using var workspace = new TestWorkspace();
@@ -234,9 +235,8 @@ public sealed class RuntimeCoverageTests
     {
         public FileFormatDescriptor SupportedFormat { get; } = descriptor;
 
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(AsyncEnumerable.Empty<CatalogItem>(), new Dictionary<string, object?>());
+        public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
     }
 
     private sealed class FakeFileFormatCapability(FileFormatDescriptor descriptor)

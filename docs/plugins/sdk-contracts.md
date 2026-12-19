@@ -91,7 +91,7 @@ envelope so the catalog can be unlocked later.
 ## Capability Interfaces
 - `IFileReader`, `IFileWriter`, and `IFileExporter`
   - Declares supported formats (`FileFormatDescriptor`)
-  - Read/write operations with typed request/response payloads
+  - Read and write operations receive an `ICatalog`; readers populate the supplied catalog with items and catalog-level properties, and writers read its items and properties
 - `IMenuPluginCapability`
   - Declares menu contributions and command execution
   - `GetMenuContributions()` contributes main-menu entries (`File`, `Tools`) and legacy context-menu groups (any other `Location` acts as a submenu title in the browser and tree context menus)

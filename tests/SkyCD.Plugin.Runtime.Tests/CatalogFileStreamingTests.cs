@@ -49,18 +49,14 @@ public sealed class CatalogFileStreamingTests
         var reader = new TypedFormat(read: (_, _) => ReadAsync());
         var manager = new FileFormatManager([reader],
             resolvePluginId: capability => ReferenceEquals(capability, reader) ? "marketplace-reader" : null);
-        var read = manager.ReadCatalog("file.catalog", "typed").Records;
-        Assert.False(readStarted);
         var failures = new ConcurrentBag<PluginFailure>();
         void Reported(PluginFailure failure) => failures.Add(failure);
         PluginFailure.Reported += Reported;
         try
         {
-            await using var cursor = read.GetAsyncEnumerator();
-            Assert.True(await cursor.MoveNextAsync());
+            var failure = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
+                manager.ReadCatalog("file.catalog", "typed"));
             Assert.True(readStarted);
-            Assert.Equal("one", cursor.Current.Id);
-            var failure = await Assert.ThrowsAsync<FileFormatReadFailedException>(() => cursor.MoveNextAsync().AsTask());
             Assert.Same(error, failure.InnerException);
             Assert.Equal("marketplace-reader", FileFormatManager.GetFailurePluginId(failure));
             Assert.Equal("Malformed item.", failure.Message);
@@ -89,17 +85,14 @@ public sealed class CatalogFileStreamingTests
     }
 
     [Fact]
-    public async Task ReadCombinesTheConsumerCancellationTokenAndDisposesTheProvider()
+    public async Task ReadPropagatesCancellationAndDisposesTheProvider()
     {
         var disposed = false;
         using var requestCancellation = new CancellationTokenSource();
-        using var consumerCancellation = new CancellationTokenSource();
         var manager = new FileFormatManager([new TypedFormat(read: (_, token) => ReadAsync(token))]);
-        var read = manager.ReadCatalog("file.catalog", "typed", requestCancellation.Token).Records;
-        await using var cursor = read.GetAsyncEnumerator(consumerCancellation.Token);
-        Assert.True(await cursor.MoveNextAsync());
-        consumerCancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cursor.MoveNextAsync().AsTask());
+        var read = manager.ReadCatalog("file.catalog", "typed", requestCancellation.Token);
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
+        Assert.Equal(requestCancellation.Token, exception.CancellationToken);
         Assert.True(disposed);
 
         async IAsyncEnumerable<CatalogItem> ReadAsync([EnumeratorCancellation] CancellationToken token)
@@ -109,6 +102,7 @@ public sealed class CatalogFileStreamingTests
                 await Task.Yield();
                 Assert.True(token.CanBeCanceled);
                 yield return NewRecord("one");
+                requestCancellation.Cancel();
                 token.ThrowIfCancellationRequested();
             }
             finally
@@ -148,9 +142,9 @@ public sealed class CatalogFileStreamingTests
         Assert.Equal(2, written.Count);
         Assert.All(records, record => Assert.Equal(Secret, record.Properties[SecretName]));
 
-        var read = manager.ReadCatalog("file.catalog", "typed").Records;
+        using var read = await manager.ReadCatalog("file.catalog", "typed");
         var ids = new List<string>();
-        await foreach (var record in read)
+        await foreach (var record in read.Items.GetAll())
         {
             Assert.Equal(Secret, record.Properties[SecretName]);
             ids.Add(record.Id);
@@ -243,9 +237,8 @@ public sealed class CatalogFileStreamingTests
     {
         public FileFormatDescriptor SupportedFormat { get; } = descriptor;
 
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(AsyncEnumerable.Empty<CatalogItem>(), new Dictionary<string, object?>());
+        public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
     }
 
     private sealed class TypedFormat(
@@ -255,10 +248,10 @@ public sealed class CatalogFileStreamingTests
     {
         public FileFormatDescriptor SupportedFormat { get; } = new("typed", "Typed", [".catalog"], [], true, true);
 
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(read?.Invoke(sourcePath, cancellationToken) ?? throw new InvalidOperationException("The reader was unexpected."),
-                new Dictionary<string, object?>());
+        public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken) =>
+            await catalog.Items.ReplaceAsync(
+                read?.Invoke(sourcePath, cancellationToken) ?? throw new InvalidOperationException("The reader was unexpected."),
+                cancellationToken).ConfigureAwait(false);
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {

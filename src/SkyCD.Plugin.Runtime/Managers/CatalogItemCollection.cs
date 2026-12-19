@@ -12,15 +12,17 @@ using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
-/// <summary>Exposes items already in memory through the catalog contract.</summary>
+/// <summary>Exposes an in-memory catalog through the catalog contract.</summary>
 public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogItem>
 {
+    private readonly List<CatalogItem> records;
     private readonly ProjectedCatalogQuery<CatalogItem> query;
 
     public CatalogItemCollection(IEnumerable<CatalogItem> records, PropertiesCollection? properties = null)
     {
+        this.records = [.. records];
         Properties = properties ?? new PropertiesCollection();
-        query = new ProjectedCatalogQuery<CatalogItem>(records.AsQueryable(), static record => record);
+        query = new ProjectedCatalogQuery<CatalogItem>(this.records.AsQueryable(), static record => record);
     }
 
     public string Id => string.Empty;
@@ -37,10 +39,25 @@ public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, I
     public IAsyncEnumerator<CatalogItem> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
         query.GetAsyncEnumerator(cancellationToken);
 
-    public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task SaveAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
+    }
 
-    public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public async Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
+        CancellationToken cancellationToken = default)
+    {
+        var replacement = new List<CatalogItem>();
+        await foreach (var record in documents.WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            replacement.Add(record);
+        }
+
+        records.Clear();
+        records.AddRange(replacement);
+    }
 
     public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();

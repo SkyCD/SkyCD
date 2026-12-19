@@ -19,6 +19,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Services;
 #if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
@@ -414,17 +415,18 @@ public sealed class CatalogLoadServiceTests
         public Stream? Source { get; private set; }
         public FileFormatDescriptor SupportedFormat => new("blocking", "Blocking reader", [".tmp"], [], true, false);
 
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
-
-        private async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string sourcePath,
-            [EnumeratorCancellation] CancellationToken cancellationToken)
+        public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken)
         {
             await using var source = File.OpenRead(sourcePath);
             Source = source;
             Entered.TrySetResult();
             if (!release.Wait(TimeSpan.FromSeconds(10), cancellationToken)) throw new TimeoutException();
+            await catalog.Items.ReplaceAsync(ReadRecordsAsync(), cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async IAsyncEnumerable<CatalogItem> ReadRecordsAsync()
+        {
+            await Task.Yield();
             yield return new CatalogItem("one", "catalog", CatalogItemKind.File);
         }
     }

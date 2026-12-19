@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Services;
 using SkyCD.SDK.Models;
 
 namespace Tests.PluginSlice;
@@ -20,9 +21,8 @@ public sealed class SliceFormatCapability : IFileReader
     public FileFormatDescriptor SupportedFormat { get; } = new("slip.slice", "Slip slice", [".slip"],
         ["application/x-slip"], true, false);
 
-    public FileReadResult
-        ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-        new(AsyncEnumerable.Empty<CatalogItem>(), new Dictionary<string, object?>());
+    public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
 }
 
 /// <summary>Marker that would run code if the installer loaded assemblies.</summary>

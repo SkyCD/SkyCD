@@ -61,12 +61,9 @@ public sealed class LegacyFormatCancellationTests
 
         await manager.WriteCatalogFileAsync(formatId, output, new CatalogItemCollection(records));
         using var readCancellation = new CancellationTokenSource();
-        await using var reader = manager.ReadCatalog(output, formatId, readCancellation.Token).Records.GetAsyncEnumerator();
-        Assert.True(await reader.MoveNextAsync());
-
         readCancellation.Cancel();
-        var readException = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-            await reader.MoveNextAsync());
+        var readException = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            manager.ReadCatalog(output, formatId, readCancellation.Token));
         Assert.Equal(readCancellation.Token, readException.CancellationToken);
     }
 }

@@ -60,9 +60,8 @@ public sealed partial class FileFormatManager : IFileFormatService
     {
         public FileFormatDescriptor SupportedFormat => reader.SupportedFormat;
 
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            manager.ReadCatalog(reader, sourcePath, cancellationToken);
+        public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken) =>
+            manager.ReadCatalog(reader, sourcePath, catalog, cancellationToken);
     }
 
     IFileWriter IFileFormatService.GetWriter(string formatId)

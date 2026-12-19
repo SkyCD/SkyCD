@@ -61,7 +61,9 @@ public sealed class CatalogSaveHostApiTests
 
         await writer.WriteAsync(output, catalog);
 
-        var parsed = await new LegacyScdPlugin().ReadAsync(output).Records.ToArrayAsync();
+        using var parsedCatalog = new CatalogItemCollection([]);
+        await new LegacyScdPlugin().ReadAsync(output, parsedCatalog);
+        var parsed = await parsedCatalog.Items.GetAll().ToArrayAsync();
         Assert.Contains(parsed, entry => entry.Path == @"Library\");
         Assert.Contains(parsed, entry => entry.Path == @"Library\note.txt");
 
@@ -69,7 +71,9 @@ public sealed class CatalogSaveHostApiTests
         using var part = service.CreateTemporaryCatalog();
         await part.Items.ReplaceAsync(records.Where(record => record.Id == "library").ToAsyncEnumerable());
         await writer.WriteAsync(rootOnly, part);
-        var rootRecord = Assert.Single(await new LegacyScdPlugin().ReadAsync(rootOnly).Records.ToArrayAsync());
+        using var rootCatalog = new CatalogItemCollection([]);
+        await new LegacyScdPlugin().ReadAsync(rootOnly, rootCatalog);
+        var rootRecord = Assert.Single(await rootCatalog.Items.GetAll().ToArrayAsync());
         Assert.Equal(@"Library\", rootRecord.Path);
     }
 

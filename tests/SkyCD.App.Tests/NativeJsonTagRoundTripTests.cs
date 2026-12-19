@@ -76,7 +76,7 @@ public sealed class NativeJsonTagRoundTripTests
 
         await using var stream = File.OpenRead(target);
         object? payload = ascd
-            ? await CatalogFileImport.ReadAsync(formats.ReadCatalog(target, formatId), System.Threading.CancellationToken.None)
+            ? await CatalogFileImport.ReadAsync(await formats.ReadCatalog(target, formatId), System.Threading.CancellationToken.None)
             : await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
         var loaded = (Entries: ExtractEntries(payload), Tags: ExtractTags(payload));
 

@@ -200,7 +200,8 @@ public sealed class ProtectedFileFormatPropertyTests
 
     private static async Task<object?> ReadAsync(FileFormatManager manager, string path)
     {
-        var item = await manager.ReadCatalog(path, "test").Records.SingleAsync();
+        using var catalog = await manager.ReadCatalog(path, "test");
+        var item = await catalog.Items.GetAll().SingleAsync();
         return item.Properties[SecretName];
     }
 
@@ -215,17 +216,20 @@ public sealed class ProtectedFileFormatPropertyTests
 
         public FileFormatDescriptor SupportedFormat { get; } = new("test", "Test", [".json"], [], true, true);
 
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
-
-        private async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string sourcePath,
-            [EnumeratorCancellation] CancellationToken cancellationToken)
+        public async Task ReadAsync(string sourcePath, ICatalog catalog,
+            CancellationToken cancellationToken)
         {
             await using var source = File.OpenRead(sourcePath);
             using var json = await JsonDocument.ParseAsync(source, cancellationToken: cancellationToken);
             var serialized = json.RootElement.GetProperty(SecretName).GetString();
-            yield return CreateRecord(encryption.Parse(SecretName, serialized));
+            var record = CreateRecord(encryption.Parse(SecretName, serialized));
+            await catalog.Items.ReplaceAsync(ReadRecordsAsync(record), cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(CatalogItem record)
+        {
+            await Task.Yield();
+            yield return record;
         }
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
