@@ -10,13 +10,13 @@ using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
-using IconPacks.Avalonia;
 using IconPacks.Avalonia.Lucide;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.UI.Localization;
 using SkyCD.UI.Controls.Inputs;
+using SkyCD.UI.Controls.Toolbars;
+using SkyCD.UI.Localization;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -87,21 +87,24 @@ public sealed class OptionsListAccessibilityTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("Find", ReadName(FindRow(window, "ToolbarCommandsList", 0)));
-            Assert.Equal("Find", ReadName(FindRow(window, "ToolbarLayoutList", 0)));
-            Assert.True(toolbar.SelectedItems[1].IsSeparator);
-            Assert.Equal(toolbar.SelectedItems[1].Label, ReadName(FindRow(window, "ToolbarLayoutList", 1)));
+            var configurator = window.FindControl<ToolbarConfigurator>("ToolbarEditor")!;
+            var available = configurator.FindControl<ListBox>("AvailableList")!;
+            var configured = configurator.FindControl<ListBox>("ConfiguredList")!;
+            Assert.Equal("Find", ReadName(FindRow(available, 0)));
+            Assert.Equal("Find", ReadName(FindRow(configured, 0)));
+            Assert.True(toolbar.ConfiguredButtons[1].IsSeparator);
+            Assert.Equal(toolbar.ConfiguredButtons[1].Label, ReadName(FindRow(configured, 1)));
 
             var selector = window.FindControl<LabeledSelect>("ToolbarSelector")!;
             Assert.Equal(new[] { main, plugin }, selector.ItemsSource!.Cast<ToolbarCustomizationTarget>());
             selector.SelectedValue = plugin;
             Dispatcher.UIThread.RunJobs();
             Assert.Same(plugin, vm.SelectedToolbarTarget);
-            Assert.Empty(window.FindControl<ListBox>("ToolbarLayoutList")!.Items);
+            Assert.Empty(configured.Items);
 
             selector.SelectedValue = main;
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("Find", ReadName(FindRow(window, "ToolbarLayoutList", 0)));
+            Assert.Equal("Find", ReadName(FindRow(configured, 0)));
         }
         finally
         {
@@ -123,28 +126,29 @@ public sealed class OptionsListAccessibilityTests
         try
         {
             Dispatcher.UIThread.RunJobs();
+            var configurator = window.FindControl<ToolbarConfigurator>("ToolbarEditor")!;
             var actions = new[]
             {
-                (toolbar.AddCommand, AppUiKeys.AddToolbarButton, PackIconLucideKind.Plus),
-                (toolbar.AddSeparatorCommand, AppUiKeys.AddSeparator, PackIconLucideKind.SeparatorVertical),
-                (toolbar.MoveUpCommand, AppUiKeys.MoveUp, PackIconLucideKind.ArrowUp),
-                (toolbar.MoveDownCommand, AppUiKeys.MoveDown, PackIconLucideKind.ArrowDown),
-                (toolbar.ResetCommand, AppUiKeys.ResetToolbar, PackIconLucideKind.RotateCcw)
+                ("AddButton", AppUiKeys.AddToolbarButton, PackIconLucideKind.Plus),
+                ("AddSeparatorButton", AppUiKeys.AddSeparator, PackIconLucideKind.SeparatorVertical),
+                ("MoveUpButton", AppUiKeys.MoveUp, PackIconLucideKind.ArrowUp),
+                ("MoveDownButton", AppUiKeys.MoveDown, PackIconLucideKind.ArrowDown),
+                ("ResetButton", AppUiKeys.ResetToolbar, PackIconLucideKind.RotateCcw)
             };
-            var buttons = window.GetVisualDescendants().OfType<Button>().ToList();
-            foreach (var (command, key, icon) in actions)
+            foreach (var (name, key, icon) in actions)
             {
-                var button = Assert.Single(buttons, candidate => candidate.Command == command);
+                var button = configurator.FindControl<Button>(name)!;
+                Assert.NotNull(button);
                 var label = LocalizationService.Current.Get(key);
                 Assert.Equal(32, button.Bounds.Width);
-                Assert.Equal(icon, Assert.IsType<PackIconControl>(button.Content).Kind);
+                Assert.Equal(icon, Assert.IsType<PackIconLucide>(button.Content).Kind);
                 Assert.Equal(label, ReadName(button));
                 Assert.Equal(label, ToolTip.GetTip(button));
                 Assert.True(ToolTip.GetShowOnDisabled(button));
-                Assert.Equal(command.CanExecute(null), button.IsEffectivelyEnabled);
+                Assert.Equal(name == "ResetButton", button.IsEffectivelyEnabled);
             }
 
-            var remove = Assert.Single(buttons, button => button.Command == toolbar.RemoveCommand);
+            var remove = configurator.FindControl<Button>("RemoveButton")!;
             var removeLabel = LocalizationService.Current.Get(AppUiKeys.RemoveToolbarButton);
             Assert.Equal(32, remove.Bounds.Width);
             var removeIcon = Assert.IsType<Panel>(remove.Content);
@@ -154,22 +158,23 @@ public sealed class OptionsListAccessibilityTests
             Assert.Equal(removeLabel, ToolTip.GetTip(remove));
             Assert.True(ToolTip.GetShowOnDisabled(remove));
 
-            var add = Assert.Single(buttons, button => button.Command == toolbar.AddCommand);
+            var add = configurator.FindControl<Button>("AddButton")!;
             Assert.False(add.IsEffectivelyEnabled);
             Assert.False(remove.IsEffectivelyEnabled);
-            toolbar.SelectedCommand = toolbar.AvailableCommands[0];
+            configurator.FindControl<ListBox>("AvailableList")!.SelectedIndex = 0;
+            Dispatcher.UIThread.RunJobs();
             Assert.True(add.IsEffectivelyEnabled);
             Assert.True(add.Focus());
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            Assert.Equal("Find", Assert.Single(toolbar.SelectedItems).Label);
+            Assert.Equal("Find", Assert.Single(toolbar.ConfiguredButtons).Label);
             Dispatcher.UIThread.RunJobs();
 
             Assert.True(remove.IsEffectivelyEnabled);
             Assert.True(remove.Focus());
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-            Assert.Empty(toolbar.SelectedItems);
+            Assert.Empty(toolbar.ConfiguredButtons);
         }
         finally
         {
@@ -178,7 +183,10 @@ public sealed class OptionsListAccessibilityTests
     }
 
     private static ListBoxItem FindRow(Window window, string name, int index) =>
-        Assert.IsType<ListBoxItem>(window.FindControl<ListBox>(name)!.ContainerFromIndex(index));
+        FindRow(window.FindControl<ListBox>(name)!, index);
+
+    private static ListBoxItem FindRow(ListBox list, int index) =>
+        Assert.IsType<ListBoxItem>(list.ContainerFromIndex(index));
 
     private static string ReadName(Control control) => ControlAutomationPeer.CreatePeerForElement(control).GetName();
 }

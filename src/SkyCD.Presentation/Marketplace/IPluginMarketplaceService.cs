@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Runtime.Installation;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Installation;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 
 namespace SkyCD.Presentation.Marketplace;
 

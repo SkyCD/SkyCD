@@ -12,6 +12,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.SDK.Plugins;
+using SkyCD.UI.Controls.Toolbars;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -35,28 +36,23 @@ public sealed class PluginToolbarTests
         Assert.True(dialog.ShowToolbarSelector);
         var plugin = Assert.IsType<ToolbarCustomizationTarget>(dialog.SelectedToolbarTarget);
         Assert.Equal(TestFeature.ToolbarId, plugin.Id);
-        plugin.Editor.RemoveCommand.Execute(null);
+        plugin.Editor.ReplaceConfiguredButtons([]);
 
         var file = Assert.Single(dialog.ToolbarTargets, target => target.Id == MainWindowViewModel.FileToolbarId);
         dialog.SelectedToolbarTarget = file;
         Assert.Same(file.Editor, dialog.Toolbar);
-        file.Editor.SelectedCommand = Assert.Single(file.Editor.AvailableCommands,
-            command => command.Descriptor.Id == ToolbarCommandIds.Refresh);
-        file.Editor.AddCommand.Execute(null);
+        var refresh = file.Editor.AvailableButtons.Single(item => item.Id == ToolbarCommandIds.Refresh);
+        file.Editor.ReplaceConfiguredButtons([.. file.Editor.ConfiguredButtons, refresh]);
 
         dialog.SelectedToolbarTarget = plugin;
-        Assert.Empty(dialog.Toolbar!.SelectedItems);
+        Assert.Empty(dialog.Toolbar!.ConfiguredButtons);
         var editor = dialog.Toolbar;
-        editor.SelectedCommand = Assert.Single(editor.AvailableCommands);
-        Assert.False(editor.AddSeparatorCommand.CanExecute(null));
-        editor.AddCommand.Execute(null);
-        Assert.True(editor.AddSeparatorCommand.CanExecute(null));
-        editor.AddSeparatorCommand.Execute(null);
-        editor.MoveUpCommand.Execute(null);
-        Assert.True(editor.SelectedItems[0].IsSeparator);
-        editor.ResetCommand.Execute(null);
-        Assert.Equal(TestFeature.CommandId, Assert.Single(editor.SelectedItems).CommandId);
-        editor.RemoveCommand.Execute(null);
+        var command = Assert.Single(editor.AvailableButtons);
+        editor.ReplaceConfiguredButtons([ToolbarConfiguratorItem.Separator("Separator"), command]);
+        Assert.True(editor.ConfiguredButtons[0].IsSeparator);
+        editor.Reset();
+        Assert.Equal(TestFeature.CommandId, Assert.Single(editor.ConfiguredButtons).Id);
+        editor.ReplaceConfiguredButtons([]);
         Assert.NotEmpty(vm.GetToolbarEntries(TestFeature.ToolbarId));
         dialog.ConfirmCommand.Execute(null);
 

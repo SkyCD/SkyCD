@@ -1,6 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 
 namespace SkyCD.Presentation.Plugins;
 

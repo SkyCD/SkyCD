@@ -12,7 +12,8 @@ using Avalonia.VisualTree;
 using SkyCD.Core.Localization;
 using SkyCD.UI.Dialogs;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.Plugin.Runtime.Loading;
+using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Runtime.PluginMarketplace.Loading;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -32,7 +33,7 @@ public sealed class GenDescDialogTests
     {
         const string localizationNamespace = "plugins.feature.gendesc";
         var directory = Path.Combine(AppContext.BaseDirectory, "PluginFixtures", "GenDesc");
-        var context = new PluginLoadContext(directory);
+        var context = new PluginLoadContext(directory, PluginRuntimeProfile.SharedHostAssemblies);
         var owner = new Window();
         try
         {

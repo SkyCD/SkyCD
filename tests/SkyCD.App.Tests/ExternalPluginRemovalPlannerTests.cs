@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using SkyCD.App.Plugins;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.TestSupport;
 using Xunit;
 

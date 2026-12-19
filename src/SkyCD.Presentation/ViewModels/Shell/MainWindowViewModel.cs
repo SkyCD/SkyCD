@@ -2420,8 +2420,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task DeleteItemAsync(object? parameter = null)
     {
         var targetPane = ResolveTargetPane(parameter);
+        var browserItems = targetPane == ActivePane.Browser ? GetSelectedBrowserItems() : [];
         // No ConfigureAwait(false): the deletion below touches UI-bound state and must resume on the caller's context.
-        if (deleteConfirmation is not null && !await ConfirmDeleteAsync(targetPane))
+        if (deleteConfirmation is not null && !await ConfirmDeleteAsync(targetPane, browserItems))
         {
             return;
         }
@@ -2434,7 +2435,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             }
             else
             {
-                await DeleteSelectedBrowserItemsAsync();
+                await DeleteSelectedBrowserItemsAsync(browserItems);
             }
         }
         catch (Exception exception)
@@ -2445,7 +2446,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task<bool> ConfirmDeleteAsync(ActivePane targetPane)
+    private async Task<bool> ConfirmDeleteAsync(ActivePane targetPane, IReadOnlyList<CatalogDocument> browserItems)
     {
         var localization = LocalizationService.Current;
         string question;
@@ -2460,16 +2461,15 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         else
         {
-            var items = GetSelectedBrowserItems();
-            if (items.Count == 0)
+            if (browserItems.Count == 0)
             {
                 return true;
             }
 
-            question = items.Count == 1
-                ? localization.Format(TextKeys.DeleteItemConfirm, items[0].Name)
-                : localization.Format(TextKeys.DeleteItemsConfirm, items.Count,
-                    string.Join(", ", items.Take(3).Select(item => item.Name)));
+            question = browserItems.Count == 1
+                ? localization.Format(TextKeys.DeleteItemConfirm, browserItems[0].Name)
+                : localization.Format(TextKeys.DeleteItemsConfirm, browserItems.Count,
+                    string.Join(", ", browserItems.Take(3).Select(item => item.Name)));
         }
 
         return await deleteConfirmation!(localization.Get(TextKeys.DeleteItemsTitle), question)
@@ -2515,9 +2515,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return ActivePane;
     }
 
-    private async Task DeleteSelectedBrowserItemsAsync()
+    private async Task DeleteSelectedBrowserItemsAsync(IReadOnlyList<CatalogDocument> itemsToDelete)
     {
-        var itemsToDelete = GetSelectedBrowserItems();
         if (itemsToDelete.Count == 0)
         {
             return;

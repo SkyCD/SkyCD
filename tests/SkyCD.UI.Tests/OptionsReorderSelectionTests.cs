@@ -14,6 +14,7 @@ using CommunityToolkit.Mvvm.Input;
 using SkyCD.App.Views;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Toolbars;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -56,7 +57,7 @@ public sealed class OptionsReorderSelectionTests
     }
 
     [AvaloniaFact]
-    public void DetailsDragShowsTheInsertionEdgeAndSavesTheNewOrder()
+    public void DetailsDragAppliesTheNewOrderOnlyOnReleaseAndSupportsCancellation()
     {
         using var vm = new OptionsDialogViewModel(["English"]);
         SelectCategory(vm, "details-columns");
@@ -75,8 +76,6 @@ public sealed class OptionsReorderSelectionTests
 
             window.MouseDown(start, MouseButton.Left);
             window.MouseMove(end, RawInputModifiers.LeftMouseButton);
-            Assert.True(DropMarker(last).IsVisible);
-            Assert.Equal(Avalonia.Layout.VerticalAlignment.Bottom, DropMarker(last).VerticalAlignment);
             Assert.Same(source, vm.DetailsColumns[0]);
             window.MouseUp(end, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
@@ -96,11 +95,8 @@ public sealed class OptionsReorderSelectionTests
 
             window.MouseDown(start, MouseButton.Left);
             window.MouseMove(end, RawInputModifiers.LeftMouseButton);
-            Assert.True(DropMarker(first).IsVisible);
-            Assert.Equal(Avalonia.Layout.VerticalAlignment.Top, DropMarker(first).VerticalAlignment);
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             window.MouseUp(end, MouseButton.Left);
-            Assert.False(DropMarker(first).IsVisible);
             Assert.Same(source, vm.DetailsColumns[^1]);
 
             window.MouseDown(start, MouseButton.Left);
@@ -123,11 +119,40 @@ public sealed class OptionsReorderSelectionTests
         }
     }
 
+    [AvaloniaFact]
+    public void DetailsGridCanDisableReorderingWithoutChangingTheOrder()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        vm.SetDetailsColumns(null);
+        SelectCategory(vm, "details-columns");
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var grid = window.FindControl<SkyCD.UI.Controls.Grids.SkyGrid>("DetailsColumnsList")!;
+            Assert.True(grid.CanReorderRows);
+            grid.CanReorderRows = false;
+            var original = vm.DetailsColumns.ToArray();
+            var first = Assert.IsType<ListBoxItem>(grid.ContainerFromIndex(0));
+            var last = Assert.IsType<ListBoxItem>(grid.ContainerFromIndex(original.Length - 1));
+            var start = RowPoint(first, window, 0.5);
+            var end = RowPoint(last, window, 0.75);
+
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+
+            Assert.Equal(original, vm.DetailsColumns);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static Point RowPoint(ListBoxItem row, Window window, double fraction) =>
         row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height * fraction), window)!.Value;
-
-    private static Border DropMarker(ListBoxItem row) =>
-        Assert.Single(row.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("column-drop-marker"));
 
     [AvaloniaFact]
     public void ToolbarMoveKeepsTheSeparatorSelectedAndAllowsReversingTheMove()
@@ -143,19 +168,18 @@ public sealed class OptionsReorderSelectionTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var list = FindList(window, toolbar.SelectedItems);
+            var configurator = window.FindControl<ToolbarConfigurator>("ToolbarEditor")!;
+            var list = configurator.FindControl<ListBox>("ConfiguredList")!;
             list.SelectedIndex = 1;
-            var selected = toolbar.SelectedItems[1];
+            var selected = toolbar.ConfiguredButtons[1];
             Assert.True(selected.IsSeparator);
-            Assert.Same(selected, toolbar.SelectedItem);
 
-            Invoke(window, toolbar.MoveDownCommand);
+            InvokeButton(configurator.FindControl<Button>("MoveDownButton")!);
 
-            Assert.Same(selected, toolbar.SelectedItems[2]);
-            Assert.Same(selected, toolbar.SelectedItem);
+            Assert.Same(selected, toolbar.ConfiguredButtons[2]);
             Assert.Same(selected, list.SelectedItem);
-            Invoke(window, toolbar.MoveUpCommand);
-            Assert.Same(selected, toolbar.SelectedItems[1]);
+            InvokeButton(configurator.FindControl<Button>("MoveUpButton")!);
+            Assert.Same(selected, toolbar.ConfiguredButtons[1]);
             Assert.Same(selected, list.SelectedItem);
         }
         finally
@@ -180,22 +204,23 @@ public sealed class OptionsReorderSelectionTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var commands = FindList(window, toolbar.AvailableCommands);
-            var layout = FindList(window, toolbar.SelectedItems);
-            var insertion = window.FindControl<Border>("ToolbarInsertionMarker")!;
-            var removal = window.FindControl<Border>("ToolbarRemovalMarker")!;
+            var configurator = window.FindControl<ToolbarConfigurator>("ToolbarEditor")!;
+            var commands = configurator.FindControl<ListBox>("AvailableList")!;
+            var layout = configurator.FindControl<ListBox>("ConfiguredList")!;
+            var insertion = configurator.FindControl<Border>("InsertionMarker")!;
+            var removal = configurator.FindControl<Border>("RemovalMarker")!;
             var open = ListRowPoint(commands, 1, window, 0.5);
             var beforeFirst = ListRowPoint(layout, 0, window, 0.25);
 
             window.MouseDown(open, MouseButton.Left);
             window.MouseMove(beforeFirst, RawInputModifiers.LeftMouseButton);
             Assert.True(insertion.IsVisible);
-            Assert.Equal(2, toolbar.SelectedItems.Count);
+            Assert.Equal(2, toolbar.ConfiguredButtons.Count);
             window.MouseUp(beforeFirst, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("open", toolbar.SelectedItems[0].CommandId);
-            Assert.Equal(3, toolbar.AvailableCommands.Count);
-            Assert.True(toolbar.AvailableCommands[1].IsInToolbar);
+            Assert.Equal("open", toolbar.ConfiguredButtons[0].Id);
+            Assert.Equal(3, toolbar.AvailableButtons.Count);
+            Assert.True(toolbar.AvailableButtons[1].IsInToolbar);
             Assert.False(insertion.IsVisible);
 
             var afterLast = ListRowPoint(layout, 2, window, 0.75);
@@ -204,8 +229,8 @@ public sealed class OptionsReorderSelectionTests
             Assert.True(insertion.IsVisible);
             window.MouseUp(afterLast, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("open", toolbar.SelectedItems[^1].CommandId);
-            Assert.Same(toolbar.SelectedItems[^1], layout.SelectedItem);
+            Assert.Equal("open", toolbar.ConfiguredButtons[^1].Id);
+            Assert.Same(toolbar.ConfiguredButtons[^1], layout.SelectedItem);
 
             var find = ListRowPoint(layout, 0, window, 0.5);
             window.MouseDown(find, MouseButton.Left);
@@ -214,21 +239,21 @@ public sealed class OptionsReorderSelectionTests
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             window.MouseUp(open, MouseButton.Left);
             Assert.False(removal.IsVisible);
-            Assert.Equal("find", toolbar.SelectedItems[0].CommandId);
+            Assert.Equal("find", toolbar.ConfiguredButtons[0].Id);
 
             var outside = new Point((open.X + find.X) / 2, find.Y);
             window.MouseDown(find, MouseButton.Left);
             window.MouseMove(outside, RawInputModifiers.LeftMouseButton);
             window.MouseUp(outside, MouseButton.Left);
-            Assert.Equal("find", toolbar.SelectedItems[0].CommandId);
+            Assert.Equal("find", toolbar.ConfiguredButtons[0].Id);
 
             window.MouseDown(find, MouseButton.Left);
             window.MouseMove(open, RawInputModifiers.LeftMouseButton);
             Assert.True(removal.IsVisible);
             window.MouseUp(open, MouseButton.Left);
             Assert.False(removal.IsVisible);
-            Assert.False(toolbar.AvailableCommands[0].IsInToolbar);
-            Assert.True(toolbar.SelectedItems[0].IsSeparator);
+            Assert.False(toolbar.AvailableButtons[0].IsInToolbar);
+            Assert.True(toolbar.ConfiguredButtons[0].IsSeparator);
 
             vm.ConfirmCommand.Execute(null);
             Assert.Collection(Assert.IsType<ToolbarLayoutAppliedEventArgs>(saved).Layouts["main"],
@@ -257,9 +282,11 @@ public sealed class OptionsReorderSelectionTests
         Assert.Single(window.GetVisualDescendants().OfType<Button>(),
             candidate => candidate.Command == command && ReferenceEquals(candidate.CommandParameter, parameter));
 
-    private static void Invoke(Window window, ICommand command, object? parameter = null)
+    private static void Invoke(Window window, ICommand command, object? parameter = null) =>
+        InvokeButton(FindButton(window, command, parameter));
+
+    private static void InvokeButton(Button button)
     {
-        var button = FindButton(window, command, parameter);
         Assert.True(button.IsEffectivelyEnabled);
         var peer = ControlAutomationPeer.CreatePeerForElement(button);
         Assert.IsAssignableFrom<IInvokeProvider>(peer.GetProvider<IInvokeProvider>()).Invoke();

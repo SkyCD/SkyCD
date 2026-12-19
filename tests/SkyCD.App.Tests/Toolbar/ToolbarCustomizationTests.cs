@@ -1,10 +1,9 @@
 using SkyCD.Presentation.Localization;
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.UI.Controls.Toolbars;
 using SkyCD.UI.Localization;
 using Xunit;
 
@@ -70,57 +69,43 @@ public class ToolbarCustomizationTests
     }
 
     [Fact]
-    public void Customization_AddRemoveReorderAndReset()
+    public void Customization_TracksConfiguredLayoutAndResets()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var dialog = new ToolbarCustomizationViewModel(
             vm.ToolbarCommands(),
             [ToolbarItemDocument.Command(ToolbarCommandIds.NewCatalog)]);
 
-        var refresh = dialog.AvailableCommands.Single(choice => choice.Descriptor.Id == ToolbarCommandIds.Refresh);
-        var find = dialog.AvailableCommands.Single(choice => choice.Descriptor.Id == ToolbarCommandIds.Find);
-        Assert.False(refresh.IsInToolbar);
+        var refresh = dialog.AvailableButtons.Single(item => item.Id == ToolbarCommandIds.Refresh);
+        var find = dialog.AvailableButtons.Single(item => item.Id == ToolbarCommandIds.Find);
+        Assert.DoesNotContain(dialog.ConfiguredButtons, item => item.Id == ToolbarCommandIds.Refresh);
 
-        dialog.SelectedCommand = refresh;
-        dialog.AddCommand.Execute(null);
-        dialog.SelectedCommand = find;
-        dialog.AddCommand.Execute(null);
-
+        dialog.ReplaceConfiguredButtons([.. dialog.ConfiguredButtons, refresh, find]);
         Assert.Equal(
             [ToolbarCommandIds.NewCatalog, ToolbarCommandIds.Refresh, ToolbarCommandIds.Find],
             dialog.GetLayout().Select(entry => entry.CommandId));
 
-        dialog.SelectedItem = dialog.SelectedItems[^1];
-        dialog.AddSeparatorCommand.Execute(null);
+        dialog.ReplaceConfiguredButtons(
+        [
+            .. dialog.ConfiguredButtons,
+            ToolbarConfiguratorItem.Separator(LocalizationService.Current.Get(AppUiKeys.Separator))
+        ]);
         Assert.Equal(ToolbarItemDocument.SeparatorKind, dialog.GetLayout()[^1].Kind);
 
-        dialog.SelectedItem = dialog.SelectedItems[1];
-        dialog.MoveUpCommand.Execute(null);
-        Assert.Equal(ToolbarCommandIds.Refresh, dialog.SelectedItems[0].CommandId);
+        var reordered = dialog.ConfiguredButtons.ToList();
+        var moved = reordered[1];
+        reordered.RemoveAt(1);
+        reordered.Insert(0, moved);
+        dialog.ReplaceConfiguredButtons(reordered);
+        Assert.Equal(ToolbarCommandIds.Refresh, dialog.ConfiguredButtons[0].Id);
 
-        dialog.RemoveCommand.Execute(null);
-        Assert.DoesNotContain(dialog.SelectedItems, entry => entry.CommandId == ToolbarCommandIds.Refresh);
-        Assert.False(refresh.IsInToolbar);
+        dialog.ReplaceConfiguredButtons(dialog.ConfiguredButtons.Where(item => item.Id != ToolbarCommandIds.Refresh));
+        Assert.DoesNotContain(dialog.ConfiguredButtons, item => item.Id == ToolbarCommandIds.Refresh);
 
-        dialog.ResetCommand.Execute(null);
+        dialog.Reset();
         Assert.Equal(
             ToolbarLayout.CreateDefault().Select(entry => entry.CommandId),
             dialog.GetLayout().Select(entry => entry.CommandId));
-    }
-
-    [Fact]
-    public void Customization_CannotAddCommandTwice()
-    {
-        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var dialog = new ToolbarCustomizationViewModel(
-            vm.ToolbarCommands(),
-            ToolbarLayout.CreateDefault());
-
-        var newCatalog = dialog.AvailableCommands.Single(choice => choice.Descriptor.Id == ToolbarCommandIds.NewCatalog);
-        Assert.True(newCatalog.IsInToolbar);
-
-        dialog.SelectedCommand = newCatalog;
-        Assert.False(dialog.AddCommand.CanExecute(null));
     }
 
     [Fact]
@@ -222,9 +207,8 @@ public class ToolbarCustomizationTests
         options.ToolbarLayoutApplied += (_, args) => main.ApplyToolbarLayouts(args.Layouts);
         var toolbar = Assert.IsType<ToolbarCustomizationViewModel>(options.Toolbar);
 
-        toolbar.SelectedCommand = toolbar.AvailableCommands.Single(
-            choice => choice.Descriptor.Id == ToolbarCommandIds.Refresh);
-        toolbar.AddCommand.Execute(null);
+        var refresh = toolbar.AvailableButtons.Single(item => item.Id == ToolbarCommandIds.Refresh);
+        toolbar.ReplaceConfiguredButtons([.. toolbar.ConfiguredButtons, refresh]);
 
         options.ConfirmCommand.Execute(null);
 
@@ -242,9 +226,8 @@ public class ToolbarCustomizationTests
         options.ToolbarLayoutApplied += (_, args) => main.ApplyToolbarLayouts(args.Layouts);
         var toolbar = Assert.IsType<ToolbarCustomizationViewModel>(options.Toolbar);
 
-        toolbar.SelectedCommand = toolbar.AvailableCommands.Single(
-            choice => choice.Descriptor.Id == ToolbarCommandIds.Refresh);
-        toolbar.AddCommand.Execute(null);
+        var refresh = toolbar.AvailableButtons.Single(item => item.Id == ToolbarCommandIds.Refresh);
+        toolbar.ReplaceConfiguredButtons([.. toolbar.ConfiguredButtons, refresh]);
 
         Assert.False(options.DialogAccepted);
         Assert.Equal(original, main.ToolbarEntries.Select(entry => entry.CommandId).ToArray());
@@ -278,25 +261,26 @@ public class ToolbarCustomizationTests
         var descriptor = vm.ToolbarCommands().Single(command => command.Id == ToolbarCommandIds.NewCatalog);
         var dialog = new ToolbarCustomizationViewModel(vm.ToolbarCommands(), ToolbarLayout.CreateDefault());
 
-        var choice = dialog.AvailableCommands.Single(item => item.Descriptor.Id == ToolbarCommandIds.NewCatalog);
-        var entry = dialog.SelectedItems.Single(item => item.CommandId == ToolbarCommandIds.NewCatalog);
+        var available = dialog.AvailableButtons.Single(item => item.Id == ToolbarCommandIds.NewCatalog);
+        var configured = dialog.ConfiguredButtons.Single(item => item.Id == ToolbarCommandIds.NewCatalog);
 
-        Assert.Equal(MnemonicText.Strip(descriptor.Label), choice.Label);
-        Assert.Equal(MnemonicText.Strip(descriptor.Label), entry.Label);
-        Assert.DoesNotContain("_", choice.Label);
-        Assert.DoesNotContain("_", entry.Label);
+        Assert.Equal(MnemonicText.Strip(descriptor.Label), available.Label);
+        Assert.Equal(MnemonicText.Strip(descriptor.Label), configured.Label);
+        Assert.DoesNotContain("_", available.Label);
+        Assert.DoesNotContain("_", configured.Label);
     }
 
     [Fact]
     public void CustomizationLists_StripBothMnemonicMarkers()
     {
+        var descriptor = CreateDescriptor("&Save _As...");
         var dialog = new ToolbarCustomizationViewModel(
-            [CreateDescriptor("&Save _As...")],
+            [descriptor],
             [ToolbarItemDocument.Command("test-command")]);
 
-        Assert.Equal("&Save _As...", Assert.Single(dialog.AvailableCommands).Descriptor.Label);
-        Assert.Equal("Save As...", Assert.Single(dialog.AvailableCommands).Label);
-        Assert.Equal("Save As...", Assert.Single(dialog.SelectedItems).Label);
+        Assert.Equal("&Save _As...", descriptor.Label);
+        Assert.Equal("Save As...", Assert.Single(dialog.AvailableButtons).Label);
+        Assert.Equal("Save As...", Assert.Single(dialog.ConfiguredButtons).Label);
     }
 
     [Fact]
@@ -306,7 +290,7 @@ public class ToolbarCustomizationTests
             [CreateDescriptor("_New")],
             [ToolbarItemDocument.Separator()]);
 
-        var separator = Assert.Single(dialog.SelectedItems);
+        var separator = Assert.Single(dialog.ConfiguredButtons);
 
         Assert.True(separator.IsSeparator);
         Assert.Equal(LocalizationService.Current.Get(AppUiKeys.Separator), separator.Label);
@@ -333,46 +317,5 @@ public class ToolbarCustomizationTests
         public void Execute(object? parameter)
         {
         }
-    }
-
-    [Fact]
-    public async Task RemoveAsksForConfirmationAndRemovesOnYes()
-    {
-        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var dialog = new ToolbarCustomizationViewModel(
-            vm.ToolbarCommands(),
-            [ToolbarItemDocument.Command(ToolbarCommandIds.NewCatalog)]);
-        var entry = dialog.SelectedItems.Single(item => item.CommandId == ToolbarCommandIds.NewCatalog);
-        var confirmations = new List<(string Title, string Question)>();
-        dialog.SetDeleteConfirmation((title, question) =>
-        {
-            confirmations.Add((title, question));
-            return Task.FromResult(true);
-        });
-
-        await dialog.RemoveCommand.ExecuteAsync(entry);
-
-        var confirmation = Assert.Single(confirmations);
-        Assert.Equal(LocalizationService.Current.Get(AppUiKeys.Remove), confirmation.Title);
-        Assert.Equal(
-            LocalizationService.Current.Format(TextKeys.RemoveToolbarEntryConfirm, entry.Label),
-            confirmation.Question);
-        Assert.DoesNotContain(dialog.SelectedItems, item => item.CommandId == ToolbarCommandIds.NewCatalog);
-    }
-
-    [Fact]
-    public async Task RemoveKeepsEntryWhenConfirmationDeclines()
-    {
-        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var dialog = new ToolbarCustomizationViewModel(
-            vm.ToolbarCommands(),
-            [ToolbarItemDocument.Command(ToolbarCommandIds.NewCatalog)]);
-        var entry = dialog.SelectedItems.Single(item => item.CommandId == ToolbarCommandIds.NewCatalog);
-        dialog.SetDeleteConfirmation((_, _) => Task.FromResult(false));
-
-        await dialog.RemoveCommand.ExecuteAsync(entry);
-
-        Assert.Contains(dialog.SelectedItems, item => ReferenceEquals(item, entry));
-        Assert.False(dialog.HasLayoutChanges());
     }
 }
