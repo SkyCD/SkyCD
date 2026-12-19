@@ -7,12 +7,15 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Threading;
@@ -28,6 +31,7 @@ public partial class OptionsWindow : Window
     private const double TargetWidth = 1024;
     private const double TargetHeight = 768;
     private const double ScreenUsageFactor = 0.9;
+    private static readonly TimeSpan PluginRemovalAnimationDuration = TimeSpan.FromMilliseconds(180);
     private readonly SemaphoreSlim installErrorGate = new(1, 1);
     private bool hasOpened;
     private OptionsDialogViewModel? observedViewModel;
@@ -140,6 +144,7 @@ public partial class OptionsWindow : Window
             vm.MarketplaceInstallFailed += OnMarketplaceInstallFailed;
             vm.ConfirmMarketplaceInstallAsync = ConfirmMarketplaceInstallAsync;
             vm.ConfirmPluginUninstallAsync = ConfirmPluginUninstallAsync;
+            vm.AnimatePluginRemovalAsync = AnimatePluginRemovalAsync;
             foreach (var runtime in vm.RuntimeRows)
             {
                 runtime.ConfirmRemoveAsync = () => ConfirmRuntimeRemoveAsync(runtime.Name);
@@ -159,6 +164,7 @@ public partial class OptionsWindow : Window
             vm.PluginEnableRejected -= OnPluginEnableRejected;
             vm.MarketplaceInstallFailed -= OnMarketplaceInstallFailed;
             vm.ConfirmPluginUninstallAsync = null;
+            vm.AnimatePluginRemovalAsync = null;
             foreach (var runtime in vm.RuntimeRows)
             {
                 runtime.ConfirmRemoveAsync = null;
@@ -306,6 +312,41 @@ public partial class OptionsWindow : Window
         return await QuestionDialog.AskAsync(localization.Get(AppUiKeys.Plugins), prompt,
             QuestionButtons.OkCancel, icon: QuestionIcon.Warning,
             actionLabel: localization.Get(TextKeys.PluginUninstallAction)) == QuestionResult.Ok;
+    }
+
+    private async Task AnimatePluginRemovalAsync(OptionsPluginItem item)
+    {
+        var row = InstalledPluginsList.GetVisualDescendants().OfType<ListBoxItem>()
+            .FirstOrDefault(container => ReferenceEquals(container.DataContext, item));
+        if (row is null || row.Bounds.Height <= 0)
+        {
+            return;
+        }
+
+        row.IsHitTestVisible = false;
+        row.ClipToBounds = true;
+        row.MinHeight = 0;
+        row.Height = row.Bounds.Height;
+        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+
+        row.Transitions =
+        [
+            new DoubleTransition
+            {
+                Property = Visual.OpacityProperty,
+                Duration = PluginRemovalAnimationDuration,
+                Easing = new CubicEaseInOut()
+            },
+            new DoubleTransition
+            {
+                Property = Layoutable.HeightProperty,
+                Duration = PluginRemovalAnimationDuration,
+                Easing = new CubicEaseInOut()
+            }
+        ];
+        row.Opacity = 0;
+        row.Height = 0;
+        await Task.Delay(PluginRemovalAnimationDuration);
     }
 
     private async void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

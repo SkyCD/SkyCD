@@ -57,6 +57,7 @@ public partial class MainWindow
     {
         var options = LoadAppOptions();
         var pluginPath = options.PluginPath;
+        var activePluginPath = pluginPath;
 
         e.Dialog.InitializePluginPath(pluginPath);
         e.Dialog.PluginInstallRetryCount = Math.Max(0, options.PluginInstallRetryCount);
@@ -91,14 +92,22 @@ public partial class MainWindow
         e.Dialog.SetPluginUninstaller(pluginUninstaller);
         e.Dialog.SetRuntimeService(ServiceProvider.Resolve<ExternalRuntimeService>());
         e.Dialog.SetExternalPluginRemoval(externalPluginRemoval);
-        e.Dialog.RefreshAfterMarketplaceInstallAsync = cancellationToken => e.Dialog.ReloadPluginsAsync(
-            appOptionsRepository.GetOrCreateAppOptions().PluginPath,
-            (path, token) => ScanPluginsAsync(e.Dialog, path, token, refreshRuntimeConsumers: true),
-            cancellationToken);
+        e.Dialog.RefreshAfterMarketplaceInstallAsync = cancellationToken =>
+        {
+            var path = appOptionsRepository.GetOrCreateAppOptions().PluginPath;
+            activePluginPath = path;
+            return e.Dialog.ReloadPluginsAsync(
+                path,
+                (scannedPath, token) => ScanPluginsAsync(e.Dialog, scannedPath, token, refreshRuntimeConsumers: true),
+                cancellationToken);
+        };
         e.Dialog.SetPluginFolderOpener(OpenPluginFolder);
         // Discovery is the dialog's only slow dependency: it runs off the UI thread on commit only.
-        e.Dialog.SetPluginPathScanner((pluginPath, cancellationToken) =>
-            ScanPluginsAsync(e.Dialog, pluginPath, cancellationToken));
+        e.Dialog.SetPluginPathScanner((scannedPath, cancellationToken) =>
+        {
+            activePluginPath = scannedPath;
+            return ScanPluginsAsync(e.Dialog, scannedPath, cancellationToken);
+        });
         var dialog = new OptionsWindow
         {
             DataContext = e.Dialog
@@ -137,6 +146,18 @@ public partial class MainWindow
 
         NetworkAvailability.Current.ChangedState += OnMarketplaceConnectionChanged;
         e.Dialog.RefreshPluginsRequested += OnRefreshPluginsRequested;
+        void OnPluginUninstalled(object? sender, string pluginId)
+        {
+            if (sender is not OptionsDialogViewModel dialogVm)
+            {
+                return;
+            }
+
+            // The row already left the list; only the live runtime has to forget the removed plug-in.
+            _ = RunUiActionAsync(() => RescanPluginRuntimeAfterUninstallAsync(dialogVm, activePluginPath, pluginId));
+        }
+
+        e.Dialog.PluginUninstalled += OnPluginUninstalled;
         e.Dialog.ResetStatusVariantsRequested += OnResetStatusVariantsRequested;
         e.Dialog.ResetScanExclusionRulesRequested += OnResetScanExclusionRulesRequested;
         e.Dialog.ToolbarLayoutApplied += OnOptionsToolbarLayoutApplied;
@@ -261,6 +282,7 @@ public partial class MainWindow
             e.Dialog.SetPluginFolderOpener(null);
             e.Dialog.RefreshAfterMarketplaceInstallAsync = null;
             e.Dialog.RefreshPluginsRequested -= OnRefreshPluginsRequested;
+            e.Dialog.PluginUninstalled -= OnPluginUninstalled;
             e.Dialog.ResetStatusVariantsRequested -= OnResetStatusVariantsRequested;
             e.Dialog.ResetScanExclusionRulesRequested -= OnResetScanExclusionRulesRequested;
             e.Dialog.ToolbarLayoutApplied -= OnOptionsToolbarLayoutApplied;
@@ -427,13 +449,20 @@ public partial class MainWindow
         OptionsDialogViewModel dialogVm,
         string pluginPath,
         CancellationToken cancellationToken,
-        bool refreshRuntimeConsumers = false)
+        bool refreshRuntimeConsumers = false,
+        bool reloadInstalledList = true,
+        string? removedPluginId = null)
     {
         try
         {
             await pluginScanGate.WaitAsync(cancellationToken);
             try
             {
+                if (removedPluginId is not null)
+                {
+                    pluginManager.RemovePluginDescriptor(removedPluginId);
+                }
+
                 // Discovery and persistence run off-thread. The runtime swap and plugin callbacks
                 // stay on the UI thread with the collection and settings pages they feed.
                 var discovery = await Task.Run(
@@ -452,7 +481,11 @@ public partial class MainWindow
                 {
                     RefreshPluginRuntimeConsumers(ServiceProvider.Resolve<FileFormatManager>());
                 }
-                await PopulateInstalledPluginsAsync(dialogVm, discovery.Discovered, descriptors, cancellationToken);
+
+                if (reloadInstalledList)
+                {
+                    await PopulateInstalledPluginsAsync(dialogVm, discovery.Discovered, descriptors, cancellationToken);
+                }
 
                 var configurationManager = ServiceProvider.Resolve<PluginConfigurationManager>();
                 dialogVm.SetPluginConfigurations(configurationManager, PluginConfigurationTimeout);
@@ -467,6 +500,20 @@ public partial class MainWindow
         {
             logger.LogWarning(exception, "Refreshing the plugin list failed; the Options dialog remains usable.");
             throw;
+        }
+    }
+
+    private async Task RescanPluginRuntimeAfterUninstallAsync(
+        OptionsDialogViewModel dialogVm, string pluginPath, string pluginId)
+    {
+        try
+        {
+            await ScanPluginsAsync(dialogVm, pluginPath, CancellationToken.None,
+                refreshRuntimeConsumers: true, reloadInstalledList: false, removedPluginId: pluginId);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Refreshing the plugin runtime after uninstall failed; the Options dialog remains usable.");
         }
     }
 

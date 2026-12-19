@@ -330,6 +330,12 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
 
     public event EventHandler? RefreshPluginsRequested;
 
+    /// <summary>
+    /// Raised with the removed plug-in id after an uninstalled plug-in leaves the visible list. The host
+    /// refreshes the runtime only; rebuilding the list would replace every other row the user is looking at.
+    /// </summary>
+    public event EventHandler<string>? PluginUninstalled;
+
     public event EventHandler? ResetStatusVariantsRequested;
 
     [RelayCommand]
