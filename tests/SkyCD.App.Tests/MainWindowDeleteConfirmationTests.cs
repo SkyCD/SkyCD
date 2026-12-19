@@ -67,6 +67,38 @@ public sealed class MainWindowDeleteConfirmationTests
     }
 
     [Fact]
+    public async Task DeleteItemDeletesConfirmedSelectionWhenSelectionChangesWhilePromptIsOpen()
+    {
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
+        [
+            new CatalogDocument { Id = "root", Name = "Root", Type = CatalogDocumentType.Folder },
+            new CatalogDocument { Id = "first", Name = "First", ParentId = "root", Type = CatalogDocumentType.File },
+            new CatalogDocument { Id = "second", Name = "Second", ParentId = "root", Type = CatalogDocumentType.File },
+            new CatalogDocument { Id = "third", Name = "Third", ParentId = "root", Type = CatalogDocumentType.File }
+        ]);
+        var first = vm.BrowserItems.Single(item => item.Id == "first");
+        var second = vm.BrowserItems.Single(item => item.Id == "second");
+        var third = vm.BrowserItems.Single(item => item.Id == "third");
+        vm.SelectedBrowserItems = new List<CatalogDocument> { first, second };
+        var confirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        string? question = null;
+        vm.SetDeleteConfirmation((_, message) =>
+        {
+            question = message;
+            return confirmation.Task;
+        });
+
+        var deletion = vm.DeleteItemCommand.ExecuteAsync(ActivePane.Browser);
+        Assert.Equal(LocalizationService.Current.Format(TextKeys.DeleteItemsConfirm, 2, "First, Second"), question);
+        vm.SelectedBrowserItems = new List<CatalogDocument> { third };
+        confirmation.SetResult(true);
+        await deletion;
+
+        Assert.Same(third, Assert.Single(vm.BrowserItems));
+        Assert.Equal("Deleted First, Second.", vm.StatusText);
+    }
+
+    [Fact]
     public async Task DeleteTreeNodeAsksForConfirmationAndDeletesOnYes()
     {
         using var vm = CreateLibraryCatalog();
