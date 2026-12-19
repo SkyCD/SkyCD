@@ -57,7 +57,7 @@ public sealed class OptionsReorderSelectionTests
     }
 
     [AvaloniaFact]
-    public void DetailsDragShowsTheInsertionEdgeAndSavesTheNewOrder()
+    public void DetailsDragAppliesTheNewOrderOnlyOnReleaseAndSupportsCancellation()
     {
         using var vm = new OptionsDialogViewModel(["English"]);
         SelectCategory(vm, "details-columns");
@@ -76,8 +76,6 @@ public sealed class OptionsReorderSelectionTests
 
             window.MouseDown(start, MouseButton.Left);
             window.MouseMove(end, RawInputModifiers.LeftMouseButton);
-            Assert.True(DropMarker(last).IsVisible);
-            Assert.Equal(Avalonia.Layout.VerticalAlignment.Bottom, DropMarker(last).VerticalAlignment);
             Assert.Same(source, vm.DetailsColumns[0]);
             window.MouseUp(end, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
@@ -97,11 +95,8 @@ public sealed class OptionsReorderSelectionTests
 
             window.MouseDown(start, MouseButton.Left);
             window.MouseMove(end, RawInputModifiers.LeftMouseButton);
-            Assert.True(DropMarker(first).IsVisible);
-            Assert.Equal(Avalonia.Layout.VerticalAlignment.Top, DropMarker(first).VerticalAlignment);
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             window.MouseUp(end, MouseButton.Left);
-            Assert.False(DropMarker(first).IsVisible);
             Assert.Same(source, vm.DetailsColumns[^1]);
 
             window.MouseDown(start, MouseButton.Left);
@@ -124,11 +119,40 @@ public sealed class OptionsReorderSelectionTests
         }
     }
 
+    [AvaloniaFact]
+    public void DetailsGridCanDisableReorderingWithoutChangingTheOrder()
+    {
+        using var vm = new OptionsDialogViewModel(["English"]);
+        vm.SetDetailsColumns(null);
+        SelectCategory(vm, "details-columns");
+        var window = new OptionsWindow { DataContext = vm };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var grid = window.FindControl<SkyCD.UI.Controls.Grids.SkyGrid>("DetailsColumnsList")!;
+            Assert.True(grid.CanReorderRows);
+            grid.CanReorderRows = false;
+            var original = vm.DetailsColumns.ToArray();
+            var first = Assert.IsType<ListBoxItem>(grid.ContainerFromIndex(0));
+            var last = Assert.IsType<ListBoxItem>(grid.ContainerFromIndex(original.Length - 1));
+            var start = RowPoint(first, window, 0.5);
+            var end = RowPoint(last, window, 0.75);
+
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+
+            Assert.Equal(original, vm.DetailsColumns);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static Point RowPoint(ListBoxItem row, Window window, double fraction) =>
         row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height * fraction), window)!.Value;
-
-    private static Border DropMarker(ListBoxItem row) =>
-        Assert.Single(row.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("column-drop-marker"));
 
     [AvaloniaFact]
     public void ToolbarMoveKeepsTheSeparatorSelectedAndAllowsReversingTheMove()

@@ -36,9 +36,9 @@
       },
       "SkyCD.UI.Components": {
         "type": "Direct",
-        "requested": "[0.2.0, 0.2.0]",
-        "resolved": "0.2.0",
-        "contentHash": "2xp4vq3vLp2QXkMQrjzhSoaP5zPX6jSlepS1H4mW/U2n7ViZjnIa2rlru6C7LxMoBvJsxiD2F56BzsRs7ePoQw==",
+        "requested": "[0.2.1, 0.2.1]",
+        "resolved": "0.2.1",
+        "contentHash": "1/R7xeqYxkLpMz7tHW3JnZhSElrL6xucoJch8QC/hd8VkzTE26xwohnlMddskZEjBybseoAkJX4Y6byW5OExQg==",
         "dependencies": {
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
@@ -1562,6 +1562,7 @@
           "SkyCD.Presentation": "[1.0.0, )",
           "SkyCD.Resource.Icons.LlmBackends": "[0.2.3, )",
           "SkyCD.UI": "[1.0.0, )",
+          "SkyCD.UI.Components": "[0.2.1, 0.2.1]",
           "SkyCD.UI.Imaging": "[0.1.3, )",
           "SkyCD.UI.Sounds": "[0.1.0, 0.1.0]"
         }
@@ -1671,7 +1672,7 @@
           "SkyCD.Text.Encodings": "[1.0.0, )",
           "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]",
           "SkyCD.UI": "[1.0.0, )",
-          "SkyCD.UI.Components": "[0.2.0, 0.2.0]",
+          "SkyCD.UI.Components": "[0.2.1, 0.2.1]",
           "SkyCD.UI.Imaging": "[0.1.3, )",
           "YamlDotNet": "[18.1.0, )"
         }
@@ -1688,7 +1689,7 @@
         "dependencies": {
           "Avalonia.Themes.Simple": "[12.1.6, )",
           "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
-          "SkyCD.UI.Components": "[0.2.0, 0.2.0]",
+          "SkyCD.UI.Components": "[0.2.1, 0.2.1]",
           "SkyCD.UI.Imaging": "[0.1.3, )",
           "SkyCD.UI.Localization": "[0.1.0-alpha.6, 0.1.0-alpha.6]"
         }
