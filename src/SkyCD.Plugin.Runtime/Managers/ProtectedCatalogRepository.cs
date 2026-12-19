@@ -13,7 +13,7 @@ using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
-internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, ICatalogItems, IAsyncEnumerable<CatalogRecord>
+internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogRecord>
 {
     private readonly ProjectedCatalogQuery<CatalogRecord> query =
         new(source.Items, Protect);
@@ -23,7 +23,7 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
 
     public PropertiesCollection Properties => properties;
 
-    public ICatalogItems Items => this;
+    public ICatalogItemsCollection Items => this;
 
     public Type ElementType => query.ElementType;
     public Expression Expression => query.Expression;

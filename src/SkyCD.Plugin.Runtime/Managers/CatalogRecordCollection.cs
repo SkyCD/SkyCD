@@ -12,7 +12,7 @@ using SkyCD.SDK.Services;
 namespace SkyCD.Plugin.Runtime.Managers;
 
 /// <summary>Exposes records already in memory through the catalog contract.</summary>
-public sealed class CatalogRecordCollection : ICatalog, ICatalogItems, IAsyncEnumerable<CatalogRecord>
+public sealed class CatalogRecordCollection : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogRecord>
 {
     private readonly ProjectedCatalogQuery<CatalogRecord> query;
 
@@ -26,7 +26,7 @@ public sealed class CatalogRecordCollection : ICatalog, ICatalogItems, IAsyncEnu
 
     public PropertiesCollection Properties { get; }
 
-    public ICatalogItems Items => this;
+    public ICatalogItemsCollection Items => this;
 
     public Type ElementType => query.ElementType;
     public Expression Expression => query.Expression;

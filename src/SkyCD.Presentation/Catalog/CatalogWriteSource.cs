@@ -116,11 +116,11 @@ internal sealed class CatalogWriteSource
     });
 
     private sealed class WriterView(CatalogSnapshotReader reader, bool preserveInsertionOrder, bool originalParents,
-        SdkProperties properties) : ICatalog, ICatalogItems, IAsyncEnumerable<CatalogRecord>
+        SdkProperties properties) : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogRecord>
     {
         public string Id => string.Empty;
         public SdkProperties Properties { get; } = properties;
-        public ICatalogItems Items => this;
+        public ICatalogItemsCollection Items => this;
 
         private IQueryable<CatalogRecord>? query;
 

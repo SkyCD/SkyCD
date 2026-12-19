@@ -364,12 +364,12 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     }
 
     private sealed class DisplayedCatalogRepository(CatalogServiceHost host, string pluginId,
-        OpenCatalogState.CatalogIdentity boundIdentity, string id) : IWorkingCatalogRepository, ICatalogItems, IAsyncEnumerable<CatalogRecord>
+        OpenCatalogState.CatalogIdentity boundIdentity, string id) : IWorkingCatalogRepository, ICatalogItemsCollection, IAsyncEnumerable<CatalogRecord>
     {
         private bool disposed;
 
         public string Id => id;
-        public ICatalogItems Items => this;
+        public ICatalogItemsCollection Items => this;
         public OpenCatalogState State => host.GetApplicationState();
         public RepositoryManager? Repositories => null;
         public bool IsTemporary => false;

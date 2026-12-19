@@ -17,7 +17,7 @@ using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogItems, IAsyncEnumerable<CatalogRecord>
+internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogItemsCollection, IAsyncEnumerable<CatalogRecord>
 {
     private readonly OpenCatalogState state = new();
     private readonly DatabaseManager databases;
@@ -62,7 +62,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     }
 
     public string Id { get; }
-    public ICatalogItems Items => this;
+    public ICatalogItemsCollection Items => this;
     public OpenCatalogState State => state;
     public RepositoryManager Repositories { get; }
     public bool IsTemporary => temporary;

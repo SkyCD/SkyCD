@@ -211,11 +211,11 @@ public sealed class CatalogFileStreamingTests
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = Secret, ["public"] = id }
         };
 
-    private sealed class FailingRepository(IAsyncEnumerable<CatalogRecord> records) : ICatalog, ICatalogItems
+    private sealed class FailingRepository(IAsyncEnumerable<CatalogRecord> records) : ICatalog, ICatalogItemsCollection
     {
         public string Id => string.Empty;
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
-        public ICatalogItems Items => this;
+        public ICatalogItemsCollection Items => this;
         public Type ElementType => throw SourceFailed();
         public Expression Expression => throw SourceFailed();
         public IQueryProvider Provider => throw SourceFailed();
