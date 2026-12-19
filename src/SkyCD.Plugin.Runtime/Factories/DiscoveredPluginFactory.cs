@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Collections;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -50,8 +51,8 @@ public sealed class DiscoveredPluginFactory
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
         new(typeof(IPluginDatabaseService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
         new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
-        new(typeof(ICatalogService), (factory, plugin) =>
-            BindPluginService(factory.GetCatalogServiceResolver(), plugin.Id)),
+        new(typeof(ICatalogCollection), (factory, plugin) =>
+            BindPluginService(factory.GetCatalogCollectionResolver(), plugin.Id)),
         new(typeof(IUserConfigurationService), (factory, plugin) =>
             BindPluginService(factory.resolveUserConfigurationService.Invoke, plugin.Id)),
         new(typeof(IStatusBarService), (factory, _) => factory.resolveStatusBarService?.Invoke() is { } statusBar
@@ -135,11 +136,11 @@ public sealed class DiscoveredPluginFactory
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IPluginDatabaseService>? resolveDataStorage;
     private readonly PluginTranslationResolver? resolveTranslations;
-    private readonly Func<string, ICatalogService>? resolveCatalogService;
+    private readonly Func<string, ICatalogCollection>? resolveCatalogCollection;
 
     private readonly ILoggerFactory loggerFactory;
     private readonly Func<IFileFormatService>? resolveFileFormatService;
-    private readonly Func<PluginCatalogServiceResolver?>? resolveCatalogServiceProvider;
+    private readonly Func<PluginCatalogCollectionResolver?>? resolveCatalogCollectionProvider;
     private readonly Func<IFileFormatService?>? resolveFileFormatServiceProvider;
     private readonly UserConfigurationServiceResolver resolveUserConfigurationService;
 
@@ -160,10 +161,10 @@ public sealed class DiscoveredPluginFactory
         Func<string, IPluginDatabaseService>? resolveDataStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
         ILoggerFactory? loggerFactory = null,
-        PluginCatalogServiceResolver? resolveCatalogService = null,
+        PluginCatalogCollectionResolver? resolveCatalogCollection = null,
         Func<IFileFormatService>? resolveFileFormatService = null,
         UserConfigurationServiceResolver? resolveUserConfigurationService = null,
-        Func<PluginCatalogServiceResolver?>? resolveCatalogServiceProvider = null,
+        Func<PluginCatalogCollectionResolver?>? resolveCatalogCollectionProvider = null,
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
         Func<string, IRuntimeManager>? resolveRuntimeService = null,
         Func<ICliCommandService?>? resolveCliCommandService = null,
@@ -179,9 +180,9 @@ public sealed class DiscoveredPluginFactory
         aiServices = new PluginAIServices(() => enabledPlugins, this.loggerFactory.CreateLogger<PluginAIServices>());
         automaticTranslations = new PluginAutomaticTranslationServices(() => enabledPlugins,
             this.loggerFactory.CreateLogger<PluginAutomaticTranslationServices>());
-        this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
+        this.resolveCatalogCollection = resolveCatalogCollection is null ? null : resolveCatalogCollection.Invoke;
         this.resolveFileFormatService = resolveFileFormatService;
-        this.resolveCatalogServiceProvider = resolveCatalogServiceProvider;
+        this.resolveCatalogCollectionProvider = resolveCatalogCollectionProvider;
         this.resolveFileFormatServiceProvider = resolveFileFormatServiceProvider;
         this.resolveUserConfigurationService = resolveUserConfigurationService ?? (_ => HeadlessUserConfigurationService);
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
@@ -191,8 +192,8 @@ public sealed class DiscoveredPluginFactory
             this.networkAvailability)));
     }
 
-    private Func<string, ICatalogService>? GetCatalogServiceResolver() =>
-        resolveCatalogServiceProvider?.Invoke() is { } resolver ? resolver.Invoke : resolveCatalogService;
+    private Func<string, ICatalogCollection>? GetCatalogCollectionResolver() =>
+        resolveCatalogCollectionProvider?.Invoke() is { } resolver ? resolver.Invoke : resolveCatalogCollection;
 
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)
     {

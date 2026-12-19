@@ -107,11 +107,6 @@ public sealed class MediaCatalogScanner(
             rootProperties[KnownPropertyKeys.DriveType] = driveInfo.DriveType.ToString();
         }
 
-        if (!string.IsNullOrWhiteSpace(options.LocationId))
-        {
-            rootProperties[KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = options.LocationId.Trim() };
-        }
-
         var rootDoc = new CatalogDocument
         {
             Id = rootId,

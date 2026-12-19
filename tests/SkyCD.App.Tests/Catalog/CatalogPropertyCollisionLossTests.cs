@@ -1,3 +1,4 @@
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Services;
 using SkyCD.Core.Catalog;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -103,7 +104,7 @@ public sealed class CatalogPropertyCollisionLossTests
                 saveWarnings++;
                 AssertWarning(preview.Items);
                 return Task.FromResult(true);
-            }, selectedFormatId: "legacy-ascd"));
+            }, selectedFormatId: "advanced-skycd"));
             Assert.Equal(1, saveWarnings);
 
             using var database = new DatabaseManager();
@@ -120,9 +121,9 @@ public sealed class CatalogPropertyCollisionLossTests
             using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
                 (_, exception) => throw exception, catalogDatabases: database);
             var catalogService = catalogHost.ForPlugin("writer-test");
-            using var catalog = catalogService.GetCatalogRepository();
+            using var catalog = catalogService.Active;
             var partPath = workspace.GetPath("catalog-part.ascd");
-            var writer = host.FileFormats.GetWriter("legacy-ascd");
+            var writer = host.FileFormats.GetWriter("advanced-skycd");
             AssertWarning(await writer.AssessDataLossAsync(Path.GetFileName(partPath), catalog));
             Assert.False(File.Exists(partPath));
             await writer.WriteAsync(partPath, catalog);
@@ -185,15 +186,15 @@ public sealed class CatalogPropertyCollisionLossTests
             using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
                 (_, exception) => throw exception, catalogDatabases: database);
             var catalogService = catalogHost.ForPlugin("writer-test");
-            using var catalog = catalogService.GetCatalogRepository();
-            var entries = await catalog.ReadDocumentsAsync().ToArrayAsync();
+            using var catalog = catalogService.Active;
+            var entries = await catalog.Items.GetAll().ToArrayAsync();
             Assert.Equal(2, entries.Length);
             var writer = host.FileFormats.GetWriter("skycd-json");
             foreach (var entry in entries)
             {
                 var path = workspace.GetPath(entry.Id + ".json");
-                using var part = catalogService.CreateTemporaryCatalogRepository();
-                await part.ReplaceDocumentsAsync(new[] { entry }.ToAsyncEnumerable());
+                using var part = catalogService.CreateTemporary();
+                await part.Items.ReplaceAsync(new[] { entry }.ToAsyncEnumerable());
                 AssertCollisionWarning(await writer.AssessDataLossAsync(Path.GetFileName(path), part), entry.Id, 1);
                 Assert.False(File.Exists(path));
                 await writer.WriteAsync(path, part);
@@ -215,12 +216,11 @@ public sealed class CatalogPropertyCollisionLossTests
         public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { CanRead = true };
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
-            ((IFileWriter)writer).AssessDataLossAsync(fileName, catalog, cancellationToken);
+            ICatalog catalog, CancellationToken cancellationToken = default) =>
+            writer.AssessDataLossAsync(fileName, catalog, cancellationToken);
 
-        public Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken) =>
-            writer.WriteAsync(destinationPath, catalog, metadata, cancellationToken);
+        public Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken) =>
+            writer.WriteAsync(destinationPath, catalog, cancellationToken);
     }
 
     private static CatalogDocument MakeDocument(string id) => new()

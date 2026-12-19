@@ -16,6 +16,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Core.Catalog;
 
@@ -25,19 +26,39 @@ internal static class CatalogImport
         object? payload, string formatId, Action reportPropertyFallback, IProgress<int>? progress = null,
         CancellationToken cancellationToken = default,
         Action<IReadOnlyList<CatalogDocument>>? beforeReplace = null, Action? afterCommit = null,
-        Action<string>? reportMalformedTypedProperty = null)
+        Action<string>? reportMalformedTypedProperty = null,
+        Action<IReadOnlyList<CatalogDocument>, PropertiesCollection>? beforeReplaceWithCatalog = null)
     {
-        var statuses = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase)
+        var statuses = formatId.Equals("advanced-skycd", StringComparison.OrdinalIgnoreCase)
             ? ((StatusVariantDocumentRepository)repositories.For<StatusVariantDocument>()).GetOrdered()
             : null;
         var entries = ExtractCatalogEntriesForFormat(payload, formatId, reportPropertyFallback, statuses,
             reportMalformedTypedProperty);
-        beforeReplace?.Invoke(entries);
+        var catalogProperties = new CatalogPropertiesDocument
+        {
+            Properties = CatalogPropertiesProjection.ExtractFromPayload(payload, reportPropertyFallback)
+        };
+        if (reportMalformedTypedProperty is not null)
+        {
+            foreach (var key in catalogProperties.Properties.MalformedTypedPropertyKeys)
+            {
+                reportMalformedTypedProperty(key);
+            }
+        }
+
+        if (beforeReplaceWithCatalog is not null)
+        {
+            beforeReplaceWithCatalog(entries, catalogProperties.Properties);
+        }
+        else
+        {
+            beforeReplace?.Invoke(entries);
+        }
+
         var tags = ExtractTagDefinitions(payload);
-        var locations = CatalogLocationDefinitionRestoreService.Extract(payload);
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-        var locationRepository = (LocationDocumentRepository)repositories.For<LocationDocument>();
         var tagRepository = (TagDocumentRepository)repositories.For<TagDocument>();
+        var propertiesRepository = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
         var database = catalog.Collection.Database;
         DatabaseGate.Run(database, () =>
         {
@@ -45,21 +66,9 @@ internal static class CatalogImport
             {
                 DatabaseGate.InBatch(database, () =>
                 {
-                    if (locations is not null)
-                    {
-                        CatalogLocationDefinitionRestoreService.Replace(locationRepository, locations);
-                    }
-
-                    var locationService = new CatalogLocationService(catalog, locationRepository);
-                    var sourceLocationIds = locations?.Select(static location => location.Id).ToHashSet(StringComparer.Ordinal);
-                    foreach (var entry in entries)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        locationService.BindImportedLocation(entry, sourceLocationIds);
-                    }
-
                     WriteEntriesInBatch(catalog, entries, cancellationToken, progress);
                     CatalogTagDefinitionRestoreService.Replace(tagRepository, tags);
+                    propertiesRepository.Replace(catalogProperties.Properties);
                     cancellationToken.ThrowIfCancellationRequested();
                 });
                 afterCommit?.Invoke();
@@ -105,7 +114,7 @@ internal static class CatalogImport
         IReadOnlyList<StatusVariantDocument>? statusVariants = null,
         Action<string>? reportMalformedTypedProperty = null)
     {
-        var isAscd = formatId.Equals("legacy-ascd", StringComparison.OrdinalIgnoreCase);
+        var isAscd = formatId.Equals("advanced-skycd", StringComparison.OrdinalIgnoreCase);
         var isJson = formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase);
         IReadOnlyList<CatalogDocument> entries;
         if (payload is CatalogFileImport structuredImport)
@@ -204,7 +213,7 @@ internal static class CatalogImport
     private static bool HasStructuredRecords(CatalogFileImport import) =>
         import.Records.All(record => !string.IsNullOrWhiteSpace(record.Id) && record.Name.Length > 0);
 
-    private static Dictionary<string, object?> BuildFileImportRow(CatalogRecord record)
+    private static Dictionary<string, object?> BuildFileImportRow(CatalogItem record)
     {
         var properties = record.Properties.ToDictionary(
             property => property.Key,
@@ -212,7 +221,7 @@ internal static class CatalogImport
             StringComparer.Ordinal);
         if (record.SourceType is not null)
         {
-            properties[CatalogRecordProjection.SourceTypeProperty] = JsonSerializer.SerializeToElement(record.SourceType);
+            properties[CatalogItemProjection.SourceTypeProperty] = JsonSerializer.SerializeToElement(record.SourceType);
         }
 
         return new Dictionary<string, object?>

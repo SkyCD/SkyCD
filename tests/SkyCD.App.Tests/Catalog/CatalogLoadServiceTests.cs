@@ -5,6 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using SkyCD.SDK.Models;
 #if MARKETPLACE_CONFORMANCE
 using System.IO.Compression;
 #endif
@@ -18,6 +19,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Services;
 #if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
@@ -401,10 +403,81 @@ public sealed class CatalogLoadServiceTests
         Assert.Equal(0, vm.ProgressValue);
     }
 
+    [Fact]
+    public async Task FormatCatalogsExposeBackingFileNameToReadersAndWriters()
+    {
+        using var workspace = new TestWorkspace();
+        var source = workspace.GetPath("media.json");
+        await File.WriteAllTextAsync(source, "{}");
+        var reader = new FileNameReader();
+        var writer = new FileNameWriter();
+        var formats = new FileFormatManager([reader, writer]);
+
+        using var read = await formats.ReadCatalog(source, "file-name-reader");
+
+        Assert.Equal("media.json", read.FileName);
+        Assert.Equal("file-name-reader", read.FileFormatId);
+        Assert.Equal("media.json", reader.SeenFileName);
+        Assert.Equal("file-name-reader", reader.SeenFileFormatId);
+        Assert.False(read.HasUnsavedChanges);
+        var output = workspace.GetPath("saved.json");
+        await formats.WriteCatalogAsync("file-name-writer", output, read);
+        Assert.Equal("media.json", writer.WriteFileName);
+        Assert.Equal("file-name-reader", writer.WriteFileFormatId);
+        await formats.AssessDataLossAsync("file-name-writer", Path.GetFileName(output), read, [],
+            CancellationToken.None);
+        Assert.Equal("media.json", writer.AssessFileName);
+        Assert.Equal("file-name-reader", writer.AssessFileFormatId);
+
+        using var named = new CatalogItemCollection([], fileName: "export.json", fileFormatId: "export-format");
+        Assert.Equal("export.json", named.FileName);
+        Assert.Equal("export-format", named.FileFormatId);
+        Assert.False(named.HasUnsavedChanges);
+    }
+
     private sealed class RecordingProgress : IProgress<int>
     {
         public ConcurrentQueue<int> Values { get; } = new();
         public void Report(int value) => Values.Enqueue(value);
+    }
+
+    private sealed class FileNameReader : IFileReader
+    {
+        public string? SeenFileName { get; private set; }
+        public string? SeenFileFormatId { get; private set; }
+        public FileFormatDescriptor SupportedFormat => new("file-name-reader", "File name reader", [".json"], [], true, false);
+
+        public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken = default)
+        {
+            SeenFileName = catalog.FileName;
+            SeenFileFormatId = catalog.FileFormatId;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FileNameWriter : IFileWriter
+    {
+        public FileFormatDescriptor SupportedFormat => new("file-name-writer", "File name writer", [".json"], [], false, true);
+        public string? AssessFileName { get; private set; }
+        public string? AssessFileFormatId { get; private set; }
+        public string? WriteFileName { get; private set; }
+        public string? WriteFileFormatId { get; private set; }
+
+        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+            ICatalog catalog, CancellationToken cancellationToken = default)
+        {
+            AssessFileName = catalog.FileName;
+            AssessFileFormatId = catalog.FileFormatId;
+            return Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>([]);
+        }
+
+        public Task<long> WriteAsync(string destinationPath, ICatalog catalog,
+            CancellationToken cancellationToken = default)
+        {
+            WriteFileName = catalog.FileName;
+            WriteFileFormatId = catalog.FileFormatId;
+            return Task.FromResult(0L);
+        }
     }
 
     private sealed class BlockingReader(ManualResetEventSlim release) : IFileReader
@@ -413,18 +486,19 @@ public sealed class CatalogLoadServiceTests
         public Stream? Source { get; private set; }
         public FileFormatDescriptor SupportedFormat => new("blocking", "Blocking reader", [".tmp"], [], true, false);
 
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
-
-        private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
-            [EnumeratorCancellation] CancellationToken cancellationToken)
+        public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken)
         {
             await using var source = File.OpenRead(sourcePath);
             Source = source;
             Entered.TrySetResult();
             if (!release.Wait(TimeSpan.FromSeconds(10), cancellationToken)) throw new TimeoutException();
-            yield return new CatalogRecord("one", "catalog", CatalogRecordKind.File);
+            await catalog.Items.ReplaceAsync(ReadRecordsAsync(), cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async IAsyncEnumerable<CatalogItem> ReadRecordsAsync()
+        {
+            await Task.Yield();
+            yield return new CatalogItem("one", "catalog", CatalogItemKind.File);
         }
     }
 }

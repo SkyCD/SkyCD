@@ -32,6 +32,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.UI.Tests;
 
@@ -704,7 +705,7 @@ public sealed class AddToListWindowLayoutTests
             Task.FromResult<PluginConfigurationPage?>(new(() => Content,
                 _ => Task.FromResult(new PluginConfigurationResult { Success = true })));
 
-        public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+        public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 
         public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;

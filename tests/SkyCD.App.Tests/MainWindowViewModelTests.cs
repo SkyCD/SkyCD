@@ -1309,13 +1309,38 @@ public class MainWindowViewModelTests
         using var vm = CreateViewModel();
         var state = new OpenCatalogState();
         vm.AttachOpenCatalogState(state);
-        vm.CompleteSaveCatalogAs("catalog.scd");
+        vm.CompleteSaveCatalogAs("catalog.scd", "legacy-scd");
 
         Assert.Equal("catalog.scd", state.Path);
+        Assert.Equal("legacy-scd", state.FileFormatId);
 
         vm.CompleteNewCatalog();
 
         Assert.Null(state.Path);
+        Assert.Null(state.FileFormatId);
+    }
+
+    [Fact]
+    public void CurrentCatalogFormatIdTracksOpenAndSaveOperations()
+    {
+        using var vm = CreateViewModel();
+        var state = new OpenCatalogState();
+        vm.CurrentCatalogPath = "opened.scd";
+        vm.AttachOpenCatalogState(state);
+        vm.CompleteOpenCatalog("legacy-scd");
+
+        Assert.Equal("legacy-scd", vm.CurrentCatalogFormatId);
+        Assert.Equal("legacy-scd", state.FileFormatId);
+
+        vm.CompleteSaveCatalogAs("converted.json", "json");
+
+        Assert.Equal("json", vm.CurrentCatalogFormatId);
+        Assert.Equal("json", state.FileFormatId);
+
+        vm.CurrentCatalogPath = "renamed.json";
+
+        Assert.Null(vm.CurrentCatalogFormatId);
+        Assert.Null(state.FileFormatId);
     }
 
     [Fact]

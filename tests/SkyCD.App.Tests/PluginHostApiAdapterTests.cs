@@ -10,6 +10,7 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
 using CblDatabase = Couchbase.Lite.Database;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -42,14 +43,14 @@ public sealed class PluginHostApiAdapterTests
         var api = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, _) => { }).ForPlugin("skycd.read-test");
 
-        using var boundRepository = api.GetCatalogRepository();
-        var entries = await boundRepository.ReadDocumentsAsync().ToArrayAsync();
+        using var boundRepository = api.Active;
+        var entries = await boundRepository.Items.GetAll().ToArrayAsync();
 
         Assert.NotEmpty(boundRepository.Id);
         Assert.Equal(3, entries.Length);
         var movie = Assert.Single(entries, entry => entry.Id == "matrix");
         Assert.Equal("/Library/Movies/The Matrix", movie.Path);
-        Assert.Equal(CatalogRecordKind.Media, movie.Kind);
+        Assert.Equal(CatalogItemKind.Media, movie.Kind);
         Assert.Equal("movies", movie.ParentId);
         Assert.Equal(42, movie.Size);
         Assert.DoesNotContain(entries, entry => entry.Id == "missing");

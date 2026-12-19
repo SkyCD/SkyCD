@@ -99,6 +99,7 @@ message:
     failed_to_save_catalog_access_denied_unix: "SkyCD could not get write access to {0}. Check the folder permissions or save to another folder."
     failed_to_save_catalog_staging: "SkyCD could not prepare the elevated save in the temporary folder {0}. Check that the folder exists, that you can write to it, and that it has free space. You can also save the catalog to another folder."
     failed_to_save_catalog_no_writable_file_format_check_plugin_settings: "Failed to save catalog: no writable file format is available. Check plugin settings."
+    failed_to_save_catalog_format_unavailable: "SkyCD cannot save the catalog in its current file format because the required file format plugin is unavailable. Click OK to choose a new file format, or Cancel to leave the file unchanged."
     save_catalog_as: "Save catalog as"
     export_file_menu: "E_xport..."
     export_catalog: "Export catalog"

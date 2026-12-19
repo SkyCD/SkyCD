@@ -14,7 +14,7 @@ internal static class CatalogCollectionNames
 {
     private static readonly HashSet<Type> CatalogDocumentTypes =
     [
-        typeof(CatalogDocument), typeof(TagDocument), typeof(LocationDocument),
+        typeof(CatalogDocument), typeof(TagDocument), typeof(CatalogPropertiesDocument),
         typeof(VirtualCollectionDocument), typeof(CaptureMetadataQueueDocument), typeof(CatalogWorkingStateDocument)
     ];
 

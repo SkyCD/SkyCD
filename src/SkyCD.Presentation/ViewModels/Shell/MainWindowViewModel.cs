@@ -53,6 +53,7 @@ using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Presentation.Collections;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Scanning;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -151,8 +152,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly CatalogEditSession? editSession;
     private readonly CatalogTagService? tagService;
     private readonly TagDocumentRepository? tagRepository;
-    private readonly CatalogLocationService? locationService;
-    private readonly LocationDocumentRepository? locationRepository;
     private readonly VirtualCollectionService? collectionService;
     private readonly VirtualCollectionDocumentRepository? collectionRepository;
     private readonly Func<ScanTraversalOptions>? scanTraversalFactory;
@@ -387,10 +386,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         this.tagService = this.tagRepository is not null
             ? new CatalogTagService(this.catalogRepository, this.tagRepository)
             : null;
-        this.locationRepository = CreateLocationDocuments(this.catalogRepository);
-        this.locationService = this.locationRepository is not null
-            ? new CatalogLocationService(this.catalogRepository, this.locationRepository)
-            : null;
         this.collectionRepository = CreateCollectionDocuments(this.catalogRepository);
         this.captureMetadataQueue = OpenSiblingRepository<CaptureMetadataQueueDocument,
             CaptureMetadataQueueRepository>(this.catalogRepository);
@@ -405,7 +400,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         browserThumbnailProvider = new CatalogThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         this.collectionService = this.collectionRepository is not null
             ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
-                entries => ProjectLocations(entries), BuildContributedSearchFields)
+                contributedFieldsFactory: BuildContributedSearchFields)
             : null;
 
         EnsureSeedData();
@@ -442,10 +437,30 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public void AttachOpenCatalogState(OpenCatalogState state, CatalogServiceHost? sourceHost = null)
     {
         ArgumentNullException.ThrowIfNull(state);
-        openCatalogState = state;
+        if (!ReferenceEquals(openCatalogState, state))
+        {
+            if (openCatalogState is not null)
+            {
+                openCatalogState.UnsavedChangesChanged -= OnOpenCatalogUnsavedChangesChanged;
+            }
+
+            openCatalogState = state;
+            state.UnsavedChangesChanged += OnOpenCatalogUnsavedChangesChanged;
+        }
+
         catalogSourceHost = sourceHost;
         state.Attach(catalogRepository);
         state.Path = CurrentCatalogPath;
+        state.FileFormatId = CurrentCatalogFormatId;
+        state.HasUnsavedChanges = IsDirtyDocument;
+    }
+
+    private void OnOpenCatalogUnsavedChangesChanged(object? sender, EventArgs e)
+    {
+        if (!isDisposed && openCatalogState is { } state)
+        {
+            IsDirtyDocument = state.HasUnsavedChanges;
+        }
     }
 
     private void RequestCaptureMetadataExtraction() =>
@@ -595,7 +610,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         document.IconGlyph == CatalogDocument.CaptureFolderIconGlyph;
 
     internal static bool IsLiveSourceEnabled(CatalogDocument document) =>
-        CatalogRecordProjection.IsSourceEnabled(document);
+        CatalogItemProjection.IsSourceEnabled(document);
 
     private static bool IsPausedCaptureFolder(CatalogDocument document) => !IsLiveSourceEnabled(document);
 
@@ -615,13 +630,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            var configuration = new Dictionary<string, object?>(CatalogRecordProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
+            var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
             {
                 ["isEnabled"] = !IsLiveSourceEnabled(folder)
             };
             folder.Properties[KnownPropertyKeys.LiveSourceConfiguration] = configuration;
             repository.Save(folder.Id, folder);
-            liveSourceChanged = folder.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty);
+            liveSourceChanged = folder.Properties.ContainsKey(CatalogItemProjection.SourceTypeProperty);
             MarkCatalogEdited(isUndoRecorded: false);
         });
         if (liveSourceChanged)
@@ -711,7 +726,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 ValuePath = "Plugin:" + contribution.Key,
                 Width = new Avalonia.Controls.GridLength(140, Avalonia.Controls.GridUnitType.Pixel),
                 ValueSelector = item => item is CatalogDocument document
-                    ? contribution.SelectValue(ToCatalogRecord(document))
+                    ? contribution.SelectValue(ToCatalogItem(document))
                     : null
             }));
         OnPropertyChanged(nameof(BrowserDetailsColumns));
@@ -720,19 +735,17 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshBrowserItemsForSelection();
     }
 
-    private static CatalogRecord ToCatalogRecord(CatalogDocument document)
+    private CatalogItem ToCatalogItem(CatalogDocument document)
     {
-        var record = CatalogRecordProjection.Read(document) with { Path = "/" + document.Name };
-        var location = document.ProjectedLocation;
-        if (location is null)
+        var item = CatalogItemProjection.Read(document) with { Path = "/" + document.Name };
+        if (catalogSourceHost is null || openCatalogState?.Repository is not { } repository ||
+            catalogRepository is null || !ReferenceEquals(repository, catalogRepository))
         {
-            return record;
+            return item;
         }
 
-        var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal);
-        properties[KnownPropertyKeys.ItemLocation] = location;
-
-        return record with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
+        return catalogSourceHost.BindItem(item, repository, openCatalogState.Generation,
+            () => ObjectDisposedException.ThrowIf(isDisposed, this));
     }
 
     private void OnCatalogFeatureDataChanged(object? sender, EventArgs e)
@@ -789,10 +802,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var byId = entries
             .GroupBy(static entry => entry.Id, StringComparer.Ordinal)
             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
-        locationService?.ProjectLocations(entries);
-        var projected = entries.Select(entry => ToCatalogRecord(entry) with
+        var projected = entries.Select(entry => ToCatalogItem(entry) with
         {
-            Path = CatalogEntryProjection.BuildPath(entry, byId)
+            Path = CatalogItemProjection.BuildPath(entry, byId)
         }).ToArray();
         foreach (var decoration in catalogFeatures.GetDecorations(projected))
         {
@@ -879,13 +891,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Opens the location repository on the catalog database without changing
-    /// the view-model constructor surface, matching <see cref="CreateTagDocuments"/>.
-    /// </summary>
-    private static LocationDocumentRepository? CreateLocationDocuments(CatalogDocumentRepository catalog) =>
-        OpenSiblingRepository<LocationDocument, LocationDocumentRepository>(catalog);
-
-    /// <summary>
     /// Opens the collections repository on the catalog database without changing
     /// the view-model constructor surface: persistence tests construct this type
     /// through a fixed-arity private constructor, so new services must be wired
@@ -963,6 +968,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         sizeMaintenanceLifetime.Dispose();
         _ = SuspendBackgroundMediaSyncAsync();
         localizationSubscription.Dispose();
+        openCatalogState?.UnsavedChangesChanged -= OnOpenCatalogUnsavedChangesChanged;
         if (SelectedTreeNode is { } selectedNode)
         {
             selectedNode.Children.CollectionChanged -= OnSelectedTreeChildrenChanged;
@@ -1001,12 +1007,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             throw new InvalidOperationException("Tag repository must be TagDocumentRepository.");
         }
 
+        if (repositoryManager.For<CatalogPropertiesDocument>() is not CatalogPropertiesDocumentRepository catalogProperties)
+        {
+            throw new InvalidOperationException("Catalog properties repository must be CatalogPropertiesDocumentRepository.");
+        }
+
         var collections = repositoryManager.For<VirtualCollectionDocument>();
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
             DeleteDocuments(repository.Collection, repository.GetAll().Select(static entry => entry.Id));
             DeleteDocuments(collections.Collection, collections.GetAll().Select(static collection => collection.Id));
             DeleteDocuments(tags.Collection, tags.GetAll().Select(static tag => tag.Id));
+            DeleteDocuments(catalogProperties.Collection,
+                catalogProperties.GetAll().Select(static document => document.Id));
             repository.InvalidateSnapshot();
         });
         var catalog = new MainWindowViewModel(repository, new PropertyValueLocalizer(),
@@ -1363,7 +1376,27 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string? currentCatalogPath;
 
-    public string? CurrentCatalogFormatId { get; private set; }
+    private string? currentCatalogFormatId;
+
+    public string? CurrentCatalogFormatId
+    {
+        get => currentCatalogFormatId;
+        private set
+        {
+            if (string.Equals(currentCatalogFormatId, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            currentCatalogFormatId = value;
+            if (openCatalogState is { } state)
+            {
+                state.FileFormatId = value;
+            }
+
+            OnPropertyChanged();
+        }
+    }
 
     partial void OnCurrentCatalogPathChanged(string? value)
     {
@@ -1410,10 +1443,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             .Select(field => new ContributedSearchFieldDefinition(
                 field.Key,
                 field.Title,
-                document => field.Matches(ToCatalogRecord(document)),
+                document => field.Matches(ToCatalogItem(document)),
                 field.SelectValue is null
                     ? null
-                    : document => field.SelectValue(ToCatalogRecord(document))))
+                    : document => field.SelectValue(ToCatalogItem(document))))
             .ToArray() ?? [];
 
     public string? ResolveAddToListParentId(AddToListTargetPlacement placement, string? targetParentId)
@@ -1571,7 +1604,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ProgressValue = 0;
     }
 
-    public void CompleteOpenCatalog()
+    public void CompleteOpenCatalog(string? formatId = null)
     {
         // Opening a different catalog invalidates every recorded edit: the snapshots refer to records of the
         // catalog that was open, and undoing one against the newly opened database would be meaningless.
@@ -1582,6 +1615,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         SetProgress(80, LocalizationService.Current.Get(TextKeys.UpdatingBrowser));
         CompleteOperation();
 
+        CurrentCatalogFormatId = formatId;
         UndoManager?.MarkAsSaved();
         IsDirtyDocument = false;
     }
@@ -1929,14 +1963,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         AddToListRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    public CatalogDocument AddTitleOnlyMedia(string? mediaName, string? parentId, string? locationId = null)
+    public CatalogDocument AddTitleOnlyMedia(string? mediaName, string? parentId)
     {
         var document = TitleOnlyMedia.Create(mediaName, parentId);
-        if (!string.IsNullOrWhiteSpace(locationId))
-        {
-            document.Properties[KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = locationId };
-        }
-
         PublishImportedDocuments([document], CancellationToken.None);
         if (treeNodesByKey.TryGetValue(document.Id, out var node))
         {
@@ -4054,7 +4083,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void AttachDetailsTabs(PropertiesDialogViewModel dialog, string? initialDetailsTabKey)
     {
         dialog.InitialDetailsTabKey = initialDetailsTabKey;
-        if (catalogFeatures is null || GetSelectedCatalogRecord() is not { } entry)
+        if (catalogFeatures is null || GetSelectedCatalogItem() is not { } entry)
         {
             return;
         }
@@ -4602,6 +4631,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnIsDirtyDocumentChanged(bool value)
     {
+        if (openCatalogState is { } state)
+        {
+            state.HasUnsavedChanges = value;
+        }
+
         OnPropertyChanged(nameof(IsSaveEnabled));
         SaveCatalogCommand.NotifyCanExecuteChanged();
         RefreshTopMenuState();
@@ -4813,7 +4847,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool hasRewritableFormat = true;
 
     private bool CanExecutePluginMenuContribution(MenuContribution contribution,
-        IReadOnlyList<CatalogRecord>? selection = null) =>
+        IReadOnlyList<CatalogItem>? selection = null) =>
         CanExecutePluginMenuContribution(contribution.CommandId, contribution.RequiresWritableFormat,
             contribution.RequiresLocalFile,
             contribution.CanExecute is null ? null
@@ -5234,7 +5268,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? catalogRepository?.Get(key) ?? inMemoryCatalogEntries?.FirstOrDefault(entry => entry.Id == key)
             : null;
 
-    private CatalogRecord? GetSelectedCatalogRecord()
+    private CatalogItem? GetSelectedCatalogItem()
     {
         var document = SelectedBrowserItem;
         if (document is null && ActivePane == ActivePane.Tree && SelectedTreeNode?.Key is { Length: > 0 } key)
@@ -5243,13 +5277,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 .FirstOrDefault(entry => entry.Id == key);
         }
 
-        return document is null ? null : ToCatalogRecord(document);
+        return document is null ? null : ToCatalogItem(document);
     }
 
-    private IReadOnlyList<CatalogRecord> GetFeatureSelection() =>
+    private IReadOnlyList<CatalogItem> GetFeatureSelection() =>
         ActivePane == ActivePane.Tree
-            ? GetSelectedTreeDocument() is { } entry ? [ToCatalogRecord(entry)] : []
-            : GetSelectedBrowserItems().Select(ToCatalogRecord).ToArray();
+            ? GetSelectedTreeDocument() is { } entry ? [ToCatalogItem(entry)] : []
+            : GetSelectedBrowserItems().Select(ToCatalogItem).ToArray();
 
     private bool CanExecuteFeatureCommand(EntryCommandContribution command) =>
         CatalogFeatureExtensionManager.CanExecute(command, GetFeatureSelection());
@@ -5266,7 +5300,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var commands = (catalogFeatures?.GetEntryCommands() ?? [])
             .Where(command => !groupedIds.Contains(command.CommandId))
             .ToArray();
-        if (commands.Length == 0 || GetSelectedCatalogRecord() is null)
+        if (commands.Length == 0 || GetSelectedCatalogItem() is null)
         {
             return [];
         }
@@ -5296,7 +5330,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             : ExecuteFeatureEntryCommandAsync(selection => features.ExecuteEntryCommandAsync(commandId, selection));
     }
 
-    private async Task ExecuteFeatureEntryCommandAsync(Func<IReadOnlyList<CatalogRecord>, Task<bool>> executeAsync)
+    private async Task ExecuteFeatureEntryCommandAsync(Func<IReadOnlyList<CatalogItem>, Task<bool>> executeAsync)
     {
         var selection = GetFeatureSelection();
         if (selection.Count == 0)
@@ -5549,7 +5583,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             }
         }
 
-        if (removedDocuments.Any(document => document.Properties.ContainsKey(CatalogRecordProjection.SourceTypeProperty)))
+        if (removedDocuments.Any(document => document.Properties.ContainsKey(CatalogItemProjection.SourceTypeProperty)))
         {
             openCatalogState?.NotifyLiveSourceFoldersChanged();
         }

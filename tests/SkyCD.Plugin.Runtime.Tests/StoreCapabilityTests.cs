@@ -12,6 +12,7 @@ using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Factories;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -32,11 +33,11 @@ public sealed class StoreCapabilityTests
         Assert.Same(store, container.Resolve<ICatalogFileSource>(serviceKey: typeof(ICatalogFileSource)));
 
         using var cancellation = new CancellationTokenSource();
-        var folder = new CatalogRecord("folder", "Store", CatalogRecordKind.Folder);
+        var folder = new CatalogItem("folder", "Store", CatalogItemKind.Folder);
         var token = new TestMediaToken();
         await container.ResolveMany<ILiveSource>().Distinct().Single().RegisterAsync(folder, token, cancellation.Token);
 
-        var file = new CatalogRecord("file", "File", CatalogRecordKind.File);
+        var file = new CatalogItem("file", "File", CatalogItemKind.File);
         await using var stream = await container.ResolveMany<ICatalogFileSource>().Distinct().Single()
             .OpenCatalogItemAsStreamAsync(file, cancellation.Token);
         Assert.True(stream.CanRead);
@@ -71,13 +72,13 @@ public sealed class StoreCapability : ILiveSource
         string? catalogParentId, CancellationToken cancellationToken = default) =>
         Task.FromResult<PluginConfigurationPage?>(null);
 
-    public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+    public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
         RecordAsync("register", cancellationToken);
 
     public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) =>
         RecordAsync("unregister", cancellationToken);
 
-    public async Task<Stream> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken = default)
+    public async Task<Stream> OpenCatalogItemAsStreamAsync(CatalogItem file, CancellationToken cancellationToken = default)
     {
         await RecordAsync("open", cancellationToken);
         return new MemoryStream();

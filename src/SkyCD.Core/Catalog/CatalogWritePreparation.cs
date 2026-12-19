@@ -9,6 +9,9 @@ using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
+using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Core.Catalog;
 
@@ -36,20 +39,29 @@ internal static class CatalogWritePreparation
     internal static async Task<IReadOnlyList<FileFormatDataLossItem>> AssessAsync(
         FileFormatManager formats, string formatId, string path, IReadOnlyList<CatalogDocument> documents,
         List<Dictionary<string, object?>> rows, IReadOnlyList<FileFormatDataLossItem> lossScopeItems,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DocumentProperties? catalogProperties = null, IReadOnlySet<string>? secretNames = null,
+        IReadOnlyList<TagDocument>? tagDefinitions = null)
     {
-        var records = documents.Select((document, index) => CatalogRecordProjection.Read(document,
+        var records = documents.Select((document, index) => CatalogItemProjection.Read(document,
             serializeTypedProperties: true) with
         {
             Path = rows[index].GetValueOrDefault("path") as string
         });
-        var loss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
-            new CatalogRecordCollection(records), lossScopeItems, cancellationToken).ConfigureAwait(false);
-        return AddMalformedTypedPropertyLoss(loss, documents);
+        var properties = BuildProperties(tagDefinitions, catalogProperties is null
+            ? null
+            : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, secretNames));
+        var fileName = Path.GetFileName(path);
+        var loss = await formats.AssessDataLossAsync(formatId, fileName,
+            new CatalogItemCollection(records, properties, fileName, formatId), lossScopeItems, cancellationToken).ConfigureAwait(false);
+        return CatalogPropertiesProjection.AddMalformedTypedPropertyLoss(
+            AddMalformedTypedPropertyLoss(loss, documents), catalogProperties);
     }
 
-    internal static IReadOnlyList<FileFormatDataLossItem> TypedPropertyLoss(IEnumerable<CatalogDocument> documents) =>
-        AddMalformedTypedPropertyLoss([], documents);
+    internal static IReadOnlyList<FileFormatDataLossItem> TypedPropertyLoss(IEnumerable<CatalogDocument> documents,
+        DocumentProperties? catalogProperties = null) =>
+        CatalogPropertiesProjection.AddMalformedTypedPropertyLoss(
+            AddMalformedTypedPropertyLoss([], documents), catalogProperties);
 
     internal static IReadOnlyList<FileFormatDataLossItem> AddMalformedTypedPropertyLoss(
         IReadOnlyList<FileFormatDataLossItem> items, IEnumerable<CatalogDocument> documents)
@@ -84,50 +96,37 @@ internal static class CatalogWritePreparation
         return result;
     }
 
-    internal static Dictionary<string, object?> BuildMetadata(
-        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
+    internal static SdkProperties BuildProperties(
+        IReadOnlyList<TagDocument>? tagDefinitions,
+        IReadOnlyDictionary<string, object?>? catalogProperties = null)
     {
-        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var properties = catalogProperties is null
+            ? new SdkProperties()
+            : new SdkProperties(catalogProperties);
         if (tagDefinitions is { Count: > 0 })
         {
-            metadata[CatalogScopeDataService.TagDefinitionsName] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
+            properties[CatalogScopeDataService.TagDefinitionsName] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
         }
 
-        if (locationDefinitions is not null)
-        {
-            metadata[CatalogScopeDataService.LocationDefinitionsName] = locationDefinitions;
-        }
-
-        return metadata;
+        return properties;
     }
 
     internal static CatalogFileOutput BuildOutput(
         IReadOnlyList<CatalogDocument> documents, List<Dictionary<string, object?>> rows,
-        IReadOnlyList<TagDocument>? tagDefinitions, IReadOnlyList<LocationDocument>? locationDefinitions)
+        IReadOnlyList<TagDocument>? tagDefinitions, DocumentProperties? catalogProperties = null)
     {
-        var locationsById = locationDefinitions?.ToDictionary(static location => location.Id, StringComparer.Ordinal);
-        var records = documents.Select((document, index) => ProjectOutput(document, rows[index], locationsById));
-        var metadata = BuildMetadata(tagDefinitions, locationDefinitions);
-        return new CatalogFileOutput(records, metadata.Count == 0 ? null : metadata);
+        var records = documents.Select((document, index) => ProjectOutput(document, rows[index]));
+        var properties = BuildProperties(tagDefinitions, catalogProperties is null
+            ? null
+            : CatalogPropertiesProjection.ProjectForOutput(catalogProperties));
+        return new CatalogFileOutput(records, properties);
     }
 
-    internal static CatalogRecord ProjectOutput(CatalogDocument document, Dictionary<string, object?> row,
-        IReadOnlyDictionary<string, LocationDocument>? locationsById)
+    internal static CatalogItem ProjectOutput(CatalogDocument document, Dictionary<string, object?> row)
     {
         var properties = (Dictionary<string, object?>)row["properties"]!;
-        if (CatalogLocationService.TryReadDirectLocationId(document, out var id))
-        {
-            var location = locationsById?.GetValueOrDefault(id);
-            properties = new Dictionary<string, object?>(properties, StringComparer.Ordinal)
-            {
-                [KnownPropertyKeys.ItemLocation] = location is not null
-                ? CatalogLocationService.ToItemLocation(location)
-                : (document.Properties.GetValueOrDefault(KnownPropertyKeys.ItemLocation) as ItemLocation) ?? new ItemLocation { SourceId = id }
-            };
-        }
-
-        properties = CatalogRecordProjection.SerializeTypedPropertiesForStorage(document, properties);
-        return CatalogRecordProjection.Project(document, properties) with
+        properties = CatalogItemProjection.SerializeTypedPropertiesForStorage(document, properties);
+        return CatalogItemProjection.Project(document, properties) with
         {
             Path = row.GetValueOrDefault("path") as string,
             ParentId = row["parentId"] as string,

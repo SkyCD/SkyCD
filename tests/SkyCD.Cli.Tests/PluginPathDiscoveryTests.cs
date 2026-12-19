@@ -12,7 +12,7 @@ namespace SkyCD.Cli.Tests;
 public sealed class PluginPathDiscoveryTests
 {
     [Theory]
-    [InlineData("SkyCD.Plugin.Sample.CatalogFixture", "legacy-ascd", true)]
+    [InlineData("SkyCD.Plugin.Sample.CatalogFixture", "advanced-skycd", true)]
 #if MARKETPLACE_CONFORMANCE
     [InlineData("SkyCD.Plugin.FileFormat.LegacySkyCD", "legacy-scd-binary", false)]
     [InlineData("SkyCD.Plugin.FileFormat.CompressedTextSkyCD", "legacy-cscd", true)]

@@ -1,3 +1,4 @@
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Extensions;
 using SkyCD.Core.Catalog.Exceptions;
@@ -49,8 +50,8 @@ public sealed class CatalogSaveHostApiTests
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var service = catalogHost.ForPlugin("export-test");
-        using var catalog = service.GetCatalogRepository();
-        var records = await catalog.ReadDocumentsAsync().ToArrayAsync();
+        using var catalog = service.Active;
+        var records = await catalog.Items.GetAll().ToArrayAsync();
         var plugins = new PluginManager(NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
@@ -61,15 +62,19 @@ public sealed class CatalogSaveHostApiTests
 
         await writer.WriteAsync(output, catalog);
 
-        var parsed = await new LegacyScdPlugin().ReadAsync(output).Records.ToArrayAsync();
+        using var parsedCatalog = new CatalogItemCollection([]);
+        await new LegacyScdPlugin().ReadAsync(output, parsedCatalog);
+        var parsed = await parsedCatalog.Items.GetAll().ToArrayAsync();
         Assert.Contains(parsed, entry => entry.Path == @"Library\");
         Assert.Contains(parsed, entry => entry.Path == @"Library\note.txt");
 
         var rootOnly = workspace.GetPath("root-only.scd");
-        using var part = service.CreateTemporaryCatalogRepository();
-        await part.ReplaceDocumentsAsync(records.Where(record => record.Id == "library").ToAsyncEnumerable());
+        using var part = service.CreateTemporary();
+        await part.Items.ReplaceAsync(records.Where(record => record.Id == "library").ToAsyncEnumerable());
         await writer.WriteAsync(rootOnly, part);
-        var rootRecord = Assert.Single(await new LegacyScdPlugin().ReadAsync(rootOnly).Records.ToArrayAsync());
+        using var rootCatalog = new CatalogItemCollection([]);
+        await new LegacyScdPlugin().ReadAsync(rootOnly, rootCatalog);
+        var rootRecord = Assert.Single(await rootCatalog.Items.GetAll().ToArrayAsync());
         Assert.Equal(@"Library\", rootRecord.Path);
     }
 
@@ -112,10 +117,10 @@ public sealed class CatalogSaveHostApiTests
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var catalogService = catalogHost.ForPlugin("snapshot-test");
-        using var active = catalogService.GetCatalogRepository();
-        using var part = catalogService.CreateTemporaryCatalogRepository();
-        await part.ReplaceDocumentsAsync(active.ReadDocumentsAsync());
-        var record = Assert.Single(await part.ReadDocumentsAsync().ToArrayAsync());
+        using var active = catalogService.Active;
+        using var part = catalogService.CreateTemporary();
+        await part.Items.ReplaceAsync(active.Items.GetAll());
+        var record = Assert.Single(await part.Items.GetAll().ToArrayAsync());
         Assert.Equal("Original", record.Name);
         Assert.False(record.Properties.ContainsKey(InternetSourceRefreshSettings.ProtectedCredentialReferenceKey));
         var formats = new FileFormatManager([new JsonWriterFixture(), new AscdCatalogFixture()]);
@@ -149,9 +154,9 @@ public sealed class CatalogSaveHostApiTests
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var catalogService = catalogHost.ForPlugin("split-test");
-        using var active = catalogService.GetCatalogRepository();
-        using var part = catalogService.CreateTemporaryCatalogRepository();
-        await part.ReplaceDocumentsAsync(active.ReadDocumentsAsync().OrderByDescending(entry => entry.Id));
+        using var active = catalogService.Active;
+        using var part = catalogService.CreateTemporary();
+        await part.Items.ReplaceAsync(active.Items.GetAll().OrderByDescending(entry => entry.Id));
         var formats = new FileFormatManager([new JsonWriterFixture()]);
         var writer = CreateFileFormats(repositories, state, () => formats).GetWriter("skycd-json");
         var target = workspace.GetPath("measured.json");
@@ -161,8 +166,8 @@ public sealed class CatalogSaveHostApiTests
         Assert.Equal(["second", "first"], rows.EnumerateArray().Select(row => row.GetProperty("id").GetString()));
         Assert.Equal("original", rows[1].GetProperty("status").GetString());
         repository.Save("first", new CatalogDocument { Id = "first", Name = "First", Status = "updated" });
-        using var updated = catalogService.CreateTemporaryCatalogRepository();
-        await updated.ReplaceDocumentsAsync(active.ReadDocumentsAsync().Where(entry => entry.Id == "first"));
+        using var updated = catalogService.CreateTemporary();
+        await updated.Items.ReplaceAsync(active.Items.GetAll().Where(entry => entry.Id == "first"));
         var path = workspace.GetPath("updated.json");
         await writer.WriteAsync(path, updated);
         using var written = JsonDocument.Parse(await File.ReadAllTextAsync(path));
@@ -184,9 +189,9 @@ public sealed class CatalogSaveHostApiTests
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var catalogService = catalogHost.ForPlugin("export-test");
-        using var active = catalogService.GetCatalogRepository();
-        using var part = catalogService.CreateTemporaryCatalogRepository();
-        await part.ReplaceDocumentsAsync(active.ReadDocumentsAsync().Where(entry => entry.Id == "child"));
+        using var active = catalogService.Active;
+        using var part = catalogService.CreateTemporary();
+        await part.Items.ReplaceAsync(active.Items.GetAll().Where(entry => entry.Id == "child"));
         var formats = new FileFormatManager([new ParentAssessmentWriter()]);
         var writer = CreateFileFormats(repositories, state, () => formats).GetWriter("parent-assessment");
         var losses = await writer.AssessDataLossAsync("selection.txt", part);
@@ -207,7 +212,7 @@ public sealed class CatalogSaveHostApiTests
         var state = new OpenCatalogState(); state.Attach(repository);
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
-        using var catalog = catalogHost.ForPlugin("query-test").GetCatalogRepository();
+        using var catalog = catalogHost.ForPlugin("query-test").Active;
         var formats = new FileFormatManager([new QueryWriter()]);
         var writer = CreateFileFormats(repositories, state, () => formats).GetWriter("query-test");
         Assert.Single(await writer.AssessDataLossAsync("selection.txt", catalog));
@@ -234,20 +239,21 @@ public sealed class CatalogSaveHostApiTests
         public FileFormatDescriptor SupportedFormat => new("parent-assessment", "Parent assessment", [".txt"], [], false, true);
 
         public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogReadRepository catalog, System.Threading.CancellationToken cancellationToken)
+            ICatalog catalog,
+            System.Threading.CancellationToken cancellationToken = default)
         {
-            var record = Assert.Single(await catalog.ReadDocumentsAsync(cancellationToken).ToArrayAsync(cancellationToken));
+            var record = Assert.Single(await catalog.Items.GetAll(cancellationToken).ToArrayAsync(cancellationToken));
             Assert.Null(record.Path);
-            var query = catalog.QueryDocuments();
+            var query = catalog.Items;
             Assert.Equal(1, query.Count(entry => entry.ParentId == "parent"));
             Assert.Equal("parent", Assert.Single(await query.Select(entry => entry.ParentId).ToListAsync(cancellationToken)));
             return [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.ParentId, 1, record.ParentId)];
         }
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, System.Threading.CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
+            System.Threading.CancellationToken cancellationToken)
         {
-            var query = catalog.QueryDocuments();
+            var query = catalog.Items;
             Assert.Equal(1, query.Count(entry => entry.ParentId == null));
             Assert.Null(Assert.Single(await query.Select(entry => entry.ParentId).ToListAsync(cancellationToken)));
             await File.WriteAllTextAsync(destinationPath, "written", cancellationToken);
@@ -260,13 +266,14 @@ public sealed class CatalogSaveHostApiTests
         public FileFormatDescriptor SupportedFormat => new("query-test", "Query", [".txt"], [], false, true);
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogReadRepository catalog, System.Threading.CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>([new("entries", "size", catalog.QueryDocuments().Count(record => record.Size > 24), null)]);
+            ICatalog catalog,
+            System.Threading.CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>([new("entries", "size", catalog.Items.Count(record => record.Size > 24), null)]);
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, System.Threading.CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
+            System.Threading.CancellationToken cancellationToken)
         {
-            var names = await catalog.QueryDocuments().Where(record => record.Size > 24).Select(record => record.Name)
+            var names = await catalog.Items.Where(record => record.Size > 24).Select(record => record.Name)
                 .ToListAsync(cancellationToken);
             await File.WriteAllTextAsync(destinationPath, string.Join("\n", names), cancellationToken);
             return new FileInfo(destinationPath).Length;

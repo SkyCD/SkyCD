@@ -13,10 +13,11 @@ using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Core.Catalog;
 
-internal static class CatalogRecordProjection
+internal static class CatalogItemProjection
 {
     internal const string SourceTypeProperty = KnownPropertyKeys.LiveSourceType;
 
@@ -54,7 +55,7 @@ internal static class CatalogRecordProjection
     internal static bool IsSourceEnabled(CatalogDocument document) =>
         ReadSourceConfigurationFields(document).GetValueOrDefault("isEnabled") is not false;
 
-    public static CatalogRecord Read(CatalogDocument document, bool readSourceConfiguration = false,
+    public static CatalogItem Read(CatalogDocument document, bool readSourceConfiguration = false,
         IReadOnlySet<string>? secretNames = null, bool copyPropertyValues = false,
         bool serializeTypedProperties = false)
     {
@@ -123,7 +124,7 @@ internal static class CatalogRecordProjection
         return result ?? properties;
     }
 
-    internal static CatalogRecord ReadLiveSourceFolder(CatalogDocument document, Type modelType)
+    internal static CatalogItem ReadLiveSourceFolder(CatalogDocument document, Type modelType)
     {
         var folder = Read(document, readSourceConfiguration: true);
         var properties = new Dictionary<string, object?>(folder.Properties, StringComparer.Ordinal)
@@ -144,7 +145,18 @@ internal static class CatalogRecordProjection
         _ => JsonSerializer.SerializeToElement(value)
     };
 
-    public static CatalogDocument Import(CatalogRecord record, string? originalParentId = null)
+    internal static object? CopyCatalogPropertyValue(object? value) => value switch
+    {
+        JsonElement element => element.Clone(),
+        Blob { Content: { } content } blob => new Blob(blob.ContentType ?? "application/octet-stream", content),
+        Blob blob => blob,
+        byte[] bytes => (byte[])bytes.Clone(),
+        null or string or ValueType => value,
+        _ when CatalogPropertyModelRegistry.IsRegisteredCatalogModelValue(value) => value,
+        _ => JsonSerializer.SerializeToElement(value)
+    };
+
+    public static CatalogDocument Import(CatalogItem record, string? originalParentId = null)
     {
         var properties = new PropertiesCollection(record.Properties.ToDictionary(StringComparer.Ordinal));
         if (record.SourceType is not null)
@@ -167,18 +179,34 @@ internal static class CatalogRecordProjection
         };
     }
 
-    internal static CatalogRecord Project(CatalogDocument document, Dictionary<string, object?> properties) =>
-        new(document.Id, document.Name, (CatalogRecordKind)document.Type)
+    internal static CatalogItem Project(CatalogDocument document, Dictionary<string, object?> properties) =>
+        new(document.Id, document.Name, (CatalogItemKind)document.Type)
         {
             ParentId = document.ParentId,
             Size = document.Size,
             ChildrenCount = document.ChildrenCount,
-            ContentsState = (CatalogRecordContentsState)document.ContentsState,
+            ContentsState = (CatalogItemContentsState)document.ContentsState,
             Status = document.Status,
             UnresolvedStatusName = document.UnresolvedAscdStatus,
             SourceType = document.Properties.GetValueOrDefault(SourceTypeProperty) as string,
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties.Select(property => new KeyValuePair<string, object?>(property.Key, NormalizeStorageContainers(property.Value, depth: 0))), properties.Comparer)
         };
+
+    internal static string BuildPath(CatalogDocument document, IReadOnlyDictionary<string, CatalogDocument> byId)
+    {
+        var segments = new List<string>();
+        var current = document;
+        for (var depth = 0; current is not null && depth < 256; depth++)
+        {
+            segments.Add(current.Name);
+            current = current.ParentId is { } parentId && byId.TryGetValue(parentId, out var parent)
+                ? parent
+                : null;
+        }
+
+        segments.Reverse();
+        return "/" + string.Join("/", segments);
+    }
 
     internal static object? NormalizeStorageContainers(object? value, int depth)
     {

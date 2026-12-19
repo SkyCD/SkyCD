@@ -11,6 +11,7 @@ using SkyCD.Presentation.MediaCache;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Models;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -68,7 +69,7 @@ public sealed class RemoteMetadataSourceTests
 
     private sealed class MemoryFileSource(byte[] bytes) : ICatalogFileSource
     {
-        public Task<Stream> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken)
+        public Task<Stream> OpenCatalogItemAsStreamAsync(CatalogItem file, CancellationToken cancellationToken)
         {
             Assert.Equal("application/pdf", file.Properties[KnownPropertyKeys.MimeType]);
             return Task.FromResult<Stream>(new MemoryStream(bytes));

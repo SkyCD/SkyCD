@@ -85,7 +85,7 @@ public sealed class PluginServiceRegistrator
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
                 loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
                 resolveUserConfigurationService: resolver.Resolve<UserConfigurationServiceResolver>(IfUnresolved.ReturnDefault),
-                resolveCatalogServiceProvider: () => resolver.Resolve<PluginCatalogServiceResolver>(IfUnresolved.ReturnDefault),
+                resolveCatalogCollectionProvider: () => resolver.Resolve<PluginCatalogCollectionResolver>(IfUnresolved.ReturnDefault),
                 resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault),
                 resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
                 resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault),
@@ -239,29 +239,37 @@ public sealed class PluginServiceRegistrator
         return providers;
     }
 
-    private static IReadOnlyDictionary<string, Type> ReadCatalogPropertyModels(
-        IEnumerable<DiscoveredPlugin> plugins)
+    private static (IReadOnlyDictionary<string, Type> Item, IReadOnlyDictionary<string, Type> Catalog)
+        ReadCatalogPropertyModels(IEnumerable<DiscoveredPlugin> plugins)
     {
-        var models = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
+        var itemModels = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
+        var catalogModels = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var plugin in plugins)
         {
             foreach (var provider in plugin.Capabilities.OfType<ICatalogPropertyModelProvider>())
             {
-                foreach (var (key, type) in provider.PropertyModels)
+                foreach (var (key, type) in provider.ItemPropertyModels)
                 {
-                    models.TryAdd(key, type);
+                    itemModels.TryAdd(key, type);
+                }
+
+                foreach (var (key, type) in provider.CatalogPropertyModels)
+                {
+                    catalogModels.TryAdd(key, type);
                 }
             }
         }
 
-        return models.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+        return (itemModels.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
+            catalogModels.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
     }
 
     public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins,
         PluginConfigurationStore? configurationStore = null)
     {
-        CatalogPropertyModelRegistry.SetPluginModels(ReadCatalogPropertyModels(plugins));
+        var catalogPropertyModels = ReadCatalogPropertyModels(plugins);
+        CatalogPropertyModelRegistry.SetPluginModels(catalogPropertyModels.Item, catalogPropertyModels.Catalog);
         registrator.RegisterInstance<IReadOnlyCollection<DiscoveredPlugin>>(plugins,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterInstance<IReadOnlyDictionary<string, DiscoveredPlugin>>(
@@ -295,14 +303,10 @@ public sealed class PluginServiceRegistrator
             plugin.Capabilities.OfType<IContentFilterCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        // Catalog feature contributions (decorations, columns, search fields, entry commands) and post-import
-        // hooks aggregate over enabled plugins. The managers are domain-neutral: no specific feature is referenced.
+        // Catalog feature contributions (decorations, columns, search fields, entry commands) aggregate over
+        // enabled plugins. The manager is domain-neutral: no specific feature is referenced.
         registrator.RegisterInstance(new CatalogFeatureExtensionManager(plugins.SelectMany(plugin =>
             plugin.Capabilities.OfType<ICatalogFeaturePluginCapability>())),
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-
-        registrator.RegisterInstance(new CatalogImportExtensionManager(plugins.SelectMany(plugin =>
-            plugin.Capabilities.OfType<ICatalogImportPluginCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Capture-time settings are read from the configuration store so a persisted change applies to the

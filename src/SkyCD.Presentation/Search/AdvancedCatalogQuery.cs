@@ -118,7 +118,6 @@ public enum AdvancedCatalogField
     Status,
     CustomProperty,
     Metadata,
-    Location,
 
     /// <summary>
     /// A field contributed at runtime by a catalog feature plugin. The predicate's

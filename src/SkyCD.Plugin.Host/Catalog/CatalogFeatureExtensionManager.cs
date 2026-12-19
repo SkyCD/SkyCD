@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Toolbars;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Host.Catalog;
 
@@ -35,7 +36,7 @@ public sealed class CatalogFeatureExtensionManager
     }
 
     /// <summary>Computes decorations across all plugins for the given entries, in one pass per plugin.</summary>
-    public IReadOnlyList<EntryDecoration> GetDecorations(IReadOnlyList<CatalogRecord> entries)
+    public IReadOnlyList<EntryDecoration> GetDecorations(IReadOnlyList<CatalogItem> entries)
     {
         var decorations = new List<EntryDecoration>();
         foreach (var capability in _capabilities)
@@ -119,7 +120,7 @@ public sealed class CatalogFeatureExtensionManager
     public IReadOnlyList<(
         ToolbarButtonContribution Button,
         EntryCommandContribution Command,
-        Func<IReadOnlyList<CatalogRecord>, CancellationToken, Task<bool>> ExecuteAsync)> GetToolbarCommands(string toolbarId)
+        Func<IReadOnlyList<CatalogItem>, CancellationToken, Task<bool>> ExecuteAsync)> GetToolbarCommands(string toolbarId)
     {
         var binding = GetOwnedToolbars().FirstOrDefault(candidate =>
             StringComparer.OrdinalIgnoreCase.Equals(candidate.Toolbar.Id, toolbarId));
@@ -132,7 +133,7 @@ public sealed class CatalogFeatureExtensionManager
             .Select(button =>
             {
                 var command = GuardApplicability(binding.Commands[button.CommandId], binding.Owner.GetType());
-                Func<IReadOnlyList<CatalogRecord>, CancellationToken, Task<bool>> executeAsync =
+                Func<IReadOnlyList<CatalogItem>, CancellationToken, Task<bool>> executeAsync =
                     (entries, token) => ExecuteToolbarCommandAsync(binding.Owner, command, entries, token);
                 return (button, command, executeAsync);
             }).ToArray();
@@ -178,7 +179,7 @@ public sealed class CatalogFeatureExtensionManager
     }
 
     private static async Task<bool> ExecuteToolbarCommandAsync(
-        ICatalogFeaturePluginCapability owner, EntryCommandContribution command, IReadOnlyList<CatalogRecord> entries,
+        ICatalogFeaturePluginCapability owner, EntryCommandContribution command, IReadOnlyList<CatalogItem> entries,
         CancellationToken cancellationToken)
     {
         try
@@ -203,11 +204,11 @@ public sealed class CatalogFeatureExtensionManager
         ICatalogFeaturePluginCapability Owner,
         IReadOnlyDictionary<string, EntryCommandContribution> Commands);
 
-    public static bool CanExecute(EntryCommandContribution command, IReadOnlyList<CatalogRecord> entries) =>
+    public static bool CanExecute(EntryCommandContribution command, IReadOnlyList<CatalogItem> entries) =>
         entries.Count > 0 && (command.AppliesTo is not { } predicate || entries.All(predicate));
 
     /// <summary>Gets every contributed Properties tab for the entry, de-duplicated by key and ordered.</summary>
-    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogRecord entry) => Aggregate(
+    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) => Aggregate(
         capability => capability.GetEntryDetailsTabs(entry),
         static tab => tab.Key,
         static tab => tab.Order);
@@ -215,11 +216,11 @@ public sealed class CatalogFeatureExtensionManager
     /// <summary>Runs a contributed command on the owning plugin and reports whether the host should refresh.</summary>
     public Task<bool> ExecuteEntryCommandAsync(
         string commandId,
-        CatalogRecord entry,
+        CatalogItem entry,
         CancellationToken cancellationToken = default) =>
         ExecuteEntryCommandAsync(commandId, [entry], cancellationToken);
 
-    public Task<bool> ExecuteEntryCommandAsync(string commandId, IReadOnlyList<CatalogRecord> entries,
+    public Task<bool> ExecuteEntryCommandAsync(string commandId, IReadOnlyList<CatalogItem> entries,
         CancellationToken cancellationToken = default) =>
         ExecuteEntryCommandAsync(_capabilities, commandId, entries, cancellationToken);
 
@@ -246,13 +247,13 @@ public sealed class CatalogFeatureExtensionManager
 
     /// <summary>Runs a registered entry command only on its owning capability.</summary>
     public Task<bool> ExecuteOwnedEntryCommandAsync(ICatalogFeaturePluginCapability owner, string commandId,
-        IReadOnlyList<CatalogRecord> entries, CancellationToken cancellationToken = default) =>
+        IReadOnlyList<CatalogItem> entries, CancellationToken cancellationToken = default) =>
         _capabilities.Contains(owner, ReferenceEqualityComparer.Instance)
             ? ExecuteEntryCommandAsync([owner], commandId, entries, cancellationToken)
             : Task.FromResult(false);
 
     private static async Task<bool> ExecuteEntryCommandAsync(
-        IReadOnlyList<ICatalogFeaturePluginCapability> capabilities, string commandId, IReadOnlyList<CatalogRecord> entries,
+        IReadOnlyList<ICatalogFeaturePluginCapability> capabilities, string commandId, IReadOnlyList<CatalogItem> entries,
         CancellationToken cancellationToken)
     {
         foreach (var capability in capabilities)

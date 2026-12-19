@@ -11,19 +11,21 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.Catalog;
 
 internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
-    Func<IReadOnlySet<string>>? resolveSecretNames = null, int? boundGeneration = null, Func<bool>? isAvailable = null, Func<CatalogDocument, CatalogRecord>? projectRecord = null,
-    Action? verifySource = null)
+    Func<IReadOnlySet<string>>? resolveSecretNames = null, int? boundGeneration = null, Func<bool>? isAvailable = null, Func<CatalogDocument, CatalogItem>? projectRecord = null,
+    Action? verifySource = null,
+    Func<CatalogItem, CatalogDocumentRepository, int, CatalogItem>? bindItem = null)
 {
-    private static readonly ConditionalWeakTable<CatalogRecord, Capture> Captures = new();
+    private static readonly ConditionalWeakTable<CatalogItem, Capture> Captures = new();
 
     internal sealed record Capture(OpenCatalogState State, CatalogDocumentRepository Repository, int Generation,
         IReadOnlyDictionary<string, CatalogDocument> Documents);
 
-    internal static Capture? GetCapture(CatalogRecord record) =>
+    internal static Capture? GetCapture(CatalogItem record) =>
         Captures.TryGetValue(record, out var capture) ? capture : null;
 
     internal string ValidateTextProperty(string name) =>
@@ -60,13 +62,13 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         });
     }
 
-    public IEnumerable<CatalogRecord> ReadQueryRecords(Func<Collection, IQuery> createQuery,
+    public IEnumerable<CatalogItem> ReadQueryRecords(Func<Collection, IQuery> createQuery,
         CancellationToken cancellationToken) =>
-        ReadQuery<IEnumerable<CatalogRecord>>(createQuery,
+        ReadQuery<IEnumerable<CatalogItem>>(createQuery,
             (repository, generation, results) => CaptureRecords(repository, generation, results, cancellationToken),
             [], cancellationToken);
 
-    private IEnumerable<CatalogRecord> CaptureRecords(CatalogDocumentRepository repository, int generation,
+    private IEnumerable<CatalogItem> CaptureRecords(CatalogDocumentRepository repository, int generation,
         IResultSet results, CancellationToken cancellationToken)
     {
         var matches = repository.ReadQueryResults(results, cancellationToken);
@@ -76,7 +78,7 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
         }
 
         var documents = matches.ToDictionary(entry => entry.Id, CopyDocument, StringComparer.Ordinal);
-        var blobRecords = new Dictionary<string, CatalogRecord>(StringComparer.Ordinal);
+        var blobRecords = new Dictionary<string, CatalogItem>(StringComparer.Ordinal);
         var secretNames = resolveSecretNames?.Invoke();
         var capture = new Capture(catalog, repository, generation, documents);
         foreach (var match in matches)
@@ -96,22 +98,27 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
             // Blob content can require the database, so project those records while it is available.
             if (document.Properties.Values.Any(value => value is Blob))
             {
-                blobRecords.Add(document.Id, CatalogRecordProjection.Read(document,
+                blobRecords.Add(document.Id, CatalogItemProjection.Read(document,
                     secretNames: secretNames, copyPropertyValues: true));
             }
         }
 
         return ProjectRecords();
 
-        IEnumerable<CatalogRecord> ProjectRecords()
+        IEnumerable<CatalogItem> ProjectRecords()
         {
             foreach (var match in matches)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var document = documents[match.Id];
                 var projected = blobRecords.GetValueOrDefault(document.Id) ??
-                    CatalogRecordProjection.Read(document, secretNames: secretNames, copyPropertyValues: true);
-                var record = projected with { Path = CatalogEntryProjection.BuildPath(document, documents) };
+                    CatalogItemProjection.Read(document, secretNames: secretNames, copyPropertyValues: true);
+                var record = projected with { Path = CatalogItemProjection.BuildPath(document, documents) };
+                if (bindItem is not null)
+                {
+                    record = bindItem(record, repository, generation);
+                }
+
                 Captures.Add(record, capture);
                 yield return record;
             }
@@ -141,7 +148,7 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
             }
 
             var value = properties[key];
-            var normalized = CatalogRecordProjection.NormalizeStorageContainers(value, depth: 0);
+            var normalized = CatalogItemProjection.NormalizeStorageContainers(value, depth: 0);
             if (!ReferenceEquals(value, normalized))
             {
                 properties[key] = normalized;

@@ -14,6 +14,7 @@ using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.SDK.Plugins;
 using SkyCD.UI.Controls.Toolbars;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -108,7 +109,7 @@ public sealed class PluginToolbarTests
         Assert.False(command.CanExecute(null));
         Assert.False(Assert.Single(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId).IsEnabled);
         Assert.False(await new CatalogFeatureExtensionManager([plugin]).ExecuteEntryCommandAsync(TestFeature.CommandId,
-            [new CatalogRecord("file", "File", CatalogRecordKind.File) { Path = "/File", Size = 0 }]));
+            [new CatalogItem("file", "File", CatalogItemKind.File) { Path = "/File", Size = 0 }]));
         Assert.Equal(0, plugin.Executions);
 
         vm.SelectedBrowserItems = new List<CatalogDocument> { disc };
@@ -149,7 +150,7 @@ public sealed class PluginToolbarTests
             [
                 new(TestFeature.CommandId, "Test action", 0)
                 {
-                    AppliesTo = entry => entry.Kind == CatalogRecordKind.File ? throw exception : true
+                    AppliesTo = entry => entry.Kind == CatalogItemKind.File ? throw exception : true
                 },
                 new("test.healthy", "Healthy action", 1) { AppliesTo = _ => true }
             ]
@@ -213,7 +214,7 @@ public sealed class PluginToolbarTests
             remove { }
         }
 
-        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries) => [];
+        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) => [];
 
         public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => [];
 
@@ -223,7 +224,7 @@ public sealed class PluginToolbarTests
         [
             new(CommandId, "Test action", 0)
             {
-                AppliesTo = entry => entry.Kind == CatalogRecordKind.Media,
+                AppliesTo = entry => entry.Kind == CatalogItemKind.Media,
                 Description = "Run the media action on the selected item"
             }
         ];
@@ -239,7 +240,7 @@ public sealed class PluginToolbarTests
             ])
         ];
 
-        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogRecord entry, CancellationToken cancellationToken)
+        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogItem entry, CancellationToken cancellationToken)
         {
             Executions++;
             return Task.FromResult(true);

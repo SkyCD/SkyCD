@@ -9,6 +9,7 @@ using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -46,7 +47,7 @@ public class FeatureDetailsTabTests
 
         public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
-        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries) => [];
+        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) => [];
 
         public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => [];
 
@@ -54,14 +55,14 @@ public class FeatureDetailsTabTests
 
         public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => [];
 
-        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogRecord entry,
+        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogItem entry,
             CancellationToken cancellationToken = default)
         {
             DetailsTabRequested?.Invoke(this, new EntryDetailsTabRequestEventArgs(entry.Id, "demo.details"));
             return Task.FromResult(false);
         }
 
-        public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogRecord entry) =>
+        public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) =>
         [
             new("demo.details", "Demo", 0, () => new EntryDetailsTab(() => new object()))
         ];
@@ -74,6 +75,6 @@ public class FeatureDetailsTabTests
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default) =>
             ExecuteEntryCommandAsync(commandId,
-                new CatalogRecord("entry", "Entry", CatalogRecordKind.File) { Path = "/entry", Size = 0 }, cancellationToken);
+                new CatalogItem("entry", "Entry", CatalogItemKind.File) { Path = "/entry", Size = 0 }, cancellationToken);
     }
 }

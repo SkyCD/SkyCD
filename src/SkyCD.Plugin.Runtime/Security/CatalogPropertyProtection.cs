@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Documents;
+using SkyCD.Documents.Collections;
 using SkyCD.SDK.Capabilities;
 
 namespace SkyCD.Plugin.Runtime.Security;
@@ -64,37 +66,140 @@ public static class CatalogPropertyProtection
     public static bool IsEncrypted(object? value) => Service.IsPropertyEncrypted(value);
 
     public static bool ContainsEncryptedField(string name, object? value) =>
-        IsEncrypted(value) || CatalogObjectProtection.MatchesField(name, value, (_, field) => IsEncrypted(field));
+        ContainsEncryptedField(name, value, catalogScope: false);
+
+    public static bool ContainsEncryptedCatalogField(string name, object? value) =>
+        ContainsEncryptedField(name, value, catalogScope: true);
+
+    private static bool ContainsEncryptedField(string name, object? value, bool catalogScope) =>
+        IsEncrypted(value) || CatalogObjectProtection.MatchesField(name, value, (_, field) => IsEncrypted(field),
+            catalogScope: catalogScope);
 
     public static bool HasPlaintextSecretField(string name, object? value, IReadOnlySet<string> secretNames) =>
         CatalogObjectProtection.MatchesField(name, value, (path, field) =>
             secretNames.Contains(path) && field is not null &&
             !IsEncrypted(field));
 
-    public static object? ReadPublicObjectFields(string name, object? value, IReadOnlySet<string>? secretNames) =>
-        CatalogObjectProtection.RemoveFields(name, value, (path, field) => IsEncrypted(field) ||
-            secretNames is not null && secretNames.Contains(path));
+    public static bool HasPlaintextCatalogSecretField(string name, object? value,
+        IReadOnlySet<string> secretNames) =>
+        CatalogObjectProtection.MatchesField(name, value, (path, field) =>
+            secretNames.Contains(path) && field is not null &&
+            !IsEncrypted(field), catalogScope: true);
 
-    public static object? ReadObjectFields(string name, object? value)
+    public static PropertiesCollection ProtectCatalogProperties(PropertiesCollection properties,
+        IReadOnlySet<string>? secretNames)
+    {
+        var password = CatalogPassword ?? DefaultPassword;
+        using var operation = Service.Begin(password, secretNames ?? new HashSet<string>());
+        PropertiesCollection? protectedProperties = null;
+        foreach (var (name, value) in properties)
+        {
+            var hasBaseline = properties.TryGetOriginalStoredValue(name, out var baseline);
+            var protectedValue = Service.PrepareCatalogScopeProperty(name, value, hasBaseline, baseline);
+            if (!ReferenceEquals(protectedValue, value))
+            {
+                protectedProperties ??= new PropertiesCollection(properties);
+                protectedProperties[name] = protectedValue;
+            }
+        }
+
+        if (protectedProperties is not null)
+        {
+            UseCatalogPassword(password);
+        }
+
+        return protectedProperties ?? properties;
+    }
+
+    public static CatalogPropertiesDocument ProtectCatalogPropertiesForStorage(CatalogPropertiesDocument document,
+        IReadOnlySet<string>? secretNames)
+    {
+        var protectedProperties = ProtectCatalogProperties(document.Properties, secretNames);
+        return ReferenceEquals(protectedProperties, document.Properties)
+            ? document
+            : document.WithStorageProperties(protectedProperties);
+    }
+
+    public static CatalogDocument ProtectCatalogItemForStorage(CatalogDocument document,
+        IReadOnlySet<string>? secretNames)
+    {
+        if (secretNames is null || secretNames.Count == 0)
+        {
+            return document;
+        }
+
+        var password = CatalogPassword ?? DefaultPassword;
+        using var operation = Service.Begin(password, secretNames);
+        PropertiesCollection? protectedProperties = null;
+        foreach (var (name, value) in document.Properties)
+        {
+            var hasBaseline = document.Properties.TryGetOriginalStoredValue(name, out var baseline);
+            var protectedValue = Service.PrepareCatalogProperty(name, value, hasBaseline, baseline);
+            if (!ReferenceEquals(protectedValue, value))
+            {
+                protectedProperties ??= new PropertiesCollection(document.Properties);
+                protectedProperties[name] = protectedValue;
+            }
+        }
+
+        if (protectedProperties is not null)
+        {
+            UseCatalogPassword(password);
+        }
+
+        return protectedProperties is null
+            ? document
+            : document.WithStorageProperties(protectedProperties);
+    }
+
+    public static object? ReadPublicObjectFields(string name, object? value, IReadOnlySet<string>? secretNames) =>
+        ReadPublicObjectFields(name, value, secretNames, catalogScope: false);
+
+    public static object? ReadPublicCatalogObjectFields(string name, object? value,
+        IReadOnlySet<string>? secretNames) =>
+        ReadPublicObjectFields(name, value, secretNames, catalogScope: true);
+
+    private static object? ReadPublicObjectFields(string name, object? value, IReadOnlySet<string>? secretNames,
+        bool catalogScope) =>
+        CatalogObjectProtection.RemoveFields(name, value, (path, field) => IsEncrypted(field) ||
+            secretNames is not null && secretNames.Contains(path), catalogScope: catalogScope);
+
+    public static object? ReadObjectFields(string name, object? value) =>
+        ReadObjectFields(name, value, catalogScope: false);
+
+    public static object? ReadCatalogObjectFields(string name, object? value) =>
+        ReadObjectFields(name, value, catalogScope: true);
+
+    private static object? ReadObjectFields(string name, object? value, bool catalogScope)
     {
         if (CatalogPassword is not { } password ||
-            !CatalogObjectProtection.MatchesField(name, value, (_, field) => IsEncrypted(field)))
+            !CatalogObjectProtection.MatchesField(name, value, (_, field) => IsEncrypted(field),
+                catalogScope: catalogScope))
         {
             return value;
         }
 
         using var operation = Service.Begin(password, new HashSet<string>());
-        return CatalogObjectProtection.Transform(name, value, Service.Parse);
+        return CatalogObjectProtection.Transform(name, value, Service.Parse, catalogScope: catalogScope);
     }
 
     public static bool CanUnlock(IEnumerable<KeyValuePair<string, object?>> properties, string? password,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        CanUnlock(properties, password, catalogScope: false, cancellationToken: cancellationToken);
+
+    public static bool CanUnlockCatalog(IEnumerable<KeyValuePair<string, object?>> properties, string? password,
+        CancellationToken cancellationToken = default) =>
+        CanUnlock(properties, password, catalogScope: true, cancellationToken: cancellationToken);
+
+    private static bool CanUnlock(IEnumerable<KeyValuePair<string, object?>> properties, string? password,
+        bool catalogScope, CancellationToken cancellationToken)
     {
         using var operation = Service.Begin(password, new HashSet<string>());
         foreach (var (name, value) in properties)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (IsLocked(name, value) || CatalogObjectProtection.MatchesField(name, value, IsLocked))
+            if (IsLocked(name, value) ||
+                CatalogObjectProtection.MatchesField(name, value, IsLocked, catalogScope: catalogScope))
             {
                 return false;
             }
@@ -117,11 +222,20 @@ public static class CatalogPropertyProtection
         return Service.Parse(name, value);
     }
 
-    public static object? ProtectObject(string name, object? value, IReadOnlySet<string> secretNames)
+    public static object? ProtectObject(string name, object? value, IReadOnlySet<string> secretNames) =>
+        ProtectObject(name, value, secretNames, catalogScope: false);
+
+    public static object? ProtectCatalogObject(string name, object? value, IReadOnlySet<string> secretNames) =>
+        ProtectObject(name, value, secretNames, catalogScope: true);
+
+    private static object? ProtectObject(string name, object? value, IReadOnlySet<string> secretNames,
+        bool catalogScope)
     {
         var password = CatalogPassword ?? DefaultPassword;
         using var operation = Service.Begin(password, secretNames);
-        var protectedValue = Service.PrepareCatalogProperty(name, value);
+        var protectedValue = catalogScope
+            ? Service.PrepareCatalogScopeProperty(name, value)
+            : Service.PrepareCatalogProperty(name, value);
         if (!ReferenceEquals(protectedValue, value))
         {
             UseCatalogPassword(password);

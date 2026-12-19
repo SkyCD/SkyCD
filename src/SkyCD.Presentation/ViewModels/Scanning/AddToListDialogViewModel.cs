@@ -29,7 +29,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     public AddToListDialogViewModel(
         IMediaDriveProvider? driveProvider = null,
         AddToListSourceMode initialSourceMode = AddToListSourceMode.Media,
-        IReadOnlyList<LocationItemViewModel>? locationOptions = null,
         bool deferDriveEnumeration = false,
         IReadOnlyList<MediaDriveInfo>? initialDrives = null,
         IReadOnlyList<AddToListInternetSource>? liveInternetSources = null,
@@ -42,12 +41,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         {
             this.driveProvider.DrivesChanged += OnDrivesChanged;
         }
-        SetLocationChoices(locationOptions ?? []);
-
         CaptureSourceOptions = liveCaptureSources ?? [];
 
-        RefreshLocationChoiceLabels();
-        SelectedLocation = LocationChoices[0];
         if (!IsLoadingDrives)
         {
             ApplyDrives(initialDrives ?? this.driveProvider.GetSupportedDrives());
@@ -63,7 +58,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         {
             vm.RecomputeValidation();
             vm.RefreshValidationMessages(vm.FindValidationFailures(), vm.validationMessages.Keys.ToArray());
-            vm.RefreshLocationChoiceLabels();
             vm.OnPropertyChanged(nameof(vm.SelectedInternetSource));
             vm.OnPropertyChanged(nameof(vm.TargetParentDescription));
             vm.OnPropertyChanged(nameof(vm.HasTargetParentDescription));
@@ -71,49 +65,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     }
 
     public ObservableCollection<MediaDriveInfo> AvailableDrives { get; } = [];
-
-    /// <summary>Location picker choices; the first entry is the empty "(Unassigned)" choice.</summary>
-    public ObservableCollection<LocationItemViewModel> LocationChoices { get; } =
-    [
-        new(string.Empty, string.Empty)
-    ];
-
-    [ObservableProperty]
-    private LocationItemViewModel? selectedLocation;
-
-    /// <summary>
-    /// The picked location id, or null when "(Unassigned)" is selected. The picker binds through
-    /// <see cref="SelectedLocation"/>, which keeps this value in sync in both directions.
-    /// </summary>
-    public string? SelectedLocationId
-    {
-        get => string.IsNullOrEmpty(SelectedLocation?.LocationId) ? null : SelectedLocation!.LocationId;
-        set
-        {
-            SelectedLocation = LocationChoices.FirstOrDefault(choice =>
-                string.Equals(choice.LocationId, value ?? string.Empty, StringComparison.Ordinal))
-                ?? LocationChoices[0];
-        }
-    }
-
-    partial void OnSelectedLocationChanged(LocationItemViewModel? value) =>
-        OnPropertyChanged(nameof(SelectedLocationId));
-
-    public void SetLocationChoices(IReadOnlyList<LocationItemViewModel> options)
-    {
-        foreach (var option in options)
-        {
-            LocationChoices.Add(option);
-        }
-
-        OnPropertyChanged(nameof(IsLocationPickerVisible));
-        OnPropertyChanged(nameof(IsScannedPathNoteVisible));
-    }
-
-    private void RefreshLocationChoiceLabels()
-    {
-        LocationChoices[0].Name = LocalizationService.Current.Get(AppUiKeys.LocationNone);
-    }
 
     [ObservableProperty] private MediaDriveInfo? selectedDrive;
 
@@ -306,30 +257,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanUseMedia))]
     private bool isLoadingDrives;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLocationPickerVisible))]
-    private bool isLoadingLocations;
-
     private bool refreshingDrives;
-
-    /// <summary>True when at least one storage location is defined beyond the empty choice.</summary>
-    public bool HasDefinedLocations => LocationChoices.Count > 1;
-
-    /// <summary>
-    /// The location picker applies to media roots created from a drive or a title-only entry, and only
-    /// when a storage location actually exists to pick; otherwise the picker stays hidden entirely.
-    /// </summary>
-    public bool IsLocationPickerVisible =>
-        SourceMode is AddToListSourceMode.Media or AddToListSourceMode.TitleOnly && (IsLoadingLocations || HasDefinedLocations);
-
-    /// <summary>
-    /// Folder and Internet entries keep the scanned source path, so no separate location is offered;
-    /// the dialog explains that where the picker is absent. The note only appears when locations
-    /// exist at all: with no defined locations the picker is hidden everywhere and there is no
-    /// asymmetry to explain, which also keeps the fixed dialog height the layout gates pin.
-    /// </summary>
-    public bool IsScannedPathNoteVisible =>
-        HasDefinedLocations && SourceMode is AddToListSourceMode.Folder or AddToListSourceMode.Internet;
 
     public bool IsTargetSelectedFolder => TargetPlacement == AddToListTargetPlacement.SelectedFolder;
 
@@ -732,8 +660,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsCaptureProviderPickerVisible));
         OnPropertyChanged(nameof(IsNameEntryVisible));
         OnPropertyChanged(nameof(IsDestinationSectionVisible));
-        OnPropertyChanged(nameof(IsLocationPickerVisible));
-        OnPropertyChanged(nameof(IsScannedPathNoteVisible));
     }
 
     partial void OnSelectedDriveChanged(MediaDriveInfo? value)

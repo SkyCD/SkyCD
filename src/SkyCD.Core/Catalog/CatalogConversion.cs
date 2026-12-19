@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
+using SkyCD.Documents.Collections;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities.FileFormats;
 
@@ -25,14 +25,10 @@ internal sealed class CatalogConversion(FileFormatManager formats)
             using var databases = new DatabaseManager();
             databases.Connect("default", directory.FullName);
             var repositories = new RepositoryManager(databases);
-            CatalogFormatMetadata? sourceMetadata = null;
             var (sourceFormat, unrestoredScope) = await new CatalogLoadService(formats).LoadWithFormatAsync(inputPath,
                 (payload, formatId, progress) =>
                 {
-                    sourceMetadata = CatalogFormatMetadata.Capture(payload, formatId);
                     var scope = CatalogPayloadMetadata.GetUnrestoredScope(payload);
-                    if (sourceMetadata.AppliesTo(destinationFormat))
-                        scope.RemoveAll(item => item.Category == "catalogMetadata" && sourceMetadata.Contains(item.Name));
                     var propertyFallbacks = 0;
                     CatalogImport.ReplaceContents(repositories, payload, formatId,
                         () => propertyFallbacks++, progress, cancellationToken);
@@ -47,15 +43,16 @@ internal sealed class CatalogConversion(FileFormatManager formats)
 
             var documents = repositories.For<CatalogDocument>().GetAll();
             var tags = ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered();
-            var locations = ((LocationDocumentRepository)repositories.For<LocationDocument>()).GetOrdered();
-            var catalogScope = CatalogScopeDataService.Collect([], [], tags, locations, []);
+            var catalogScope = CatalogScopeDataService.Collect([], [], tags);
+            var catalogProperties = ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())
+                .ReadProperties();
+
             var rows = CatalogWritePreparation.BuildRows(documents, forExport: true);
             var loss = await CatalogWritePreparation.AssessAsync(formats, destinationFormat, destination, documents, rows, catalogScope,
-                cancellationToken);
-            var output = CatalogWritePreparation.BuildOutput(documents, rows,
-                tags, locations.Count > 0 ? locations : null);
-            await formats.WriteCatalogFileAsync(destinationFormat, destination, new CatalogRecordCollection(output.Records),
-                sourceMetadata?.Merge(destinationFormat, output.Metadata) ?? output.Metadata,
+                cancellationToken, catalogProperties, tagDefinitions: tags);
+            var output = CatalogWritePreparation.BuildOutput(documents, rows, tags, catalogProperties);
+            await formats.WriteCatalogFileAsync(destinationFormat, destination,
+                new CatalogItemCollection(output.Records, output.Properties, Path.GetFileName(destination), destinationFormat),
                 overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
 
             return (sourceFormat, destinationFormat, [.. unrestoredScope, .. loss]);

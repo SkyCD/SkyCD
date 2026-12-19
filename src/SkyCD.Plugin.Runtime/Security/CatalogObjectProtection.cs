@@ -9,9 +9,10 @@ namespace SkyCD.Plugin.Runtime.Security;
 
 internal static class CatalogObjectProtection
 {
-    internal static object? Transform(string name, object? value, Func<string, object?, object?> transform, int depth = 0)
+    internal static object? Transform(string name, object? value, Func<string, object?, object?> transform, int depth = 0,
+        bool catalogScope = false)
     {
-        if (depth >= 64 || GetFields(value) is not { } fields)
+        if (depth >= 64 || GetFields(value, catalogScope) is not { } fields)
         {
             return value;
         }
@@ -23,7 +24,7 @@ internal static class CatalogObjectProtection
             var next = transform(path, field);
             if (ReferenceEquals(next, field))
             {
-                next = Transform(path, field, transform, depth + 1);
+                next = Transform(path, field, transform, depth + 1, catalogScope);
             }
             if (!ReferenceEquals(next, field))
             {
@@ -35,9 +36,10 @@ internal static class CatalogObjectProtection
         return changed ?? value;
     }
 
-    internal static object? RemoveFields(string name, object? value, Func<string, object?, bool> predicate, int depth = 0)
+    internal static object? RemoveFields(string name, object? value, Func<string, object?, bool> predicate, int depth = 0,
+        bool catalogScope = false)
     {
-        if (depth >= 64 || GetFields(value) is not { } fields)
+        if (depth >= 64 || GetFields(value, catalogScope) is not { } fields)
         {
             return value;
         }
@@ -48,19 +50,20 @@ internal static class CatalogObjectProtection
             var path = $"{name}.{key}";
             if (!predicate(path, field))
             {
-                filtered.Add(key, RemoveFields(path, field, predicate, depth + 1));
+                filtered.Add(key, RemoveFields(path, field, predicate, depth + 1, catalogScope));
             }
         }
 
         return filtered;
     }
 
-    internal static bool MatchesField(string name, object? value, Func<string, object?, bool> predicate, int depth = 0) =>
-        depth < 64 && GetFields(value)?.Any(field =>
+    internal static bool MatchesField(string name, object? value, Func<string, object?, bool> predicate, int depth = 0,
+        bool catalogScope = false) =>
+        depth < 64 && GetFields(value, catalogScope)?.Any(field =>
             predicate($"{name}.{field.Key}", field.Value) ||
-            MatchesField($"{name}.{field.Key}", field.Value, predicate, depth + 1)) == true;
+            MatchesField($"{name}.{field.Key}", field.Value, predicate, depth + 1, catalogScope)) == true;
 
-    private static IReadOnlyDictionary<string, object?>? GetFields(object? value)
+    private static IReadOnlyDictionary<string, object?>? GetFields(object? value, bool catalogScope)
     {
         switch (value)
         {
@@ -71,13 +74,16 @@ internal static class CatalogObjectProtection
             case IReadOnlyDictionary<string, object?> dictionary:
                 return dictionary;
             default:
-                if (CatalogPropertyModelRegistry.TrySerializeModelValue(value, out var serialized) &&
-                    serialized is IReadOnlyDictionary<string, object?> fields)
-                {
-                    return fields;
-                }
-
-                return null;
+                var serialized = catalogScope
+                    ? CatalogPropertyModelRegistry.TrySerializeCatalogModelValue(value, out var catalogSerialized) &&
+                      catalogSerialized is IReadOnlyDictionary<string, object?> catalogFields
+                        ? catalogFields
+                        : null
+                    : CatalogPropertyModelRegistry.TrySerializeModelValue(value, out var itemSerialized) &&
+                      itemSerialized is IReadOnlyDictionary<string, object?> itemFields
+                        ? itemFields
+                        : null;
+                return serialized;
         }
     }
 

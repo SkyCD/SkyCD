@@ -14,6 +14,7 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -31,7 +32,7 @@ public sealed class ProtectedFileFormatPropertyTests
             protectionPassword: () => "later active catalog password");
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath("catalog.json");
-        await manager.WriteCatalogPartAsync("test", path, Records(CreateRecord(Secret)), null, "snapshot password");
+        await manager.WriteCatalogPartAsync("test", path, Records(CreateRecord(Secret)), "snapshot password");
 
         Assert.True(encryption.IsPropertyEncrypted(writer.ValueVisibleDuringWrite));
         Assert.Equal(Secret, await ReadAsync(CreateManager("snapshot password"), path));
@@ -188,18 +189,19 @@ public sealed class ProtectedFileFormatPropertyTests
         new([new JsonFileFormat(EncryptedPropertyService.Instance)], secretPropertyProviders: [new PropertyProvider()],
             protectionPassword: () => password);
 
-    private static CatalogRecord CreateRecord(object? value) =>
-        new("item", "Item", CatalogRecordKind.File)
+    private static CatalogItem CreateRecord(object? value) =>
+        new("item", "Item", CatalogItemKind.File)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = value, ["title"] = "public title" }
         };
 
-    private static ICatalogReadRepository Records(CatalogRecord record) =>
-        new CatalogRecordCollection([record]);
+    private static ICatalog Records(CatalogItem record) =>
+        new CatalogItemCollection([record]);
 
     private static async Task<object?> ReadAsync(FileFormatManager manager, string path)
     {
-        var item = await manager.ReadCatalog(path, "test").Records.SingleAsync();
+        using var catalog = await manager.ReadCatalog(path, "test");
+        var item = await catalog.Items.GetAll().SingleAsync();
         return item.Properties[SecretName];
     }
 
@@ -214,23 +216,25 @@ public sealed class ProtectedFileFormatPropertyTests
 
         public FileFormatDescriptor SupportedFormat { get; } = new("test", "Test", [".json"], [], true, true);
 
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
-
-        private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
-            [EnumeratorCancellation] CancellationToken cancellationToken)
+        public async Task ReadAsync(string sourcePath, ICatalog catalog,
+            CancellationToken cancellationToken)
         {
             await using var source = File.OpenRead(sourcePath);
             using var json = await JsonDocument.ParseAsync(source, cancellationToken: cancellationToken);
             var serialized = json.RootElement.GetProperty(SecretName).GetString();
-            yield return CreateRecord(encryption.Parse(SecretName, serialized));
+            var record = CreateRecord(encryption.Parse(SecretName, serialized));
+            await catalog.Items.ReplaceAsync(ReadRecordsAsync(record), cancellationToken).ConfigureAwait(false);
         }
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        private static async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(CatalogItem record)
         {
-            var records = catalog.ReadDocumentsAsync(cancellationToken);
+            await Task.Yield();
+            yield return record;
+        }
+
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
+        {
+            var records = catalog.Items.GetAll(cancellationToken);
             var record = await records.SingleAsync(cancellationToken);
             ValueVisibleDuringWrite = encryption.Parse(SecretName, record.Properties[SecretName]);
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);

@@ -14,7 +14,7 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogService`, `IHostCommandApi`, `IPluginDatabaseService`);
+  (`ICatalogCollection`, `IHostCommandApi`, `IPluginDatabaseService`);
   plugin translations use constructor-injected `ITranslationService`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
@@ -91,7 +91,7 @@ envelope so the catalog can be unlocked later.
 ## Capability Interfaces
 - `IFileReader`, `IFileWriter`, and `IFileExporter`
   - Declares supported formats (`FileFormatDescriptor`)
-  - Read/write operations with typed request/response payloads
+  - Read and write operations receive an `ICatalog`; readers populate the supplied catalog with items and catalog-level properties, and writers read its items and properties
 - `IMenuPluginCapability`
   - Declares menu contributions and command execution
   - `GetMenuContributions()` contributes main-menu entries (`File`, `Tools`) and legacy context-menu groups (any other `Location` acts as a submenu title in the browser and tree context menus)
@@ -189,7 +189,7 @@ The desktop and CLI hosts namespace collections by plugin ID. The collections su
 without an open catalog. Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates
 an independent collection that is deleted when its handle is disposed.
 
-Use `ICatalogService` and live-source folder registration for records that belong to a catalog. Live writes use
+Use `ICatalogCollection` and live-source folder registration for records that belong to a catalog. Live writes use
 the token issued by the host for the source folder.
 
 ## Embedded Options configuration (SDK 2.0 migration, #828)
@@ -263,28 +263,50 @@ Before writing a catalog, the host asks the routed writer what the target format
 shows a confirmation dialog when anything would be lost. Declining never creates, truncates or replaces
 the file.
 
-- `IFileWriter.AssessDataLossAsync(fileName, catalog, cancellationToken)` receives a read-only
-  repository for the output and returns the entry data-loss items. The default implementation
-  returns an empty list. Implementations can filter, count and project data directly in the
-  catalog store.
-- `IFileWriter.WriteAsync(destinationPath, catalog, metadata, cancellationToken)` receives a
-  repository for the same catalog selection, with protected properties prepared for writing.
+- `IFileWriter.AssessDataLossAsync(fileName, catalog, cancellationToken)` receives a catalog
+  for the output and returns the data-loss items. The default implementation returns an
+  empty list. Implementations access entries through `ICatalog.Items`, a queryable
+  collection, and can filter, count and project data directly in the catalog store.
+- `IFileWriter.WriteAsync(destinationPath, catalog, cancellationToken)` receives the
+  same catalog selection, with protected properties prepared for writing. Catalog-wide properties are
+  available from `ICatalog.Properties`, while catalog entries are exposed through
+  the queryable `ICatalog.Items` collection.
 - Each `FileFormatDataLossItem` has `Category`, `Name`, `AffectedCount` and an optional `Sample`.
-- Get the application's repository with `ICatalogService.GetCatalogRepository()` or pass an
-  opaque identifier to work with a named catalog. Call `CreateTemporaryCatalogRepository()`
-  to prepare a temporary selection. Dispose repositories when finished. Temporary working
-  collections are removed on disposal.
+- Get the active catalog with `ICatalogCollection.Active` or look up an opaque identifier
+  through `FindById` or the indexer to work with a named catalog. Call `CreateTemporary()`
+  to prepare a temporary selection. Dispose catalogs when finished. Temporary working catalogs
+  are removed on disposal. `ICatalogCollection` and `ICatalog.Items` share the queryable
+  `ICatalogQueryableCollection<T>` base, which extends `IQueryable<T>` and `ICollection<T>` and provides
+  `FindById`, `FindByIdAsync` and `GetAll`. `ICatalog.Items` exposes mutations as `UpsertAsync`,
+  `DeleteAsync` and `ReplaceAsync`.
 - Categories come from `FileFormatDataLossCategories` (`entries`, `collections`, `statuses`, `loans`,
   `borrowers`, `scanExclusions`, `aiScanExclusions`). Entry item names come from
   `FileFormatDataLossFields`; custom property losses use one item per key named `property:<key>`.
   Older provider builds that emit English display labels are shown verbatim; upgrading the provider
   to the current SDK canonical identifiers restores host localization without catalog migration.
-- Feature plugins can contribute catalog-scope groups by implementing
-  `ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` and returning `CatalogAuxiliaryDataGroup` values.
+- Feature plugins keep catalog- or item-level data in properties with registered models; the selected
+  writer reports values the target format cannot preserve in `AssessDataLossAsync`.
 - The host dialog localizes categories and fields, groups items with counts and examples, and defaults to
   "No, Do Not Save" (Esc closes without writing).
-- The `metadata` dictionary carries the catalog-wide data to writers. Formats that preserve
-  metadata serialize this data alongside records; see [json-catalog.md](json-catalog.md).
+- Catalog-wide properties travel on `ICatalog.Properties`; mutate that collection and call
+  `ICatalog.SaveAsync()` to persist changes. Formats that preserve them serialize these properties
+  alongside records; see [json-catalog.md](json-catalog.md).
+- `ICatalog` and `CatalogItem` implement `ICatalogObject` (`Id`, `Properties` and `SaveAsync`).
+  `ICatalog.FileName` is the file name of the catalog file the catalog represents, or null when it
+  has no backing file, such as a new, temporary or independent catalog. File-format read, assessment
+  and write catalogs expose the target file name. `ICatalog.FileFormatId` is the ID of the file
+  format that will be used to save the open catalog, or null when no backing file or format is known;
+  the displayed catalog reports the active format after the catalog is opened or saved, and
+  temporary, independent and unknown-format snapshot catalogs return null. File-format readers expose
+  the reader format, and save assessment and write catalogs expose the resolved save format.
+  `ICatalog.HasUnsavedChanges` reports whether the displayed catalog has item or catalog property
+  edits that have not been saved to its backing file; temporary, independent and file-format snapshot
+  catalogs return false.
+  For an item obtained from a writable host catalog, mutate `Properties` and call
+  `CatalogItem.SaveAsync()` to persist only the changed properties; the item's snapshot fields
+  stay read-only. Items supplied to readers, writers or assessment views are not bound to a
+  writable catalog and reject `SaveAsync()` with `NotSupportedException`. A stale or disposed
+  catalog rejects the save.
 
 ## Plugin icon (SDK 3.0)
 

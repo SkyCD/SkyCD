@@ -1,9 +1,12 @@
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Collections;
 using System;
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
@@ -17,6 +20,7 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Plugins;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -46,18 +50,14 @@ public sealed class CatalogFileStreamingTests
         var reader = new TypedFormat(read: (_, _) => ReadAsync());
         var manager = new FileFormatManager([reader],
             resolvePluginId: capability => ReferenceEquals(capability, reader) ? "marketplace-reader" : null);
-        var read = manager.ReadCatalog("file.catalog", "typed").Records;
-        Assert.False(readStarted);
         var failures = new ConcurrentBag<PluginFailure>();
         void Reported(PluginFailure failure) => failures.Add(failure);
         PluginFailure.Reported += Reported;
         try
         {
-            await using var cursor = read.GetAsyncEnumerator();
-            Assert.True(await cursor.MoveNextAsync());
+            var failure = await Assert.ThrowsAsync<FileFormatReadFailedException>(() =>
+                manager.ReadCatalog("file.catalog", "typed"));
             Assert.True(readStarted);
-            Assert.Equal("one", cursor.Current.Id);
-            var failure = await Assert.ThrowsAsync<FileFormatReadFailedException>(() => cursor.MoveNextAsync().AsTask());
             Assert.Same(error, failure.InnerException);
             Assert.Equal("marketplace-reader", FileFormatManager.GetFailurePluginId(failure));
             Assert.Equal("Malformed item.", failure.Message);
@@ -69,12 +69,12 @@ public sealed class CatalogFileStreamingTests
             PluginFailure.Reported -= Reported;
         }
 
-        async IAsyncEnumerable<CatalogRecord> ReadAsync()
+        async IAsyncEnumerable<CatalogItem> ReadAsync()
         {
             readStarted = true;
             try
             {
-                yield return new CatalogRecord("one", "One", CatalogRecordKind.File);
+                yield return new CatalogItem("one", "One", CatalogItemKind.File);
                 await Task.Yield();
                 throw error;
             }
@@ -86,26 +86,24 @@ public sealed class CatalogFileStreamingTests
     }
 
     [Fact]
-    public async Task ReadCombinesTheConsumerCancellationTokenAndDisposesTheProvider()
+    public async Task ReadPropagatesCancellationAndDisposesTheProvider()
     {
         var disposed = false;
         using var requestCancellation = new CancellationTokenSource();
-        using var consumerCancellation = new CancellationTokenSource();
         var manager = new FileFormatManager([new TypedFormat(read: (_, token) => ReadAsync(token))]);
-        var read = manager.ReadCatalog("file.catalog", "typed", requestCancellation.Token).Records;
-        await using var cursor = read.GetAsyncEnumerator(consumerCancellation.Token);
-        Assert.True(await cursor.MoveNextAsync());
-        consumerCancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cursor.MoveNextAsync().AsTask());
+        var read = manager.ReadCatalog("file.catalog", "typed", requestCancellation.Token);
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
+        Assert.Equal(requestCancellation.Token, exception.CancellationToken);
         Assert.True(disposed);
 
-        async IAsyncEnumerable<CatalogRecord> ReadAsync([EnumeratorCancellation] CancellationToken token)
+        async IAsyncEnumerable<CatalogItem> ReadAsync([EnumeratorCancellation] CancellationToken token)
         {
             try
             {
                 await Task.Yield();
                 Assert.True(token.CanBeCanceled);
                 yield return NewRecord("one");
+                requestCancellation.Cancel();
                 token.ThrowIfCancellationRequested();
             }
             finally
@@ -119,17 +117,17 @@ public sealed class CatalogFileStreamingTests
     public async Task WritersReceiveProtectedPropertiesAndReadProtectionLastsAcrossItems()
     {
         var encryption = EncryptedPropertyService.Instance;
-        var written = new List<CatalogRecord>();
-        var metadata = new Dictionary<string, object?> { ["tags"] = new[] { "marked" } };
+        var written = new List<CatalogItem>();
+        var properties = new SkyCD.SDK.Properties.PropertiesCollection { ["tags"] = new[] { "marked" } };
         var records = new[]
         {
             NewRecord("one"),
             NewRecord("two")
         };
-        var writer = new TypedFormat(write: async (_, incoming, suppliedMetadata, token) =>
+        var writer = new TypedFormat(write: async (_, catalog, token) =>
         {
-            Assert.Same(metadata, suppliedMetadata);
-            await foreach (var record in incoming.WithCancellation(token))
+            Assert.Same(properties["tags"], catalog.Properties["tags"]);
+            await foreach (var record in catalog.Items.GetAll(token).WithCancellation(token))
             {
                 Assert.True(encryption.IsPropertyEncrypted(record.Properties[SecretName]));
                 Assert.Equal(record.Id, record.Properties["public"]);
@@ -141,13 +139,13 @@ public sealed class CatalogFileStreamingTests
 
         using var workspace = new TestWorkspace();
         await manager.WriteCatalogAsync("typed", workspace.GetPath("catalog.catalog"),
-            new CatalogRecordCollection(records), metadata);
+            new CatalogItemCollection(records, properties));
         Assert.Equal(2, written.Count);
         Assert.All(records, record => Assert.Equal(Secret, record.Properties[SecretName]));
 
-        var read = manager.ReadCatalog("file.catalog", "typed").Records;
+        using var read = await manager.ReadCatalog("file.catalog", "typed");
         var ids = new List<string>();
-        await foreach (var record in read)
+        await foreach (var record in read.Items.GetAll())
         {
             Assert.Equal(Secret, record.Properties[SecretName]);
             ids.Add(record.Id);
@@ -157,7 +155,7 @@ public sealed class CatalogFileStreamingTests
 
         Assert.Equal(["one", "two"], ids);
 
-        async IAsyncEnumerable<CatalogRecord> ReadAsync([EnumeratorCancellation] CancellationToken token)
+        async IAsyncEnumerable<CatalogItem> ReadAsync([EnumeratorCancellation] CancellationToken token)
         {
             foreach (var record in written)
             {
@@ -179,10 +177,10 @@ public sealed class CatalogFileStreamingTests
     {
         using var workspace = new TestWorkspace();
         var path = workspace.CreateFile("catalog.catalog", "existing data");
-        var manager = new FileFormatManager([new TypedFormat(write: async (destinationPath, records, _, token) =>
+        var manager = new FileFormatManager([new TypedFormat(write: async (destinationPath, catalog, token) =>
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
-            await foreach (var record in records.WithCancellation(token))
+            await foreach (var record in catalog.Items.GetAll(token).WithCancellation(token))
             {
                 await target.WriteAsync(Encoding.UTF8.GetBytes(record.Id), token);
             }
@@ -195,7 +193,7 @@ public sealed class CatalogFileStreamingTests
         Assert.Equal("existing data", await File.ReadAllTextAsync(path));
         Assert.Empty(Directory.GetDirectories(workspace.Root, ".skycd-save-*"));
 
-        static async IAsyncEnumerable<CatalogRecord> FailingRecords()
+        static async IAsyncEnumerable<CatalogItem> FailingRecords()
         {
             yield return NewRecord("one");
             await Task.Yield();
@@ -203,16 +201,32 @@ public sealed class CatalogFileStreamingTests
         }
     }
 
-    private static CatalogRecord NewRecord(string id) =>
-        new(id, id, CatalogRecordKind.File)
+    private static CatalogItem NewRecord(string id) =>
+        new(id, id, CatalogItemKind.File)
         {
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = Secret, ["public"] = id }
         };
 
-    private sealed class FailingRepository(IAsyncEnumerable<CatalogRecord> records) : ICatalogReadRepository
+    private sealed class FailingRepository(IAsyncEnumerable<CatalogItem> records) : ICatalog, ICatalogItemsCollection
     {
-        public IQueryable<CatalogRecord> QueryDocuments() => throw new InvalidDataException("The source failed.");
-        public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) => records;
+        public string Id => string.Empty;
+        public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
+        public ICatalogItemsCollection Items => this;
+        public Type ElementType => throw SourceFailed();
+        public Expression Expression => throw SourceFailed();
+        public IQueryProvider Provider => throw SourceFailed();
+        public IEnumerator<CatalogItem> GetEnumerator() => throw SourceFailed();
+        IEnumerator IEnumerable.GetEnumerator() => throw SourceFailed();
+        public IAsyncEnumerable<CatalogItem> GetAll(CancellationToken cancellationToken = default) => records;
+        private static InvalidDataException SourceFailed() => new("The source failed.");
+        public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public void Dispose() { }
     }
 
     private sealed class PropertyProvider : IHasSecretProperties
@@ -224,28 +238,25 @@ public sealed class CatalogFileStreamingTests
     {
         public FileFormatDescriptor SupportedFormat { get; } = descriptor;
 
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
+        public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
     }
 
     private sealed class TypedFormat(
-        Func<string, CancellationToken, IAsyncEnumerable<CatalogRecord>>? read = null,
-        Func<string, IAsyncEnumerable<CatalogRecord>, IReadOnlyDictionary<string, object?>?, CancellationToken, Task>? write = null)
+        Func<string, CancellationToken, IAsyncEnumerable<CatalogItem>>? read = null,
+        Func<string, ICatalog, CancellationToken, Task>? write = null)
         : IFileReader, IFileWriter
     {
         public FileFormatDescriptor SupportedFormat { get; } = new("typed", "Typed", [".catalog"], [], true, true);
 
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(read?.Invoke(sourcePath, cancellationToken) ?? throw new InvalidOperationException("The reader was unexpected."),
-                new Dictionary<string, object?>());
+        public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken) =>
+            await catalog.Items.ReplaceAsync(
+                read?.Invoke(sourcePath, cancellationToken) ?? throw new InvalidOperationException("The reader was unexpected."),
+                cancellationToken).ConfigureAwait(false);
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
-            var records = catalog.ReadDocumentsAsync(cancellationToken);
-            await (write?.Invoke(destinationPath, records, metadata, cancellationToken) ?? throw new InvalidOperationException("The writer was unexpected."));
+            await (write?.Invoke(destinationPath, catalog, cancellationToken) ?? throw new InvalidOperationException("The writer was unexpected."));
             return File.Exists(destinationPath) ? new FileInfo(destinationPath).Length : 0;
         }
     }

@@ -129,7 +129,7 @@ AngleSharp (MIT). Wikipedia uses JSON.
 GenDesc no longer configures online sources itself. The AI description flow captures the
 facts with the entry and stores them in the catalog entry and the media cache. GenDesc then
 reads the selected entry's **stored media properties** directly through the injected
-`ICatalogService`: every template variable is a stored property key, and its value is the
+`ICatalogCollection`: every template variable is a stored property key, and its value is the
 stored value. No host aliases are synthesized and no separate metadata cache is merged, so
 a variable renders only when the entry actually stores that property. GenDesc picks a
 template by kind, MIME type, extension, category and language, and derives the category

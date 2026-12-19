@@ -42,7 +42,6 @@ unreleased `3.0.0` major, so no additional major bump is required and no transit
 | `SkyCD.SDK.PluginFailure` | `SkyCD.SDK.Plugins.PluginFailure` |
 | `SkyCD.SDK.Capabilities.Catalog.ToolbarContribution` / `ToolbarButtonContribution` | `SkyCD.SDK.Capabilities.Toolbars.*` |
 | `SkyCD.SDK.Capabilities.Catalog.ILocationApi` (and the location exceptions, `CatalogLocationInfo`) | `SkyCD.SDK.Capabilities.Catalog.Locations.*` |
-| `SkyCD.SDK.Capabilities.Import.ICatalogImportPluginCapability` (and `ImportOutcome`) | `SkyCD.SDK.Capabilities.Catalog.*` |
 
 Only type and namespace names changed. `PluginId`, `FormatId`, attribute values, existing
 `[assembly: PluginId(...)]` strings and persisted plugin state keep their exact values. External authors
@@ -168,14 +167,14 @@ description generator, so it moved next to the generator contracts in `Capabilit
 ## SDK 3.0 description entry facts removal (#2771)
 
 Template variables now come from the selected entry's stored media properties, which any
-plugin reads through constructor-injected `ICatalogService` (#2750). No host callback and no
+plugin reads through constructor-injected `ICatalogCollection` (#2750). No host callback and no
 description-specific facts contract remain: GenDesc binds the stored property keys directly,
 so the host neither synthesizes aliases nor merges a separate metadata cache.
 
 | Previous contract | SDK 3.0 replacement |
 |---|---|
-| `IDescriptionEntryFactsApi.GetEntryFactsAsync` | Removed; read `CatalogRecord.Properties` from `ICatalogRepository.ReadDocumentsAsync` |
-| `IDescriptionEntryFactsConsumer.InitializeDescriptionEntryFacts` | Removed; take `ICatalogService` as an optional constructor parameter |
+| `IDescriptionEntryFactsApi.GetEntryFactsAsync` | Removed; read `CatalogItem.Properties` from `ICatalog.Items.GetAll` |
+| `IDescriptionEntryFactsConsumer.InitializeDescriptionEntryFacts` | Removed; take `ICatalogCollection` as an optional constructor parameter |
 | `DescriptionEntryFacts` | Removed; plugins own their entry read model |
 
 The host stops implementing and injecting the callback. Delete the three types from
@@ -202,7 +201,7 @@ so a plugin could publish actions the catalog never showed. Per-item host comman
 |---|---|
 | `SkyCD.SDK.Capabilities.Actions.IActionProvider` | Removed; contribute item commands through `ICatalogFeaturePluginCapability.GetEntryCommands()` |
 | `SkyCD.SDK.Capabilities.Actions.SkyAction` | Removed; use `EntryCommandContribution` with the plugin's own handler |
-| `SkyCD.SDK.Capabilities.Actions.Item` | Removed; entry commands receive host `CatalogEntry` values |
+| `SkyCD.SDK.Capabilities.Actions.Item` | Removed; entry commands receive host `CatalogItem` values |
 
 ## SDK 3.0 alpha.75 configured AI services (#2989)
 
@@ -212,3 +211,60 @@ The host qualifies service IDs with their owning plugin IDs. Providers return pl
 and can accept explicit binary attachments through `AskAsync`. Description, translation,
 and filtering prompts live in their respective consumers.
 AI request failures use specific exception types derived from `AiGenerationException`.
+
+## SDK 3.0 alpha.95 catalog collection (#223)
+
+`ICatalogCollection` replaces `ICatalogService`. Both `ICatalogCollection` and `ICatalogItemsCollection`
+derive from `ICatalogQueryableCollection<T>`, which extends `IQueryable<T>` and `ICollection<T>` and
+provides the string indexer, `FindById`, `FindByIdAsync` and `GetAll`; `ICatalogItemsCollection`
+keeps item mutation methods.
+
+| Previous contract | SDK 3.0 replacement |
+|---|---|
+| `ICatalogService.GetCatalog()` | `ICatalogCollection.Active` |
+| `ICatalogService.GetCatalog(catalogId)` | `ICatalogCollection.FindById(catalogId)` or `catalogs[catalogId]` |
+| `ICatalogService.CreateTemporaryCatalog()` | `ICatalogCollection.CreateTemporary()` |
+| `ICatalogService.SelectItemAsync(id, cancellationToken)` | `ICatalogCollection.SelectItemAsync(id, cancellationToken)` |
+| `SkyCD.SDK.Services.ICatalogService` | Removed; inject `ICatalogCollection` |
+
+## SDK 3.0 alpha.95 catalog object save (#223)
+
+`ICatalog` and `CatalogItem` implement `ICatalogObject`, which exposes `Id`, `Properties` and
+`SaveAsync`. Mutate `CatalogItem.Properties` on an item from a writable host catalog and call
+`SaveAsync()` to persist changed item properties; writer, assessment and reader items remain
+read-only and reject `SaveAsync()` with `NotSupportedException`. Catalog saving is unchanged.
+`ICatalog.FileName` exposes the backing catalog file name without its directory, or null when the
+catalog has no backing file. New, temporary and independent catalogs return null; file-format read,
+assessment and write catalogs expose the target file name. `ICatalog.FileFormatId` exposes the ID of
+the file format that will be used to save the catalog, or null when no format is known. The
+displayed catalog reports the active format after it is opened or saved; temporary, independent and
+unknown-format snapshot catalogs return null, while file-format readers report the reader format and
+save assessment and write catalogs report the resolved save format. `ICatalog.HasUnsavedChanges`
+reports whether the displayed catalog has edits that have not been saved to its backing file;
+temporary, independent and file-format snapshot catalogs return false.
+
+When saving a catalog whose active format is no longer provided by an installed plugin, the host
+shows an error asking whether to choose a new file format. Confirming opens the Save As picker;
+cancelling leaves the file and catalog unchanged.
+
+## SDK 3.0 alpha.95 catalog auxiliary data provider removal (#223)
+
+`ICatalogAuxiliaryDataProvider` and `CatalogAuxiliaryDataGroup` are removed. Feature plugins store
+catalog-scope data in `ICatalog.Properties` or item properties with registered property models, and
+`IFileWriter.AssessDataLossAsync` reports values the selected output format cannot preserve.
+
+| Previous contract | SDK 3.0 replacement |
+|---|---|
+| `ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` | Catalog or item properties assessed by `IFileWriter.AssessDataLossAsync` |
+| `CatalogAuxiliaryDataGroup` | Removed; `FileFormatDataLossItem` returned by `IFileWriter.AssessDataLossAsync` |
+
+## SDK 3.0 alpha.95 import hook removal (#223)
+
+`ICatalogImportPluginCapability` and `ImportOutcome` are removed. Core converts imported property values
+through the models registered with `ICatalogPropertyModelProvider`, so plugins no longer implement a
+post-import hook.
+
+| Previous contract | SDK 3.0 replacement |
+|---|---|
+| `SkyCD.SDK.Capabilities.Catalog.ICatalogImportPluginCapability` | Removed; register property models through `ICatalogPropertyModelProvider` |
+| `SkyCD.SDK.Capabilities.Catalog.ImportOutcome` | Removed |

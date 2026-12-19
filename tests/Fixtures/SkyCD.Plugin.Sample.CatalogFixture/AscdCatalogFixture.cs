@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Sample.CatalogFixture;
 
@@ -18,15 +18,20 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
     private const string SourceTypeKey = "skycd.live_source_type";
 
     public FileFormatDescriptor SupportedFormat { get; } =
-        new("legacy-ascd", "Fixture ASCD catalog", [".ascd"], [], true, true) { Priority = 1 };
+        new("advanced-skycd", "Fixture ASCD catalog", [".ascd"], [], true, true) { Priority = 1 };
 
-    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
+    public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken = default)
     {
         var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
-        return new FileReadResult(ReadRecordsAsync(sourcePath, metadata, cancellationToken), metadata);
+        await catalog.Items.ReplaceAsync(ReadRecordsAsync(sourcePath, metadata, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+        foreach (var (key, value) in metadata)
+        {
+            catalog.Properties[key] = value;
+        }
     }
 
-    private static async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string path,
+    private static async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string path,
         Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await using var file = File.OpenRead(path);
@@ -68,7 +73,7 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
         }
     }
 
-    private static CatalogRecord ReadRecord(JsonElement row)
+    private static CatalogItem ReadRecord(JsonElement row)
     {
         var fields = row.EnumerateObject().ToDictionary(property => property.Name, property => property.Value,
             StringComparer.OrdinalIgnoreCase);
@@ -82,19 +87,15 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
         {
             foreach (var property in bag.EnumerateObject())
             {
-                properties.Add(property.Name, property switch
-                {
-                    { Name: KnownPropertyKeys.ItemLocation, Value.ValueKind: JsonValueKind.Object } =>
-                        property.Value.Deserialize<ItemLocation>(JsonSerializerOptions.Web),
-                    { Value.ValueKind: JsonValueKind.String } => property.Value.GetString(),
-                    _ => property.Value
-                });
+                properties.Add(property.Name, property.Value.ValueKind == JsonValueKind.String
+                    ? property.Value.GetString()
+                    : property.Value);
             }
         }
 
-        Enum.TryParse<CatalogRecordKind>(Text("kind") ?? Text("type"), ignoreCase: true, out var kind);
-        Enum.TryParse<CatalogRecordContentsState>(Text("contentsState"), ignoreCase: true, out var contentsState);
-        return new CatalogRecord(Text("id") ?? Text("nodeId") ?? string.Empty, Text("name") ?? string.Empty, kind)
+        Enum.TryParse<CatalogItemKind>(Text("kind") ?? Text("type"), ignoreCase: true, out var kind);
+        Enum.TryParse<CatalogItemContentsState>(Text("contentsState"), ignoreCase: true, out var contentsState);
+        return new CatalogItem(Text("id") ?? Text("nodeId") ?? string.Empty, Text("name") ?? string.Empty, kind)
         {
             ParentId = Text("parentId") is { } parent && parent != "-1" ? parent : null,
             Path = Text("fullPath") ?? Text("path"),
@@ -108,9 +109,9 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
     }
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        ICatalogReadRepository catalog, CancellationToken cancellationToken = default)
+        ICatalog catalog, CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var collisions = new List<string>();
         var alternateComparer = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
         await foreach (var record in records.WithCancellation(cancellationToken))
@@ -127,7 +128,6 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
         List<FileFormatDataLossItem> results =
         [
             new("tags", "tagDefinitions", 0),
-            new("locations", "locationDefinitions", 0),
             new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 0)
         ];
         if (collisions.Count != 0)
@@ -139,18 +139,18 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
         return results;
     }
 
-    public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-        IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default)
+    public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
+        CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         await using var file = new FileStream(destinationPath, FileMode.CreateNew);
         await using (var compressed = new DeflateStream(file, CompressionMode.Compress, leaveOpen: true))
         await using (var writer = new StreamWriter(compressed))
         {
             await writer.WriteLineAsync(Header.AsMemory(), cancellationToken);
-            if (metadata is { Count: > 0 })
+            if (catalog.Properties is { Count: > 0 } properties)
             {
-                var section = MetadataPrefix + JsonSerializer.Serialize(metadata, JsonSerializerOptions.Web);
+                var section = MetadataPrefix + JsonSerializer.Serialize(properties, JsonSerializerOptions.Web);
                 await writer.WriteLineAsync(section.AsMemory(), cancellationToken);
             }
 

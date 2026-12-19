@@ -16,9 +16,8 @@ Open older SkyCD JSON catalogs in the SkyCD version that wrote them to save an A
 - `schemaVersion` must be `skycd.catalog.v1`.
 - `payload` holds the catalog rows exactly as the host snapshot produced them.
 - `catalogScope` is optional and appears only when scope data is present: virtual collections, custom
-  statuses, active loans, borrowers, custom scan exclusion rules, and custom AI scan exclusions.
-  Feature plugins supply these groups through `ICatalogAuxiliaryDataProvider`; the host serializes them
-  with the entry payload so the saved file records the same data the preflight assessment reported.
+  statuses, and tag definitions. Feature-plugin data travels through catalog- or item-level properties;
+  the selected writer reports any values the format cannot preserve during preflight assessment.
 
 ASCD can carry tag and location definitions alongside the entries.
 ASCD stores catalog metadata in a `# skycd.metadata ` comment followed by a JSON object with string

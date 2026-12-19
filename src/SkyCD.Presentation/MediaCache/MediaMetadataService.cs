@@ -24,6 +24,7 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Operations;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -215,14 +216,14 @@ public sealed class MediaMetadataService
         CanCollect && string.IsNullOrWhiteSpace(ReadString(entry.Properties, KnownPropertyKeys.FullName)) &&
         GetInspectionMimeType(entry) is not null;
 
-    private (CatalogRecord Record, string MimeType)? ResolveInspection(CatalogDocument entry)
+    private (CatalogItem Record, string MimeType)? ResolveInspection(CatalogDocument entry)
     {
         if (GetInspectionMimeType(entry) is not { } expected)
         {
             return null;
         }
 
-        var record = CatalogRecordProjection.Read(entry, secretNames: secretNames);
+        var record = CatalogItemProjection.Read(entry, secretNames: secretNames);
         if (!Equals(record.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType), expected))
         {
             var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal)
@@ -262,7 +263,7 @@ public sealed class MediaMetadataService
                (string.IsNullOrWhiteSpace(stored) ? null : stored);
     }
 
-    private async Task<TemporaryMetadataSource?> TryDownloadForInspectionAsync(CatalogRecord record, string mimeType,
+    private async Task<TemporaryMetadataSource?> TryDownloadForInspectionAsync(CatalogItem record, string mimeType,
         IOperationProgress? progress, CancellationToken cancellationToken)
     {
         try
@@ -278,7 +279,7 @@ public sealed class MediaMetadataService
         }
     }
 
-    private async Task<Stream> OpenInspectionStreamAsync(CatalogRecord record, CancellationToken cancellationToken)
+    private async Task<Stream> OpenInspectionStreamAsync(CatalogItem record, CancellationToken cancellationToken)
     {
         foreach (var source in fileSources)
         {

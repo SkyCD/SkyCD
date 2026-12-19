@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -13,7 +13,7 @@ internal sealed class IndependentCatalogRegistry(DatabaseManager? databases, Fun
     private readonly Dictionary<string, (string Owner, IndependentCatalog Catalog)> catalogs = new(StringComparer.Ordinal);
     private bool disposed;
 
-    public ICatalogRepository Get(string pluginId, string catalogId)
+    public ICatalog Get(string pluginId, string catalogId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(catalogId);
         if (catalogId.Length > 128 || !char.IsAsciiLetterOrDigit(catalogId[0]) ||
@@ -29,10 +29,20 @@ internal sealed class IndependentCatalogRegistry(DatabaseManager? databases, Fun
     private static bool IsReserved(string id, string prefix, int digits) => id.Length == prefix.Length + digits &&
         id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && id.Skip(prefix.Length).All(Uri.IsHexDigit);
 
-    public ICatalogRepository CreateTemporary(string pluginId) =>
+    public ICatalog CreateTemporary(string pluginId) =>
         GetOrCreate(pluginId, "tmp" + Guid.NewGuid().ToString("N"), temporary: true);
 
-    private ICatalogRepository GetOrCreate(string pluginId, string catalogId, bool temporary)
+    public IReadOnlyList<ICatalog> GetOwned(string pluginId)
+    {
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            return catalogs.Values.Where(entry => entry.Owner == pluginId)
+                .Select(entry => entry.Catalog).ToArray();
+        }
+    }
+
+    private ICatalog GetOrCreate(string pluginId, string catalogId, bool temporary)
     {
         lock (gate)
         {

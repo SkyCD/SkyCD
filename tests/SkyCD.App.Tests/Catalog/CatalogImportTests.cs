@@ -36,6 +36,7 @@ using Xunit;
 using SkyCD.TestSupport;
 using SkyCD.TestFixtures;
 using CblDatabase = Couchbase.Lite.Database;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -59,7 +60,7 @@ public sealed partial class CatalogImportTests
     }
 
     [Theory]
-    [InlineData("legacy-ascd", ".ascd")]
+    [InlineData("advanced-skycd", ".ascd")]
     public async Task StructuredWriterReopensWhitespaceOnlyFolderAndFileIntoFreshCatalog(
         string formatId, string extension)
     {
@@ -83,7 +84,7 @@ public sealed partial class CatalogImportTests
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: sourceManager);
         var catalogService = catalogHost.ForPlugin("writer-test");
-        using var catalog = catalogService.GetCatalogRepository();
+        using var catalog = catalogService.Active;
         var path = workspace.GetPath("catalog-part" + extension);
         var writer = host.FileFormats.GetWriter(formatId);
         Assert.Empty(await writer.AssessDataLossAsync(Path.GetFileName(path), catalog));
@@ -158,11 +159,11 @@ public sealed partial class CatalogImportTests
     [Fact]
     public void PathOnlyPluginRecordsAreRejectedInsteadOfInventingParents()
     {
-        CatalogRecord[] records =
+        CatalogItem[] records =
         [
-            new("", "", CatalogRecordKind.Folder) { Path = @"Library\" },
-            new("", "", CatalogRecordKind.File) { Path = @"Library\Readme.txt", Size = 12 },
-            new("", "", CatalogRecordKind.Folder) { Path = @"Other\" }
+            new("", "", CatalogItemKind.Folder) { Path = @"Library\" },
+            new("", "", CatalogItemKind.File) { Path = @"Library\Readme.txt", Size = 12 },
+            new("", "", CatalogItemKind.Folder) { Path = @"Other\" }
         ];
         var payload = new CatalogFileImport(records, new Dictionary<string, JsonElement>());
 
@@ -177,11 +178,11 @@ public sealed partial class CatalogImportTests
     [InlineData("legacy-scd-binary")]
     public void StructuredLegacyRecordsKeepTheirOwnRootsAndParents(string formatId)
     {
-        CatalogRecord[] records =
+        CatalogItem[] records =
         [
-            new("library", "Library", CatalogRecordKind.Folder) { Path = @"Library\" },
-            new("child", "x.txt", CatalogRecordKind.File) { ParentId = "library", Path = @"Library\x.txt", Size = 12 },
-            new("other", "Other", CatalogRecordKind.Folder) { Path = @"Other\" }
+            new("library", "Library", CatalogItemKind.Folder) { Path = @"Library\" },
+            new("child", "x.txt", CatalogItemKind.File) { ParentId = "library", Path = @"Library\x.txt", Size = 12 },
+            new("other", "Other", CatalogItemKind.Folder) { Path = @"Other\" }
         ];
         var payload = new CatalogFileImport(records, new Dictionary<string, JsonElement>());
 
@@ -197,18 +198,18 @@ public sealed partial class CatalogImportTests
 
     [Theory]
     [InlineData("example-format")]
-    [InlineData("legacy-ascd")]
+    [InlineData("advanced-skycd")]
     [InlineData("skycd-json")]
     public void StructuredPluginRecordsKeepParentsEvenWhenPathsSuggestAnotherTree(string formatId)
     {
-        CatalogRecord[] records =
+        CatalogItem[] records =
         [
-            new("library", "Library", CatalogRecordKind.Folder) { Path = @"unrelated\library" },
-            new("other", "Other", CatalogRecordKind.Folder) { Path = @"unrelated\other" },
-            new("-1", "Real folder", CatalogRecordKind.Folder) { Path = @"unrelated\real" },
-            new("child", "x.txt", CatalogRecordKind.File)
+            new("library", "Library", CatalogItemKind.Folder) { Path = @"unrelated\library" },
+            new("other", "Other", CatalogItemKind.Folder) { Path = @"unrelated\other" },
+            new("-1", "Real folder", CatalogItemKind.Folder) { Path = @"unrelated\real" },
+            new("child", "x.txt", CatalogItemKind.File)
                 { ParentId = "library", Path = @"unrelated\other\x.txt", Size = 12 },
-            new("another-child", "y.txt", CatalogRecordKind.File) { ParentId = "-1", Path = @"unrelated\y.txt" }
+            new("another-child", "y.txt", CatalogItemKind.File) { ParentId = "-1", Path = @"unrelated\y.txt" }
         ];
         var payload = new CatalogFileImport(records, new Dictionary<string, JsonElement>());
 
@@ -226,11 +227,11 @@ public sealed partial class CatalogImportTests
     [Fact]
     public void FormatAgnosticImportKeepsStructuredRootKindsAndParents()
     {
-        CatalogRecord[] records =
+        CatalogItem[] records =
         [
-            new("media", "[1MB]", CatalogRecordKind.Media) { Path = "[1MB]" },
-            new("folder", "[2MB]", CatalogRecordKind.Folder) { ParentId = "media", Path = @"[1MB]\[2MB]" },
-            new("file", "note.txt", CatalogRecordKind.File) { ParentId = "folder", Path = @"[1MB]\[2MB]\note.txt", Size = 24 }
+            new("media", "[1MB]", CatalogItemKind.Media) { Path = "[1MB]" },
+            new("folder", "[2MB]", CatalogItemKind.Folder) { ParentId = "media", Path = @"[1MB]\[2MB]" },
+            new("file", "note.txt", CatalogItemKind.File) { ParentId = "folder", Path = @"[1MB]\[2MB]\note.txt", Size = 24 }
         ];
         var payload = new CatalogFileImport(records, new Dictionary<string, JsonElement>());
 

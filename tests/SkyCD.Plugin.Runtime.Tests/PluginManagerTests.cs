@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Logging;
@@ -19,6 +20,7 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -184,9 +186,8 @@ public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFi
         CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 
-    public FileReadResult
-        ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-        new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
+    public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
 }
 
 public sealed class StandaloneFileFormatCapability : IFileReader
@@ -194,9 +195,8 @@ public sealed class StandaloneFileFormatCapability : IFileReader
     public FileFormatDescriptor SupportedFormat =>
         new("standalone", "Standalone", [".stand"], ["application/x-standalone"], CanRead: true, CanWrite: false);
 
-    public FileReadResult
-        ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-        new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
+    public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
 }
 
 public sealed class ConstructorLoggingCapability : IPluginCapability

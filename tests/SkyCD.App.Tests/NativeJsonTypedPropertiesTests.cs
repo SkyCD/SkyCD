@@ -266,8 +266,7 @@ public sealed class NativeJsonTypedPropertiesTests
             Name = "Entry",
             Properties = new PropertiesCollection { ["Dimensions"] = value }
         };
-        var projected = CatalogEntryProjection.Project(entry, new Dictionary<string, CatalogDocument>());
-        Assert.Equal(text, projected.Properties["Dimensions"]);
+        Assert.Equal(text, CatalogPropertyText.Format(entry.Properties["Dimensions"]));
 
         using var dialog = new PropertiesDialogViewModel("entry", "Entry", "icon", string.Empty, entry.Properties);
         dialog.ApplyCustomPropertyDefaults([new CustomPropertyDocument { Name = "Dimensions", DefaultValue = "" }]);
@@ -287,9 +286,7 @@ public sealed class NativeJsonTypedPropertiesTests
             Properties = new PropertiesCollection { ["Numbers"] = value }
         };
 
-        var projected = CatalogEntryProjection.Project(entry, new Dictionary<string, CatalogDocument>());
-
-        Assert.Equal(value.ToString(), projected.Properties["Numbers"]);
+        Assert.Equal(value.ToString(), CatalogPropertyText.Format(entry.Properties["Numbers"]));
     }
 
     private static async Task<T> ExtractJsonFixtureAsync<T>(string path,
