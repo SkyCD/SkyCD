@@ -103,7 +103,7 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
     }
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        ICatalogRepository catalog, CancellationToken cancellationToken = default)
+        ICatalog catalog, CancellationToken cancellationToken = default)
     {
         var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
         var collisions = new List<string>();
@@ -133,7 +133,7 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
         return results;
     }
 
-    public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog,
+    public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
         CancellationToken cancellationToken = default)
     {
         var records = catalog.Items.ReadDocumentsAsync(cancellationToken);

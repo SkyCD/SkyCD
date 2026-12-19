@@ -1,9 +1,11 @@
 using SkyCD.SDK.Services;
 using System;
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
@@ -209,13 +211,18 @@ public sealed class CatalogFileStreamingTests
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = Secret, ["public"] = id }
         };
 
-    private sealed class FailingRepository(IAsyncEnumerable<CatalogRecord> records) : ICatalogRepository, ICatalogItemRepository
+    private sealed class FailingRepository(IAsyncEnumerable<CatalogRecord> records) : ICatalog, ICatalogItems
     {
         public string Id => string.Empty;
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
-        public ICatalogItemRepository Items => this;
-        public IQueryable<CatalogRecord> QueryDocuments() => throw new InvalidDataException("The source failed.");
+        public ICatalogItems Items => this;
+        public Type ElementType => throw SourceFailed();
+        public Expression Expression => throw SourceFailed();
+        public IQueryProvider Provider => throw SourceFailed();
+        public IEnumerator<CatalogRecord> GetEnumerator() => throw SourceFailed();
+        IEnumerator IEnumerable.GetEnumerator() => throw SourceFailed();
         public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) => records;
+        private static InvalidDataException SourceFailed() => new("The source failed.");
         public Task SavePropertiesAsync(SkyCD.SDK.Properties.PropertiesCollection properties,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
@@ -243,7 +250,7 @@ public sealed class CatalogFileStreamingTests
 
     private sealed class TypedFormat(
         Func<string, CancellationToken, IAsyncEnumerable<CatalogRecord>>? read = null,
-        Func<string, ICatalogRepository, CancellationToken, Task>? write = null)
+        Func<string, ICatalog, CancellationToken, Task>? write = null)
         : IFileReader, IFileWriter
     {
         public FileFormatDescriptor SupportedFormat { get; } = new("typed", "Typed", [".catalog"], [], true, true);
@@ -253,7 +260,7 @@ public sealed class CatalogFileStreamingTests
             new(read?.Invoke(sourcePath, cancellationToken) ?? throw new InvalidOperationException("The reader was unexpected."),
                 new Dictionary<string, object?>());
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             await (write?.Invoke(destinationPath, catalog, cancellationToken) ?? throw new InvalidOperationException("The writer was unexpected."));
             return File.Exists(destinationPath) ? new FileInfo(destinationPath).Length : 0;

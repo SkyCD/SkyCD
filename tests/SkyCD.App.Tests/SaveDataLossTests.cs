@@ -486,7 +486,7 @@ public sealed class SaveDataLossTests
         }
     ];
 
-    private static ICatalogRepository BuildEntries() =>
+    private static ICatalog BuildEntries() =>
         new CatalogRecordCollection(BuildDocuments().Select(document => CatalogRecordProjection.Read(document)));
 
     private static List<Dictionary<string, object?>> BuildRows() =>
@@ -572,11 +572,11 @@ public sealed class SaveDataLossTests
             new("lossy-fixture", "Lossy test writer", [".lossy"], [], false, true);
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
+            ICatalog catalog, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
                 [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Status, 1)]);
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
             await using var target = File.Create(destinationPath);
@@ -596,7 +596,7 @@ public sealed class SaveDataLossTests
         public FileFormatDescriptor SupportedFormat =>
             new("third-party", "Third party", [".bin"], [], false, true);
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             return target.Length;
@@ -609,11 +609,11 @@ public sealed class SaveDataLossTests
             new("scope-aware", "Scope aware", [".bin"], [], false, true);
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
+            ICatalog catalog, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
                 [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Size, 1)]);
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             return target.Length;

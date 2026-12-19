@@ -30,7 +30,7 @@ Each capture source is configured on a catalog folder. SkyCD registers the folde
 `ILiveSource` and issues an `ICatalogMediaToken` for operations within that folder.
 
 Motion Detector writes frames into the configured physical destination and registers them with
-`ICatalogRepository.Items.UpsertAsync`. SkyCD updates the catalog hierarchy and ancestor sizes and refreshes the browser.
+`ICatalog.Items.UpsertAsync`. SkyCD updates the catalog hierarchy and ancestor sizes and refreshes the browser.
 
 ## Detectors
 

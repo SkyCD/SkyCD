@@ -628,7 +628,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         var writer = new CatalogSaveHostApi(repositories, state, () => plugins, () => formats)
             .FileFormats.GetWriter(FormatId);
 
-        using var active = service.GetCatalogRepository();
+        using var active = service.GetCatalog();
         var losses = await writer.AssessDataLossAsync("part.json", active);
         var malformedLoss = Assert.Single(losses, item => item.Name == "property:" + BothFailKey);
         Assert.Equal(1, malformedLoss.AffectedCount);
@@ -637,7 +637,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         await writer.WriteAsync(activeExport, active);
         AssertTypedJson(activeExport);
 
-        using var part = service.CreateTemporaryCatalogRepository();
+        using var part = service.CreateTemporaryCatalog();
         await part.Items.ReplaceDocumentsAsync(active.Items.ReadDocumentsAsync());
         var partExport = workspace.GetPath("part.json");
         await writer.WriteAsync(partExport, part);
@@ -974,10 +974,10 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var service = catalogHost.ForPlugin("catalog-properties-test");
-        using var displayed = service.GetCatalogRepository();
+        using var displayed = service.GetCatalog();
         Assert.IsType<LoanModel>(displayed.Properties[LoanKey]);
 
-        using (var independent = service.GetCatalogRepository("5241545"))
+        using (var independent = service.GetCatalog("5241545"))
         {
             ((CatalogPropertiesDocumentRepository)((IndependentCatalog)independent)
                 .Repositories.For<CatalogPropertiesDocument>()).Replace(new PropertiesCollection(
@@ -1006,7 +1006,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
                 CatalogRecordProjection.NormalizeStorageContainers(raw["plugin.unregistered"], 0))["value"]);
         }
 
-        using var temporary = service.CreateTemporaryCatalogRepository();
+        using var temporary = service.CreateTemporaryCatalog();
         await temporary.Items.ReplaceDocumentsAsync(displayed.Items.ReadDocumentsAsync());
         Assert.Equal("Alice", Assert.IsType<LoanModel>(temporary.Properties[LoanKey]).Borrower);
         await temporary.SavePropertiesAsync(new SkyCD.SDK.Properties.PropertiesCollection
@@ -1040,7 +1040,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databaseManager);
         var service = catalogHost.ForPlugin("catalog-properties-displayed-test");
-        using var displayed = service.GetCatalogRepository();
+        using var displayed = service.GetCatalog();
 
         await displayed.SavePropertiesAsync(new SkyCD.SDK.Properties.PropertiesCollection
         {
@@ -1379,12 +1379,12 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         public Dictionary<string, object?>? WrittenMetadata { get; private set; }
 
         public virtual Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogRepository catalog, CancellationToken cancellationToken) =>
+            ICatalog catalog, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
                 catalog.Properties.Select(pair => new FileFormatDataLossItem(
                     FileFormatDataLossCategories.CatalogMetadata, pair.Key, 1)).ToArray());
 
-        public Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
+        public Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             WrittenMetadata = catalog.Properties.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
             return WriteMarkerAsync(destinationPath, cancellationToken);
@@ -1405,7 +1405,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             new("preserving-metadata", "Preserving metadata", [".meta"], [], false, true);
 
         public override Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogRepository catalog, CancellationToken cancellationToken) =>
+            ICatalog catalog, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>([]);
     }
 
@@ -1416,10 +1416,10 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { CanRead = true };
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
+            ICatalog catalog, CancellationToken cancellationToken = default) =>
             writer.AssessDataLossAsync(fileName, catalog, cancellationToken);
 
-        public Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken) =>
+        public Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken) =>
             writer.WriteAsync(destinationPath, catalog, cancellationToken);
     }
 }

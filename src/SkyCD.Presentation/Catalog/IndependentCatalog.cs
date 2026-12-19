@@ -17,7 +17,7 @@ using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogItemRepository
+internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogItems, IAsyncEnumerable<CatalogRecord>
 {
     private readonly OpenCatalogState state = new();
     private readonly DatabaseManager databases;
@@ -62,7 +62,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     }
 
     public string Id { get; }
-    public ICatalogItemRepository Items => this;
+    public ICatalogItems Items => this;
     public OpenCatalogState State => state;
     public RepositoryManager Repositories { get; }
     public bool IsTemporary => temporary;
@@ -97,11 +97,25 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         }
     }
 
-    public IQueryable<CatalogRecord> QueryDocuments()
+    private IQueryable<CatalogRecord>? query;
+
+    private IQueryable<CatalogRecord> Queryable
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
-        return new CatalogDocumentQuery<CatalogRecord>(new CatalogQueryProvider(snapshots, preserveInsertionOrder: temporary), null);
+        get
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            return query ??= new CatalogDocumentQuery<CatalogRecord>(
+                new CatalogQueryProvider(snapshots, preserveInsertionOrder: temporary), null);
+        }
     }
+
+    public Type ElementType => Queryable.ElementType;
+    public System.Linq.Expressions.Expression Expression => Queryable.Expression;
+    public IQueryProvider Provider => Queryable.Provider;
+    public IEnumerator<CatalogRecord> GetEnumerator() => Queryable.GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    public IAsyncEnumerator<CatalogRecord> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+        ((IAsyncEnumerable<CatalogRecord>)Queryable).GetAsyncEnumerator(cancellationToken);
 
     public async Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
         CancellationToken cancellationToken = default)

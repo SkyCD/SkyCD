@@ -159,7 +159,7 @@ public sealed class CatalogSavePickerTests
     {
         public FileFormatDescriptor SupportedFormat => new(formatId, displayName, extensions, [], true, true);
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             return target.Length;

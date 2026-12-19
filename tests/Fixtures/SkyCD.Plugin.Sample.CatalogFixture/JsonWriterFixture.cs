@@ -11,7 +11,7 @@ public sealed class JsonWriterFixture : IFileExporter
         new("skycd-json", "Fixture JSON export", [".json"], ["application/json"], false, true);
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        ICatalogRepository catalog, CancellationToken cancellationToken = default)
+        ICatalog catalog, CancellationToken cancellationToken = default)
     {
         var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
         var collisions = new List<string>();
@@ -38,7 +38,7 @@ public sealed class JsonWriterFixture : IFileExporter
         return result;
     }
 
-    public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog,
+    public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
         CancellationToken cancellationToken = default)
     {
         var records = catalog.Items.ReadDocumentsAsync(cancellationToken);

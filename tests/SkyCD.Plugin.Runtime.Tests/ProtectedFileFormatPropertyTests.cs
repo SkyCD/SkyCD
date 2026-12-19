@@ -194,7 +194,7 @@ public sealed class ProtectedFileFormatPropertyTests
             Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = value, ["title"] = "public title" }
         };
 
-    private static ICatalogRepository Records(CatalogRecord record) =>
+    private static ICatalog Records(CatalogRecord record) =>
         new CatalogRecordCollection([record]);
 
     private static async Task<object?> ReadAsync(FileFormatManager manager, string path)
@@ -227,7 +227,7 @@ public sealed class ProtectedFileFormatPropertyTests
             yield return CreateRecord(encryption.Parse(SecretName, serialized));
         }
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
             var record = await records.SingleAsync(cancellationToken);

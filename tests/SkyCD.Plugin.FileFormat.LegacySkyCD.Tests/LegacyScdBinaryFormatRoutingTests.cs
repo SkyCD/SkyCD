@@ -42,7 +42,7 @@ public sealed class LegacyScdBinaryFormatRoutingTests
         public FileFormatDescriptor SupportedFormat =>
             new("fixture-alternate", "Fixture alternate", [".ascd"], [], false, true);
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             var records = catalog.Items.ReadDocumentsAsync(cancellationToken);
             var record = await records.SingleAsync(cancellationToken);

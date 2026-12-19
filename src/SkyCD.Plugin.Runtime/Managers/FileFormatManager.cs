@@ -408,7 +408,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
-        string formatId, string fileName, ICatalogRepository catalog,
+        string formatId, string fileName, ICatalog catalog,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken,
         bool requireSuccessfulAssessment = false)
     {
@@ -572,7 +572,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     /// <summary>Writes a catalog beside the destination and replaces it after successful serialization.</summary>
-    public async Task WriteCatalogFileAsync(string formatId, string path, ICatalogRepository catalog,
+    public async Task WriteCatalogFileAsync(string formatId, string path, ICatalog catalog,
         bool overwrite = true, CancellationToken cancellationToken = default,
         bool allowInPlaceFallback = true, Action? verifySource = null)
     {
@@ -659,17 +659,17 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     public Task<long> WriteCatalogAsync(string formatId, string destinationPath,
-        ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
+        ICatalog catalog, CancellationToken cancellationToken = default) =>
         WriteCatalogAsync(formatId, destinationPath, catalog, BeginWriteProtection, cancellationToken);
 
     public Task<long> WriteCatalogPartAsync(string formatId, string destinationPath,
-        ICatalogRepository catalog, string? snapshotPassword, CancellationToken cancellationToken = default) =>
+        ICatalog catalog, string? snapshotPassword, CancellationToken cancellationToken = default) =>
         WriteCatalogAsync(formatId, destinationPath, catalog,
             () => EncryptedPropertyService.Instance.Begin(snapshotPassword, secretPropertyNames, allowRead: false),
             cancellationToken);
 
     private async Task<long> WriteCatalogAsync(string formatId, string destinationPath,
-        ICatalogRepository catalog,
+        ICatalog catalog,
         Func<EncryptedPropertyService.Operation> beginProtection, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

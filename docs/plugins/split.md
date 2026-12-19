@@ -42,10 +42,10 @@ serializes to, so a part file is never larger than the limit unless a single ent
 
 ## Writing the parts
 
-Split gets the active repository from `ICatalogService.GetCatalogRepository` and reads its entries
-through `ICatalogRepository.Items`, then gets its writer from `IFileFormatService.GetWriter`. It creates an isolated temporary catalog
-repository for each part or trial. The writer queries that repository directly to assess data loss,
-measure size and encode the final staged files. Disposing the temporary repository removes its working data. Each part includes catalog-scope data such as virtual collections, custom status
+Split gets the active catalog from `ICatalogService.GetCatalog` and queries its items through
+`ICatalog.Items`, then gets its writer from `IFileFormatService.GetWriter`. It creates an isolated temporary catalog
+with `ICatalogService.CreateTemporaryCatalog` for each part or trial. The writer queries that catalog directly to assess data loss,
+measure size and encode the final staged files. Disposing the temporary catalog removes its working data. Each part includes catalog-scope data such as virtual collections, custom status
 definitions, scan exclusions, AI exclusions and auxiliary account data. Formats that cannot preserve
 this data show a single data-loss warning for the run. Save As
 and Split also warn when entry property names differ in the source catalog but the save snapshot treats

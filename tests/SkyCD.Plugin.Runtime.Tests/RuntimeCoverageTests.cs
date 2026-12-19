@@ -241,7 +241,7 @@ public sealed class RuntimeCoverageTests
     private sealed class FakeFileFormatCapability(FileFormatDescriptor descriptor)
         : FakeFileReader(descriptor), IFileWriter
     {
-        public async Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             return target.Length;

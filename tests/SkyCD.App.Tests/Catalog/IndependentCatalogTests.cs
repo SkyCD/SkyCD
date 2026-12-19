@@ -30,31 +30,31 @@ public sealed class IndependentCatalogTests
         using var host = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databases);
         var service = host.ForPlugin("catalog-test");
-        using var active = service.GetCatalogRepository();
-        using (var first = service.GetCatalogRepository("5241545"))
-        using (var second = service.GetCatalogRepository("52415A9"))
+        using var active = service.GetCatalog();
+        using (var first = service.GetCatalog("5241545"))
+        using (var second = service.GetCatalog("52415A9"))
         {
             await first.Items.ReplaceDocumentsAsync(new[] { new CatalogRecord("same", "First", CatalogRecordKind.File) { Size = 1 } }.ToAsyncEnumerable());
             await second.Items.ReplaceDocumentsAsync(new[] { new CatalogRecord("same", "Second", CatalogRecordKind.File) { Size = 2 } }.ToAsyncEnumerable());
 
-            Assert.Equal("First", (await first.Items.GetDocumentAsync("same"))!.Name);
-            Assert.Equal("Second", (await second.Items.GetDocumentAsync("same"))!.Name);
-            Assert.Equal("Application", (await active.Items.GetDocumentAsync("same"))!.Name);
-            Assert.Equal(1, first.Items.QueryDocuments().Count());
-            Assert.Equal([2L], await second.Items.QueryDocuments().Select(entry => entry.Size).ToListAsync());
+            Assert.Equal("First", (await first.Items.FindByIdAsync("same"))!.Name);
+            Assert.Equal("Second", (await second.Items.FindByIdAsync("same"))!.Name);
+            Assert.Equal("Application", (await active.Items.FindByIdAsync("same"))!.Name);
+            Assert.Equal(1, first.Items.Count());
+            Assert.Equal([2L], await second.Items.Select(entry => entry.Size).ToListAsync());
             Assert.NotNull(databases.GetDatabase().GetCollection("5241545_catalog"));
             Assert.NotNull(databases.GetDatabase().GetCollection("52415A9_catalog"));
         }
 
-        using (var reopened = service.GetCatalogRepository("5241545"))
+        using (var reopened = service.GetCatalog("5241545"))
         {
-            Assert.Equal("First", (await reopened.Items.GetDocumentAsync("same"))!.Name);
+            Assert.Equal("First", (await reopened.Items.FindByIdAsync("same"))!.Name);
         }
 
-        var temporary = service.CreateTemporaryCatalogRepository();
+        var temporary = service.CreateTemporaryCatalog();
         var temporaryCollection = temporary.Id + "_catalog";
         await temporary.Items.ReplaceDocumentsAsync(new[] { new CatalogRecord("same", "Temporary", CatalogRecordKind.File) }.ToAsyncEnumerable());
-        var query = temporary.Items.QueryDocuments();
+        var query = temporary.Items;
         temporary.Dispose();
         Assert.Null(databases.GetDatabase().GetCollection(temporaryCollection));
         Assert.Throws<ObjectDisposedException>(() => query.Count());

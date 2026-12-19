@@ -1,8 +1,10 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using SkyCD.SDK.Capabilities.Sources;
 using System.IO;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -387,16 +389,22 @@ public sealed class DiscoveredPluginFactoryTests
         public IFileFormatService FileFormats { get; } = fileFormats;
     }
 
-    private sealed class StubCatalogService : ICatalogService, ICatalogRepository, ICatalogItemRepository
+    private sealed class StubCatalogService : ICatalogService, ICatalog, ICatalogItems
     {
+        private readonly IQueryable<CatalogRecord> query = Array.Empty<CatalogRecord>().AsQueryable();
+
         public SkyCD.SDK.Properties.PropertiesCollection Properties => new();
         public string Id => "stub";
-        public ICatalogItemRepository Items => this;
-        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => this;
-        public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
+        public ICatalogItems Items => this;
+        public ICatalog GetCatalog(string? catalogId = null) => this;
+        public ICatalog CreateTemporaryCatalog() => throw new NotSupportedException();
         public void Dispose() { }
 
-        public IQueryable<CatalogRecord> QueryDocuments() => Array.Empty<CatalogRecord>().AsQueryable();
+        public Type ElementType => query.ElementType;
+        public Expression Expression => query.Expression;
+        public IQueryProvider Provider => query.Provider;
+        public IEnumerator<CatalogRecord> GetEnumerator() => query.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
         public Task SavePropertiesAsync(SkyCD.SDK.Properties.PropertiesCollection properties,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();

@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Couchbase.Lite.Query;
@@ -79,15 +81,15 @@ internal sealed class CatalogWriteSource
             CatalogSaveSnapshot.BuildRow(document)), properties: CatalogWritePreparation.BuildProperties(tags, outputProperties));
         TypedPropertyLoss = CatalogWritePreparation.TypedPropertyLoss(documents.GetAll(), catalogProperties);
 
-        ICatalogRepository CreateView(Func<CatalogDocument, CatalogRecord> project,
+        ICatalog CreateView(Func<CatalogDocument, CatalogRecord> project,
             bool originalParents = false, SdkProperties? properties = null) =>
             new WriterView(new CatalogSnapshotReader(state, secretNames is null ? null : () => secretNames, generation,
                 projectRecord: project, verifySource: VerifyCurrent), standalone, originalParents,
                 properties ?? new SdkProperties());
     }
 
-    public ICatalogRepository Assessment { get; }
-    public ICatalogRepository Output { get; }
+    public ICatalog Assessment { get; }
+    public ICatalog Output { get; }
     public IReadOnlyList<FileFormatDataLossItem> TypedPropertyLoss { get; }
 
     public void VerifyCurrent()
@@ -114,14 +116,24 @@ internal sealed class CatalogWriteSource
     });
 
     private sealed class WriterView(CatalogSnapshotReader reader, bool preserveInsertionOrder, bool originalParents,
-        SdkProperties properties) : ICatalogRepository, ICatalogItemRepository
+        SdkProperties properties) : ICatalog, ICatalogItems, IAsyncEnumerable<CatalogRecord>
     {
         public string Id => string.Empty;
         public SdkProperties Properties { get; } = properties;
-        public ICatalogItemRepository Items => this;
+        public ICatalogItems Items => this;
 
-        public IQueryable<CatalogRecord> QueryDocuments() => new CatalogDocumentQuery<CatalogRecord>(
+        private IQueryable<CatalogRecord>? query;
+
+        private IQueryable<CatalogRecord> Queryable => query ??= new CatalogDocumentQuery<CatalogRecord>(
             new CatalogQueryProvider(reader, preserveInsertionOrder: preserveInsertionOrder, originalParents: originalParents), null);
+
+        public Type ElementType => typeof(CatalogRecord);
+        public System.Linq.Expressions.Expression Expression => Queryable.Expression;
+        public IQueryProvider Provider => Queryable.Provider;
+        public IEnumerator<CatalogRecord> GetEnumerator() => Queryable.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        public IAsyncEnumerator<CatalogRecord> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+            ((IAsyncEnumerable<CatalogRecord>)Queryable).GetAsyncEnumerator(cancellationToken);
 
         public Task SavePropertiesAsync(SdkProperties properties,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();

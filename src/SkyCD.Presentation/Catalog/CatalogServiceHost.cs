@@ -1,7 +1,9 @@
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Core.Catalog;
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Linq.Expressions;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -345,12 +347,12 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
     private sealed class PluginCatalogService(CatalogServiceHost host, string pluginId) : ICatalogService
     {
-        public ICatalogRepository GetCatalogRepository(string? catalogId = null) =>
+        public ICatalog GetCatalog(string? catalogId = null) =>
             catalogId is null || catalogId == host.GetApplicationCatalogId()
                 ? host.GetDisplayedCatalog(pluginId)
                 : host.independentCatalogs.Get(pluginId, catalogId);
 
-        public ICatalogRepository CreateTemporaryCatalogRepository() => host.independentCatalogs.CreateTemporary(pluginId);
+        public ICatalog CreateTemporaryCatalog() => host.independentCatalogs.CreateTemporary(pluginId);
 
         public Task<bool> SelectItemAsync(string id, CancellationToken cancellationToken = default)
         {
@@ -362,12 +364,12 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     }
 
     private sealed class DisplayedCatalogRepository(CatalogServiceHost host, string pluginId,
-        OpenCatalogState.CatalogIdentity boundIdentity, string id) : IWorkingCatalogRepository, ICatalogItemRepository
+        OpenCatalogState.CatalogIdentity boundIdentity, string id) : IWorkingCatalogRepository, ICatalogItems, IAsyncEnumerable<CatalogRecord>
     {
         private bool disposed;
 
         public string Id => id;
-        public ICatalogItemRepository Items => this;
+        public ICatalogItems Items => this;
         public OpenCatalogState State => host.GetApplicationState();
         public RepositoryManager? Repositories => null;
         public bool IsTemporary => false;
@@ -422,11 +424,29 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             if (boundIdentity.Generation != host.CatalogGeneration) throw new CatalogSaveSourceChangedException();
         }
 
-        public IQueryable<CatalogRecord> QueryDocuments()
+        private IQueryable<CatalogRecord>? query;
+
+        private IQueryable<CatalogRecord> Queryable
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
+            get
+            {
+                VerifyAccess();
+                return query ??= CreateQuery();
+            }
+        }
+
+        public Type ElementType => typeof(CatalogRecord);
+        public Expression Expression => Queryable.Expression;
+        public IQueryProvider Provider => Queryable.Provider;
+        public IEnumerator<CatalogRecord> GetEnumerator() => Queryable.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        public IAsyncEnumerator<CatalogRecord> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+            ((IAsyncEnumerable<CatalogRecord>)Queryable).GetAsyncEnumerator(cancellationToken);
+
+        private IQueryable<CatalogRecord> CreateQuery()
+        {
             var reader = host.CreateBoundReader(boundIdentity.Generation, () => !disposed);
-            var update = boundIdentity.Generation == host.CatalogGeneration ? host.itemProperties.BindQueryUpdate() : null;
+            var update = host.itemProperties.BindQueryUpdate();
             return new CatalogDocumentQuery<CatalogRecord>(new CatalogQueryProvider(reader, update is null ? null :
                 (plan, values, token) =>
                 {
@@ -468,7 +488,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             : catalog.Identity.Id.ToString("N");
     }
 
-    private ICatalogRepository GetDisplayedCatalog(string pluginId)
+    private ICatalog GetDisplayedCatalog(string pluginId)
     {
         var identity = catalog.Identity;
         return new DisplayedCatalogRepository(this, pluginId, identity, GetApplicationCatalogId());

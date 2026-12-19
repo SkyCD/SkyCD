@@ -17,7 +17,7 @@ namespace SkyCD.App.PluginHost;
 
 public sealed partial class CatalogSaveHostApi
 {
-    private readonly ConditionalWeakTable<ICatalogRepository, ExportContext> exportContexts = new();
+    private readonly ConditionalWeakTable<ICatalog, ExportContext> exportContexts = new();
     private readonly object contextGate = new();
     private FileFormatManager? fileFormats;
 
@@ -25,7 +25,7 @@ public sealed partial class CatalogSaveHostApi
         new FileFormatManager(formats, () => openCatalog.Path, AssessDataLossAsync, WriteCatalogPartAsync));
 
     private Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string formatId, string fileName,
-        ICatalogRepository catalog, CancellationToken cancellationToken)
+        ICatalog catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var context = CreateContext(catalog);
@@ -39,7 +39,7 @@ public sealed partial class CatalogSaveHostApi
             cancellationToken, requireSuccessfulAssessment: true);
     }
 
-    private async Task<long> WriteCatalogPartAsync(string formatId, string fileName, ICatalogRepository catalog,
+    private async Task<long> WriteCatalogPartAsync(string formatId, string fileName, ICatalog catalog,
         string destinationPath, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -72,7 +72,7 @@ public sealed partial class CatalogSaveHostApi
         }
     }
 
-    private ExportContext CreateContext(ICatalogRepository repository)
+    private ExportContext CreateContext(ICatalog repository)
     {
         if (repository is not IWorkingCatalogRepository working)
             return new ExportContext(formats(), repository, repository, [], null,
@@ -94,7 +94,7 @@ public sealed partial class CatalogSaveHostApi
         manager.Plugins.SelectMany(plugin => plugin.Capabilities).OfType<IHasSecretProperties>()
             .SelectMany(plugin => plugin.SecretPropertiesNames).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    private sealed record ExportContext(FileFormatManager Formats, ICatalogRepository Assessment,
-        ICatalogRepository Output, IReadOnlyList<FileFormatDataLossItem> Loss,
+    private sealed record ExportContext(FileFormatManager Formats, ICatalog Assessment,
+        ICatalog Output, IReadOnlyList<FileFormatDataLossItem> Loss,
         Action? Verify, string? Password);
 }

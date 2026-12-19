@@ -96,7 +96,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     }
 
     private async Task WriteWithElevatedRetryAsync(
-        string formatId, string path, ICatalogRepository catalog,
+        string formatId, string path, ICatalog catalog,
         CancellationToken cancellationToken, Func<string, string, Task<bool>>? commitElevated,
         bool allowInPlaceFallback = true, Action? verifySource = null)
     {

@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,8 +13,11 @@ using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
-internal sealed class ProtectedCatalogRepository(ICatalogRepository source) : ICatalogRepository, ICatalogItemRepository
+internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, ICatalogItems, IAsyncEnumerable<CatalogRecord>
 {
+    private readonly ProjectedCatalogQuery<CatalogRecord> query =
+        new(source.Items, Protect);
+
     public string Id => source.Id;
 
     public PropertiesCollection Properties
@@ -33,10 +38,15 @@ internal sealed class ProtectedCatalogRepository(ICatalogRepository source) : IC
         }
     }
 
-    public ICatalogItemRepository Items => this;
+    public ICatalogItems Items => this;
 
-    public IQueryable<CatalogRecord> QueryDocuments() =>
-        new ProjectedCatalogQuery<CatalogRecord>(source.Items.QueryDocuments(), Protect);
+    public Type ElementType => query.ElementType;
+    public Expression Expression => query.Expression;
+    public IQueryProvider Provider => query.Provider;
+    public IEnumerator<CatalogRecord> GetEnumerator() => query.GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    public IAsyncEnumerator<CatalogRecord> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+        query.GetAsyncEnumerator(cancellationToken);
 
     public async IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)

@@ -81,10 +81,10 @@ public sealed class FileFormatDataLossAssessmentTests
             new("test", "Test", [".ascd"], ["application/test"], true, true);
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
+            ICatalog catalog, CancellationToken cancellationToken = default) =>
             Task.FromResult(entryLoss);
 
-        public Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
+        public Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken = default) =>
             Task.FromResult(0L);
     }
 
@@ -95,10 +95,10 @@ public sealed class FileFormatDataLossAssessmentTests
             new("test", "Test", [".ascd"], ["application/test"], true, true);
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
+            ICatalog catalog, CancellationToken cancellationToken = default) =>
             throw new System.InvalidOperationException(message);
 
-        public Task<long> WriteAsync(string destinationPath, ICatalogRepository catalog, CancellationToken cancellationToken = default) =>
+        public Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken = default) =>
             Task.FromResult(0L);
     }
 }
