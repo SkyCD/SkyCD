@@ -24,7 +24,7 @@ public sealed class FolderCatalogScannerTests : IDisposable
     public void Dispose() => workspace.Dispose();
 
     [Fact]
-    public void Scan_StoresDetectedContentTypeWithoutExtractingPluginMetadata()
+    public void Scan_ResolvesExtensionMimeTypeWithoutExtractingPluginMetadata()
     {
         var video = new byte[128 * 1024];
         "RIFF\0\0\0\0AVI "u8.CopyTo(video);
@@ -36,13 +36,12 @@ public sealed class FolderCatalogScannerTests : IDisposable
         var documents = new FolderCatalogScanner().Scan(new FolderScanOptions(testDirectory));
 
         var episode = Assert.Single(documents, doc => doc.Name == "episode");
-        Assert.Equal("video/x-msvideo", episode.Properties[KnownPropertyKeys.MimeType]);
-        Assert.Contains("mimetype", episode.Properties.Keys);
-        Assert.Equal("video/x-msvideo", episode.Properties["mimetype"]);
+        Assert.False(episode.Properties.ContainsKey(KnownPropertyKeys.MimeType));
+        Assert.DoesNotContain("mimetype", episode.Properties.Keys);
         Assert.False(episode.Properties.ContainsKey("OpenSubtitlesHash"));
         Assert.False(episode.Properties.ContainsKey("ScannedImdbId"));
         var document = Assert.Single(documents, doc => doc.Name == "document.mkv");
-        Assert.Equal("application/pdf", document.Properties[KnownPropertyKeys.MimeType]);
+        Assert.Equal("video/x-matroska", document.Properties[KnownPropertyKeys.MimeType]);
         Assert.False(document.Properties.ContainsKey("OpenSubtitlesHash"));
     }
 
