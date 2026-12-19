@@ -45,6 +45,8 @@ public sealed class DiscoveredPluginFactory
         new(typeof(IPluginTemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
         new(typeof(IRuntimeManager), (factory, plugin) =>
             BindPluginService(factory.resolveRuntimeService, plugin.Id)),
+        new(typeof(SkyCD.Runtime.Environments.Management.IRuntimeManager), (factory, plugin) =>
+            BindPluginService(factory.resolveEnvironmentRuntimeService, plugin.Id)),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IArtifactIntelligentService), (factory, _) => () => factory.aiServices),
         new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
@@ -131,6 +133,7 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<IStatusBarService?>? resolveStatusBarService;
     private readonly Func<ICliCommandService?>? resolveCliCommandService;
     private readonly Func<string, IRuntimeManager> resolveRuntimeService;
+    private readonly Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager> resolveEnvironmentRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
@@ -168,11 +171,13 @@ public sealed class DiscoveredPluginFactory
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
         Func<string, IRuntimeManager>? resolveRuntimeService = null,
         Func<ICliCommandService?>? resolveCliCommandService = null,
-        Func<IStatusBarService?>? resolveStatusBarService = null)
+        Func<IStatusBarService?>? resolveStatusBarService = null,
+        Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager>? resolveEnvironmentRuntimeService = null)
     {
         this.resolveCliCommandService = resolveCliCommandService;
         this.resolveStatusBarService = resolveStatusBarService;
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
+        this.resolveEnvironmentRuntimeService = resolveEnvironmentRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForEnvironmentPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDataStorage = resolveDataStorage;
         this.resolveTranslations = resolveTranslations;

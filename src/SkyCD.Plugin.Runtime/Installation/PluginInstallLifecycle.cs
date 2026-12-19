@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
-using SkyCD.Plugin.Runtime.ExternalRuntimes.Exceptions;
+using SkyCD.Runtime.Environments.Exceptions;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Runtime.PluginMarketplace.Installation.Exceptions;
 
@@ -25,7 +25,7 @@ public sealed class PluginInstallLifecycle(ExternalRuntimeService? runtimes) : I
         try
         {
             var entryAssembly = Path.Combine(contentRoot, entryAssemblyPath);
-            var requirements = PluginRuntimeRequirementReader.Read(entryAssembly);
+            var requirements = runtimes.ReadRequirements(entryAssembly);
             if (requirements.Count == 0)
             {
                 return activate();
@@ -38,8 +38,8 @@ public sealed class PluginInstallLifecycle(ExternalRuntimeService? runtimes) : I
         {
             throw;
         }
-        catch (Exception exception) when (exception is RuntimeUnavailableException or RuntimeVersionTooOldException
-                                              or IOException or InvalidDataException or UnauthorizedAccessException
+        catch (Exception exception) when (exception is RuntimeUnavailableException or RuntimeVersionTooOldException or RuntimeProviderNotRegisteredException
+                                              or IOException or InvalidDataException or BadImageFormatException or UnauthorizedAccessException
                                               or HttpRequestException or ArgumentException or JsonException
                                               or OperationCanceledException)
         {

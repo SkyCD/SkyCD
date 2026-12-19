@@ -83,6 +83,12 @@
           "GirCore.Gio-2.0": "[0.8.1]"
         }
       },
+      "SkyCD.Runtime.Environments": {
+        "type": "Direct",
+        "requested": "[0.1.0-alpha.1, 0.1.0-alpha.1]",
+        "resolved": "0.1.0-alpha.1",
+        "contentHash": "F1LbFGQBIBX9BtVb4It0XDVkYNdNXZpS4BBvphngKPBFhfI2994VbStpZL03OeCXLAWdTSSU5/YWkfxeTJ+mPQ=="
+      },
       "SkyCD.Runtime.PluginMarketplace": {
         "type": "Direct",
         "requested": "[0.1.0-alpha.2, 0.1.0-alpha.2]",

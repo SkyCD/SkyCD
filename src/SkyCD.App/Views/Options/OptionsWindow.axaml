@@ -198,7 +198,7 @@
                       RowSpacing="{DynamicResource SkySpaceSm}">
                 <ScrollViewer IsVisible="{Binding ShowRuntimesSection}" Tag="options:runtimes">
                     <StackPanel Spacing="{DynamicResource SkySpaceLg}">
-                        <ItemsControl ItemsSource="{Binding RuntimeRows}">
+                        <ItemsControl ItemsSource="{Binding VisibleRuntimeRows}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <StackPanel Spacing="{DynamicResource SkySpaceLg}" />
@@ -214,7 +214,7 @@
                                                                            Kind="{x:Static awesome:PackIconFontAwesome6Kind.NodeJsBrands}"
                                                                            Foreground="{DynamicResource ThemeAccentBrush}"
                                                                            Width="{DynamicResource SkyIconSize}" Height="{DynamicResource SkyIconSize}" />
-                                                <iconPacks:PackIconControl IsVisible="{Binding !IsNode}"
+                                                <iconPacks:PackIconControl IsVisible="{Binding IsPython}"
                                                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                                                            Kind="{x:Static awesome:PackIconFontAwesome6Kind.PythonBrands}"
                                                                            Foreground="{DynamicResource ThemeAccentBrush}"

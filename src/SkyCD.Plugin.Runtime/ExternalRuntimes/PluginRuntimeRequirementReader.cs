@@ -4,6 +4,8 @@ using System.IO;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using SkyCD.SDK.Services;
+using SkyCD.Runtime.Environments.Discovery;
+using SkyCD.Runtime.Environments.Models;
 
 namespace SkyCD.Plugin.Runtime.ExternalRuntimes;
 
@@ -12,7 +14,7 @@ public static class PluginRuntimeRequirementReader
 {
     private const string RuntimeAttributeName = "SkyCD.SDK.Attributes.RequiresRuntimeAttribute";
 
-    public static IReadOnlyList<RuntimeRequirement> Read(string fullPath)
+    public static IReadOnlyList<RuntimeRequirement> Read(string fullPath, IEnumerable<Type> registeredProviderTypes)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
         using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -28,7 +30,7 @@ public static class PluginRuntimeRequirementReader
             return [];
         }
 
-        var requirements = new List<RuntimeRequirement>();
+        var requirements = new List<RuntimeRequirement>(RuntimeRequirementReader.Read(fullPath, registeredProviderTypes));
         foreach (var handle in reader.GetAssemblyDefinition().GetCustomAttributes())
         {
             var attribute = reader.GetCustomAttribute(handle);
@@ -56,7 +58,7 @@ public static class PluginRuntimeRequirementReader
             throw new BadImageFormatException("Unknown runtime requirement.");
         }
 
-        return new RuntimeRequirement(kind, ReadVersion(ref blob));
+        return new RuntimeRequirement(LegacyRuntimeManager.GetProviderType(kind), ReadVersion(ref blob));
     }
 
     private static Version? ReadVersion(ref BlobReader blob)

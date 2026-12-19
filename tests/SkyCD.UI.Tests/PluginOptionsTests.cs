@@ -250,12 +250,12 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Equal(1, vm.SettingCategories.Count(c => c.Title == "Plugins"));
         var builtIns = vm.SettingCategories.Where(entry => entry.PluginPage is null && entry.Id != "plugins-settings").ToArray();
         Assert.All(builtIns, entry => Assert.Null(entry.PluginPage));
-        Assert.Equal("scan-exclusions", builtIns[7].Id);
-        Assert.Equal("scan-rules", builtIns[8].Id);
-        Assert.Equal("scan-performance", builtIns[9].Id);
-        Assert.Equal("scan-completion", builtIns[10].Id);
-        Assert.Equal("scan-new-item", builtIns[11].Id);
-        Assert.Equal("toolbar", builtIns[13].Id);
+        Assert.Equal("scan-exclusions", builtIns[6].Id);
+        Assert.Equal("scan-rules", builtIns[7].Id);
+        Assert.Equal("scan-performance", builtIns[8].Id);
+        Assert.Equal("scan-completion", builtIns[9].Id);
+        Assert.Equal("scan-new-item", builtIns[10].Id);
+        Assert.Equal("toolbar", builtIns[12].Id);
         vm.SelectedSettingCategory = category;
         Assert.False(vm.ShowPluginListSection);
         Assert.True(vm.ShowPluginSettingsSection);
@@ -282,11 +282,11 @@ public sealed class PluginOptionsTests : IDisposable
     {
         using var vm = CreateViewModel();
         var withoutAi = vm.SettingCategories.ToList();
-        Assert.Equal(["plugins", "language", "statuses", "custom-properties", "required-fields", "runtimes", "scan",
+        Assert.Equal(["plugins", "language", "statuses", "custom-properties", "required-fields", "scan",
             "scan-exclusions", "scan-rules", "scan-performance", "scan-completion", "scan-new-item", "details-columns", "toolbar"],
-            withoutAi.Take(14).Select(category => category.Id));
-        Assert.All(withoutAi.Take(14), category => Assert.Null(category.PluginPage));
-        Assert.All(withoutAi.Skip(14).Where(category => category.Id != "plugins-settings"),
+            withoutAi.Take(13).Select(category => category.Id));
+        Assert.All(withoutAi.Take(13), category => Assert.Null(category.PluginPage));
+        Assert.All(withoutAi.Skip(13).Where(category => category.Id != "plugins-settings"),
             category => Assert.NotNull(category.PluginPage));
     }
 
