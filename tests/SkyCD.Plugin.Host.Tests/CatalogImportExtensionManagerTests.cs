@@ -155,8 +155,11 @@ public class CatalogImportExtensionManagerTests
     private sealed class CallbackImportCapability(Func<CancellationToken, Task<ImportOutcome?>> callback)
         : ICatalogImportPluginCapability
     {
-        public Task<ImportOutcome?> OnEntriesImportedAsync(
-            IReadOnlyList<CatalogRecord> entries, CancellationToken cancellationToken = default) =>
+        public Task<ImportOutcome?> OnCatalogImportedAsync(
+            IReadOnlyList<CatalogRecord> entries,
+            IReadOnlyDictionary<string, JsonElement> metadata,
+            string catalogId,
+            CancellationToken cancellationToken = default) =>
             callback(cancellationToken);
     }
 
@@ -176,8 +179,11 @@ public class CatalogImportExtensionManagerTests
     private sealed class FakeImportCapability(ImportOutcome? outcome = null, bool throws = false)
         : ICatalogImportPluginCapability
     {
-        public Task<ImportOutcome?> OnEntriesImportedAsync(
-            IReadOnlyList<CatalogRecord> entries, CancellationToken cancellationToken = default)
+        public Task<ImportOutcome?> OnCatalogImportedAsync(
+            IReadOnlyList<CatalogRecord> entries,
+            IReadOnlyDictionary<string, JsonElement> metadata,
+            string catalogId,
+            CancellationToken cancellationToken = default)
         {
             if (throws)
             {
