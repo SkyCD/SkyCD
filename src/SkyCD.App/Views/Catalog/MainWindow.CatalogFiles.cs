@@ -402,6 +402,21 @@ public partial class MainWindow
                 window.logger.LogInformation("Saved catalog with format {FormatId}.", savedFormatId);
                 return true;
             }
+            catch (Exception ex) when (!saveAs && ex is UnsupportedFileFormatException or FileFormatReadOnlyException)
+            {
+                window.logger.LogWarning("Catalog save format is unavailable: {Details}",
+                    SecretSanitizer.Sanitize(ex.ToString()));
+                var chooseNewFormat = await QuestionDialog.AskAsync(
+                    LocalizationService.Current.Get(TextKeys.SaveCatalog),
+                    LocalizationService.Current.Get(TextKeys.FailedToSaveCatalogFormatUnavailable),
+                    QuestionButtons.OkCancel, icon: QuestionIcon.Error) == QuestionResult.Ok;
+                if (!chooseNewFormat)
+                {
+                    return false;
+                }
+
+                return await SaveCatalogAsync(vm, saveAs: true);
+            }
             catch (CatalogSaveStagingException ex)
             {
                 window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
@@ -595,8 +610,10 @@ public partial class MainWindow
             // Keep the open-catalog repository and path visible before the load callback runs.
             // Update them on the UI thread so plugin event handlers stay off the worker thread.
             var previousCatalogPath = window.openCatalogState.Path;
+            var previousCatalogFormatId = window.openCatalogState.FileFormatId;
             var previousCatalogPassword = CatalogPropertyProtection.CatalogPassword;
             var hasLockedProperties = false;
+            string? openedFormatId = null;
             window.openCatalogState.Path = localPath;
             window.openCatalogState.Attach(window.catalogRepository);
             window.WireCatalogPropertiesStorage();
@@ -606,6 +623,7 @@ public partial class MainWindow
                 reloadedViewModel = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
                     () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
+                        openedFormatId = formatId;
                         CatalogImport.ReplaceContents(window.repositoryManager, payload, formatId,
                             () => nativeJsonPropertyFallbackCount++, importProgress,
                             beforeReplaceWithCatalog: (documents, catalogProperties) =>
@@ -646,7 +664,7 @@ public partial class MainWindow
                 CatalogPropertyProtection.NextSavePassword = null;
                 window.sessionState.SaveCatalogPath(localPath);
                 window.SaveAppOptions(options);
-                reloadedViewModel.CompleteOpenCatalog();
+                reloadedViewModel.CompleteOpenCatalog(openedFormatId);
                 reloadedViewModel.AttachOpenCatalogState(window.openCatalogState, ServiceProvider.Resolve<CatalogServiceHost>());
                 window.WireCatalogPropertiesStorage();
                 window.DataContext = reloadedViewModel;
@@ -693,6 +711,7 @@ public partial class MainWindow
                 {
                     CatalogPropertyProtection.CatalogPassword = previousCatalogPassword;
                     window.openCatalogState.Path = previousCatalogPath;
+                    window.openCatalogState.FileFormatId = previousCatalogFormatId;
                 }
 
                 reloadedViewModel?.Dispose();

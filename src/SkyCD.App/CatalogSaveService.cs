@@ -60,7 +60,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 CatalogItemProjection.Read(document, serializeTypedProperties: true)),
                 CatalogWritePreparation.BuildProperties(tagDefinitions,
                     catalogProperties is null ? null : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, null)),
-                Path.GetFileName(path));
+                Path.GetFileName(path), formatId);
             var scopeItems = catalogScopeItems.Concat(
                 CatalogWritePreparation.TypedPropertyLoss(documents, catalogProperties)).ToArray();
             var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), records, scopeItems,
@@ -92,7 +92,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
 
         var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, catalogProperties);
         await WriteWithElevatedRetryAsync(formatId, path,
-            new CatalogItemCollection(payload.Records, payload.Properties, Path.GetFileName(path)), cancellationToken,
+            new CatalogItemCollection(payload.Records, payload.Properties, Path.GetFileName(path), formatId), cancellationToken,
             retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
         return formatId;
     }
@@ -155,7 +155,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             var scopeItems = source.TypedPropertyLoss.Count == 0
                 ? catalogScopeItems
                 : catalogScopeItems.Concat(source.TypedPropertyLoss).ToArray();
-            var loss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), source.Assessment,
+            var assessment = source.CreateAssessmentView(formatId);
+            var loss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), assessment,
                 scopeItems, cancellationToken, requireSuccessfulAssessment: true);
             if (confirmLoss is null)
             {
@@ -171,7 +172,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         }
 
         source.VerifyCurrent();
-        await WriteWithElevatedRetryAsync(formatId, path, source.Output, cancellationToken,
+        await WriteWithElevatedRetryAsync(formatId, path, source.CreateOutputView(formatId), cancellationToken,
             commitElevated, !forExport, source.VerifyCurrent);
         return formatId;
     }
@@ -216,7 +217,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
 
         var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, catalogProperties);
         await WriteWithElevatedRetryAsync(formatId, path,
-            new CatalogItemCollection(payload.Records, payload.Properties, Path.GetFileName(path)), cancellationToken,
+            new CatalogItemCollection(payload.Records, payload.Properties, Path.GetFileName(path), formatId), cancellationToken,
             commitElevated, allowInPlaceFallback: false);
         return formatId;
     }

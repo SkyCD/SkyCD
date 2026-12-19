@@ -407,6 +407,15 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             }
         }
 
+        public string? FileFormatId
+        {
+            get
+            {
+                VerifyAccess();
+                return host.GetApplicationState().FileFormatId;
+            }
+        }
+
         public bool HasUnsavedChanges
         {
             get

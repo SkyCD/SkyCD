@@ -166,6 +166,7 @@ public static class TextKeys
     public const string FailedToSaveCatalogAccessDeniedUnix = "core.message.shell.failed_to_save_catalog_access_denied_unix";
     public const string FailedToSaveCatalogStaging = "core.message.shell.failed_to_save_catalog_staging";
     public const string FailedToSaveCatalogNoWritableFileFormatCheckPluginSettings = "core.message.shell.failed_to_save_catalog_no_writable_file_format_check_plugin_settings";
+    public const string FailedToSaveCatalogFormatUnavailable = "core.message.shell.failed_to_save_catalog_format_unavailable";
     public const string SaveCatalogAs = "core.message.shell.save_catalog_as";
     public const string ExportFileMenu = "core.message.shell.export_file_menu";
     public const string ExportCatalog = "core.message.shell.export_catalog";

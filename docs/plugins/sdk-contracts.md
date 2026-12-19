@@ -284,9 +284,14 @@ the file.
 - `ICatalog` and `CatalogItem` implement `ICatalogObject` (`Id`, `Properties` and `SaveAsync`).
   `ICatalog.FileName` is the file name of the catalog file the catalog represents, or null when it
   has no backing file, such as a new, temporary or independent catalog. File-format read, assessment
-  and write catalogs expose the target file name. `ICatalog.HasUnsavedChanges` reports whether the
-  displayed catalog has item or catalog property edits that have not been saved to its backing file;
-  temporary, independent and file-format snapshot catalogs return false.
+  and write catalogs expose the target file name. `ICatalog.FileFormatId` is the ID of the file
+  format that will be used to save the open catalog, or null when no backing file or format is known;
+  the displayed catalog reports the active format after the catalog is opened or saved, and
+  temporary, independent and unknown-format snapshot catalogs return null. File-format readers expose
+  the reader format, and save assessment and write catalogs expose the resolved save format.
+  `ICatalog.HasUnsavedChanges` reports whether the displayed catalog has item or catalog property
+  edits that have not been saved to its backing file; temporary, independent and file-format snapshot
+  catalogs return false.
   For an item obtained from a writable host catalog, mutate `Properties` and call
   `CatalogItem.SaveAsync()` to persist only the changed properties; the item's snapshot fields
   stay read-only. Items supplied to readers, writers or assessment views are not bound to a

@@ -18,6 +18,7 @@ namespace SkyCD.Presentation.Catalog;
 public sealed class OpenCatalogState
 {
     private string? path;
+    private string? fileFormatId;
     private bool hasUnsavedChanges;
     private CatalogIdentity identity = new(Guid.NewGuid(), 0);
 
@@ -46,6 +47,13 @@ public sealed class OpenCatalogState
             var fileName = System.IO.Path.GetFileName(current.Replace('\\', '/'));
             return string.IsNullOrWhiteSpace(fileName) ? current : fileName;
         }
+    }
+
+    /// <summary>Gets the ID of the file format that will be used to save the open catalog, or null when unknown.</summary>
+    public string? FileFormatId
+    {
+        get => Volatile.Read(ref fileFormatId);
+        internal set => Volatile.Write(ref fileFormatId, value);
     }
 
     /// <summary>Gets whether the open catalog has changes that have not been saved to its backing file.</summary>
@@ -132,6 +140,7 @@ public sealed class OpenCatalogState
         }
 
         AdvanceGeneration();
+        FileFormatId = null;
         HasUnsavedChanges = false;
         Changed?.Invoke(this, repository is null ? OpenCatalogChange.Closed : OpenCatalogChange.Opened);
     }

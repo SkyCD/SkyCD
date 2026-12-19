@@ -416,17 +416,22 @@ public sealed class CatalogLoadServiceTests
         using var read = await formats.ReadCatalog(source, "file-name-reader");
 
         Assert.Equal("media.json", read.FileName);
+        Assert.Equal("file-name-reader", read.FileFormatId);
         Assert.Equal("media.json", reader.SeenFileName);
+        Assert.Equal("file-name-reader", reader.SeenFileFormatId);
         Assert.False(read.HasUnsavedChanges);
         var output = workspace.GetPath("saved.json");
         await formats.WriteCatalogAsync("file-name-writer", output, read);
         Assert.Equal("media.json", writer.WriteFileName);
+        Assert.Equal("file-name-reader", writer.WriteFileFormatId);
         await formats.AssessDataLossAsync("file-name-writer", Path.GetFileName(output), read, [],
             CancellationToken.None);
         Assert.Equal("media.json", writer.AssessFileName);
+        Assert.Equal("file-name-reader", writer.AssessFileFormatId);
 
-        using var named = new CatalogItemCollection([], fileName: "export.json");
+        using var named = new CatalogItemCollection([], fileName: "export.json", fileFormatId: "export-format");
         Assert.Equal("export.json", named.FileName);
+        Assert.Equal("export-format", named.FileFormatId);
         Assert.False(named.HasUnsavedChanges);
     }
 
@@ -439,11 +444,13 @@ public sealed class CatalogLoadServiceTests
     private sealed class FileNameReader : IFileReader
     {
         public string? SeenFileName { get; private set; }
+        public string? SeenFileFormatId { get; private set; }
         public FileFormatDescriptor SupportedFormat => new("file-name-reader", "File name reader", [".json"], [], true, false);
 
         public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken = default)
         {
             SeenFileName = catalog.FileName;
+            SeenFileFormatId = catalog.FileFormatId;
             return Task.CompletedTask;
         }
     }
@@ -452,12 +459,15 @@ public sealed class CatalogLoadServiceTests
     {
         public FileFormatDescriptor SupportedFormat => new("file-name-writer", "File name writer", [".json"], [], false, true);
         public string? AssessFileName { get; private set; }
+        public string? AssessFileFormatId { get; private set; }
         public string? WriteFileName { get; private set; }
+        public string? WriteFileFormatId { get; private set; }
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
             ICatalog catalog, CancellationToken cancellationToken = default)
         {
             AssessFileName = catalog.FileName;
+            AssessFileFormatId = catalog.FileFormatId;
             return Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>([]);
         }
 
@@ -465,6 +475,7 @@ public sealed class CatalogLoadServiceTests
             CancellationToken cancellationToken = default)
         {
             WriteFileName = catalog.FileName;
+            WriteFileFormatId = catalog.FileFormatId;
             return Task.FromResult(0L);
         }
     }

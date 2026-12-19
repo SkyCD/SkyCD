@@ -20,17 +20,20 @@ public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, I
     private readonly ProjectedCatalogQuery<CatalogItem> query;
 
     public CatalogItemCollection(IEnumerable<CatalogItem> records, PropertiesCollection? properties = null,
-        string? fileName = null)
+        string? fileName = null, string? fileFormatId = null)
     {
         this.records = [.. records];
         Properties = properties ?? new PropertiesCollection();
         FileName = fileName;
+        FileFormatId = fileFormatId;
         query = new ProjectedCatalogQuery<CatalogItem>(this.records.AsQueryable(), static record => record);
     }
 
     public string Id => string.Empty;
 
     public string? FileName { get; }
+
+    public string? FileFormatId { get; }
 
     public bool HasUnsavedChanges => false;
 

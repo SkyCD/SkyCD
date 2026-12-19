@@ -213,9 +213,17 @@ keeps item mutation methods.
 read-only and reject `SaveAsync()` with `NotSupportedException`. Catalog saving is unchanged.
 `ICatalog.FileName` exposes the backing catalog file name without its directory, or null when the
 catalog has no backing file. New, temporary and independent catalogs return null; file-format read,
-assessment and write catalogs expose the target file name. `ICatalog.HasUnsavedChanges` reports
-whether the displayed catalog has edits that have not been saved to its backing file; temporary,
-independent and file-format snapshot catalogs return false.
+assessment and write catalogs expose the target file name. `ICatalog.FileFormatId` exposes the ID of
+the file format that will be used to save the catalog, or null when no format is known. The
+displayed catalog reports the active format after it is opened or saved; temporary, independent and
+unknown-format snapshot catalogs return null, while file-format readers report the reader format and
+save assessment and write catalogs report the resolved save format. `ICatalog.HasUnsavedChanges`
+reports whether the displayed catalog has edits that have not been saved to its backing file;
+temporary, independent and file-format snapshot catalogs return false.
+
+When saving a catalog whose active format is no longer provided by an installed plugin, the host
+shows an error asking whether to choose a new file format. Confirming opens the Save As picker;
+cancelling leaves the file and catalog unchanged.
 
 ## SDK 3.0 alpha.95 catalog auxiliary data provider removal (#223)
 

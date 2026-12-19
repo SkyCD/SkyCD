@@ -33,7 +33,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.95, 3.0.0-alpha.95]",
         "resolved": "3.0.0-alpha.95",
-        "contentHash": "FI+BuZHPjEP5oE2uYt/bcGNCFJ732myWGDm/FfJ33tBy3ya/CUMns3ldXRaCBGkZbnHrPCkDLb0/LkCWJ7NtKw=="
+        "contentHash": "D0GGD4nN6rdRVJpXzmhgVPjmhBIeEJeTAuF+jNF8ftcLk4x5GXiU1FUdwCNT84DEeeA5sxh7OtwX+wG2/8G+DQ=="
       },
       "xunit": {
         "type": "Direct",

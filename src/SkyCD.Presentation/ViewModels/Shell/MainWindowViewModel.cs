@@ -451,6 +451,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         catalogSourceHost = sourceHost;
         state.Attach(catalogRepository);
         state.Path = CurrentCatalogPath;
+        state.FileFormatId = CurrentCatalogFormatId;
         state.HasUnsavedChanges = IsDirtyDocument;
     }
 
@@ -1375,7 +1376,27 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string? currentCatalogPath;
 
-    public string? CurrentCatalogFormatId { get; private set; }
+    private string? currentCatalogFormatId;
+
+    public string? CurrentCatalogFormatId
+    {
+        get => currentCatalogFormatId;
+        private set
+        {
+            if (string.Equals(currentCatalogFormatId, value, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            currentCatalogFormatId = value;
+            if (openCatalogState is { } state)
+            {
+                state.FileFormatId = value;
+            }
+
+            OnPropertyChanged();
+        }
+    }
 
     partial void OnCurrentCatalogPathChanged(string? value)
     {
@@ -1583,7 +1604,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ProgressValue = 0;
     }
 
-    public void CompleteOpenCatalog()
+    public void CompleteOpenCatalog(string? formatId = null)
     {
         // Opening a different catalog invalidates every recorded edit: the snapshots refer to records of the
         // catalog that was open, and undoing one against the newly opened database would be meaningless.
@@ -1594,6 +1615,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         SetProgress(80, LocalizationService.Current.Get(TextKeys.UpdatingBrowser));
         CompleteOperation();
 
+        CurrentCatalogFormatId = formatId;
         UndoManager?.MarkAsSaved();
         IsDirtyDocument = false;
     }

@@ -383,7 +383,7 @@ public sealed class CatalogItemSaveTests : IDisposable
     }
 
     [Fact]
-    public void CatalogFileNameTracksBackingFileAndIsNullWithoutOne()
+    public void CatalogFileNameAndFormatTrackBackingFileAndAreNullWithoutOne()
     {
         using var workspace = new TestWorkspace();
         using var manager = new DatabaseManager();
@@ -405,22 +405,31 @@ public sealed class CatalogItemSaveTests : IDisposable
         using var catalog = service.Active;
 
         Assert.Null(catalog.FileName);
-        viewModel.CurrentCatalogPath = "/catalogs/media.scd";
+        Assert.Null(catalog.FileFormatId);
+        viewModel.CompleteSaveCatalog("/catalogs/media.scd", "legacy-scd");
         Assert.Equal("media.scd", catalog.FileName);
+        Assert.Equal("legacy-scd", catalog.FileFormatId);
         viewModel.CurrentCatalogPath = @"D:\archive\renamed.scd";
         Assert.Equal("renamed.scd", catalog.FileName);
+        Assert.Null(catalog.FileFormatId);
+        viewModel.CompleteSaveCatalogAs(@"D:\archive\renamed.scd", "json");
+        Assert.Equal("json", catalog.FileFormatId);
         viewModel.CurrentCatalogPath = null;
         Assert.Null(catalog.FileName);
+        Assert.Null(catalog.FileFormatId);
 
         using var temporary = service.CreateTemporary();
         Assert.Null(temporary.FileName);
+        Assert.Null(temporary.FileFormatId);
         Assert.False(temporary.HasUnsavedChanges);
         using var independent = service["backup"]!;
         Assert.Null(independent.FileName);
+        Assert.Null(independent.FileFormatId);
         Assert.False(independent.HasUnsavedChanges);
 
         catalog.Dispose();
         Assert.Throws<ObjectDisposedException>(() => _ = catalog.FileName);
+        Assert.Throws<ObjectDisposedException>(() => _ = catalog.FileFormatId);
     }
 
     [Fact]
