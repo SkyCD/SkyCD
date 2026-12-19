@@ -69,6 +69,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
 
     public string Id { get; }
     public string? FileName => null;
+    public bool HasUnsavedChanges => false;
     public ICatalogItemsCollection Items => this;
     public OpenCatalogState State => state;
     public RepositoryManager Repositories { get; }

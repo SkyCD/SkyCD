@@ -213,7 +213,9 @@ keeps item mutation methods.
 read-only and reject `SaveAsync()` with `NotSupportedException`. Catalog saving is unchanged.
 `ICatalog.FileName` exposes the backing catalog file name without its directory, or null when the
 catalog has no backing file. New, temporary and independent catalogs return null; file-format read,
-assessment and write catalogs expose the target file name.
+assessment and write catalogs expose the target file name. `ICatalog.HasUnsavedChanges` reports
+whether the displayed catalog has edits that have not been saved to its backing file; temporary,
+independent and file-format snapshot catalogs return false.
 
 ## SDK 3.0 alpha.95 catalog auxiliary data provider removal (#223)
 

@@ -18,6 +18,7 @@ namespace SkyCD.Presentation.Catalog;
 public sealed class OpenCatalogState
 {
     private string? path;
+    private bool hasUnsavedChanges;
     private CatalogIdentity identity = new(Guid.NewGuid(), 0);
 
     internal sealed record CatalogIdentity(Guid Id, int Generation);
@@ -46,6 +47,23 @@ public sealed class OpenCatalogState
             return string.IsNullOrWhiteSpace(fileName) ? current : fileName;
         }
     }
+
+    /// <summary>Gets whether the open catalog has changes that have not been saved to its backing file.</summary>
+    public bool HasUnsavedChanges
+    {
+        get => Volatile.Read(ref hasUnsavedChanges);
+        internal set
+        {
+            if (Interlocked.Exchange(ref hasUnsavedChanges, value) == value)
+            {
+                return;
+            }
+
+            UnsavedChangesChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    internal event EventHandler? UnsavedChangesChanged;
 
     /// <summary>Gets or sets the on-disk path of the open catalog, or null when none is open.</summary>
     public string? Path
@@ -114,6 +132,7 @@ public sealed class OpenCatalogState
         }
 
         AdvanceGeneration();
+        HasUnsavedChanges = false;
         Changed?.Invoke(this, repository is null ? OpenCatalogChange.Closed : OpenCatalogChange.Opened);
     }
 

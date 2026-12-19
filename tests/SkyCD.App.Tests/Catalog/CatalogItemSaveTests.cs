@@ -414,11 +414,54 @@ public sealed class CatalogItemSaveTests : IDisposable
 
         using var temporary = service.CreateTemporary();
         Assert.Null(temporary.FileName);
+        Assert.False(temporary.HasUnsavedChanges);
         using var independent = service["backup"]!;
         Assert.Null(independent.FileName);
+        Assert.False(independent.HasUnsavedChanges);
 
         catalog.Dispose();
         Assert.Throws<ObjectDisposedException>(() => _ = catalog.FileName);
+    }
+
+    [Fact]
+    public async Task CatalogUnsavedChangesTracksEditsAndSaves()
+    {
+        using var workspace = new TestWorkspace();
+        using var manager = new DatabaseManager();
+        using var connection = manager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(manager);
+        var entries = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        entries.Save("entry", new CatalogDocument
+        {
+            Id = "entry",
+            Name = "Entry",
+            Type = CatalogDocumentType.Media
+        });
+        using var viewModel = MainWindowViewModel.CreateForRepository(entries);
+        var state = new OpenCatalogState();
+        using var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        viewModel.AttachOpenCatalogState(state, host);
+        using var catalog = host.ForPlugin("catalog-unsaved-changes-test").Active;
+
+        Assert.False(catalog.HasUnsavedChanges);
+        catalog.Properties["plugin.flag"] = "set";
+        await catalog.SaveAsync();
+        Assert.True(catalog.HasUnsavedChanges);
+        Assert.True(viewModel.IsDirtyDocument);
+
+        viewModel.CompleteSaveCatalog("/catalogs/media.scd");
+        Assert.False(catalog.HasUnsavedChanges);
+        Assert.False(viewModel.IsDirtyDocument);
+
+        var item = Assert.Single(catalog.Items.Where(record => record.Id == "entry").ToList());
+        item.Properties["plugin.note"] = "edited";
+        await item.SaveAsync();
+        Assert.True(catalog.HasUnsavedChanges);
+        Assert.True(viewModel.IsDirtyDocument);
+
+        viewModel.CompleteSaveCatalog("/catalogs/media.scd");
+        Assert.False(catalog.HasUnsavedChanges);
+        Assert.False(viewModel.IsDirtyDocument);
     }
 
     private static Dictionary<string, object?> RawLoan(string borrower, string since, string secret) =>

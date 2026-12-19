@@ -417,6 +417,7 @@ public sealed class CatalogLoadServiceTests
 
         Assert.Equal("media.json", read.FileName);
         Assert.Equal("media.json", reader.SeenFileName);
+        Assert.False(read.HasUnsavedChanges);
         var output = workspace.GetPath("saved.json");
         await formats.WriteCatalogAsync("file-name-writer", output, read);
         Assert.Equal("media.json", writer.WriteFileName);
@@ -426,6 +427,7 @@ public sealed class CatalogLoadServiceTests
 
         using var named = new CatalogItemCollection([], fileName: "export.json");
         Assert.Equal("export.json", named.FileName);
+        Assert.False(named.HasUnsavedChanges);
     }
 
     private sealed class RecordingProgress : IProgress<int>

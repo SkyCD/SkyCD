@@ -437,10 +437,29 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public void AttachOpenCatalogState(OpenCatalogState state, CatalogServiceHost? sourceHost = null)
     {
         ArgumentNullException.ThrowIfNull(state);
-        openCatalogState = state;
+        if (!ReferenceEquals(openCatalogState, state))
+        {
+            if (openCatalogState is not null)
+            {
+                openCatalogState.UnsavedChangesChanged -= OnOpenCatalogUnsavedChangesChanged;
+            }
+
+            openCatalogState = state;
+            state.UnsavedChangesChanged += OnOpenCatalogUnsavedChangesChanged;
+        }
+
         catalogSourceHost = sourceHost;
         state.Attach(catalogRepository);
         state.Path = CurrentCatalogPath;
+        state.HasUnsavedChanges = IsDirtyDocument;
+    }
+
+    private void OnOpenCatalogUnsavedChangesChanged(object? sender, EventArgs e)
+    {
+        if (!isDisposed && openCatalogState is { } state)
+        {
+            IsDirtyDocument = state.HasUnsavedChanges;
+        }
     }
 
     private void RequestCaptureMetadataExtraction() =>
@@ -948,6 +967,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         sizeMaintenanceLifetime.Dispose();
         _ = SuspendBackgroundMediaSyncAsync();
         localizationSubscription.Dispose();
+        openCatalogState?.UnsavedChangesChanged -= OnOpenCatalogUnsavedChangesChanged;
         if (SelectedTreeNode is { } selectedNode)
         {
             selectedNode.Children.CollectionChanged -= OnSelectedTreeChildrenChanged;
@@ -4590,6 +4610,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnIsDirtyDocumentChanged(bool value)
     {
+        if (openCatalogState is { } state)
+        {
+            state.HasUnsavedChanges = value;
+        }
+
         OnPropertyChanged(nameof(IsSaveEnabled));
         SaveCatalogCommand.NotifyCanExecuteChanged();
         RefreshTopMenuState();

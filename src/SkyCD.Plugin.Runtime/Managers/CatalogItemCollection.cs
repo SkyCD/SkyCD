@@ -32,6 +32,8 @@ public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, I
 
     public string? FileName { get; }
 
+    public bool HasUnsavedChanges => false;
+
     public PropertiesCollection Properties { get; }
 
     public ICatalogItemsCollection Items => this;

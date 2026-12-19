@@ -407,6 +407,15 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             }
         }
 
+        public bool HasUnsavedChanges
+        {
+            get
+            {
+                VerifyAccess();
+                return host.GetApplicationState().HasUnsavedChanges;
+            }
+        }
+
         public ICatalogItemsCollection Items => this;
         bool ICollection<CatalogItem>.IsReadOnly => true;
         public OpenCatalogState State => host.GetApplicationState();
@@ -414,6 +423,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         public bool IsTemporary => false;
 
         private PropertiesCollection? properties;
+        private Dictionary<string, CatalogItemSave.CapturedValue>? savedPropertyBaseline;
 
         public PropertiesCollection Properties
         {
@@ -427,9 +437,11 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         private PropertiesCollection LoadProperties()
         {
             var stored = host.GetApplicationState().PropertiesRepository?.ReadProperties();
-            return stored is null
+            var loaded = stored is null
                 ? new PropertiesCollection()
                 : CatalogPropertiesProjection.ReadForPlugin(stored, host.ResolveSecretNames?.Invoke());
+            savedPropertyBaseline = CatalogItemSave.Capture(loaded);
+            return loaded;
         }
 
         public async Task SaveAsync(CancellationToken cancellationToken = default)
@@ -461,10 +473,18 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                     repository.Replace(replacement);
                 });
                 var updated = CatalogPropertiesProjection.ReadForPlugin(replacement, host.ResolveSecretNames?.Invoke());
+                var changed = savedPropertyBaseline is null ||
+                    CatalogItemSave.HasChanges(updated, savedPropertyBaseline);
+                savedPropertyBaseline = CatalogItemSave.Capture(updated);
                 incoming.Clear();
                 foreach (var (key, value) in updated)
                 {
                     incoming[key] = value;
+                }
+
+                if (changed)
+                {
+                    state.HasUnsavedChanges = true;
                 }
             }
         }

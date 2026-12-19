@@ -1057,6 +1057,8 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         Assert.True(stored.TryGetOriginalStoredValue(LoanKey, out var baseline));
         Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(baseline)["legacyExtra"]);
         Assert.Equal("Bob", Assert.IsType<LoanModel>(displayed.Properties[LoanKey]).Borrower);
+        Assert.True(displayed.HasUnsavedChanges);
+        Assert.True(state.HasUnsavedChanges);
     }
 
     [Fact]

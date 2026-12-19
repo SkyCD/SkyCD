@@ -122,6 +122,7 @@ internal sealed class CatalogWriteSource
     {
         public string Id => string.Empty;
         public string? FileName { get; } = fileName;
+        public bool HasUnsavedChanges => false;
         public SdkProperties Properties { get; } = properties;
         public ICatalogItemsCollection Items => this;
         bool ICollection<CatalogItem>.IsReadOnly => true;

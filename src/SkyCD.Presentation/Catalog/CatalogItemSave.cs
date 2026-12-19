@@ -167,7 +167,14 @@ internal sealed class CatalogItemSave
         afterSave?.Invoke(repository, generation);
     }
 
-    private Dictionary<string, Change> ComputeChanges(ItemProperties properties)
+    private Dictionary<string, Change> ComputeChanges(ItemProperties properties) =>
+        ComputeChanges(properties, baseline);
+
+    internal static bool HasChanges(ItemProperties properties, Dictionary<string, CapturedValue> baseline) =>
+        ComputeChanges(properties, baseline).Count > 0;
+
+    private static Dictionary<string, Change> ComputeChanges(ItemProperties properties,
+        Dictionary<string, CapturedValue> baseline)
     {
         var changes = new Dictionary<string, Change>(StringComparer.Ordinal);
         var keys = new HashSet<string>(baseline.Keys, StringComparer.Ordinal);
@@ -240,7 +247,7 @@ internal sealed class CatalogItemSave
         CatalogPropertyProtection.ContainsEncryptedField(key, value) &&
         !CatalogPropertyProtection.CanUnlock([new(key, value)], CatalogPropertyProtection.CatalogPassword);
 
-    private static Dictionary<string, CapturedValue> Capture(ItemProperties properties)
+    internal static Dictionary<string, CapturedValue> Capture(ItemProperties properties)
     {
         var result = new Dictionary<string, CapturedValue>(properties.Count, StringComparer.Ordinal);
         foreach (var (key, value) in properties)
@@ -350,7 +357,7 @@ internal sealed class CatalogItemSave
         return Equals(left, right);
     }
 
-    private readonly record struct CapturedValue(bool IsComparable, object? Value);
+    internal readonly record struct CapturedValue(bool IsComparable, object? Value);
 
     private readonly record struct Change(object? Value, CapturedValue? Snapshot);
 }
