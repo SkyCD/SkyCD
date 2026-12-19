@@ -374,22 +374,27 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         public RepositoryManager? Repositories => null;
         public bool IsTemporary => false;
 
+        private PropertiesCollection? properties;
+
         public PropertiesCollection Properties
         {
             get
             {
                 VerifyAccess();
-                var properties = host.GetApplicationState().PropertiesRepository?.ReadProperties();
-                return properties is null
-                    ? new PropertiesCollection()
-                    : CatalogPropertiesProjection.ReadForPlugin(properties, host.ResolveSecretNames?.Invoke());
+                return properties ??= LoadProperties();
             }
         }
 
-        public async Task SavePropertiesAsync(PropertiesCollection properties,
-            CancellationToken cancellationToken = default)
+        private PropertiesCollection LoadProperties()
         {
-            ArgumentNullException.ThrowIfNull(properties);
+            var stored = host.GetApplicationState().PropertiesRepository?.ReadProperties();
+            return stored is null
+                ? new PropertiesCollection()
+                : CatalogPropertiesProjection.ReadForPlugin(stored, host.ResolveSecretNames?.Invoke());
+        }
+
+        public async Task SaveAsync(CancellationToken cancellationToken = default)
+        {
             cancellationToken.ThrowIfCancellationRequested();
             if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
             {
@@ -407,14 +412,21 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 var state = host.GetApplicationState();
                 var repository = state.PropertiesRepository ??
                     throw new InvalidOperationException("The catalog has no property storage.");
+                var incoming = Properties;
                 var existing = repository.ReadProperties();
-                var replacement = CatalogPropertySave.Merge(existing, properties, host.ResolveSecretNames);
+                var replacement = CatalogPropertySave.Merge(existing, incoming, host.ResolveSecretNames);
                 DatabaseGate.Run(repository.Collection.Database, () =>
                 {
                     ObjectDisposedException.ThrowIf(disposed, this);
                     VerifyAccess();
                     repository.Replace(replacement);
                 });
+                var updated = CatalogPropertiesProjection.ReadForPlugin(replacement, host.ResolveSecretNames?.Invoke());
+                incoming.Clear();
+                foreach (var (key, value) in updated)
+                {
+                    incoming[key] = value;
+                }
             }
         }
 

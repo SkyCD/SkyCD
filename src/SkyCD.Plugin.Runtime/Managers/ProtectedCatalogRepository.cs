@@ -17,26 +17,11 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
 {
     private readonly ProjectedCatalogQuery<CatalogRecord> query =
         new(source.Items, Protect);
+    private readonly PropertiesCollection properties = ProtectProperties(source.Properties);
 
     public string Id => source.Id;
 
-    public PropertiesCollection Properties
-    {
-        get
-        {
-            var protectedProperties = new PropertiesCollection(source.Properties);
-            foreach (var (name, value) in source.Properties)
-            {
-                var protectedValue = EncryptedPropertyService.Instance.PrepareCatalogScopeProperty(name, value);
-                if (!ReferenceEquals(protectedValue, value))
-                {
-                    protectedProperties[name] = protectedValue;
-                }
-            }
-
-            return protectedProperties;
-        }
-    }
+    public PropertiesCollection Properties => properties;
 
     public ICatalogItems Items => this;
 
@@ -58,8 +43,7 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
         }
     }
 
-    public Task SavePropertiesAsync(PropertiesCollection properties,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -72,6 +56,21 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
 
     public void Dispose()
     {
+    }
+
+    private static PropertiesCollection ProtectProperties(PropertiesCollection source)
+    {
+        var protectedProperties = new PropertiesCollection(source);
+        foreach (var (name, value) in source)
+        {
+            var protectedValue = EncryptedPropertyService.Instance.PrepareCatalogScopeProperty(name, value);
+            if (!ReferenceEquals(protectedValue, value))
+            {
+                protectedProperties[name] = protectedValue;
+            }
+        }
+
+        return protectedProperties;
     }
 
     private static CatalogRecord Protect(CatalogRecord record)

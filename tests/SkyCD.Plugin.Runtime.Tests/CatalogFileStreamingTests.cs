@@ -223,8 +223,7 @@ public sealed class CatalogFileStreamingTests
         IEnumerator IEnumerable.GetEnumerator() => throw SourceFailed();
         public IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(CancellationToken cancellationToken = default) => records;
         private static InvalidDataException SourceFailed() => new("The source failed.");
-        public Task SavePropertiesAsync(SkyCD.SDK.Properties.PropertiesCollection properties,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,

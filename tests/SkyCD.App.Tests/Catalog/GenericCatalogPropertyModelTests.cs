@@ -987,11 +987,10 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
                     ["plugin.unregistered"] = new Dictionary<string, object?> { ["value"] = 5L },
                     [InternetSourceRefreshSettings.EncryptedConnectionKey] = "host-value"
                 }));
-            await independent.SavePropertiesAsync(new SkyCD.SDK.Properties.PropertiesCollection
-            {
-                [LoanKey] = new LoanModel { Borrower = "Bob", Since = "2026-02-02" },
-                ["plugin.note"] = "new"
-            });
+            var properties = independent.Properties;
+            properties[LoanKey] = new LoanModel { Borrower = "Bob", Since = "2026-02-02" };
+            properties["plugin.note"] = "new";
+            await independent.SaveAsync();
             var hydrated = Assert.IsType<LoanModel>(independent.Properties[LoanKey]);
             Assert.Equal("Bob", hydrated.Borrower);
             Assert.Equal("new", independent.Properties["plugin.note"]);
@@ -1009,11 +1008,10 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         using var temporary = service.CreateTemporaryCatalog();
         await temporary.Items.ReplaceDocumentsAsync(displayed.Items.ReadDocumentsAsync());
         Assert.Equal("Alice", Assert.IsType<LoanModel>(temporary.Properties[LoanKey]).Borrower);
-        await temporary.SavePropertiesAsync(new SkyCD.SDK.Properties.PropertiesCollection
-        {
-            [LoanKey] = new LoanModel { Borrower = "Temporary", Since = "2026-03-03" },
-            ["plugin.note"] = "temporary"
-        });
+        var temporaryProperties = temporary.Properties;
+        temporaryProperties[LoanKey] = new LoanModel { Borrower = "Temporary", Since = "2026-03-03" };
+        temporaryProperties["plugin.note"] = "temporary";
+        await temporary.SaveAsync();
         Assert.Equal("Temporary", Assert.IsType<LoanModel>(temporary.Properties[LoanKey]).Borrower);
         Assert.Equal("temporary", temporary.Properties["plugin.note"]);
     }
@@ -1042,12 +1040,11 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         var service = catalogHost.ForPlugin("catalog-properties-displayed-test");
         using var displayed = service.GetCatalog();
 
-        await displayed.SavePropertiesAsync(new SkyCD.SDK.Properties.PropertiesCollection
-        {
-            [LoanKey] = new LoanModel { Borrower = "Bob", Since = "2026-02-02" },
-            ["plugin.note"] = "new",
-            [InternetSourceRefreshSettings.EncryptedConnectionKey] = "plugin-value"
-        });
+        var displayedProperties = displayed.Properties;
+        displayedProperties[LoanKey] = new LoanModel { Borrower = "Bob", Since = "2026-02-02" };
+        displayedProperties["plugin.note"] = "new";
+        displayedProperties[InternetSourceRefreshSettings.EncryptedConnectionKey] = "plugin-value";
+        await displayed.SaveAsync();
 
         var stored = propertiesRepository.ReadProperties();
         var loan = Assert.IsType<LoanModel>(stored[LoanKey]);

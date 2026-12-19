@@ -36,8 +36,7 @@ public sealed class CatalogRecordCollection : ICatalog, ICatalogItems, IAsyncEnu
     public IAsyncEnumerator<CatalogRecord> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
         query.GetAsyncEnumerator(cancellationToken);
 
-    public Task SavePropertiesAsync(PropertiesCollection properties,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
         CancellationToken cancellationToken = default) => throw new NotSupportedException();

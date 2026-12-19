@@ -277,8 +277,9 @@ the file.
   `ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` and returning `CatalogAuxiliaryDataGroup` values.
 - The host dialog localizes categories and fields, groups items with counts and examples, and defaults to
   "No, Do Not Save" (Esc closes without writing).
-- Catalog-wide properties travel on `ICatalog.Properties`. Formats that preserve them
-  serialize these properties alongside records; see [json-catalog.md](json-catalog.md).
+- Catalog-wide properties travel on `ICatalog.Properties`; mutate that collection and call
+  `ICatalog.SaveAsync()` to persist changes. Formats that preserve them serialize these properties
+  alongside records; see [json-catalog.md](json-catalog.md).
 
 ## Plugin icon (SDK 3.0)
 

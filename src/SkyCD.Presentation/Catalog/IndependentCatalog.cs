@@ -68,28 +68,35 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     public bool IsTemporary => temporary;
     public void VerifyAccess() => ObjectDisposedException.ThrowIf(disposed, this);
 
+    private SdkProperties? properties;
+
     public SdkProperties Properties
     {
         get
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            return CatalogPropertiesProjection.ReadForPlugin(propertyRepository.ReadProperties(),
+            return properties ??= CatalogPropertiesProjection.ReadForPlugin(propertyRepository.ReadProperties(),
                 resolveSecretNames?.Invoke());
         }
     }
 
-    public async Task SavePropertiesAsync(SdkProperties properties,
-        CancellationToken cancellationToken = default)
+    public async Task SaveAsync(CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(properties);
         await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             cancellationToken.ThrowIfCancellationRequested();
+            var incoming = Properties;
             var existing = propertyRepository.ReadProperties();
-            var replacement = CatalogPropertySave.Merge(existing, properties, resolveSecretNames);
+            var replacement = CatalogPropertySave.Merge(existing, incoming, resolveSecretNames);
             propertyRepository.Replace(replacement);
+            var updated = CatalogPropertiesProjection.ReadForPlugin(replacement, resolveSecretNames?.Invoke());
+            incoming.Clear();
+            foreach (var (key, value) in updated)
+            {
+                incoming[key] = value;
+            }
         }
         finally
         {

@@ -406,8 +406,7 @@ public sealed class DiscoveredPluginFactoryTests
         public IEnumerator<CatalogRecord> GetEnumerator() => query.GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-        public Task SavePropertiesAsync(SkyCD.SDK.Properties.PropertiesCollection properties,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();

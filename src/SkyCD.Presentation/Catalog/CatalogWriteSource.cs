@@ -135,8 +135,7 @@ internal sealed class CatalogWriteSource
         public IAsyncEnumerator<CatalogRecord> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
             ((IAsyncEnumerable<CatalogRecord>)Queryable).GetAsyncEnumerator(cancellationToken);
 
-        public Task SavePropertiesAsync(SdkProperties properties,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
