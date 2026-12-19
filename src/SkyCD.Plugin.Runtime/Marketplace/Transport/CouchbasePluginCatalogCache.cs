@@ -9,6 +9,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Marketplace.Documents;
 using SkyCD.Plugin.Runtime.Marketplace.Repositories;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Transport;
 
 namespace SkyCD.Plugin.Runtime.Marketplace.Transport;
 

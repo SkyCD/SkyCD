@@ -10,7 +10,7 @@ using IconPacks.Avalonia;
 using IconPacks.Avalonia.Lucide;
 using SkyCD.App.Converters;
 using SkyCD.App.Views;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
 using Xunit;

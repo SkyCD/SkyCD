@@ -3,7 +3,8 @@ using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using NuGet.Packaging;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -29,7 +30,7 @@ public sealed class StandalonePackageTests
         var layout = new PluginInstallLayout(Path.Combine(workspace.Root, "installed"),
             Path.Combine(workspace.Root, "staging"));
         var installer = new PluginInstallService(layout, ResolveHostVersion(version),
-            NullLogger<PluginInstallService>.Instance, feed);
+            NullLogger<PluginInstallService>.Instance, feed, runtimeOptions: PluginRuntimeProfile.Options);
 
         var result = await installer.InstallFreshAsync(
             new PluginPackageRequest(FakeNuGetFeed.ServiceIndexUrl, identity.Id, identity.Version.ToNormalizedString()));

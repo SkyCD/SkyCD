@@ -11,7 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.App.Views;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Controls.Actions;
@@ -246,9 +246,9 @@ public sealed class OptionsPluginActionLayoutTests
         };
     }
 
-    private sealed class NeverCalledUninstaller : SkyCD.Plugin.Runtime.Installation.IPluginPackageUninstaller
+    private sealed class NeverCalledUninstaller : SkyCD.Runtime.PluginMarketplace.Installation.IPluginPackageUninstaller
     {
-        public System.Threading.Tasks.Task<SkyCD.Plugin.Runtime.Installation.PluginInstallResult> UninstallAsync(
+        public System.Threading.Tasks.Task<SkyCD.Runtime.PluginMarketplace.Installation.PluginInstallResult> UninstallAsync(
             string pluginId, System.Threading.CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Layout tests never uninstall.");
     }

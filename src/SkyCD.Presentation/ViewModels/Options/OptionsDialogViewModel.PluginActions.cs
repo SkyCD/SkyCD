@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Core.Localization;
 using SkyCD.SDK.Plugins;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;

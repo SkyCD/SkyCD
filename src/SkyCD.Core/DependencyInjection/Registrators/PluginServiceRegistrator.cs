@@ -13,12 +13,15 @@ using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Core.Storage;
 using SkyCD.Documents;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
+using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Marketplace;
 using SkyCD.Plugin.Runtime.Marketplace.Documents;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Plugin.Runtime.Marketplace.Repositories;
-using SkyCD.Plugin.Runtime.Marketplace.Services;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
 using SkyCD.Plugin.Runtime.Marketplace.Transport;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
@@ -107,7 +110,9 @@ public sealed class PluginServiceRegistrator
             new PluginInstallService(
                 CreatePluginInstallLayout(resolver.Resolve<HostVersionProvider>()),
                 resolver.Resolve<HostVersionProvider>().Current,
-                resolver.Resolve<ILogger<PluginInstallService>>(), runtimes: resolver.Resolve<ExternalRuntimeService>()),
+                resolver.Resolve<ILogger<PluginInstallService>>(),
+                runtimeOptions: PluginRuntimeProfile.Options,
+                lifecycle: new PluginInstallLifecycle(resolver.Resolve<ExternalRuntimeService>())),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IPluginInstallStateSource>(
             resolver => (IPluginInstallStateSource)resolver.Resolve<IPluginPackageInstaller>(),
@@ -116,8 +121,12 @@ public sealed class PluginServiceRegistrator
             resolver => (IPluginPackageUninstaller)resolver.Resolve<IPluginPackageInstaller>(),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        registrator.Register<PluginRepositorySourceStore>(Reuse.Singleton,
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<PluginCatalogOptions>(static resolver =>
+                PluginCatalogDefaults.CreateOptions(resolver.Resolve<HostVersionProvider>().Current),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<PluginRepositorySourceStore>(static resolver =>
+                new PluginRepositorySourceStore(resolver.Resolve<PluginCatalogOptions>()),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<CouchbasePluginCatalogCache>(static resolver =>
         {
             var repositories = resolver.Resolve<RepositoryManager>();
@@ -126,7 +135,7 @@ public sealed class PluginServiceRegistrator
                 (MarketplacePackageSearchRepository)repositories.For<MarketplacePackageSearchDocument>());
         }, Reuse.Singleton);
         registrator.RegisterDelegate<PluginCatalog>(static resolver => new PluginCatalog(
-                new PluginCatalogOptions { HostVersion = resolver.Resolve<HostVersionProvider>().Current },
+                resolver.Resolve<PluginCatalogOptions>(),
                 resolver.Resolve<CouchbasePluginCatalogCache>(), resolver.Resolve<PluginRepositorySourceStore>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 

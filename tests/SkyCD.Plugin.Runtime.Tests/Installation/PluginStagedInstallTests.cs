@@ -9,7 +9,8 @@ using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using Xunit;
@@ -583,7 +584,8 @@ public sealed class PluginStagedInstallTests : IDisposable
         Assert.True((await installer.StageInstallAsync(Request("2.0.0"))).IsSuccess);
 
         var newerHost = new PluginInstallService(installer.Layout, new Version(10, 0, 0),
-            new TestLogger<PluginInstallService>(), feed);
+            new TestLogger<PluginInstallService>(), feed,
+            runtimeOptions: PluginRuntimeProfile.Options);
         var applied = Assert.Single(await newerHost.ApplyPendingAsync());
 
         Assert.False(applied.IsSuccess);
@@ -700,7 +702,8 @@ public sealed class PluginStagedInstallTests : IDisposable
         var feed = new FakeNuGetFeed();
         var service = new PluginInstallService(
             new PluginInstallLayout(Path.Combine(root, "plugins"), Path.Combine(root, "plugins", "staging")),
-            HostVersion, new TestLogger<PluginInstallService>(), feed);
+            HostVersion, new TestLogger<PluginInstallService>(), feed,
+            runtimeOptions: PluginRuntimeProfile.Options);
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.StageInstallAsync(Request("1.0.0")));
         await Assert.ThrowsAsync<ArgumentException>(() => service.ApplyPendingAsync());
@@ -805,7 +808,8 @@ public sealed class PluginStagedInstallTests : IDisposable
         new PluginInstallLayout(Path.Combine(root, "plugins"), Path.Combine(root, "staging", HostVersion.ToString())),
         HostVersion,
         new TestLogger<PluginInstallService>(),
-        feed);
+        feed,
+        runtimeOptions: PluginRuntimeProfile.Options);
 
     private static PluginPackageRequest Request(string version) =>
         new(FakeNuGetFeed.ServiceIndexUrl, PackageId, version);

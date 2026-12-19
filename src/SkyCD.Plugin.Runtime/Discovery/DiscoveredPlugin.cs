@@ -8,6 +8,7 @@ using SkyCD.SDK.Localization;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Runtime.PluginMarketplace.Factories;
 
 namespace SkyCD.Plugin.Runtime.Discovery;
 

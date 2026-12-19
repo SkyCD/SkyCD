@@ -13,7 +13,8 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.Plugin.Runtime.Loading;
+using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Runtime.PluginMarketplace.Loading;
 using SkyCD.SDK.Capabilities.AutoTranslation;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Localization;
@@ -30,7 +31,7 @@ public sealed class GenDescOptionsTests
     public async Task TranslatorChoiceIsSavedInGenDescSettings()
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "PluginFixtures", "GenDesc");
-        var context = new PluginLoadContext(directory);
+        var context = new PluginLoadContext(directory, PluginRuntimeProfile.SharedHostAssemblies);
         try
         {
             var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
@@ -77,7 +78,7 @@ public sealed class GenDescOptionsTests
     {
         using var workspace = new TestWorkspace();
         var directory = Path.Combine(AppContext.BaseDirectory, "PluginFixtures", "GenDesc");
-        var context = new PluginLoadContext(directory);
+        var context = new PluginLoadContext(directory, PluginRuntimeProfile.SharedHostAssemblies);
         try
         {
             var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
@@ -136,7 +137,7 @@ public sealed class GenDescOptionsTests
     {
         using var workspace = new TestWorkspace();
         var directory = Path.Combine(AppContext.BaseDirectory, "PluginFixtures", "GenDesc");
-        var context = new PluginLoadContext(directory);
+        var context = new PluginLoadContext(directory, PluginRuntimeProfile.SharedHostAssemblies);
         try
         {
             var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
