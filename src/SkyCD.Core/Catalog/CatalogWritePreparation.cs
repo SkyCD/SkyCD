@@ -51,8 +51,9 @@ internal static class CatalogWritePreparation
         var properties = BuildProperties(tagDefinitions, catalogProperties is null
             ? null
             : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, secretNames));
-        var loss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path),
-            new CatalogItemCollection(records, properties), lossScopeItems, cancellationToken).ConfigureAwait(false);
+        var fileName = Path.GetFileName(path);
+        var loss = await formats.AssessDataLossAsync(formatId, fileName,
+            new CatalogItemCollection(records, properties, fileName), lossScopeItems, cancellationToken).ConfigureAwait(false);
         return CatalogPropertiesProjection.AddMalformedTypedPropertyLoss(
             AddMalformedTypedPropertyLoss(loss, documents), catalogProperties);
     }

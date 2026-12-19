@@ -19,14 +19,18 @@ public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, I
     private readonly List<CatalogItem> records;
     private readonly ProjectedCatalogQuery<CatalogItem> query;
 
-    public CatalogItemCollection(IEnumerable<CatalogItem> records, PropertiesCollection? properties = null)
+    public CatalogItemCollection(IEnumerable<CatalogItem> records, PropertiesCollection? properties = null,
+        string? fileName = null)
     {
         this.records = [.. records];
         Properties = properties ?? new PropertiesCollection();
+        FileName = fileName;
         query = new ProjectedCatalogQuery<CatalogItem>(this.records.AsQueryable(), static record => record);
     }
 
     public string Id => string.Empty;
+
+    public string? FileName { get; }
 
     public PropertiesCollection Properties { get; }
 

@@ -282,6 +282,9 @@ the file.
   `ICatalog.SaveAsync()` to persist changes. Formats that preserve them serialize these properties
   alongside records; see [json-catalog.md](json-catalog.md).
 - `ICatalog` and `CatalogItem` implement `ICatalogObject` (`Id`, `Properties` and `SaveAsync`).
+  `ICatalog.FileName` is the file name of the catalog file the catalog represents, or null when it
+  has no backing file, such as a new, temporary or independent catalog. File-format read, assessment
+  and write catalogs expose the target file name.
   For an item obtained from a writable host catalog, mutate `Properties` and call
   `CatalogItem.SaveAsync()` to persist only the changed properties; the item's snapshot fields
   stay read-only. Items supplied to readers, writers or assessment views are not bound to a

@@ -59,7 +59,8 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             var records = new CatalogItemCollection(documents.Select(document =>
                 CatalogItemProjection.Read(document, serializeTypedProperties: true)),
                 CatalogWritePreparation.BuildProperties(tagDefinitions,
-                    catalogProperties is null ? null : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, null)));
+                    catalogProperties is null ? null : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, null)),
+                Path.GetFileName(path));
             var scopeItems = catalogScopeItems.Concat(
                 CatalogWritePreparation.TypedPropertyLoss(documents, catalogProperties)).ToArray();
             var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), records, scopeItems,
@@ -91,7 +92,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
 
         var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, catalogProperties);
         await WriteWithElevatedRetryAsync(formatId, path,
-            new CatalogItemCollection(payload.Records, payload.Properties), cancellationToken,
+            new CatalogItemCollection(payload.Records, payload.Properties, Path.GetFileName(path)), cancellationToken,
             retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
         return formatId;
     }
@@ -215,7 +216,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
 
         var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, catalogProperties);
         await WriteWithElevatedRetryAsync(formatId, path,
-            new CatalogItemCollection(payload.Records, payload.Properties), cancellationToken,
+            new CatalogItemCollection(payload.Records, payload.Properties, Path.GetFileName(path)), cancellationToken,
             commitElevated, allowInPlaceFallback: false);
         return formatId;
     }

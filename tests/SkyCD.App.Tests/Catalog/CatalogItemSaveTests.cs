@@ -382,6 +382,45 @@ public sealed class CatalogItemSaveTests : IDisposable
             stored.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.FullName]);
     }
 
+    [Fact]
+    public void CatalogFileNameTracksBackingFileAndIsNullWithoutOne()
+    {
+        using var workspace = new TestWorkspace();
+        using var manager = new DatabaseManager();
+        using var connection = manager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(manager);
+        var entries = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        entries.Save("entry", new CatalogDocument
+        {
+            Id = "entry",
+            Name = "Entry",
+            Type = CatalogDocumentType.Media
+        });
+        using var viewModel = MainWindowViewModel.CreateNewCatalog(repositories);
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        using var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception,
+            catalogDatabases: manager);
+        var service = host.ForPlugin("catalog-file-name-test");
+        using var catalog = service.Active;
+
+        Assert.Null(catalog.FileName);
+        viewModel.CurrentCatalogPath = "/catalogs/media.scd";
+        Assert.Equal("media.scd", catalog.FileName);
+        viewModel.CurrentCatalogPath = @"D:\archive\renamed.scd";
+        Assert.Equal("renamed.scd", catalog.FileName);
+        viewModel.CurrentCatalogPath = null;
+        Assert.Null(catalog.FileName);
+
+        using var temporary = service.CreateTemporary();
+        Assert.Null(temporary.FileName);
+        using var independent = service["backup"]!;
+        Assert.Null(independent.FileName);
+
+        catalog.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = catalog.FileName);
+    }
+
     private static Dictionary<string, object?> RawLoan(string borrower, string since, string secret) =>
         new(StringComparer.Ordinal)
         {

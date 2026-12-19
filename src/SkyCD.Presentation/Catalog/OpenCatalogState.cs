@@ -1,5 +1,6 @@
 using SkyCD.Core.Catalog;
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -29,6 +30,22 @@ public sealed class OpenCatalogState
 
     /// <summary>Gets the repository of the open catalog's properties, or null when no catalog is open.</summary>
     public CatalogPropertiesDocumentRepository? PropertiesRepository { get; private set; }
+
+    /// <summary>Gets the file name of the open catalog, or null when it has no backing file.</summary>
+    public string? FileName
+    {
+        get
+        {
+            var current = path;
+            if (string.IsNullOrWhiteSpace(current))
+            {
+                return null;
+            }
+
+            var fileName = System.IO.Path.GetFileName(current.Replace('\\', '/'));
+            return string.IsNullOrWhiteSpace(fileName) ? current : fileName;
+        }
+    }
 
     /// <summary>Gets or sets the on-disk path of the open catalog, or null when none is open.</summary>
     public string? Path

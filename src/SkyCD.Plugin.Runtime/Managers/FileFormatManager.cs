@@ -453,7 +453,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     private async Task<ICatalog> ReadCatalogIntoNewCatalogAsync(IFileReader provider, string sourcePath,
         CancellationToken cancellationToken)
     {
-        var catalog = new CatalogItemCollection([]);
+        var catalog = new CatalogItemCollection([], fileName: Path.GetFileName(sourcePath));
         await ReadCatalog(provider, sourcePath, catalog, cancellationToken).ConfigureAwait(false);
         return catalog;
     }

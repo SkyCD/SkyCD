@@ -52,7 +52,7 @@ internal sealed class CatalogConversion(FileFormatManager formats)
                 cancellationToken, catalogProperties, tagDefinitions: tags);
             var output = CatalogWritePreparation.BuildOutput(documents, rows, tags, catalogProperties);
             await formats.WriteCatalogFileAsync(destinationFormat, destination,
-                new CatalogItemCollection(output.Records, output.Properties),
+                new CatalogItemCollection(output.Records, output.Properties, Path.GetFileName(destination)),
                 overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
 
             return (sourceFormat, destinationFormat, [.. unrestoredScope, .. loss]);

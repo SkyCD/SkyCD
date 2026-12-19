@@ -211,6 +211,9 @@ keeps item mutation methods.
 `SaveAsync`. Mutate `CatalogItem.Properties` on an item from a writable host catalog and call
 `SaveAsync()` to persist changed item properties; writer, assessment and reader items remain
 read-only and reject `SaveAsync()` with `NotSupportedException`. Catalog saving is unchanged.
+`ICatalog.FileName` exposes the backing catalog file name without its directory, or null when the
+catalog has no backing file. New, temporary and independent catalogs return null; file-format read,
+assessment and write catalogs expose the target file name.
 
 ## SDK 3.0 alpha.95 catalog auxiliary data provider removal (#223)
 

@@ -23,6 +23,8 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
 
     public string Id => source.Id;
 
+    public string? FileName => source.FileName;
+
     public PropertiesCollection Properties => properties;
 
     public ICatalogItemsCollection Items => this;

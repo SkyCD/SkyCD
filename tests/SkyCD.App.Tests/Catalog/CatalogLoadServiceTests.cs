@@ -403,10 +403,68 @@ public sealed class CatalogLoadServiceTests
         Assert.Equal(0, vm.ProgressValue);
     }
 
+    [Fact]
+    public async Task FormatCatalogsExposeBackingFileNameToReadersAndWriters()
+    {
+        using var workspace = new TestWorkspace();
+        var source = workspace.GetPath("media.json");
+        await File.WriteAllTextAsync(source, "{}");
+        var reader = new FileNameReader();
+        var writer = new FileNameWriter();
+        var formats = new FileFormatManager([reader, writer]);
+
+        using var read = await formats.ReadCatalog(source, "file-name-reader");
+
+        Assert.Equal("media.json", read.FileName);
+        Assert.Equal("media.json", reader.SeenFileName);
+        var output = workspace.GetPath("saved.json");
+        await formats.WriteCatalogAsync("file-name-writer", output, read);
+        Assert.Equal("media.json", writer.WriteFileName);
+        await formats.AssessDataLossAsync("file-name-writer", Path.GetFileName(output), read, [],
+            CancellationToken.None);
+        Assert.Equal("media.json", writer.AssessFileName);
+
+        using var named = new CatalogItemCollection([], fileName: "export.json");
+        Assert.Equal("export.json", named.FileName);
+    }
+
     private sealed class RecordingProgress : IProgress<int>
     {
         public ConcurrentQueue<int> Values { get; } = new();
         public void Report(int value) => Values.Enqueue(value);
+    }
+
+    private sealed class FileNameReader : IFileReader
+    {
+        public string? SeenFileName { get; private set; }
+        public FileFormatDescriptor SupportedFormat => new("file-name-reader", "File name reader", [".json"], [], true, false);
+
+        public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken = default)
+        {
+            SeenFileName = catalog.FileName;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FileNameWriter : IFileWriter
+    {
+        public FileFormatDescriptor SupportedFormat => new("file-name-writer", "File name writer", [".json"], [], false, true);
+        public string? AssessFileName { get; private set; }
+        public string? WriteFileName { get; private set; }
+
+        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+            ICatalog catalog, CancellationToken cancellationToken = default)
+        {
+            AssessFileName = catalog.FileName;
+            return Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>([]);
+        }
+
+        public Task<long> WriteAsync(string destinationPath, ICatalog catalog,
+            CancellationToken cancellationToken = default)
+        {
+            WriteFileName = catalog.FileName;
+            return Task.FromResult(0L);
+        }
     }
 
     private sealed class BlockingReader(ManualResetEventSlim release) : IFileReader

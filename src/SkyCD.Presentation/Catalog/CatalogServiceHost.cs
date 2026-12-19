@@ -397,6 +397,16 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         private bool disposed;
 
         public string Id => id;
+
+        public string? FileName
+        {
+            get
+            {
+                VerifyAccess();
+                return host.GetApplicationState().FileName;
+            }
+        }
+
         public ICatalogItemsCollection Items => this;
         bool ICollection<CatalogItem>.IsReadOnly => true;
         public OpenCatalogState State => host.GetApplicationState();

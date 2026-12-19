@@ -87,7 +87,7 @@ internal sealed class CatalogWriteSource
             bool originalParents = false, SdkProperties? properties = null) =>
             new WriterView(new CatalogSnapshotReader(state, secretNames is null ? null : () => secretNames, generation,
                 projectRecord: project, verifySource: VerifyCurrent), standalone, originalParents,
-                properties ?? new SdkProperties());
+                properties ?? new SdkProperties(), state.FileName);
     }
 
     public ICatalog Assessment { get; }
@@ -118,9 +118,10 @@ internal sealed class CatalogWriteSource
     });
 
     private sealed class WriterView(CatalogSnapshotReader reader, bool preserveInsertionOrder, bool originalParents,
-        SdkProperties properties) : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogItem>
+        SdkProperties properties, string? fileName) : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogItem>
     {
         public string Id => string.Empty;
+        public string? FileName { get; } = fileName;
         public SdkProperties Properties { get; } = properties;
         public ICatalogItemsCollection Items => this;
         bool ICollection<CatalogItem>.IsReadOnly => true;
