@@ -12,6 +12,7 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Services;
 using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
 

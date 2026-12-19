@@ -151,7 +151,7 @@ public sealed class OptionsMimeTypesTests
             withExtension ? ["SCDMETA", ".scdmeta", "*"] : [],
             withExtension ? ["APPLICATION/VND.SKYCD.TEST", "video/*"] : ["application/vnd.skycd.extensionless"], true, false);
 
-        public Task ReadAsync(string sourcePath, SkyCD.SDK.Services.ICatalog catalog,
+        public Task ReadAsync(string sourcePath, SkyCD.SDK.Models.ICatalog catalog,
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

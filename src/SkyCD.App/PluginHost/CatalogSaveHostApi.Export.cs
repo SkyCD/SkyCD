@@ -11,6 +11,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.App.PluginHost;
