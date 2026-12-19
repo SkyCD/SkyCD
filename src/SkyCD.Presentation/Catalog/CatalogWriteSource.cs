@@ -13,6 +13,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Collections;
 using SkyCD.SDK.Services;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Properties;
