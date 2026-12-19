@@ -7,12 +7,15 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
 using SkyCD.Presentation.Localization;
-using SkyCD.SDK.Services;
+using SkyCD.Runtime.Environments.Models;
+using SkyCD.Runtime.Environments.Providers.NodeJs;
+using SkyCD.Runtime.Environments.Providers.Python;
+using RuntimeStatus = SkyCD.Plugin.Runtime.ExternalRuntimes.RuntimeStatus;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;
 
-public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : ObservableObject
+public partial class RuntimeRowViewModel(Type providerType, string name, string? managerName) : ObservableObject
 {
     internal ExternalRuntimeService RuntimeService { get; set; } = ExternalRuntimeService.Instance;
     private const int VisibleRows = 5;
@@ -46,7 +49,9 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
     private string? error;
 
     public string Name { get; } = name;
-    public bool IsNode => kind == RuntimeKind.NodeJs;
+    public Type ProviderType { get; } = providerType;
+    public bool IsNode => ProviderType == typeof(NodeJsRuntimeProvider);
+    public bool IsPython => ProviderType == typeof(PythonRuntimeProvider);
     private bool LocalSelected => localRequested || status?.Local is not null && (status.PreferLocal || status.SystemInstallations.Count == 0);
     public bool HasManaged => status?.Local is not null;
     public bool HasError => Error is not null;
@@ -61,9 +66,12 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
     private string FormatVersions(RuntimeInstallation? installation, Version? manager)
     {
         if (installation is null) return string.Empty;
-        var managerName = IsNode ? "npm" : "uv";
-        return manager is null ? $"{installation.Version}" : $"{installation.Version} · {managerName} {manager}";
+        return manager is null ? $"{installation.Version}"
+            : managerName is null ? $"{installation.Version} · {manager}"
+            : $"{installation.Version} · {managerName} {manager}";
     }
+
+    internal Action? UsageChanged { get; set; }
 
     public Func<Task<bool>>? ConfirmRemoveAsync { get; set; }
     public Func<string, Task>? ShowInstallFailureAsync { get; set; }
@@ -74,7 +82,7 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
 
     [RelayCommand(CanExecute = nameof(CanInstallOrUpdate))]
     private Task InstallOrUpdateAsync(CancellationToken cancellationToken) =>
-        RunAsync(token => RuntimeService.InstallOrUpdateAsync(kind, token), cancellationToken,
+        RunAsync(token => RuntimeService.InstallOrUpdateAsync(ProviderType, token), cancellationToken,
             reportInstallFailure: true);
 
     private bool CanRemove() => !IsBusy && HasManaged && !InUse;
@@ -87,7 +95,7 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
         if (LocalSelected && HasManaged) return Task.CompletedTask;
         localRequested = !HasManaged;
         LocalRow.ValidationMessage = null;
-        return RunAsync(token => RuntimeService.SetPreferredSourceAsync(kind, true, token), cancellationToken,
+        return RunAsync(token => RuntimeService.SetPreferredSourceAsync(ProviderType, true, token), cancellationToken,
             installingLocal: !HasManaged, reportInstallFailure: !HasManaged);
     }
 
@@ -97,7 +105,7 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
         if (path is null || !LocalSelected && status?.ActiveSystemPath == path) return Task.CompletedTask;
         localRequested = false;
         LocalRow.ValidationMessage = null;
-        return RunAsync(token => RuntimeService.SetPreferredSystemAsync(kind, path, token), cancellationToken);
+        return RunAsync(token => RuntimeService.SetPreferredSystemAsync(ProviderType, path, token), cancellationToken);
     }
 
     internal bool ValidateSelection()
@@ -111,7 +119,7 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
     private async Task RemoveAsync(CancellationToken cancellationToken)
     {
         if (ConfirmRemoveAsync is not null && await ConfirmRemoveAsync())
-            await RunAsync(token => RuntimeService.RemoveAsync(kind, token), cancellationToken);
+            await RunAsync(token => RuntimeService.RemoveAsync(ProviderType, token), cancellationToken);
     }
 
     private void RefreshSystemRows(IReadOnlyList<RuntimeSystemInstallation> installations)
@@ -157,7 +165,7 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
         {
             try
             {
-                status = await RuntimeService.InspectAsync(kind, CancellationToken.None);
+                status = await RuntimeService.InspectAsync(ProviderType, CancellationToken.None);
                 RefreshSystemRows(status.SystemInstallations);
                 LocalRow.Version = LocalVersion;
                 LocalRow.ShowLocalActions = HasManaged;
@@ -181,6 +189,7 @@ public partial class RuntimeRowViewModel(RuntimeKind kind, string name) : Observ
             LocalRow.RefreshSelection(LocalSelected);
             LocalRow.ShowInstallProgress = false;
             IsBusy = false;
+            UsageChanged?.Invoke();
         }
 
         if (installFailure is null) return;

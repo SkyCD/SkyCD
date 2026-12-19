@@ -4,6 +4,7 @@
         <ProjectReference Include="..\SkyCD.Documents\SkyCD.Documents.csproj"/>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <PackageReference Include="SkyCD.Runtime.PluginMarketplace" Version="[0.1.0-alpha.2]"/>
+        <PackageReference Include="SkyCD.Runtime.Environments" Version="[0.1.0-alpha.1]"/>
         <PackageReference Include="Zio" Version="0.25.0" />
         <ProjectReference Include="..\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj"/>
     </ItemGroup>

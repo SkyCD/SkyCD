@@ -146,6 +146,7 @@ public sealed class PluginLoadContextTests : IDisposable
     [InlineData(typeof(DatabaseManager))]
     [InlineData(typeof(Collection))]
     [InlineData(typeof(ITranslationService))]
+    [InlineData(typeof(SkyCD.Runtime.Environments.Management.IRuntimeManager))]
     public void BundledSharedAssembly_UsesHostAssembly(Type sharedType)
     {
         var pluginDir = workspace.CreateDirectory("shared-host");

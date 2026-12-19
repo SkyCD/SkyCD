@@ -594,6 +594,21 @@ public partial class MainWindow
 
         dialogVm.CapturePluginStates();
         dialogVm.SetPlugins(plugins);
+        var runtimeService = ServiceProvider.Resolve<ExternalRuntimeService>();
+        var providerTypes = await Task.Run(() => discovered.SelectMany(plugin =>
+        {
+            try
+            {
+                return runtimeService.ReadRequirements(plugin.AssemblyLocation).Select(requirement => requirement.ProviderType).ToArray();
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogWarning(exception, "Reading runtime requirements for plugin {PluginId} failed.", plugin.Id);
+                return Array.Empty<Type>();
+            }
+        }).ToArray(), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        dialogVm.SetRuntimeRequirements(providerTypes);
     }
 
     /// <summary>

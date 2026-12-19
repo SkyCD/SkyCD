@@ -213,7 +213,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             }
 
             categories.Add(new(RequiredFieldsCategoryId, LocalizationService.Current.Get(AppUiKeys.FieldsByFileType)));
-            categories.Add(new(RuntimesCategoryId, LocalizationService.Current.Get(AppUiKeys.Runtimes)));
+            if (VisibleRuntimeRows.Count > 0)
+                categories.Add(new(RuntimesCategoryId, LocalizationService.Current.Get(AppUiKeys.Runtimes)));
 
             var scanGroup = LocalizationService.Current.Get(AppUiKeys.ScanExclusions);
             categories.AddRange(

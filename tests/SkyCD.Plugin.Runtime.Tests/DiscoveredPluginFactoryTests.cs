@@ -266,8 +266,32 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Same(Assert.Single(plugin.Capabilities.OfType<HttpClientCapability>()).Client, capability.Client);
     }
 
+    [Fact]
+    public void BuildFromAssembly_InjectsTheConfiguredEnvironmentManagerForThePlugin()
+    {
+        var runtime = SkyCD.Plugin.Runtime.ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin("test");
+        string? requestedPluginId = null;
+        var factory = new DiscoveredPluginFactory(resolveRuntimeService: pluginId =>
+        {
+            requestedPluginId = pluginId;
+            return runtime;
+        });
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        var capability = Assert.Single(plugin.Capabilities.OfType<EnvironmentManagerCapability>());
+        Assert.Same(runtime, capability.Runtime);
+        Assert.Equal(plugin.Id, requestedPluginId);
+    }
+
+    private sealed class EnvironmentManagerCapability(
+        SkyCD.Runtime.Environments.Management.IRuntimeManager runtime) : IPluginCapability
+    {
+        public SkyCD.Runtime.Environments.Management.IRuntimeManager Runtime { get; } = runtime;
+    }
+
     [Theory]
     [InlineData(typeof(ConstructorLoggingCapability), true)]
+    [InlineData(typeof(EnvironmentManagerCapability), true)]
     [InlineData(typeof(HttpClientCapability), true)]
     [InlineData(typeof(NetworkOnlyCapability), true)]
     [InlineData(typeof(NetworkCapability), true)]

@@ -43,7 +43,7 @@ public sealed class DiscoveredPluginFactory
     [
         new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
         new(typeof(IPluginTemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
-        new(typeof(IRuntimeManager), (factory, plugin) =>
+        new(typeof(SkyCD.Runtime.Environments.Management.IRuntimeManager), (factory, plugin) =>
             BindPluginService(factory.resolveRuntimeService, plugin.Id)),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IArtifactIntelligentService), (factory, _) => () => factory.aiServices),
@@ -130,7 +130,7 @@ public sealed class DiscoveredPluginFactory
 
     private readonly Func<IStatusBarService?>? resolveStatusBarService;
     private readonly Func<ICliCommandService?>? resolveCliCommandService;
-    private readonly Func<string, IRuntimeManager> resolveRuntimeService;
+    private readonly Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
@@ -166,7 +166,7 @@ public sealed class DiscoveredPluginFactory
         UserConfigurationServiceResolver? resolveUserConfigurationService = null,
         Func<PluginCatalogCollectionResolver?>? resolveCatalogCollectionProvider = null,
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
-        Func<string, IRuntimeManager>? resolveRuntimeService = null,
+        Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager>? resolveRuntimeService = null,
         Func<ICliCommandService?>? resolveCliCommandService = null,
         Func<IStatusBarService?>? resolveStatusBarService = null)
     {
