@@ -18,11 +18,13 @@ namespace SkyCD.Presentation.Scanning;
 public sealed class MediaCatalogScanner(
     IMediaDriveProvider? driveProvider = null,
     IScanFileSystem? fileSystem = null,
-    IMediaTargetMetadataProvider? mediaTargets = null)
+    IMediaTargetMetadataProvider? mediaTargets = null,
+    MediaExtensionManager? media = null)
 {
     private readonly IMediaDriveProvider driveProvider = driveProvider ?? new SystemMediaDriveProvider();
     private readonly IScanFileSystem fileSystem = fileSystem ?? new RealScanFileSystem();
     private readonly IMediaTargetMetadataProvider? mediaTargetProvider = mediaTargets;
+    private readonly MediaExtensionManager media = media ?? new MediaExtensionManager([]);
 
     public IReadOnlyList<CatalogDocument> Scan(
         MediaScanOptions options,
@@ -75,7 +77,7 @@ public sealed class MediaCatalogScanner(
 
         var documents = new List<CatalogDocument>();
         var rootId = $"media-{Guid.NewGuid():N}";
-        var traverser = new FileSystemCatalogTraverser(context);
+        var traverser = new FileSystemCatalogTraverser(context, media);
 
         long totalSize = 0;
         int directChildrenCount = 0;

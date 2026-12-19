@@ -31,8 +31,10 @@ public sealed class UnifiedMetadataGathererTests
         var lookupManager = new MediaExtensionManager([new("gatherer", "1", gatherer)]);
         var rootManager = new MediaTargetExtensionManager([new("gatherer", "1", gatherer)]);
 
-        var file = await fileManager.ProcessAsync(new MediaScanItem(".test", null, 1),
-            _ => Task.FromResult<Stream>(new MemoryStream([42])), sourcePath: Path.GetFullPath("fixture.test"));
+        var fixturePath = Path.GetFullPath("fixture.test");
+        using var fileInput = new MetadataGatheringInput { Path = fixturePath };
+        var file = await fileManager.ProcessAsync(MetadataTarget.FilePath(fixturePath), fileInput,
+            _ => Task.FromResult<Stream>(new MemoryStream([42])), length: 1);
         var lookup = await lookupManager.FetchAsync([gatherer.SourceId], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
             TimeSpan.FromSeconds(5), CancellationToken.None);
         var root = await rootManager.CaptureAsync(new MediaTarget(MediaTargetKind.Volume, Name: "Root",
@@ -77,9 +79,12 @@ public sealed class UnifiedMetadataGathererTests
         {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             using var cancel = new CancellationTokenSource();
-            var canceled = file.ProcessAsync(new MediaScanItem(".test", null, 0),
+            var fileTarget = MetadataTarget.Text("source.test");
+            using var canceledInput = new MetadataGatheringInput { FileName = "source.test" };
+            using var fileInput = new MetadataGatheringInput { FileName = "source.test" };
+            var canceled = file.ProcessAsync(fileTarget, canceledInput,
                 _ => Task.FromResult<Stream>(new MemoryStream()), cancellationToken: cancel.Token);
-            var fileTask = file.ProcessAsync(new MediaScanItem(".test", null, 0),
+            var fileTask = file.ProcessAsync(fileTarget, fileInput,
                 _ => Task.FromResult<Stream>(new MemoryStream()));
             var lookupTask = online.FetchAsync(["lookup"], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
                 TimeSpan.FromSeconds(5), CancellationToken.None);
@@ -186,17 +191,17 @@ public sealed class UnifiedMetadataGathererTests
     {
         var gatherer = new Gatherer();
         var manager = new MediaExtensionManager([new("gatherer", "1", gatherer)]);
-        var item = new MediaScanItem(".test", null, 0)
-        {
-            Properties = new PropertiesCollection { ["Title"] = "Known title" }
-        };
-
-        var results = await manager.ProcessAsync(item, _ => throw new InvalidOperationException(),
-            sourcePath: Path.GetFullPath("fixture.test"));
+        var properties = new PropertiesCollection { ["Title"] = "Known title" };
+        var fixturePath = Path.GetFullPath("fixture.test");
+        using var input = new MetadataGatheringInput { Path = fixturePath };
+        var results = await manager.ProcessAsync(MetadataTarget.FilePath(fixturePath), input,
+            _ => throw new InvalidOperationException(), properties);
 
         Assert.Equal("file: Known title", Assert.Single(results).Properties!["Title"]);
-        Assert.Equal("file: Known title", item.Properties["Title"]);
-        var pathless = await manager.ProcessAsync(item, _ => throw new InvalidOperationException());
+        Assert.Equal("file: Known title", properties["Title"]);
+        using var pathlessInput = new MetadataGatheringInput { FileName = "fixture.test" };
+        var pathless = await manager.ProcessAsync(MetadataTarget.Text("fixture.test"), pathlessInput,
+            _ => throw new InvalidOperationException());
         Assert.Empty(pathless);
         Assert.Equal(["file"], gatherer.Operations);
     }

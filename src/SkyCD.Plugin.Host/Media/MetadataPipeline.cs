@@ -26,20 +26,84 @@ internal sealed class MetadataPipeline(MetadataWorkQueue queue, IDictionary<stri
         return properties;
     }
 
-    internal async Task RunAsync(IEnumerable<MetadataStage> stages, CancellationToken cancellationToken,
+    internal Task RunAsync(IEnumerable<MetadataStage> stages, CancellationToken cancellationToken,
         bool background = false)
     {
-        foreach (var stage in stages.OrderByDescending(stage => stage.Priority))
+        var ordered = stages.OrderByDescending(stage => stage.Priority).ToArray();
+        if (ordered.Length == 0)
+            return Task.CompletedTask;
+
+        if (queue.IsNested)
+            return RunNestedAsync(ordered, cancellationToken, background);
+
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Schedule(0);
+        return completion.Task;
+
+        void Schedule(int index)
         {
-            await queue.EnqueueAsync(stage.Priority, async token =>
+            Task<bool> job;
+            try
             {
-                using var provider = new PropertiesCollectionSnapshot(properties);
-                await stage.RunAsync(provider, token).ConfigureAwait(false);
+                job = queue.EnqueueAsync(ordered[index].Priority, async token =>
+                {
+                    await RunStageAsync(ordered[index], token).ConfigureAwait(false);
+                    if (index + 1 < ordered.Length)
+                        Schedule(index + 1);
+                    else
+                        completion.TrySetResult();
+                    return true;
+                }, cancellationToken, background, inlineNested: false);
+            }
+            catch (OperationCanceledException exception)
+            {
+                completion.TrySetCanceled(exception.CancellationToken);
+                return;
+            }
+            catch (Exception exception)
+            {
+                completion.TrySetException(exception);
+                return;
+            }
+
+            _ = ForwardAsync(job);
+        }
+
+        async Task ForwardAsync(Task<bool> job)
+        {
+            try
+            {
+                await job.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException exception)
+            {
+                completion.TrySetCanceled(exception.CancellationToken);
+            }
+            catch (Exception exception)
+            {
+                completion.TrySetException(exception);
+            }
+        }
+
+        async Task RunNestedAsync(MetadataStage[] stages, CancellationToken token, bool runInBackground)
+        {
+            foreach (var stage in stages)
+            {
+                await queue.EnqueueAsync(stage.Priority, async stageToken =>
+                {
+                    await RunStageAsync(stage, stageToken).ConfigureAwait(false);
+                    return true;
+                }, token, runInBackground).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                provider.Commit();
-                return true;
-            }, cancellationToken, background).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
+            }
+        }
+
+        async Task RunStageAsync(MetadataStage stage, CancellationToken token)
+        {
+            using var provider = new PropertiesCollectionSnapshot(properties);
+            await stage.RunAsync(provider, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            provider.Commit();
         }
     }
 }

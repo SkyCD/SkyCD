@@ -41,14 +41,15 @@ public sealed class BackgroundMediaSyncService : IAppBackgroundService, IDisposa
         IMediaDriveProvider? drives = null,
         Func<MediaScanOptions, CancellationToken, CatalogScanResult>? scan = null,
         IMediaTargetMetadataProvider? mediaTargets = null,
-        Func<ScanTraversalOptions>? traversalFactory = null)
+        Func<ScanTraversalOptions>? traversalFactory = null,
+        MediaExtensionManager? media = null)
     {
         this.repository = repository;
         this.publish = publish;
         this.canSync = canSync ?? (() => true);
         this.drives = drives ?? new SystemMediaDriveProvider();
         this.traversalFactory = traversalFactory;
-        var scanner = new MediaCatalogScanner(this.drives, mediaTargets: mediaTargets);
+        var scanner = new MediaCatalogScanner(this.drives, mediaTargets: mediaTargets, media: media);
         this.scan = scan ?? ((options, token) => scanner.ScanDetailed(options, cancellationToken: token));
     }
 

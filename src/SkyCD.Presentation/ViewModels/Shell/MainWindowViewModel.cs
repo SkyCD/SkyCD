@@ -87,7 +87,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                     }, null, token, canPublish: canPublish);
                     if (published) InvalidatePreviewImageCache();
                 }, () => !isDisposed && !IsProgressVisible, mediaTargets: mediaTargetProvider,
-                traversalFactory: scanTraversalFactory);
+                traversalFactory: scanTraversalFactory, media: metadataExtensionManager);
             backgroundMediaSync.Failed += message => ReportPersistentStatus($"Background media sync failed: {message}");
         }
         _ = UpdateBackgroundMediaSyncAsync(previous, backgroundMediaSync);

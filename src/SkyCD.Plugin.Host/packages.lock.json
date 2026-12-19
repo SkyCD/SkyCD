@@ -12,6 +12,12 @@
           "System.Diagnostics.DiagnosticSource": "11.0.0"
         }
       },
+      "MimeDb.Net": {
+        "type": "Direct",
+        "requested": "[1.54.0, 1.54.0]",
+        "resolved": "1.54.0",
+        "contentHash": "t2xYpKw08W/vjLrhg2jrN8NugvjMWWFpZbLPE9hzztlmYbG+EtJt7uJsi1sjH8ttuwOq7wpo1uCj0eLBVv9UuA=="
+      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.94, 3.0.0-alpha.94]",

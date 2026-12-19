@@ -22,19 +22,21 @@ The plugin claims every source (`*` extension, `*` content type) and publishes o
 |---|---|---|
 | `MimeType` | Text | Specific type detected from the file's leading bytes; **omitted** when detection is inconclusive |
 
-A metadata provider that declares a text field named `MimeType` is a **content-type detector** for
-the host. Detectors run before the other collectors whenever the catalogued type is generic, and a
-single accepted detection replaces the type every later provider receives for that file
-(`MediaExtensionManager.ProcessAsync`). The host also re-resolves providers for the refined type, so
-a collector that only claims the detected MIME type runs in the same pass. A source whose type is
-already specific is never second-guessed and the detector does not run for it, which also keeps the
-detector's identity out of the media cache for those files.
+A metadata provider that writes a text field named `MimeType` is a **content-type detector** for
+the host. Detectors are ordinary gatherers in the shared `MetadataWorkQueue`: the built-in
+`ConfigFileMimeTypeGatherer` and `ExtensionMimeTypeGatherer` run first at the highest priorities,
+then plugin gatherers run in descending priority order. A detector matches a generic type in
+`IsSupported` and writes the refined type into the shared property snapshot, so every later
+gatherer receives the refined `MimeType`. A collector that only matches the detected MIME type is
+already scheduled and runs after the detector because its `IsSupported` sees the updated type. A
+source whose type is already specific is never second-guessed and the detector is skipped, which
+also keeps the detector's identity out of the media cache for those files.
 
-The refined type is stored in the catalog `ContentType` property only when the existing value was
-generic or absent, and always in the `mimetype` property that
-`FileMimeTypeResolver.Resolve` consults after a specific `ContentType` and before the extension map.
-AI scan exclusions, descriptions and later scans therefore see the refined type even after the
-original file is disconnected.
+The refined type is stored in the catalog `MimeType` property only when the existing value was
+generic or absent. `RequiredFieldRules` and `MediaMetadataService` read that stored type first and
+fall back to the same bundled and configured extension resolution used by the built-in extension
+stage. AI scan exclusions, descriptions and later scans therefore see the refined type even after
+the original file is disconnected.
 
 ## Detection policy
 

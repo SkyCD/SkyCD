@@ -303,9 +303,10 @@ public sealed class DiscoveredPluginFactoryTests
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
         var gatherer = Assert.Single(plugin.Capabilities.OfType<OptionalOptionsGatherer>());
         var manager = new MediaExtensionManager([new MediaProvider(plugin.Id, plugin.Version.ToString(), gatherer)]);
-        var item = new MediaScanItem(".fake", "application/fake", 0);
+        using var input = new MetadataGatheringInput { FileName = "source.fake", MimeType = "application/fake" };
 
-        var result = Assert.Single(await manager.ProcessAsync(item, _ => Task.FromResult(Stream.Null)));
+        var result = Assert.Single(await manager.ProcessAsync(MetadataTarget.Text("source.fake"), input,
+            _ => Task.FromResult(Stream.Null)));
 
         Assert.False(result.Failed);
         Assert.Equal("default-title", result.Properties!["title"]);

@@ -36,12 +36,6 @@
         "resolved": "11.0.0",
         "contentHash": "sz8QmmJO4W/oo5ydej7LDbfD8p0HS+5oAATWQf7C9HEctoCmKDk3a/Prnz6MaRDOQ9V2wDNYq2fr4sE2gLDNIw=="
       },
-      "MimeDb.Net": {
-        "type": "Direct",
-        "requested": "[1.54.0, 1.54.0]",
-        "resolved": "1.54.0",
-        "contentHash": "t2xYpKw08W/vjLrhg2jrN8NugvjMWWFpZbLPE9hzztlmYbG+EtJt7uJsi1sjH8ttuwOq7wpo1uCj0eLBVv9UuA=="
-      },
       "SkyCD.Database.CouchbaseLite": {
         "type": "Direct",
         "requested": "[0.1.1, 0.1.1]",
@@ -413,6 +407,11 @@
         "resolved": "11.0.0",
         "contentHash": "HH2akbW2HeY/xeZJA5UceuQQX+1Pv/Kxrz/x4XPoH6wYDtgPIlBeOTZlQXlT+b50b1Ym/xfP+WJCX9FW4uLBXQ=="
       },
+      "MimeDb.Net": {
+        "type": "Transitive",
+        "resolved": "1.54.0",
+        "contentHash": "t2xYpKw08W/vjLrhg2jrN8NugvjMWWFpZbLPE9hzztlmYbG+EtJt7uJsi1sjH8ttuwOq7wpo1uCj0eLBVv9UuA=="
+      },
       "Newtonsoft.Json": {
         "type": "Transitive",
         "resolved": "13.0.3",
@@ -708,6 +707,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
+          "MimeDb.Net": "[1.54.0, 1.54.0]",
           "SkyCD.SDK": "[3.0.0-alpha.94, 3.0.0-alpha.94]"
         }
       },
