@@ -192,6 +192,22 @@ internal static class CatalogItemProjection
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties.Select(property => new KeyValuePair<string, object?>(property.Key, NormalizeStorageContainers(property.Value, depth: 0))), properties.Comparer)
         };
 
+    internal static string BuildPath(CatalogDocument document, IReadOnlyDictionary<string, CatalogDocument> byId)
+    {
+        var segments = new List<string>();
+        var current = document;
+        for (var depth = 0; current is not null && depth < 256; depth++)
+        {
+            segments.Add(current.Name);
+            current = current.ParentId is { } parentId && byId.TryGetValue(parentId, out var parent)
+                ? parent
+                : null;
+        }
+
+        segments.Reverse();
+        return "/" + string.Join("/", segments);
+    }
+
     internal static object? NormalizeStorageContainers(object? value, int depth)
     {
         if (depth >= 64)

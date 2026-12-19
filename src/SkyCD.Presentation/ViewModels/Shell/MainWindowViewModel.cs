@@ -774,7 +774,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
         var projected = entries.Select(entry => ToCatalogItem(entry) with
         {
-            Path = CatalogEntryProjection.BuildPath(entry, byId)
+            Path = CatalogItemProjection.BuildPath(entry, byId)
         }).ToArray();
         foreach (var decoration in catalogFeatures.GetDecorations(projected))
         {

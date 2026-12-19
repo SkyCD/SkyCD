@@ -180,7 +180,7 @@ so a plugin could publish actions the catalog never showed. Per-item host comman
 |---|---|
 | `SkyCD.SDK.Capabilities.Actions.IActionProvider` | Removed; contribute item commands through `ICatalogFeaturePluginCapability.GetEntryCommands()` |
 | `SkyCD.SDK.Capabilities.Actions.SkyAction` | Removed; use `EntryCommandContribution` with the plugin's own handler |
-| `SkyCD.SDK.Capabilities.Actions.Item` | Removed; entry commands receive host `CatalogEntry` values |
+| `SkyCD.SDK.Capabilities.Actions.Item` | Removed; entry commands receive host `CatalogItem` values |
 
 ## SDK 3.0 alpha.75 configured AI services (#2989)
 

@@ -112,7 +112,7 @@ internal sealed class CatalogSnapshotReader(OpenCatalogState catalog,
                 var document = documents[match.Id];
                 var projected = blobRecords.GetValueOrDefault(document.Id) ??
                     CatalogItemProjection.Read(document, secretNames: secretNames, copyPropertyValues: true);
-                var record = projected with { Path = CatalogEntryProjection.BuildPath(document, documents) };
+                var record = projected with { Path = CatalogItemProjection.BuildPath(document, documents) };
                 Captures.Add(record, capture);
                 yield return record;
             }

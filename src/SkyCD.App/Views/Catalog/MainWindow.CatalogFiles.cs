@@ -639,7 +639,7 @@ public partial class MainWindow
                             .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
                         imported = entries.Select(entry => CatalogItemProjection.Read(entry) with
                         {
-                            Path = CatalogEntryProjection.BuildPath(entry, byId)
+                            Path = CatalogItemProjection.BuildPath(entry, byId)
                         }).ToArray();
                         importProgress.Report(90);
                         return new MainWindowViewModel(window.repositoryManager);
