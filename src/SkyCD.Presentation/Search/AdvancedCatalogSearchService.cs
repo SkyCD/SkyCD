@@ -9,6 +9,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Search.Exceptions;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Presentation.Search;
 
@@ -68,12 +69,7 @@ public static class AdvancedCatalogSearchService
         ArgumentNullException.ThrowIfNull(query);
         Validate(query);
 
-        IReadOnlyDictionary<string, ContributedSearchFieldDefinition>? contributed =
-            contributedFields is { Count: > 0 }
-                ? contributedFields
-                    .GroupBy(static field => field.Key, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.OrdinalIgnoreCase)
-                : null;
+        var contributed = BuildContributedFilters(query.Root, contributedFields);
 
         var quickFindLookup = ContainsQuickFindPredicate(query.Root) ? quickFindFieldProvider?.OpenLookup() : null;
         var candidates = index.GetScopeCandidates(query.Scope);
@@ -228,7 +224,7 @@ public static class AdvancedCatalogSearchService
         CatalogDocument document,
         string fullPath,
         IReadOnlyDictionary<string, object?> metadata,
-        IReadOnlyDictionary<string, ContributedSearchFieldDefinition>? contributed,
+        IReadOnlyDictionary<AdvancedCatalogPredicate, Func<CatalogDocument, bool>> contributed,
         CatalogSearchFieldLookup? quickFindLookup,
         CancellationToken cancellationToken)
     {
@@ -284,7 +280,7 @@ public static class AdvancedCatalogSearchService
         CatalogDocument document,
         string fullPath,
         IReadOnlyDictionary<string, object?> metadata,
-        IReadOnlyDictionary<string, ContributedSearchFieldDefinition>? contributed,
+        IReadOnlyDictionary<AdvancedCatalogPredicate, Func<CatalogDocument, bool>> contributed,
         CatalogSearchFieldLookup? quickFindLookup)
     {
         return predicate.Field switch
@@ -306,29 +302,53 @@ public static class AdvancedCatalogSearchService
         };
     }
 
+    private static IReadOnlyDictionary<AdvancedCatalogPredicate, Func<CatalogDocument, bool>> BuildContributedFilters(
+        CatalogQueryGroup root, IReadOnlyList<ContributedSearchFieldDefinition>? fields)
+    {
+        var columns = (fields ?? []).DistinctBy(field => field.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(field => field.Key, StringComparer.OrdinalIgnoreCase);
+        var filters = new Dictionary<AdvancedCatalogPredicate, Func<CatalogDocument, bool>>();
+        AddGroup(root);
+        return filters;
+
+        void AddGroup(CatalogQueryGroup group)
+        {
+            foreach (var predicate in group.Predicates.Where(predicate => predicate.Field == AdvancedCatalogField.Contributed))
+            {
+                if (filters.ContainsKey(predicate))
+                {
+                    continue;
+                }
+
+                if (!columns.TryGetValue(predicate.Key!, out var field))
+                {
+                    filters[predicate] = _ => predicate.Operator == AdvancedCatalogOperator.IsMissing;
+                    continue;
+                }
+
+                var comparison = predicate.Operator == AdvancedCatalogOperator.OneOf
+                    ? CatalogComparisonMethod.Equals
+                    : Enum.Parse<CatalogComparisonMethod>(predicate.Operator.ToString());
+                var terms = predicate.Operator == AdvancedCatalogOperator.OneOf
+                    ? predicate.Values!.OfType<string>()
+                    : new[] { Convert.ToString(predicate.Value, CultureInfo.InvariantCulture) ?? string.Empty };
+                var compiled = terms.Select(term => field.BuildFilter(comparison, term))
+                    .OfType<Func<CatalogDocument, bool>>().ToArray();
+                filters[predicate] = document => compiled.Any(filter => filter(document));
+            }
+
+            foreach (var nested in group.Groups)
+            {
+                AddGroup(nested);
+            }
+        }
+    }
+
     private static bool MatchContributed(
         CatalogDocument document,
         AdvancedCatalogPredicate predicate,
-        IReadOnlyDictionary<string, ContributedSearchFieldDefinition>? contributed)
-    {
-        if (contributed is null || predicate.Key is not { Length: > 0 } key ||
-            !contributed.TryGetValue(key, out var field))
-        {
-            return predicate.Operator == AdvancedCatalogOperator.IsMissing;
-        }
-
-        if (field.SelectValue is null)
-        {
-            return predicate.Operator switch
-            {
-                AdvancedCatalogOperator.IsPresent => field.Matches(document),
-                AdvancedCatalogOperator.IsMissing => !field.Matches(document),
-                _ => false
-            };
-        }
-
-        return MatchText(StoredText(field.SelectValue(document)), predicate);
-    }
+        IReadOnlyDictionary<AdvancedCatalogPredicate, Func<CatalogDocument, bool>> contributed) =>
+        contributed[predicate](document);
 
     private static bool MatchCustomProperty(CatalogDocument document, AdvancedCatalogPredicate predicate)
     {

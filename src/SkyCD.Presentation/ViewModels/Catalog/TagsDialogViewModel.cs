@@ -11,6 +11,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Search;
 using SkyCD.Presentation.Tags;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.UI.Localization;
 
@@ -345,8 +346,9 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         index.Rebuild(catalogRepository.GetAll());
         var matches = AdvancedCatalogSearchService.SearchAll(index, query, contributedFields:
         [
-            new(CatalogTagService.TagsPropertyKey, selectedTag.Name,
-                entry => CatalogTagService.HasTag(entry, selectedTag.TagId))
+            new(CatalogTagService.TagsPropertyKey, (comparison, _) => comparison == CatalogComparisonMethod.IsPresent
+                ? entry => CatalogTagService.HasTag(entry, selectedTag.TagId)
+                : null)
         ]);
         foreach (var match in matches)
         {

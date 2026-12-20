@@ -353,6 +353,8 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     {
         public ICatalog Active => host.GetDisplayedCatalog(pluginId);
 
+        public IReadOnlyList<IDetailsColumn> DetailsColumns => host.ResolveViewModel().GetDetailsColumns();
+
         public ICatalog? FindById(string id)
         {
             ArgumentNullException.ThrowIfNull(id);

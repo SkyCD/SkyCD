@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Catalog.Exceptions;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.Capabilities.Toolbars;
@@ -23,13 +24,13 @@ public class CatalogFeatureExtensionManagerTests
     {
         var a = new FakeFeatureCapability(columns:
         [
-            new DetailsColumnContribution("b", "B", 2, _ => null),
-            new DetailsColumnContribution("a", "A", 1, _ => null)
+            new TestColumn("b", "B", 2),
+            new TestColumn("a", "A", 1)
         ]);
         var b = new FakeFeatureCapability(columns:
         [
-            new DetailsColumnContribution("a", "dup", 5, _ => null),
-            new DetailsColumnContribution("c", "C", 0, _ => null)
+            new TestColumn("a", "dup", 5),
+            new TestColumn("c", "C", 0)
         ]);
 
         var manager = new CatalogFeatureExtensionManager([a, b]);
@@ -77,7 +78,7 @@ public class CatalogFeatureExtensionManagerTests
     public void GetDetailsColumns_IsolatesFailingPlugin()
     {
         var failing = new FakeFeatureCapability(columnsError: true);
-        var healthy = new FakeFeatureCapability(columns: [new DetailsColumnContribution("k", "K", 0, _ => null)]);
+        var healthy = new FakeFeatureCapability(columns: [new TestColumn("k", "K", 0)]);
 
         var manager = new CatalogFeatureExtensionManager([failing, healthy]);
         var columns = manager.GetDetailsColumns();
@@ -184,10 +185,16 @@ public class CatalogFeatureExtensionManagerTests
         public bool Attention => attention;
     }
 
+    private sealed record TestColumn(string Key, string Title, int Order) : IDetailsColumn
+    {
+        public string? GetValue(CatalogItem item) => null;
+        public System.Linq.Expressions.Expression<Func<CatalogItem, bool>> BuildFilter(CatalogComparisonMethod comparisonMethod, string searchTerm) =>
+            throw new UnsupportedCatalogComparisonException(comparisonMethod);
+    }
+
     private sealed class FakeFeatureCapability(
         IReadOnlyCollection<ICatalogItemDecoration>? decorations = null,
-        IReadOnlyList<DetailsColumnContribution>? columns = null,
-        IReadOnlyList<AdvancedSearchFieldContribution>? searchFields = null,
+        IReadOnlyList<IDetailsColumn>? columns = null,
         IReadOnlyList<MenuContribution>? commands = null,
         IReadOnlyList<EntryDetailsTabContribution>? tabs = null,
         bool columnsError = false,
@@ -200,7 +207,7 @@ public class CatalogFeatureExtensionManagerTests
         public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations =>
             decorations ?? [];
 
-        public IReadOnlyList<DetailsColumnContribution> DetailsColumns
+        public IReadOnlyList<IDetailsColumn> DetailsColumns
         {
             get
             {
@@ -213,7 +220,6 @@ public class CatalogFeatureExtensionManagerTests
             }
         }
 
-        public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => searchFields ?? [];
 
         public IReadOnlyCollection<MenuContribution> ContextMenuContributions => commands ?? [];
         public IReadOnlyCollection<MenuContribution> MenuContributions => [];

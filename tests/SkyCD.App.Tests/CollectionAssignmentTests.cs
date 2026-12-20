@@ -1,11 +1,13 @@
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
+using SkyCD.SDK.Capabilities.Catalog;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Core.BackgroundServices;
+using SkyCD.Core.Catalog;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Documents;
@@ -366,8 +368,13 @@ public sealed class CollectionAssignmentTests : IDisposable
         stack.Catalog.Save("available", Entry("available"));
 
         var activeLoanId = "loaned";
-        var field = new ContributedSearchFieldDefinition("loans.active", "Active Loans",
-            document => document.Id == activeLoanId);
+        var field = new ContributedSearchFieldDefinition(
+            new TestDetailsColumn("loans.active", "Active Loans", (comparison, _) => comparison switch
+            {
+                CatalogComparisonMethod.IsPresent => item => item.Id == activeLoanId,
+                CatalogComparisonMethod.IsMissing => item => item.Id != activeLoanId,
+                _ => null
+            }), document => CatalogItemProjection.Read(document));
         var enabled = true;
         var service = new VirtualCollectionService(stack.Catalog, stack.Collections,
             contributedFieldsFactory: () => enabled ? [field] : []);

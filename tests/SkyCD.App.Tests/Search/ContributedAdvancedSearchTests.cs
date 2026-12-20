@@ -1,4 +1,6 @@
 using System;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.Core.Catalog;
 using System.Collections.Generic;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
@@ -12,11 +14,20 @@ namespace SkyCD.App.Tests;
 public sealed class ContributedAdvancedSearchTests
 {
     private static readonly ContributedSearchFieldDefinition Loaned =
-        new("plugin.loaned", "Loaned", static document => document.Properties.ContainsKey("Borrower"),
-            static document => document.Properties.TryGetValue("Borrower", out var value) ? value?.ToString() : null);
+        new(new TestDetailsColumn("plugin.loaned", "Loaned", (comparison, term) => comparison switch
+        {
+            CatalogComparisonMethod.Equals => item => (string?)item.Properties["Borrower"] == term,
+            CatalogComparisonMethod.EndsWith => item => ((string?)item.Properties["Borrower"])!.EndsWith(term, StringComparison.OrdinalIgnoreCase),
+            _ => null
+        }), document => CatalogItemProjection.Read(document));
 
     private static readonly ContributedSearchFieldDefinition Returned =
-        new("plugin.returned", "Returned", static document => document.Properties.ContainsKey("ReturnedAt"));
+        new(new TestDetailsColumn("plugin.returned", "Returned", (comparison, _) => comparison switch
+        {
+            CatalogComparisonMethod.IsPresent => item => item.Properties.ContainsKey("ReturnedAt"),
+            CatalogComparisonMethod.IsMissing => item => !item.Properties.ContainsKey("ReturnedAt"),
+            _ => null
+        }), document => CatalogItemProjection.Read(document));
 
     private static readonly CatalogSearchIndex Index = CreateIndex();
 
@@ -28,11 +39,17 @@ public sealed class ContributedAdvancedSearchTests
     }
 
     [Fact]
-    public void Value_field_applies_text_operators_to_the_selected_value()
+    public void Value_field_applies_the_plugin_filter_expression()
     {
         Assert.Equal(["active"], Ids(Text(Loaned.Key, AdvancedCatalogOperator.Equals, "Alice")));
         Assert.Equal(["returned"], Ids(Text(Loaned.Key, AdvancedCatalogOperator.Equals, "Bob")));
         Assert.Equal(["returned"], Ids(Text(Loaned.Key, AdvancedCatalogOperator.EndsWith, "ob")));
+    }
+
+    [Fact]
+    public void Unsupported_comparison_matches_no_entries()
+    {
+        Assert.Empty(Ids(Text(Returned.Key, AdvancedCatalogOperator.Contains, "2024")));
     }
 
     [Fact]
