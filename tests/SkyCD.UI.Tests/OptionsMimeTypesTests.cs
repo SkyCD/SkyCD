@@ -21,9 +21,9 @@ public sealed class OptionsMimeTypesTests
     public void DisplaysPublicAndPluginTypesAndFiltersByExtension()
     {
         var registry = new MimeTypeRegistry();
-        Assert.All(registry.GetMimeTypes(), row => Assert.NotEmpty(row.Extensions));
+        Assert.All(registry.MimeTypes, row => Assert.NotEmpty(row.Extensions));
         registry.Refresh([new TestFileReader(), new TestFileReader(withExtension: false)]);
-        var types = registry.GetMimeTypes();
+        var types = registry.MimeTypes;
         Assert.Contains(types, row => row.MimeType == "image/jpeg" && row.Extensions.Contains(".jpeg"));
         Assert.Contains(types, row => row.MimeType == "application/epub+zip" && row.Extensions.Contains(".epub"));
         Assert.Contains(types, row => row.MimeType == "application/vnd.skycd.test" && row.Extensions.SequenceEqual([".scdmeta"]));
@@ -71,7 +71,7 @@ public sealed class OptionsMimeTypesTests
         model.NewMimeExtensions = ".one, TWO, .one";
         model.ApplyMimeMappingCommand.Execute(null);
         Assert.NotNull(model.SelectedMimeType);
-        Assert.DoesNotContain(registry.GetMimeTypes(), row => row.MimeType == "application/vnd.skycd.custom");
+        Assert.DoesNotContain(registry.MimeTypes, row => row.MimeType == "application/vnd.skycd.custom");
         registry.SetOverrides(model.GetMimeTypeOverrides());
         Assert.Equal("application/vnd.skycd.custom", registry.ResolveExtension(".two"));
 

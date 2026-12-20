@@ -228,7 +228,7 @@ public class FilePluginMenuTests
     {
         public string? LastEntryId { get; private set; }
 
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> MenuContributions =>
         [
             new MenuContribution("demo.nfo", "Generate .nfo...", "File", 10, requiresLocalFile)
             {

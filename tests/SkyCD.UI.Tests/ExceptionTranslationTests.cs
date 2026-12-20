@@ -124,7 +124,7 @@ public sealed class ExceptionTranslationTests
 
     private sealed class FaultingMenu(Exception exception) : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [new("read", "Read", "Tools", 1)];
+        public IReadOnlyCollection<MenuContribution> MenuContributions => [new("read", "Read", "Tools", 1)];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default) => Task.FromException(exception);

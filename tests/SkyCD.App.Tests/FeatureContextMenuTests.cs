@@ -242,11 +242,11 @@ public class FeatureContextMenuTests
 
         public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) => [];
 
-        public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => [];
+        public IReadOnlyList<DetailsColumnContribution> DetailsColumns => [];
 
-        public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields() => [];
+        public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => [];
 
-        public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => commands;
+        public IReadOnlyList<EntryCommandContribution> EntryCommands => commands;
         public int EntryExecutions { get; private set; }
         public int MenuExecutions { get; private set; }
         public string? LastMenuCommandId { get; private set; }
@@ -258,9 +258,9 @@ public class FeatureContextMenuTests
             return Task.FromResult(true);
         }
 
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() => menus;
+        public IReadOnlyCollection<MenuContribution> MenuContributions => menus;
 
-        public IReadOnlyCollection<MenuContribution> GetContextMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
             contextMenus ?? [];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,

@@ -41,7 +41,7 @@ internal sealed class PluginAutomaticTranslationServices(Func<DiscoveredPlugin[]
                 AutomaticTranslationMethod[] methods;
                 try
                 {
-                    var configured = provider.GetConfiguredMethodIds();
+                    var configured = provider.ConfiguredMethodIds;
                     methods = provider.Methods.Where(method => configured.Contains(method.Id)).ToArray();
                 }
                 catch (Exception exception)

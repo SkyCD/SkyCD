@@ -38,7 +38,7 @@ public sealed class FixtureConfigurationCapability : IPluginConfigurationCapabil
             "SkyCD.Plugin.Host.SettingsFixture.Translations."));
     }
 
-    public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+    public IReadOnlyCollection<MenuContribution> MenuContributions =>
         [new(CommandId, translations?.Get(CommandTitleKey) ?? CommandTitleKey, "Tools")];
 
     public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,

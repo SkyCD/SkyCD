@@ -497,16 +497,16 @@ public sealed class CatalogItemSaveTests : IDisposable
 
         public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) => [];
 
-        public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => [];
+        public IReadOnlyList<DetailsColumnContribution> DetailsColumns => [];
 
-        public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields() => [];
+        public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => [];
 
-        public IReadOnlyList<EntryCommandContribution> GetEntryCommands() =>
+        public IReadOnlyList<EntryCommandContribution> EntryCommands =>
         [
             new(CommandId, "Save", 10) { AppliesTo = _ => true }
         ];
 
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> MenuContributions =>
         [
             new(CommandId, "Save", "Test", 10)
         ];

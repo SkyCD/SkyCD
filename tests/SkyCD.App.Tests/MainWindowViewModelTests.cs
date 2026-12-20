@@ -2192,7 +2192,7 @@ public class MainWindowViewModelTests
 
     private sealed class StubMenuPlugin(params MenuContribution[] contributions) : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() => contributions;
+        public IReadOnlyCollection<MenuContribution> MenuContributions => contributions;
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default) => Task.CompletedTask;

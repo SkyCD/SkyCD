@@ -56,7 +56,7 @@ public sealed class CatalogFeatureExtensionManager
 
     /// <summary>Gets every contributed details column, de-duplicated by key and ordered.</summary>
     public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => Aggregate(
-        static capability => capability.GetDetailsColumns(),
+        static capability => capability.DetailsColumns,
         static column => column.Key,
         static column => column.Order);
 
@@ -68,7 +68,7 @@ public sealed class CatalogFeatureExtensionManager
         {
             try
             {
-                fields.AddRange(capability.GetAdvancedSearchFields());
+                fields.AddRange(capability.AdvancedSearchFields);
             }
             catch (Exception exception)
             {
@@ -84,7 +84,7 @@ public sealed class CatalogFeatureExtensionManager
 
     /// <summary>Gets every contributed per-entry command, de-duplicated by id and ordered.</summary>
     public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => Aggregate(
-        static capability => capability.GetEntryCommands()
+        static capability => capability.EntryCommands
             .Select(command => GuardApplicability(command, capability.GetType())).ToArray(),
         static command => command.CommandId,
         static command => command.Order);
@@ -147,7 +147,7 @@ public sealed class CatalogFeatureExtensionManager
         {
             try
             {
-                commandsByOwner.Add(owner, owner.GetEntryCommands()
+                commandsByOwner.Add(owner, owner.EntryCommands
                     .DistinctBy(command => command.CommandId, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(command => command.CommandId, StringComparer.OrdinalIgnoreCase));
             }
@@ -165,7 +165,7 @@ public sealed class CatalogFeatureExtensionManager
 
         return Aggregate(
             owner => commandsByOwner.TryGetValue(owner, out var commands)
-                ? owner.GetToolbars().Select(toolbar => new OwnedToolbar(
+                ? owner.Toolbars.Select(toolbar => new OwnedToolbar(
                     toolbar with
                     {
                         Buttons = toolbar.Buttons.Where(button =>
@@ -234,7 +234,7 @@ public sealed class CatalogFeatureExtensionManager
 
         try
         {
-            var command = owner.GetEntryCommands().FirstOrDefault(contribution =>
+            var command = owner.EntryCommands.FirstOrDefault(contribution =>
                 StringComparer.OrdinalIgnoreCase.Equals(contribution.CommandId, commandId));
             return command is null ? null : GuardApplicability(command, owner.GetType());
         }
@@ -260,7 +260,7 @@ public sealed class CatalogFeatureExtensionManager
         {
             try
             {
-                var command = capability.GetEntryCommands().FirstOrDefault(contribution =>
+                var command = capability.EntryCommands.FirstOrDefault(contribution =>
                     contribution.CommandId.Equals(commandId, StringComparison.OrdinalIgnoreCase));
                 if (command is not null)
                 {

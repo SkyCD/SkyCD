@@ -174,20 +174,23 @@ public class CatalogFeatureExtensionManagerTests
         public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) =>
             decorations ?? [];
 
-        public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns()
+        public IReadOnlyList<DetailsColumnContribution> DetailsColumns
         {
-            if (columnsError)
+            get
             {
-                throw new InvalidOperationException("boom");
-            }
+                if (columnsError)
+                {
+                    throw new InvalidOperationException("boom");
+                }
 
-            return columns ?? [];
+                return columns ?? [];
+            }
         }
 
-        public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields() => searchFields ?? [];
+        public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => searchFields ?? [];
 
-        public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => commands ?? [];
-        public IReadOnlyList<ToolbarContribution> GetToolbars() => toolbars ?? [];
+        public IReadOnlyList<EntryCommandContribution> EntryCommands => commands ?? [];
+        public IReadOnlyList<ToolbarContribution> Toolbars => toolbars ?? [];
 
         public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) => tabs ?? [];
 

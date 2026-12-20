@@ -56,7 +56,7 @@ public sealed class PluginFailureIntegrationTests
 
     private sealed class FailingMenu : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() => [new("fail", "Fail", "tools")];
+        public IReadOnlyCollection<MenuContribution> MenuContributions => [new("fail", "Fail", "tools")];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default)
