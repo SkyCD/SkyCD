@@ -42,6 +42,47 @@ public sealed class CatalogFileStreamingTests
     }
 
     [Fact]
+    public async Task ReadPreservesDuplicateIdsForCatalogImportValidation()
+    {
+        CatalogItem[] records =
+        [
+            new("duplicate", "First", CatalogItemKind.File),
+            new("other", "Other", CatalogItemKind.File),
+            new("duplicate", "Second", CatalogItemKind.File)
+        ];
+        var manager = new FileFormatManager([new TypedFormat(read: (_, _) => records.ToAsyncEnumerable())]);
+
+        using var catalog = await manager.ReadCatalog("file.catalog", "typed");
+
+        Assert.Equal(records, catalog.Items.ToArray());
+    }
+
+    [Fact]
+    public async Task ReplaceReportsChangesEvenWhenRecordsShareIds()
+    {
+        var item = new CatalogItem("duplicate", "First", CatalogItemKind.File);
+        var other = new CatalogItem("removed", "Removed", CatalogItemKind.File);
+        var duplicate = item with { Name = "Second" };
+        var unchanged = new CatalogItem("unchanged", "Unchanged", CatalogItemKind.File);
+        using var catalog = new CatalogItemCollection([item, other, unchanged]);
+        var changes = new List<CatalogItem>();
+        catalog.Changed += (_, changed) => changes.Add(changed);
+
+        await catalog.ReplaceAsync(new[] { item, unchanged, duplicate }.ToAsyncEnumerable());
+
+        Assert.Equal(new[] { item, unchanged, duplicate }, catalog.ToArray());
+        Assert.Equal(new[] { item, duplicate, other }, changes);
+
+        changes.Clear();
+        await catalog.ReplaceAsync(new[] { item, unchanged, duplicate }.ToAsyncEnumerable());
+        Assert.Empty(changes);
+
+        await catalog.ReplaceAsync(new[] { item, unchanged }.ToAsyncEnumerable());
+        Assert.Equal(new[] { item }, changes);
+        Assert.Equal(new[] { item, unchanged }, catalog.ToArray());
+    }
+
+    [Fact]
     public async Task ReadReportsAProviderFailureAfterAnItemWasYielded()
     {
         var readStarted = false;

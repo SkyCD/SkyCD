@@ -67,10 +67,13 @@ public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, I
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var previous = records.ToDictionary(item => item.Id);
-        var next = replacement.ToDictionary(item => item.Id);
-        var changed = replacement.Where(item => !previous.TryGetValue(item.Id, out var old) || old != item)
-            .Concat(records.Where(item => !next.ContainsKey(item.Id))).ToArray();
+        // Preserve duplicate IDs from malformed inputs so catalog import can report validation errors.
+        var previous = records.ToLookup(item => item.Id);
+        var next = replacement.ToLookup(item => item.Id);
+        var changedIds = next.Where(group => !previous[group.Key].SequenceEqual(group))
+            .Select(group => group.Key).ToHashSet();
+        var changed = replacement.Where(item => changedIds.Contains(item.Id))
+            .Concat(records.Where(item => !next.Contains(item.Id))).ToArray();
         records.Clear();
         records.AddRange(replacement);
         foreach (var item in changed) Changed?.Invoke(this, item);
