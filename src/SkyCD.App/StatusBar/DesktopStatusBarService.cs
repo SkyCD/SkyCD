@@ -5,7 +5,7 @@ using SkyCD.SDK.Services;
 
 namespace SkyCD.App.StatusBar;
 
-internal sealed class DesktopStatusBarService : IStatusBarService
+internal sealed class DesktopStatusBarService
 {
     private readonly Lock sync = new();
     private readonly List<Display> displays = [];

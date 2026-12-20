@@ -83,12 +83,12 @@ public sealed class PluginServiceRegistrator
                 resolveTranslations: namespaceName => resolver
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
                 loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
-                resolveUserConfigurationService: resolver.Resolve<UserConfigurationServiceResolver>(IfUnresolved.ReturnDefault),
+                resolveUserInterfaceService: pluginId => resolver.Resolve<UserInterfaceServiceResolver>(IfUnresolved.ReturnDefault)?.Invoke(pluginId)
+                    ?? DiscoveredPluginFactory.HeadlessUserInterfaceService,
                 resolveCatalogCollectionProvider: () => resolver.Resolve<PluginCatalogCollectionResolver>(IfUnresolved.ReturnDefault),
                 resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault),
                 resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
-                resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault),
-                resolveStatusBarService: () => resolver.Resolve<IStatusBarService>(IfUnresolved.ReturnDefault)),
+                resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

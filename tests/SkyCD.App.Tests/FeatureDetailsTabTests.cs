@@ -49,9 +49,8 @@ public class FeatureDetailsTabTests
 
         public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => [];
 
-        public IReadOnlyList<DetailsColumnContribution> DetailsColumns => [];
+        public IReadOnlyList<IDetailsColumn> DetailsColumns => [];
 
-        public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => [];
 
         public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) =>
         [

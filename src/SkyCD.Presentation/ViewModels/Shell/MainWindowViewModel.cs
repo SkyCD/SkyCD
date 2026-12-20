@@ -401,7 +401,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         browserThumbnailProvider = new CatalogThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         this.collectionService = this.collectionRepository is not null
             ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
-                contributedFieldsFactory: BuildContributedSearchFields)
+                contributedFieldsFactory: GetDetailsColumns, projectItem: ToCatalogItem)
             : null;
 
         EnsureSeedData();
@@ -719,7 +719,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshToolbarMenu();
         RefreshTopMenuState();
         RaiseToolbarItemsChanged();
-        DetailsColumnsCatalog.SetContributedColumns(manager.GetDetailsColumns().Select(contribution =>
+        DetailsColumnsCatalog.SetContributedColumns(manager.GetDetailsColumns().Where(contribution => contribution.IsVisibleInDetails).Select(contribution =>
             new DetailsColumnDefinition
             {
                 Id = contribution.Key,
@@ -727,7 +727,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 ValuePath = "Plugin:" + contribution.Key,
                 Width = new Avalonia.Controls.GridLength(140, Avalonia.Controls.GridUnitType.Pixel),
                 ValueSelector = item => item is CatalogDocument document
-                    ? contribution.SelectValue(ToCatalogItem(document))
+                    ? contribution.GetValue(ToCatalogItem(document))
                     : null
             }));
         OnPropertyChanged(nameof(BrowserDetailsColumns));
@@ -1439,16 +1439,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public CatalogFindDialogViewModel CreateCatalogFindDialogViewModel() =>
         new(GetAllCatalogEntries(), NavigateToFindResult);
 
-    private IReadOnlyList<ContributedSearchFieldDefinition> BuildContributedSearchFields() =>
-        catalogFeatures?.GetAdvancedSearchFields()
-            .Select(field => new ContributedSearchFieldDefinition(
-                field.Key,
-                field.Title,
-                document => field.Matches(ToCatalogItem(document)),
-                field.SelectValue is null
-                    ? null
-                    : document => field.SelectValue(ToCatalogItem(document))))
-            .ToArray() ?? [];
+    internal IReadOnlyList<IDetailsColumn> GetDetailsColumns() => catalogFeatures?.GetDetailsColumns() ?? [];
 
     public string? ResolveAddToListParentId(AddToListTargetPlacement placement, string? targetParentId)
     {

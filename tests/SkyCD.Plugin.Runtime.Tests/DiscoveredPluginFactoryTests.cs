@@ -78,6 +78,13 @@ public sealed class DiscoveredPluginFactoryTests
         var beforeRegistration = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
         Assert.Empty(beforeRegistration.Capabilities.OfType<FileFormatServiceCapability>());
         Assert.Null(Assert.Single(beforeRegistration.Capabilities.OfType<OptionalCatalogServiceCapability>()).Catalog);
+        var headlessUi = Assert.Single(beforeRegistration.Capabilities.OfType<UserInterfaceCapability>()).UserInterface;
+        Assert.Empty(headlessUi.AvailableDetailsColumns);
+        using var message = headlessUi.ShowStatusMessage("Starting");
+        using var progress = headlessUi.ShowStatusProgressBar(10);
+        progress.Report(5);
+        var userInterface = SkyCD.TestSupport.TestUserInterfaceService.Instance;
+        container.RegisterInstance<UserInterfaceServiceResolver>(_ => userInterface);
         var catalog = new StubCatalogCollection();
         var formats = new StubFileFormatService();
         container.RegisterInstance<PluginCatalogCollectionResolver>(_ => catalog);
@@ -88,6 +95,7 @@ public sealed class DiscoveredPluginFactoryTests
         var capability = Assert.Single(plugin.Capabilities.OfType<FileFormatServiceCapability>());
         Assert.Same(catalog, capability.Catalog);
         Assert.Same(formats, capability.FileFormats);
+        Assert.Same(userInterface, Assert.Single(plugin.Capabilities.OfType<UserInterfaceCapability>()).UserInterface);
     }
 
     [Fact]
@@ -535,6 +543,11 @@ public sealed class DiscoveredPluginFactoryTests
     private sealed class TranslationCapability(ITranslationService translations) : IPluginCapability
     {
         public ITranslationService Translations { get; } = translations;
+    }
+
+    private sealed class UserInterfaceCapability(IUserInterfaceService userInterface) : IPluginCapability
+    {
+        public IUserInterfaceService UserInterface { get; } = userInterface;
     }
 
     private sealed class IconCapability(IPluginIconResolver icons) : IPluginCapability

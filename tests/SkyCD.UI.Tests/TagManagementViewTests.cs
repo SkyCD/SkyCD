@@ -407,7 +407,7 @@ public sealed class TagManagementViewTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void ManagerDialog_ShowItemsUsesSearchContractAndNavigates()
+    public void ManagerDialog_ShowItemsFindsExactTagAssignmentsAndNavigates()
     {
         var fixture = CreateFixture();
         var sciFiNoir = fixture.Service.CreateTag("SciFi Noir");
@@ -428,6 +428,8 @@ public sealed class TagManagementViewTests : IDisposable
 
         var match = Assert.Single(dialog.FilterResults);
         Assert.Equal("interstellar", match.Document.Id);
+        Assert.Equal("Library / Movies / Sci-Fi / Interstellar.mkv", match.FullPath);
+        Assert.Equal("Library / Movies / Sci-Fi", match.Context);
         Assert.Equal(LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, 1, "SciFi"), dialog.StatusText);
 
         dialog.SelectedResult = match;
