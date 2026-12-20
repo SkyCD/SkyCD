@@ -168,18 +168,8 @@ public class FeatureContextMenuTests
     private sealed class FakeFeaturePlugin(
         IReadOnlyCollection<MenuContribution> menus,
         IReadOnlyCollection<MenuContribution>? contextMenus = null)
-        : ICatalogFeaturePluginCapability, IMenuPluginCapability
+        : IMenuPluginCapability
     {
-        public event EventHandler? DataChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => [];
-
-        public IReadOnlyList<IDetailsColumn> DetailsColumns => [];
-
 
         public int MenuExecutions { get; private set; }
         public string? LastMenuCommandId { get; private set; }

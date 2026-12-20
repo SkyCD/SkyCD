@@ -205,7 +205,7 @@ public sealed class PluginToolbarTests
         Assert.Equal(ToolbarIconKeys.NewCatalog, command.IconPath);
     }
 
-    private sealed class TestFeature : ICatalogFeaturePluginCapability, IMenuPluginCapability
+    private sealed class TestFeature : IProvidesToolbar, IMenuPluginCapability
     {
         public const string ToolbarId = "test.toolbar";
         public const string CommandId = "test.command";
@@ -213,16 +213,6 @@ public sealed class PluginToolbarTests
         public string IconKey { get; init; } = ToolbarIconKeys.Properties;
 
         public int Executions { get; private set; }
-
-        public event EventHandler? DataChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => [];
-
-        public IReadOnlyList<IDetailsColumn> DetailsColumns => [];
 
 
         public IReadOnlyCollection<MenuContribution> MenuContributions => [];

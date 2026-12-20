@@ -43,8 +43,8 @@ public class CatalogFeatureExtensionManagerTests
     [Fact]
     public void GetDecorations_ConcatenatesAcrossPlugins()
     {
-        var a = new FakeFeatureCapability(decorations: [new TestDecoration("1", "x", false)]);
-        var b = new FakeFeatureCapability(decorations: [new TestDecoration("2", "y", true)]);
+        var a = new DecorationsOnly([new TestDecoration("1", "x", false)]);
+        var b = new DecorationsOnly([new TestDecoration("2", "y", true)]);
 
         var manager = new CatalogFeatureExtensionManager([a, b]);
         var decorations = manager.GetDecorations([Entry("1"), Entry("2"), Entry("unsupported")]);
@@ -69,7 +69,7 @@ public class CatalogFeatureExtensionManagerTests
     public void GetDecorations_IsolatesFailingPlugin()
     {
         var failing = new FakeFeatureCapability(decorations: [new ItemNameDecoration(throwOnSupport: true)]);
-        var healthy = new FakeFeatureCapability(decorations: [new TestDecoration("1", "x", false)]);
+        var healthy = new DecorationsOnly([new TestDecoration("1", "x", false)]);
         var manager = new CatalogFeatureExtensionManager([failing, healthy]);
 
         Assert.Equal("1", Assert.Single(manager.GetDecorations([Entry()])).EntryId);
@@ -86,19 +86,6 @@ public class CatalogFeatureExtensionManagerTests
 
         Assert.Single(columns);
         Assert.Equal("k", columns[0].Key);
-    }
-
-    [Fact]
-    public void DataChanged_ForwardsFromCapability()
-    {
-        var capability = new FakeFeatureCapability();
-        var manager = new CatalogFeatureExtensionManager([capability]);
-        var raised = false;
-        manager.DataChanged += (_, _) => raised = true;
-
-        capability.RaiseDataChanged();
-
-        Assert.True(raised);
     }
 
     [Fact]
@@ -215,16 +202,19 @@ public class CatalogFeatureExtensionManagerTests
             throw new UnsupportedCatalogComparisonException(comparisonMethod);
     }
 
+    private sealed class DecorationsOnly(IReadOnlyCollection<ICatalogItemDecoration> decorations) : IProvidesCatalogItemDecorations
+    {
+        public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => decorations;
+    }
+
     private sealed class FakeFeatureCapability(
         IReadOnlyCollection<ICatalogItemDecoration>? decorations = null,
         IReadOnlyList<IDetailsColumn>? columns = null,
         IReadOnlyList<MenuContribution>? commands = null,
         IReadOnlyList<ICatalogItemPropertiesTab>? tabs = null,
         bool columnsError = false,
-        IReadOnlyList<ToolbarContribution>? toolbars = null) : ICatalogFeaturePluginCapability, IMenuPluginCapability
+        IReadOnlyList<ToolbarContribution>? toolbars = null) : IProvidesCatalogItemDecorations, IProvidesDetailsColumns, IProvidesToolbar, IProvidesPropertiesTabs, IMenuPluginCapability
     {
-        public event EventHandler? DataChanged;
-
         public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
         public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations =>
@@ -252,8 +242,6 @@ public class CatalogFeatureExtensionManagerTests
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public void RaiseDataChanged() => DataChanged?.Invoke(this, EventArgs.Empty);
 
         public void RaiseDetailsTabRequested(EntryDetailsTabRequestEventArgs args) =>
             DetailsTabRequested?.Invoke(this, args);

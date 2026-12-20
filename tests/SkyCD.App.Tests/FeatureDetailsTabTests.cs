@@ -38,19 +38,9 @@ public class FeatureDetailsTabTests
         requested.Dialog.Dispose();
     }
 
-    private sealed class FakeDetailsFeaturePlugin : ICatalogFeaturePluginCapability, IMenuPluginCapability
+    private sealed class FakeDetailsFeaturePlugin : IProvidesPropertiesTabs, IMenuPluginCapability
     {
-        public event EventHandler? DataChanged
-        {
-            add { }
-            remove { }
-        }
-
         public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
-
-        public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => [];
-
-        public IReadOnlyList<IDetailsColumn> DetailsColumns => [];
 
 
         public IReadOnlyList<ICatalogItemPropertiesTab> GetEntryDetailsTabs(CatalogItem entry) =>

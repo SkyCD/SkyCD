@@ -35,8 +35,8 @@ public sealed class MainWindowStartupRestoreTests
     public void FeatureDataChanges_DoNotRebuildTheViewWhileTheCatalogLoads()
     {
         var handler = ExtractMethod(
-            ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "Shell", "MainWindowViewModel.cs"),
-            "private void OnCatalogFeatureDataChanged(");
+            ReadRepoFile("src", "SkyCD.Presentation", "ViewModels", "Scanning", "MainWindowViewModel.LiveSources.cs"),
+            "internal void RefreshAfterPluginItemPropertyEdit(");
 
         var loadingGuard = handler.IndexOf("if (IsCatalogLoading)", StringComparison.Ordinal);
         var refreshTree = handler.IndexOf("RefreshTreeNodes();", StringComparison.Ordinal);

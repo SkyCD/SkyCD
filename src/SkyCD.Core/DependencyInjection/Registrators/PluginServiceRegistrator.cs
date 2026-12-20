@@ -267,10 +267,10 @@ public sealed class PluginServiceRegistrator
             plugin.Capabilities.OfType<IContentFilterCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        // Catalog feature contributions (decorations, columns, search fields, entry commands) aggregate over
+        // Catalog feature contributions (decorations, columns, search fields, toolbars and tabs) aggregate over
         // enabled plugins. The manager is domain-neutral: no specific feature is referenced.
         registrator.RegisterInstance(new CatalogFeatureExtensionManager(plugins.SelectMany(plugin =>
-            plugin.Capabilities.OfType<ICatalogFeaturePluginCapability>())),
+            plugin.Capabilities)),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<MediaRootMetadataProvider>(resolver => new MediaRootMetadataProvider(

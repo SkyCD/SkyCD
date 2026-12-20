@@ -712,12 +712,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(manager);
         if (catalogFeatures is not null)
         {
-            catalogFeatures.DataChanged -= OnCatalogFeatureDataChanged;
             catalogFeatures.DetailsTabRequested -= OnCatalogFeatureDetailsTabRequested;
         }
 
         catalogFeatures = manager;
-        manager.DataChanged += OnCatalogFeatureDataChanged;
         manager.DetailsTabRequested += OnCatalogFeatureDetailsTabRequested;
         RefreshToolbarMenu();
         RefreshTopMenuState();
@@ -752,33 +750,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         return catalogSourceHost.BindItem(item, repository, openCatalogState.Generation,
             () => ObjectDisposedException.ThrowIf(isDisposed, this), pluginId);
-    }
-
-    private void OnCatalogFeatureDataChanged(object? sender, EventArgs e)
-    {
-        // Feature plugins raise this from their own threads (dialog close, import worker); the catalog
-        // collections are bound to the UI and can only be refreshed there.
-        if (!Dispatcher.UIThread.CheckAccess())
-        {
-            Dispatcher.UIThread.Post(() => OnCatalogFeatureDataChanged(sender, e));
-            return;
-        }
-
-        if (isDisposed)
-        {
-            return;
-        }
-
-        if (IsCatalogLoading)
-        {
-            // The open handler replaces this catalog and view model when the load completes, so rebuilding
-            // the outgoing tree here would only block the dispatcher while the window loads (#1109).
-            return;
-        }
-
-        RefreshTreeNodes();
-        RefreshBrowserItemsForSelection();
-        RefreshTopMenuState();
     }
 
     private void OnCatalogFeatureDetailsTabRequested(object? sender, EntryDetailsTabRequestEventArgs e)
@@ -975,6 +946,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _ = SuspendBackgroundMediaSyncAsync();
         localizationSubscription.Dispose();
         openCatalogState?.UnsavedChangesChanged -= OnOpenCatalogUnsavedChangesChanged;
+        if (catalogFeatures is not null)
+        {
+            catalogFeatures.DetailsTabRequested -= OnCatalogFeatureDetailsTabRequested;
+        }
         if (SelectedTreeNode is { } selectedNode)
         {
             selectedNode.Children.CollectionChanged -= OnSelectedTreeChildrenChanged;
