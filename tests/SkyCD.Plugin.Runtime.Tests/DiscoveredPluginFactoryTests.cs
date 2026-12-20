@@ -13,6 +13,7 @@ using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Media;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities;
@@ -470,7 +471,7 @@ public sealed class DiscoveredPluginFactoryTests
         public SkyCD.SDK.Properties.PropertiesCollection Properties => new();
         public string Id => "stub";
         public ICatalogItemsCollection Items => this;
-        public IActionLogCollection ActionLog { get; } = new ActionLogSnapshot([]);
+        public IActionLogCollection ActionLog { get; } = new InMemoryActionLogCollection();
         public void Dispose() { }
 
         public Type ElementType => query.ElementType;
