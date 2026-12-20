@@ -19,7 +19,7 @@ public sealed class BuiltInMetadataGathererTests
         using var input = new MetadataGatheringInput { FileName = "photo.png", MimeType = stored };
         var manager = new MediaExtensionManager([]);
 
-        await manager.ProcessBuiltInsAsync(MetadataTarget.Text("photo.png"), input, properties);
+        await manager.ProcessBuiltInsAsync(input, properties);
 
         Assert.Equal("image/png", properties[KnownPropertyKeys.MimeType]);
     }
@@ -31,7 +31,7 @@ public sealed class BuiltInMetadataGathererTests
         using var input = new MetadataGatheringInput { FileName = "photo.png", MimeType = "application/pdf" };
         var manager = new MediaExtensionManager([]);
 
-        await manager.ProcessBuiltInsAsync(MetadataTarget.Text("photo.png"), input, properties);
+        await manager.ProcessBuiltInsAsync(input, properties);
 
         Assert.Equal("application/pdf", properties[KnownPropertyKeys.MimeType]);
     }
@@ -44,7 +44,7 @@ public sealed class BuiltInMetadataGathererTests
         var manager = new MediaExtensionManager([]);
         manager.SetExtensionMimeTypeResolver(extension => extension == ".config" ? "text/plain" : null);
 
-        await manager.ProcessBuiltInsAsync(MetadataTarget.Text("config"), input, properties);
+        await manager.ProcessBuiltInsAsync(input, properties);
 
         Assert.Equal("text/x-git-config", properties[KnownPropertyKeys.MimeType]);
     }
@@ -61,7 +61,7 @@ public sealed class BuiltInMetadataGathererTests
             MimeType = "application/octet-stream"
         };
 
-        var results = await manager.ProcessAsync(MetadataTarget.Text("photo.png"), input,
+        var results = await manager.ProcessAsync(input,
             _ => Task.FromResult(System.IO.Stream.Null), properties);
 
         Assert.Equal("image/png", properties[KnownPropertyKeys.MimeType]);
@@ -80,12 +80,8 @@ public sealed class BuiltInMetadataGathererTests
 
         public bool IsSupported(MetadataGatheringInput input) => input.FileName is not null;
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, CancellationToken cancellationToken) =>
-            Task.FromResult(MetadataGatheringResult.Success(SourceId));
-
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             InputMimeType = input.MimeType;
             properties.TryGetValue(KnownPropertyKeys.MimeType, out var mimeType);

@@ -24,7 +24,7 @@ public sealed class ConfigFileMimeTypeGathererTests
         var manager = new MediaExtensionManager([]);
         manager.SetExtensionMimeTypeResolver(_ => null);
 
-        await manager.ProcessBuiltInsAsync(MetadataTarget.Text(input.FileName!), input, properties);
+        await manager.ProcessBuiltInsAsync(input, properties);
 
         Assert.Equal(expected, properties.GetValueOrDefault(KnownPropertyKeys.MimeType));
     }
@@ -36,7 +36,7 @@ public sealed class ConfigFileMimeTypeGathererTests
         using var input = new MetadataGatheringInput { FileName = "fstab" };
         var manager = new MediaExtensionManager([]);
 
-        await manager.ProcessBuiltInsAsync(MetadataTarget.Text("fstab"), input, properties);
+        await manager.ProcessBuiltInsAsync(input, properties);
 
         Assert.Equal("text/x-fstab", properties[KnownPropertyKeys.MimeType]);
     }

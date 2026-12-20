@@ -212,7 +212,7 @@ public class PropertiesWindowDescriptionRowTests
         public string DisplayName => "Description";
         public bool IsOptIn => true;
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             properties[KnownPropertyKeys.Description] = "Pavyzdinis sugeneruotas aprašymas.";

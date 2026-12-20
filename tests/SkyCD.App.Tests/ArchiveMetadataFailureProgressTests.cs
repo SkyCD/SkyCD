@@ -148,11 +148,8 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
         public string SourceId => GetType().Name;
         public string DisplayName => SourceId;
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
-
-        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            MetadataGatheringInput input, CancellationToken cancellationToken)
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             input.IndexQueue!.Enqueue(await GetWorkItemsAsync(input.IndexSource!, cancellationToken));
             return MetadataGatheringResult.Success(SourceId);
@@ -205,8 +202,8 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
     {
         public override TestFileGathererOptions FileOutput { get; } = new TestFileGathererOptions("fixture.text", 1) { Extensions = [".txt"] };
 
-        public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
+        public override async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             var length = (long)properties["Length"];
             await input.Stream.ReadExactlyAsync(new byte[length], cancellationToken);

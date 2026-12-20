@@ -77,7 +77,7 @@ public sealed class IndexWorkItemSequence
             {
                 FileName = item.Name
             };
-            var results = await media.ProcessAsync(MetadataTarget.Text(item.Name), input, item.OpenSource,
+            var results = await media.ProcessAsync(input, item.OpenSource,
                 properties, length: item.SizeBytes, cancellationToken: cancellationToken,
                 selection: MediaProviderSelection.StandardMetadata).ConfigureAwait(false);
             indexed.Add(new IndexedWorkItem(item.Name, item.SizeBytes, item.ModifiedUtc, results)
@@ -94,9 +94,6 @@ public sealed class IndexWorkItemSequence
     {
         try
         {
-            var target = request.SourcePath is { } path && Path.IsPathFullyQualified(path)
-                ? MetadataTarget.FilePath(path)
-                : MetadataTarget.Text(request.FileName);
             var queue = new WorkItemQueue();
             try
             {
@@ -108,7 +105,7 @@ public sealed class IndexWorkItemSequence
                     Path = request.SourcePath,
                     MimeType = MetadataGathererInput.Prepare(snapshot, cancellationToken)
                 };
-                var result = await MetadataGathererInput.GatherAsync(provider, target, snapshot, cancellationToken, input)
+                var result = await MetadataGathererInput.GatherAsync(provider, snapshot, cancellationToken, input)
                     .ConfigureAwait(false);
                 if (result is not null)
                     return queue.CreateSet();

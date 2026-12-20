@@ -225,8 +225,7 @@ public sealed class PluginFailureReportingTests
                 [new MediaProvider("test.preview", "1.0", new ThrowingPreviewCapability())]);
 
             using var input = new MetadataGatheringInput { FileName = "source.mp4", MimeType = "video/mp4" };
-            var results = await manager.ProcessAsync(
-                MetadataTarget.Text("source.mp4"), input,
+            var results = await manager.ProcessAsync(input,
                 _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])));
 
             var failed = Assert.Single(results, static result => result.Failed);
@@ -248,8 +247,7 @@ public sealed class PluginFailureReportingTests
             [new MediaProvider("test.metadata", "1.0", new ThrowingMetadataCapability())]);
 
         using var input = new MetadataGatheringInput { FileName = "source.mp3", MimeType = "audio/mpeg" };
-        var results = await manager.ProcessAsync(
-            MetadataTarget.Text("source.mp3"), input,
+        var results = await manager.ProcessAsync(input,
             _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])));
 
         var failed = Assert.Single(results, static result => result.Failed);
@@ -266,15 +264,15 @@ public sealed class PluginFailureReportingTests
     {
         public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.preview", 1) { Extensions = [".mp4"] };
 
-        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("preview failure");
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken) => throw new InvalidOperationException("preview failure");
     }
 
     private sealed class ThrowingMetadataCapability : FixtureFileGatherer
     {
         public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.metadata", 1) { Extensions = [".mp3"], ContentTypes = ["audio/mpeg"] };
 
-        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("metadata failure");
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken) => throw new InvalidOperationException("metadata failure");
     }
 }

@@ -275,8 +275,8 @@ public sealed class MediaCapabilityTests
 
     private sealed class HeaderAndTailGatherer() : TestFileGatherer("script", new TestFileGathererOptions("script", 1) { Extensions = [".script"] })
     {
-        public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken token)
+        public override async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken token)
         {
             var bytes = new byte[8];
             await input.Stream.ReadExactlyAsync(bytes.AsMemory(0, 4), token);
@@ -312,8 +312,8 @@ public sealed class MediaCapabilityTests
     private sealed class BlockedMediaCapability(TaskCompletionSource entered, TaskCompletionSource release)
         : TestFileGatherer("blocked", new TestFileGathererOptions("blocked", 1) { Extensions = [".fake"] })
     {
-        public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken token)
+        public override async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken token)
         {
             _ = input.Stream;
             entered.TrySetResult();
@@ -337,16 +337,13 @@ public sealed class MediaCapabilityTests
         long length = 3, MediaExecutionLimits? limits = null, CancellationToken cancellationToken = default)
     {
         var fileName = sourcePath is not null ? Path.GetFileName(sourcePath) : "source" + extension;
-        var target = sourcePath is not null && Path.IsPathFullyQualified(sourcePath)
-            ? MetadataTarget.FilePath(sourcePath)
-            : MetadataTarget.Text(fileName);
         using var input = new MetadataGatheringInput
         {
             FileName = fileName,
             Path = sourcePath,
             MimeType = mimeType
         };
-        return manager.ProcessAsync(target, input, open, length: length, cancellationToken: cancellationToken,
+        return manager.ProcessAsync(input, open, length: length, cancellationToken: cancellationToken,
             limits: limits, selection: selection);
     }
 
@@ -366,10 +363,8 @@ public abstract class TestFileGatherer(string id, TestFileGathererOptions descri
     public bool IsOptIn => descriptor.IsOptIn;
     public virtual bool IsSupported(MetadataGatheringInput input) =>
         input.MatchesFile(SupportedExtensions, SupportedContentTypes);
-    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        CancellationToken token) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
-    public abstract Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        MetadataGatheringInput input, CancellationToken token);
+    public abstract Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken token);
 }
 
 public sealed class FakeMediaCapability()
@@ -378,8 +373,8 @@ public sealed class FakeMediaCapability()
     public bool Delay { get; init; }
     public bool Fail { get; init; }
 
-    public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        MetadataGatheringInput input, CancellationToken token)
+    public override async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken token)
     {
         if (Fail) throw new IOException("Private plugin failure");
         if (Delay) await Task.Delay(Timeout.Infinite, token);
@@ -401,14 +396,14 @@ public sealed class FakeLocalMetadataCapability()
     public override bool IsSupported(MetadataGatheringInput input) =>
         input.FileName is not null && input.Path is { } path && Path.IsPathFullyQualified(path);
 
-    public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        MetadataGatheringInput input, CancellationToken token)
+    public override Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken token)
     {
         Calls++;
         properties.TryGetValue(KnownPropertyKeys.MimeType, out var contentType);
         properties.TryGetValue("Length", out var length);
-        Context = (target.Value, input.FileExtension, contentType, length);
-        properties["evidence"] = InvalidValue ? new object() : target.Value;
+        Context = (input.Path ?? input.FileName!, input.FileExtension, contentType, length);
+        properties["evidence"] = InvalidValue ? new object() : input.Path ?? input.FileName!;
         return Task.FromResult(MetadataGatheringResult.Success(SourceId));
     }
 }
@@ -418,8 +413,8 @@ public sealed class FakePreviewCapability()
 {
     public byte[] Bytes { get; } = [1, 2, 3];
 
-    public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        MetadataGatheringInput input, CancellationToken token)
+    public override Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken token)
     {
         properties[KnownPropertyKeys.CoverImage] = new byte[] { 4, 5, 6 };
         properties[KnownPropertyKeys.Thumbnail] = Bytes;
@@ -437,13 +432,13 @@ public sealed class FakeLocalPreviewCapability()
     public override bool IsSupported(MetadataGatheringInput input) =>
         input.FileName is not null && input.Path is { } path && Path.IsPathFullyQualified(path);
 
-    public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        MetadataGatheringInput input, CancellationToken token)
+    public override Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken token)
     {
         Calls++;
         properties.TryGetValue(KnownPropertyKeys.MimeType, out var contentType);
         properties.TryGetValue("Length", out var length);
-        Context = (target.Value, input.FileExtension, contentType, length);
+        Context = (input.Path ?? input.FileName!, input.FileExtension, contentType, length);
         properties[KnownPropertyKeys.Thumbnail] = Bytes;
         return Task.FromResult(MetadataGatheringResult.Success(SourceId));
     }
@@ -452,8 +447,8 @@ public sealed class FakeLocalPreviewCapability()
 public sealed class ProbeAcceptingMetadataCapability()
     : TestFileGatherer("probe-accept", new TestFileGathererOptions("probe-accept", 1) { Extensions = [".probe"] })
 {
-    public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        MetadataGatheringInput input, CancellationToken token)
+    public override async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken token)
     {
         var bytes = new byte[4];
         await input.Stream.ReadExactlyAsync(bytes, token);
@@ -466,8 +461,8 @@ public sealed class ProbeAcceptingMetadataCapability()
 public sealed class ProbeRejectingMetadataCapability()
     : TestFileGatherer("probe-reject", new TestFileGathererOptions("probe-reject", 1) { Extensions = [".probe"] })
 {
-    public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        MetadataGatheringInput input, CancellationToken token)
+    public override async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken token)
     {
         var bytes = new byte[4];
         await input.Stream.ReadExactlyAsync(bytes, token);

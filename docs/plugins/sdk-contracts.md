@@ -119,8 +119,7 @@ envelope so the catalog can be unlocked later.
     `Path`, `MimeType`, `FileExtension`, `GroupKey`), a bounded `Stream` or `OpenFileStream`, a
     `Path` for media sources, an `IndexSource` for archive indexing, an `IndexQueue` for contributed
     items and progress. Check input facts there and do I/O during gathering.
-  - `GatherAsync` receives a `MetadataTarget` (kind `Text`, `FilePath` or `Url` and its value), an
-    editable properties dictionary and the same input. The dictionary starts from the entry's
+  - `GatherAsync` receives the same `MetadataGatheringInput` (including `Path` for paths or URLs) and an editable properties dictionary. The dictionary starts from the entry's
     current properties: write catalog fields (use `KnownPropertyKeys`) and preview images, and the
     host infers the value type (string, long, double, bool, DateTimeOffset or an encoded byte
     array). Return `MetadataGatheringResult.Skip` when intentionally declining the input and throw

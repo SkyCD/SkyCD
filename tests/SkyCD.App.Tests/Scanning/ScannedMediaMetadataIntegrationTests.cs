@@ -60,11 +60,8 @@ public sealed class ScannedMediaMetadataIntegrationTests
         public string DisplayName => "Scanned fixture";
         public bool IsSupported(MetadataGatheringInput input) => input.FileName is null && input.Path is not null && input.IndexQueue is not null;
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
-
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            MetadataGatheringInput input, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             properties[KnownPropertyKeys.Title] = "Scanned medium";
             input.IndexQueue!.Enqueue(new IndexWorkItemSet([

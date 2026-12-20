@@ -25,7 +25,7 @@ public sealed class MetadataProviderPriorityTests
             }]);
         var path = Path.GetFullPath("file.test");
         using var input = new MetadataGatheringInput { FileName = "file.test", Path = path };
-        var captured = await manager.ProcessAsync(MetadataTarget.FilePath(path), input,
+        var captured = await manager.ProcessAsync(input,
             _ => Task.FromResult<Stream>(new MemoryStream()));
 
         Assert.Equal(["z", "a"], invoked);
@@ -49,7 +49,7 @@ public sealed class MetadataProviderPriorityTests
 
         var path = Path.GetFullPath("file.test");
         using var input = new MetadataGatheringInput { FileName = "file.test", Path = path };
-        var results = await manager.ProcessAsync(MetadataTarget.FilePath(path), input,
+        var results = await manager.ProcessAsync(input,
             _ => Task.FromResult<Stream>(new MemoryStream()));
 
         Assert.Equal(2, results.Count);
@@ -71,7 +71,7 @@ public sealed class MetadataProviderPriorityTests
         public int GatheringPriority => FileOutput.Priority;
         public bool IsOptIn => FileOutput.IsOptIn;
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             onExtract();
@@ -92,10 +92,10 @@ public sealed class MetadataProviderPriorityTests
         public int GatheringPriority => FileOutput.Priority;
         public bool IsOptIn => FileOutput.IsOptIn;
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
-            Assert.Equal(MetadataTargetKind.FilePath, target.Kind);
+            Assert.True(Path.IsPathFullyQualified(input.Path!));
             onExtract();
             edit?.Invoke(properties);
             if (id is not null) properties["ImdbId"] = id;

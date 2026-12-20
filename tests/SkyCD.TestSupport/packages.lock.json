@@ -4,9 +4,9 @@
     "net10.0": {
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.112, 3.0.0-alpha.112]",
-        "resolved": "3.0.0-alpha.112",
-        "contentHash": "kFjBuab2nztj6U0XImX2AxSRxDaSQmqqC4oOgcOfJ8Mi5QUMABG1QsB8EzlMPBY2by9AK9Sk88Xo6b030Rpg3w=="
+        "requested": "[3.0.0-alpha.113, 3.0.0-alpha.113]",
+        "resolved": "3.0.0-alpha.113",
+        "contentHash": "56HyNim9qHJLFjYZmoSqhUNEAhKQCRQ+XCwK7p/bQU9aOlnuMgL2x3oFk2DLTeV+pXMkvlGmZJrgs1mrp/8afg=="
       },
       "SkyCD.Testing": {
         "type": "Direct",

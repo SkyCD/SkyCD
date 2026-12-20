@@ -38,7 +38,6 @@ public sealed class RemoteMetadataSourceTests
         var outcome = await service.CollectAsync(entry, [entry]);
 
         Assert.True(outcome.Stored);
-        Assert.Equal(MetadataTargetKind.FilePath, provider.Target!.Kind);
         Assert.NotNull(provider.Path);
         Assert.EndsWith("manual.pdf", provider.Path);
         Assert.Equal("manual.pdf", provider.FileName);
@@ -50,16 +49,14 @@ public sealed class RemoteMetadataSourceTests
 
     private sealed class CapturingGatherer : FixtureFileGatherer
     {
-        public MetadataTarget? Target { get; private set; }
         public string? Path { get; private set; }
         public string? FileName { get; private set; }
         public long Length { get; private set; }
         public override TestFileGathererOptions FileOutput => new("test.capture", 1) { Extensions = [".pdf"] };
 
-        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
-            Target = target;
             Path = input.Path;
             FileName = input.FileName;
             Length = (long)properties["Length"]!;

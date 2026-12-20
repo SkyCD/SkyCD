@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Indexing;
-using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.Host.Media;
 
@@ -42,9 +40,8 @@ public sealed class MediaRootMetadataProvider : IMediaRootMetadataProvider
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(properties);
-        var target = ToTarget(input, properties);
         var collected = new Dictionary<string, object?>(properties, StringComparer.Ordinal);
-        var results = await media.ProcessAsync(target, input, properties: collected, cancellationToken: cancellationToken,
+        var results = await media.ProcessAsync(input, properties: collected, cancellationToken: cancellationToken,
             indexing: includeIndexing ? workItems : null).ConfigureAwait(false);
         return results.Where(result => !result.Failed).Select(result =>
             new MediaRootProviderCapture(result.PluginId, result.PluginVersion, result.Capability,
@@ -53,16 +50,5 @@ public sealed class MediaRootMetadataProvider : IMediaRootMetadataProvider
                 Properties = result.Properties ?? new Dictionary<string, object>(),
                 IndexedItems = result.IndexedItems
             }).ToArray();
-    }
-
-    private static MetadataTarget ToTarget(MetadataGatheringInput input, IReadOnlyDictionary<string, object?> properties)
-    {
-        if (input.Path is { Length: > 0 } location)
-        {
-            if (Path.IsPathFullyQualified(location)) return MetadataTarget.FilePath(location);
-            if (Uri.TryCreate(location, UriKind.Absolute, out var url))
-                return url.IsFile ? MetadataTarget.FilePath(url.LocalPath) : MetadataTarget.Url(location);
-        }
-        return MetadataTarget.Text(properties.TryGetValue(KnownPropertyKeys.Name, out var name) ? name?.ToString() ?? string.Empty : string.Empty);
     }
 }
