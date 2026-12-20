@@ -12,6 +12,7 @@ using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities.Catalog;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -134,7 +135,7 @@ public class FilePluginMenuTests
     }
 
     private static bool HasSingleCatalogFile(MenuCommandAvailabilityContext context) =>
-        context.Selection is [{ Kind: CatalogRecordKind.File }];
+        context.Selection is [{ Kind: CatalogItemKind.File }];
 
     private static IReadOnlyList<CatalogDocument> Catalog()
     {
@@ -227,7 +228,7 @@ public class FilePluginMenuTests
     {
         public string? LastEntryId { get; private set; }
 
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> MenuContributions =>
         [
             new MenuContribution("demo.nfo", "Generate .nfo...", "File", 10, requiresLocalFile)
             {

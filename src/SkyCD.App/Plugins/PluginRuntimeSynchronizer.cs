@@ -11,7 +11,7 @@ using SkyCD.Core.Versioning;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
 
@@ -79,16 +79,13 @@ public sealed class PluginRuntimeSynchronizer(
     }
 
     /// <summary>
-    /// Applies persisted settings before starting capabilities of the current discovery pass.
-    /// Discovery rebuilds instances, so the pass before the swap is stopped and the new one started.
+    /// Starts the capabilities of the current discovery pass, stopping the previously discovered instances.
     /// </summary>
     internal void ActivatePlugins() =>
-        ActivatePlugins(pluginManager, ServiceProvider.Resolve<PluginConfigurationManager>(), activation);
+        ActivatePlugins(pluginManager, activation);
 
-    internal static void ActivatePlugins(PluginManager pluginManager, PluginConfigurationManager configuration,
-        PluginActivationService activation)
+    internal static void ActivatePlugins(PluginManager pluginManager, PluginActivationService activation)
     {
-        configuration.RefreshConsumers();
         Task.Run(() => activation.ApplyAsync(pluginManager.Plugins))
             .GetAwaiter()
             .GetResult();

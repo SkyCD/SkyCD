@@ -18,6 +18,7 @@ using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
@@ -61,7 +62,8 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         PropertiesCollection? protectedProperties = null;
         foreach (var (name, value) in document.Properties)
         {
-            var protectedValue = service.PrepareCatalogProperty(name, value);
+            var hasBaseline = document.Properties.TryGetOriginalStoredValue(name, out var baseline);
+            var protectedValue = service.PrepareCatalogProperty(name, value, hasBaseline, baseline);
             if (!ReferenceEquals(protectedValue, value))
             {
                 protectedProperties ??= new PropertiesCollection(document.Properties);
@@ -75,7 +77,35 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         }
 
         CatalogPropertyProtection.UseCatalogPassword(password);
-        return document.WithProperties(protectedProperties);
+        return document.WithStorageProperties(protectedProperties);
+    }
+
+    public CatalogPropertiesDocument ProtectForStorage(CatalogPropertiesDocument document)
+    {
+        var password = protectionPassword is null
+            ? CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword
+            : protectionPassword();
+        var service = EncryptedPropertyService.Instance;
+        using var protection = service.Begin(password, secretPropertyNames);
+        PropertiesCollection? protectedProperties = null;
+        foreach (var (name, value) in document.Properties)
+        {
+            var hasBaseline = document.Properties.TryGetOriginalStoredValue(name, out var baseline);
+            var protectedValue = service.PrepareCatalogScopeProperty(name, value, hasBaseline, baseline);
+            if (!ReferenceEquals(protectedValue, value))
+            {
+                protectedProperties ??= new PropertiesCollection(document.Properties);
+                protectedProperties[name] = protectedValue;
+            }
+        }
+
+        if (protectedProperties is null)
+        {
+            return document;
+        }
+
+        CatalogPropertyProtection.UseCatalogPassword(password);
+        return document.WithStorageProperties(protectedProperties);
     }
 
     public FileFormatFilterCollection GetOpenFilters()
@@ -379,7 +409,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(
-        string formatId, string fileName, ICatalogReadRepository catalog,
+        string formatId, string fileName, ICatalog catalog,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, CancellationToken cancellationToken,
         bool requireSuccessfulAssessment = false)
     {
@@ -408,8 +438,8 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         }
     }
 
-    public FileReadResult
-        ReadCatalog(string sourcePath, string? formatId = null, CancellationToken cancellationToken = default)
+    public Task<ICatalog> ReadCatalog(string sourcePath, string? formatId = null,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var provider = formatId is null
@@ -417,34 +447,34 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             : fileFormatProviders.OfType<IFileReader>().FirstOrDefault(reader =>
                 reader.SupportedFormat.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
                 ?? throw new FileFormatNotReadableException(formatId);
-        return ReadCatalog(provider, sourcePath, cancellationToken);
+        return ReadCatalogIntoNewCatalogAsync(provider, sourcePath, cancellationToken);
     }
 
-    private FileReadResult
-        ReadCatalog(IFileReader provider, string sourcePath, CancellationToken cancellationToken)
+    private async Task<ICatalog> ReadCatalogIntoNewCatalogAsync(IFileReader provider, string sourcePath,
+        CancellationToken cancellationToken)
     {
-        var metadata = new Dictionary<string, object?>(StringComparer.Ordinal);
-        return new FileReadResult(ReadCatalogRecordsAsync(provider, sourcePath, metadata, cancellationToken),
-            new ReadOnlyDictionary<string, object?>(metadata));
+        var catalog = new CatalogItemCollection([], fileName: Path.GetFileName(sourcePath),
+            fileFormatId: provider.SupportedFormat.FormatId);
+        await ReadCatalog(provider, sourcePath, catalog, cancellationToken).ConfigureAwait(false);
+        return catalog;
     }
 
-    private async IAsyncEnumerable<CatalogRecord> ReadCatalogRecordsAsync(IFileReader provider, string sourcePath,
-        Dictionary<string, object?> metadata, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private Task ReadCatalog(IFileReader provider, string sourcePath, ICatalog catalog,
+        CancellationToken cancellationToken) =>
+        ReadCatalogCoreAsync(provider, sourcePath, catalog, cancellationToken);
+
+    private async Task ReadCatalogCoreAsync(IFileReader provider, string sourcePath, ICatalog catalog,
+        CancellationToken cancellationToken)
     {
         var formatId = provider.SupportedFormat.FormatId;
         logger?.LogDebug("Reading catalog format {FormatId} with provider {Provider}.",
             formatId, provider.GetType().FullName);
         var password = protectionPassword is null ? CatalogPropertyProtection.DefaultPassword : protectionPassword();
-        var encryption = EncryptedPropertyService.Instance;
-        IAsyncEnumerator<CatalogRecord> reader;
-        IReadOnlyDictionary<string, object?> sourceMetadata;
+        using var protection = EncryptedPropertyService.Instance.Begin(password, secretPropertyNames);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var protection = encryption.Begin(password, secretPropertyNames);
-            var source = provider.ReadAsync(sourcePath, cancellationToken);
-            reader = source.Records.GetAsyncEnumerator(cancellationToken);
-            sourceMetadata = source.Metadata;
+            await provider.ReadAsync(sourcePath, catalog, cancellationToken).ConfigureAwait(false);
         }
         catch (InvalidDataException exception)
         {
@@ -454,66 +484,6 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         {
             ReportReadFailure(provider, exception);
             throw;
-        }
-
-        var readFailed = false;
-        try
-        {
-            while (true)
-            {
-                CatalogRecord record;
-                try
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    // A suspended iterator resumes in the caller's context. Apply protection to each
-                    // provider call without leaving it active while the caller handles the item.
-                    using var protection = encryption.Begin(password, secretPropertyNames);
-                    if (!await reader.MoveNextAsync().ConfigureAwait(false))
-                    {
-                        foreach (var (key, value) in sourceMetadata)
-                        {
-                            metadata.Add(key, value is JsonElement element ? element.Clone() : value);
-                        }
-
-                        break;
-                    }
-
-                    record = reader.Current;
-                }
-                catch (InvalidDataException exception)
-                {
-                    readFailed = true;
-                    throw ReportInvalidCatalogData(provider, exception);
-                }
-                catch (Exception exception)
-                {
-                    readFailed = true;
-                    ReportReadFailure(provider, exception);
-                    throw;
-                }
-
-                yield return record;
-            }
-        }
-        finally
-        {
-            try
-            {
-                using var protection = encryption.Begin(password, secretPropertyNames);
-                await reader.DisposeAsync().ConfigureAwait(false);
-            }
-            catch (InvalidDataException exception) when (!readFailed)
-            {
-                throw ReportInvalidCatalogData(provider, exception);
-            }
-            catch (Exception exception)
-            {
-                ReportReadFailure(provider, exception);
-                if (!readFailed)
-                {
-                    throw;
-                }
-            }
         }
 
         logger?.LogDebug("Catalog format {FormatId} read completed.", formatId);
@@ -543,9 +513,9 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     /// <summary>Writes a catalog beside the destination and replaces it after successful serialization.</summary>
-    public async Task WriteCatalogFileAsync(string formatId, string path, ICatalogReadRepository catalog,
-        IReadOnlyDictionary<string, object?>? metadata = null, bool overwrite = true,
-        CancellationToken cancellationToken = default, bool allowInPlaceFallback = true, Action? verifySource = null)
+    public async Task WriteCatalogFileAsync(string formatId, string path, ICatalog catalog,
+        bool overwrite = true, CancellationToken cancellationToken = default,
+        bool allowInPlaceFallback = true, Action? verifySource = null)
     {
         var destination = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(destination)!;
@@ -566,7 +536,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             }
 
             var target = Path.Combine(staging.FullName, Path.GetFileName(destination));
-            await WriteCatalogAsync(formatId, target, catalog, metadata, cancellationToken).ConfigureAwait(false);
+            await WriteCatalogAsync(formatId, target, catalog, cancellationToken).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
             verifySource?.Invoke();
@@ -630,19 +600,17 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     }
 
     public Task<long> WriteCatalogAsync(string formatId, string destinationPath,
-        ICatalogReadRepository catalog, IReadOnlyDictionary<string, object?>? metadata = null,
-        CancellationToken cancellationToken = default) =>
-        WriteCatalogAsync(formatId, destinationPath, catalog, metadata, BeginWriteProtection, cancellationToken);
+        ICatalog catalog, CancellationToken cancellationToken = default) =>
+        WriteCatalogAsync(formatId, destinationPath, catalog, BeginWriteProtection, cancellationToken);
 
     public Task<long> WriteCatalogPartAsync(string formatId, string destinationPath,
-        ICatalogReadRepository catalog, IReadOnlyDictionary<string, object?>? metadata,
-        string? snapshotPassword, CancellationToken cancellationToken = default) =>
-        WriteCatalogAsync(formatId, destinationPath, catalog, metadata,
+        ICatalog catalog, string? snapshotPassword, CancellationToken cancellationToken = default) =>
+        WriteCatalogAsync(formatId, destinationPath, catalog,
             () => EncryptedPropertyService.Instance.Begin(snapshotPassword, secretPropertyNames, allowRead: false),
             cancellationToken);
 
     private async Task<long> WriteCatalogAsync(string formatId, string destinationPath,
-        ICatalogReadRepository catalog, IReadOnlyDictionary<string, object?>? metadata,
+        ICatalog catalog,
         Func<EncryptedPropertyService.Operation> beginProtection, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -652,8 +620,9 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         using var protection = beginProtection();
         try
         {
-            var bytes = await provider.WriteAsync(destinationPath, new ProtectedCatalogReadRepository(catalog),
-                metadata, cancellationToken).ConfigureAwait(false);
+            var protectedCatalog = new ProtectedCatalogRepository(catalog);
+            var bytes = await provider.WriteAsync(destinationPath, protectedCatalog,
+                cancellationToken).ConfigureAwait(false);
             logger?.LogDebug("Catalog format {FormatId} write completed.", formatId);
             return bytes;
         }

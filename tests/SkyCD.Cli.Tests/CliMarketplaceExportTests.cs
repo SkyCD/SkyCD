@@ -61,7 +61,7 @@ public sealed partial class CliHostTests
         var host = new CliHost(output, error);
 
         var result = await host.TryRunAsync([
-            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-csv"
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "advanced-skycd", "--format", "skycd-csv"
         ]);
 
         Assert.True(result.Handled);
@@ -89,10 +89,10 @@ public sealed partial class CliHostTests
         using var error = new StringWriter();
         var host = new CliHost(output, error);
 
-        await ConvertAsync(["convert", "--in", inputPath, "--out", csvPath, "--in-format", "legacy-ascd"]);
+        await ConvertAsync(["convert", "--in", inputPath, "--out", csvPath, "--in-format", "advanced-skycd"]);
         Assert.StartsWith("NodeId,ParentId,Kind,Name,SizeBytes", await File.ReadAllTextAsync(csvPath));
 
-        await ConvertAsync(["convert", "--in", inputPath, "--out", listPath, "--in-format", "legacy-ascd", "--format", "skycd-csv-list"]);
+        await ConvertAsync(["convert", "--in", inputPath, "--out", listPath, "--in-format", "advanced-skycd", "--format", "skycd-csv-list"]);
         Assert.StartsWith("Name,Path,Kind,SizeBytes,Modified,Description,Disk", await File.ReadAllTextAsync(listPath));
 
         async Task ConvertAsync(string[] args)
@@ -126,7 +126,7 @@ public sealed partial class CliHostTests
         var host = new CliHost(output, error);
 
         var converted = await host.TryRunAsync([
-            "convert", "--in", inputPath, "--out", tablePath, "--in-format", "legacy-ascd", "--format", formatId
+            "convert", "--in", inputPath, "--out", tablePath, "--in-format", "advanced-skycd", "--format", formatId
         ]);
         Assert.Equal(CliExitCodes.Success, converted.ExitCode);
         var tableText = await File.ReadAllTextAsync(tablePath, Encoding.UTF8);
@@ -185,7 +185,7 @@ public sealed partial class CliHostTests
         var host = new CliHost(output, error);
 
         var result = await host.TryRunAsync([
-            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-csv"
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "advanced-skycd", "--format", "skycd-csv"
         ]);
 
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
@@ -215,7 +215,7 @@ public sealed partial class CliHostTests
         var host = new CliHost(output, error);
         var args = new List<string>
         {
-            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-csv"
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "advanced-skycd", "--format", "skycd-csv"
         };
         if (json)
         {
@@ -268,7 +268,7 @@ public sealed partial class CliHostTests
         var host = new CliHost(output, error);
 
         string[] args = [
-            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-csv"
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "advanced-skycd", "--format", "skycd-csv"
         ];
         if (jsonOutput)
         {

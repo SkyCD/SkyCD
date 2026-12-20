@@ -72,8 +72,7 @@ internal static class CatalogMetadataProperties
         key.Equals(KnownPropertyKeys.Description, StringComparison.OrdinalIgnoreCase) ||
         key.Equals(KnownPropertyKeys.Rating, StringComparison.OrdinalIgnoreCase) ||
         key.Equals("Tags", StringComparison.OrdinalIgnoreCase) ||
-        key.Equals("Status", StringComparison.OrdinalIgnoreCase) ||
-        key.Equals(KnownPropertyKeys.ItemLocation, StringComparison.OrdinalIgnoreCase);
+        key.Equals("Status", StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsSearchableProperty(string key, object? value) =>
         !string.IsNullOrWhiteSpace(key) &&
@@ -88,8 +87,7 @@ internal static class CatalogMetadataProperties
         KnownPropertyKeys.RealDirectoryFullName,
         KnownPropertyKeys.RealDirectoryName,
         KnownPropertyKeys.RootDirectory,
-        KnownPropertyKeys.ItemLocation,
-        CatalogRecordProjection.SourceTypeProperty
+        CatalogItemProjection.SourceTypeProperty
     };
 
     private static bool IsImage(string key) =>

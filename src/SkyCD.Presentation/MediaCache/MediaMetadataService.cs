@@ -24,6 +24,7 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Operations;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -136,23 +137,31 @@ public sealed class MediaMetadataService
         }
 
         var gathered = catalogProperties ?? new PropertiesCollection();
-        var detectedTypes = new List<string>();
         var stored = false;
         MediaMetadataOutcome? failure = null;
         var pending = thumbnailProgress is null ? null : new FirstThumbnailForwarder(thumbnailProgress);
         var name = entry.Name ?? Path.GetFileName(path);
+        var baseMimeType = download?.ContentType ??
+            MediaMimeType.Normalize(ReadString(entry.Properties, KnownPropertyKeys.MimeType));
+        var target = Path.IsPathFullyQualified(path)
+            ? MetadataTarget.FilePath(path)
+            : MetadataTarget.Text(name);
         foreach (var selection in new[] { MediaProviderSelection.Standard, MediaProviderSelection.OptInMetadata })
         {
-            var request = MediaExtractionRequest.ForCatalogEntry(
-                entry, token => OpenReadAsync(path, token), catalog, providerSelection: selection,
-                temporarySourcePath: download?.Path, sourceSize: download is null ? null : file.Length,
-                properties: gathered, sourceContentType: download?.ContentType);
             var limits = selection == MediaProviderSelection.OptInMetadata
                 ? new MediaExecutionLimits(SourceBytes: Math.Max(file.Length, 1), Concurrency: 1,
                     TimeoutMilliseconds: int.MaxValue)
                 : download is not null ? manager.GetWholeFileReadLimits(file.Length) : null;
-            var results = await manager.ProcessAsync(request.Item, request.OpenSource, progress, cancellationToken,
-                limits, request.ProviderSelection, request.SourcePath).ConfigureAwait(false);
+            using var input = new MetadataGatheringInput
+            {
+                FileName = entry.Name,
+                Path = path,
+                MimeType = baseMimeType,
+                GroupKey = MediaSourceFingerprint.GroupKeyFor(entry)
+            };
+            var results = await manager.ProcessAsync(target, input,
+                token => OpenReadAsync(path, token), gathered, length: file.Length, progress: progress,
+                cancellationToken: cancellationToken, limits: limits, selection: selection).ConfigureAwait(false);
             var failedGatherer = results.FirstOrDefault(result => result.Failed);
             if (failedGatherer is not null)
             {
@@ -160,9 +169,6 @@ public sealed class MediaMetadataService
                     MediaMetadataSkipReason.Failed, failedGatherer.FailureReason);
             }
 
-            detectedTypes.AddRange(results.Where(result => !result.Failed)
-                .Select(result => result.Properties?.GetValueOrDefault(KnownPropertyKeys.MimeType))
-                .OfType<string>());
             stored |= results.Any(result => !result.Failed || result.Properties is { Count: > 0 });
             if (pending is not null && CatalogMetadataProperties.ReadImage(gathered) is { } preview)
             {
@@ -171,11 +177,10 @@ public sealed class MediaMetadataService
         }
 
         CatalogMetadataProperties.Normalize(gathered);
-        gathered.Remove(KnownPropertyKeys.MimeType);
         if (download is not null)
             gathered[KnownPropertyKeys.MimeType] = download.ContentType;
-        else
-            ApplyDetectedMimeType(entry, gathered, detectedTypes);
+        else if (entry.Type != CatalogDocumentType.File)
+            gathered.Remove(KnownPropertyKeys.MimeType);
         if (catalogProperties is null)
         {
             ApplyCatalogProperties(entry.Properties, gathered);
@@ -211,14 +216,14 @@ public sealed class MediaMetadataService
         CanCollect && string.IsNullOrWhiteSpace(ReadString(entry.Properties, KnownPropertyKeys.FullName)) &&
         GetInspectionMimeType(entry) is not null;
 
-    private (CatalogRecord Record, string MimeType)? ResolveInspection(CatalogDocument entry)
+    private (CatalogItem Record, string MimeType)? ResolveInspection(CatalogDocument entry)
     {
         if (GetInspectionMimeType(entry) is not { } expected)
         {
             return null;
         }
 
-        var record = CatalogRecordProjection.Read(entry, secretNames: secretNames);
+        var record = CatalogItemProjection.Read(entry, secretNames: secretNames);
         if (!Equals(record.Properties.GetValueOrDefault(KnownPropertyKeys.MimeType), expected))
         {
             var properties = new Dictionary<string, object?>(record.Properties, StringComparer.Ordinal)
@@ -234,10 +239,11 @@ public sealed class MediaMetadataService
     private string? GetInspectionMimeType(CatalogDocument entry)
     {
         if (fileSources.Count == 0 || entry.Type != CatalogDocumentType.File ||
-            FileMimeTypeResolver.Resolve(entry) is not { } expected || MediaMimeType.IsGeneric(expected) ||
+            ResolveStoredOrExtensionMimeType(entry) is not { } expected || MediaMimeType.IsGeneric(expected) ||
             ExecutableMimeTypeCatalog.ExecutableMimeTypes.Contains(expected, StringComparer.OrdinalIgnoreCase) ||
             ExecutableMimeTypeCatalog.ExecutableMimeTypes.Contains(
-                FileMimeTypeResolver.FromExtension(Path.GetExtension(entry.Name)), StringComparer.OrdinalIgnoreCase))
+                MimeTypeRegistry.ResolveBundledExtension(Path.GetExtension(entry.Name)),
+                StringComparer.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -245,7 +251,19 @@ public sealed class MediaMetadataService
         return expected;
     }
 
-    private async Task<TemporaryMetadataSource?> TryDownloadForInspectionAsync(CatalogRecord record, string mimeType,
+    private static string? ResolveStoredOrExtensionMimeType(CatalogDocument entry)
+    {
+        var stored = MediaMimeType.Normalize(ReadString(entry.Properties, KnownPropertyKeys.MimeType));
+        if (!MediaMimeType.IsGeneric(stored))
+        {
+            return stored;
+        }
+
+        return MimeTypeRegistry.ResolveBundledExtension(Path.GetExtension(entry.Name)) ??
+               (string.IsNullOrWhiteSpace(stored) ? null : stored);
+    }
+
+    private async Task<TemporaryMetadataSource?> TryDownloadForInspectionAsync(CatalogItem record, string mimeType,
         IOperationProgress? progress, CancellationToken cancellationToken)
     {
         try
@@ -261,7 +279,7 @@ public sealed class MediaMetadataService
         }
     }
 
-    private async Task<Stream> OpenInspectionStreamAsync(CatalogRecord record, CancellationToken cancellationToken)
+    private async Task<Stream> OpenInspectionStreamAsync(CatalogItem record, CancellationToken cancellationToken)
     {
         foreach (var source in fileSources)
         {
@@ -349,19 +367,6 @@ public sealed class MediaMetadataService
     private static string? ReadString(SkyCD.Documents.Collections.PropertiesCollection properties, string key) =>
         properties.TryGetValue(key, out var value) && value is not null ? value.ToString() : null;
 
-    /// <summary>
-    /// Replaces a content-neutral type with a type a detector published from the bytes. A specific stored type
-    /// is never overwritten, and disagreement between detectors keeps the original.
-    /// </summary>
-    internal static void ApplyDetectedMimeType(CatalogDocument entry, IDictionary<string, object?> properties,
-        IReadOnlyList<string> detectedTypes)
-    {
-        if (entry.Type == CatalogDocumentType.File && detectedTypes.Count > 0 &&
-            MediaMimeType.SelectRefined(FileMimeTypeResolver.Resolve(entry), detectedTypes) is { } mimeType)
-        {
-            properties[KnownPropertyKeys.MimeType] = mimeType;
-        }
-    }
 }
 
 public enum MediaMetadataSkipReason

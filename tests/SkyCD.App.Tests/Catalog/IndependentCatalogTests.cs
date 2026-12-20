@@ -11,6 +11,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Extensions;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -30,35 +31,94 @@ public sealed class IndependentCatalogTests
         using var host = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: databases);
         var service = host.ForPlugin("catalog-test");
-        using var active = service.GetCatalogRepository();
-        using (var first = service.GetCatalogRepository("5241545"))
-        using (var second = service.GetCatalogRepository("52415A9"))
+        using var active = service.Active;
+        using (var first = service["5241545"])
+        using (var second = service["52415A9"])
         {
-            await first.ReplaceDocumentsAsync(new[] { new CatalogRecord("same", "First", CatalogRecordKind.File) { Size = 1 } }.ToAsyncEnumerable());
-            await second.ReplaceDocumentsAsync(new[] { new CatalogRecord("same", "Second", CatalogRecordKind.File) { Size = 2 } }.ToAsyncEnumerable());
+            await first.Items.ReplaceAsync(new[] { new CatalogItem("same", "First", CatalogItemKind.File) { Size = 1 } }.ToAsyncEnumerable());
+            await second.Items.ReplaceAsync(new[] { new CatalogItem("same", "Second", CatalogItemKind.File) { Size = 2 } }.ToAsyncEnumerable());
 
-            Assert.Equal("First", (await first.GetDocumentAsync("same"))!.Name);
-            Assert.Equal("Second", (await second.GetDocumentAsync("same"))!.Name);
-            Assert.Equal("Application", (await active.GetDocumentAsync("same"))!.Name);
-            Assert.Equal(1, first.QueryDocuments().Count());
-            Assert.Equal([2L], await second.QueryDocuments().Select(entry => entry.Size).ToListAsync());
+            Assert.Equal("First", (await first.Items.FindByIdAsync("same"))!.Name);
+            Assert.Equal("Second", (await second.Items.FindByIdAsync("same"))!.Name);
+            Assert.Equal("Application", (await active.Items.FindByIdAsync("same"))!.Name);
+            Assert.Single(first.Items);
+            Assert.Equal([2L], await second.Items.Select(entry => entry.Size).ToListAsync());
             Assert.NotNull(databases.GetDatabase().GetCollection("5241545_catalog"));
             Assert.NotNull(databases.GetDatabase().GetCollection("52415A9_catalog"));
         }
 
-        using (var reopened = service.GetCatalogRepository("5241545"))
+        using (var reopened = service["5241545"])
         {
-            Assert.Equal("First", (await reopened.GetDocumentAsync("same"))!.Name);
+            Assert.Equal("First", (await reopened.Items.FindByIdAsync("same"))!.Name);
         }
 
-        var temporary = service.CreateTemporaryCatalogRepository();
+        var temporary = service.CreateTemporary();
         var temporaryCollection = temporary.Id + "_catalog";
-        await temporary.ReplaceDocumentsAsync(new[] { new CatalogRecord("same", "Temporary", CatalogRecordKind.File) }.ToAsyncEnumerable());
-        var query = temporary.QueryDocuments();
+        await temporary.Items.ReplaceAsync(new[] { new CatalogItem("same", "Temporary", CatalogItemKind.File) }.ToAsyncEnumerable());
+        var query = temporary.Items;
         temporary.Dispose();
         Assert.Null(databases.GetDatabase().GetCollection(temporaryCollection));
-        Assert.Throws<ObjectDisposedException>(() => query.Count());
+        Assert.Throws<ObjectDisposedException>(() => query.Count);
         Assert.Equal("Application", application.Get("same")!.Name);
+    }
+
+    [Fact]
+    public async Task CatalogCollectionAndItemsPublishSuccessfulChanges()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var container = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(container);
+        var databases = container.Resolve<DatabaseManager>();
+        using var host = new CatalogServiceHost(new OpenCatalogState(), () => throw new InvalidOperationException(),
+            (_, exception) => throw exception, catalogDatabases: databases);
+        var catalogs = host.ForPlugin("catalog-test");
+        var catalogChanges = new System.Collections.Generic.List<string>();
+        catalogs.Changed += (_, model) => catalogChanges.Add(model.Id);
+        using var catalog = catalogs.CreateTemporary();
+        Assert.Equal(catalog.Id, Assert.Single(catalogChanges));
+        var notifications = System.Threading.Channels.Channel.CreateUnbounded<CatalogItem>();
+        catalog.Items.Changed += (_, item) => notifications.Writer.TryWrite(item);
+        var item = new CatalogItem("item", "First", CatalogItemKind.File);
+        await catalog.Items.ReplaceAsync(new[] { item }.ToAsyncEnumerable());
+        Assert.Equal("First", (await notifications.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5))).Name);
+        await catalog.Items.ReplaceAsync(new[] { item with { Name = "Updated" } }.ToAsyncEnumerable());
+        Assert.Equal("Updated", (await notifications.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5))).Name);
+        await catalog.Items.ReplaceAsync(Array.Empty<CatalogItem>().ToAsyncEnumerable());
+        Assert.Equal("Updated", (await notifications.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5))).Name);
+        catalog.Dispose();
+        Assert.Equal([catalog.Id, catalog.Id], catalogChanges);
+    }
+
+    [Fact]
+    public async Task CatalogItemsSupportIndexerAndCollectionMutations()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var container = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(container);
+        var databases = container.Resolve<DatabaseManager>();
+        var application = container.Resolve<RepositoryManager>().For<CatalogDocument>();
+        var state = new OpenCatalogState();
+        state.Attach((CatalogDocumentRepository)application);
+        using var host = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
+            (_, exception) => throw exception, catalogDatabases: databases);
+        using var catalog = host.ForPlugin("catalog-test")["collections"];
+
+        catalog.Items["first"] = new CatalogItem("first", "First", CatalogItemKind.File) { Size = 1 };
+        catalog.Items.Add(new CatalogItem("second", "Second", CatalogItemKind.File) { Size = 2 });
+        Assert.Equal("First", catalog.Items["first"]?.Name);
+        Assert.Collection(catalog.Items.OrderBy(item => item.Id),
+            item => Assert.Equal("first", item.Id),
+            item => Assert.Equal("second", item.Id));
+        Assert.True(catalog.Items.Contains(new CatalogItem("second", "Other", CatalogItemKind.File)));
+
+        catalog.Items["first"] = new CatalogItem("first", "Updated", CatalogItemKind.File) { Size = 3 };
+        Assert.Equal("Updated", (await catalog.Items.FindByIdAsync("first"))!.Name);
+        Assert.True(catalog.Items.Remove(new CatalogItem("second", "Other", CatalogItemKind.File)));
+        Assert.False(catalog.Items.Remove(new CatalogItem("missing", "Missing", CatalogItemKind.File)));
+        Assert.Null(catalog.Items["second"]);
+
+        catalog.Items.Clear();
+        Assert.Empty(await catalog.Items.GetAll().ToArrayAsync());
     }
 
     [Fact]
@@ -79,8 +139,6 @@ public sealed class IndependentCatalogTests
         secondCatalog.Save("same", new CatalogDocument { Id = "same", Name = "Second" });
         firstRepositories.For<TagDocument>().Save("tag", new TagDocument { Id = "tag", Name = "First tag" });
         secondRepositories.For<TagDocument>().Save("tag", new TagDocument { Id = "tag", Name = "Second tag" });
-        firstRepositories.For<LocationDocument>().Save("location", new LocationDocument { Id = "location", Name = "First location" });
-        secondRepositories.For<LocationDocument>().Save("location", new LocationDocument { Id = "location", Name = "Second location" });
         firstRepositories.For<CatalogWorkingStateDocument>().Save(CatalogWorkingStateDocument.DocumentId,
             new CatalogWorkingStateDocument { LastOpenedCatalogPath = "first.scd" });
         secondRepositories.For<CatalogWorkingStateDocument>().Save(CatalogWorkingStateDocument.DocumentId,
@@ -90,8 +148,6 @@ public sealed class IndependentCatalogTests
         Assert.Equal("Second", secondCatalog.Get("same")!.Name);
         Assert.Equal("First tag", firstRepositories.For<TagDocument>().Get("tag")!.Name);
         Assert.Equal("Second tag", secondRepositories.For<TagDocument>().Get("tag")!.Name);
-        Assert.Equal("First location", firstRepositories.For<LocationDocument>().Get("location")!.Name);
-        Assert.Equal("Second location", secondRepositories.For<LocationDocument>().Get("location")!.Name);
         Assert.Equal("first.scd", firstRepositories.For<CatalogWorkingStateDocument>().Get(CatalogWorkingStateDocument.DocumentId)!.LastOpenedCatalogPath);
         Assert.Equal("second.scd", secondRepositories.For<CatalogWorkingStateDocument>().Get(CatalogWorkingStateDocument.DocumentId)!.LastOpenedCatalogPath);
         Assert.Equal(firstRepositories.For<AppOptionsDocument>().Collection.Name, secondRepositories.For<AppOptionsDocument>().Collection.Name);

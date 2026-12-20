@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.Plugins;
 using SkyCD.Plugin.Runtime.Documents;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Presentation.Plugins;
 using SkyCD.TestSupport;
 using Xunit;

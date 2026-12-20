@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Catalog;
@@ -27,7 +28,7 @@ public partial class MainWindowViewModel
     private readonly Dictionary<string, ToolbarPositionDocument> toolbarPositions = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyList<ToolbarContribution> PluginToolbars =>
-        (catalogFeatures?.GetToolbars() ?? [])
+        (catalogFeatures?.GetToolbars(menuExtensionManager) ?? [])
         .Where(toolbar => !string.IsNullOrWhiteSpace(toolbar.Id)
             && !toolbar.Id.Equals(FileToolbarId, StringComparison.OrdinalIgnoreCase))
         .ToArray();
@@ -40,10 +41,12 @@ public partial class MainWindowViewModel
 
     public string ActiveToolbarId => ActivePluginToolbar?.Id ?? FileToolbarId;
 
-    public IReadOnlyList<ToolbarCustomizationTarget> CreateToolbarCustomizationTargets()
+    public IReadOnlyList<ToolbarCustomizationTarget> CreateToolbarCustomizationTargets(
+        Func<string?, IImage?>? iconResolver = null)
     {
         ToolbarCustomizationTarget Target(string id, string title, IReadOnlyList<ToolbarItemDocument> defaults) =>
-            new(id, title, new ToolbarCustomizationViewModel(GetToolbarCommands(id), GetToolbarEntries(id), defaults));
+            new(id, title, new ToolbarCustomizationViewModel(
+                GetToolbarCommands(id), GetToolbarEntries(id), defaults, iconResolver));
 
         return
         [
@@ -260,15 +263,17 @@ public partial class MainWindowViewModel
     private IReadOnlyList<ToolbarCommandDescriptor> BuildPluginToolbarCommands(ToolbarContribution toolbar, bool trackSelection)
     {
         var features = catalogFeatures!;
-        return features.GetToolbarCommands(toolbar.Id)
-            .Select(binding =>
+        var menus = menuExtensionManager;
+        return toolbar.Buttons.DistinctBy(button => button.CommandId, StringComparer.OrdinalIgnoreCase)
+            .Select(button =>
             {
-                var (button, contribution, executeAsync) = binding;
+                var contribution = menus.GetContextMenuContribution(button.CommandId)!;
                 var command = new AsyncRelayCommand(
-                    token => ReferenceEquals(features, catalogFeatures)
-                        ? ExecuteFeatureEntryCommandAsync(selection => executeAsync(selection, token))
+                    () => ReferenceEquals(features, catalogFeatures) && ReferenceEquals(menus, menuExtensionManager)
+                        ? ExecutePluginMenuCommandAsync(contribution.CommandId, fromContextMenu: true)
                         : Task.CompletedTask,
-                    () => ReferenceEquals(features, catalogFeatures) && CanExecuteFeatureCommand(contribution));
+                    () => ReferenceEquals(features, catalogFeatures) && ReferenceEquals(menus, menuExtensionManager)
+                        && CanExecutePluginMenuContribution(contribution));
                 if (trackSelection)
                 {
                     toolbarPluginCommands.Add(command);

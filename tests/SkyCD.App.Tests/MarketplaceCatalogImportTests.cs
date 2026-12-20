@@ -37,6 +37,7 @@ using Xunit;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.TestSupport;
 using SkyCD.TestFixtures;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -47,18 +48,18 @@ public sealed partial class CatalogImportTests
     [InlineData("legacy-cscd")]
     public async Task LegacyTextImportPreservesCaseDistinctPaths(string formatId)
     {
-        CatalogRecord[] records =
+        CatalogItem[] records =
         [
-            new("upper", "Folder", CatalogRecordKind.Folder),
-            new("upper-file", "z.txt", CatalogRecordKind.File) { ParentId = "upper", Size = 1 },
-            new("lower", "folder", CatalogRecordKind.Folder),
-            new("lower-file", "a.txt", CatalogRecordKind.File) { ParentId = "lower", Size = 1 }
+            new("upper", "Folder", CatalogItemKind.Folder),
+            new("upper-file", "z.txt", CatalogItemKind.File) { ParentId = "upper", Size = 1 },
+            new("lower", "folder", CatalogItemKind.Folder),
+            new("lower-file", "a.txt", CatalogItemKind.File) { ParentId = "lower", Size = 1 }
         ];
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath(formatId == "legacy-cscd" ? "catalog.cscd" : "catalog.scd");
         var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
-        await formats.GetWriterForFormat(formatId).WriteAsync(path, new CatalogRecordCollection(records));
-        var catalog = await CatalogFileImport.ReadAsync(formats.ReadCatalog(path, formatId), CancellationToken.None);
+        await formats.GetWriterForFormat(formatId).WriteAsync(path, new CatalogItemCollection(records));
+        var catalog = await CatalogFileImport.ReadAsync(await formats.ReadCatalog(path, formatId), CancellationToken.None);
 
         var documents = CatalogImport.ExtractCatalogEntriesForFormat(catalog, formatId, () => { });
 
@@ -77,7 +78,7 @@ public sealed partial class CatalogImportTests
     {
         const string formatId = "legacy-scd";
         var manager = new FileFormatManager([new LegacyScdPlugin()]);
-        var payload = await CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
+        var payload = await CatalogFileImport.ReadAsync(await manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
         return CatalogImport.ExtractCatalogEntriesForFormat(payload, formatId, () => { });
     }
 

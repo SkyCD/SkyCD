@@ -31,7 +31,7 @@ namespace SkyCD.App.Tests;
 public sealed class CatalogPropertyHydrationTests
 {
     [Theory]
-    [InlineData("legacy-ascd", ".ascd")]
+    [InlineData("advanced-skycd", ".ascd")]
     public async Task SaveAsAndWriterReopenExactPropertyNamesAndClearedRating(string formatId, string extension)
     {
         using var workspace = new TestWorkspace();
@@ -85,7 +85,7 @@ public sealed class CatalogPropertyHydrationTests
         using var catalogHost = new CatalogServiceHost(state, () => throw new InvalidOperationException(),
             (_, exception) => throw exception, catalogDatabases: database);
         var catalogService = catalogHost.ForPlugin("writer-test");
-        using var catalog = catalogService.GetCatalogRepository();
+        using var catalog = catalogService.Active;
         var partPath = workspace.GetPath("catalog-part" + extension);
         AssertCompatibilityWarning(await writer.AssessDataLossAsync(
             Path.GetFileName(partPath), catalog));

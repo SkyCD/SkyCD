@@ -1,12 +1,14 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DryIoc;
 using SkyCD.App.Views;
 using SkyCD.Documents;
@@ -64,28 +66,31 @@ public sealed class CatalogDeleteShortcutTests
             var selected = vm.BrowserItems.Where(item => item.Type == CatalogDocumentType.File).ToList();
             Assert.Equal(2, selected.Count);
             vm.SelectedBrowserItems = selected;
+            Assert.Equal(selected, vm.SelectedBrowserItems.Cast<CatalogDocument>());
+            if (!treeFocused)
+            {
+                Assert.Equal(selected, browser.SelectedItems!.Cast<CatalogDocument>());
+            }
+
+            var focused = Assert.IsAssignableFrom<Visual>(window.FocusManager!.GetFocusedElement());
+            Control focusedPane = treeFocused ? tree : browser;
+            Assert.True(ReferenceEquals(focusedPane, focused) || focusedPane.IsVisualAncestorOf(focused));
             // Deliberately leave stale pane state to exercise the actual key target.
             vm.ActivePane = treeFocused ? ActivePane.Browser : ActivePane.Tree;
 
             window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
             Dispatcher.UIThread.RunJobs();
-            var popup = window.OwnedWindows.OfType<QuestionDialog>().SingleOrDefault();
-            if (popup is not null)
-            {
-                // Answer the Yes/No delete confirmation the same way a user would.
-                popup.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-                Dispatcher.UIThread.RunJobs();
-                Assert.Empty(window.OwnedWindows);
-            }
-
-            if (vm.DeleteItemCommand.ExecutionTask is { } deletion)
-            {
-                await deletion.WaitAsync(TimeSpan.FromSeconds(30));
-            }
+            var deletion = Assert.IsAssignableFrom<Task>(vm.DeleteItemCommand.ExecutionTask);
+            var popup = Assert.IsType<QuestionDialog>(Assert.Single(window.OwnedWindows));
+            // Answer the Yes/No delete confirmation the same way a user would.
+            popup.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(window.OwnedWindows);
+            await deletion.WaitAsync(TimeSpan.FromSeconds(30));
+            Dispatcher.UIThread.RunJobs();
 
             if (rootSelected)
             {
-                Assert.NotNull(vm.DeleteItemCommand.ExecutionTask);
                 Assert.Empty(vm.TreeNodes);
                 Assert.Empty(vm.BrowserItems);
             }

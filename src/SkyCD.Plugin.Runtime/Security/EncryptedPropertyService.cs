@@ -4,10 +4,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
+using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Properties;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
@@ -78,16 +77,33 @@ internal sealed class EncryptedPropertyService : IEncryptedPropertyService
         return value;
     }
 
-    internal object? PrepareCatalogProperty(string name, object? value)
+    internal object? PrepareCatalogProperty(string name, object? value,
+        bool hasStoredBaseline = false, object? storedBaseline = null)
     {
-        if (name == KnownPropertyKeys.LiveSourceConfiguration && value is ILiveSourceConfigurationModel model)
+        if (CatalogPropertyModelRegistry.TrySerializeModel(name, value, hasStoredBaseline, storedBaseline,
+                out var serialized) && !ReferenceEquals(serialized, value))
         {
-            value = CatalogObjectProtection.JsonFields(JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web));
+            value = serialized;
         }
 
         var prepared = Prepare(name, value);
         return ReferenceEquals(prepared, value)
             ? CatalogObjectProtection.Transform(name, value, Prepare)
+            : prepared;
+    }
+
+    internal object? PrepareCatalogScopeProperty(string name, object? value,
+        bool hasStoredBaseline = false, object? storedBaseline = null)
+    {
+        if (CatalogPropertyModelRegistry.TrySerializeCatalogModel(name, value, hasStoredBaseline, storedBaseline,
+                out var serialized) && !ReferenceEquals(serialized, value))
+        {
+            value = serialized;
+        }
+
+        var prepared = Prepare(name, value);
+        return ReferenceEquals(prepared, value)
+            ? CatalogObjectProtection.Transform(name, value, Prepare, catalogScope: true)
             : prepared;
     }
 

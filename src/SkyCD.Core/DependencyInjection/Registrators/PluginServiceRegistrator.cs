@@ -3,6 +3,7 @@ using SkyCD.SDK.Capabilities.Modal;
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,12 +12,16 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Core.Storage;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Documents;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
+using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Marketplace;
 using SkyCD.Plugin.Runtime.Marketplace.Documents;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Plugin.Runtime.Marketplace.Repositories;
-using SkyCD.Plugin.Runtime.Marketplace.Services;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
 using SkyCD.Plugin.Runtime.Marketplace.Transport;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
@@ -38,7 +43,6 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Ui;
 
@@ -79,12 +83,12 @@ public sealed class PluginServiceRegistrator
                 resolveTranslations: namespaceName => resolver
                     .Resolve<PluginTranslationResolver>(IfUnresolved.ReturnDefault)?.Invoke(namespaceName),
                 loggerFactory: resolver.Resolve<ILoggerFactory>(IfUnresolved.ReturnDefault),
-                resolveUserConfigurationService: resolver.Resolve<UserConfigurationServiceResolver>(IfUnresolved.ReturnDefault),
-                resolveCatalogServiceProvider: () => resolver.Resolve<PluginCatalogServiceResolver>(IfUnresolved.ReturnDefault),
+                resolveUserInterfaceService: pluginId => resolver.Resolve<UserInterfaceServiceResolver>(IfUnresolved.ReturnDefault)?.Invoke(pluginId)
+                    ?? DiscoveredPluginFactory.HeadlessUserInterfaceService,
+                resolveCatalogCollectionProvider: () => resolver.Resolve<PluginCatalogCollectionResolver>(IfUnresolved.ReturnDefault),
                 resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault),
                 resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
-                resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault),
-                resolveStatusBarService: () => resolver.Resolve<IStatusBarService>(IfUnresolved.ReturnDefault)),
+                resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {
@@ -105,7 +109,9 @@ public sealed class PluginServiceRegistrator
             new PluginInstallService(
                 CreatePluginInstallLayout(resolver.Resolve<HostVersionProvider>()),
                 resolver.Resolve<HostVersionProvider>().Current,
-                resolver.Resolve<ILogger<PluginInstallService>>(), runtimes: resolver.Resolve<ExternalRuntimeService>()),
+                resolver.Resolve<ILogger<PluginInstallService>>(),
+                runtimeOptions: PluginRuntimeProfile.Options,
+                lifecycle: new PluginInstallLifecycle(resolver.Resolve<ExternalRuntimeService>())),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IPluginInstallStateSource>(
             resolver => (IPluginInstallStateSource)resolver.Resolve<IPluginPackageInstaller>(),
@@ -114,8 +120,12 @@ public sealed class PluginServiceRegistrator
             resolver => (IPluginPackageUninstaller)resolver.Resolve<IPluginPackageInstaller>(),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        registrator.Register<PluginRepositorySourceStore>(Reuse.Singleton,
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<PluginCatalogOptions>(static resolver =>
+                PluginCatalogDefaults.CreateOptions(resolver.Resolve<HostVersionProvider>().Current),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
+        registrator.RegisterDelegate<PluginRepositorySourceStore>(static resolver =>
+                new PluginRepositorySourceStore(resolver.Resolve<PluginCatalogOptions>()),
+            Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<CouchbasePluginCatalogCache>(static resolver =>
         {
             var repositories = resolver.Resolve<RepositoryManager>();
@@ -124,7 +134,7 @@ public sealed class PluginServiceRegistrator
                 (MarketplacePackageSearchRepository)repositories.For<MarketplacePackageSearchDocument>());
         }, Reuse.Singleton);
         registrator.RegisterDelegate<PluginCatalog>(static resolver => new PluginCatalog(
-                new PluginCatalogOptions { HostVersion = resolver.Resolve<HostVersionProvider>().Current },
+                resolver.Resolve<PluginCatalogOptions>(),
                 resolver.Resolve<CouchbasePluginCatalogCache>(), resolver.Resolve<PluginRepositorySourceStore>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
@@ -150,55 +160,6 @@ public sealed class PluginServiceRegistrator
         return new PluginInstallLayout(
             Path.Combine(stateRoot, "plugins"),
             Path.Combine(stateRoot, "staging", hostVersion));
-    }
-
-    /// <summary>
-    /// Gives every enabled consumer the service container of the provider plugin its contract names. Each
-    /// container resolves only that plugin's registrations; the caller disposes them when the plugin set
-    /// is replaced, so the previous discovery's instances can unload.
-    /// </summary>
-    public static IReadOnlyList<IContainer> InitializeRequiredPluginConsumers(IReadOnlyList<DiscoveredPlugin> plugins)
-    {
-        ArgumentNullException.ThrowIfNull(plugins);
-        var containers = new Dictionary<string, IContainer>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var plugin in plugins.Where(static plugin => plugin is not null))
-        {
-            var container = new Container();
-            plugin.RegisterPluginServices(container);
-            foreach (var (key, service) in plugin.NamedServices)
-            {
-                container.RegisterInstance<object>(service, serviceKey: key,
-                    ifAlreadyRegistered: IfAlreadyRegistered.Keep);
-            }
-            containers[plugin.Id] = container;
-        }
-
-        foreach (var plugin in plugins.Where(static plugin => plugin is not null))
-        {
-            foreach (var consumer in plugin.Capabilities.OfType<IRequiredPluginConsumer>())
-            {
-                IContainer? provider = null;
-                if (!string.Equals(plugin.Id, consumer.ProviderId, StringComparison.OrdinalIgnoreCase))
-                {
-                    containers.TryGetValue(consumer.ProviderId, out provider);
-                }
-
-                consumer.InitializeRequiredPlugin(provider is null ? null : new PluginServiceContainer(provider));
-            }
-        }
-
-        return containers.Values.ToArray();
-    }
-
-    private sealed class PluginServiceContainer(IContainer container) : IPluginServiceContainer
-    {
-        public TService? GetService<TService>()
-            where TService : class =>
-            container.Resolve<TService>(IfUnresolved.ReturnDefault);
-
-        public object? GetService(string key) =>
-            container.Resolve<object>(serviceKey: key, ifUnresolved: IfUnresolved.ReturnDefault);
     }
 
     private static IReadOnlyList<MediaProvider> ReadMetadataProviders(IEnumerable<DiscoveredPlugin> plugins)
@@ -228,9 +189,36 @@ public sealed class PluginServiceRegistrator
         return providers;
     }
 
-    public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins,
-        PluginConfigurationStore? configurationStore = null)
+    private static (IReadOnlyDictionary<string, Type> Item, IReadOnlyDictionary<string, Type> Catalog)
+        ReadCatalogPropertyModels(IEnumerable<DiscoveredPlugin> plugins)
     {
+        var itemModels = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
+        var catalogModels = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var plugin in plugins)
+        {
+            foreach (var provider in plugin.Capabilities.OfType<ICatalogPropertyModelProvider>())
+            {
+                foreach (var (key, type) in provider.ItemPropertyModels)
+                {
+                    itemModels.TryAdd(key, type);
+                }
+
+                foreach (var (key, type) in provider.CatalogPropertyModels)
+                {
+                    catalogModels.TryAdd(key, type);
+                }
+            }
+        }
+
+        return (itemModels.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
+            catalogModels.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
+    }
+
+    public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins)
+    {
+        var catalogPropertyModels = ReadCatalogPropertyModels(plugins);
+        CatalogPropertyModelRegistry.SetPluginModels(catalogPropertyModels.Item, catalogPropertyModels.Catalog);
         registrator.RegisterInstance<IReadOnlyCollection<DiscoveredPlugin>>(plugins,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterInstance<IReadOnlyDictionary<string, DiscoveredPlugin>>(
@@ -243,12 +231,11 @@ public sealed class PluginServiceRegistrator
         discoveredPlugins.AddRange(plugins.Where(static plugin => plugin is not null));
         discoveredPlugins.RegisterPluginServices(registrator);
 
-        // Defer capability reads until a manager is resolved, after the host has initialized plugin consumers.
+        // Defer capability reads until a manager is resolved.
         var metadataProviders = new Lazy<IReadOnlyList<MediaProvider>>(() =>
             ReadMetadataProviders(plugins.Where(static plugin => plugin is not null)));
         registrator.RegisterDelegate<MediaExtensionManager>(resolver => new MediaExtensionManager(
                 metadataProviders.Value,
-                settingsApplier: configurationStore is null ? null : configurationStore.ApplyConsumerSettings,
                 logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault),
                 metadataQueue: ProcessMetadataQueue,
                 resolveSuggestions: () => resolver.Resolve<IEnumerable<IProvidesMetadataSuggestions>>()),
@@ -264,14 +251,10 @@ public sealed class PluginServiceRegistrator
             plugin.Capabilities.OfType<IContentFilterCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        // Catalog feature contributions (decorations, columns, search fields, entry commands) and post-import
-        // hooks aggregate over enabled plugins. The managers are domain-neutral: no specific feature is referenced.
+        // Catalog feature contributions (decorations, columns, search fields, entry commands) aggregate over
+        // enabled plugins. The manager is domain-neutral: no specific feature is referenced.
         registrator.RegisterInstance(new CatalogFeatureExtensionManager(plugins.SelectMany(plugin =>
             plugin.Capabilities.OfType<ICatalogFeaturePluginCapability>())),
-            ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-
-        registrator.RegisterInstance(new CatalogImportExtensionManager(plugins.SelectMany(plugin =>
-            plugin.Capabilities.OfType<ICatalogImportPluginCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Capture-time settings are read from the configuration store so a persisted change applies to the
@@ -283,8 +266,7 @@ public sealed class PluginServiceRegistrator
                 metadataProviders.Value.Select(static provider => new MediaTargetProvider(
                     provider.PluginId, provider.PluginVersion, (IMetadataGatherer)provider.Capability)),
                 configurationStore.GetSettings, ProcessMetadataQueue,
-                resolver.Resolve<IndexWorkItemSequence>(),
-                settingsApplier: configurationStore.ApplyConsumerSettings);
+                resolver.Resolve<IndexWorkItemSequence>());
         },
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IMediaTargetMetadataProvider>(

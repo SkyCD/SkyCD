@@ -26,8 +26,30 @@ public static class PluginStorageCollections
             ?? database.CreateCollection(collectionName, scope));
     }
 
-    internal static CblCollection OpenPluginCollection(string pluginId, CblDatabase database, string name) =>
-        OpenOrCreate(database, Namespaced(pluginId, name));
+    internal static CblCollection OpenPluginCollection<TId>(string pluginId, CblDatabase database, string name)
+        where TId : notnull
+    {
+        var collectionName = Namespaced(pluginId, name);
+        var collection = OpenOrCreate(database, collectionName);
+        var metadata = OpenOrCreate(database, "plugin-collection-metadata");
+        DatabaseGate.Run(database, () =>
+        {
+            var typeName = typeof(TId).FullName + ", " + typeof(TId).Assembly.GetName().Name;
+            using var document = metadata.GetDocument(collectionName);
+            if (document is not null)
+            {
+                if (!string.Equals(document.GetString("idType"), typeName, StringComparison.Ordinal))
+                    throw new InvalidOperationException("The collection already uses a different identifier type.");
+                return;
+            }
+            if (collection.Count > 0 && typeof(TId) != typeof(string))
+                throw new InvalidOperationException("A legacy collection uses string identifiers.");
+            using var record = new MutableDocument(collectionName);
+            record.SetString("idType", typeName);
+            metadata.Save(record);
+        });
+        return collection;
+    }
 
     internal static CblCollection CreateTemporaryCollection(CblDatabase database, out string collectionName)
     {

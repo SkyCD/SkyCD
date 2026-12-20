@@ -90,7 +90,7 @@ public sealed class RequiredFieldRules
         var extension = Path.GetExtension(entry.Name);
         return MimeTypeRegistry.NormalizeMimeType(storedType?.ToString()) ??
             mimeTypes?.ResolveConfiguredExtension(extension) ??
-            FileMimeTypeResolver.FromExtension(extension) ??
+            MimeTypeRegistry.ResolveBundledExtension(extension) ??
             mimeTypes?.ResolveExtension(extension);
     }
 
@@ -133,6 +133,5 @@ public sealed class RequiredFieldRules
     internal static bool IsEditableField(string field) =>
         !string.IsNullOrWhiteSpace(field) &&
         !field.Equals("Status", StringComparison.OrdinalIgnoreCase) &&
-        !field.Equals(KnownPropertyKeys.ItemLocation, StringComparison.OrdinalIgnoreCase) &&
         !ScannerFieldNames.Contains(field);
 }

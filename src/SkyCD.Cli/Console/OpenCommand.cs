@@ -61,7 +61,8 @@ internal sealed class OpenCommand : ICliPluginCapability, ISupportsJsonOutput
         }
 
         var resolvedFormat = fileFormatManager.ResolveFormatId(formatId, fullPath, forWrite: false);
-        await foreach (var _ in fileFormatManager.ReadCatalog(fullPath, resolvedFormat, cancellationToken).Records)
+        using var catalog = await fileFormatManager.ReadCatalog(fullPath, resolvedFormat, cancellationToken).ConfigureAwait(false);
+        await foreach (var _ in catalog.Items.GetAll(cancellationToken).WithCancellation(cancellationToken).ConfigureAwait(false))
         {
             cancellationToken.ThrowIfCancellationRequested();
         }

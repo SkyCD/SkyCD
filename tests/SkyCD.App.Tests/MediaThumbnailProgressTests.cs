@@ -16,6 +16,7 @@ using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -231,7 +232,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     {
         public int Opens { get; private set; }
 
-        public Task<Stream> OpenCatalogItemAsStreamAsync(CatalogRecord file, CancellationToken cancellationToken)
+        public Task<Stream> OpenCatalogItemAsStreamAsync(CatalogItem file, CancellationToken cancellationToken)
         {
             Opens++;
             Assert.Equal("application/pdf", file.Properties[KnownPropertyKeys.MimeType]);

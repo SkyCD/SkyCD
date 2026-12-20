@@ -91,7 +91,7 @@ public sealed partial class CliHostTests
 
         using var output = new StringWriter();
         using var error = new StringWriter();
-        var result = await new CliHost(output, error).TryRunAsync(["open", inputPath, "--format", "legacy-ascd"]);
+        var result = await new CliHost(output, error).TryRunAsync(["open", inputPath, "--format", "advanced-skycd"]);
 
         Assert.Equal(CliExitCodes.CommandFailed, result.ExitCode);
         Assert.Contains("Line 2: Invalid JSON record.", error.ToString(), StringComparison.Ordinal);
@@ -130,8 +130,8 @@ public sealed partial class CliHostTests
         using var error = new StringWriter();
         var host = new CliHost(output, error);
         string[] args = command == "open"
-            ? ["open", inputPath, "--format", "legacy-ascd", "--json"]
-            : ["convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd",
+            ? ["open", inputPath, "--format", "advanced-skycd", "--json"]
+            : ["convert", "--in", inputPath, "--out", outputPath, "--in-format", "advanced-skycd",
                 "--format", "skycd-json", "--json"];
 
         var result = await host.TryRunAsync(args);
@@ -145,7 +145,7 @@ public sealed partial class CliHostTests
         Assert.Equal(inputPath, root.GetProperty(command == "open" ? "file" : "inputPath").GetString());
         if (command == "open")
         {
-            Assert.Equal("legacy-ascd", root.GetProperty("formatId").GetString());
+            Assert.Equal("advanced-skycd", root.GetProperty("formatId").GetString());
         }
         else
         {
@@ -439,8 +439,8 @@ public sealed partial class CliHostTests
         using var error = new StringWriter();
         var host = new CliHost(output, error);
         string[] args = jsonOutput
-            ? ["open", "--format", "legacy-ascd", "--json", "--", fileName]
-            : ["open", "--format", "legacy-ascd", "--", fileName];
+            ? ["open", "--format", "advanced-skycd", "--json", "--", fileName]
+            : ["open", "--format", "advanced-skycd", "--", fileName];
 
         var originalDirectory = Directory.GetCurrentDirectory();
         try
@@ -481,7 +481,7 @@ public sealed partial class CliHostTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         var host = new CliHost(output, error);
-        string[] command = ["convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-json"];
+        string[] command = ["convert", "--in", inputPath, "--out", outputPath, "--in-format", "advanced-skycd", "--format", "skycd-json"];
 
         var protectedResult = await host.TryRunAsync(command);
 
@@ -497,7 +497,7 @@ public sealed partial class CliHostTests
     }
 
     [Fact]
-    public async Task Convert_AscdThroughAscd_PreservesCatalogMetadata()
+    public async Task Convert_AscdThroughAscd_PreservesEntriesAndTags()
     {
         using var workspace = new TestWorkspace();
         var inputPath = workspace.GetPath("catalog.ascd");
@@ -505,8 +505,7 @@ public sealed partial class CliHostTests
         await WriteAscdFixtureAsync(inputPath, """
             {"schemaVersion":"skycd.catalog.v1","payload":{
                 "nodes":[{"id":"folder","name":"Root","type":"Folder"}],
-                "tagDefinitions":[{"id":"favorite","name":"Favorite"}],
-                "locationDefinitions":[{"id":"shelf","name":"Shelf"}]
+                "tagDefinitions":[{"id":"favorite","name":"Favorite"}]
             }}
             """);
         using var output = new StringWriter();
@@ -514,13 +513,12 @@ public sealed partial class CliHostTests
         var host = new CliHost(output, error);
 
         var converted = await host.TryRunAsync([
-            "convert", "--in", inputPath, "--in-format", "legacy-ascd",
-            "--out", outputPath, "--format", "legacy-ascd"
+            "convert", "--in", inputPath, "--in-format", "advanced-skycd",
+            "--out", outputPath, "--format", "advanced-skycd"
         ]);
 
         Assert.True(converted.ExitCode == CliExitCodes.Success, error.ToString());
         Assert.DoesNotContain("tagDefinitions", error.ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("locationDefinitions", error.ToString(), StringComparison.Ordinal);
         Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["open", outputPath])).ExitCode);
 
         await using (var file = File.OpenRead(outputPath))
@@ -536,7 +534,6 @@ public sealed partial class CliHostTests
         using var roundTrip = JsonDocument.Parse(await File.ReadAllTextAsync(roundTripPath));
         var payload = roundTrip.RootElement.GetProperty("payload");
         Assert.Equal("Favorite", payload.GetProperty("tagDefinitions")[0].GetProperty("name").GetString());
-        Assert.Equal("Shelf", payload.GetProperty("locationDefinitions")[0].GetProperty("name").GetString());
         Assert.Equal("Root", payload.GetProperty("nodes")[0].GetProperty("name").GetString());
     }
 
@@ -557,7 +554,7 @@ public sealed partial class CliHostTests
         using var error = new StringWriter();
         var host = new CliHost(output, error);
         var result = await host.TryRunAsync([
-            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-csv", "--format", "legacy-ascd"
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "skycd-csv", "--format", "advanced-skycd"
         ]);
 
         Assert.True(result.Handled);
@@ -579,7 +576,7 @@ public sealed partial class CliHostTests
         var host = new CliHost(output, error);
 
         var result = await host.TryRunAsync([
-            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd", "--format", "skycd-json"
+            "convert", "--in", inputPath, "--out", outputPath, "--in-format", "advanced-skycd", "--format", "skycd-json"
         ]);
 
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
@@ -606,8 +603,8 @@ public sealed partial class CliHostTests
         using var error = new StringWriter();
         var host = new CliHost(output, error);
         string[] args = convert
-            ? ["convert", "--in", inputName, "--out", outputName, "--in-format", "legacy-ascd", "--format", "skycd-json"]
-            : ["open", inputName, "--format", "legacy-ascd"];
+            ? ["convert", "--in", inputName, "--out", outputName, "--in-format", "advanced-skycd", "--format", "skycd-json"]
+            : ["open", inputName, "--format", "advanced-skycd"];
 
         var originalDirectory = Directory.GetCurrentDirectory();
         try
@@ -646,7 +643,7 @@ public sealed partial class CliHostTests
         using var error = new StringWriter();
         var host = new CliHost(output, error);
 
-        var result = await host.TryRunAsync(["convert", "--in", inputPath, "--out", outputPath, "--in-format", "legacy-ascd"]);
+        var result = await host.TryRunAsync(["convert", "--in", inputPath, "--out", outputPath, "--in-format", "advanced-skycd"]);
 
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         using var actual = JsonDocument.Parse(await File.ReadAllTextAsync(outputPath));

@@ -11,6 +11,7 @@ using IResultSet = Couchbase.Lite.Query.IResultSet;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -27,7 +28,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
     internal string ValidateTextProperty(string name) => reader.ValidateTextProperty(name);
 
     private Task<int> ExecuteUpdateAsync(Expression query,
-        IReadOnlyList<(Expression<Func<CatalogRecord, object?>> Property, object? Value)> assignments,
+        IReadOnlyList<(Expression<Func<CatalogItem, object?>> Property, object? Value)> assignments,
         CancellationToken cancellationToken)
     {
         if (update is null)
@@ -44,7 +45,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
             var name = CatalogQueryTranslation.ReadTextProperty(property.Body, property.Parameters[0])
                 ?? throw new UnsupportedCatalogQueryException("an update selector outside Properties");
             var key = ValidateTextProperty(name);
-            var json = value is JsonElement element ? element : JsonSerializer.SerializeToElement(value);
+            var json = value is JsonElement element ? element : JsonSerializer.SerializeToElement(value, JsonSerializerOptions.Web);
             if (!NativeJsonPropertyValue.TryRead(json, out var stored))
             {
                 throw new UnsupportedCatalogQueryException("a property value that cannot be stored as JSON");
@@ -82,7 +83,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
             updateCall.Arguments.Count == 3 &&
             updateCall.Arguments[1] is ConstantExpression
             {
-                Value: (Expression<Func<CatalogRecord, object?>> Property, object? Value)[] assignments
+                Value: (Expression<Func<CatalogItem, object?>> Property, object? Value)[] assignments
             } &&
             updateCall.Arguments[2] is ConstantExpression { Value: CancellationToken cancellationToken })
         {
@@ -127,7 +128,7 @@ internal sealed class CatalogQueryProvider(CatalogSnapshotReader reader,
     {
         cancellationToken.ThrowIfCancellationRequested();
         var plan = CatalogQueryPlan.Parse(expression, this);
-        if (plan.Projection is null && typeof(T) == typeof(CatalogRecord))
+        if (plan.Projection is null && typeof(T) == typeof(CatalogItem))
         {
             var records = reader.ReadQueryRecords(
                 collection => plan.CreateQuery(collection, $"doc AS {CatalogDocumentRepository.QueryResultName}", ordered: true),

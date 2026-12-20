@@ -3,8 +3,7 @@ using System.Collections.Generic;
 namespace SkyCD.Plugin.Host.Media;
 
 public sealed record MediaProviderResult(string PluginId, string PluginVersion, string Capability,
-    FileMetadataOutput? Descriptor, IReadOnlyDictionary<string, object>? Properties,
-    bool Failed, bool TimedOut, string? FailureReason = null);
+    IReadOnlyDictionary<string, object>? Properties, bool Failed, bool TimedOut, string? FailureReason = null);
 
 /// <summary>Per-provider execution budget.</summary>
 public sealed record MediaExecutionLimits(long SourceBytes = 16 * 1024 * 1024,

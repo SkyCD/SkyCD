@@ -21,6 +21,7 @@ using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Views;
 using SkyCD.Presentation.Catalog;
+using SkyCD.SDK.Collections;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.SDK.Capabilities.Configuration;
@@ -63,7 +64,7 @@ public sealed class OptionsContributedPageLayoutTests
         var model = new LoanDialogViewModel(service, entry.Id, () => { });
         var localization = LocalizationService.Current;
         TranslationCatalogRegistration.Register(localization, localizationNamespace,
-                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserInterfaceService.Instance, registry: registry)));
         var view = new LoanEditor { DataContext = model };
         var window = new Window
         {
@@ -136,19 +137,14 @@ public sealed class OptionsContributedPageLayoutTests
         var storage = new AppPluginStorageApi(database, "skycd.loans");
 
         var registry = new TestTranslationRegistry(key => LoansKeys.Text.Get(key), (key, args) => LoansKeys.Text.Format(key, args));
-        var plugin = new LoansPlugin(TestUserConfigurationService.Instance, registry, catalog, storage);
+        var plugin = new LoansPlugin(TestUserInterfaceService.Instance, registry, catalog, storage);
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);
-        var configuration = Assert.Single(capability.Configurations);
-        Assert.Equal("contacts", configuration.ConfigurationId);
-        Assert.Equal(LoansKeys.Text.Get(LoansKeys.Contacts), configuration.Title);
-        Assert.Equal(-30, configuration.Order);
+        var configuration = Assert.Single(capability.ConfigurationPages);
+        Assert.Equal("contacts", configuration.Key);
+        Assert.Equal(LoansKeys.Text.Get(LoansKeys.Contacts), configuration.Value.Title);
+        Assert.Equal(-30, configuration.Value.Order);
 
-        var current = new Dictionary<string, string?> { ["unrelated"] = "value" };
-        using var page = await capability.CreatePageAsync(new PluginConfigurationRequest
-        {
-            ConfigurationId = configuration.ConfigurationId,
-            CurrentSettings = current
-        });
+        using var page = await configuration.Value.CreatePageAsync();
         var view = Assert.IsType<ContactsView>(page.Content);
         var contacts = Assert.IsType<ContactsDialogViewModel>(view.DataContext);
         contacts.AddContactCommand.Execute(null);
@@ -217,10 +213,8 @@ public sealed class OptionsContributedPageLayoutTests
             LocalizationService.Current.Unregister(localizationNamespace);
         }
 
-        var result = await page.AcceptAsync();
-
-        Assert.True(result.Success);
-        Assert.Same(current, result.Settings);
+        Assert.True(await page.ValidateAsync());
+        await page.CommitAsync();
     }
 
     [AvaloniaFact]
@@ -228,7 +222,7 @@ public sealed class OptionsContributedPageLayoutTests
     {
         using var cancellation = new CancellationTokenSource();
         var service = new ConfigurationNavigation();
-        var factory = new DiscoveredPluginFactory(resolveUserConfigurationService: pluginId =>
+        var factory = new DiscoveredPluginFactory(resolveUserInterfaceService: pluginId =>
         {
             Assert.Equal("skycd.loans", pluginId);
             return service;
@@ -236,47 +230,40 @@ public sealed class OptionsContributedPageLayoutTests
         var plugin = factory.BuildFromAssembly(typeof(LoansPlugin).Assembly);
         var menu = Assert.Single(plugin.Capabilities.OfType<IMenuPluginCapability>());
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(menu);
-        var page = Assert.Single(capability.Configurations);
+        var page = Assert.Single(capability.ConfigurationPages);
 
         await menu.ExecuteMenuCommandAsync("skycd.loans.contacts", new MenuCommandContext(), cancellation.Token);
 
-        Assert.Equal("contacts", page.ConfigurationId);
-        Assert.Equal(page.ConfigurationId, service.PageId);
+        Assert.Equal("contacts", page.Key);
+        Assert.Equal(page.Key, service.PageId);
         Assert.Equal(cancellation.Token, service.CancellationToken);
     }
 
-    private static ICatalogService OpenPluginCatalog(MainWindowViewModel viewModel)
+    private static ICatalogCollection OpenPluginCatalog(MainWindowViewModel viewModel)
     {
         var state = new OpenCatalogState();
         viewModel.AttachOpenCatalogState(state);
         return new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception).ForPlugin("skycd.loans");
     }
 
-    private sealed class ConfigurationNavigation : IUserConfigurationService
+    private sealed class ConfigurationNavigation : TestUserInterfaceService
     {
         public string? PageId { get; private set; }
         public CancellationToken CancellationToken { get; private set; }
 
-        public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
-        {
-            PageId = pageId;
-            CancellationToken = cancellationToken;
-            return Task.CompletedTask;
-        }
+        public override IReadOnlyDictionary<string, IPluginConfigurationPage> AvailableConfigurationPages =>
+            new Dictionary<string, IPluginConfigurationPage>
+            {
+                ["plugin:skycd.loans/contacts"] = new TestConfigurationPage("Contacts", _ => throw new System.NotSupportedException(),
+                    open: token => { PageId = "contacts"; CancellationToken = token; return Task.CompletedTask; })
+            };
     }
 
     [AvaloniaFact]
-    public async Task UnsupportedConfigurationId_ReportsAnInlineError()
+    public void UnsupportedConfigurationId_IsNotRegistered()
     {
-        var plugin = new LoansPlugin(TestUserConfigurationService.Instance);
+        var plugin = new LoansPlugin(TestUserInterfaceService.Instance);
 
-        using var page = await plugin.CreatePageAsync(new PluginConfigurationRequest
-        {
-            ConfigurationId = "missing"
-        });
-        var result = await page.AcceptAsync();
-
-        Assert.False(result.Success);
-        Assert.Contains("missing", result.Error);
+        Assert.False(((IPluginConfigurationCapability)plugin).ConfigurationPages.ContainsKey("missing"));
     }
 }

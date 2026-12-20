@@ -4,29 +4,33 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Catalog.Exceptions;
+using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.Plugin.Host.Catalog;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Host.Tests;
 
 public class CatalogFeatureExtensionManagerTests
 {
-    private static CatalogRecord Entry(string id = "1") =>
-        new(id, "name", CatalogRecordKind.File) { Path = "a/b", Size = 1 };
+    private static CatalogItem Entry(string id = "1") =>
+        new(id, "name", CatalogItemKind.File) { Path = "a/b", Size = 1 };
 
     [Fact]
     public void GetDetailsColumns_DeduplicatesByKeyAndOrders()
     {
         var a = new FakeFeatureCapability(columns:
         [
-            new DetailsColumnContribution("b", "B", 2, _ => null),
-            new DetailsColumnContribution("a", "A", 1, _ => null)
+            new TestColumn("b", "B", 2),
+            new TestColumn("a", "A", 1)
         ]);
         var b = new FakeFeatureCapability(columns:
         [
-            new DetailsColumnContribution("a", "dup", 5, _ => null),
-            new DetailsColumnContribution("c", "C", 0, _ => null)
+            new TestColumn("a", "dup", 5),
+            new TestColumn("c", "C", 0)
         ]);
 
         var manager = new CatalogFeatureExtensionManager([a, b]);
@@ -38,20 +42,43 @@ public class CatalogFeatureExtensionManagerTests
     [Fact]
     public void GetDecorations_ConcatenatesAcrossPlugins()
     {
-        var a = new FakeFeatureCapability(decorations: [new EntryDecoration("1", "x", null, null, false)]);
-        var b = new FakeFeatureCapability(decorations: [new EntryDecoration("2", "y", null, null, true)]);
+        var a = new FakeFeatureCapability(decorations: [new TestDecoration("1", "x", false)]);
+        var b = new FakeFeatureCapability(decorations: [new TestDecoration("2", "y", true)]);
 
         var manager = new CatalogFeatureExtensionManager([a, b]);
-        var decorations = manager.GetDecorations([Entry("1"), Entry("2")]);
+        var decorations = manager.GetDecorations([Entry("1"), Entry("2"), Entry("unsupported")]);
 
-        Assert.Equal(2, decorations.Count);
+        Assert.Collection(decorations,
+            decoration => Assert.Equal(new AppliedCatalogItemDecoration("1", "x", null, "1", false), decoration),
+            decoration => Assert.Equal(new AppliedCatalogItemDecoration("2", "y", null, "2", true), decoration));
+    }
+
+    [Fact]
+    public void GetDecorations_CapturesMetadataBeforeEvaluatingAnotherItem()
+    {
+        var capability = new FakeFeatureCapability(decorations: [new ItemNameDecoration()]);
+        var manager = new CatalogFeatureExtensionManager([capability]);
+
+        var decorations = manager.GetDecorations([Entry("1"), Entry("2"), Entry("unsupported")]);
+
+        Assert.Equal(new[] { "1", "2" }, decorations.Select(decoration => decoration.Tooltip));
+    }
+
+    [Fact]
+    public void GetDecorations_IsolatesFailingPlugin()
+    {
+        var failing = new FakeFeatureCapability(decorations: [new ItemNameDecoration(throwOnSupport: true)]);
+        var healthy = new FakeFeatureCapability(decorations: [new TestDecoration("1", "x", false)]);
+        var manager = new CatalogFeatureExtensionManager([failing, healthy]);
+
+        Assert.Equal("1", Assert.Single(manager.GetDecorations([Entry()])).EntryId);
     }
 
     [Fact]
     public void GetDetailsColumns_IsolatesFailingPlugin()
     {
         var failing = new FakeFeatureCapability(columnsError: true);
-        var healthy = new FakeFeatureCapability(columns: [new DetailsColumnContribution("k", "K", 0, _ => null)]);
+        var healthy = new FakeFeatureCapability(columns: [new TestColumn("k", "K", 0)]);
 
         var manager = new CatalogFeatureExtensionManager([failing, healthy]);
         var columns = manager.GetDetailsColumns();
@@ -74,47 +101,22 @@ public class CatalogFeatureExtensionManagerTests
     }
 
     [Fact]
-    public async Task ExecuteEntryCommand_RoutesToOwningPlugin()
-    {
-        var capability = new FakeFeatureCapability(
-            commands: [new EntryCommandContribution("x", "X", 0)],
-            commandResult: true);
-        var manager = new CatalogFeatureExtensionManager([capability]);
-
-        Assert.True(await manager.ExecuteEntryCommandAsync("x", Entry()));
-        Assert.False(await manager.ExecuteEntryCommandAsync("unknown", Entry()));
-    }
-
-    [Fact]
-    public async Task ExecuteEntryCommand_IsolatesFailingPlugin()
-    {
-        var capability = new FakeFeatureCapability(
-            commands: [new EntryCommandContribution("x", "X", 0)],
-            commandError: true);
-        var manager = new CatalogFeatureExtensionManager([capability]);
-
-        Assert.False(await manager.ExecuteEntryCommandAsync("x", Entry()));
-    }
-
-    [Fact]
     public void GetToolbars_OnlyExposesCommandsWithOneOwner()
     {
         var organizer = new FakeFeatureCapability(
-            commands: [new("organize.open", "Open", 0), new("organize.sort", "Sort", 1)],
+            commands: [new("organize.open", "Open", Order: 0), new("organize.sort", "Sort", Order: 1)],
             toolbars: [new("organize", "Organize", 0,
                 [new("organize.open", "open"), new("organize.sort", "sort")])]);
         var browser = new FakeFeatureCapability(
-            commands: [new("Organize.Open", "Open", 0), new("browse.back", "Back", 1)],
+            commands: [new("Organize.Open", "Open", Order: 0), new("browse.back", "Back", Order: 1)],
             toolbars: [new("browse", "Browse", 1,
                 [new("Organize.Open", "open"), new("browse.back", "back")])]);
 
         var manager = new CatalogFeatureExtensionManager([organizer, browser]);
 
-        var toolbars = manager.GetToolbars();
+        var toolbars = manager.GetToolbars(new MenuExtensionManager([organizer, browser]));
         Assert.Equal("organize.sort", Assert.Single(toolbars[0].Buttons).CommandId);
         Assert.Equal("browse.back", Assert.Single(toolbars[1].Buttons).CommandId);
-        Assert.Equal("organize.sort", Assert.Single(manager.GetToolbarCommands("organize")).Command.CommandId);
-        Assert.Equal("browse.back", Assert.Single(manager.GetToolbarCommands("browse")).Command.CommandId);
     }
 
     [Fact]
@@ -155,51 +157,79 @@ public class CatalogFeatureExtensionManagerTests
     private static EntryDetailsTabContribution Tab(string key, int order) =>
         new(key, key.ToUpperInvariant(), order, () => new EntryDetailsTab(() => new object()));
 
+    private sealed class ItemNameDecoration(bool throwOnSupport = false) : ICatalogItemDecoration
+    {
+        public bool IsSupported(CatalogItem entry)
+        {
+            if (throwOnSupport)
+            {
+                throw new InvalidOperationException("boom");
+            }
+
+            Tooltip = entry.Id;
+            return entry.Id != "unsupported";
+        }
+
+        public string? BadgeText => "Badge";
+        public string? BadgeIcon => null;
+        public string? Tooltip { get; private set; }
+        public bool Attention => false;
+    }
+
+    private sealed class TestDecoration(string id, string badgeText, bool attention) : ICatalogItemDecoration
+    {
+        public bool IsSupported(CatalogItem entry) => entry.Id == id;
+        public string? BadgeText => badgeText;
+        public string? BadgeIcon => null;
+        public string? Tooltip => id;
+        public bool Attention => attention;
+    }
+
+    private sealed record TestColumn(string Key, string Title, int Order) : IDetailsColumn
+    {
+        public IReadOnlyCollection<CatalogComparisonMethod> SupportedExpressions => [];
+        public string? GetValue(CatalogItem item) => null;
+        public System.Linq.Expressions.Expression<Func<CatalogItem, bool>> BuildFilter(CatalogComparisonMethod comparisonMethod, string searchTerm) =>
+            throw new UnsupportedCatalogComparisonException(comparisonMethod);
+    }
+
     private sealed class FakeFeatureCapability(
-        IReadOnlyList<EntryDecoration>? decorations = null,
-        IReadOnlyList<DetailsColumnContribution>? columns = null,
-        IReadOnlyList<AdvancedSearchFieldContribution>? searchFields = null,
-        IReadOnlyList<EntryCommandContribution>? commands = null,
+        IReadOnlyCollection<ICatalogItemDecoration>? decorations = null,
+        IReadOnlyList<IDetailsColumn>? columns = null,
+        IReadOnlyList<MenuContribution>? commands = null,
         IReadOnlyList<EntryDetailsTabContribution>? tabs = null,
         bool columnsError = false,
-        bool commandError = false,
-        bool commandResult = false,
-        IReadOnlyList<ToolbarContribution>? toolbars = null) : ICatalogFeaturePluginCapability
+        IReadOnlyList<ToolbarContribution>? toolbars = null) : ICatalogFeaturePluginCapability, IMenuPluginCapability
     {
         public event EventHandler? DataChanged;
 
         public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
-        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries) =>
+        public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations =>
             decorations ?? [];
 
-        public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns()
+        public IReadOnlyList<IDetailsColumn> DetailsColumns
         {
-            if (columnsError)
+            get
             {
-                throw new InvalidOperationException("boom");
-            }
+                if (columnsError)
+                {
+                    throw new InvalidOperationException("boom");
+                }
 
-            return columns ?? [];
+                return columns ?? [];
+            }
         }
 
-        public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields() => searchFields ?? [];
 
-        public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => commands ?? [];
-        public IReadOnlyList<ToolbarContribution> GetToolbars() => toolbars ?? [];
+        public IReadOnlyCollection<MenuContribution> ContextMenuContributions => commands ?? [];
+        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+        public IReadOnlyList<ToolbarContribution> Toolbars => toolbars ?? [];
 
-        public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogRecord entry) => tabs ?? [];
+        public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) => tabs ?? [];
 
-        public Task<bool> ExecuteEntryCommandAsync(
-            string commandId, CatalogRecord entry, CancellationToken cancellationToken = default)
-        {
-            if (commandError)
-            {
-                throw new InvalidOperationException("boom");
-            }
-
-            return Task.FromResult(commandResult);
-        }
+        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
+            CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public void RaiseDataChanged() => DataChanged?.Invoke(this, EventArgs.Empty);
 

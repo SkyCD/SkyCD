@@ -7,11 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Extensions;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
-/// <summary>Preserves the underlying query plan while applying the writer's projection to complete records.</summary>
-internal sealed class ProjectedCatalogQuery<T>(IQueryable<T> query, Func<CatalogRecord, CatalogRecord> project)
+/// <summary>Preserves the underlying query plan while applying the writer's projection to complete items.</summary>
+internal sealed class ProjectedCatalogQuery<T>(IQueryable<T> query, Func<CatalogItem, CatalogItem> project)
     : IOrderedQueryable<T>, IAsyncEnumerable<T>
 {
     public Type ElementType => typeof(T);
@@ -40,9 +41,9 @@ internal sealed class ProjectedCatalogQuery<T>(IQueryable<T> query, Func<Catalog
         }
     }
 
-    private T Project(T value) => value is CatalogRecord record ? (T)(object)project(record) : value;
+    private T Project(T value) => value is CatalogItem record ? (T)(object)project(record) : value;
 
-    private sealed class ProjectedProvider(IQueryProvider source, Func<CatalogRecord, CatalogRecord> project) : IQueryProvider
+    private sealed class ProjectedProvider(IQueryProvider source, Func<CatalogItem, CatalogItem> project) : IQueryProvider
     {
         public IQueryable CreateQuery(Expression expression)
         {
@@ -58,14 +59,14 @@ internal sealed class ProjectedCatalogQuery<T>(IQueryable<T> query, Func<Catalog
         {
             RejectUpdate(expression);
             var result = source.Execute(expression);
-            return result is CatalogRecord record ? project(record) : result;
+            return result is CatalogItem record ? project(record) : result;
         }
 
         public TResult Execute<TResult>(Expression expression)
         {
             RejectUpdate(expression);
             var result = source.Execute<TResult>(expression);
-            return result is CatalogRecord record ? (TResult)(object)project(record) : result;
+            return result is CatalogItem record ? (TResult)(object)project(record) : result;
         }
 
         private static void RejectUpdate(Expression expression)

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using SkyCD.SDK.Plugins;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -19,6 +21,14 @@ namespace SkyCD.Plugin.Runtime.Configuration;
 /// </summary>
 public sealed class PluginConfigurationStore(IRepository<PluginConfigurationDocument> repository)
 {
+    private static readonly ConditionalWeakTable<Couchbase.Lite.Database, CollectionChangeSubscriptions<string>> Notifications = new();
+    private CollectionChangeSubscriptions<string> NotificationsForDatabase => Notifications.GetOrCreateValue(repository.Collection.Database);
+    public event EventHandler<string>? Changed
+    {
+        add { if (value is not null) NotificationsForDatabase.Add(value); }
+        remove { if (value is not null) NotificationsForDatabase.Remove(value); }
+    }
+
     /// <summary>Loads the plugin's typed settings snapshot projected from its shared-table record.</summary>
     public PluginSettingsSnapshot GetSnapshot(string pluginId, Type settingsType)
     {
@@ -30,7 +40,7 @@ public sealed class PluginConfigurationStore(IRepository<PluginConfigurationDocu
     }
 
     /// <summary>Loads the plugin's typed settings model, returning defaults when none are saved.</summary>
-    public TSettings GetSettings<TSettings>(string pluginId) where TSettings : class, IModel, new()
+    public TSettings GetSettings<TSettings>(string pluginId) where TSettings : class, new()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
         return PluginModelSerializer.Deserialize<TSettings>(LoadRaw(pluginId));
@@ -49,135 +59,73 @@ public sealed class PluginConfigurationStore(IRepository<PluginConfigurationDocu
 
     /// <summary>Persists one typed settings model as the plugin's shared-table record.</summary>
     public void SaveTypedSettings<TSettings>(string pluginId, TSettings settings)
-        where TSettings : class, IModel, new()
+        where TSettings : class, new()
     {
         ArgumentNullException.ThrowIfNull(settings);
         SaveSnapshot(pluginId, PluginSettingsSnapshot.FromModel(settings));
     }
 
     /// <summary>Persists one typed settings snapshot, preserving unrelated stored keys.</summary>
-    public void SaveSnapshot(string pluginId, PluginSettingsSnapshot settings)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        ArgumentNullException.ThrowIfNull(settings);
-        var raw = LoadRaw(pluginId);
-        MergeSnapshot(raw, settings);
-        SaveRaw(pluginId, raw);
-    }
+    public void SaveSnapshot(string pluginId, PluginSettingsSnapshot settings) =>
+        SaveBatch(new Dictionary<string, PluginSettingsSnapshot> { [pluginId] = settings });
 
     /// <summary>Persists display-string settings; used by migrations and legacy callers.</summary>
-    public void SaveSettings(string pluginId, IReadOnlyDictionary<string, string?> settings)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        ArgumentNullException.ThrowIfNull(settings);
-        var raw = LoadRaw(pluginId);
-        foreach (var (key, value) in settings)
-        {
-            if (!string.IsNullOrWhiteSpace(key))
-            {
-                SetRawValue(raw, key, value is null ? null : JsonValue.Create(value));
-            }
-        }
+    public void SaveSettings(string pluginId, IReadOnlyDictionary<string, string?> settings) =>
+        SaveBatch(new Dictionary<string, IReadOnlyDictionary<string, string?>> { [pluginId] = settings });
 
-        SaveRaw(pluginId, raw);
-    }
-
-    /// <summary>Persists all validated typed Options snapshots atomically.</summary>
-    public void SaveBatch(IReadOnlyDictionary<string, PluginSettingsSnapshot> settings)
-    {
+    public void SaveBatch(IReadOnlyDictionary<string, PluginSettingsSnapshot> settings) =>
         SaveBatch(settings, static () => { });
-    }
 
-    /// <summary>Persists a typed batch and runs a final commit action before the transaction completes.</summary>
-    public void SaveBatch(IReadOnlyDictionary<string, PluginSettingsSnapshot> settings, Action beforeCommit)
+    public void SaveBatch(IReadOnlyDictionary<string, PluginSettingsSnapshot> settings, Action beforeCommit) =>
+        SaveBatchCore(settings, (raw, values) => MergeSnapshot(raw, values), beforeCommit);
+
+    public void SaveBatch(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings) =>
+        SaveBatch(settings, static () => { });
+
+    public void SaveBatch(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings, Action beforeCommit) =>
+        SaveBatchCore(settings, (raw, values) =>
+        {
+            foreach (var (key, value) in values)
+            {
+                if (!string.IsNullOrWhiteSpace(key)) SetRawValue(raw, key, value is null ? null : JsonValue.Create(value));
+            }
+        }, beforeCommit);
+
+    private void SaveBatchCore<T>(IReadOnlyDictionary<string, T> settings, Action<JsonObject, T> merge, Action beforeCommit)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(beforeCommit);
-        if (settings.Count == 0)
-        {
-            beforeCommit();
-            return;
-        }
-
+        if (settings.Count == 0) { beforeCommit(); return; }
+        var changed = new List<string>();
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
             foreach (var (id, values) in settings)
             {
-                SaveSnapshot(id, values);
+                ArgumentException.ThrowIfNullOrWhiteSpace(id);
+                ArgumentNullException.ThrowIfNull(values);
+                var previous = LoadRaw(id);
+                var raw = (JsonObject)previous.DeepClone();
+                merge(raw, values);
+                if (JsonNode.DeepEquals(previous, raw)) continue;
+                SaveRaw(id, raw);
+                changed.Add(id);
             }
-
             beforeCommit();
         });
+        foreach (var id in changed) NotificationsForDatabase.Publish(this, id);
     }
 
-    /// <summary>Persists all validated legacy drafts atomically, leaving existing settings intact on failure.</summary>
-    public void SaveBatch(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings)
-    {
-        SaveBatch(settings, static () => { });
-    }
-
-    /// <summary>Persists a legacy batch and runs a final commit action before the transaction completes.</summary>
-    public void SaveBatch(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings,
-        Action beforeCommit)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        ArgumentNullException.ThrowIfNull(beforeCommit);
-        if (settings.Count == 0)
-        {
-            beforeCommit();
-            return;
-        }
-
-        DatabaseGate.InBatch(repository.Collection.Database, () =>
-        {
-            foreach (var (id, values) in settings)
-            {
-                SaveSettings(id, values);
-            }
-
-            beforeCommit();
-        });
-    }
-
-    /// <summary>
-    /// Applies persisted typed settings to every settings consumer contract implemented by one capability and
-    /// returns the stable digest of the plugin's stored settings, or empty when none are stored.
-    /// </summary>
-    public string ApplyConsumerSettings(string pluginId, IPluginCapability capability)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        ArgumentNullException.ThrowIfNull(capability);
-        var contracts = PluginConfigurationReflection.GetConsumerContracts(capability.GetType());
-        if (contracts.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        foreach (var settingsType in contracts)
-        {
-            var snapshot = GetSnapshot(pluginId, settingsType);
-            PluginConfigurationReflection.ApplySettings(capability, settingsType, snapshot.ToObject());
-        }
-
-        return ComputeRevision(GetSettings(pluginId));
-    }
-
-    /// <summary>Removes the persisted settings of the given plugin while keeping its shared-table record.</summary>
     public void ClearSettings(string pluginId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        var document = repository.Get(pluginId);
-        if (document is null)
+        var changed = false;
+        DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
-            return;
-        }
-
-        repository.Save(pluginId, new PluginConfigurationDocument
-        {
-            Id = pluginId,
-            Settings = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase),
-            UpdatedAt = DateTimeOffset.UtcNow
+            if (LoadRaw(pluginId).Count == 0) return;
+            SaveRaw(pluginId, new JsonObject());
+            changed = true;
         });
+        if (changed) NotificationsForDatabase.Publish(this, pluginId);
     }
 
     private JsonObject LoadRaw(string pluginId)

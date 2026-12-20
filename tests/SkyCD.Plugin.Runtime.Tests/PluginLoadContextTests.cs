@@ -12,7 +12,8 @@ using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.Plugin.Runtime.Loading;
+using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Runtime.PluginMarketplace.Loading;
 using SkyCD.SDK.Services;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
@@ -62,8 +63,8 @@ public sealed class PluginLoadContextTests : IDisposable
         File.Copy(firstSource, firstPath);
         File.Copy(secondSource, secondPath);
 
-        PluginLoadContext firstContext = new(firstDir);
-        PluginLoadContext secondContext = new(secondDir);
+        PluginLoadContext firstContext = new(firstDir, PluginRuntimeProfile.SharedHostAssemblies);
+        PluginLoadContext secondContext = new(secondDir, PluginRuntimeProfile.SharedHostAssemblies);
         try
         {
             var first = firstContext.LoadEntry(firstPath);
@@ -98,7 +99,7 @@ public sealed class PluginLoadContextTests : IDisposable
         var factory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
         Assert.Empty(factory.BuildFromPaths([root]));
         Assert.Empty(factory.LoadedContexts);
-        Assert.Empty(PluginEntryScanner.FindUnreadableAssemblyPaths(root));
+        Assert.Empty(PluginEntryScanner.FindUnreadableAssemblyPaths(root, PluginRuntimeProfile.Options));
     }
 
     [Fact]
@@ -145,6 +146,7 @@ public sealed class PluginLoadContextTests : IDisposable
     [InlineData(typeof(DatabaseManager))]
     [InlineData(typeof(Collection))]
     [InlineData(typeof(ITranslationService))]
+    [InlineData(typeof(SkyCD.Runtime.Environments.Management.IRuntimeManager))]
     public void BundledSharedAssembly_UsesHostAssembly(Type sharedType)
     {
         var pluginDir = workspace.CreateDirectory("shared-host");
@@ -161,7 +163,7 @@ public sealed class PluginLoadContextTests : IDisposable
         Assert.EndsWith(Path.Combine(Path.GetFileName(pluginDir), Path.GetFileName(bundledPath)), resolvedPath,
             StringComparison.Ordinal);
 
-        var context = new PluginLoadContext(pluginDir);
+        var context = new PluginLoadContext(pluginDir, PluginRuntimeProfile.SharedHostAssemblies);
         try
         {
             context.LoadEntry(entryPath);
@@ -208,7 +210,7 @@ public sealed class PluginLoadContextTests : IDisposable
         var entryPath = Path.Combine(pluginDir, "Entry.dll");
         File.Copy(Assembly.GetExecutingAssembly().Location, entryPath, overwrite: true);
 
-        var context = new PluginLoadContext(pluginDir);
+        var context = new PluginLoadContext(pluginDir, PluginRuntimeProfile.SharedHostAssemblies);
         try
         {
             Assert.NotNull(context.LoadEntry(entryPath));
@@ -322,7 +324,7 @@ public sealed class PluginLoadContextTests : IDisposable
     [InlineData("SkiaSharp")]
     [InlineData("HarfBuzzSharp")]
     public void HostUiAndRenderingAssemblies_AreSharedWithTheHost(string assemblyName) =>
-        Assert.True(PluginLoadContext.IsSharedHostAssembly(assemblyName));
+        Assert.True(PluginLoadContext.IsSharedHostAssembly(assemblyName, PluginRuntimeProfile.SharedHostAssemblies));
 
     private IRepository<PluginDocument> CreatePluginRepository()
     {

@@ -346,12 +346,11 @@ public static class AppUiKeys
     public const string DataLossFieldProperty = "core.window.general.data_loss_field_property";
     public const string DataLossVirtualCollections = "core.window.general.data_loss_virtual_collections";
     public const string DataLossStatusDefinitions = "core.window.general.data_loss_status_definitions";
-    public const string DataLossLocationDefinitions = "core.window.general.data_loss_location_definitions";
     public const string DataLossScanRules = "core.window.general.data_loss_scan_rules";
     public const string DataLossActiveLoans = "core.window.general.data_loss_active_loans";
     public const string DataLossContacts = "core.window.general.data_loss_contacts";
-    public const string PluginImportWarnings = "core.window.plugins.import_warnings";
     public const string NativeJsonPropertiesImportedAsText = "core.window.general.native_json_properties_imported_as_text";
+    public const string MalformedTypedPropertiesPreserved = "core.window.general.malformed_typed_properties_preserved";
 
     public const string CustomProperties = "core.window.general.custom_properties";
     public const string MimeTypes = "core.window.general.mime_types";
@@ -411,7 +410,6 @@ public static class AppUiKeys
     public const string WholeCatalog = "core.window.general.whole_catalog";
     public const string SearchSubtree = "core.dialog.find.subtree";
     public const string IncludeDescendants = "core.window.general.include_descendants";
-    public const string Location = "core.dialog.location.field";
     public const string OpenResult = "core.window.general.open_result";
     public const string Tags = "core.window.general.tags";
     public const string ManageTags = "core.window.general.manage_tags";
@@ -423,10 +421,6 @@ public static class AppUiKeys
     public const string DeleteTag = "core.window.general.delete_tag";
     public const string ShowItems = "core.window.general.show_items";
     public const string AssignedItems = "core.window.general.assigned_items";
-    public const string LocationNone = "core.dialog.location.none";
-    public const string PhysicalLocation = "core.window.general.physical_location";
-    public const string PhysicalLocationHint = "core.window.general.physical_location_hint";
-    public const string LocationFromScannedPath = "core.dialog.location.from_scanned_path";
     public const string Collections = "core.window.general.collections";
     public const string ManageCollections = "core.window.general.manage_collections";
     public const string NewCollection = "core.window.general.new_collection";

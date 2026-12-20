@@ -30,7 +30,7 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
         return normalized is not null && bundledByExtension.TryGetValue(normalized, out var mimeType) ? mimeType : null;
     }
 
-    public IReadOnlyList<MimeTypeRegistration> GetMimeTypes() => GetMimeTypes(Volatile.Read(ref overrides));
+    public IReadOnlyList<MimeTypeRegistration> MimeTypes => GetMimeTypes(Volatile.Read(ref overrides));
 
     public void SetOverrides(IEnumerable<MimeTypeMappingDocument> values)
     {
@@ -46,7 +46,7 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
     public IReadOnlyList<MimeTypeMappingDocument> Missing(IReadOnlyDictionary<string, IReadOnlyCollection<string>> candidates)
     {
         ArgumentNullException.ThrowIfNull(candidates);
-        var known = GetMimeTypes().Select(row => row.MimeType).ToHashSet(StringComparer.Ordinal);
+        var known = MimeTypes.Select(row => row.MimeType).ToHashSet(StringComparer.Ordinal);
         var added = new List<MimeTypeMappingDocument>();
         foreach (var (name, extensions) in candidates)
         {
@@ -165,7 +165,7 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
     public string? ResolveExtension(string? extension)
     {
         var normalized = NormalizeExtension(extension);
-        return normalized is null ? null : GetMimeTypes()
+        return normalized is null ? null : MimeTypes
             .FirstOrDefault(row => row.Extensions.Contains(normalized, StringComparer.Ordinal))?.MimeType;
     }
 

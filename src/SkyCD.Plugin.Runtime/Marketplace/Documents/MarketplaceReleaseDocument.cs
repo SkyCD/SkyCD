@@ -1,4 +1,4 @@
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 
 namespace SkyCD.Plugin.Runtime.Marketplace.Documents;
 

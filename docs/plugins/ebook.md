@@ -14,7 +14,7 @@ Three independently discovered capabilities in one assembly:
 |---|---|---|
 | Book metadata, author tags, preferred name | `EBookMetadataPlugin : IMediaMetadataCapability` | `skycd.ebook.metadata` v1 |
 | Embedded cover | `EBookCoverPlugin : IMediaPreviewCapability` | `skycd.ebook.preview` v1 |
-| Configuration surface | `EBookConfigurationPlugin : IPluginConfigurationCapability<TSettings>` | – |
+| Configuration surface | `EBookConfigurationPlugin : IPluginConfigurationCapability` | – |
 
 Both extraction capabilities also implement `IPluginSettingsConsumer<TSettings>`, so a saved option applies to the next
 indexing pass without a restart. Discovery uses assembly metadata and implemented capability types only —

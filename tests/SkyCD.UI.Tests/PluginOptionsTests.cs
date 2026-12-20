@@ -25,7 +25,7 @@ using System.Text.Json.Serialization;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
@@ -139,9 +139,9 @@ public sealed class PluginOptionsTests : IDisposable
         var repositories = new RepositoryManager(database);
         store = new PluginConfigurationStore((IRepository<PluginConfigurationDocument>)repositories.For<PluginConfigurationDocument>());
         plugins = new PluginManager(NullLogger<PluginManager>.Instance,
-            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
+            new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(resolveDataStorage: new SkyCD.Core.Storage.AppPluginStorageApiFactory(database).ForPlugin),
             (IRepository<PluginDocument>)repositories.For<PluginDocument>());
-        manager = new PluginConfigurationManager(plugins, store);
+        manager = new PluginConfigurationManager(plugins);
         OptionsTestCapability.Reset();
         foreach (var assembly in new[] { typeof(OptionsTestCapability).Assembly, typeof(FixtureConfigurationCapability).Assembly })
             File.Copy(assembly.Location, Path.Combine(directory, Path.GetFileName(assembly.Location)));
@@ -254,12 +254,12 @@ public sealed class PluginOptionsTests : IDisposable
         Assert.Equal(1, vm.SettingCategories.Count(c => c.Title == "Plugins"));
         var builtIns = vm.SettingCategories.Where(entry => entry.PluginPage is null && entry.Id != "plugins-settings").ToArray();
         Assert.All(builtIns, entry => Assert.Null(entry.PluginPage));
-        Assert.Equal("scan-exclusions", builtIns[7].Id);
-        Assert.Equal("scan-rules", builtIns[8].Id);
-        Assert.Equal("scan-performance", builtIns[9].Id);
-        Assert.Equal("scan-completion", builtIns[10].Id);
-        Assert.Equal("scan-new-item", builtIns[11].Id);
-        Assert.Equal("toolbar", builtIns[13].Id);
+        Assert.Equal("scan-exclusions", builtIns[6].Id);
+        Assert.Equal("scan-rules", builtIns[7].Id);
+        Assert.Equal("scan-performance", builtIns[8].Id);
+        Assert.Equal("scan-completion", builtIns[9].Id);
+        Assert.Equal("scan-new-item", builtIns[10].Id);
+        Assert.Equal("toolbar", builtIns[12].Id);
         vm.SelectedSettingCategory = category;
         Assert.False(vm.ShowPluginListSection);
         Assert.True(vm.ShowPluginSettingsSection);
@@ -286,11 +286,11 @@ public sealed class PluginOptionsTests : IDisposable
     {
         using var vm = CreateViewModel();
         var withoutAi = vm.SettingCategories.ToList();
-        Assert.Equal(["plugins", "language", "statuses", "custom-properties", "required-fields", "runtimes", "scan",
+        Assert.Equal(["plugins", "language", "statuses", "custom-properties", "required-fields", "scan",
             "scan-exclusions", "scan-rules", "scan-performance", "scan-completion", "scan-new-item", "details-columns", "toolbar"],
-            withoutAi.Take(14).Select(category => category.Id));
-        Assert.All(withoutAi.Take(14), category => Assert.Null(category.PluginPage));
-        Assert.All(withoutAi.Skip(14).Where(category => category.Id != "plugins-settings"),
+            withoutAi.Take(13).Select(category => category.Id));
+        Assert.All(withoutAi.Take(13), category => Assert.Null(category.PluginPage));
+        Assert.All(withoutAi.Skip(13).Where(category => category.Id != "plugins-settings"),
             category => Assert.NotNull(category.PluginPage));
     }
 
@@ -583,7 +583,7 @@ public sealed class PluginOptionsTests : IDisposable
         }
         finally { window.Close(); }
         Assert.Equal("stored", store.GetSettings(TestPluginId)["value"]);
-        Assert.Null(OptionsTestCapability.Applied);
+        Assert.Equal("stored", OptionsTestCapability.Applied!["value"]);
         Assert.Equal(1, OptionsTestCapability.Disposals);
     }
 
@@ -606,7 +606,7 @@ public sealed class PluginOptionsTests : IDisposable
         OptionsTestCapability.Invalid = true;
         await vm.ConfirmCommand.ExecuteAsync(null);
         Assert.False(vm.DialogAccepted);
-        Assert.True(vm.SelectedPluginPage!.HasError);
+        Assert.Equal(TestCategory(vm).Id, vm.SelectedSettingCategory?.Id);
         Assert.Equal("changed", input.Text);
         Assert.Empty(store.GetSettings(TestPluginId));
         Assert.Empty(store.GetSettings(FixtureConfigurationCapability.Id));
@@ -658,35 +658,28 @@ public sealed class PluginOptionsTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Save_CommitsDeferredSettingsOnlyAfterLaterPagesAccept()
+    public async Task Save_CommitsChangedPagesOnlyAfterEveryPageValidates()
     {
         using var vm = CreateViewModel();
-        var categories = vm.SettingCategories.ToList();
-        var earlier = categories.Single(c => c.PluginPage?.Registration.PluginId == FixtureConfigurationCapability.Id);
+        var earlier = vm.SettingCategories.Single(c => c.PluginPage?.Registration.PluginId == FixtureConfigurationCapability.Id);
         var later = TestCategory(vm);
-        Assert.True(categories.IndexOf(earlier) < categories.IndexOf(later));
-        var earlierPage = earlier.PluginPage!;
-        await earlierPage.LoadAsync();
-        var deferred = new DeferredSettingsView();
-        earlierPage.Content = deferred;
+        await earlier.PluginPage!.LoadAsync();
+        Assert.IsType<TextBox>(earlier.PluginPage.Content).Text = "earlier draft";
         await later.PluginPage!.LoadAsync();
-
+        Assert.IsType<TextBox>(later.PluginPage.Content).Text = "later draft";
         OptionsTestCapability.Invalid = true;
         await vm.ConfirmCommand.ExecuteAsync(null);
-
         Assert.False(vm.DialogAccepted);
         Assert.Equal(later.Id, vm.SelectedSettingCategory?.Id);
-        Assert.Equal(0, deferred.CommitCount);
-
+        Assert.Empty(store.GetSettings(FixtureConfigurationCapability.Id));
         OptionsTestCapability.Invalid = false;
         await vm.ConfirmCommand.ExecuteAsync(null);
-
         Assert.True(vm.DialogAccepted);
-        Assert.Equal(1, deferred.CommitCount);
+        Assert.Equal("earlier draft", store.GetSettings(FixtureConfigurationCapability.Id)["greeting"]);
     }
 
     [AvaloniaFact]
-    public async Task Save_DoesNotPersistPluginSettingsWhenDeferredCommitFails()
+    public async Task Save_CommitFailureKeepsThePageOpenWithoutSavingItsChanges()
     {
         store.SaveSettings(TestPluginId, new Dictionary<string, string?>
         {
@@ -697,48 +690,26 @@ public sealed class PluginOptionsTests : IDisposable
         var page = TestCategory(vm).PluginPage!;
         await page.LoadAsync();
         Assert.IsType<TextBox>(page.Content).Text = "draft value";
-        var deferred = new DeferredSettingsView { CommitError = "The deferred save failed." };
-        page.Content = deferred;
-
+        OptionsTestCapability.FailCommit = true;
         await vm.ConfirmCommand.ExecuteAsync(null);
-
         Assert.False(vm.DialogAccepted);
         Assert.Equal(TestCategory(vm).Id, vm.SelectedSettingCategory?.Id);
-        Assert.Equal(1, deferred.CommitCount);
         Assert.Equal("previously saved", store.GetSettings(TestPluginId)["value"]);
         Assert.Equal("kept", store.GetSettings(TestPluginId)["unrelated"]);
     }
 
     [AvaloniaFact]
-    public async Task Save_PersistedCatalogEditsFollowOtherDeferredSettings()
+    public async Task Save_SkipsUnchangedPages()
     {
         using var vm = CreateViewModel();
-        var catalogPage = vm.SettingCategories.Single(c =>
-            c.PluginPage?.Registration.PluginId == FixtureConfigurationCapability.Id).PluginPage!;
-        var settingsPage = TestCategory(vm).PluginPage!;
-        await catalogPage.LoadAsync();
-        await settingsPage.LoadAsync();
-        var catalogEdit = new DeferredSettingsView { CommitOrder = int.MaxValue };
-        catalogPage.Content = catalogEdit;
-        settingsPage.Content = new DeferredSettingsView { CommitError = "Could not write settings." };
-
+        var fixture = vm.SettingCategories.Single(c => c.PluginPage?.Registration.PluginId == FixtureConfigurationCapability.Id).PluginPage!;
+        var edited = TestCategory(vm).PluginPage!;
+        await fixture.LoadAsync();
+        await edited.LoadAsync();
+        Assert.IsType<TextBox>(edited.Content).Text = "changed";
         await vm.ConfirmCommand.ExecuteAsync(null);
-
-        Assert.False(vm.DialogAccepted);
-        Assert.Equal(0, catalogEdit.CommitCount);
-    }
-
-    private sealed class DeferredSettingsView : Border, IDeferredPluginSettings
-    {
-        public int CommitCount { get; private set; }
-        public int CommitOrder { get; init; }
-        public string? CommitError { get; init; }
-
-        public string? CommitPreparedSettings()
-        {
-            CommitCount++;
-            return CommitError;
-        }
+        Assert.True(vm.DialogAccepted);
+        Assert.Empty(store.GetSettings(FixtureConfigurationCapability.Id));
     }
 
     [AvaloniaFact]
@@ -764,6 +735,7 @@ public sealed class PluginOptionsTests : IDisposable
         using var vm = CreateViewModel();
         vm.SelectedSettingCategory = TestCategory(vm);
         await vm.SelectedPluginPage!.LoadAsync();
+        Assert.IsType<TextBox>(vm.SelectedPluginPage!.Content).Text = "changed";
         var saving = vm.ConfirmCommand.ExecuteAsync(null);
         Assert.False(saving.IsCompleted);
         vm.Dispose();
@@ -781,6 +753,7 @@ public sealed class PluginOptionsTests : IDisposable
         using var vm = CreateViewModel();
         var page = TestCategory(vm).PluginPage!;
         await page.LoadAsync();
+        Assert.IsType<TextBox>(page.Content).Text = "changed";
         var saving = vm.ConfirmCommand.ExecuteAsync(null);
         Assert.False(saving.IsCompleted);
         var exception = Record.Exception(vm.Dispose);
@@ -832,6 +805,7 @@ public sealed class PluginOptionsTests : IDisposable
         using var vm = CreateViewModel();
         vm.SelectedSettingCategory = TestCategory(vm);
         await vm.SelectedPluginPage!.LoadAsync();
+        Assert.IsType<TextBox>(vm.SelectedPluginPage!.Content).Text = "changed";
         await vm.ConfirmCommand.ExecuteAsync(null);
         Assert.False(vm.DialogAccepted);
         Assert.Contains("timed out", vm.SelectedPluginPage.Error, StringComparison.OrdinalIgnoreCase);
@@ -883,8 +857,9 @@ public sealed class PluginOptionsTests : IDisposable
     }
 }
 
-public sealed class OptionsTestSettings : IModel
+public sealed class OptionsTestSettings : IModel<string>
 {
+    public string Id => "settings";
     public string? Value { get; set; }
 
     public string? Other { get; set; }
@@ -893,7 +868,7 @@ public sealed class OptionsTestSettings : IModel
     public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
-public sealed class OptionsTestCapability : IPluginConfigurationCapability<OptionsTestSettings>, IPluginSettingsConsumer<OptionsTestSettings>
+public sealed class OptionsTestCapability : IPluginConfigurationCapability
 {
     public static bool UseMultiplePages { get; set; }
     public static bool Invalid { get; set; }
@@ -906,61 +881,58 @@ public sealed class OptionsTestCapability : IPluginConfigurationCapability<Optio
     public static IReadOnlyDictionary<string, string?>? Applied { get; private set; }
     public static string Title { get; set; } = "Plugins";
     public static string? Group { get; set; }
-    public PluginConfigurationDescriptor Configuration => new("options.test", Title, Group);
+    private readonly SkyCD.SDK.Collections.IPluginSettingsCollection<OptionsTestSettings, string> settings;
+    public static bool FailCommit { get; set; }
+    public OptionsTestCapability(SkyCD.SDK.Services.IPluginDatabaseService storage)
+    {
+        settings = storage.GetSettingsCollection<OptionsTestSettings, string>();
+        settings.Changed += (_, current) => Applied = PluginModelSerializer.ToLegacyStrings(PluginSettingsSnapshot.FromModel(current).Values);
+    }
 
-    public IReadOnlyList<PluginConfigurationDescriptor> Configurations => UseMultiplePages
-        ? [Configuration, new("options.second", "Second page", Order: 1)]
-        : [Configuration];
+    public IReadOnlyDictionary<string, IPluginConfigurationPage> ConfigurationPages
+    {
+        get
+        {
+            var pages = new Dictionary<string, IPluginConfigurationPage>
+            {
+                ["options.test"] = new TestConfigurationPage(Title, token => CreatePageAsync(false, token), Group)
+            };
+            if (UseMultiplePages) pages["options.second"] = new TestConfigurationPage("Second page", token => CreatePageAsync(true, token), order: 1);
+            return pages;
+        }
+    }
 
     public static void Reset()
     {
         UseMultiplePages = Invalid = FailCreation = DelayCreation = DelayAcceptance = ThrowOnCancellation = NonEmbeddableContent = false;
         Title = "Plugins";
         Group = null;
+        FailCommit = false;
         Disposals = 0;
         Applied = null;
     }
 
-    public async Task<PluginConfigurationPage<OptionsTestSettings>> CreatePageAsync(
-        PluginConfigurationRequest<OptionsTestSettings> request,
-        CancellationToken cancellationToken = default)
+    public async Task<IPluginConfigurationPageInstance> CreatePageAsync(bool otherPage, CancellationToken cancellationToken)
     {
         if (FailCreation) throw new InvalidOperationException("Deliberate test creation failure");
         if (DelayCreation) await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
-        var otherPage = request.ConfigurationId == "options.second";
+        var initial = settings.Get();
+        var initialValue = (otherPage ? initial.Other : initial.Value) ?? "initial";
         TextBox? input = null;
-        object CreateContent()
+        object CreateContent() => NonEmbeddableContent ? "not an Avalonia control" : input = new TextBox { Text = initialValue };
+        return new TestConfigurationInstance(CreateContent, async token =>
         {
-            if (NonEmbeddableContent) return "not an Avalonia control";
-            return input = new TextBox
-            {
-                Text = (otherPage ? request.CurrentSettings.Other : request.CurrentSettings.Value) ?? "initial"
-            };
-        }
-
-        return new PluginConfigurationPage<OptionsTestSettings>(
-            CreateContent,
-            async token =>
-            {
-                using var registration = ThrowOnCancellation
-                    ? token.Register(() => throw new InvalidOperationException("Deliberate test cancellation failure"))
-                    : default;
-                if (DelayAcceptance) await Task.Delay(TimeSpan.FromSeconds(10), token);
-                var accepted = new OptionsTestSettings
-                {
-                    Value = otherPage ? request.CurrentSettings.Value : input?.Text ?? "initial",
-                    Other = otherPage ? input?.Text ?? "initial" : request.CurrentSettings.Other,
-                    Extra = request.CurrentSettings.Extra
-                };
-                return new PluginConfigurationResult<OptionsTestSettings>
-                {
-                    Success = !Invalid,
-                    Error = Invalid ? "Invalid test draft" : null,
-                    Settings = accepted
-                };
-            }, () => Disposals++);
+            using var registration = ThrowOnCancellation ? token.Register(() => throw new InvalidOperationException("Deliberate test cancellation failure")) : default;
+            if (DelayAcceptance) await Task.Delay(TimeSpan.FromSeconds(10), token);
+            return !Invalid;
+        }, _ =>
+        {
+            if (FailCommit) throw new InvalidOperationException("The configuration save failed.");
+            var accepted = settings.Get();
+            if (otherPage) accepted.Other = input?.Text ?? initialValue;
+            else accepted.Value = input?.Text ?? initialValue;
+            settings.Save(accepted);
+            return Task.CompletedTask;
+        }, () => Disposals++, () => input is not null && input.Text != initialValue);
     }
-
-    public void ApplySettings(OptionsTestSettings settings) =>
-        Applied = PluginModelSerializer.ToLegacyStrings(PluginSettingsSnapshot.FromModel(settings).Values);
 }

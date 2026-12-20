@@ -10,8 +10,10 @@ using SkyCD.App.Views;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
+using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
+using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Presentation.ViewModels;
@@ -90,6 +92,99 @@ public sealed class OptionsPluginRefreshIntegrationTests
             // The contributed page loads only when the scan resolves PluginConfigurationManager and wires it.
             Assert.Contains(dialog.SettingCategories,
                 category => category.Id == OptionsPluginPage.GetCategoryId(FixtureConfigurationCapability.Id, FixtureConfigurationCapability.PageId));
+        }
+        finally
+        {
+            pluginManager.PluginsChanged -= OnRuntimeChanged;
+            optionsWindow?.Close();
+            PumpUntil(() => optionsWindow is null || !window.OwnedWindows.Contains(optionsWindow));
+            window.DataContext = null;
+            window.Close();
+            ResetGlobalPluginRuntime(services, sandbox);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Uninstall_RemovesOnlyTheRowAndRefreshesTheRuntimeWithoutRescanningTheList()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var services = SkyCD.App.App.CreateAppServiceProvider();
+
+        var pluginFolder = Directory.CreateDirectory(Path.Combine(sandbox.Root, "plugins")).FullName;
+        var pluginDirectory = Directory.CreateDirectory(
+            Path.Combine(pluginFolder, FixtureConfigurationCapability.Id)).FullName;
+        var fixture = typeof(FixtureConfigurationCapability).Assembly.Location;
+        var copiedAssembly = Path.Combine(pluginDirectory, Path.GetFileName(fixture));
+        File.Copy(fixture, copiedAssembly);
+
+        var optionsRepository =
+            (AppOptionsDocumentRepository)services.Resolve<RepositoryManager>().For<AppOptionsDocument>();
+        var options = optionsRepository.GetOrCreateAppOptions();
+        options.PluginPath = pluginFolder;
+        optionsRepository.Save(AppOptionsDocument.DocumentId, options);
+
+        var pluginManager = services.Resolve<PluginManager>();
+        var emptyFolder = Directory.CreateDirectory(Path.Combine(sandbox.Root, "empty-runtime")).FullName;
+        pluginManager.Discover(emptyFolder, services.Resolve<HostVersionProvider>().Current);
+        var descriptors = services.Resolve<IRepository<PluginDocument>>();
+        descriptors.Save(FixtureConfigurationCapability.Id, new PluginDocument
+        {
+            Id = FixtureConfigurationCapability.Id,
+            Name = "Fixture Configuration",
+            Version = "1.0.0",
+            AssemblyPath = Path.GetFileName(copiedAssembly),
+            InstallFolder = pluginDirectory,
+            IsEnabled = true,
+            IsAvailable = true,
+            LastDiscoveredAt = DateTimeOffset.UtcNow
+        });
+        ServiceProvider.ReregisterPluginsService();
+        var runtimeChanges = 0;
+        void OnRuntimeChanged(object? sender, EventArgs args) => runtimeChanges++;
+        pluginManager.PluginsChanged += OnRuntimeChanged;
+
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog([]);
+        var window = services.Resolve<MainWindow>();
+        window.DataContext = viewModel;
+        window.Show();
+        OptionsWindow? optionsWindow = null;
+        try
+        {
+            viewModel.OpenOptionsCommand.Execute(null);
+            PumpUntil(() =>
+                (optionsWindow = window.OwnedWindows.OfType<OptionsWindow>().FirstOrDefault()) is not null);
+
+            Assert.NotNull(optionsWindow);
+            var dialog = Assert.IsType<OptionsDialogViewModel>(optionsWindow!.DataContext);
+            PumpUntil(() => !dialog.IsPluginPathScanning);
+            var plugin = Assert.Single(dialog.Plugins, candidate => candidate.Id == FixtureConfigurationCapability.Id);
+            dialog.SelectedPlugin = plugin;
+            Assert.True(dialog.CanUninstallSelectedPlugin);
+            dialog.ConfirmPluginUninstallAsync = _ => Task.FromResult(true);
+            var scanningDuringUninstall = false;
+            dialog.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(OptionsDialogViewModel.IsPluginPathScanning) &&
+                    dialog.IsPluginPathScanning)
+                {
+                    scanningDuringUninstall = true;
+                }
+            };
+
+            var uninstall = dialog.RequestPluginUninstallCommand.ExecuteAsync(null);
+            PumpUntilCompleted(uninstall);
+            await uninstall;
+
+            Assert.False(scanningDuringUninstall);
+            Assert.False(dialog.IsPluginPathScanning);
+            Assert.DoesNotContain(dialog.Plugins, candidate => candidate.Id == FixtureConfigurationCapability.Id);
+            Assert.DoesNotContain(dialog.SettingCategories,
+                category => category.Id == OptionsPluginPage.GetCategoryId(
+                    FixtureConfigurationCapability.Id, FixtureConfigurationCapability.PageId));
+            Assert.False(File.Exists(copiedAssembly));
+            Assert.False(Directory.Exists(pluginDirectory));
+            PumpUntil(() => runtimeChanges == 1 &&
+                pluginManager.Plugins.All(candidate => candidate.Id != FixtureConfigurationCapability.Id));
         }
         finally
         {

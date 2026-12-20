@@ -14,11 +14,6 @@ public sealed class PluginConfigurationOutcome
     public PluginConfigurationPageSession? Page { get; init; }
 
     /// <summary>
-    /// Gets the typed settings snapshot used to create a draft, or the validated snapshot returned on acceptance.
-    /// </summary>
-    public PluginSettingsSnapshot? Settings { get; init; }
-
-    /// <summary>
     /// Gets an optional failure description.
     /// </summary>
     public string? Error { get; init; }

@@ -158,12 +158,12 @@ or XML report.
 
 ## Physical location
 
-Physical location fields are imported under the `PhysicalLocation` property key and canonicalized
-into SkyCD's location model on the host side (issue #647). The raw `PhysicalLocation` value is
-retained verbatim on each entry; the bare `Location` key is never used for this data, because other
-importers reserve it for filesystem paths. A value that is present but blank (empty or
-whitespace-only) cannot be mapped to a location and is reported in the import summary
-`SkippedReasons` (e.g. `Row 3: blank Physical Location value was ignored.` or
+Physical location fields are imported under the raw `skycd.item_location` property as a location
+snapshot with its `name`. The Locations plugin interprets and projects the value when enabled. The
+bare `Location` key is never used for this data, because other importers reserve it for filesystem
+paths. A value that is present but blank (empty or whitespace-only) cannot be mapped to a location
+and is reported in the import summary `SkippedReasons` (e.g.
+`Row 3: blank Physical Location value was ignored.` or
 `Item 'name': blank Physical Location value was ignored.`) instead of being silently dropped.
 Entries that simply omit the field are silent.
 

@@ -19,6 +19,65 @@ public sealed class StartupSubsystemTests
         Assert.Equal(Subsystem.WindowsGui, reader.PEHeaders.PEHeader?.Subsystem);
     }
 
+    [Fact]
+    public async Task GatheredDesktopExecutableCanListPlugins()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "SkyCD.slnx")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
+        var appDirectory = Path.Combine(root.FullName, "src", "SkyCD.App", "bin", configuration, "net10.0");
+        Assert.True(File.Exists(Path.Combine(appDirectory, "libraries", "Couchbase.Lite.Support.NetDesktop.dll")));
+        var databaseDirectory = Directory.CreateTempSubdirectory("skycd-gathered-cli-");
+        try
+        {
+            var startInfo = new ProcessStartInfo(Path.Combine(appDirectory, "SkyCD.App.exe"))
+            {
+                UseShellExecute = false,
+                WorkingDirectory = appDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            startInfo.ArgumentList.Add("plugins");
+            startInfo.ArgumentList.Add("list");
+            startInfo.ArgumentList.Add("--json");
+            startInfo.Environment["SKYCD_DATABASE_DIRECTORY"] = databaseDirectory.FullName;
+
+            using var process = Process.Start(startInfo)!;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+                Assert.True(process.ExitCode == 0, $"The built application could not list plugins: {await stderr}");
+                Assert.Contains("\"cliCommands\"", await stdout);
+                Assert.True(Directory.Exists(Path.Combine(databaseDirectory.FullName, "default.cblite2")));
+            }
+            finally
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill();
+                    await process.WaitForExitAsync();
+                }
+            }
+        }
+        finally
+        {
+            databaseDirectory.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("--version", 0, "SkyCD ")]
     [InlineData("/?", 0, "Usage")]

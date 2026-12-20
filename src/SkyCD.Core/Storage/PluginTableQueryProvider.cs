@@ -8,7 +8,6 @@ using Couchbase.Lite;
 using IQuery = Couchbase.Lite.Query.IQuery;
 using IResultSet = Couchbase.Lite.Query.IResultSet;
 using SkyCD.Core.Storage.Exceptions;
-using SkyCD.SDK.Capabilities.Storage;
 using IQueryable = System.Linq.IQueryable;
 
 namespace SkyCD.Core.Storage;

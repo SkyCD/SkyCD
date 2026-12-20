@@ -1,32 +1,41 @@
 using System;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
-using SkyCD.Plugin.Runtime.Marketplace.Services;
+using SkyCD.Plugin.Runtime.Marketplace;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
 public sealed class MarketplacePluginArtworkTests
 {
-    [Theory]
-    [InlineData("https://skycd.github.io/SkyCD.Plugin.Sample.Config/plugins.json", null,
-        "https://raw.githubusercontent.com/SkyCD/SkyCD.Plugin.Sample.Config/main/src/SkyCD.Plugin.Sample.Config/Assets/icon.ico")]
-    [InlineData("https://example.com/publisher/plugins.json", "./icon.ico",
-        "https://example.com/publisher/icon.ico")]
-    [InlineData("https://example.com/publisher/plugins.json", "./example-plugin.ico",
-        "https://example.com/publisher/example-plugin.ico")]
-    [InlineData("https://example.com/publisher/plugins.json", "./../icon.ico", null)]
-    [InlineData("https://example.com/publisher/plugins.json", null, null)]
-    [InlineData("https://example.com/publisher/plugins.json", "https://elsewhere.example/icon.ico", null)]
-    [InlineData("https://skycd.github.io/SkyCD.Plugin.Sample.Config/plugins.json", "Lucide:Archive", null)]
-    public void IconAddressComesFromThePublisher(string manifest, string? icon, string? expected)
+    private static readonly Func<MarketplacePackage, Uri?> Fallback =
+        PluginCatalogDefaults.CreateOptions(new Version(3, 0, 0)).FallbackArtworkResolver!;
+
+    [Fact]
+    public void FallbackArtworkResolver_ResolvesThePublishedRepositoryIcon()
     {
         var package = new MarketplacePackage
         {
-            SourceUri = new Uri(manifest),
-            PackageId = "SkyCD.Plugin.Sample.Config",
-            Icon = icon
+            SourceUri = new Uri("https://skycd.github.io/SkyCD.Plugin.Sample.Config/plugins.json"),
+            PackageId = "SkyCD.Plugin.Sample.Config"
         };
 
-        Assert.Equal(expected, MarketplacePluginArtwork.GetIconUri(package)?.AbsoluteUri);
+        Assert.Equal(
+            "https://raw.githubusercontent.com/SkyCD/SkyCD.Plugin.Sample.Config/main/src/SkyCD.Plugin.Sample.Config/Assets/icon.ico",
+            Fallback(package)?.AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData("https://example.com/SkyCD.Plugin.Sample.Config/plugins.json", "SkyCD.Plugin.Sample.Config")]
+    [InlineData("https://skycd.github.io/Other/plugins.json", "SkyCD.Plugin.Sample.Config")]
+    [InlineData("https://skycd.github.io/Example.Plugin/plugins.json", "Example.Plugin")]
+    public void FallbackArtworkResolver_IgnoresOtherPublishers(string source, string packageId)
+    {
+        var package = new MarketplacePackage
+        {
+            SourceUri = new Uri(source),
+            PackageId = packageId
+        };
+
+        Assert.Null(Fallback(package));
     }
 }

@@ -25,9 +25,8 @@ public sealed class CatalogLoadService(FileFormatManager formats)
             var formatId = string.IsNullOrWhiteSpace(selectedFormatId)
                 ? formats.GetReaderFor(path).SupportedFormat.FormatId
                 : formats.ResolveFormatId(selectedFormatId, path, forWrite: false);
-            var payload = await CatalogFileImport.ReadAsync(
-                formats.ReadCatalog(path, formatId, cancellationToken),
-                cancellationToken);
+            using var fileCatalog = await formats.ReadCatalog(path, formatId, cancellationToken).ConfigureAwait(false);
+            var payload = await CatalogFileImport.ReadAsync(fileCatalog, cancellationToken).ConfigureAwait(false);
             readProgress.Report(100);
             cancellationToken.ThrowIfCancellationRequested();
             var importProgress = new StageProgress(progress, 50, 100);

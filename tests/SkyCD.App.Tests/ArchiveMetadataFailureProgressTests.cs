@@ -62,8 +62,10 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
         Assert.Contains("partial.zip", outcome.FailureReason);
         Assert.Contains("broken.txt", outcome.FailureReason);
         Assert.Contains("synthetic metadata failure", outcome.FailureReason);
-        var member = Assert.Single(outcome.Members, item => item.CatalogProperties.Count > 0);
-        Assert.Contains("readable", member.CatalogProperties.Values);
+        var readable = Assert.Single(outcome.Members, item => item.Name == "readable.txt");
+        Assert.Contains("readable", readable.CatalogProperties.Values);
+        var broken = Assert.Single(outcome.Members, item => item.Name == "broken.txt");
+        Assert.DoesNotContain(broken.CatalogProperties.Values, value => value is string text && text == "readable");
     }
 
     [Theory]

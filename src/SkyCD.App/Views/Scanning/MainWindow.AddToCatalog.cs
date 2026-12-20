@@ -241,7 +241,6 @@ public partial class MainWindow
             liveCaptureSources: liveCaptureSources)
         {
             CatalogPath = vm.CurrentCatalogPath,
-            IsLoadingLocations = true,
         };
         dialogVm.IsCatalogLocked = vm.HasLockedCatalogProperties;
         dialogVm.SetTargetParent(targetParent.ParentId, targetParent.DisplayName,
@@ -265,37 +264,6 @@ public partial class MainWindow
         dialogVm.PrepareCatalogSignInAsync = async () =>
             !vm.HasLockedCatalogProperties && ReferenceEquals(DataContext, vm) &&
             await EnsureActiveCatalogPasswordAsync(dialog) && ReferenceEquals(DataContext, vm);
-
-        using var preparation = new CancellationTokenSource();
-        var preparationToken = preparation.Token;
-        dialog.Opened += (_, _) => _ = RunUiActionAsync(LoadLocationsAsync);
-        dialog.Closed += (_, _) => preparation.Cancel();
-
-        async Task LoadLocationsAsync()
-        {
-            try
-            {
-                var locations = await Task.Run(() =>
-                {
-                    var hasLocationsPlugin = pluginManager.Plugins.Any(plugin =>
-                        plugin.Id.Equals("skycd.locations", StringComparison.OrdinalIgnoreCase));
-                    var presets = hasLocationsPlugin
-                        ? ServiceProvider.Resolve<AppPluginStorageApiFactory>().ForPlugin("skycd.locations")
-                            .OpenTable<LocationPresetRecord>("location-presets").GetAll()
-                        : null;
-                    return vm.GetLocationChoices(presets);
-                }, preparationToken);
-                preparationToken.ThrowIfCancellationRequested();
-                dialogVm.SetLocationChoices(locations);
-            }
-            finally
-            {
-                if (!preparationToken.IsCancellationRequested)
-                {
-                    dialogVm.IsLoadingLocations = false;
-                }
-            }
-        }
 
         var accepted = await dialog.ShowDialog<bool?>(this);
         if (accepted != true)
@@ -341,7 +309,7 @@ public partial class MainWindow
             try
             {
                 await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(internet.LiveSource, generation,
-                    targetParentId, dialogVm.MediaName.Trim(), internet.FolderType, dialogVm.AcceptedLiveInternetSettings,
+                    targetParentId, dialogVm.MediaName.Trim(), internet.FolderType, dialogVm.AcceptedLiveInternetSettings!,
                     physicalRoot: null, App.GetLiveSources(pluginManager), CancellationToken.None);
             }
             catch (Exception exception)
@@ -380,7 +348,7 @@ public partial class MainWindow
         {
             try
             {
-                vm.AddTitleOnlyMedia(dialogVm.MediaName, targetParentId, vm.ResolveLocationChoice(dialogVm.SelectedLocation));
+                vm.AddTitleOnlyMedia(dialogVm.MediaName, targetParentId);
             }
             catch (Exception ex)
             {
@@ -408,7 +376,8 @@ public partial class MainWindow
                 Traversal: scanTraversal);
 
             var scanner = new MediaCatalogScanner(mediaDriveProvider,
-                mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
+                mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>(),
+                media: ServiceProvider.Resolve<MediaExtensionManager>());
             var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
             {
                 CanCancel = true,
@@ -438,12 +407,6 @@ public partial class MainWindow
                 progressVm.ReportStage("Importing documents...", stagePercentage: null, overallPercentage: 80);
                 progressVm.ReportInfo($"Importing {scannedDocuments.Count} catalog documents into library.");
                 progressVm.CancellationToken.ThrowIfCancellationRequested();
-                if (scannedDocuments.FirstOrDefault() is { } media &&
-                    vm.ResolveLocationChoice(dialogVm.SelectedLocation) is { } locationId)
-                {
-                    media.Properties[KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = locationId };
-                }
-
                 await vm.AddImportedDocumentsAsync(scannedDocuments, progressVm.CancellationToken, progressVm,
                     scanTraversal, scanErrorOptions.IncludeMetadata);
                 progressVm.CanCancel = false;
@@ -503,7 +466,9 @@ public partial class MainWindow
                 IncludeExtendedInfo: scanErrorOptions.IncludeMetadata,
                 Traversal: scanTraversal);
 
-            var scanner = new FolderCatalogScanner(mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>());
+            var scanner = new FolderCatalogScanner(
+                mediaTargets: ServiceProvider.Resolve<IMediaTargetMetadataProvider>(),
+                media: ServiceProvider.Resolve<MediaExtensionManager>());
             var progressVm = new AddingProgressDialogViewModel(TimeProvider.System, logger: logger)
             {
                 CanCancel = true,

@@ -20,6 +20,7 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Services;
 using Xunit;
 using SkyCD.TestSupport;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -51,7 +52,9 @@ public sealed class ExportFormatTests
         IFileFormatService service = new FileFormatManager([new FixtureCatalog("catalog", ".scd")]);
 
         IFileReader reader = service.GetReader(path);
-        var result = await reader.ReadAsync(path).Records.SingleAsync();
+        using var catalog = new CatalogItemCollection([]);
+        await reader.ReadAsync(path, catalog);
+        var result = await catalog.Items.GetAll().SingleAsync();
 
         Assert.Equal("catalog", reader.SupportedFormat.FormatId);
         Assert.Equal("catalog contents", result.Name);
@@ -87,7 +90,7 @@ public sealed class ExportFormatTests
 
         await service.ExportAsync(path, "fixture-csv", BuildDocuments(), []);
         Assert.Equal("fixture-csv", await File.ReadAllTextAsync(path));
-        Assert.Throws<FileFormatNotReadableException>(() => manager.ReadCatalog(path, "fixture-csv"));
+        await Assert.ThrowsAsync<FileFormatNotReadableException>(() => manager.ReadCatalog(path, "fixture-csv"));
     }
 
     [Fact]
@@ -386,34 +389,35 @@ public sealed class ExportFormatTests
         : FixtureWriter(id, extension, canRead: false, priority: 0), IFileExporter
     {
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
+            ICatalog catalog, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(entryLoss);
     }
 
     private class FixtureCatalog(string id, string extension, int priority = 0)
         : FixtureWriter(id, extension, canRead: true, priority), IFileReader
     {
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(ReadRecordsAsync(sourcePath, cancellationToken), new Dictionary<string, object?>());
-
-        private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
-            [EnumeratorCancellation] CancellationToken cancellationToken)
+        public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken)
         {
             var name = await File.ReadAllTextAsync(sourcePath, cancellationToken);
-            yield return new CatalogRecord("fixture", name, CatalogRecordKind.File);
+            var record = new CatalogItem("fixture", name, CatalogItemKind.File);
+            await catalog.Items.ReplaceAsync(ReadRecordsAsync(record), cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(CatalogItem record)
+        {
+            await Task.Yield();
+            yield return record;
         }
     }
 
     private abstract class FixtureWriter(string id, string extension, bool canRead, int priority) : IFileWriter
     {
         public FileFormatDescriptor SupportedFormat => new(id, id, [extension], [], canRead, true) { Priority = priority };
-        public IReadOnlyList<CatalogRecord> Records { get; private set; } = [];
+        public IReadOnlyList<CatalogItem> Records { get; private set; } = [];
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
-            var records = catalog.ReadDocumentsAsync(cancellationToken);
+            var records = catalog.Items.GetAll(cancellationToken);
             Records = await records.ToArrayAsync(cancellationToken);
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             await target.WriteAsync(System.Text.Encoding.UTF8.GetBytes(id), cancellationToken);

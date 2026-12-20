@@ -215,7 +215,8 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
             }
 
             categories.Add(new(RequiredFieldsCategoryId, LocalizationService.Current.Get(AppUiKeys.FieldsByFileType)));
-            categories.Add(new(RuntimesCategoryId, LocalizationService.Current.Get(AppUiKeys.Runtimes)));
+            if (VisibleRuntimeRows.Count > 0)
+                categories.Add(new(RuntimesCategoryId, LocalizationService.Current.Get(AppUiKeys.Runtimes)));
 
             var scanGroup = LocalizationService.Current.Get(AppUiKeys.ScanExclusions);
             categories.AddRange(
@@ -331,6 +332,12 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
     public void SetPluginPathBrowser(Func<Task>? browse) => browsePluginPath = browse;
 
     public event EventHandler? RefreshPluginsRequested;
+
+    /// <summary>
+    /// Raised with the removed plug-in id after an uninstalled plug-in leaves the visible list. The host
+    /// refreshes the runtime only; rebuilding the list would replace every other row the user is looking at.
+    /// </summary>
+    public event EventHandler<string>? PluginUninstalled;
 
     public event EventHandler? ResetStatusVariantsRequested;
 
@@ -546,11 +553,10 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         // OK commits the field like Enter does; the plugin pages below must reflect the typed folder.
         await CommitPluginPathAsync();
         if (disposed) return;
-        var pluginSettings = new Dictionary<string, PluginSettingsSnapshot>(StringComparer.OrdinalIgnoreCase);
-        var deferredSettings = new List<OptionsSettingCategory>();
-        if (!await PreparePluginSettingsAsync(pluginSettings, deferredSettings) || disposed) return;
+        var prepared = new List<OptionsSettingCategory>();
+        if (!await PreparePluginSettingsAsync(prepared) || disposed) return;
         if (!ValidateRuntimeSelections()) return;
-        if (!SavePluginSettings(pluginSettings, () => CommitDeferredPluginSettings(deferredSettings))) return;
+        if (!await CommitPluginSettingsAsync(prepared)) return;
         if (GetChangedToolbarLayouts() is { Count: > 0 } toolbarLayouts)
         {
             ToolbarLayoutApplied?.Invoke(this, new ToolbarLayoutAppliedEventArgs { Layouts = toolbarLayouts });

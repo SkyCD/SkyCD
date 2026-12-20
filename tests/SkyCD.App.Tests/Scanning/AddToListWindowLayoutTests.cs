@@ -128,9 +128,6 @@ public class AddToListWindowLayoutTests
             Assert.Contains(details.Elements(),
                 element => (string?)element.Attribute("IsVisible") == source);
         }
-
-        Assert.Contains(viewer.Descendants(XName.Get("LabeledSelect", "using:SkyCD.UI.Controls.Inputs")),
-            comboBox => comboBox.Attribute("SelectedValue")?.Value == "{Binding SelectedLocation}");
     }
 
     [Fact]

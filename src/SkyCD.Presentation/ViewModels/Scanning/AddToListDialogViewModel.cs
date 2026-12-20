@@ -29,7 +29,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     public AddToListDialogViewModel(
         IMediaDriveProvider? driveProvider = null,
         AddToListSourceMode initialSourceMode = AddToListSourceMode.Media,
-        IReadOnlyList<LocationItemViewModel>? locationOptions = null,
         bool deferDriveEnumeration = false,
         IReadOnlyList<MediaDriveInfo>? initialDrives = null,
         IReadOnlyList<AddToListInternetSource>? liveInternetSources = null,
@@ -42,12 +41,8 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         {
             this.driveProvider.DrivesChanged += OnDrivesChanged;
         }
-        SetLocationChoices(locationOptions ?? []);
-
         CaptureSourceOptions = liveCaptureSources ?? [];
 
-        RefreshLocationChoiceLabels();
-        SelectedLocation = LocationChoices[0];
         if (!IsLoadingDrives)
         {
             ApplyDrives(initialDrives ?? this.driveProvider.GetSupportedDrives());
@@ -63,7 +58,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         {
             vm.RecomputeValidation();
             vm.RefreshValidationMessages(vm.FindValidationFailures(), vm.validationMessages.Keys.ToArray());
-            vm.RefreshLocationChoiceLabels();
             vm.OnPropertyChanged(nameof(vm.SelectedInternetSource));
             vm.OnPropertyChanged(nameof(vm.TargetParentDescription));
             vm.OnPropertyChanged(nameof(vm.HasTargetParentDescription));
@@ -71,49 +65,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     }
 
     public ObservableCollection<MediaDriveInfo> AvailableDrives { get; } = [];
-
-    /// <summary>Location picker choices; the first entry is the empty "(Unassigned)" choice.</summary>
-    public ObservableCollection<LocationItemViewModel> LocationChoices { get; } =
-    [
-        new(string.Empty, string.Empty)
-    ];
-
-    [ObservableProperty]
-    private LocationItemViewModel? selectedLocation;
-
-    /// <summary>
-    /// The picked location id, or null when "(Unassigned)" is selected. The picker binds through
-    /// <see cref="SelectedLocation"/>, which keeps this value in sync in both directions.
-    /// </summary>
-    public string? SelectedLocationId
-    {
-        get => string.IsNullOrEmpty(SelectedLocation?.LocationId) ? null : SelectedLocation!.LocationId;
-        set
-        {
-            SelectedLocation = LocationChoices.FirstOrDefault(choice =>
-                string.Equals(choice.LocationId, value ?? string.Empty, StringComparison.Ordinal))
-                ?? LocationChoices[0];
-        }
-    }
-
-    partial void OnSelectedLocationChanged(LocationItemViewModel? value) =>
-        OnPropertyChanged(nameof(SelectedLocationId));
-
-    public void SetLocationChoices(IReadOnlyList<LocationItemViewModel> options)
-    {
-        foreach (var option in options)
-        {
-            LocationChoices.Add(option);
-        }
-
-        OnPropertyChanged(nameof(IsLocationPickerVisible));
-        OnPropertyChanged(nameof(IsScannedPathNoteVisible));
-    }
-
-    private void RefreshLocationChoiceLabels()
-    {
-        LocationChoices[0].Name = LocalizationService.Current.Get(AppUiKeys.LocationNone);
-    }
 
     [ObservableProperty] private MediaDriveInfo? selectedDrive;
 
@@ -153,7 +104,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     partial void OnSelectedCaptureOptionChanged(AddToListCaptureSource? value)
     {
         ReleaseCaptureSetup();
-        captureSetupOmitted = false;
         acceptedCaptureSettings = null;
         CaptureMessage = null;
         OnPropertyChanged(nameof(HasCaptureSetup));
@@ -173,20 +123,20 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     public string? CatalogPath { get; set; }
     internal string CaptureSourceDisplayName => SelectedCaptureOption?.DisplayName ?? string.Empty;
 
-    internal IReadOnlyDictionary<string, string?> CaptureSettings => acceptedCaptureSettings
-        ?? new Dictionary<string, string?>();
+    internal ILiveSourceConfigurationModel CaptureSettings => acceptedCaptureSettings!;
 
     internal bool CaptureSettingsNeedPassword => SelectedCaptureOption?.LiveSource is IHasSecretProperties source &&
-        acceptedCaptureSettings?.Any(setting => setting.Value is not null &&
-            source.SecretPropertiesNames.Contains($"{KnownPropertyKeys.LiveSourceConfiguration}.{setting.Key}", StringComparer.OrdinalIgnoreCase)) == true;
+        acceptedCaptureSettings is not null &&
+        System.Text.Json.JsonSerializer.SerializeToElement(acceptedCaptureSettings, acceptedCaptureSettings.GetType(), System.Text.Json.JsonSerializerOptions.Web)
+            .EnumerateObject().Any(setting => setting.Value.ValueKind != System.Text.Json.JsonValueKind.Null &&
+                source.SecretPropertiesNames.Contains($"{KnownPropertyKeys.LiveSourceConfiguration}.{setting.Name}", StringComparer.OrdinalIgnoreCase));
 
     public bool HasCaptureSetup => SelectedCaptureOption is not null;
     [ObservableProperty] private object? captureSetupContent;
-    private PluginFormPage? captureSetupPage;
-    private bool captureSetupOmitted;
+    private ILiveSourceConfigurationArea? captureSetupPage;
     private CancellationTokenSource? captureSetupCancellation;
     private Task? captureSetupTask;
-    private IReadOnlyDictionary<string, string?>? acceptedCaptureSettings;
+    private ILiveSourceConfigurationModel? acceptedCaptureSettings;
 
     public Task LoadCaptureSetupAsync()
     {
@@ -201,17 +151,17 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     private async Task LoadCaptureSetupCoreAsync(ILiveSource source, string folderType, string displayName, CancellationToken token)
     {
-        PluginFormPage? created = null;
+        ILiveSourceConfigurationArea? created = null;
         try
         {
             var parentId = CanTargetSelectedFolder
                 ? TargetParentId
                 : null;
-            created = await source.GetFormFieldsForCreateAsync(folderType, CatalogPath, parentId, token);
+            created = await source.CreateConfigurationAreaAsync(folderType, CatalogPath, parentId, null, token);
             if (token.IsCancellationRequested || isDisposed) return;
             if (created is null)
             {
-                captureSetupOmitted = true;
+                CaptureMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationPageUnavailable, displayName);
                 return;
             }
 
@@ -236,7 +186,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static void DisposeSourceSetupPage(PluginFormPage? page)
+    private static void DisposeSourceSetupPage(ILiveSourceConfigurationArea? page)
     {
         try { page?.Dispose(); }
         catch (Exception) { /* Plugin cleanup must not prevent the host from closing. */ }
@@ -263,22 +213,16 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         var pending = LoadCaptureSetupAsync();
         await pending;
         if (!ReferenceEquals(option, SelectedCaptureOption) || !ReferenceEquals(pending, captureSetupTask)) return false;
-        if (captureSetupOmitted) return CanConfirm;
         if (isDisposed || captureSetupPage is not { } page || captureSetupCancellation is not { } lifetime)
             return false;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Token);
         var token = cancellation.Token;
         try
         {
-            var result = await page.AcceptAsync(token);
+            var valid = await page.ValidateAsync(token);
             if (token.IsCancellationRequested || isDisposed || !ReferenceEquals(page, captureSetupPage)) return false;
-            if (!result.Success || result.Canceled)
-            {
-                CaptureMessage = result.Error ?? LocalizationService.Current.Format(
-                    result.Canceled ? TextKeys.PluginConfigurationCanceled : TextKeys.PluginConfigurationRejected, CaptureSourceDisplayName);
-                return false;
-            }
-            acceptedCaptureSettings = new Dictionary<string, string?>(result.Values);
+            if (!valid) return false;
+            acceptedCaptureSettings = page.Configuration;
             CaptureMessage = null;
             return true;
         }
@@ -306,30 +250,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanUseMedia))]
     private bool isLoadingDrives;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLocationPickerVisible))]
-    private bool isLoadingLocations;
-
     private bool refreshingDrives;
-
-    /// <summary>True when at least one storage location is defined beyond the empty choice.</summary>
-    public bool HasDefinedLocations => LocationChoices.Count > 1;
-
-    /// <summary>
-    /// The location picker applies to media roots created from a drive or a title-only entry, and only
-    /// when a storage location actually exists to pick; otherwise the picker stays hidden entirely.
-    /// </summary>
-    public bool IsLocationPickerVisible =>
-        SourceMode is AddToListSourceMode.Media or AddToListSourceMode.TitleOnly && (IsLoadingLocations || HasDefinedLocations);
-
-    /// <summary>
-    /// Folder and Internet entries keep the scanned source path, so no separate location is offered;
-    /// the dialog explains that where the picker is absent. The note only appears when locations
-    /// exist at all: with no defined locations the picker is hidden everywhere and there is no
-    /// asymmetry to explain, which also keeps the fixed dialog height the layout gates pin.
-    /// </summary>
-    public bool IsScannedPathNoteVisible =>
-        HasDefinedLocations && SourceMode is AddToListSourceMode.Folder or AddToListSourceMode.Internet;
 
     public bool IsTargetSelectedFolder => TargetPlacement == AddToListTargetPlacement.SelectedFolder;
 
@@ -712,7 +633,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         else
         {
             ReleaseCaptureSetup();
-            captureSetupOmitted = false;
             acceptedCaptureSettings = null;
         }
         if (value == AddToListSourceMode.Internet)
@@ -732,8 +652,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsCaptureProviderPickerVisible));
         OnPropertyChanged(nameof(IsNameEntryVisible));
         OnPropertyChanged(nameof(IsDestinationSectionVisible));
-        OnPropertyChanged(nameof(IsLocationPickerVisible));
-        OnPropertyChanged(nameof(IsScannedPathNoteVisible));
     }
 
     partial void OnSelectedDriveChanged(MediaDriveInfo? value)

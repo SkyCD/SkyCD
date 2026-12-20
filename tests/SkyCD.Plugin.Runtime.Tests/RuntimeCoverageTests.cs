@@ -21,6 +21,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Repositories;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -72,12 +73,13 @@ public sealed class RuntimeCoverageTests
         Assert.Equal("json", manager.GetPreferredSaveExtension());
         Assert.Same(readWriteCapability, manager.GetReaderFor("data.JSON"));
 
-        var items = await manager.ReadCatalog("data.json", "json").Records.ToArrayAsync();
+        using var catalog = await manager.ReadCatalog("data.json", "json");
+        var items = await catalog.Items.GetAll().ToArrayAsync();
         Assert.Empty(items);
 
         using var workspace = new TestWorkspace();
         var output = workspace.GetPath("data.json");
-        var length = await manager.WriteCatalogAsync("json", output, new CatalogRecordCollection([]));
+        var length = await manager.WriteCatalogAsync("json", output, new CatalogItemCollection([]));
         Assert.Equal(0, length);
         Assert.True(File.Exists(output));
         Assert.Throws<FileFormatReadOnlyException>(() => manager.GetWriterForFormat("xml"));
@@ -89,14 +91,14 @@ public sealed class RuntimeCoverageTests
         var wildcardCapability = new FakeFileFormatCapability(
             new("legacy-scd", "SkyCD Text Format", ["*.scd"], ["application/vnd.skycd.scd"], true, true));
         var noDotCapability = new FakeFileFormatCapability(
-            new("legacy-ascd", "SkyCD Advanced Format", ["ascd"], ["application/vnd.skycd.ascd"], true, true));
+            new("advanced-skycd", "SkyCD Advanced Format", ["ascd"], ["application/vnd.skycd.ascd"], true, true));
 
         var manager = new FileFormatManager([wildcardCapability, noDotCapability]);
 
         Assert.Same(wildcardCapability, manager.GetReaderFor("example.scd"));
         Assert.Same(noDotCapability, manager.GetReaderFor("example.ASCD"));
         Assert.Equal("legacy-scd", manager.ResolveFormatId(null, "example.scd", forWrite: false));
-        Assert.Equal("legacy-ascd", manager.ResolveFormatId(null, "example.ascd", forWrite: false));
+        Assert.Equal("advanced-skycd", manager.ResolveFormatId(null, "example.ascd", forWrite: false));
     }
 
     [Fact]
@@ -233,16 +235,14 @@ public sealed class RuntimeCoverageTests
     {
         public FileFormatDescriptor SupportedFormat { get; } = descriptor;
 
-        public FileReadResult
-            ReadAsync(string sourcePath, CancellationToken cancellationToken) =>
-            new(AsyncEnumerable.Empty<CatalogRecord>(), new Dictionary<string, object?>());
+        public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
     }
 
     private sealed class FakeFileFormatCapability(FileFormatDescriptor descriptor)
         : FakeFileReader(descriptor), IFileWriter
     {
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             return target.Length;

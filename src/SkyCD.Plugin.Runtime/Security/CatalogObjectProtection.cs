@@ -3,15 +3,16 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Couchbase.Lite;
-using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.Documents;
 
 namespace SkyCD.Plugin.Runtime.Security;
 
 internal static class CatalogObjectProtection
 {
-    internal static object? Transform(string name, object? value, Func<string, object?, object?> transform, int depth = 0)
+    internal static object? Transform(string name, object? value, Func<string, object?, object?> transform, int depth = 0,
+        bool catalogScope = false)
     {
-        if (depth >= 64 || GetFields(value) is not { } fields)
+        if (depth >= 64 || GetFields(value, catalogScope) is not { } fields)
         {
             return value;
         }
@@ -23,7 +24,7 @@ internal static class CatalogObjectProtection
             var next = transform(path, field);
             if (ReferenceEquals(next, field))
             {
-                next = Transform(path, field, transform, depth + 1);
+                next = Transform(path, field, transform, depth + 1, catalogScope);
             }
             if (!ReferenceEquals(next, field))
             {
@@ -35,9 +36,10 @@ internal static class CatalogObjectProtection
         return changed ?? value;
     }
 
-    internal static object? RemoveFields(string name, object? value, Func<string, object?, bool> predicate, int depth = 0)
+    internal static object? RemoveFields(string name, object? value, Func<string, object?, bool> predicate, int depth = 0,
+        bool catalogScope = false)
     {
-        if (depth >= 64 || GetFields(value) is not { } fields)
+        if (depth >= 64 || GetFields(value, catalogScope) is not { } fields)
         {
             return value;
         }
@@ -48,26 +50,42 @@ internal static class CatalogObjectProtection
             var path = $"{name}.{key}";
             if (!predicate(path, field))
             {
-                filtered.Add(key, RemoveFields(path, field, predicate, depth + 1));
+                filtered.Add(key, RemoveFields(path, field, predicate, depth + 1, catalogScope));
             }
         }
 
         return filtered;
     }
 
-    internal static bool MatchesField(string name, object? value, Func<string, object?, bool> predicate, int depth = 0) =>
-        depth < 64 && GetFields(value)?.Any(field =>
+    internal static bool MatchesField(string name, object? value, Func<string, object?, bool> predicate, int depth = 0,
+        bool catalogScope = false) =>
+        depth < 64 && GetFields(value, catalogScope)?.Any(field =>
             predicate($"{name}.{field.Key}", field.Value) ||
-            MatchesField($"{name}.{field.Key}", field.Value, predicate, depth + 1)) == true;
+            MatchesField($"{name}.{field.Key}", field.Value, predicate, depth + 1, catalogScope)) == true;
 
-    private static IReadOnlyDictionary<string, object?>? GetFields(object? value) => value switch
+    private static IReadOnlyDictionary<string, object?>? GetFields(object? value, bool catalogScope)
     {
-        JsonElement { ValueKind: JsonValueKind.Object } json => JsonFields(json),
-        IDictionaryObject dictionary => dictionary.Keys.ToDictionary(key => key, dictionary.GetValue, StringComparer.Ordinal),
-        IReadOnlyDictionary<string, object?> dictionary => dictionary,
-        ILiveSourceConfigurationModel model => JsonFields(JsonSerializer.SerializeToElement(model, model.GetType(), JsonSerializerOptions.Web)),
-        _ => null
-    };
+        switch (value)
+        {
+            case JsonElement { ValueKind: JsonValueKind.Object } json:
+                return JsonFields(json);
+            case IDictionaryObject dictionary:
+                return dictionary.Keys.ToDictionary(key => key, dictionary.GetValue, StringComparer.Ordinal);
+            case IReadOnlyDictionary<string, object?> dictionary:
+                return dictionary;
+            default:
+                var serialized = catalogScope
+                    ? CatalogPropertyModelRegistry.TrySerializeCatalogModelValue(value, out var catalogSerialized) &&
+                      catalogSerialized is IReadOnlyDictionary<string, object?> catalogFields
+                        ? catalogFields
+                        : null
+                    : CatalogPropertyModelRegistry.TrySerializeModelValue(value, out var itemSerialized) &&
+                      itemSerialized is IReadOnlyDictionary<string, object?> itemFields
+                        ? itemFields
+                        : null;
+                return serialized;
+        }
+    }
 
     // A parsed object can repeat a member name, which ToDictionary rejects, so the map is built with the
     // same last-value-wins rule the deserializer applies.

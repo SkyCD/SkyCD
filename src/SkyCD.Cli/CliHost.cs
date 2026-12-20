@@ -31,11 +31,11 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.UI.Localization;
 using SkyCD.Plugin.Runtime.Configuration;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Core.Versioning;
 using SkyCD.Core.Plugins.Installation;
-using SkyCD.Plugin.Runtime.Marketplace.Services;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
 
 namespace SkyCD.Cli;
 
@@ -191,7 +191,6 @@ public sealed class CliHost(
                 {
                     translations.Refresh(pluginManager.AvailablePlugins);
                     ServiceProvider.ReregisterPluginsService();
-                    ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
                 }
             }
 

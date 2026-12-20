@@ -32,6 +32,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.UI.Tests;
 
@@ -699,12 +700,11 @@ public sealed class AddToListWindowLayoutTests
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
         public Control Content { get; } = new TextBox { Classes = { "source-field" } };
 
-        public Task<PluginFormPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
-            string? catalogParentId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PluginFormPage?>(new(() => Content,
-                _ => Task.FromResult(new PluginFormResult { Success = true })));
+        public Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath,
+            string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration, CancellationToken cancellationToken = default) =>
+            Task.FromResult<ILiveSourceConfigurationArea>(new SkyCD.TestSupport.TestLiveSourceArea(() => Content, initialConfiguration ?? new TestConfiguration()));
 
-        public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+        public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 
         public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;

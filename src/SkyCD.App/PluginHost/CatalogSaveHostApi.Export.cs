@@ -11,13 +11,14 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.App.PluginHost;
 
 public sealed partial class CatalogSaveHostApi
 {
-    private readonly ConditionalWeakTable<ICatalogReadRepository, ExportContext> exportContexts = new();
+    private readonly ConditionalWeakTable<ICatalog, ExportContext> exportContexts = new();
     private readonly object contextGate = new();
     private FileFormatManager? fileFormats;
 
@@ -25,7 +26,7 @@ public sealed partial class CatalogSaveHostApi
         new FileFormatManager(formats, () => openCatalog.Path, AssessDataLossAsync, WriteCatalogPartAsync));
 
     private Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string formatId, string fileName,
-        ICatalogReadRepository catalog, CancellationToken cancellationToken)
+        ICatalog catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var context = CreateContext(catalog);
@@ -34,12 +35,13 @@ public sealed partial class CatalogSaveHostApi
             exportContexts.Remove(catalog);
             exportContexts.Add(catalog, context);
         }
+
         return context.Formats.AssessDataLossAsync(formatId, fileName, context.Assessment, context.Loss,
             cancellationToken, requireSuccessfulAssessment: true);
     }
 
-    private async Task<long> WriteCatalogPartAsync(string formatId, string fileName, ICatalogReadRepository catalog,
-        string destinationPath, IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+    private async Task<long> WriteCatalogPartAsync(string formatId, string fileName, ICatalog catalog,
+        string destinationPath, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ExportContext context;
@@ -55,13 +57,10 @@ public sealed partial class CatalogSaveHostApi
             Directory.CreateDirectory(stagingPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         try
         {
-            var mergedMetadata = new Dictionary<string, object?>(context.Metadata ?? new Dictionary<string, object?>(), StringComparer.Ordinal);
-            if (metadata is not null)
-                foreach (var (key, value) in metadata) mergedMetadata[key] = value;
             context.Verify?.Invoke();
             var stagePath = Path.Combine(staging.FullName, Path.GetFileName(fileName));
             var length = await context.Formats.WriteCatalogPartAsync(formatId, stagePath, context.Output,
-                mergedMetadata.Count == 0 ? null : mergedMetadata, context.Password, cancellationToken).ConfigureAwait(false);
+                context.Password, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             context.Verify?.Invoke();
             File.Move(stagePath, path, overwrite: false);
@@ -74,24 +73,29 @@ public sealed partial class CatalogSaveHostApi
         }
     }
 
-    private ExportContext CreateContext(ICatalogReadRepository repository)
+    private ExportContext CreateContext(ICatalog repository)
     {
         if (repository is not IWorkingCatalogRepository working)
-            return new ExportContext(formats(), repository, repository, [], null, null, CatalogPropertyProtection.DefaultPassword);
+            return new ExportContext(formats(), repository, repository, [], null,
+                CatalogPropertyProtection.DefaultPassword);
 
         working.VerifyAccess();
         var scope = CaptureScope(working.Repositories ?? repositories);
-        var source = new CatalogWriteSource(working.State, scope.Tags, scope.Locations.Count > 0 ? scope.Locations : null,
+        var source = new CatalogWriteSource(working.State, scope.Tags,
             GetCatalogSecretPropertyNames(pluginManager()), working);
-        return new ExportContext(formats(), source.Assessment, source.Output, scope.Items, source.Metadata,
-            source.VerifyCurrent, CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword);
+        var scopeItems = source.TypedPropertyLoss.Count == 0
+            ? scope.Items
+            : scope.Items.Concat(source.TypedPropertyLoss).ToArray();
+        return new ExportContext(formats(), source.Assessment, source.Output, scopeItems,
+            source.VerifyCurrent,
+            CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword);
     }
 
     internal static IReadOnlySet<string> GetCatalogSecretPropertyNames(PluginManager manager) =>
         manager.Plugins.SelectMany(plugin => plugin.Capabilities).OfType<IHasSecretProperties>()
             .SelectMany(plugin => plugin.SecretPropertiesNames).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    private sealed record ExportContext(FileFormatManager Formats, ICatalogReadRepository Assessment,
-        ICatalogReadRepository Output, IReadOnlyList<FileFormatDataLossItem> Loss,
-        IReadOnlyDictionary<string, object?>? Metadata, Action? Verify, string? Password);
+    private sealed record ExportContext(FileFormatManager Formats, ICatalog Assessment,
+        ICatalog Output, IReadOnlyList<FileFormatDataLossItem> Loss,
+        Action? Verify, string? Password);
 }

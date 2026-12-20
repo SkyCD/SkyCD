@@ -1,6 +1,6 @@
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Services;
 using System.Text.Json;
-using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Properties;
 
@@ -12,9 +12,9 @@ public sealed class JsonWriterFixture : IFileExporter
         new("skycd-json", "Fixture JSON export", [".json"], ["application/json"], false, true);
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        ICatalogReadRepository catalog, CancellationToken cancellationToken = default)
+        ICatalog catalog, CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var collisions = new List<string>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
@@ -28,8 +28,7 @@ public sealed class JsonWriterFixture : IFileExporter
 
         List<FileFormatDataLossItem> result =
         [
-            new("tags", "tagDefinitions", 0),
-            new("locations", "locationDefinitions", 0)
+            new("tags", "tagDefinitions", 0)
         ];
         if (collisions.Count > 0)
         {
@@ -40,10 +39,10 @@ public sealed class JsonWriterFixture : IFileExporter
         return result;
     }
 
-    public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-        IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default)
+    public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
+        CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var rows = new List<Dictionary<string, object?>>();
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
@@ -84,9 +83,9 @@ public sealed class JsonWriterFixture : IFileExporter
         }
 
         object payload = rows;
-        if (metadata is { Count: > 0 })
+        if (catalog.Properties is { Count: > 0 } catalogProperties)
         {
-            payload = new Dictionary<string, object?>(metadata, StringComparer.Ordinal) { ["nodes"] = rows };
+            payload = new Dictionary<string, object?>(catalogProperties, StringComparer.Ordinal) { ["nodes"] = rows };
         }
 
         await using var stream = new FileStream(destinationPath, FileMode.CreateNew);

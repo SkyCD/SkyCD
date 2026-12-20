@@ -47,7 +47,8 @@ facts as a host-owned media-cache record keyed by the entry fingerprint. The gen
 the facts as `online-metadata` parts. Reading a stored description, skipping an unchanged entry
 and plugin discovery never contact a source.
 
-Local file scans record a MIME type from supported file signatures or the extension.
+Local file scans record a MIME type from the file extension. Install **MIME Type Detection** from
+the Marketplace to refine generic types from the file's leading bytes during metadata-enabled scans.
 Install **NFO Sidecar Metadata** from the Marketplace to capture an IMDb, AniDB, or
 Anime News Network ID and video description from a same-name XML `.nfo` sidecar during a metadata-enabled scan.
 The cached IDs remain available when the source is offline. Configure the API key on
@@ -128,7 +129,7 @@ AngleSharp (MIT). Wikipedia uses JSON.
 GenDesc no longer configures online sources itself. The AI description flow captures the
 facts with the entry and stores them in the catalog entry and the media cache. GenDesc then
 reads the selected entry's **stored media properties** directly through the injected
-`ICatalogService`: every template variable is a stored property key, and its value is the
+`ICatalogCollection`: every template variable is a stored property key, and its value is the
 stored value. No host aliases are synthesized and no separate metadata cache is merged, so
 a variable renders only when the entry actually stores that property. GenDesc picks a
 template by kind, MIME type, extension, category and language, and derives the category

@@ -21,9 +21,9 @@ public sealed class OptionsMimeTypesTests
     public void DisplaysPublicAndPluginTypesAndFiltersByExtension()
     {
         var registry = new MimeTypeRegistry();
-        Assert.All(registry.GetMimeTypes(), row => Assert.NotEmpty(row.Extensions));
+        Assert.All(registry.MimeTypes, row => Assert.NotEmpty(row.Extensions));
         registry.Refresh([new TestFileReader(), new TestFileReader(withExtension: false)]);
-        var types = registry.GetMimeTypes();
+        var types = registry.MimeTypes;
         Assert.Contains(types, row => row.MimeType == "image/jpeg" && row.Extensions.Contains(".jpeg"));
         Assert.Contains(types, row => row.MimeType == "application/epub+zip" && row.Extensions.Contains(".epub"));
         Assert.Contains(types, row => row.MimeType == "application/vnd.skycd.test" && row.Extensions.SequenceEqual([".scdmeta"]));
@@ -54,10 +54,10 @@ public sealed class OptionsMimeTypesTests
     [Fact]
     public void ExtensionLookupUsesBundledMimeTables()
     {
-        Assert.Equal("image/png", FileMimeTypeResolver.FromExtension("PNG"));
-        Assert.Equal("application/pdf", FileMimeTypeResolver.FromExtension(".pdf"));
-        Assert.Equal("application/x-msdos-program", FileMimeTypeResolver.FromExtension(".exe"));
-        Assert.Null(FileMimeTypeResolver.FromExtension(".not-a-real-extension"));
+        Assert.Equal("image/png", MimeTypeRegistry.ResolveBundledExtension("PNG"));
+        Assert.Equal("application/pdf", MimeTypeRegistry.ResolveBundledExtension(".pdf"));
+        Assert.Equal("application/x-msdos-program", MimeTypeRegistry.ResolveBundledExtension(".exe"));
+        Assert.Null(MimeTypeRegistry.ResolveBundledExtension(".not-a-real-extension"));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class OptionsMimeTypesTests
         model.NewMimeExtensions = ".one, TWO, .one";
         model.ApplyMimeMappingCommand.Execute(null);
         Assert.NotNull(model.SelectedMimeType);
-        Assert.DoesNotContain(registry.GetMimeTypes(), row => row.MimeType == "application/vnd.skycd.custom");
+        Assert.DoesNotContain(registry.MimeTypes, row => row.MimeType == "application/vnd.skycd.custom");
         registry.SetOverrides(model.GetMimeTypeOverrides());
         Assert.Equal("application/vnd.skycd.custom", registry.ResolveExtension(".two"));
 
@@ -151,7 +151,7 @@ public sealed class OptionsMimeTypesTests
             withExtension ? ["SCDMETA", ".scdmeta", "*"] : [],
             withExtension ? ["APPLICATION/VND.SKYCD.TEST", "video/*"] : ["application/vnd.skycd.extensionless"], true, false);
 
-        public FileReadResult ReadAsync(string sourcePath,
+        public Task ReadAsync(string sourcePath, SkyCD.SDK.Models.ICatalog catalog,
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

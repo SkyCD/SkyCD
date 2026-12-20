@@ -4,7 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -41,7 +42,8 @@ public sealed class PluginUninstallTests : IDisposable
     private string StagingRoot => Path.Combine(root, "staging", HostVersion.ToString());
 
     private PluginInstallService CreateService() =>
-        new(new PluginInstallLayout(PluginRoot, StagingRoot), HostVersion, new TestLogger<PluginInstallService>());
+        new(new PluginInstallLayout(PluginRoot, StagingRoot), HostVersion, new TestLogger<PluginInstallService>(),
+            runtimeOptions: PluginRuntimeProfile.Options);
 
     [Fact]
     public async Task Uninstall_RemovesCatalogFolderReceiptAndInstallState()

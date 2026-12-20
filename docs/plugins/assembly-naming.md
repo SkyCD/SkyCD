@@ -20,10 +20,10 @@ Format roles — what the plugin does with files:
 | Kind | Meaning |
 | --- | --- |
 | `FileFormat` | A format the user opens through File > Open or writes through File > Save As, implemented as `IFileReader`, `IFileWriter`, or both. Export-only writers implement `IFileExporter`, including content-aware, folder-aware and index work-item companions that belong to the same reader. |
-| `Metadata` | Data collected by inspecting files or media while a path is scanned: `IMediaMetadataCapability`, `ILocalMediaMetadataCapability`, `IMediaTargetMetadataCapability` (facts about any catalog medium), and entry listings contributed through `IIndexWorkItemProvider` (archives, disk images, containers) that become subentries of generated catalog entries. |
-| `Filter` | Content-based exclusion applied while files are added or scanned, implemented as `IAiContentFilterCapability` from the plugin-owned `SkyCD.Plugin.Filter.*.Contracts` package. The prompt editor the plugin contributes through `IPluginConfigurationCapability<TSettings>` belongs to the same purpose. |
-| `Preview` | Implements `IMediaPreviewCapability` or `ILocalMediaPreviewCapability` as the assembly's own purpose. |
-| `Config` | Implements `IPluginConfigurationCapability<TSettings>` as the assembly's own purpose. |
+| `Metadata` | Data collected by inspecting files or media while a path is scanned: `IMetadataGatherer` providers for file inputs and media roots (facts about any catalog medium), and entry listings contributed through `IIndexWorkItemProvider` (archives, disk images, containers) that become subentries of generated catalog entries. |
+| `Filter` | Content-based exclusion applied while files are added or scanned, implemented as `IAiContentFilterCapability` from the plugin-owned `SkyCD.Plugin.Filter.*.Contracts` package. The prompt editor the plugin contributes through `IPluginConfigurationCapability` belongs to the same purpose. |
+| `Preview` | Implements `IMetadataGatherer` to publish preview or thumbnail images into standard catalog properties as the assembly's own purpose. |
+| `Config` | Implements `IPluginConfigurationCapability` as the assembly's own purpose. |
 
 Feature / domain roles — what the plugin adds to the application when it is not a format reader:
 
@@ -33,7 +33,7 @@ Feature / domain roles — what the plugin adds to the application when it is no
 | `InternetSource` | Internet-backed catalog sources, including account connectors. |
 | `Ai` | Description generation implementations and providers. |
 | `AutoTranslation` | Automatic translation providers implementing `IAutomaticTranslatorCapability`. Provider settings pages belong to the same assembly. |
-| `Volume` | Media metadata that only applies to mounted volumes and optical data discs, implemented through `IMediaTargetMetadataCapability` with a volume-only `Supports`. |
+| `Volume` | Media metadata that only applies to mounted volumes and optical data discs, implemented as an `IMetadataGatherer` whose `IsSupported` accepts only media roots of kind `MediaTargetKind.Volume` and `MediaTargetKind.OpticalDisc`. |
 | `Sample` | Sample plugins. `<Subject>` names the capability it demonstrates (`Sample.Menu`, `Sample.Modal`, `Sample.Config`). |
 
 `<Subject>` is the format, product, brand or feature the plugin handles (`Zip`, `EBook`, `Audio`,

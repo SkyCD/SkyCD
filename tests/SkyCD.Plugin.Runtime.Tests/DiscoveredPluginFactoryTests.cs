@@ -1,14 +1,17 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using SkyCD.SDK.Capabilities.Sources;
 using System.IO;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Factories;
+using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities;
@@ -17,10 +20,12 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.SDK.Capabilities.Networking;
+using SkyCD.SDK.Collections;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Plugins;
-using SkyCD.Plugin.Runtime.Loading;
+using SkyCD.Runtime.PluginMarketplace.Loading;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -73,9 +78,16 @@ public sealed class DiscoveredPluginFactoryTests
         var beforeRegistration = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
         Assert.Empty(beforeRegistration.Capabilities.OfType<FileFormatServiceCapability>());
         Assert.Null(Assert.Single(beforeRegistration.Capabilities.OfType<OptionalCatalogServiceCapability>()).Catalog);
-        var catalog = new StubCatalogService();
+        var headlessUi = Assert.Single(beforeRegistration.Capabilities.OfType<UserInterfaceCapability>()).UserInterface;
+        Assert.Empty(headlessUi.AvailableDetailsColumns);
+        using var message = headlessUi.ShowStatusMessage("Starting");
+        using var progress = headlessUi.ShowStatusProgressBar(10);
+        progress.Report(5);
+        var userInterface = SkyCD.TestSupport.TestUserInterfaceService.Instance;
+        container.RegisterInstance<UserInterfaceServiceResolver>(_ => userInterface);
+        var catalog = new StubCatalogCollection();
         var formats = new StubFileFormatService();
-        container.RegisterInstance<PluginCatalogServiceResolver>(_ => catalog);
+        container.RegisterInstance<PluginCatalogCollectionResolver>(_ => catalog);
         container.RegisterInstance<IFileFormatService>(formats);
 
         var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
@@ -83,6 +95,7 @@ public sealed class DiscoveredPluginFactoryTests
         var capability = Assert.Single(plugin.Capabilities.OfType<FileFormatServiceCapability>());
         Assert.Same(catalog, capability.Catalog);
         Assert.Same(formats, capability.FileFormats);
+        Assert.Same(userInterface, Assert.Single(plugin.Capabilities.OfType<UserInterfaceCapability>()).UserInterface);
     }
 
     [Fact]
@@ -261,8 +274,32 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Same(Assert.Single(plugin.Capabilities.OfType<HttpClientCapability>()).Client, capability.Client);
     }
 
+    [Fact]
+    public void BuildFromAssembly_InjectsTheConfiguredEnvironmentManagerForThePlugin()
+    {
+        var runtime = SkyCD.Plugin.Runtime.ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin("test");
+        string? requestedPluginId = null;
+        var factory = new DiscoveredPluginFactory(resolveRuntimeService: pluginId =>
+        {
+            requestedPluginId = pluginId;
+            return runtime;
+        });
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        var capability = Assert.Single(plugin.Capabilities.OfType<EnvironmentManagerCapability>());
+        Assert.Same(runtime, capability.Runtime);
+        Assert.Equal(plugin.Id, requestedPluginId);
+    }
+
+    private sealed class EnvironmentManagerCapability(
+        SkyCD.Runtime.Environments.Management.IRuntimeManager runtime) : IPluginCapability
+    {
+        public SkyCD.Runtime.Environments.Management.IRuntimeManager Runtime { get; } = runtime;
+    }
+
     [Theory]
     [InlineData(typeof(ConstructorLoggingCapability), true)]
+    [InlineData(typeof(EnvironmentManagerCapability), true)]
     [InlineData(typeof(HttpClientCapability), true)]
     [InlineData(typeof(NetworkOnlyCapability), true)]
     [InlineData(typeof(NetworkCapability), true)]
@@ -289,11 +326,11 @@ public sealed class DiscoveredPluginFactoryTests
 
         Assert.Equal(supported, DiscoveredPluginFactory.SupportsMetadataConstructor(metadataCapability));
 
-        var candidates = PluginEntryScanner.FindEntryAssemblyPaths(AppContext.BaseDirectory, resolver);
+        var candidates = PluginEntryScanner.FindEntryAssemblyPaths(AppContext.BaseDirectory, resolver, PluginRuntimeProfile.Options);
         Assert.Contains(assembly.Location, candidates);
 
         var plugin = new DiscoveredPluginFactory(
-            resolveCatalogService: _ => new StubCatalogService()).BuildFromAssembly(assembly);
+            resolveCatalogCollection: _ => new StubCatalogCollection()).BuildFromAssembly(assembly);
         Assert.Equal(supported, plugin.Capabilities.Any(capability => capability.GetType() == capabilityType));
     }
 
@@ -303,9 +340,10 @@ public sealed class DiscoveredPluginFactoryTests
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
         var gatherer = Assert.Single(plugin.Capabilities.OfType<OptionalOptionsGatherer>());
         var manager = new MediaExtensionManager([new MediaProvider(plugin.Id, plugin.Version.ToString(), gatherer)]);
-        var item = new MediaScanItem(".fake", "application/fake", 0);
+        using var input = new MetadataGatheringInput { FileName = "source.fake", MimeType = "application/fake" };
 
-        var result = Assert.Single(await manager.ProcessAsync(item, _ => Task.FromResult(Stream.Null)));
+        var result = Assert.Single(await manager.ProcessAsync(MetadataTarget.Text("source.fake"), input,
+            _ => Task.FromResult(Stream.Null)));
 
         Assert.False(result.Failed);
         Assert.Equal("default-title", result.Properties!["title"]);
@@ -315,8 +353,8 @@ public sealed class DiscoveredPluginFactoryTests
     [Fact]
     public void BuildFromAssembly_InjectsExactCatalogService()
     {
-        var service = new StubCatalogService();
-        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => service);
+        var service = new StubCatalogCollection();
+        var factory = new DiscoveredPluginFactory(resolveCatalogCollection: _ => service);
 
         var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
 
@@ -334,8 +372,8 @@ public sealed class DiscoveredPluginFactoryTests
     [Fact]
     public void BuildFromAssembly_InjectsOptionalCatalogServiceWhenAvailable()
     {
-        var service = new StubCatalogService();
-        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => service);
+        var service = new StubCatalogCollection();
+        var factory = new DiscoveredPluginFactory(resolveCatalogCollection: _ => service);
 
         var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
 
@@ -354,9 +392,9 @@ public sealed class DiscoveredPluginFactoryTests
     [Fact]
     public void BuildFromAssembly_InjectsCatalogAndFileFormatServicesSeparately()
     {
-        var catalog = new StubCatalogService();
+        var catalog = new StubCatalogCollection();
         var formats = new StubFileFormatService();
-        var factory = new DiscoveredPluginFactory(resolveCatalogService: _ => catalog,
+        var factory = new DiscoveredPluginFactory(resolveCatalogCollection: _ => catalog,
             resolveFileFormatService: () => formats);
         var assembly = Assembly.GetExecutingAssembly();
 
@@ -365,7 +403,7 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Same(catalog, capability.Catalog);
         Assert.Same(formats, capability.FileFormats);
 
-        var withoutFormats = new DiscoveredPluginFactory(resolveCatalogService: _ => catalog).BuildFromAssembly(assembly);
+        var withoutFormats = new DiscoveredPluginFactory(resolveCatalogCollection: _ => catalog).BuildFromAssembly(assembly);
         Assert.Empty(withoutFormats.Capabilities.OfType<FileFormatServiceCapability>());
     }
 
@@ -380,26 +418,59 @@ public sealed class DiscoveredPluginFactoryTests
         public IFileWriter GetWriter(string formatId) => throw new NotSupportedException();
     }
 
-    private sealed class FileFormatServiceCapability(ICatalogService catalog, IFileFormatService fileFormats)
+    private sealed class FileFormatServiceCapability(ICatalogCollection catalog, IFileFormatService fileFormats)
         : IPluginCapability
     {
-        public ICatalogService Catalog { get; } = catalog;
+        public ICatalogCollection Catalog { get; } = catalog;
         public IFileFormatService FileFormats { get; } = fileFormats;
     }
 
-    private sealed class StubCatalogService : ICatalogService, ICatalogRepository
+    private sealed class StubCatalogCollection : ICatalogCollection
     {
+        public event EventHandler<ICatalog>? Changed { add { } remove { } }
+
+        private readonly StubCatalog catalog = new();
+        private readonly IQueryable<ICatalog> query;
+
+        public StubCatalogCollection()
+        {
+            query = new[] { (ICatalog)catalog }.AsQueryable();
+        }
+
+        public ICatalog Active => catalog;
+        public ICatalog? FindById(string id) => id == catalog.Id ? catalog : null;
+        public ICatalog CreateTemporary() => throw new NotSupportedException();
+
+        public Type ElementType => query.ElementType;
+        public Expression Expression => query.Expression;
+        public IQueryProvider Provider => query.Provider;
+        public IEnumerator<ICatalog> GetEnumerator() => query.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    private sealed class StubCatalog : ICatalog, ICatalogItemsCollection
+    {
+        public event EventHandler<CatalogItem>? Changed { add { } remove { } }
+
+        private readonly IQueryable<CatalogItem> query = Array.Empty<CatalogItem>().AsQueryable();
+
+        public SkyCD.SDK.Properties.PropertiesCollection Properties => new();
         public string Id => "stub";
-        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => this;
-        public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
+        public ICatalogItemsCollection Items => this;
         public void Dispose() { }
 
-        public IQueryable<CatalogRecord> QueryDocuments() => Array.Empty<CatalogRecord>().AsQueryable();
+        public Type ElementType => query.ElementType;
+        public Expression Expression => query.Expression;
+        public IQueryProvider Provider => query.Provider;
+        public IEnumerator<CatalogItem> GetEnumerator() => query.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+        public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record,
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
@@ -411,14 +482,14 @@ public sealed class DiscoveredPluginFactoryTests
         public IArtifactIntelligentService Services { get; } = services;
     }
 
-    private sealed class CatalogServiceCapability(ICatalogService catalog) : IPluginCapability
+    private sealed class CatalogServiceCapability(ICatalogCollection catalog) : IPluginCapability
     {
-        public ICatalogService Catalog { get; } = catalog;
+        public ICatalogCollection Catalog { get; } = catalog;
     }
 
-    private sealed class OptionalCatalogServiceCapability(ICatalogService? catalog = null) : IPluginCapability
+    private sealed class OptionalCatalogServiceCapability(ICatalogCollection? catalog = null) : IPluginCapability
     {
-        public ICatalogService? Catalog { get; } = catalog;
+        public ICatalogCollection? Catalog { get; } = catalog;
     }
 
     private sealed class NetworkOnlyCapability(INetworkAvailability network) : IPluginCapability
@@ -476,6 +547,11 @@ public sealed class DiscoveredPluginFactoryTests
     private sealed class TranslationCapability(ITranslationService translations) : IPluginCapability
     {
         public ITranslationService Translations { get; } = translations;
+    }
+
+    private sealed class UserInterfaceCapability(IUserInterfaceService userInterface) : IPluginCapability
+    {
+        public IUserInterfaceService UserInterface { get; } = userInterface;
     }
 
     private sealed class IconCapability(IPluginIconResolver icons) : IPluginCapability

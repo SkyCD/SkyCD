@@ -51,12 +51,23 @@ internal static class LibraryPathResolver
             ? [fileName]
             : [name + ".dll", "lib" + name + ".so", name + ".so", "lib" + name + ".dylib", name + ".dylib"];
 
+        string platform = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+        string[] directories =
+        [
+            directory,
+            Path.Combine(directory, "runtimes", RuntimeInformation.RuntimeIdentifier, "native"),
+            Path.Combine(directory, "runtimes", platform, "native")
+        ];
+
         foreach (string candidate in candidates)
         {
-            string path = Path.Combine(directory, candidate);
-            if (File.Exists(path))
+            foreach (string nativeDirectory in directories)
             {
-                return NativeLibrary.Load(path);
+                string path = Path.Combine(nativeDirectory, candidate);
+                if (File.Exists(path))
+                {
+                    return NativeLibrary.Load(path);
+                }
             }
         }
 

@@ -86,27 +86,27 @@ public sealed class LocalizationHostIntegrationTests
             var capability = Assert.Single(plugin.Capabilities.OfType<FixtureConfigurationCapability>());
             var registry = new PluginTranslationRegistry(service, NullLogger<PluginTranslationRegistry>.Instance);
 
-            Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == FixtureConfigurationCapability.CommandTitleKey);
+            Assert.Contains(capability.MenuContributions, entry => entry.Title == FixtureConfigurationCapability.CommandTitleKey);
 
             registry.Refresh([plugin]);
             var english = service.ForNamespace(FixtureConfigurationCapability.TranslationDomain).Get(FixtureConfigurationCapability.CommandTitleKey);
             Assert.NotEqual(FixtureConfigurationCapability.CommandTitleKey, english);
-            Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == english);
+            Assert.Contains(capability.MenuContributions, entry => entry.Title == english);
 
             service.SetCulture(CultureInfo.GetCultureInfo("lt"));
             var lithuanian = service.ForNamespace(FixtureConfigurationCapability.TranslationDomain).Get(FixtureConfigurationCapability.CommandTitleKey);
             Assert.NotEqual(english, lithuanian);
-            Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == lithuanian);
+            Assert.Contains(capability.MenuContributions, entry => entry.Title == lithuanian);
 
             service.SetCulture(CultureInfo.GetCultureInfo("fr"));
-            Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == english);
+            Assert.Contains(capability.MenuContributions, entry => entry.Title == english);
 
             Assert.NotNull(injected);
             Assert.Equal("message.missing", injected.Get("message.missing"));
             Assert.Equal("message.missing", injected.Format("message.missing", 42));
 
             registry.Refresh([]);
-            Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == FixtureConfigurationCapability.CommandTitleKey);
+            Assert.Contains(capability.MenuContributions, entry => entry.Title == FixtureConfigurationCapability.CommandTitleKey);
         }
         finally
         {
@@ -123,7 +123,7 @@ public sealed class LocalizationHostIntegrationTests
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(FixtureConfigurationCapability).Assembly);
         var capability = Assert.Single(plugin.Capabilities.OfType<FixtureConfigurationCapability>());
 
-        Assert.Contains(capability.GetMenuContributions(), entry => entry.Title == FixtureConfigurationCapability.CommandTitleKey);
+        Assert.Contains(capability.MenuContributions, entry => entry.Title == FixtureConfigurationCapability.CommandTitleKey);
     }
 
     [Theory]

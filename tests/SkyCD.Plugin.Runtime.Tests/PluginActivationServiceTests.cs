@@ -4,167 +4,143 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.Plugin.Runtime.Discovery;
-using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Plugins;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
 /// <summary>
-/// The enable/disable hook runs off the Options apply path, which re-discovers plugins. These tests pin the
-/// contract that keeps that safe: one start per discovery pass, no restart while the same instance stays
-/// discovered, and exactly one stop when the capability disappears.
+/// The Options apply path re-discovers plugins. These tests verify that their standalone
+/// background tasks start once per discovery pass and stop when the plugin is disabled.
 /// </summary>
 public sealed class PluginActivationServiceTests
 {
     [Fact]
-    public async Task RepeatedDiscoveryPasses_ActivateOnceAndKeepTheCapabilityRunning()
+    public async Task RepeatedDiscoveryPassesKeepTheSameTaskRunning()
     {
-        var capability = new CountingCapability();
-        var plugins = Plugins(capability);
-
+        var task = new CountingTask();
         var service = new PluginActivationService(new AppBackgroundServiceHost([]));
-        await service.ApplyAsync(plugins);
-        await service.ApplyAsync(plugins);
-        await service.ApplyAsync(plugins);
-
-        Assert.Equal(1, capability.Activations);
-        Assert.Equal(0, capability.Deactivations);
-        Assert.Equal(1, service.ActiveCount);
+        try
+        {
+            await service.ApplyAsync(Plugins(task));
+            await task.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await service.ApplyAsync(Plugins(task));
+            await service.ApplyAsync(Plugins(task));
+            Assert.Equal(1, task.Starts);
+            Assert.Equal(0, task.Stops);
+            Assert.Equal(1, service.ActiveCount);
+        }
+        finally
+        {
+            await service.DeactivateAllAsync();
+        }
+        Assert.Equal(1, task.Stops);
     }
 
     [Fact]
-    public async Task ReplacedInstance_StopsTheOldCapabilityBeforeStartingTheNewOne()
+    public async Task ReplacedInstanceStopsTheOldTaskBeforeStartingTheNewOne()
     {
-        var first = new CountingCapability();
-        var second = new CountingCapability();
+        var first = new CountingTask();
+        var second = new CountingTask();
         var service = new PluginActivationService(new AppBackgroundServiceHost([]));
-
-        await service.ApplyAsync(Plugins(first));
-        await service.ApplyAsync(Plugins(second));
-
-        Assert.Equal(1, first.Activations);
-        Assert.Equal(1, first.Deactivations);
-        Assert.Equal(1, second.Activations);
-        Assert.Equal(0, second.Deactivations);
-        Assert.Equal(1, service.ActiveCount);
+        try
+        {
+            await service.ApplyAsync(Plugins(first));
+            await first.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await service.ApplyAsync(Plugins(second));
+            await second.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(1, first.Stops);
+            Assert.Equal(1, second.Starts);
+            Assert.Equal(1, service.ActiveCount);
+        }
+        finally
+        {
+            await service.DeactivateAllAsync();
+        }
     }
 
     [Fact]
-    public async Task DisabledPlugin_IsDeactivatedExactlyOnce()
+    public async Task DisabledAndReenabledPluginStopsAndRestartsItsTask()
     {
-        var capability = new CountingCapability();
+        var task = new CountingTask();
         var service = new PluginActivationService(new AppBackgroundServiceHost([]));
+        try
+        {
+            await service.ApplyAsync(Plugins(task));
+            await task.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await service.ApplyAsync([]);
+            await service.ApplyAsync([]);
+            Assert.Equal(1, task.Stops);
+            Assert.Equal(0, service.ActiveCount);
+            task.Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            await service.ApplyAsync(Plugins(task));
+            await task.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(2, task.Starts);
+            Assert.Equal(1, service.ActiveCount);
+        }
+        finally
+        {
+            await service.DeactivateAllAsync();
+        }
+    }
 
-        await service.ApplyAsync(Plugins(capability));
-        await service.ApplyAsync([]);
-        await service.ApplyAsync([]);
-
-        Assert.Equal(1, capability.Activations);
-        Assert.Equal(1, capability.Deactivations);
+    [Fact]
+    public async Task InvalidScheduleDoesNotKeepTheTaskActive()
+    {
+        var task = new CountingTask { RescheduleInterval = -1 };
+        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
+        await service.ApplyAsync(Plugins(task));
         Assert.Equal(0, service.ActiveCount);
+        task.RescheduleInterval = 0;
+        try
+        {
+            await service.ApplyAsync(Plugins(task));
+            await task.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(1, service.ActiveCount);
+        }
+        finally
+        {
+            await service.DeactivateAllAsync();
+        }
     }
 
     [Fact]
-    public async Task ReEnabledPlugin_StartsAgainAfterItsStop()
+    public async Task CanceledStopRetainsTaskUntilRetry()
     {
-        var capability = new CountingCapability();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var task = new TestTask(0, async token =>
+        {
+            started.SetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            finally
+            {
+                stopping.SetResult();
+                await release.Task;
+            }
+        });
         var service = new PluginActivationService(new AppBackgroundServiceHost([]));
-
-        await service.ApplyAsync(Plugins(capability));
-        await service.ApplyAsync([]);
-        await service.ApplyAsync(Plugins(capability));
-
-        Assert.Equal(2, capability.Activations);
-        Assert.Equal(1, capability.Deactivations);
-        Assert.Equal(1, service.ActiveCount);
-    }
-
-    [Fact]
-    public async Task FailingActivation_DoesNotKeepTheCapabilityActive()
-    {
-        var capability = new CountingCapability { FailOnActivate = true };
-        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
-
-        await service.ApplyAsync(Plugins(capability));
-
-        Assert.Equal(1, capability.Activations);
-        Assert.Equal(0, service.ActiveCount);
-
-        capability.FailOnActivate = false;
-        await service.ApplyAsync(Plugins(capability));
-        Assert.Equal(2, capability.Activations);
-        Assert.Equal(1, service.ActiveCount);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task CanceledDeactivation_RetainsRunningCapabilitiesForRetry(bool shutdown)
-    {
         using var cancellation = new CancellationTokenSource();
-        var first = new CountingCapability { AfterDeactivate = cancellation.Cancel };
-        var second = new CountingCapability();
-        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
-        await service.ApplyAsync(Plugins(first, second));
-
-        Task StopAsync(CancellationToken token) =>
-            shutdown ? service.DeactivateAllAsync(token) : service.ApplyAsync([], token);
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => StopAsync(cancellation.Token));
-
-        Assert.False(first.IsRunning);
-        Assert.True(second.IsRunning);
-        Assert.Equal(1, service.ActiveCount);
-
-        await StopAsync(CancellationToken.None);
-
-        Assert.Equal(1, first.Deactivations);
-        Assert.Equal(1, second.Deactivations);
-        Assert.False(second.IsRunning);
+        await service.ApplyAsync(Plugins(task));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var stop = service.DeactivateAllAsync(cancellation.Token);
+        try
+        {
+            await stopping.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stop);
+            Assert.Equal(1, service.ActiveCount);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await service.DeactivateAllAsync();
+        }
         Assert.Equal(0, service.ActiveCount);
-    }
-
-    [Fact]
-    public async Task CallbackCancellation_RetainsTheCapabilityThatDidNotStop()
-    {
-        using var cancellation = new CancellationTokenSource();
-        var capability = new CountingCapability { BeforeDeactivate = cancellation.Cancel };
-        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
-        await service.ApplyAsync(Plugins(capability));
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.DeactivateAllAsync(cancellation.Token));
-
-        Assert.True(capability.IsRunning);
-        Assert.Equal(1, service.ActiveCount);
-
-        await service.DeactivateAllAsync();
-
-        Assert.False(capability.IsRunning);
-        Assert.Equal(0, service.ActiveCount);
-    }
-
-    [Fact]
-    public async Task FailingDeactivation_DefersReplacementUntilTheOriginalStops()
-    {
-        var original = new CountingCapability { FailOnDeactivate = true };
-        var replacement = new CountingCapability();
-        var service = new PluginActivationService(new AppBackgroundServiceHost([]));
-        await service.ApplyAsync(Plugins(original));
-
-        await service.ApplyAsync(Plugins(replacement));
-
-        Assert.True(original.IsRunning);
-        Assert.Equal(0, replacement.Activations);
-        Assert.Equal(1, service.ActiveCount);
-
-        original.FailOnDeactivate = false;
-        await service.ApplyAsync(Plugins(replacement));
-
-        Assert.False(original.IsRunning);
-        Assert.True(replacement.IsRunning);
-        Assert.Equal(1, service.ActiveCount);
     }
 
     [Fact]
@@ -225,56 +201,39 @@ public sealed class PluginActivationServiceTests
         public Task RunAsync(CancellationToken cancellationToken) => run(cancellationToken);
     }
 
-    private static IReadOnlyCollection<DiscoveredPlugin> Plugins(params IActivatablePluginCapability[] capabilities) =>
+    private static IReadOnlyCollection<DiscoveredPlugin> Plugins(params IBackgroundTask[] tasks) =>
     [
         new DiscoveredPlugin
         {
-            Id = "SkyCD.Plugin.MotionDetector",
-            Name = "Motion detector",
+            Id = "scheduler.test",
+            Name = "Scheduler test",
             Version = new Version(1, 0, 0),
             MinHostVersion = new Version(1, 0, 0),
-            FileName = "SkyCD.Plugin.Feature.MotionDetector.dll",
-            Capabilities = capabilities
+            FileName = "SchedulerTest.dll",
+            Capabilities = [],
+            BackgroundTasks = tasks
         }
     ];
 
-    private sealed class CountingCapability : IActivatablePluginCapability
+    private sealed class CountingTask : IBackgroundTask
     {
-        public int Activations;
+        public int Starts;
+        public int Stops;
+        public int RescheduleInterval { get; set; }
+        public TaskCompletionSource Started { get; set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public int Deactivations;
-
-        public bool FailOnActivate { get; set; }
-        public bool FailOnDeactivate { get; set; }
-        public bool IsRunning { get; private set; }
-        public Action? BeforeDeactivate { get; init; }
-        public Action? AfterDeactivate { get; init; }
-
-        public Task ActivateAsync(CancellationToken cancellationToken = default)
+        public async Task RunAsync(CancellationToken cancellationToken)
         {
-            Interlocked.Increment(ref Activations);
-            if (FailOnActivate)
+            Interlocked.Increment(ref Starts);
+            Started.TrySetResult();
+            try
             {
-                throw new InvalidOperationException("Activation failed for the test.");
+                await Task.Delay(Timeout.Infinite, cancellationToken);
             }
-
-            IsRunning = true;
-            return Task.CompletedTask;
-        }
-
-        public Task DeactivateAsync(CancellationToken cancellationToken = default)
-        {
-            BeforeDeactivate?.Invoke();
-            cancellationToken.ThrowIfCancellationRequested();
-            if (FailOnDeactivate)
+            finally
             {
-                throw new InvalidOperationException("Deactivation failed for the test.");
+                Interlocked.Increment(ref Stops);
             }
-
-            Interlocked.Increment(ref Deactivations);
-            IsRunning = false;
-            AfterDeactivate?.Invoke();
-            return Task.CompletedTask;
         }
     }
 }

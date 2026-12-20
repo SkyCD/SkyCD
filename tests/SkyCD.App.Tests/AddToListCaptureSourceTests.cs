@@ -10,6 +10,7 @@ using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Sources;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -34,34 +35,27 @@ public class AddToListCaptureSourceTests
         public bool OmitPage { get; init; }
         public (string FolderType, string? CatalogPath, string? ParentId)? Context { get; private set; }
         public System.Type ConfigurationModelType => typeof(TestConfiguration);
-        private sealed class TestConfiguration : ILiveSourceConfigurationModel
+        public sealed class TestConfiguration : ILiveSourceConfigurationModel
         {
             public bool IsEnabled { get; init; } = true;
+            public string? AccountId { get; init; }
         }
         public LiveSourceType Type => LiveSourceType.SourceFactory;
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["file", "camera", "mjpeg"];
-        public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+        public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
             Task.CompletedTask;
         public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
-        public TaskCompletionSource<PluginFormPage>? Pending { get; set; }
+        public TaskCompletionSource<ILiveSourceConfigurationArea>? Pending { get; set; }
         public CancellationToken SetupToken { get; private set; }
 
-        public PluginFormPage CreatePage() => new(() => new Control(), _ =>
-            Task.FromResult(new PluginFormResult
-            {
-                Success = !Invalid,
-                Error = Invalid ? "Invalid test draft" : null,
-                Values = new Dictionary<string, string?> { ["account_id"] = "account-1" }
-            }), () => Disposals++);
+        public ILiveSourceConfigurationArea CreatePage() => new SkyCD.TestSupport.TestLiveSourceArea(() => new Control(),
+            new TestConfiguration { AccountId = OmitPage ? null : "account-1" }, _ => Task.FromResult(!Invalid), () => Disposals++);
 
-        public async Task<PluginFormPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath, string? catalogParentId,
+        public async Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath, string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration,
             CancellationToken cancellationToken = default)
         {
             Context = (folderType, catalogPath, catalogParentId);
             SetupToken = cancellationToken;
-            if (OmitPage)
-                return null;
-
             return Pending is { } pending ? await pending.Task : CreatePage();
         }
     }
@@ -81,7 +75,7 @@ public class AddToListCaptureSourceTests
         Assert.True(vm.DialogAccepted);
         Assert.Equal(("camera", "/catalog.skycd", "parent"), source.Context);
         vm.Dispose();
-        Assert.Equal("account-1", vm.CaptureSettings["account_id"]);
+        Assert.Equal("account-1", Assert.IsType<SetupProvider.TestConfiguration>(vm.CaptureSettings).AccountId);
         Assert.Equal(1, source.Disposals);
     }
 
@@ -108,7 +102,7 @@ public class AddToListCaptureSourceTests
     [Fact]
     public async Task APageThatFinishesAfterSwitchingIsDisposed()
     {
-        var first = new SetupProvider { Pending = new TaskCompletionSource<PluginFormPage>() };
+        var first = new SetupProvider { Pending = new TaskCompletionSource<ILiveSourceConfigurationArea>() };
         var second = new SetupProvider { OmitPage = true };
         using var vm = CreateViewModel(new AddToListCaptureSource("first", "Camera", first, "camera"), new("second", "File", second, "file"));
         vm.SourceMode = AddToListSourceMode.CaptureSource;
@@ -118,11 +112,11 @@ public class AddToListCaptureSourceTests
         await loading;
 
         Assert.Equal(1, first.Disposals);
-        Assert.Null(vm.CaptureSetupContent);
+        Assert.NotNull(vm.CaptureSetupContent);
         vm.CaptureDestination = Destination;
         await vm.ConfirmCommand.ExecuteAsync(null);
         Assert.True(vm.DialogAccepted);
-        Assert.Empty(vm.CaptureSettings);
+        Assert.Null(Assert.IsType<SetupProvider.TestConfiguration>(vm.CaptureSettings).AccountId);
     }
 
     [Fact]
@@ -135,8 +129,8 @@ public class AddToListCaptureSourceTests
         await vm.ConfirmCommand.ExecuteAsync(null);
 
         Assert.False(vm.DialogAccepted);
-        Assert.Equal("Invalid test draft", vm.CaptureMessage);
-        Assert.Empty(vm.CaptureSettings);
+        Assert.Null(vm.CaptureMessage);
+        Assert.Null(vm.CaptureSettings);
     }
 
     [Theory]

@@ -7,11 +7,14 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Collections;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
+using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Capabilities.Ui;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -26,7 +29,8 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Exceptions;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Plugin.Runtime.Hosting;
+using PackageAssemblyAttributes = SkyCD.Runtime.PluginMarketplace.Installation.PluginAssemblyAttributes;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Plugin.Runtime.Managers;
 
@@ -36,13 +40,13 @@ public sealed class DiscoveredPluginFactory
 {
     public static IPluginIconResolver HeadlessIconResolver { get; } = new HeadlessResolver();
 
-    public static IUserConfigurationService HeadlessUserConfigurationService { get; } = new HeadlessConfigurationService();
+    public static IUserInterfaceService HeadlessUserInterfaceService { get; } = new HeadlessUiService();
 
     private static readonly ConstructorService[] ConstructorServices =
     [
         new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
         new(typeof(IPluginTemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
-        new(typeof(IRuntimeManager), (factory, plugin) =>
+        new(typeof(SkyCD.Runtime.Environments.Management.IRuntimeManager), (factory, plugin) =>
             BindPluginService(factory.resolveRuntimeService, plugin.Id)),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IArtifactIntelligentService), (factory, _) => () => factory.aiServices),
@@ -50,13 +54,10 @@ public sealed class DiscoveredPluginFactory
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
         new(typeof(IPluginDatabaseService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
         new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
-        new(typeof(ICatalogService), (factory, plugin) =>
-            BindPluginService(factory.GetCatalogServiceResolver(), plugin.Id)),
-        new(typeof(IUserConfigurationService), (factory, plugin) =>
-            BindPluginService(factory.resolveUserConfigurationService.Invoke, plugin.Id)),
-        new(typeof(IStatusBarService), (factory, _) => factory.resolveStatusBarService?.Invoke() is { } statusBar
-            ? () => statusBar
-            : null),
+        new(typeof(ICatalogCollection), (factory, plugin) =>
+            BindPluginService(factory.GetCatalogCollectionResolver(), plugin.Id)),
+        new(typeof(IUserInterfaceService), (factory, plugin) =>
+            BindPluginService(factory.resolveUserInterfaceService.Invoke, plugin.Id)),
         new(typeof(ICliCommandService), (factory, _) => factory.resolveCliCommandService?.Invoke() is { } commands
             ? () => commands
             : null),
@@ -68,6 +69,7 @@ public sealed class DiscoveredPluginFactory
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
         GetCapabilityConstructor(capabilityType, parameter =>
             IsContract(parameter.ParameterType, typeof(ITranslationService)) ||
+            IsContract(parameter.ParameterType, typeof(IPluginServiceContainer)) ||
             IsSatisfiableContract(parameter) ||
             (parameter.ParameterType.Assembly == capabilityType.Assembly && IsBackgroundTaskType(parameter.ParameterType)) ||
             ConstructorServices.Any(service => IsContract(parameter.ParameterType, service.Contract))) is not null;
@@ -127,21 +129,20 @@ public sealed class DiscoveredPluginFactory
         return () => service.Value;
     }
 
-    private readonly Func<IStatusBarService?>? resolveStatusBarService;
     private readonly Func<ICliCommandService?>? resolveCliCommandService;
-    private readonly Func<string, IRuntimeManager> resolveRuntimeService;
+    private readonly Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Lazy<IHttpClient> httpClient;
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IPluginDatabaseService>? resolveDataStorage;
     private readonly PluginTranslationResolver? resolveTranslations;
-    private readonly Func<string, ICatalogService>? resolveCatalogService;
+    private readonly Func<string, ICatalogCollection>? resolveCatalogCollection;
 
     private readonly ILoggerFactory loggerFactory;
     private readonly Func<IFileFormatService>? resolveFileFormatService;
-    private readonly Func<PluginCatalogServiceResolver?>? resolveCatalogServiceProvider;
+    private readonly Func<PluginCatalogCollectionResolver?>? resolveCatalogCollectionProvider;
     private readonly Func<IFileFormatService?>? resolveFileFormatServiceProvider;
-    private readonly UserConfigurationServiceResolver resolveUserConfigurationService;
+    private readonly UserInterfaceServiceResolver resolveUserInterfaceService;
 
     private PluginLogger CreatePluginLogger(string pluginId) =>
         new HostPluginLogger(loggerFactory.CreateLogger($"SkyCD.Plugins.{pluginId}"));
@@ -150,7 +151,15 @@ public sealed class DiscoveredPluginFactory
     private readonly PluginAutomaticTranslationServices automaticTranslations;
     private volatile DiscoveredPlugin[] enabledPlugins = [];
 
-    internal void UpdateEnabledPlugins(DiscoveredPlugin[] plugins) => enabledPlugins = plugins;
+    internal void UpdateEnabledPlugins(DiscoveredPlugin[] plugins)
+    {
+        foreach (var plugin in plugins)
+        {
+            plugin.DependencyServices?.BindProviders(plugin.Id, plugin.RequiredPluginIds, plugins);
+        }
+
+        enabledPlugins = plugins;
+    }
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
@@ -160,17 +169,15 @@ public sealed class DiscoveredPluginFactory
         Func<string, IPluginDatabaseService>? resolveDataStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
         ILoggerFactory? loggerFactory = null,
-        PluginCatalogServiceResolver? resolveCatalogService = null,
+        PluginCatalogCollectionResolver? resolveCatalogCollection = null,
         Func<IFileFormatService>? resolveFileFormatService = null,
-        UserConfigurationServiceResolver? resolveUserConfigurationService = null,
-        Func<PluginCatalogServiceResolver?>? resolveCatalogServiceProvider = null,
+        UserInterfaceServiceResolver? resolveUserInterfaceService = null,
+        Func<PluginCatalogCollectionResolver?>? resolveCatalogCollectionProvider = null,
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
-        Func<string, IRuntimeManager>? resolveRuntimeService = null,
-        Func<ICliCommandService?>? resolveCliCommandService = null,
-        Func<IStatusBarService?>? resolveStatusBarService = null)
+        Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager>? resolveRuntimeService = null,
+        Func<ICliCommandService?>? resolveCliCommandService = null)
     {
         this.resolveCliCommandService = resolveCliCommandService;
-        this.resolveStatusBarService = resolveStatusBarService;
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDataStorage = resolveDataStorage;
@@ -179,11 +186,11 @@ public sealed class DiscoveredPluginFactory
         aiServices = new PluginAIServices(() => enabledPlugins, this.loggerFactory.CreateLogger<PluginAIServices>());
         automaticTranslations = new PluginAutomaticTranslationServices(() => enabledPlugins,
             this.loggerFactory.CreateLogger<PluginAutomaticTranslationServices>());
-        this.resolveCatalogService = resolveCatalogService is null ? null : resolveCatalogService.Invoke;
+        this.resolveCatalogCollection = resolveCatalogCollection is null ? null : resolveCatalogCollection.Invoke;
         this.resolveFileFormatService = resolveFileFormatService;
-        this.resolveCatalogServiceProvider = resolveCatalogServiceProvider;
+        this.resolveCatalogCollectionProvider = resolveCatalogCollectionProvider;
         this.resolveFileFormatServiceProvider = resolveFileFormatServiceProvider;
-        this.resolveUserConfigurationService = resolveUserConfigurationService ?? (_ => HeadlessUserConfigurationService);
+        this.resolveUserInterfaceService = resolveUserInterfaceService ?? (_ => HeadlessUserInterfaceService);
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
@@ -191,8 +198,8 @@ public sealed class DiscoveredPluginFactory
             this.networkAvailability)));
     }
 
-    private Func<string, ICatalogService>? GetCatalogServiceResolver() =>
-        resolveCatalogServiceProvider?.Invoke() is { } resolver ? resolver.Invoke : resolveCatalogService;
+    private Func<string, ICatalogCollection>? GetCatalogCollectionResolver() =>
+        resolveCatalogCollectionProvider?.Invoke() is { } resolver ? resolver.Invoke : resolveCatalogCollection;
 
     public DiscoveredPlugin BuildFromAssembly(Assembly assembly)
     {
@@ -203,8 +210,9 @@ public sealed class DiscoveredPluginFactory
         var translationCatalogs = new List<EmbeddedTranslationCatalog>();
         var namedServices = new Dictionary<string, object>(StringComparer.Ordinal);
         var backgroundTasks = new Dictionary<Type, IBackgroundTask>();
+        var dependencyServices = new DependencyPluginServiceContainer();
         var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id, translationCatalogs, namedServices,
-            backgroundTasks);
+            backgroundTasks, dependencyServices);
         if (capabilities.Count == 0 && namedServices.Count == 0 && backgroundTasks.Count == 0)
         {
             throw new PluginAssemblyCapabilitiesMissingException(assembly.FullName ??
@@ -236,6 +244,7 @@ public sealed class DiscoveredPluginFactory
             Capabilities = capabilities,
             BackgroundTasks = backgroundTasks.Values.ToArray(),
             NamedServices = namedServices,
+            DependencyServices = dependencyServices,
             TranslationCatalogs = translationCatalogs.ToArray()
         };
     }
@@ -307,7 +316,7 @@ public sealed class DiscoveredPluginFactory
 
     private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly, string pluginId,
         List<EmbeddedTranslationCatalog> translationCatalogs, Dictionary<string, object> namedServices,
-        Dictionary<Type, IBackgroundTask> backgroundTasks)
+        Dictionary<Type, IBackgroundTask> backgroundTasks, IPluginServiceContainer dependencyServices)
     {
         Type[] types;
         try
@@ -320,7 +329,10 @@ public sealed class DiscoveredPluginFactory
                 exception);
         }
 
-        var services = new Dictionary<Type, Func<object>>();
+        var services = new Dictionary<Type, Func<object>>
+        {
+            [typeof(IPluginServiceContainer)] = () => dependencyServices
+        };
         var identity = new PluginIdentity(pluginId, assembly.GetName().Name);
         foreach (var service in ConstructorServices)
         {
@@ -420,13 +432,24 @@ public sealed class DiscoveredPluginFactory
         }
     }
 
-    private sealed class HeadlessConfigurationService : IUserConfigurationService
+    private sealed class HeadlessUiService : IUserInterfaceService
     {
-        public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return Task.CompletedTask;
-        }
+        public IReadOnlyList<IDetailsColumn> AvailableDetailsColumns => [];
+
+        public IDisposable ShowStatusMessage(string text) => NoOpStatusBarProgress.Instance;
+
+        public IStatusBarProgress ShowStatusProgressBar(double? maximum = null, string? text = null) => NoOpStatusBarProgress.Instance;
+
+        public IReadOnlyDictionary<string, SkyCD.SDK.Capabilities.Configuration.IPluginConfigurationPage> AvailableConfigurationPages { get; } =
+            new Dictionary<string, SkyCD.SDK.Capabilities.Configuration.IPluginConfigurationPage>();
+
+    }
+
+    private sealed class NoOpStatusBarProgress : IStatusBarProgress
+    {
+        public static NoOpStatusBarProgress Instance { get; } = new();
+        public void Report(double value) { }
+        public void Dispose() { }
     }
 
     private sealed class PlatformNetworkAvailability : INetworkAvailability
@@ -449,10 +472,9 @@ public sealed class DiscoveredPluginFactory
     {
         try
         {
-            if (PluginConfigurationReflection.TryGetConfigurationContract(capability.GetType(),
-                    out var settingsType))
+            if (capability is SkyCD.SDK.Capabilities.Configuration.IPluginConfigurationCapability configuration)
             {
-                _ = PluginConfigurationReflection.GetConfigurations(capability, settingsType);
+                _ = configuration.ConfigurationPages;
             }
 
             return true;
@@ -500,7 +522,7 @@ public sealed class DiscoveredPluginFactory
     /// Reads raw identity attributes from the assembly file without touching loaded metadata.
     /// Returns <c>null</c> when the file is missing or unreadable; the caller falls back to reflection.
     /// </summary>
-    private static PluginAssemblyAttributes? TryReadFileBackedIdentity(Assembly assembly)
+    private static PackageAssemblyAttributes? TryReadFileBackedIdentity(Assembly assembly)
     {
         var location = assembly.Location;
         if (string.IsNullOrWhiteSpace(location) || !File.Exists(location))
@@ -510,7 +532,7 @@ public sealed class DiscoveredPluginFactory
 
         try
         {
-            return PluginAssemblyAttributes.TryRead(location);
+            return PackageAssemblyAttributes.TryRead(location, PluginRuntimeProfile.Options);
         }
         catch (BadImageFormatException)
         {

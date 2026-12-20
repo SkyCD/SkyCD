@@ -73,12 +73,12 @@ public sealed class IndexWorkItemSequence
         {
             cancellationToken.ThrowIfCancellationRequested();
             var properties = MetadataPipeline.CreateCollection(item.Properties);
-            var mediaItem = new MediaScanItem(Path.GetExtension(item.Name), ConfigFileContentType.Detect(item.Name), item.SizeBytes)
+            using var input = new MetadataGatheringInput
             {
-                FileName = item.Name,
-                Properties = properties
+                FileName = item.Name
             };
-            var results = await media.ProcessAsync(mediaItem, item.OpenSource, cancellationToken: cancellationToken,
+            var results = await media.ProcessAsync(MetadataTarget.Text(item.Name), input, item.OpenSource,
+                properties, length: item.SizeBytes, cancellationToken: cancellationToken,
                 selection: MediaProviderSelection.StandardMetadata).ConfigureAwait(false);
             indexed.Add(new IndexedWorkItem(item.Name, item.SizeBytes, item.ModifiedUtc, results)
             {

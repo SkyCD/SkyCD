@@ -14,7 +14,7 @@ The package contains only the plugin-authoring surface:
 
 - lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
 - the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogService`, `IHostCommandApi`, `IPluginDatabaseService`);
+  (`ICatalogCollection`, `IHostCommandApi`, `IPluginDatabaseService`);
   plugin translations use constructor-injected `ITranslationService`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
@@ -49,20 +49,12 @@ requests to the translator selected in its Options page. Providers implement `IA
 
 ## Plugin-to-plugin capability provisioning
 
-A plugin that builds on another plugin adds a NuGet reference to the package that exposes the provider's contract and
-implements `IRequiredPluginConsumer` (`SkyCD.SDK.Capabilities.Provisioning`) on the capability that needs
-it. The consumer names the provider plugin through `ProviderId`; the provider's package contributes that id
-and exposes the service contract the consumer asks for.
+A consumer declares each provider with `[assembly: RequiredPlugin("provider.id")]` and requests
+`IPluginServiceContainer` in its capability constructor.
 
-- The host hands each enabled consumer an `IPluginServiceContainer` backed by the provider plugin's own DI
-  container; the consumer calls `GetService<TService>()` for the contract it depends on. The host never
-  scans, ranks or falls back to another plugin, so the package graph alone decides the provider.
-  Automatic translation consumers use the host translation service.
-- The provider id counts as a plugin requirement, like `[assembly: RequiredPlugin("provider.id")]`: the
-  consumer is not activated while that plugin is missing, disabled or itself gated, and a provider enabled
-  later is picked up on the next discovery pass.
-- The hook accepts `null` for a context without a provider, so implementations must tolerate an absent
-  provider; a gated consumer stays inactive instead of being injected empty-handed.
+- The container resolves typed capability services and named services from enabled declared dependencies
+  in declaration order. Resolve services when performing work after activation. Missing services return null.
+- A consumer remains inactive if a required provider is missing, disabled or itself gated.
 - A requirement chain that contains a cycle leaves every plugin in the cycle inactive. Options reports the
   missing provider as an unavailable dependency and keeps the consumer disabled until it is enabled.
 
@@ -91,21 +83,18 @@ envelope so the catalog can be unlocked later.
 ## Capability Interfaces
 - `IFileReader`, `IFileWriter`, and `IFileExporter`
   - Declares supported formats (`FileFormatDescriptor`)
-  - Read/write operations with typed request/response payloads
+  - Read and write operations receive an `ICatalog`; readers populate the supplied catalog with items and catalog-level properties, and writers read its items and properties
 - `IMenuPluginCapability`
   - Declares menu contributions and command execution
-  - `GetMenuContributions()` contributes main-menu entries (`File`, `Tools`) and legacy context-menu groups (any other `Location` acts as a submenu title in the browser and tree context menus)
-  - `GetContextMenuContributions()` contributes browser/tree context-menu entries using `MenuContribution`; `Location` names the submenu, and an empty location places the item directly
+  - `MenuContributions` contributes main-menu entries (`File`, `Tools`) and legacy context-menu groups (any other `Location` acts as a submenu title in the browser and tree context menus)
+  - `ContextMenuContributions` contributes browser/tree context-menu entries using `MenuContribution`; `Location` names the submenu, and an empty location places the item directly
   - Both surfaces share command ownership and execute through `ExecuteMenuCommandAsync` with `MenuCommandContext.HostApi`, so plugins call host through explicit public APIs only
 - `IModalPluginCapability`
   - Declares modal descriptors with size hints, permission requirements, and typed input/output contracts
   - Uses `ModalPayload` (`TypeId` + value) for input/output envelopes
-- `IPluginConfigurationCapability<TSettings>` (`Capabilities.Configuration`)
-  - The single mechanism for contributing pages to Tools > Options (`PluginConfigurationDescriptor`)
-  - Contributes one or more typed settings pages; each page is rendered in the Options sidebar and owns its content
-- `IPluginSettingsConsumer<TSettings>` (`Capabilities.Configuration`)
-  - Receives the plugin's typed persisted settings before capabilities run and after Options saves, so a
-    persisted change applies without restarting the host
+- `IPluginConfigurationCapability` (`Capabilities.Configuration`)
+  - The single mechanism for contributing pages to Tools > Options (`IPluginConfigurationPage`)
+  - Contributes one or more pages; each page is rendered in the Options sidebar and owns its content
 - `ICliPluginCapability`
   - Marker contract for plugin-provided CLI command classes
   - A command class declares its path with `[Command]`/`[Subcommand]` attributes and joins the
@@ -120,22 +109,32 @@ envelope so the catalog can be unlocked later.
   - Plugins return an empty set for inputs they do not handle; hosts never run contributed items without
     an enabled metadata provider.
 - `IMetadataGatherer` (`Capabilities.Media`)
-  - `Scopes` declares participation in file scans, media-root scans, explicit lookup, or
-    more than one of those operations. File and root gatherers supply the matching descriptor.
-  - `GatherAsync` receives a read-only `MetadataTarget` and an editable properties dictionary.
-    The target contains one value classified as text, a filesystem path, or a URL. Additional
-    input, such as a known ID, language or content type, is carried in the properties.
-  - A gatherer can return named facts, typed file extraction, or a typed media-root capture.
-  - File, path, media-root and lookup gatherers submit work to the same host queue, including
-    installed plugins that use legacy callbacks. Pending work runs in descending plugin priority,
-    with arrival order breaking ties. Successful edits pass to later gatherers for that entry.
+  - The single metadata contract for file scans, media-root scans, explicit lookup and descriptions.
+    The retired file, local, media-target, online and description capability contracts are not part
+    of the SDK.
+  - `SourceId` and `DisplayName` identify the provider; `KnownHosts` lists domains recognized when
+    an entry includes a URL. `IsOptIn` keeps the gatherer out of implicit scans and runs it only on
+    explicit metadata requests.
+  - `IsSupported` receives a `MetadataGatheringInput` describing the work: file facts (`FileName`,
+    `Path`, `MimeType`, `FileExtension`, `GroupKey`), a bounded `Stream` or `OpenFileStream`, a
+    `MediaRoot` `MediaTarget`, an `IndexSource` for archive indexing, an `IndexQueue` for contributed
+    items and progress. Check input facts there and do I/O during gathering.
+  - `GatherAsync` receives a `MetadataTarget` (kind `Text`, `FilePath` or `Url` and its value), an
+    editable properties dictionary and the same input. The dictionary starts from the entry's
+    current properties: write catalog fields (use `KnownPropertyKeys`) and preview images, and the
+    host infers the value type (string, long, double, bool, DateTimeOffset or an encoded byte
+    array). Return `MetadataGatheringResult.Skip` when intentionally declining the input and throw
+    an exception when gathering fails.
+  - Media roots are passed through `MetadataGatheringInput.MediaRoot`: a `MediaTarget` carrying the
+    medium `Kind` (`MediaTargetKind`: volume, optical disc, folder, file, network folder, network
+    resource or plugin-filled source folder), a nullable `Location` (path, UNC path or URL), the
+    root `Name` and the `Facts` the host already knows. A gatherer that serves several kinds accepts
+    each of them in `IsSupported` and reads `Kind` and `Location` during gathering; captures are
+    merged into the root catalog entry by the scanning, folder, remote and disc flows.
+  - Every gatherer submits work to the same host queue, including archive items contributed through
+    `IIndexWorkItemProvider`. Pending work runs in descending plugin priority, with arrival order
+    breaking ties. Successful edits pass to later gatherers for that entry.
   - See [online metadata sources](online-metadata.md) for the shipped lookup plugins.
-- `IMediaTargetMetadataCapability` (`Capabilities.Media`, SDK 3.0)
-  - Collects metadata addressed by a catalog media root instead of by file bytes. `MediaTarget` carries
-    the medium `Kind` (volume, optical disc, folder, file, network folder, network resource or
-    plugin-filled source folder), a nullable `Location` (path, UNC path or URL), the root name and the
-    facts the host already knows. `Supports(MediaTarget)` lets one capability serve several kinds, and
-    captures are merged into the root catalog entry by the scanning, folder, remote and disc flows.
 - For a provider that produces a catalog description on request, implement `IMetadataGatherer`,
   write `KnownPropertyKeys.Description` to the properties dictionary in
   `GatherAsync`. Set `IsOptIn` when the provider should run only on request, and use
@@ -152,14 +151,14 @@ using System.Reflection;
 [assembly: AssemblyMetadata("SkyCD.Metadata.Priority", "100")]
 ```
 
-Higher values run first for stream-based and local-path file metadata, media target
-metadata, online metadata, and indexing work-item providers. Description generation
-uses priority to choose the default implementation when no available implementation
-was selected. An explicit selection takes precedence.
+Higher values run first for every metadata path: stream-based and local-path file metadata, media
+root metadata, online metadata, and indexing work-item providers. Description generation uses
+priority to choose the default implementation when no available implementation was selected. An
+explicit selection takes precedence.
 
-When the setting is absent or invalid, file and media-target metadata use their
-capability descriptor's priority. Online metadata, work-item providers and description
-generators default to zero. Equal priorities keep each pipeline's existing tie-breaker.
+When the setting is absent or invalid, gatherers use `GatheringPriority`, which defaults to zero.
+Indexing work-item providers also default to zero. Equal priorities keep each pipeline's existing
+tie-breaker.
 
 ## Plugin replacement
 
@@ -175,83 +174,30 @@ provider is lost. The saved enabled state of the replaced plugin is carried over
 that have no explicit choice, and the replaced plugin is hidden from Options while a replacement
 stays installed. Removing the replacement makes the old plugin visible and available again.
 
-## Plugin storage and typed settings
+## Plugin document storage
 
-Models exchanged with catalog and plugin repositories implement `SkyCD.SDK.Models.IModel`, and catalog,
-plugin-table and plugin-settings repositories implement `SkyCD.SDK.Repositories.IRepository<TModel>` with
-database-backed `Query()`.
+Inject `IPluginDatabaseService` for application-wide records such as trusted remote host keys or ACP agent settings.
+Each model implements `IModel<TId>` with a stable identifier. Catalogs and catalog items retain string identifiers.
+Use `GetSettingsCollection<TSettings, TId>()` to retrieve the single settings record scoped to the owning plugin,
+`GetCollection<TRecord, TId>(name)` for named persistent collections and `CreateTemporaryCollection<TRecord, TId>(name)`
+for operation-local records. The host namespaces persistent storage by plugin identity and preserves existing string keys.
+All collections support `IQueryableCollection<T, TId>`, typed lookups and `Changed` notifications after successful writes.
+Keep the settings collection handle for the subscription lifetime and subscribe to its `Changed` event to update running capabilities after a committed change.
+Use `ICatalogCollection` for catalog records and the host-issued write token for live-source folder mutations.
 
-Inject `IPluginDatabaseService` for plugin-owned application data such as trusted remote host keys, location
-presets or ACP agent settings. The desktop and CLI hosts scope storage by plugin ID in the local application
-database. It survives restarts and is available without an open catalog, and a plugin cannot read or write
-another plugin's settings or tables.
+## Embedded Options configuration (SDK 3.0.0-alpha.103)
 
-- `OpenMainTable<TSettings>()` returns `IPluginSettingsRepository<TSettings>` for the shared main plugin
-  table, which physically stores one record per plugin while the host isolates each record to its owner.
-  `Get()` returns persisted settings or a default instance; `Save(settings)` replaces the plugin's record.
-  Use `class, IModel, new()` settings models with public CLR properties; property names are persisted as
-  camel-case JSON. Legacy dictionary values remain readable when they match the typed model.
-- `OpenTable<TRecord>(name)` returns `IPluginTableRepository<TRecord>` for a plugin-owned named table used
-  for lists and advanced data. Records implement `IPluginRecord` with a stable string `Id`. The repository
-  offers `Name`, `Query()`, `Get(id)`, `GetAll()`, `Upsert(record)` and `Delete(id)`.
-- `Query()` returns a database-backed `IQueryable<TRecord>` mirroring the catalog query API. Filters,
-  ordering, paging, scalar projections, `Count`, `LongCount` and `Any` over supported scalar properties and
-  captured values run in the plugin store. Unsupported expressions throw `NotSupportedException` when
-  executed.
-- `CreateTemporaryTable<TRecord>(name)` returns `IPluginTemporaryTableRepository<TRecord>`. Each call
-  creates an independent operation-scoped table that is deleted when the handle is disposed; disposing a
-  temporary table makes it unusable.
-
-The typed settings model used by the main table and the model exchanged through Options configuration are
-the same record. `IPluginDatabaseService` exposes that persisted data to capabilities, while Options pages
-edit a draft that the host validates and persists only on Save.
-
-Use `ICatalogService` and live-source folder registration for records that belong to a catalog. Live writes use
-the token issued by the host for the source folder.
-
-## Embedded Options configuration (SDK 2.0 migration, #828)
-
-`IPluginConfigurationCapability<TSettings>.CreatePageAsync(request, cancellationToken)` replaces the former
-modal `ConfigureAsync` contract. Recompile configuration plugins against SDK 2.0; remove their
-configuration Windows and the descriptor's Width/Height arguments. Other capabilities are unchanged.
-
-SDK 3.0 (#1340) makes this the only Options mechanism: plugins contribute one or more pages through
-`Configurations`, operational surfaces such as the catalog contacts manager or the AI provider settings
-are configuration pages too, and `IOptionsPageCapability` no longer exists. SDK 3.0.0-alpha.95 replaces
-the dictionary-based settings request/result and consumer contracts with typed settings models.
-
-- `PluginConfigurationDescriptor(ConfigurationId, Title, Group, Order)` identifies one page. Keep the ID
-  stable; the host uses plugin ID plus configuration ID, not the possibly duplicated/translated title.
-  `Group` is optional: pages sharing a group are nested under one parent in the Options sidebar, while
-  pages without a group stay top-level. `Order` sorts plugin pages; lower values come first.
-- `PluginConfigurationRequest<TSettings>` carries `ConfigurationId` and typed `CurrentSettings`. Return a
-  fresh `PluginConfigurationPage<TSettings>` for each Options session. Its `createContent` callback must
-  return an embeddable Avalonia `Control`, never a `Window`. The framework-neutral `object` boundary
-  keeps Avalonia out of the abstractions/runtime assemblies. Content is created lazily on the UI thread.
-- Load `request.CurrentSettings` into a private editor. The page and control are retained when navigating,
-  searching, or disabling/re-enabling the plugin within the same dialog.
-- The page's `AcceptAsync` callback validates and returns a typed `PluginConfigurationResult<TSettings>`.
-  It may run repeatedly after a failed Save. Plugin-side work belongs here, not in `CreatePageAsync`:
-  a page that manages host state accepts by performing that work and returning `request.CurrentSettings`
-  unchanged, while a settings page must not persist settings or change consumers itself.
-  A validation failure stays inline on that page and prevents Options from closing.
-- A draft that cannot be created or embedded is reported inline on its page but contributes no settings,
-  so it does not block saving built-in or other plugin settings. Its category remains available for review.
-- The host validates all visited, enabled pages before committing typed snapshots through
-  `PluginConfigurationStore`, then applies settings to `IPluginSettingsConsumer<TSettings>` instances.
-  Unvisited or disabled pages are not saved. Cancel/close disposes drafts without accepting them; supply a
-  disposal callback for owned resources.
-- Creation and acceptance must honor cancellation and return promptly. Asynchronous timeouts appear inline;
-  the host disposes late-created pages. Synchronous UI callbacks must not block: in-process plugins cannot
-  be forcibly terminated. A failed or timed-out load is retried when the page is selected again, without
-  retrying on a timer.
-- CLI/headless hosts can use `PluginConfigurationStore` with typed snapshots without creating a page; legacy
-  dictionary access stays available for migrations. They may also create/accept a page without accessing
-  `Content` to normalize settings. `PluginConfigurationManager.SaveSettings` additionally refreshes
-  currently loaded consumers.
-
-See the [Sample Configuration source](https://github.com/SkyCD/SkyCD.Plugin.Sample.Config/tree/main/src/SkyCD.Plugin.Sample.Config/Configuration) for the editor, lazy control and acceptance callbacks. The four production
-examples are Audio, EBook, EComic and Fonts. Discovery remains assembly/capability based.
+- Plugins implement `IPluginConfigurationCapability.ConfigurationPages`, a dictionary of `IPluginConfigurationPage`
+  instances keyed by stable local IDs. Pages supply their title, group, order and navigation. The host qualifies IDs
+  with the owning plugin ID.
+- `CreatePageAsync` returns an isolated `IPluginConfigurationPageInstance`. Its `Content` is an embeddable Avalonia
+  `Control` created on the UI thread, and the same page instance is retained during navigation and filtering.
+- The host validates every visited, enabled and changed page with `ValidateAsync` before committing any changed page.
+  The plugin instance presents its validation errors, owns persistence through `CommitAsync`, and clears `IsChanged`
+  after a successful commit. On disposal the default implementation calls `AbortAsync` for uncommitted changes.
+- Live sources implement `CreateConfigurationAreaAsync` and always return an `ILiveSourceConfigurationArea`.
+  The host validates it and reads its typed `Configuration` property, protecting declared credentials before storing
+  the model on the new catalog folder and registering the source.
 
 ## Testing a standalone plugin
 
@@ -266,11 +212,11 @@ before the first package is published.
 
 ## Navigation into contributed pages (SDK 3.0, #2772)
 
-Request `IUserConfigurationService` from `SkyCD.SDK.Services` in the plugin capability constructor.
-Call `OpenPageAsync` with a `PluginConfigurationDescriptor.ConfigurationId` from that plugin's
-`IPluginConfigurationCapability<TSettings>.Configurations`. The desktop host selects that page in Options and
-the task completes when Options closes. If the page or desktop UI is unavailable, the task completes
-without opening a dialog.
+Request `IUserInterfaceService` from `SkyCD.SDK.Services` in the plugin capability constructor.
+The service also exposes `AvailableDetailsColumns` for enabled contributed search fields and disposable status-bar operations.
+Look up a page in `AvailableConfigurationPages` using its qualified `plugin:pluginId/pageId` key and call
+its `OpenAsync` method. The desktop host selects that page in Options and the task completes when Options closes.
+Any enabled plugin may use the registry to open another plugin's configuration page.
 
 - Other feature code reads host state through SDK contracts (for example `ILocationApi.IsCatalogOpen`) and
   renders its own empty/unavailable states; the host stays feature-agnostic.
@@ -284,28 +230,50 @@ Before writing a catalog, the host asks the routed writer what the target format
 shows a confirmation dialog when anything would be lost. Declining never creates, truncates or replaces
 the file.
 
-- `IFileWriter.AssessDataLossAsync(fileName, catalog, cancellationToken)` receives a read-only
-  repository for the output and returns the entry data-loss items. The default implementation
-  returns an empty list. Implementations can filter, count and project data directly in the
-  catalog store.
-- `IFileWriter.WriteAsync(destinationPath, catalog, metadata, cancellationToken)` receives a
-  repository for the same catalog selection, with protected properties prepared for writing.
+- `IFileWriter.AssessDataLossAsync(fileName, catalog, cancellationToken)` receives a catalog
+  for the output and returns the data-loss items. The default implementation returns an
+  empty list. Implementations access entries through `ICatalog.Items`, a queryable
+  collection, and can filter, count and project data directly in the catalog store.
+- `IFileWriter.WriteAsync(destinationPath, catalog, cancellationToken)` receives the
+  same catalog selection, with protected properties prepared for writing. Catalog-wide properties are
+  available from `ICatalog.Properties`, while catalog entries are exposed through
+  the queryable `ICatalog.Items` collection.
 - Each `FileFormatDataLossItem` has `Category`, `Name`, `AffectedCount` and an optional `Sample`.
-- Get the application's repository with `ICatalogService.GetCatalogRepository()` or pass an
-  opaque identifier to work with a named catalog. Call `CreateTemporaryCatalogRepository()`
-  to prepare a temporary selection. Dispose repositories when finished. Temporary working
-  collections are removed on disposal.
+- Get the active catalog with `ICatalogCollection.Active` or look up an opaque identifier
+  through `FindById` or the indexer to work with a named catalog. Call `CreateTemporary()`
+  to prepare a temporary selection. Dispose catalogs when finished. Temporary working catalogs
+  are removed on disposal. `ICatalogCollection` and `ICatalog.Items` share the queryable
+  `ICatalogQueryableCollection<T>` base, which extends `IQueryable<T>` and `ICollection<T>` and provides
+  `FindById`, `FindByIdAsync` and `GetAll`. `ICatalog.Items` exposes mutations as `UpsertAsync`,
+  `DeleteAsync` and `ReplaceAsync`.
 - Categories come from `FileFormatDataLossCategories` (`entries`, `collections`, `statuses`, `loans`,
   `borrowers`, `scanExclusions`, `aiScanExclusions`). Entry item names come from
   `FileFormatDataLossFields`; custom property losses use one item per key named `property:<key>`.
   Older provider builds that emit English display labels are shown verbatim; upgrading the provider
   to the current SDK canonical identifiers restores host localization without catalog migration.
-- Feature plugins can contribute catalog-scope groups by implementing
-  `ICatalogAuxiliaryDataProvider.GetAuxiliaryData()` and returning `CatalogAuxiliaryDataGroup` values.
+- Feature plugins keep catalog- or item-level data in properties with registered models; the selected
+  writer reports values the target format cannot preserve in `AssessDataLossAsync`.
 - The host dialog localizes categories and fields, groups items with counts and examples, and defaults to
   "No, Do Not Save" (Esc closes without writing).
-- The `metadata` dictionary carries the catalog-wide data to writers. Formats that preserve
-  metadata serialize this data alongside records; see [json-catalog.md](json-catalog.md).
+- Catalog-wide properties travel on `ICatalog.Properties`; mutate that collection and call
+  `ICatalog.SaveAsync()` to persist changes. Formats that preserve them serialize these properties
+  alongside records; see [json-catalog.md](json-catalog.md).
+- `ICatalog` and `CatalogItem` implement `ICatalogObject` (`Id`, `Properties` and `SaveAsync`).
+  `ICatalog.FileName` is the file name of the catalog file the catalog represents, or null when it
+  has no backing file, such as a new, temporary or independent catalog. File-format read, assessment
+  and write catalogs expose the target file name. `ICatalog.FileFormatId` is the ID of the file
+  format that will be used to save the open catalog, or null when no backing file or format is known;
+  the displayed catalog reports the active format after the catalog is opened or saved, and
+  temporary, independent and unknown-format snapshot catalogs return null. File-format readers expose
+  the reader format, and save assessment and write catalogs expose the resolved save format.
+  `ICatalog.HasUnsavedChanges` reports whether the displayed catalog has item or catalog property
+  edits that have not been saved to its backing file; temporary, independent and file-format snapshot
+  catalogs return false.
+  For an item obtained from a writable host catalog, mutate `Properties` and call
+  `CatalogItem.SaveAsync()` to persist only the changed properties; the item's snapshot fields
+  stay read-only. Items supplied to readers, writers or assessment views are not bound to a
+  writable catalog and reject `SaveAsync()` with `NotSupportedException`. A stale or disposed
+  catalog rejects the save.
 
 ## Plugin icon (SDK 3.0)
 

@@ -1,48 +1,68 @@
 # Issue #647: Physical storage location management
 
+Physical storage locations are owned by the Locations plugin
+(`SkyCD.Plugin.Feature.Locations`, issue #3196). The host keeps no location model,
+service, picker, metadata section or specialized collection handling.
+
 ## Storage
 
-- `LocationDocument` (`locations` collection): stable `Id` (`loc-<slug>`, suffixed
-  `-2`, `-3`, ... on collision) and `Name`. Renaming edits the name only, so
-  assignments referenced by id never orphan.
-- Assignments live on each entry as a typed `ItemLocation` under
-  `KnownPropertyKeys.ItemLocation` (`skycd.item_location`). Its `SourceId` references the
-  catalog's location definition. Assignments travel with the entry and disappear when it is deleted.
-- `CatalogDocument.Location` is a projected display name only; it is never persisted.
+- Catalog-scoped location definitions live in the `locationDefinitions` catalog
+  property. The Locations plugin registers the typed `LocationDefinitions` model
+  through `ICatalogPropertyModelProvider`; the host preserves catalog properties
+  generically on save, open, import, export and catalog conversion. Each
+  definition carries a stable id, name and optional geographic details.
+- Item assignments are `ItemLocation` values in the `skycd.item_location` item
+  property. The Locations plugin registers the typed `ItemLocation` model, and a
+  reference sets `sourceId` to the referenced catalog definition id. Assigning a
+  location updates or adds the catalog definition and sets the item reference;
+  clearing removes the property. The reference travels with the entry and
+  disappears when it is deleted.
+- Existing `skycd.item_location` snapshots without a matching catalog definition
+  remain readable and are preserved unchanged for older catalogs and external
+  format imports.
+- Reusable location presets are plugin-owned app options in the
+  `location-presets` collection. Assigning a preset copies it into the catalog
+  definitions and references that definition from each selected entry, so later
+  preset edits or renames do not change existing assignments.
 
 ## Importing locations
 
-File-format plugins expose source locations using the SDK's typed `ItemLocation` property.
-`CatalogLocationService.BindImportedLocation` resolves a source ID from catalog location
-definitions or finds or creates a destination location from the supplied name and geographic
-details. The catalog retains the typed location for subsequent reads and exports.
+File-format plugins preserve catalog-level `locationDefinitions` and item-level
+`skycd.item_location` values through the SDK's generic catalog and item property
+collections. NativeSkyCD writes ASCD catalogs in their catalog-metadata plus
+item-reference shape: location definitions in the catalog metadata line and
+`ItemLocation` references with `sourceId` under `skycd.item_location` on item
+rows. It does not require any old location-specific host or SDK contract.
 
-## Resolution (`CatalogLocationService`)
+External format plugins that still import item snapshots write them under
+`skycd.item_location`; the Locations plugin interprets those snapshots when
+enabled and they are retained for subsequent reads and exports even when the
+plugin is disabled.
 
-A location assigned to a media/volume entry is inherited by its descendants; any
-entry may carry its own override. Effective location resolution walks the parent
-chain to the nearest assignment. Create/rename/merge/delete manage the location
-documents; merge rewrites assignments to the target and delete sweeps assignments
-from every entry, so no orphan references remain.
+## Resolution
 
-## In-use reporting
-
-`CountUsages` counts entries whose effective location (own or inherited) is the
-given location; `CountDirectUsages` counts direct assignments only. Both back the
-confirmations shown before rename, merge, and delete.
+A location reference on a media/volume entry is inherited by its descendants;
+any entry may carry its own override. Effective location resolution walks the
+parent chain to the nearest item-level assignment. An `ItemLocation` resolves
+against the catalog `locationDefinitions` entry named by `sourceId` and takes
+precedence over its own snapshot fields; the snapshot is used when no matching
+catalog definition is available. The plugin manages preset create/rename/delete and
+provides the details column, advanced search field, entry commands and picker
+UI.
 
 ## Export limitations
 
 - WinCatalog CSV and XML are read-only (`CanWrite: false` / no export); locations
   assigned in SkyCD are never written back to those reports.
-- ZDC export writes the retained `ZdcStorageLocation` back to `L.DS` unchanged, so
-  the disc storage location round-trips losslessly; a blank `DS` present in the
-  source is reported on import and omitted on save.
+- ZDC export writes the retained `L.DS` value back unchanged, so the disc storage
+  location round-trips losslessly; a blank `DS` present in the source is reported
+  on import and omitted on save.
 
 ## Tests
 
-`tests/SkyCD.Plugin.WinCatalog.Csv.Tests`, `tests/SkyCD.Plugin.WinCatalog.Xml.Tests`,
-and `tests/SkyCD.Plugin.CdCatalogExpert.Tests` cover blank-value reporting and raw
-value preservation on import; `tests/SkyCD.App.Tests` covers the location model
-(persistence, inheritance, override, in-use reporting) against real Couchbase Lite
-databases.
+The standalone WinCatalog, NativeSkyCD and CDCatalogExpert repositories cover
+blank-value reporting and raw value preservation on import. The NativeSkyCD
+repository also covers ASCD catalog definition and item reference round trips.
+The Locations plugin repository covers model registration, catalog definition
+and item reference assignment and clearing, preset handling, inheritance,
+legacy snapshot compatibility and snapshot choice scoping.

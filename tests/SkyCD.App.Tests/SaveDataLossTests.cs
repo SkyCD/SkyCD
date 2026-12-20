@@ -1,4 +1,5 @@
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Services;
 using SkyCD.Core.Catalog;
 using SkyCD.App.Localization;
@@ -15,6 +16,7 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
+using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.FileFormats;
 #if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.Csv.Export;
@@ -80,7 +82,7 @@ public sealed class SaveDataLossTests
 
     [Theory]
     [InlineData("skycd-json", ".json", "")]
-    [InlineData("legacy-ascd", ".ascd", "")]
+    [InlineData("advanced-skycd", ".ascd", "")]
 #if MARKETPLACE_CONFORMANCE
     [InlineData("legacy-scd", ".scd", "id|parentId|status|property:custom-property|property:Path")]
     [InlineData("legacy-cscd", ".cscd", "id|parentId|status|property:custom-property|property:Path")]
@@ -124,8 +126,8 @@ public sealed class SaveDataLossTests
 
         var path = workspace.GetPath("catalog" + extension);
 
-        var output = CatalogWritePreparation.BuildOutput(BuildDocuments(), rows, null, null);
-        await manager.WriteCatalogFileAsync(formatId, path, new CatalogRecordCollection(output.Records), output.Metadata);
+        var output = CatalogWritePreparation.BuildOutput(BuildDocuments(), rows, null);
+        await manager.WriteCatalogFileAsync(formatId, path, new CatalogItemCollection(output.Records, output.Properties));
         var text = await ReadOutputAsync(formatId, path);
         Assert.Contains("Track.mp3", text);
         Assert.Contains("Root Folder", text);
@@ -143,77 +145,84 @@ public sealed class SaveDataLossTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task CatalogMetadata_PreservesLocationDefinitionsAndAssignments(bool ascd)
+    public async Task CatalogLocations_RoundTripDefinitionsAndItemReferences(bool ascd)
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
-        var formatId = ascd ? "legacy-ascd" : "skycd-json";
+        var formatId = ascd ? "advanced-skycd" : "skycd-json";
         var manager = new FileFormatManager([new JsonWriterFixture(), LegacyAscdReaderFixture.CreateReader()]);
         var service = new CatalogSaveService(manager);
-        LocationDocument[] locations =
-        [
-            new() { Id = "shelf", Name = "Shelf A" },
-            new()
+        var catalogProperties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["locationDefinitions"] = new List<object?>
             {
-                Id = "archive", Name = "Archive", IsGeographic = true,
-                Address = "Gedimino pr. 9", CountryCode = "LT", City = "Vilnius", Floor = "2", Unit = "B",
-                Latitude = 54.6872, Longitude = 25.2797
-            },
-            new() { Id = "office", Name = "Office", IsGeographic = true, Address = "Kaunas, Lithuania" }
-        ];
+                new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["id"] = "archive",
+                    ["name"] = "Archive",
+                    ["isGeographic"] = false,
+                    ["floor"] = "2"
+                }
+            }
+        });
         CatalogDocument[] entries =
         [
             new()
             {
                 Id = "disc", Name = "Disc", Type = CatalogDocumentType.Media,
-                Properties = new PropertiesCollection { [KnownPropertyKeys.ItemLocation] = new ItemLocation { SourceId = "archive" } }
+                Properties = new PropertiesCollection
+                {
+                    ["skycd.item_location"] = new Dictionary<string, object?>
+                    {
+                        ["sourceId"] = "archive"
+                    }
+                }
             },
             new() { Id = "folder", Name = "Folder", ParentId = "disc", Type = CatalogDocumentType.Folder }
         ];
-        var scope = CatalogScopeDataService.Collect([], [], [], locations, []);
+        var scope = CatalogScopeDataService.Collect([], [], []);
 
         if (ascd)
         {
             Assert.True(await service.SaveAsync(target, entries, scope, _ => Task.FromResult(false),
-                locationDefinitions: locations));
+                catalogProperties: catalogProperties));
         }
         else
         {
-            await service.ExportAsync(target, formatId, entries, scope, locationDefinitions: locations);
+            await service.ExportAsync(target, formatId, entries, scope, catalogProperties: catalogProperties);
         }
 
-        await using var stream = File.OpenRead(target);
-        object? payload = ascd
-            ? await CatalogFileImport.ReadAsync(manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None)
-            : await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
+        object? payload;
+        if (ascd)
+        {
+            using var readCatalog = await manager.ReadCatalog(target, formatId);
+            payload = await CatalogFileImport.ReadAsync(readCatalog, System.Threading.CancellationToken.None);
+        }
+        else
+        {
+            await using var stream = File.OpenRead(target);
+            payload = await CatalogImportTests.ReadExportedJsonPayloadAsync(stream);
+        }
+
         using var databaseManager = new DatabaseManager();
         using var database = databaseManager.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(databaseManager);
-        var locationRepository = repositories.For<LocationDocument>();
-        locationRepository.Save("stale", new LocationDocument { Id = "stale", Name = "Stale" });
         CatalogImport.ReplaceContents(repositories, payload, formatId, () => { });
 
         var catalogRepository = Assert.IsType<SkyCD.Documents.Repository.CatalogDocumentRepository>(
             repositories.For<CatalogDocument>());
-
-        var restored = Assert.IsType<SkyCD.Documents.Repository.LocationDocumentRepository>(locationRepository);
-        var locationsService = new SkyCD.Core.Catalog.CatalogLocationService(catalogRepository, restored);
-        Assert.Equal(3, restored.GetAll().Count);
-        Assert.False(restored.Get("shelf")!.IsGeographic);
-        var archive = Assert.IsType<LocationDocument>(restored.Get("archive"));
-        Assert.Equal("Gedimino pr. 9", archive.Address);
-        Assert.Equal(54.6872, archive.Latitude);
-        Assert.Equal(25.2797, archive.Longitude);
-        Assert.Equal("LT", archive.CountryCode);
-        Assert.Equal("Vilnius", archive.City);
-        Assert.Equal("2", archive.Floor);
-        Assert.Equal("B", archive.Unit);
-        var office = Assert.IsType<LocationDocument>(restored.Get("office"));
-        Assert.Equal("Kaunas, Lithuania", office.Address);
-        Assert.Null(office.Latitude);
-        Assert.Null(office.Longitude);
-        Assert.Equal("Archive", locationsService.GetEffectiveLocationName(catalogRepository.Get("folder")!));
-        Assert.Equal(2, locationsService.CountUsages("archive"));
+        var saved = catalogRepository.Get("disc")!;
+        var location = Assert.IsType<Dictionary<string, object?>>(saved.Properties["skycd.item_location"]);
+        Assert.Equal("archive", location["sourceId"]);
+        Assert.False(saved.Properties.ContainsKey("LocationId"));
+        var savedCatalogProperties = ((CatalogPropertiesDocumentRepository)
+            repositories.For<CatalogPropertiesDocument>()).ReadProperties();
+        var definitions = Assert.IsAssignableFrom<IEnumerable<object?>>(
+            CatalogItemProjection.NormalizeStorageContainers(savedCatalogProperties["locationDefinitions"], 0));
+        var definition = Assert.IsType<Dictionary<string, object?>>(Assert.Single(definitions));
+        Assert.Equal("archive", definition["id"]);
+        Assert.Equal("Archive", definition["name"]);
+        Assert.Equal("2", definition["floor"]);
     }
 
 #if MARKETPLACE_CONFORMANCE
@@ -247,7 +256,7 @@ public sealed class SaveDataLossTests
         Assert.Equal(1, loss.AffectedCount);
         Assert.Equal("Demo disc", loss.Sample);
 
-        var import = await CatalogFileImport.ReadAsync(manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None);
+        var import = await CatalogFileImport.ReadAsync(await manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None);
         var disc = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { }),
             entry => entry.Name == "Demo disc");
         Assert.Equal(CatalogDocumentType.Folder, disc.Type);
@@ -463,7 +472,7 @@ public sealed class SaveDataLossTests
 
     private static async Task<string> ReadOutputAsync(string formatId, string path)
     {
-        if (formatId is "legacy-cscd" or "legacy-ascd")
+        if (formatId is "legacy-cscd" or "advanced-skycd")
         {
             await using var file = File.OpenRead(path);
             using var deflate = new DeflateStream(file, CompressionMode.Decompress);
@@ -506,8 +515,8 @@ public sealed class SaveDataLossTests
         }
     ];
 
-    private static ICatalogReadRepository BuildEntries() =>
-        new CatalogRecordCollection(BuildDocuments().Select(document => CatalogRecordProjection.Read(document)));
+    private static ICatalog BuildEntries() =>
+        new CatalogItemCollection(BuildDocuments().Select(document => CatalogItemProjection.Read(document)));
 
     private static List<Dictionary<string, object?>> BuildRows() =>
         BuildDocuments().Select(document =>
@@ -537,7 +546,7 @@ public sealed class SaveDataLossTests
         }).ToList();
 
     [Theory]
-    [InlineData("legacy-ascd", ".ascd")]
+    [InlineData("advanced-skycd", ".ascd")]
     public async Task SplitPartCanReopenWhenItsParentWasWrittenToAnotherPart(string formatId, string extension)
     {
         var folder = new CatalogDocument { Id = "folder", Name = "Folder A", Type = CatalogDocumentType.Folder };
@@ -548,10 +557,10 @@ public sealed class SaveDataLossTests
         using var workspace = new TestWorkspace();
         var path = workspace.GetPath(fileName);
         var rows = CatalogSaveSnapshot.BuildStandaloneRows([file]);
-        var output = CatalogWritePreparation.BuildOutput([file], rows, null, null);
+        var output = CatalogWritePreparation.BuildOutput([file], rows, null);
         Assert.Null(Assert.Single(output.Records).ParentId);
-        await manager.WriteCatalogFileAsync(formatId, path, new CatalogRecordCollection(output.Records), output.Metadata);
-        var import = await CatalogFileImport.ReadAsync(manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
+        await manager.WriteCatalogFileAsync(formatId, path, new CatalogItemCollection(output.Records, output.Properties));
+        var import = await CatalogFileImport.ReadAsync(await manager.ReadCatalog(path, formatId), System.Threading.CancellationToken.None);
         var reopened = CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { });
         var entry = Assert.Single(reopened, document => document.Name == "test.txt");
         Assert.Equal(CatalogDocumentType.File, entry.Type);
@@ -592,14 +601,13 @@ public sealed class SaveDataLossTests
             new("lossy-fixture", "Lossy test writer", [".lossy"], [], false, true);
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
+            ICatalog catalog, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
                 [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Status, 1)]);
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
-            var records = catalog.ReadDocumentsAsync(cancellationToken);
+            var records = catalog.Items.GetAll(cancellationToken);
             await using var target = File.Create(destinationPath);
             await using var output = new StreamWriter(target, leaveOpen: true);
             await foreach (var record in records.WithCancellation(cancellationToken))
@@ -617,8 +625,7 @@ public sealed class SaveDataLossTests
         public FileFormatDescriptor SupportedFormat =>
             new("third-party", "Third party", [".bin"], [], false, true);
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             return target.Length;
@@ -631,12 +638,11 @@ public sealed class SaveDataLossTests
             new("scope-aware", "Scope aware", [".bin"], [], false, true);
 
         public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-            ICatalogReadRepository catalog, CancellationToken cancellationToken) =>
+            ICatalog catalog, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
                 [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Size, 1)]);
 
-        public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-            IReadOnlyDictionary<string, object?>? metadata, CancellationToken cancellationToken)
+        public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
             await using var target = new FileStream(destinationPath, FileMode.CreateNew);
             return target.Length;

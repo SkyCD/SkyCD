@@ -76,7 +76,6 @@ public static class TextKeys
     public const string RemoveRequiredFieldRuleConfirm = "core.message.shell.remove_required_field_rule_confirm";
     public const string RemoveScanExclusionConfirm = "core.message.shell.remove_scan_exclusion_confirm";
     public const string RemovePluginRepositoryConfirm = "core.message.shell.remove_plugin_repository_confirm";
-    public const string RemoveToolbarEntryConfirm = "core.message.shell.remove_toolbar_entry_confirm";
     public const string HistoryCapacityReached = "core.message.shell.history_capacity_reached";
     public const string OperationNotUndoable = "core.message.shell.operation_not_undoable";
     public const string Status = "core.window.status.menu";
@@ -166,6 +165,7 @@ public static class TextKeys
     public const string FailedToSaveCatalogAccessDeniedUnix = "core.message.shell.failed_to_save_catalog_access_denied_unix";
     public const string FailedToSaveCatalogStaging = "core.message.shell.failed_to_save_catalog_staging";
     public const string FailedToSaveCatalogNoWritableFileFormatCheckPluginSettings = "core.message.shell.failed_to_save_catalog_no_writable_file_format_check_plugin_settings";
+    public const string FailedToSaveCatalogFormatUnavailable = "core.message.shell.failed_to_save_catalog_format_unavailable";
     public const string SaveCatalogAs = "core.message.shell.save_catalog_as";
     public const string ExportFileMenu = "core.message.shell.export_file_menu";
     public const string ExportCatalog = "core.message.shell.export_catalog";

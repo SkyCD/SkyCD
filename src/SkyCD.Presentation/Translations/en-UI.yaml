@@ -74,10 +74,6 @@ dialog:
     button: "Find"
     scope_all: "All"
     subtree: "Search selected folder only"
-  location:
-    field: "Location"
-    none: "(Unassigned)"
-    from_scanned_path: "Scanned entries keep their source path, so no separate location is needed."
   description:
     field: "Description"
     empty: "No description is stored for this item."
@@ -100,6 +96,7 @@ window:
       id_label: "{0} ID"
   general:
     native_json_properties_imported_as_text: "JSON property values imported as text to preserve their original contents: {0}."
+    malformed_typed_properties_preserved: "Typed property values that could not be read were kept unchanged: {0}."
     adding: "Adding"
     finished: "Finished"
     source_refresh: "Source Refresh"
@@ -263,7 +260,6 @@ window:
     data_loss_field_property: "Custom property '{0}'"
     data_loss_virtual_collections: "Virtual collections"
     data_loss_status_definitions: "Custom statuses"
-    data_loss_location_definitions: "Location definitions needed to resolve assignments"
     data_loss_scan_rules: "Exclusion rules"
     data_loss_active_loans: "Active loans"
     data_loss_contacts: "Borrowers"
@@ -322,8 +318,6 @@ window:
     log_level_skipped: "Skipped"
     clear_log: "Clear"
     copy_log: "Copy"
-    physical_location: "Physical location (optional)"
-    physical_location_hint: "Where this media is stored. The location is saved when you add the entry. Choose ‘(Unassigned)’ to leave it unset."
     open_result: "Open"
     tags: "Tags"
     manage_tags: "Manage tags..."

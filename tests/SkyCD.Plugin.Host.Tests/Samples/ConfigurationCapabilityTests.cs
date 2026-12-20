@@ -45,7 +45,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
 
         var pluginRepo = (IRepository<PluginDocument>)repositoryManager.For<PluginDocument>();
         var assembliesFactory = new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance);
-        var pluginFactory = new DiscoveredPluginFactory();
+        var pluginFactory = new DiscoveredPluginFactory(resolveDataStorage: new SkyCD.Core.Storage.AppPluginStorageApiFactory(databaseManager).ForPlugin);
 
         pluginManager = new PluginManager(
             NullLogger<PluginManager>.Instance,
@@ -53,7 +53,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
             pluginFactory,
             pluginRepo);
 
-        configurationManager = new PluginConfigurationManager(pluginManager, configurationStore);
+        configurationManager = new PluginConfigurationManager(pluginManager);
     }
 
     [Fact]
@@ -61,8 +61,8 @@ public sealed class ConfigurationCapabilityTests : IDisposable
     {
         var plugin = new FixtureConfigurationCapability();
 
-        Assert.Equal(FixtureConfigurationCapability.PageId, plugin.Configurations[0].ConfigurationId);
-        Assert.Equal(FixtureConfigurationCapability.Title, plugin.Configurations[0].Title);
+        Assert.Equal(FixtureConfigurationCapability.PageId, plugin.ConfigurationPages.Keys.Single());
+        Assert.Equal(FixtureConfigurationCapability.Title, plugin.ConfigurationPages.Values.Single().Title);
     }
 
     [Fact]
@@ -76,8 +76,8 @@ public sealed class ConfigurationCapabilityTests : IDisposable
 
         Assert.Contains(registrations, r => r.PluginId == FixtureConfigurationCapability.Id);
         var registration = registrations.Single(r => r.PluginId == FixtureConfigurationCapability.Id);
-        Assert.Equal(FixtureConfigurationCapability.Title, registration.Descriptor.Title);
-        Assert.Equal(FixtureConfigurationCapability.PageId, registration.Descriptor.ConfigurationId);
+        Assert.Equal(FixtureConfigurationCapability.Title, registration.Page.Title);
+        Assert.Equal(FixtureConfigurationCapability.PageId, registration.ConfigurationId);
     }
 
     [Fact]
@@ -149,19 +149,11 @@ public sealed class ConfigurationCapabilityTests : IDisposable
 
         var outcome = await configurationManager.CreatePageAsync(FixtureConfigurationCapability.Id, FixtureConfigurationCapability.PageId, TimeSpan.FromSeconds(5));
         using var page = outcome.Page!;
-        outcome = await configurationManager.AcceptPageAsync(FixtureConfigurationCapability.Id, page, TimeSpan.FromSeconds(5));
+        outcome = await configurationManager.ValidatePageAsync(FixtureConfigurationCapability.Id, page, TimeSpan.FromSeconds(5));
 
         Assert.Equal(PluginConfigurationStatus.Succeeded, outcome.Status);
-        Assert.NotNull(outcome.Settings);
-        var fixtureSettings = outcome.Settings!.ToModel<FixtureSettings>();
-        Assert.Equal(FixtureConfigurationCapability.DefaultGreeting, fixtureSettings.Greeting);
-        Assert.Equal(FixtureConfigurationCapability.DefaultSignature, fixtureSettings.Signature);
-
         Assert.Empty(configurationStore.GetSettings(FixtureConfigurationCapability.Id));
-        configurationManager.SaveSettings(new Dictionary<string, PluginSettingsSnapshot>
-        {
-            [FixtureConfigurationCapability.Id] = outcome.Settings
-        });
+        Assert.True((await configurationManager.CommitPageAsync(FixtureConfigurationCapability.Id, page, TimeSpan.FromSeconds(5))).IsSuccess);
         // Verify only explicit Save persists the draft.
         var persisted = configurationStore.GetSettings(FixtureConfigurationCapability.Id);
         Assert.Equal(FixtureConfigurationCapability.DefaultGreeting, persisted[FixtureConfigurationCapability.Greeting]);
@@ -184,13 +176,11 @@ public sealed class ConfigurationCapabilityTests : IDisposable
 
         var outcome = await configurationManager.CreatePageAsync(FixtureConfigurationCapability.Id, FixtureConfigurationCapability.PageId, TimeSpan.FromSeconds(5));
         using var page = outcome.Page!;
-        outcome = await configurationManager.AcceptPageAsync(FixtureConfigurationCapability.Id, page, TimeSpan.FromSeconds(5));
+        outcome = await configurationManager.ValidatePageAsync(FixtureConfigurationCapability.Id, page, TimeSpan.FromSeconds(5));
 
         Assert.Equal(PluginConfigurationStatus.Succeeded, outcome.Status);
-        Assert.NotNull(outcome.Settings);
-        var fixtureSettings = outcome.Settings!.ToModel<FixtureSettings>();
-        Assert.Equal("Custom Greeting", fixtureSettings.Greeting);
-        Assert.Equal("Custom Signature", fixtureSettings.Signature);
+        Assert.Equal("Custom Greeting", Assert.IsType<Avalonia.Controls.TextBox>(page.Content).Text);
+        Assert.Equal("Custom Signature", configurationStore.GetSettings(FixtureConfigurationCapability.Id)["signature"]);
     }
 
     [Fact]
@@ -212,9 +202,9 @@ public sealed class ConfigurationCapabilityTests : IDisposable
 
         var outcome = await configurationManager.CreatePageAsync(pluginId, "tests.sample.config", TimeSpan.FromSeconds(5));
         using var page = outcome.Page!;
-        outcome = await configurationManager.AcceptPageAsync(pluginId, page, TimeSpan.FromSeconds(5));
+        outcome = await configurationManager.ValidatePageAsync(pluginId, page, TimeSpan.FromSeconds(5));
 
-        Assert.Equal(PluginConfigurationStatus.Canceled, outcome.Status);
+        Assert.Equal(PluginConfigurationStatus.Failed, outcome.Status);
 
         // Settings should remain unchanged
         var persisted = configurationStore.GetSettings(pluginId);
@@ -309,7 +299,7 @@ public sealed class ConfigurationCapabilityTests : IDisposable
         var discovered = factory.BuildFromAssembly(typeof(FixtureConfigurationCapability).Assembly);
 
         Assert.NotNull(discovered);
-        Assert.Contains(discovered.Capabilities, capability => capability is IPluginConfigurationCapability<FixtureSettings>);
+        Assert.Contains(discovered.Capabilities, capability => capability is IPluginConfigurationCapability);
     }
 
     [Fact]
@@ -348,13 +338,12 @@ public sealed class ConfigurationCapabilityTests : IDisposable
         CopyPluginAssembly(typeof(TestStubConfigurationCapability).Assembly);
         pluginManager.Discover(pluginsDirectory, new Version(3, 0, 0));
         TestStubConfigurationCapability.Mode = TestStubMode.Deferred;
-        var deferred = new TaskCompletionSource<PluginConfigurationPage<TestStubSettings>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var deferred = new TaskCompletionSource<IPluginConfigurationPageInstance>(TaskCreationOptions.RunContinuationsAsynchronously);
         TestStubConfigurationCapability.DeferredPage = deferred.Task;
         var outcome = await configurationManager.CreatePageAsync(typeof(TestStubConfigurationCapability).Assembly.GetName().Name!,
             "tests.sample.config", TimeSpan.FromMilliseconds(50));
         var disposed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        deferred.SetResult(new PluginConfigurationPage<TestStubSettings>(() => new object(),
-            _ => Task.FromResult(new PluginConfigurationResult<TestStubSettings> { Success = true }), () => disposed.SetResult()));
+        deferred.SetResult(new TestConfigurationInstance(() => new object(), _ => Task.FromResult(true), dispose: () => disposed.SetResult()));
         await disposed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(PluginConfigurationStatus.TimedOut, outcome.Status);
         Assert.Empty(configurationStore.GetSettings(typeof(TestStubConfigurationCapability).Assembly.GetName().Name!));
@@ -377,13 +366,9 @@ public sealed class ConfigurationCapabilityTests : IDisposable
     public async Task Page_DisposeWithoutContentOrAccept_IsHeadlessAndDoesNotSave()
     {
         var plugin = new FixtureConfigurationCapability();
-        using var page = await plugin.CreatePageAsync(new PluginConfigurationRequest<FixtureSettings>
-        {
-            ConfigurationId = plugin.Configurations[0].ConfigurationId,
-            CurrentSettings = new FixtureSettings { Greeting = "draft" }
-        });
+        using var page = await plugin.CreatePageAsync();
         page.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => { _ = page.AcceptAsync(CancellationToken.None); });
+        Assert.Throws<ObjectDisposedException>(() => { _ = page.ValidateAsync(CancellationToken.None); });
         Assert.Empty(configurationStore.GetSettings(FixtureConfigurationCapability.Id));
     }
 

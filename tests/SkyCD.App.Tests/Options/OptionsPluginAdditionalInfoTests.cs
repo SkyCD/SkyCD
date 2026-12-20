@@ -2,7 +2,7 @@ using SkyCD.Presentation.Localization;
 using System;
 using System.Diagnostics;
 using System.IO;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.ViewModels;

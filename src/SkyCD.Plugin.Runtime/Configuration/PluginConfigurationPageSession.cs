@@ -1,71 +1,22 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Runtime.Storage;
+using SkyCD.SDK.Capabilities.Configuration;
 
 namespace SkyCD.Plugin.Runtime.Configuration;
 
-/// <summary>Host-owned handle around one typed plugin Options draft.</summary>
-public sealed class PluginConfigurationPageSession : IDisposable
+/// <summary>Host-owned handle for an editable plugin Options page instance.</summary>
+public sealed class PluginConfigurationPageSession(IPluginConfigurationPageInstance page) : IDisposable
 {
-    private readonly object page;
     private bool disposed;
-
-    internal PluginConfigurationPageSession(
-        object page,
-        Type settingsType,
-        PluginSettingsSnapshot initialSettings)
-    {
-        this.page = page;
-        SettingsType = settingsType;
-        InitialSettings = initialSettings;
-    }
-
-    internal object Page => page;
-
-    internal Type SettingsType { get; }
-
-    public PluginSettingsSnapshot InitialSettings { get; }
-
-    public object Content
-    {
-        get
-        {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            return PluginConfigurationReflection.GetContent(page, SettingsType);
-        }
-    }
-
-    public async Task<PluginConfigurationAcceptance> AcceptAsync(CancellationToken cancellationToken)
-    {
-        ObjectDisposedException.ThrowIf(disposed, this);
-        var result = await PluginConfigurationReflection.AcceptPageAsync(page, SettingsType, cancellationToken)
-            .ConfigureAwait(false);
-        PluginSettingsSnapshot? accepted = null;
-        if (result.Success)
-        {
-            var model = result.Settings ?? InitialSettings.ToObject();
-            accepted = PluginSettingsSnapshot.FromModel(SettingsType, model);
-        }
-
-        return new PluginConfigurationAcceptance(result.Success, result.Canceled, accepted, result.Error);
-    }
-
+    public object Content { get { ObjectDisposedException.ThrowIf(disposed, this); return page.Content; } }
+    public bool IsChanged => !disposed && page.IsChanged;
+    public Task<bool> ValidateAsync(CancellationToken cancellationToken) => page.ValidateAsync(cancellationToken);
+    public Task CommitAsync(CancellationToken cancellationToken) => page.CommitAsync(cancellationToken);
     public void Dispose()
     {
-        if (disposed)
-        {
-            return;
-        }
-
+        if (disposed) return;
         disposed = true;
-        PluginConfigurationReflection.DisposePage(page, SettingsType);
+        page.Dispose();
     }
 }
-
-/// <summary>Typed validation result from a plugin Options draft.</summary>
-public sealed record PluginConfigurationAcceptance(
-    bool Success,
-    bool Canceled,
-    PluginSettingsSnapshot? Settings,
-    string? Error);

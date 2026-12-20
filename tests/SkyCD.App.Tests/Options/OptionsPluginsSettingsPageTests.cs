@@ -4,9 +4,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Runtime.Installation;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Installation;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
+using SkyCD.Plugin.Runtime.Marketplace;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -86,7 +87,7 @@ public sealed class OptionsPluginsSettingsPageTests
         var builtIn = vm.PluginRepositories[0];
         Assert.True(builtIn.IsBuiltIn);
         Assert.False(builtIn.IsEditable);
-        Assert.Equal(PluginCatalogOptions.DefaultCatalogEndpoint.AbsoluteUri, builtIn.Url);
+        Assert.Equal(PluginCatalogDefaults.DefaultCatalogEndpoint.AbsoluteUri, builtIn.Url);
         Assert.Equal("https://repo.example/plugins.json", vm.PluginRepositories[1].Url);
         Assert.Same(builtIn, vm.SelectedPluginRepository);
     }
@@ -164,8 +165,8 @@ public sealed class OptionsPluginsSettingsPageTests
         var vm = new OptionsDialogViewModel(["English"]);
 
         vm.SetPluginRepositories([
-            PluginCatalogOptions.RetiredCatalogEndpoint.AbsoluteUri,
-            PluginCatalogOptions.DefaultCatalogEndpoint.AbsoluteUri,
+            PluginCatalogDefaults.RetiredCatalogEndpoint.AbsoluteUri,
+            PluginCatalogDefaults.DefaultCatalogEndpoint.AbsoluteUri,
             "https://repo.example/plugins.json"
         ]);
 
@@ -180,7 +181,7 @@ public sealed class OptionsPluginsSettingsPageTests
         var vm = new OptionsDialogViewModel(["English"]);
         vm.SetPluginRepositories(null);
         vm.AddPluginRepositoryCommand.Execute(null);
-        vm.PluginRepositories[1].Url = PluginCatalogOptions.RetiredCatalogEndpoint.AbsoluteUri;
+        vm.PluginRepositories[1].Url = PluginCatalogDefaults.RetiredCatalogEndpoint.AbsoluteUri;
 
         vm.ConfirmCommand.Execute(null);
 

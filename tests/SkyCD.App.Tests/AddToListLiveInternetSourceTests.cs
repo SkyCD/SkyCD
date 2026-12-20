@@ -8,6 +8,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Sources;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -36,7 +37,7 @@ public sealed class AddToListLiveInternetSourceTests
 
         vm.Dispose();
         Assert.Equal(1, source.Disposals);
-        Assert.Equal("selected", vm.AcceptedLiveInternetSettings["account"]);
+        Assert.Equal("selected", Assert.IsType<SetupSource.TestConfiguration>(vm.AcceptedLiveInternetSettings).Account);
     }
 
     [Fact]
@@ -50,8 +51,8 @@ public sealed class AddToListLiveInternetSourceTests
 
         await vm.ConfirmCommand.ExecuteAsync(null);
         Assert.False(vm.DialogAccepted);
-        Assert.Empty(vm.AcceptedLiveInternetSettings);
-        Assert.Equal("Select an account.", vm.LiveInternetSetupMessage);
+        Assert.Null(vm.AcceptedLiveInternetSettings);
+        Assert.Null(vm.LiveInternetSetupMessage);
 
         vm.SelectSourceCommand.Execute(nameof(AddToListSourceMode.TitleOnly));
         Assert.Null(vm.LiveInternetSetupContent);
@@ -96,9 +97,10 @@ public sealed class AddToListLiveInternetSourceTests
     private sealed class SetupSource : ILiveSource
     {
         public System.Type ConfigurationModelType => typeof(TestConfiguration);
-        private sealed class TestConfiguration : ILiveSourceConfigurationModel
+        public sealed class TestConfiguration : ILiveSourceConfigurationModel
         {
             public bool IsEnabled { get; init; } = true;
+            public string? Account { get; init; }
         }
         public LiveSourceType Type => LiveSourceType.InternetSource;
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
@@ -107,19 +109,15 @@ public sealed class AddToListLiveInternetSourceTests
         public bool Reject { get; init; }
         public int Disposals { get; private set; }
 
-        public Task<PluginFormPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
-            string? catalogParentId, CancellationToken cancellationToken = default)
+        public Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath,
+            string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration, CancellationToken cancellationToken = default)
         {
             Request = (folderType, catalogPath, catalogParentId);
-            return Task.FromResult<PluginFormPage?>(new(() => Content, _ => Task.FromResult(new PluginFormResult
-            {
-                Success = !Reject,
-                Error = Reject ? "Select an account." : null,
-                Values = new Dictionary<string, string?> { ["account"] = "selected" },
-            }), () => Disposals++));
+            return Task.FromResult<ILiveSourceConfigurationArea>(new SkyCD.TestSupport.TestLiveSourceArea(() => Content,
+                new TestConfiguration { Account = "selected" }, _ => Task.FromResult(!Reject), () => Disposals++));
         }
 
-        public Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+        public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 
         public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;

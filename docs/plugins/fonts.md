@@ -15,7 +15,7 @@ Three independently discovered capabilities in one assembly:
 |---|---|---|
 | Font name, version and copyright | `FontMetadataPlugin : IMetadataGatherer` | `skycd.font.metadata` |
 | Bounded preview image rendered with the font's glyphs | `FontPreviewPlugin : IMetadataGatherer` | `skycd.font.preview` |
-| Configuration surface | `FontConfigurationPlugin : IPluginConfigurationCapability<TSettings>` | `fonts.settings` |
+| Configuration surface | `FontConfigurationPlugin : IPluginConfigurationCapability` | `fonts.settings` |
 
 The two gatherers use `GatherAsync` with `MetadataGatheringInput` and write into the supplied
 property dictionary. The preview gatherer publishes PNG bytes under `KnownPropertyKeys.Thumbnail`;

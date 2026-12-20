@@ -14,7 +14,7 @@ using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Plugin.Runtime.Configuration;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
@@ -53,7 +53,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         var configurationStore = new PluginConfiguration.PluginConfigurationStore(repositories.For<PluginConfigurationDocument>());
         // The synchronizer refreshes the global plugin services, so register this test's managers there.
         ServiceProvider.RegisterInstance(pluginManager);
-        ServiceProvider.RegisterInstance(new PluginConfiguration.PluginConfigurationManager(pluginManager, configurationStore));
+        ServiceProvider.RegisterInstance(new PluginConfiguration.PluginConfigurationManager(pluginManager));
         ServiceProvider.ReregisterPluginsService();
     }
 

@@ -58,7 +58,7 @@ public sealed class AutomaticTranslationRouterTests
 
         public bool PaidConfigured { get; set; }
 
-        public IReadOnlyList<string> GetConfiguredMethodIds() =>
+        public IReadOnlyList<string> ConfiguredMethodIds =>
             PaidConfigured ? ["free", "paid"] : ["free"];
 
         public Task<string> TranslateAsync(string methodId, string text, string? langFrom, string langTo,

@@ -10,6 +10,8 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.Runtime.Environments.Providers.NodeJs;
+using SkyCD.Runtime.Environments.Providers.Python;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Controls.Grids;
 using Xunit;
@@ -33,6 +35,10 @@ public sealed class OptionsRuntimesLayoutTests
         {
             localization.SetCulture(CultureInfo.GetCultureInfo(language));
             using var vm = new OptionsDialogViewModel(["English"]);
+            Assert.DoesNotContain(vm.SettingCategories, category => category.Id == "runtimes");
+            vm.SetRuntimeRequirements([typeof(NodeJsRuntimeProvider)]);
+            Assert.Single(vm.VisibleRuntimeRows);
+            vm.SetRuntimeRequirements([typeof(NodeJsRuntimeProvider), typeof(PythonRuntimeProvider)]);
             var window = new OptionsWindow { DataContext = vm };
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;

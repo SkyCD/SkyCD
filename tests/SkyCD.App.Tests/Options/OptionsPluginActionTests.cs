@@ -4,8 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.Plugin.Runtime.Installation;
-using SkyCD.Plugin.Runtime.Marketplace.Models;
+using SkyCD.Runtime.PluginMarketplace.Installation;
+using SkyCD.Runtime.PluginMarketplace.Marketplace.Models;
 using SkyCD.Presentation.Marketplace;
 using SkyCD.Presentation.Plugins;
 using SkyCD.Presentation.ViewModels;
@@ -144,14 +144,16 @@ public sealed class OptionsPluginActionTests
     }
 
     [Fact]
-    public async Task Uninstall_RequiresConfirmation_ThenDeletesAndRefreshes()
+    public async Task Uninstall_RequiresConfirmation_ThenDeletesAndRemovesTheRowWithoutReloading()
     {
         var uninstaller = new FakeUninstaller();
         using var vm = CreateViewModel();
         vm.SetPluginUninstaller(uninstaller);
         vm.SetPlugins([Plugin("Demo")]);
         var refreshes = 0;
+        var uninstalled = 0;
         vm.RefreshPluginsRequested += (_, _) => refreshes++;
+        vm.PluginUninstalled += (_, _) => uninstalled++;
 
         var answer = new TaskCompletionSource<bool>();
         string? prompt = null;
@@ -179,8 +181,53 @@ public sealed class OptionsPluginActionTests
         Assert.Empty(vm.FilteredPlugins);
         Assert.Null(vm.SelectedPlugin);
         Assert.Empty(vm.GetDisabledPluginIds());
-        Assert.Equal(1, refreshes);
+        Assert.Equal(0, refreshes);
+        Assert.Equal(1, uninstalled);
         Assert.False(vm.HasPluginActionAlert);
+    }
+
+    [Fact]
+    public async Task Uninstall_AnimatesTheRowBeforeDroppingItAndKeepsSiblings()
+    {
+        var uninstaller = new FakeUninstaller();
+        using var vm = CreateViewModel();
+        vm.SetPluginUninstaller(uninstaller);
+        var removed = Plugin("Demo");
+        var sibling = new OptionsPluginItem("Other", "IFileFormatPluginCapability", "other v1.0.0",
+            id: "skycd.plugin.other", canBeUninstalled: true);
+        vm.SetPlugins([removed, sibling]);
+        var animationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseAnimation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        OptionsPluginItem? animated = null;
+        vm.AnimatePluginRemovalAsync = item =>
+        {
+            animated = item;
+            animationStarted.TrySetResult();
+            return releaseAnimation.Task;
+        };
+        var refreshes = 0;
+        var uninstalled = 0;
+        vm.RefreshPluginsRequested += (_, _) => refreshes++;
+        vm.PluginUninstalled += (_, _) => uninstalled++;
+
+        var request = vm.RequestPluginUninstallCommand.ExecuteAsync(null);
+        await animationStarted.Task;
+
+        Assert.Same(removed, animated);
+        Assert.Equal(2, vm.Plugins.Count);
+        Assert.Equal(2, vm.FilteredPlugins.Count);
+        Assert.Equal(0, uninstalled);
+
+        releaseAnimation.SetResult();
+        await request;
+
+        Assert.Equal(new[] { sibling }, vm.Plugins);
+        Assert.Equal(new[] { sibling }, vm.FilteredPlugins);
+        Assert.Same(sibling, vm.SelectedPlugin);
+        Assert.Equal(0, refreshes);
+        Assert.Equal(1, uninstalled);
+        Assert.False(vm.IsPluginActionBusy);
+        Assert.False(vm.IsPluginPathScanning);
     }
 
     [Fact]
@@ -192,7 +239,9 @@ public sealed class OptionsPluginActionTests
         vm.SetDisabledPluginIds([PluginId]);
         vm.SetPlugins([Plugin("Demo")]);
         var refreshes = 0;
+        var uninstalled = 0;
         vm.RefreshPluginsRequested += (_, _) => refreshes++;
+        vm.PluginUninstalled += (_, _) => uninstalled++;
 
         uninstaller.Result = PluginInstallResult.Failure(
             PluginInstallFailureReason.NotCatalogOwned,
@@ -204,6 +253,7 @@ public sealed class OptionsPluginActionTests
         Assert.False(plugin.IsEnabled);
         Assert.Equal([PluginId], vm.GetDisabledPluginIds());
         Assert.Equal(0, refreshes);
+        Assert.Equal(0, uninstalled);
         Assert.True(vm.HasPluginActionAlert);
         Assert.Equal(LocalizationService.Current.Format(TextKeys.PluginUninstallFailed, "Demo",
             LocalizationService.Current.Get(TextKeys.PluginUninstallNotCatalogOwned)), vm.PluginActionAlertMessage);

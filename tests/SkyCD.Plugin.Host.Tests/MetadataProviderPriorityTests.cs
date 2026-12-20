@@ -23,15 +23,13 @@ public sealed class MetadataProviderPriorityTests
             {
                 PriorityOverride = 100
             }]);
-        var item = new MediaScanItem(".test", null, 0);
-
-        var resolved = manager.ResolveProviders(item);
-        var captured = await manager.ProcessAsync(item, _ => Task.FromResult<Stream>(new MemoryStream()),
-            sourcePath: Path.GetFullPath("file.test"));
+        var path = Path.GetFullPath("file.test");
+        using var input = new MetadataGatheringInput { FileName = "file.test", Path = path };
+        var captured = await manager.ProcessAsync(MetadataTarget.FilePath(path), input,
+            _ => Task.FromResult<Stream>(new MemoryStream()));
 
         Assert.Equal(["z", "a"], invoked);
         Assert.Equal(["z", "a"], captured.Select(result => result.PluginId));
-        Assert.Equal([100, 20], resolved.Select(provider => provider.Priority));
     }
 
     [Fact]
@@ -49,8 +47,10 @@ public sealed class MetadataProviderPriorityTests
                 PriorityOverride = 100
             }]);
 
-        var results = await manager.ProcessAsync(new MediaScanItem(".test", null, 0),
-            _ => Task.FromResult<Stream>(new MemoryStream()), sourcePath: Path.GetFullPath("file.test"));
+        var path = Path.GetFullPath("file.test");
+        using var input = new MetadataGatheringInput { FileName = "file.test", Path = path };
+        var results = await manager.ProcessAsync(MetadataTarget.FilePath(path), input,
+            _ => Task.FromResult<Stream>(new MemoryStream()));
 
         Assert.Equal(2, results.Count);
         Assert.All(results, result => Assert.False(result.Failed));

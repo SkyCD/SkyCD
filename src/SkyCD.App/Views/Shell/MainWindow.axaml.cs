@@ -28,7 +28,7 @@ using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.Plugin.Runtime.Installation;
+using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
@@ -123,6 +123,9 @@ public partial class MainWindow : Window
         // window is resolved from; a constructor-injected facade would stay empty for the whole session.
         fileFormatManager = ServiceProvider.Resolve<FileFormatManager>();
         catalogRepository.PrepareForStorage = document => fileFormatManager.ProtectForStorage(document);
+        ((CatalogPropertiesDocumentRepository)repositoryManager.For<CatalogPropertiesDocument>())
+            .PrepareForStorage = document => fileFormatManager.ProtectForStorage(document);
+        WireCatalogPropertiesStorage();
         scanCompletionService = new ScanCompletionService(
             mediaEjector,
             new DesktopMainWindowLocator(),
@@ -134,7 +137,7 @@ public partial class MainWindow : Window
         InitializeInternetFileDrag();
         NetworkAvailability.Current.ChangedState += OnNetworkAvailabilityChanged;
         RefreshNetworkStatusIndicator();
-        AttachPluginStatusBar((DesktopStatusBarService)ServiceProvider.ResolveHost<IStatusBarService>());
+        AttachPluginStatusBar(ServiceProvider.ResolveHost<DesktopStatusBarService>());
         LoadCatalogPassword();
         ApplyWindowBounds(LoadAppOptions());
         AttachPaneFocusHandlers();

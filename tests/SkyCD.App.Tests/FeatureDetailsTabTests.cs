@@ -9,6 +9,7 @@ using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.ViewModels;
 using Xunit;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.App.Tests;
 
@@ -46,34 +47,28 @@ public class FeatureDetailsTabTests
 
         public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
-        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogRecord> entries) => [];
+        public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => [];
 
-        public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => [];
+        public IReadOnlyList<IDetailsColumn> DetailsColumns => [];
 
-        public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields() => [];
 
-        public IReadOnlyList<EntryCommandContribution> GetEntryCommands() => [];
-
-        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogRecord entry,
-            CancellationToken cancellationToken = default)
-        {
-            DetailsTabRequested?.Invoke(this, new EntryDetailsTabRequestEventArgs(entry.Id, "demo.details"));
-            return Task.FromResult(false);
-        }
-
-        public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogRecord entry) =>
+        public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) =>
         [
             new("demo.details", "Demo", 0, () => new EntryDetailsTab(() => new object()))
         ];
 
-        public IReadOnlyCollection<MenuContribution> GetMenuContributions() =>
+        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+
+        public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
         [
             new("demo.lend", "Lend", "Demo", 10)
         ];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) =>
-            ExecuteEntryCommandAsync(commandId,
-                new CatalogRecord("entry", "Entry", CatalogRecordKind.File) { Path = "/entry", Size = 0 }, cancellationToken);
+            CancellationToken cancellationToken = default)
+        {
+            DetailsTabRequested?.Invoke(this, new EntryDetailsTabRequestEventArgs(context.Selection[0].Id, "demo.details"));
+            return Task.CompletedTask;
+        }
     }
 }

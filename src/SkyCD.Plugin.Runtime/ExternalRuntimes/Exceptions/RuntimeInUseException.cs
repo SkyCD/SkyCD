@@ -1,7 +1,6 @@
 using System;
-using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.ExternalRuntimes.Exceptions;
 
-public sealed class RuntimeInUseException(RuntimeKind kind)
-    : InvalidOperationException($"Installed plugins still require {kind}.");
+public sealed class RuntimeInUseException(string providerId)
+    : InvalidOperationException($"Installed plugins still require {providerId}.");
