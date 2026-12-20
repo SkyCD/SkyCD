@@ -20,7 +20,6 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Ui;
-using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Plugins;
@@ -599,7 +598,7 @@ public sealed class DiscoveredPluginFactoryTests
     private sealed class MultipleSupportedConstructors : IPluginCapability
     {
         public MultipleSupportedConstructors() { }
-        public MultipleSupportedConstructors(IHttpClient client) { }
+        public MultipleSupportedConstructors(IHttpClientService client) { }
     }
 
     private sealed class MultiplePublicConstructors : IPluginCapability
@@ -624,19 +623,19 @@ public sealed class DiscoveredPluginFactoryTests
         }
     }
 
-    private sealed class NetworkCapability(INetworkAvailability network, IHttpClient client) : IPluginCapability
+    private sealed class NetworkCapability(INetworkAvailability network, IHttpClientService client) : IPluginCapability
     {
         public INetworkAvailability Network { get; } = network;
-        public IHttpClient Client { get; } = client;
+        public IHttpClientService Client { get; } = client;
     }
 
-    private sealed class HttpClientCapability(IHttpClient client) : IPluginCapability
+    private sealed class HttpClientCapability(IHttpClientService client) : IPluginCapability
     {
-        public IHttpClient Client { get; } = client;
+        public IHttpClientService Client { get; } = client;
     }
 
-    private sealed class OtherHttpClientCapability(IHttpClient client) : IPluginCapability
+    private sealed class OtherHttpClientCapability(IHttpClientService client) : IPluginCapability
     {
-        public IHttpClient Client { get; } = client;
+        public IHttpClientService Client { get; } = client;
     }
 }

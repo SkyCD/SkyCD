@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
 internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Version hostVersion,
-    INetworkAvailability networkAvailability) : IHttpClient
+    INetworkAvailability networkAvailability) : IHttpClientService
 {
     private static readonly HttpClient SharedClient = new(new SocketsHttpHandler
     {
@@ -19,7 +18,7 @@ internal sealed class SharedHttpClient(HttpClient client, TimeProvider clock, Ve
         Timeout = Timeout.InfiniteTimeSpan
     };
 
-    public static IHttpClient Create(Version hostVersion, INetworkAvailability networkAvailability) =>
+    public static IHttpClientService Create(Version hostVersion, INetworkAvailability networkAvailability) =>
         new SharedHttpClient(SharedClient, TimeProvider.System, hostVersion, networkAvailability);
 
     private readonly SemaphoreSlim requestSlot = new(1);
