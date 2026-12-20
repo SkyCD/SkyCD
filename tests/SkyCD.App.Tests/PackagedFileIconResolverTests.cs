@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using SkiaSharp;
-using SkyCD.Files.IconResolver;
+using SkyCD.IO.IconResolver;
 using Xunit;
-using Resolver = SkyCD.Files.IconResolver.FileIconResolver;
+using Resolver = SkyCD.IO.IconResolver.FileIconResolver;
 
 namespace SkyCD.App.Tests;
 

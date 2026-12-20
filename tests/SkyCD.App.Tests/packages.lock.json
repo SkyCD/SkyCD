@@ -1065,21 +1065,21 @@
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0"
         }
       },
-      "SkyCD.Files.IconResolver": {
-        "type": "Transitive",
-        "resolved": "0.1.0",
-        "contentHash": "jJ9S9QxwpVE0lw82StqWXv3aWTum/xUpwoA8TdKCq8xWn/hfbeuZHa0lS/+Iy1Cru29igNYCqVWA74TlbBLX4Q==",
-        "dependencies": {
-          "GirCore.Gio-2.0": "0.8.1",
-          "Vanara.PInvoke.Shell32": "5.0.8"
-        }
-      },
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
         "resolved": "1.4.0",
         "contentHash": "rfsDyJUfwpjYhWqoYyPvF5E5MZve3UgkpkMp9OELxEICUmlCyKMcapbGS9ty3BBOuMW8heVb9sL6cX6CZm/fyQ==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
+        }
+      },
+      "SkyCD.IO.IconResolver": {
+        "type": "Transitive",
+        "resolved": "0.1.2",
+        "contentHash": "ilRB/MyQK7pQNEtpTDooBrQuoMfoLY6zqY51jdOesIv0LvNt2ZXC+P8cTNuCV2jxkuvpl1smL8lt+FiO3kwD1Q==",
+        "dependencies": {
+          "GirCore.Gio-2.0": "0.8.1",
+          "Vanara.PInvoke.Shell32": "5.0.8"
         }
       },
       "SkyCD.IO.OpticalDrives": {
@@ -1550,7 +1550,7 @@
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.1.6, )",
-          "SkyCD.Files.IconResolver": "[0.1.0, 0.1.0]",
+          "SkyCD.IO.IconResolver": "[0.1.2, 0.1.2]",
           "SkyCD.Media.Imaging": "[0.1.1, 0.1.1]",
           "SkyCD.UI.Imaging": "[0.1.3, )"
         }

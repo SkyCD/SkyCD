@@ -4,10 +4,10 @@ using System.IO;
 using System.Threading;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using SkyCD.Files.IconResolver;
+using SkyCD.IO.IconResolver;
 using SkyCD.Imaging;
 using SkyCD.Media.Imaging.Conversion;
-using Resolver = SkyCD.Files.IconResolver.FileIconResolver;
+using Resolver = SkyCD.IO.IconResolver.FileIconResolver;
 
 namespace SkyCD.Icons;
 

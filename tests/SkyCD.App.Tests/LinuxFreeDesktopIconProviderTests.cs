@@ -5,8 +5,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using SkyCD.App.Converters;
 using SkyCD.Icons;
-using LinuxDesktopAssociation = SkyCD.Files.IconResolver.LinuxDesktopAssociation;
-using LinuxFreeDesktopIconProvider = SkyCD.Files.IconResolver.LinuxFreeDesktopIconProvider;
+using LinuxDesktopAssociation = SkyCD.IO.IconResolver.LinuxDesktopAssociation;
+using LinuxFreeDesktopIconProvider = SkyCD.IO.IconResolver.LinuxFreeDesktopIconProvider;
 using SkyCD.TestSupport;
 using Xunit;
 
