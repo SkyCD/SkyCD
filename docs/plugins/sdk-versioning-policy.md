@@ -141,6 +141,16 @@ Collections have typed identifiers and a `Changed` event that reports successful
 Existing stored values remain readable through case-tolerant model deserialization. Plugin IDs, configuration IDs and
 persisted storage keys remain stable.
 
+## SDK 3.0 MIME type collection (alpha.108)
+
+| Previous contract | SDK 3.0.0-alpha.108 replacement |
+|---|---|
+| `IMimeTypeRegistry` | `IMimeTypeCollection` in capability constructors |
+| `IMimeTypeRegistryConsumer.InitializeMimeTypeRegistry` | Constructor injection |
+| `MimeTypeRegistration` | `MimeTypeMapping` with `MimeType` as its `Id` and `ReadOnlyCollection<string> Extensions` |
+
+The read-only collection supports LINQ queries, identifier lookup, dictionary snapshots through `AsDictionary()`, and change notifications for the effective host mappings.
+
 ## Capability Evolution
 - Additive capability changes should prefer new interfaces (e.g. `IMenuPluginCapabilityV2`) to avoid breaking existing plugins.
 - Host should probe capabilities dynamically at runtime.

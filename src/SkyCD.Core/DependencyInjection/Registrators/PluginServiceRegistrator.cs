@@ -1,3 +1,5 @@
+using SkyCD.Core.Media;
+using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.SDK.Capabilities.Modal;
 using System;
@@ -73,6 +75,17 @@ public sealed class PluginServiceRegistrator
         registrator.RegisterDelegate<ExternalRuntimeService>(static resolver => new ExternalRuntimeService(
             (IRepository<RuntimeUsageDocument>)resolver.Resolve<RepositoryManager>().For<RuntimeUsageDocument>()),
             Reuse.Singleton);
+        registrator.RegisterDelegate<MimeTypeRegistry>(static resolver =>
+        {
+            var registry = new MimeTypeRegistry();
+            if (resolver.Resolve<RepositoryManager>(IfUnresolved.ReturnDefault) is { } repositories)
+            {
+                var options = (AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>();
+                registry.SetOverrides(options.GetOrCreateAppOptions().MimeTypeMappings ?? []);
+            }
+
+            return registry;
+        }, Reuse.Singleton);
         registrator.RegisterDelegate<DiscoveredPluginFactory>(static resolver =>
             new DiscoveredPluginFactory(
                 () => resolver.Resolve<IPluginIconResolver>(IfUnresolved.ReturnDefault)
@@ -88,7 +101,8 @@ public sealed class PluginServiceRegistrator
                 resolveCatalogCollectionProvider: () => resolver.Resolve<PluginCatalogCollectionResolver>(IfUnresolved.ReturnDefault),
                 resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault),
                 resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
-                resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault)),
+                resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault),
+                resolveMimeTypeCollection: () => resolver.Resolve<MimeTypeRegistry>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

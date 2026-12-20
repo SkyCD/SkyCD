@@ -185,6 +185,10 @@ All collections support `IQueryableCollection<T, TId>`, typed lookups and `Chang
 Keep the settings collection handle for the subscription lifetime and subscribe to its `Changed` event to update running capabilities after a committed change.
 Use `ICatalogCollection` for catalog records and the host-issued write token for live-source folder mutations.
 
+Inject `IMimeTypeCollection` for the host’s effective MIME mappings. Each `MimeTypeMapping` has the MIME type as its identifier and a read-only list of extensions.
+Use the collection indexer, `FindById`, or LINQ queries. `AsDictionary()` captures an `IReadOnlyDictionary<string, string[]>` of detached extension arrays.
+Subscribe to `Changed` to observe committed host overrides and plugin discovery changes.
+
 ## Embedded Options configuration (SDK 3.0.0-alpha.103)
 
 - Plugins implement `IPluginConfigurationCapability.ConfigurationPages`, a dictionary of `IPluginConfigurationPage`

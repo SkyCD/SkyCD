@@ -1,3 +1,4 @@
+using SkyCD.Core.Media;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;
@@ -57,11 +58,11 @@ public partial class OptionsDialogViewModel
         get
         {
             var query = MimeTypeFilter.Trim();
-            return (mimeTypeRegistry?.GetMimeTypes(mimeTypeOverrides) ?? [])
-                .Where(item => item.Extensions.Count > 0)
-                .Where(item => item.MimeType.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                    item.Extensions.Any(extension => extension.Contains(query, StringComparison.OrdinalIgnoreCase)))
-                .Select(item => new MimeTypeOptionRow(item.MimeType, string.Join(", ", item.Extensions)))
+            return (mimeTypeRegistry?.GetMimeTypes(mimeTypeOverrides).AsEnumerable() ?? [])
+                .Where(item => item.Value.Length > 0)
+                .Where(item => item.Key.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    item.Value.Any(extension => extension.Contains(query, StringComparison.OrdinalIgnoreCase)))
+                .Select(item => new MimeTypeOptionRow(item.Key, string.Join(", ", item.Value)))
                 .ToArray();
         }
     }
