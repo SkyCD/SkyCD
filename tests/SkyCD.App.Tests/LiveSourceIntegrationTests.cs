@@ -124,10 +124,11 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal("skycd.editor", direct.PluginId);
         Assert.Equal(typeof(CatalogItem), direct.ModelType);
         Assert.Equal(DateTimeKind.Utc, direct.Date.Kind);
-        Assert.NotEqual(record.Id, direct.Id);
+        Assert.NotEqual(Guid.Empty, direct.Id);
         var notification = await inserted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("skycd.editor", notification.PluginId);
         Assert.Equal(notification, history.FindById(notification.Id));
+        Assert.Equal(notification, Assert.Single(await history.Where(action => action.Id == notification.Id).ToListAsync()));
         await actor.Items.UpsertAsync(record with { Name = "After" });
         Assert.True(await actor.Items.DeleteAsync(record.Id));
         Assert.False(await actor.Items.DeleteAsync(record.Id));

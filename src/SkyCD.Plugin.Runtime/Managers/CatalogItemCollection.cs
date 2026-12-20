@@ -76,7 +76,7 @@ public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, I
         records.Clear();
         records.AddRange(replacement);
         actionLog.AppendRange(changed.Select(item => new ActionLogItem(
-            Guid.NewGuid().ToString("N"), typeof(CatalogItem), item.Id, DateTime.UtcNow, null,
+            Guid.NewGuid(), typeof(CatalogItem), item.Id, DateTime.UtcNow, null,
             !next.ContainsKey(item.Id) ? ActionLogOperation.Deleted :
                 previous.ContainsKey(item.Id) ? ActionLogOperation.Replaced : ActionLogOperation.Created, "items")));
         foreach (var item in changed) Changed?.Invoke(this, item);

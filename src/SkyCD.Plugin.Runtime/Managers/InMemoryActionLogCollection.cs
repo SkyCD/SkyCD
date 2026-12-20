@@ -30,7 +30,7 @@ internal sealed class InMemoryActionLogCollection : IActionLogCollection
         }
     }
 
-    public IActionLogItem? FindById(string id) => entries.SingleOrDefault(entry => entry.Id == id);
+    public IActionLogItem? FindById(Guid id) => entries.SingleOrDefault(entry => entry.Id == id);
     public Type ElementType => typeof(IActionLogItem);
     public Expression Expression => entries.AsQueryable().Expression;
     public IQueryProvider Provider => entries.AsQueryable().Provider;

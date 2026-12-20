@@ -28,15 +28,17 @@ internal sealed class PluginTableRepository<TRecord, TId> : IPluginCollection<TR
     private readonly CblDatabase database;
     private readonly CblCollection collection;
     private readonly Func<bool>? isDisposed;
+    private readonly Type implementationType;
     private readonly CollectionChangeSubscriptions<TRecord> notifications;
     private EventHandler<TRecord>? changed;
     private EventHandler<TRecord>? subscription;
 
-    private PluginTableRepository(CblDatabase database, CblCollection collection, string name, Func<bool>? isDisposed)
+    private PluginTableRepository(CblDatabase database, CblCollection collection, string name, Func<bool>? isDisposed, Type? implementationType = null)
     {
         this.database = database;
         this.collection = collection;
         this.isDisposed = isDisposed;
+        this.implementationType = implementationType ?? typeof(TRecord);
         Name = name;
         Provider = new PluginTableQueryProvider(this);
         notifications = PluginCollectionNotifications<TRecord>.For(database, collection.Scope.Name + "/" + collection.Name);
@@ -128,6 +130,10 @@ internal sealed class PluginTableRepository<TRecord, TId> : IPluginCollection<TR
         string name, Func<bool> isDisposed) =>
         new(database, collection, name, isDisposed);
 
+    internal static PluginTableRepository<TRecord, TId> OpenTemporary<TImplementation>(CblDatabase database,
+        CblCollection collection, string name, Func<bool> isDisposed) where TImplementation : TRecord =>
+        new(database, collection, name, isDisposed, typeof(TImplementation));
+
     public IQueryable<TRecord> Query()
     {
         EnsureAvailable();
@@ -152,7 +158,7 @@ internal sealed class PluginTableRepository<TRecord, TId> : IPluginCollection<TR
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(record.Id);
         EnsureAvailable();
-        var json = PluginModelSerializer.Serialize(record, typeof(TRecord));
+        var json = PluginModelSerializer.Serialize(record, implementationType);
         json["id"] = JsonSerializer.SerializeToNode(record.Id, PluginModelSerializer.Options);
         var changed = DatabaseGate.Run(database, () =>
         {
@@ -208,7 +214,7 @@ internal sealed class PluginTableRepository<TRecord, TId> : IPluginCollection<TR
     internal TRecord ReadRecord(string json)
     {
         var node = JsonNode.Parse(json) as JsonObject;
-        return PluginModelSerializer.Deserialize<TRecord>(node);
+        return (TRecord)PluginModelSerializer.Deserialize(implementationType, node);
     }
 }
 

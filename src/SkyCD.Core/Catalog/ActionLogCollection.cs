@@ -5,6 +5,7 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Threading;
 using Couchbase.Lite;
+using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.Storage;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
@@ -18,14 +19,14 @@ namespace SkyCD.Core.Catalog;
 internal sealed class ActionLogCollection : IActionLogCollection, IAsyncEnumerable<IActionLogItem>, IDisposable
 {
     private readonly Collection collection;
-    private readonly PluginTableRepository<IActionLogItem, string> repository;
+    private readonly PluginTableRepository<IActionLogItem, Guid> repository;
     private readonly IQueryable<IActionLogItem> query;
     private readonly Action verifyAccess;
     private readonly Func<IActionLogItem, bool> inScope;
     private readonly object gate = new();
     private ListenerToken? listener;
     private EventHandler<IActionLogItem>? changed;
-    private readonly Queue<string> pending = new();
+    private readonly Queue<Guid> pending = new();
     private bool publishing;
     private bool disposed;
 
@@ -34,7 +35,7 @@ internal sealed class ActionLogCollection : IActionLogCollection, IAsyncEnumerab
         this.verifyAccess = verifyAccess;
         this.collection = collection;
         inScope = scope.Compile();
-        repository = PluginTableRepository<IActionLogItem, string>.OpenTemporary(collection.Database, collection,
+        repository = PluginTableRepository<IActionLogItem, Guid>.OpenTemporary<ActionLogItem>(collection.Database, collection,
             ActionLogStore.CollectionName, () => { verifyAccess(); return disposed; });
         query = repository.Query().Where(scope);
     }
@@ -57,11 +58,15 @@ internal sealed class ActionLogCollection : IActionLogCollection, IAsyncEnumerab
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     public IAsyncEnumerator<IActionLogItem> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
         ((IAsyncEnumerable<IActionLogItem>)query).GetAsyncEnumerator(cancellationToken);
-    public IActionLogItem? FindById(string id)
+    public IActionLogItem? FindById(Guid id)
     {
         verifyAccess();
         ObjectDisposedException.ThrowIf(disposed, this);
-        var entry = repository.FindById(id);
+        var entry = DatabaseGate.Run(collection.Database, () =>
+        {
+            using var document = collection.GetDocument(id.ToString("N"));
+            return document is null ? null : repository.ReadRecord(document.ToJSON());
+        });
         return entry is not null && inScope(entry) ? entry : null;
     }
 
@@ -94,7 +99,10 @@ internal sealed class ActionLogCollection : IActionLogCollection, IAsyncEnumerab
         lock (gate)
         {
             if (disposed || changed is null) return;
-            foreach (var id in args.DocumentIDs) pending.Enqueue(id);
+            foreach (var id in args.DocumentIDs)
+            {
+                if (Guid.TryParse(id, out var actionId)) pending.Enqueue(actionId);
+            }
             if (publishing) return;
             publishing = true;
         }
@@ -105,7 +113,7 @@ internal sealed class ActionLogCollection : IActionLogCollection, IAsyncEnumerab
     {
         while (true)
         {
-            string id;
+            Guid id;
             EventHandler<IActionLogItem>? handlers;
             lock (gate)
             {

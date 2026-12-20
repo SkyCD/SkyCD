@@ -44,11 +44,11 @@ public static class ActionLogStore
             }
 
             var log = source.Database.GetCollection(CollectionName, Collection.DefaultScopeName)!;
-            var actionId = Guid.NewGuid().ToString("N");
-            IActionLogItem action = new ActionLogItem(actionId, modelType, id, DateTime.UtcNow,
+            var actionId = Guid.NewGuid();
+            var action = new ActionLogItem(actionId, modelType, id, DateTime.UtcNow,
                 CurrentPlugin.Value, before is null ? ActionLogOperation.Created :
                     after is null ? ActionLogOperation.Deleted : existingAction, source.Name);
-            using var entry = new MutableDocument(actionId);
+            using var entry = new MutableDocument(actionId.ToString("N"));
             entry.SetJSON(JsonSerializer.Serialize(action));
             log.Save(entry);
         });
