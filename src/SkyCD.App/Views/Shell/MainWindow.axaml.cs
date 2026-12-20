@@ -137,7 +137,7 @@ public partial class MainWindow : Window
         InitializeInternetFileDrag();
         NetworkAvailability.Current.ChangedState += OnNetworkAvailabilityChanged;
         RefreshNetworkStatusIndicator();
-        AttachPluginStatusBar((DesktopStatusBarService)ServiceProvider.ResolveHost<IStatusBarService>());
+        AttachPluginStatusBar(ServiceProvider.ResolveHost<DesktopStatusBarService>());
         LoadCatalogPassword();
         ApplyWindowBounds(LoadAppOptions());
         AttachPaneFocusHandlers();

@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,7 +19,7 @@ public sealed class OptionsConfigurationNavigationTests
     {
         using var cancellation = new CancellationTokenSource();
         var service = new ConfigurationNavigation();
-        var factory = new DiscoveredPluginFactory(resolveUserConfigurationService: pluginId =>
+        var factory = new DiscoveredPluginFactory(resolveUserInterfaceService: pluginId =>
         {
             Assert.Equal(FixtureConfigurationCapability.Id, pluginId);
             return service;
@@ -34,12 +35,12 @@ public sealed class OptionsConfigurationNavigationTests
         Assert.Equal(cancellation.Token, service.CancellationToken);
     }
 
-    private sealed class ConfigurationNavigation : IUserConfigurationService
+    private sealed class ConfigurationNavigation : TestUserInterfaceService
     {
         public string? PageId { get; private set; }
         public CancellationToken CancellationToken { get; private set; }
 
-        public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
+        public override Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
         {
             PageId = pageId;
             CancellationToken = cancellationToken;

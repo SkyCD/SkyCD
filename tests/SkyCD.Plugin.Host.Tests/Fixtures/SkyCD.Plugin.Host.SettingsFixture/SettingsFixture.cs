@@ -26,10 +26,10 @@ public sealed class FixtureConfigurationCapability : IPluginConfigurationCapabil
     public const string CommandTitleKey = "menu.configuration.open";
     public const string TranslationDomain = "plugins.host.settingsfixture";
 
-    private readonly IUserConfigurationService? userConfiguration;
+    private readonly IUserInterfaceService? userConfiguration;
     private readonly ITranslationService? translations;
 
-    public FixtureConfigurationCapability(IUserConfigurationService? userConfiguration = null,
+    public FixtureConfigurationCapability(IUserInterfaceService? userConfiguration = null,
         ITranslationService? translations = null)
     {
         this.userConfiguration = userConfiguration;

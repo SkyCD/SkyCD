@@ -245,7 +245,8 @@ before the first package is published.
 
 ## Navigation into contributed pages (SDK 3.0, #2772)
 
-Request `IUserConfigurationService` from `SkyCD.SDK.Services` in the plugin capability constructor.
+Request `IUserInterfaceService` from `SkyCD.SDK.Services` in the plugin capability constructor.
+The service also exposes `SearchFields` for enabled contributed search fields and disposable status-bar operations.
 Call `OpenPageAsync` with a `PluginConfigurationDescriptor.ConfigurationId` from that plugin's
 `IPluginConfigurationCapability.Configurations`. The desktop host selects that page in Options and
 the task completes when Options closes. If the page or desktop UI is unavailable, the task completes

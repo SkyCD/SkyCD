@@ -10,6 +10,7 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
@@ -37,7 +38,7 @@ public sealed class DiscoveredPluginFactory
 {
     public static IPluginIconResolver HeadlessIconResolver { get; } = new HeadlessResolver();
 
-    public static IUserConfigurationService HeadlessUserConfigurationService { get; } = new HeadlessConfigurationService();
+    public static IUserInterfaceService HeadlessUserInterfaceService { get; } = new HeadlessUiService();
 
     private static readonly ConstructorService[] ConstructorServices =
     [
@@ -53,11 +54,8 @@ public sealed class DiscoveredPluginFactory
         new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
         new(typeof(ICatalogCollection), (factory, plugin) =>
             BindPluginService(factory.GetCatalogCollectionResolver(), plugin.Id)),
-        new(typeof(IUserConfigurationService), (factory, plugin) =>
-            BindPluginService(factory.resolveUserConfigurationService.Invoke, plugin.Id)),
-        new(typeof(IStatusBarService), (factory, _) => factory.resolveStatusBarService?.Invoke() is { } statusBar
-            ? () => statusBar
-            : null),
+        new(typeof(IUserInterfaceService), (factory, plugin) =>
+            BindPluginService(factory.resolveUserInterfaceService.Invoke, plugin.Id)),
         new(typeof(ICliCommandService), (factory, _) => factory.resolveCliCommandService?.Invoke() is { } commands
             ? () => commands
             : null),
@@ -128,7 +126,6 @@ public sealed class DiscoveredPluginFactory
         return () => service.Value;
     }
 
-    private readonly Func<IStatusBarService?>? resolveStatusBarService;
     private readonly Func<ICliCommandService?>? resolveCliCommandService;
     private readonly Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
@@ -142,7 +139,7 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<IFileFormatService>? resolveFileFormatService;
     private readonly Func<PluginCatalogCollectionResolver?>? resolveCatalogCollectionProvider;
     private readonly Func<IFileFormatService?>? resolveFileFormatServiceProvider;
-    private readonly UserConfigurationServiceResolver resolveUserConfigurationService;
+    private readonly UserInterfaceServiceResolver resolveUserInterfaceService;
 
     private PluginLogger CreatePluginLogger(string pluginId) =>
         new HostPluginLogger(loggerFactory.CreateLogger($"SkyCD.Plugins.{pluginId}"));
@@ -163,15 +160,13 @@ public sealed class DiscoveredPluginFactory
         ILoggerFactory? loggerFactory = null,
         PluginCatalogCollectionResolver? resolveCatalogCollection = null,
         Func<IFileFormatService>? resolveFileFormatService = null,
-        UserConfigurationServiceResolver? resolveUserConfigurationService = null,
+        UserInterfaceServiceResolver? resolveUserInterfaceService = null,
         Func<PluginCatalogCollectionResolver?>? resolveCatalogCollectionProvider = null,
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
         Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager>? resolveRuntimeService = null,
-        Func<ICliCommandService?>? resolveCliCommandService = null,
-        Func<IStatusBarService?>? resolveStatusBarService = null)
+        Func<ICliCommandService?>? resolveCliCommandService = null)
     {
         this.resolveCliCommandService = resolveCliCommandService;
-        this.resolveStatusBarService = resolveStatusBarService;
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDataStorage = resolveDataStorage;
@@ -184,7 +179,7 @@ public sealed class DiscoveredPluginFactory
         this.resolveFileFormatService = resolveFileFormatService;
         this.resolveCatalogCollectionProvider = resolveCatalogCollectionProvider;
         this.resolveFileFormatServiceProvider = resolveFileFormatServiceProvider;
-        this.resolveUserConfigurationService = resolveUserConfigurationService ?? (_ => HeadlessUserConfigurationService);
+        this.resolveUserInterfaceService = resolveUserInterfaceService ?? (_ => HeadlessUserInterfaceService);
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
         httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
@@ -421,13 +416,26 @@ public sealed class DiscoveredPluginFactory
         }
     }
 
-    private sealed class HeadlessConfigurationService : IUserConfigurationService
+    private sealed class HeadlessUiService : IUserInterfaceService
     {
+        public IReadOnlyList<IDetailsColumn> SearchFields => [];
+
+        public IDisposable ShowMessage(string text) => NoOpStatusBarProgress.Instance;
+
+        public IStatusBarProgress ShowProgress(double? maximum = null, string? text = null) => NoOpStatusBarProgress.Instance;
+
         public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class NoOpStatusBarProgress : IStatusBarProgress
+    {
+        public static NoOpStatusBarProgress Instance { get; } = new();
+        public void Report(double value) { }
+        public void Dispose() { }
     }
 
     private sealed class PlatformNetworkAvailability : INetworkAvailability

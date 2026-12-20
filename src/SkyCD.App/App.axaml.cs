@@ -228,7 +228,9 @@ public partial class App : Avalonia.Application
         appServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance<PluginCatalogCollectionResolver>(catalogHost.ForPlugin);
-        ServiceProvider.RegisterInstance<UserConfigurationServiceResolver>(pluginId => new UserConfigurationService(this, pluginId));
+        ServiceProvider.RegisterInstance<UserInterfaceServiceResolver>(pluginId => new UserInterfaceService(pluginId,
+            ResolveActiveCatalog, ServiceProvider.ResolveHost<DesktopStatusBarService>(),
+            () => ApplicationLifetime as IClassicDesktopStyleApplicationLifetime));
         ServiceProvider.RegisterInstance<IFileFormatService>(exportHost.FileFormats);
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
         ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
@@ -307,16 +309,23 @@ public partial class App : Avalonia.Application
         }
     }
 
-    private sealed class UserConfigurationService(App app, string pluginId) : IUserConfigurationService
+    internal sealed class UserInterfaceService(string pluginId, Func<MainWindowViewModel> resolveCatalog,
+        DesktopStatusBarService statusBar, Func<IClassicDesktopStyleApplicationLifetime?> resolveDesktop) : IUserInterfaceService
     {
+        public IReadOnlyList<IDetailsColumn> SearchFields => resolveCatalog().GetDetailsColumns()
+            .Where(column => column.SupportedExpressions.Count > 0).ToArray();
+
+        public IDisposable ShowMessage(string text) => statusBar.ShowMessage(text);
+
+        public IStatusBarProgress ShowProgress(double? maximum = null, string? text = null) => statusBar.ShowProgress(maximum, text);
+
         public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default) =>
             Dispatcher.UIThread.InvokeAsync(() => OpenPageOnUiThreadAsync(pageId), DispatcherPriority.Normal, cancellationToken)
                 .GetTask().Unwrap();
 
         private Task OpenPageOnUiThreadAsync(string pageId)
         {
-            if (app.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop ||
-                desktop.MainWindow is not MainWindow mainWindow)
+            if (resolveDesktop() is not { MainWindow: MainWindow mainWindow } desktop)
             {
                 return Task.CompletedTask;
             }
@@ -355,7 +364,7 @@ public partial class App : Avalonia.Application
     /// </summary>
     internal static IContainer CreateAppServiceProvider()
     {
-        ServiceProvider.RegisterInstance<IStatusBarService>(new DesktopStatusBarService());
+        ServiceProvider.RegisterInstance(new DesktopStatusBarService());
         ServiceProvider.RegisterInstance<ILocalizationService>(LocalizationService.Current);
         ServiceProvider.RegisterInstance<PluginMenuExceptionTranslator>(
             (pluginId, exception) => LocalizationService.Current.FindExceptionTranslation(exception, pluginId));
