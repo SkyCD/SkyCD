@@ -57,8 +57,7 @@ public sealed class DiscoveredPluginCollection : List<DiscoveredPlugin>
                 return false;
             }
 
-            result = candidate.RequiredPluginIds.All(CanActivate) &&
-                     candidate.RequiredProviderIds.All(CanActivate);
+            result = candidate.RequiredPluginIds.All(CanActivate);
             visiting.Remove(id);
             results[id] = result;
             return result;
