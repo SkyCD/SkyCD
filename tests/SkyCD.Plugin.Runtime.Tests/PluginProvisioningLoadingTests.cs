@@ -112,6 +112,7 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
             manager.Discover(root, HostVersion);
             var consumerCapability = Assert.Single(Consumer(manager).Capabilities);
             Assert.Same(Assert.Single(Provider(manager).Capabilities), Injected(consumerCapability));
+            Assert.Same(Assert.Single(Provider(manager).Capabilities), ProviderOwned(consumerCapability));
             var assembly = consumerCapability.GetType().Assembly;
             var context = AssemblyLoadContext.GetLoadContext(assembly)!;
             return (new WeakReference(assembly), context);

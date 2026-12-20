@@ -9,6 +9,7 @@ using System.Runtime.Loader;
 using System.Threading;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Runtime.PluginMarketplace.Loading;
 using SkyCD.SDK.Attributes;
 using SkyCD.SDK.Capabilities;
@@ -22,7 +23,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
 
     public IReadOnlyCollection<Assembly> BuildFromPaths(
         IEnumerable<string> directories,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, Version? hostVersion = null)
     {
         var assemblies = new List<Assembly>();
         var contexts = new List<PluginLoadContext>();
@@ -58,13 +59,13 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
 
         // Bind before runtime discovery inspects any consumer types. The provider remains in its own
         // collectible context, so both sides use the same type identity.
-        BindDependencyAssemblies(assemblies, contexts, cancellationToken);
+        BindDependencyAssemblies(assemblies, contexts, hostVersion, cancellationToken);
         LoadedContexts = contexts;
         return assemblies;
     }
 
     private void BindDependencyAssemblies(IReadOnlyCollection<Assembly> assemblies,
-        IReadOnlyCollection<PluginLoadContext> contexts, CancellationToken cancellationToken)
+        IReadOnlyCollection<PluginLoadContext> contexts, Version? hostVersion, CancellationToken cancellationToken)
     {
         var providers = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
         var dependencyIds = new Dictionary<PluginLoadContext, HashSet<string>>();
@@ -74,7 +75,9 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
             try
             {
                 var id = assembly.GetCustomAttribute<PluginIdAttribute>()?.Id ?? assembly.GetName().Name;
-                if (id is not null)
+                if (id is not null && (hostVersion is null || PluginCompatibilityEvaluator.IsCompatibleWithBounds(
+                        hostVersion, assembly.GetCustomAttribute<MinHostVersionAttribute>()?.Version,
+                        assembly.GetCustomAttribute<MaxHostVersionAttribute>()?.Version)))
                 {
                     providers.TryAdd(id, assembly);
                 }
