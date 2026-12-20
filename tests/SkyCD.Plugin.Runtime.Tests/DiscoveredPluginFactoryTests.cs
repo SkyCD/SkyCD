@@ -470,6 +470,7 @@ public sealed class DiscoveredPluginFactoryTests
         public SkyCD.SDK.Properties.PropertiesCollection Properties => new();
         public string Id => "stub";
         public ICatalogItemsCollection Items => this;
+        public ICatalogActionLogCollection ActionLog { get; } = new CatalogActionLogSnapshot([]);
         public void Dispose() { }
 
         public Type ElementType => query.ElementType;

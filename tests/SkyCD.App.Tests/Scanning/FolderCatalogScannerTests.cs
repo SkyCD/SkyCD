@@ -251,24 +251,23 @@ public sealed class FolderCatalogScannerTests : IDisposable
     public void Scan_FolderRoot_IsOfferedToMediaTargetsAsFolder()
     {
         File.WriteAllText(Path.Combine(testDirectory, "file.txt"), "data");
-        var mediaTargets = new FakeMediaTargetProvider();
+        var mediaTargets = new FakeMediaProvider();
         var scanner = new FolderCatalogScanner(mediaTargets: mediaTargets);
 
         var documents = scanner.Scan(new FolderScanOptions(testDirectory, RootType: CatalogDocumentType.Media));
 
         var root = Assert.Single(documents, doc => doc.ParentId == null);
         Assert.Equal("captured", root.Properties["FolderFact"]?.ToString());
-        Assert.Equal(MediaTargetKind.Folder, mediaTargets.LastTarget?.Kind);
-        Assert.Equal(testDirectory, mediaTargets.LastTarget?.Location);
-        Assert.Equal(root.Name, mediaTargets.LastTarget?.Name);
-        Assert.Equal(testDirectory, mediaTargets.LastTarget?.Facts?[KnownPropertyKeys.FullName]);
+        Assert.Equal(testDirectory, mediaTargets.LastTarget?.Path);
+        Assert.Equal(root.Name, mediaTargets.LastProperties?[KnownPropertyKeys.Name]);
+        Assert.Equal(testDirectory, mediaTargets.LastProperties?[KnownPropertyKeys.FullName]);
     }
 
     [Fact]
     public void Scan_FailingMediaTarget_StillCompletesWithoutCapturedValues()
     {
         File.WriteAllText(Path.Combine(testDirectory, "file.txt"), "data");
-        var scanner = new FolderCatalogScanner(mediaTargets: new FakeMediaTargetProvider { Failure = true });
+        var scanner = new FolderCatalogScanner(mediaTargets: new FakeMediaProvider { Failure = true });
 
         var documents = scanner.Scan(new FolderScanOptions(testDirectory));
 
@@ -277,23 +276,25 @@ public sealed class FolderCatalogScannerTests : IDisposable
         Assert.Contains(documents, doc => doc.Type == CatalogDocumentType.File);
     }
 
-    private sealed class FakeMediaTargetProvider : IMediaTargetMetadataProvider
+    private sealed class FakeMediaProvider : IMediaRootMetadataProvider
     {
-        public MediaTarget? LastTarget { get; private set; }
+        public MetadataGatheringInput? LastTarget { get; private set; }
+        public IReadOnlyDictionary<string, object?>? LastProperties { get; private set; }
         public bool Failure { get; init; }
 
         public bool HasProviders => true;
 
-        public Task<IReadOnlyList<MediaTargetProviderCapture>> CaptureAsync(MediaTarget target,
-            CancellationToken cancellationToken)
+        public Task<IReadOnlyList<MediaRootProviderCapture>> CaptureAsync(MetadataGatheringInput target,
+            IReadOnlyDictionary<string, object?> properties, CancellationToken cancellationToken)
         {
             LastTarget = target;
+            LastProperties = properties;
             if (Failure)
             {
                 throw new InvalidOperationException("plugin failure");
             }
 
-            return Task.FromResult<IReadOnlyList<MediaTargetProviderCapture>>(
+            return Task.FromResult<IReadOnlyList<MediaRootProviderCapture>>(
             [
                 new("fake", "1", "fake", new MediaRootOutput("fake", 1))
                 {

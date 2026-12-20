@@ -56,13 +56,13 @@ public sealed class VolumeSerialPersistenceTests : IDisposable
 
     private static readonly MediaRootOutput FakeSchema = new("fake", 1);
 
-    private sealed class FixedVolumeProvider(string serial) : IMediaTargetMetadataProvider
+    private sealed class FixedVolumeProvider(string serial) : IMediaRootMetadataProvider
     {
         public bool HasProviders => true;
 
-        public Task<IReadOnlyList<MediaTargetProviderCapture>> CaptureAsync(MediaTarget target,
-            CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<MediaTargetProviderCapture>>(
+        public Task<IReadOnlyList<MediaRootProviderCapture>> CaptureAsync(MetadataGatheringInput target,
+            IReadOnlyDictionary<string, object?> properties, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<MediaRootProviderCapture>>(
             [
                 new("fake", "1", "fake", FakeSchema)
                 {
@@ -71,13 +71,13 @@ public sealed class VolumeSerialPersistenceTests : IDisposable
             ]);
     }
 
-    private sealed class MissingVolumeProvider : IMediaTargetMetadataProvider
+    private sealed class MissingVolumeProvider : IMediaRootMetadataProvider
     {
         public bool HasProviders => true;
 
-        public Task<IReadOnlyList<MediaTargetProviderCapture>> CaptureAsync(MediaTarget target,
-            CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<MediaTargetProviderCapture>>([]);
+        public Task<IReadOnlyList<MediaRootProviderCapture>> CaptureAsync(MetadataGatheringInput target,
+            IReadOnlyDictionary<string, object?> properties, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<MediaRootProviderCapture>>([]);
     }
 
     private sealed class TestStack : IDisposable
@@ -101,7 +101,7 @@ public sealed class VolumeSerialPersistenceTests : IDisposable
         public void Dispose() => Provider.Dispose();
     }
 
-    private IReadOnlyList<CatalogDocument> ScanMedia(IMediaTargetMetadataProvider? mediaTargets)
+    private IReadOnlyList<CatalogDocument> ScanMedia(IMediaRootMetadataProvider? mediaTargets)
     {
         var cdRoot = Path.Combine(scanTestDirectory, "DiscRoot");
         Directory.CreateDirectory(cdRoot);

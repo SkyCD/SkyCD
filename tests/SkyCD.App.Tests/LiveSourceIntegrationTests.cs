@@ -523,6 +523,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal("files", files.Name);
         var original = Assert.Single(context.Catalog.GetChildrenOf(files.Id));
         Assert.Equal("file.txt", original.Name);
+        Assert.Equal("asset", service.Active.Items.FindById(original.Id)!.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId));
         var moved = record with { Path = "remote/archive/file.txt" };
         await UpsertSourceAsync(host, writer.Id, moved);
         await UpsertSourceAsync(host, writer.Id, moved);

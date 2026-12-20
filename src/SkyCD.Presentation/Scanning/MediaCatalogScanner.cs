@@ -18,12 +18,12 @@ namespace SkyCD.Presentation.Scanning;
 public sealed class MediaCatalogScanner(
     IMediaDriveProvider? driveProvider = null,
     IScanFileSystem? fileSystem = null,
-    IMediaTargetMetadataProvider? mediaTargets = null,
+    IMediaRootMetadataProvider? mediaTargets = null,
     MediaExtensionManager? media = null)
 {
     private readonly IMediaDriveProvider driveProvider = driveProvider ?? new SystemMediaDriveProvider();
     private readonly IScanFileSystem fileSystem = fileSystem ?? new RealScanFileSystem();
-    private readonly IMediaTargetMetadataProvider? mediaTargetProvider = mediaTargets;
+    private readonly IMediaRootMetadataProvider? mediaTargetProvider = mediaTargets;
     private readonly MediaExtensionManager media = media ?? new MediaExtensionManager([]);
 
     public IReadOnlyList<CatalogDocument> Scan(
@@ -156,7 +156,7 @@ public sealed class MediaCatalogScanner(
     private void PopulateMediaTargetMetadata(PropertiesCollection properties, MediaDriveInfo drive,
         string rootName, CancellationToken cancellationToken)
     {
-        var target = MediaTargetFactory.FromDrive(drive, rootName, MediaTargetFactory.FactsOf(properties));
-        MediaTargetFactory.Capture(properties, mediaTargetProvider, target, cancellationToken);
+        using var target = MediaRootInputFactory.FromDrive(drive);
+        MediaRootInputFactory.Capture(properties, mediaTargetProvider, target, rootName, cancellationToken);
     }
 }

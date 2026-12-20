@@ -8,6 +8,7 @@ using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Models;
+using SkyCD.SDK.Properties;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -30,8 +31,8 @@ internal static class CatalogItemMutation
             parentId = parent.ParentId;
         }
         var existing = repository.Get(record.Id);
-        if (record.SourceRecordId is not null &&
-            !Equals(existing?.Properties.GetValueOrDefault("skycd.live_source_record_id"), record.SourceRecordId))
+        if (record.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId) is { } sourceRecordId &&
+            !Equals(existing?.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceRecordId), sourceRecordId))
             throw new InvalidCatalogItemStreamException();
         var document = CatalogItemProjection.Import(record);
         if (!IsContainer(document, allowArchiveParent) && repository.GetChildrenOf(record.Id).Count > 0)

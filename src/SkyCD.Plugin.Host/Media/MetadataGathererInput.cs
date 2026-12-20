@@ -18,8 +18,7 @@ internal static class MetadataGathererInput
         PropertiesCollectionSnapshot snapshot, CancellationToken cancellationToken,
         MetadataGatheringInput input)
     {
-        using var editable = snapshot;
-        var properties = editable.GathererProperties;
+        var properties = snapshot.GathererProperties;
         if (!gatherer.IsSupported(input)) return null;
 
         var result = await gatherer.GatherAsync(target, properties, input, cancellationToken).ConfigureAwait(false);

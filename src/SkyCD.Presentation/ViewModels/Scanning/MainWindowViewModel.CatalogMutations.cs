@@ -28,12 +28,13 @@ public partial class MainWindowViewModel
         ArgumentException.ThrowIfNullOrWhiteSpace(record.Id);
         var repository = catalog.Repository ?? throw new CatalogSaveSourceChangedException();
         GuardLiveSourceCatalog(repository, generation);
-        var importsSourceRecord = record.SourceRecordId is not null &&
+        var sourceRecordId = record.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId);
+        var importsSourceRecord = sourceRecordId is not null &&
             (record.SourceFilePath is not null || record.Path is null || !record.Path.StartsWith('/'));
         var sourceFolderId = importsSourceRecord ? record.ParentId : record.Kind == CatalogItemKind.Folder ? record.Id : null;
         if (sourceFolderId is not null && repository.Get(sourceFolderId) is { Type: CatalogDocumentType.Folder } folder &&
             folder.Properties.GetValueOrDefault(CatalogItemProjection.SourceTypeProperty) is string sourceType &&
-            (record.SourceRecordId is not null || record.Properties.Keys.SequenceEqual([KnownPropertyKeys.LiveSourceConfiguration])))
+            (sourceRecordId is not null || record.Properties.Keys.SequenceEqual([KnownPropertyKeys.LiveSourceConfiguration])))
         {
             var physicalRoot = folder.Properties.GetValueOrDefault(LiveSourceRoot) as string;
             var source = new LiveCatalogRegistration(pluginId, folder.Id, sourceType,

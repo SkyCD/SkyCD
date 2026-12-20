@@ -38,7 +38,7 @@ unreleased `3.0.0` major, so no additional major bump is required and no transit
 | `[assembly: SkyCD.Plugin.Abstractions.Lifecycle.PluginId("...")]` | `[assembly: SkyCD.SDK.Attributes.PluginId("...")]` |
 | `clr-namespace:SkyCD.Plugin.Abstractions.Capabilities.Media;assembly=SkyCD.SDK` | `clr-namespace:SkyCD.SDK.Capabilities.Media;assembly=SkyCD.SDK` |
 | `SkyCD.SDK.Capabilities.Capture.*` (`ICaptureSourcePluginCapability`, `ICaptureSourceHostApi`, `CaptureSourceKind`, `CaptureDevice`, `CapturePreviewResult`, `CapturedCatalogFile`, …) | `SkyCD.SDK.Capabilities.Sources.*` (`ISourceFactoryPluginCapability`, `ISourceFactoryHostApi`, `SourceKind`, `SourceDevice`, `SourcePreviewResult`, `SourceFile`, …) |
-| `SkyCD.SDK.Capabilities.Media.IAudioCdMetadataCapability` / `AudioCdDiscRequest` / `AudioCdCapture` / `AudioCdProviderCapture` / `IAudioCdMetadataProvider` and `SkyCD.SDK.Capabilities.Volume.*` (`IVolumeMetadataCapability`, `VolumeMediaContext`, `VolumeDescriptor`, `VolumeExtractionResult`, `IVolumeMetadataProvider`) | `SkyCD.SDK.Capabilities.Media.IMetadataGatherer` / `MediaTarget` / `MetadataGatheringInput.IndexQueue` for contributed items; the host seam `IMediaTargetMetadataProvider` / `MediaTargetProviderCapture` is host-internal (#1355); `Capabilities.Volume` is deleted |
+| `SkyCD.SDK.Capabilities.Media.IAudioCdMetadataCapability` / `AudioCdDiscRequest` / `AudioCdCapture` / `AudioCdProviderCapture` / `IAudioCdMetadataProvider` and `SkyCD.SDK.Capabilities.Volume.*` (`IVolumeMetadataCapability`, `VolumeMediaContext`, `VolumeDescriptor`, `VolumeExtractionResult`, `IVolumeMetadataProvider`) | `SkyCD.SDK.Capabilities.Media.IMetadataGatherer` / `MetadataGatheringInput` / `MetadataGatheringInput.IndexQueue` for contributed items; the host seam `IMediaRootMetadataProvider` / `MediaRootProviderCapture` is host-internal (#1355); `Capabilities.Volume` is deleted |
 | `SkyCD.SDK.PluginFailure` | `SkyCD.SDK.Plugins.PluginFailure` |
 | `SkyCD.SDK.Capabilities.Catalog.ToolbarContribution` / `ToolbarButtonContribution` | `SkyCD.SDK.Capabilities.Toolbars.*` |
 | `SkyCD.SDK.Capabilities.Catalog.ILocationApi` (and the location exceptions, `CatalogLocationInfo`) | `SkyCD.SDK.Capabilities.Catalog.Locations.*` |
@@ -47,16 +47,12 @@ Only type and namespace names changed. `PluginId`, `FormatId`, attribute values,
 `[assembly: PluginId(...)]` strings and persisted plugin state keep their exact values. External authors
 update the `using` directives, rebuild against `SkyCD.SDK` 3.0 and reinstall the plugin.
 
-### Media target contract (#1338)
+### Media-root input (#1338, #3253)
 
-`MediaTarget` describes any catalog medium instead of only a drive: `Kind` is one of `Volume`,
-`OpticalDisc`, `Folder`, `File`, `NetworkFolder`, `NetworkResource` or `SourceFolder` (a plugin-filled
-source folder with no address of its own). `Location` carries the path, UNC path or URL and is `null`
-for `SourceFolder`; `Name` is the catalog entry name; `Facts` exposes the entry properties the host
-already captured (`VolumeLabel`, `DriveType`, `URL`, ...) under their catalog keys. A gatherer
-receives it as `MetadataGatheringInput.MediaRoot`, returns `true` from `IsSupported` for each kind
-it serves and reads `Kind` and `Location` in `GatherAsync`; results are merged into the media,
-folder, remote and disc roots alike.
+The media root uses `MetadataGatheringInput.Path` for its address. Its name and known catalog fields
+are supplied through the same editable properties as other entries. Each gatherer determines support
+from the source and obtains its settings through its own injected services. All media roots use the
+shared host metadata pipeline.
 
 ### Unified metadata gatherer (#2736)
 
@@ -68,7 +64,7 @@ gatherer pipeline.
 |---|---|
 | `IMediaMetadataCapability`, `ILocalMediaMetadataCapability` | `IMetadataGatherer` with file input (`MetadataGatheringInput` `FileName`, `Path`, `Stream`, `OpenFileStream`) |
 | `IMediaPreviewCapability`, `ILocalMediaPreviewCapability` | `IMetadataGatherer` publishing preview images into the standard catalog properties |
-| `IMediaTargetMetadataCapability` (`Supports`, `CaptureAsync`) | `IMetadataGatherer` over `MetadataGatheringInput.MediaRoot` (`IsSupported`, `GatherAsync`) |
+| `IMediaTargetMetadataCapability` (`Supports`, `CaptureAsync`) | `IMetadataGatherer` over `MetadataGatheringInput` (`IsSupported`, `GatherAsync`) |
 | `IOnlineMetadataSourceCapability` | `IMetadataGatherer` with `MetadataTarget` kind `Url` or `Text`, `SourceId`, `KnownHosts` and `IsOptIn` |
 | `IDescriptionGeneratorCapability` | `IMetadataGatherer` writing `KnownPropertyKeys.Description`; metadata suggestions stay on `IProvidesMetadataSuggestions` |
 
@@ -217,7 +213,7 @@ moved next to the host code that owns them.
 
 | Previous contract | SDK 3.0 replacement |
 |---|---|
-| `SkyCD.SDK.Capabilities.Media.IMediaTargetMetadataProvider` / `MediaTargetProviderCapture` | `SkyCD.Plugin.Host.Media.*`; plugins implement `IMetadataGatherer` and receive `MediaTarget` as `MetadataGatheringInput.MediaRoot` |
+| `SkyCD.SDK.Capabilities.Media.IMediaTargetMetadataProvider` / `MediaTargetProviderCapture` | `SkyCD.Plugin.Host.Media.*`; plugins implement `IMetadataGatherer` and receive the root context directly in `MetadataGatheringInput` |
 | `SkyCD.SDK.Localization.ILocalizationService` / `LanguagePack` | `SkyCD.UI.Localization.*`; plugins keep constructor-injected `ITranslationService` |
 
 ## SDK 3.0 item action contract removal (#1358)

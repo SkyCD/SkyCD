@@ -31,7 +31,7 @@ public partial class MainWindowViewModel
 {
     internal const string LiveSourceRoot = "skycd.live_source_root";
     internal const string LiveSourceOwner = "skycd.live_source_owner";
-    private const string LiveSourceRecordId = "skycd.live_source_record_id";
+    private const string LiveSourceRecordId = KnownPropertyKeys.LiveSourceRecordId;
 
     public event Action<string>? LiveSourceDestinationRequested;
 
@@ -260,7 +260,7 @@ public partial class MainWindowViewModel
         }
 
         var repository = registration.Repository;
-        var sourceId = record.SourceRecordId ?? throw new SourceRecordImportException();
+        var sourceId = record.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId) ?? throw new SourceRecordImportException();
         var id = record.Id;
         if (id != LiveRecordId(registration, sourceId)) throw new SourceRecordImportException();
         var metadataQueued = false;

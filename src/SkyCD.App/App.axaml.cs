@@ -271,7 +271,7 @@ public partial class App : Avalonia.Application
     {
         var plugins = ServiceProvider.Resolve<PluginManager>();
         viewModel.RefreshMediaServices(ServiceProvider.Resolve<MediaExtensionManager>(),
-            ServiceProvider.Resolve<IMediaTargetMetadataProvider>(), ServiceProvider.Resolve<IndexWorkItemSequence>(),
+            ServiceProvider.Resolve<IMediaRootMetadataProvider>(), ServiceProvider.Resolve<IndexWorkItemSequence>(),
             plugins.GetCapabilities<ICatalogFileSource>(), CatalogSaveHostApi.GetCatalogSecretPropertyNames(plugins));
     }
 

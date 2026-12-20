@@ -40,6 +40,7 @@ public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, I
     public PropertiesCollection Properties { get; }
 
     public ICatalogItemsCollection Items => this;
+    public ICatalogActionLogCollection ActionLog { get; } = new CatalogActionLogSnapshot([]);
     public event EventHandler<CatalogItem>? Changed;
 
     public Type ElementType => query.ElementType;

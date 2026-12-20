@@ -40,10 +40,10 @@ public sealed class ScannedMediaMetadataIntegrationTests
         var root = new CatalogDocument { Id = "media-root", Name = "Disk", Type = CatalogDocumentType.Media };
         var entry = new CatalogDocument { Id = "track", Name = "track.mp3", ParentId = root.Id, Type = CatalogDocumentType.File };
         root.Properties[KnownPropertyKeys.RootDirectory] = Path.GetFullPath("fixture");
-        var manager = new MediaTargetExtensionManager([new("plugin.fixture", "1.0", new ScannedMediaGatherer())]);
+        var manager = new MediaRootMetadataProvider([new("plugin.fixture", "1.0", new ScannedMediaGatherer())]);
         var service = new ScannedMediaMetadataService(manager);
 
-        Assert.Empty(await manager.CapturePropertiesAsync(new MediaTarget(MediaTargetKind.Volume), CancellationToken.None));
+        Assert.Empty(await manager.CapturePropertiesAsync(new MetadataGatheringInput { Path = Path.GetFullPath("fixture") }, new Dictionary<string, object?>(), CancellationToken.None));
         Assert.True(service.CanCollect);
         await service.CollectAsync([root, entry],
             (document, properties) => MediaMetadataService.ApplyCatalogProperties(document.Properties, properties),
@@ -58,7 +58,7 @@ public sealed class ScannedMediaMetadataIntegrationTests
     {
         public string SourceId => "scanned.fixture";
         public string DisplayName => "Scanned fixture";
-        public bool IsSupported(MetadataGatheringInput input) => input.MediaRoot is not null && input.IndexQueue is not null;
+        public bool IsSupported(MetadataGatheringInput input) => input.FileName is null && input.Path is not null && input.IndexQueue is not null;
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));

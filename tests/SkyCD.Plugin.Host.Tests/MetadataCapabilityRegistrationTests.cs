@@ -39,7 +39,7 @@ public sealed class MetadataCapabilityRegistrationTests
             Assert.Equal(["healthy"], container.Resolve<MediaExtensionManager>().SourceIds);
             Assert.True(container.Resolve<MediaExtensionManager>().HasMetadataProviders);
             Assert.True(container.Resolve<IndexWorkItemSequence>().HasWorkItemProviders);
-            Assert.True(container.Resolve<MediaTargetExtensionManager>().HasProviders);
+            Assert.True(container.Resolve<MediaRootMetadataProvider>().HasProviders);
             var report = Assert.Single(reports);
             Assert.Contains(member, report.Reason, StringComparison.Ordinal);
             Assert.Contains(nameof(TypeLoadException), report.ExceptionType, StringComparison.Ordinal);

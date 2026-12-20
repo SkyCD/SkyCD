@@ -117,7 +117,7 @@ envelope so the catalog can be unlocked later.
     explicit metadata requests.
   - `IsSupported` receives a `MetadataGatheringInput` describing the work: file facts (`FileName`,
     `Path`, `MimeType`, `FileExtension`, `GroupKey`), a bounded `Stream` or `OpenFileStream`, a
-    `MediaRoot` `MediaTarget`, an `IndexSource` for archive indexing, an `IndexQueue` for contributed
+    `Path` for media sources, an `IndexSource` for archive indexing, an `IndexQueue` for contributed
     items and progress. Check input facts there and do I/O during gathering.
   - `GatherAsync` receives a `MetadataTarget` (kind `Text`, `FilePath` or `Url` and its value), an
     editable properties dictionary and the same input. The dictionary starts from the entry's
@@ -125,12 +125,10 @@ envelope so the catalog can be unlocked later.
     host infers the value type (string, long, double, bool, DateTimeOffset or an encoded byte
     array). Return `MetadataGatheringResult.Skip` when intentionally declining the input and throw
     an exception when gathering fails.
-  - Media roots are passed through `MetadataGatheringInput.MediaRoot`: a `MediaTarget` carrying the
-    medium `Kind` (`MediaTargetKind`: volume, optical disc, folder, file, network folder, network
-    resource or plugin-filled source folder), a nullable `Location` (path, UNC path or URL), the
-    root `Name` and the `Facts` the host already knows. A gatherer that serves several kinds accepts
-    each of them in `IsSupported` and reads `Kind` and `Location` during gathering; captures are
-    merged into the root catalog entry by the scanning, folder, remote and disc flows.
+  - For a media root, `Path` carries its address (filesystem path, device path, UNC path or URL).
+    The editable properties include the catalog name (`KnownPropertyKeys.Name`) and other available
+    catalog information. Gatherers determine source support and read their own persisted settings.
+    The shared host metadata pipeline processes file and root gathering.
   - Every gatherer submits work to the same host queue, including archive items contributed through
     `IIndexWorkItemProvider`. Pending work runs in descending plugin priority, with arrival order
     breaking ties. Successful edits pass to later gatherers for that entry.
@@ -355,4 +353,6 @@ dotnet test tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj -c Release \
 
 ## Catalog action log
 
-`ICatalog.ActionLog` is a read-only `IQueryableCollection<CatalogAction, string>` for committed changes to the catalog. Use LINQ filters and ordering to query the audit history, and subscribe to `Changed` to receive newly committed entries. Each entry includes the actor ID and kind, UTC timestamp, catalog collection, item ID, operation, and previous and resulting stored JSON values. Entries share the transaction with the catalog mutation and persist after a catalog closes.
+`ICatalog.ActionLog` is a read-only `IQueryableCollection<CatalogAction, string>` for committed changes to the catalog. Use LINQ filters and ordering to query the audit history, and subscribe to `Changed` to receive newly committed entries. Each entry includes the actor ID and kind, UTC timestamp, catalog collection, item ID, operation, and previous and resulting stored JSON values. Entries share the transaction with the catalog mutation and persist after a catalog closes. Every catalog implementation supplies its action log explicitly. An immutable exported or test snapshot can supply its captured history using `CatalogActionLogSnapshot`.
+
+A live source item stores its original source identifier in `Properties[KnownPropertyKeys.LiveSourceRecordId]` (`skycd.live_source_record_id`). `InSourceFolder` assigns the catalog ID and parent while retaining the original identifier in that property.

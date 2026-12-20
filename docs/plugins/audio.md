@@ -258,7 +258,7 @@ already manages, and published atomically with the file records:
 
 - The audio CD gatherer recognizes optical roots and folders that expose virtual track files. It writes
   disc metadata and matches identified track numbers to names exposed by the filesystem before enqueuing their metadata.
-- `MediaTargetExtensionManager` supplies the media root, the existing indexing queue, and each plugin's configuration.
+- `MediaExtensionManager` supplies the source address and indexing queue. The audio CD gatherer reads its own persisted settings.
 - `ScannedMediaMetadataService` stages root and child metadata against the matching catalog entries.
   The scan publishes the batch with the catalog, including cover art for offline use.
 - `SystemMediaDriveProvider` and `MediaCatalogScanner` can offer Unix optical devices as scan roots even

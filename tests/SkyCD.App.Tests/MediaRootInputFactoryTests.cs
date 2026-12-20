@@ -4,12 +4,11 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Scanning;
-using SkyCD.SDK.Capabilities.Media;
 using Xunit;
 
 namespace SkyCD.App.Tests;
 
-public sealed class MediaTargetFactoryTests
+public sealed class MediaRootInputFactoryTests
 {
     private static CatalogDocument Root(CatalogDocumentType type, PropertiesCollection? properties = null) => new()
     {
@@ -20,78 +19,74 @@ public sealed class MediaTargetFactoryTests
     };
 
     [Fact]
-    public void FileRoot_IsAFileTarget()
+    public void FileRoot_ProvidesSourceFileName()
     {
         var root = Root(CatalogDocumentType.File, new PropertiesCollection
         {
             [KnownPropertyKeys.FullName] = Path.Combine("media", "disc.iso")
         });
 
-        var target = MediaTargetFactory.FromCatalogRoot(root);
+        var target = MediaRootInputFactory.FromCatalogRoot(root);
 
-        Assert.Equal(MediaTargetKind.File, target.Kind);
-        Assert.Equal(Path.Combine("media", "disc.iso"), target.Location);
-        Assert.Equal("Root", target.Name);
+        Assert.Equal(Path.Combine("media", "disc.iso"), target.Path);
+        Assert.Equal("disc.iso", target.FileName);
+        Assert.Equal("Root", MediaRootInputFactory.GatheringProperties(root.Properties, root.Name)[KnownPropertyKeys.Name]);
     }
 
     [Fact]
-    public void LocalFolderRoot_IsAFolderTarget()
+    public void LocalFolderRoot_ProvidesPath()
     {
         var root = Root(CatalogDocumentType.Media, new PropertiesCollection
         {
             [KnownPropertyKeys.FullName] = @"C:\Media\Album"
         });
 
-        var target = MediaTargetFactory.FromCatalogRoot(root);
+        var target = MediaRootInputFactory.FromCatalogRoot(root);
 
-        Assert.Equal(MediaTargetKind.Folder, target.Kind);
-        Assert.Equal(@"C:\Media\Album", target.Location);
+        Assert.Equal(@"C:\Media\Album", target.Path);
     }
 
     [Fact]
-    public void UncFolderRoot_IsANetworkFolderTarget()
+    public void UncFolderRoot_ProvidesPath()
     {
         var root = Root(CatalogDocumentType.Folder, new PropertiesCollection
         {
             [KnownPropertyKeys.FullName] = @"\\server\share\media"
         });
 
-        var target = MediaTargetFactory.FromCatalogRoot(root);
+        var target = MediaRootInputFactory.FromCatalogRoot(root);
 
-        Assert.Equal(MediaTargetKind.NetworkFolder, target.Kind);
-        Assert.Equal(@"\\server\share\media", target.Location);
+        Assert.Equal(@"\\server\share\media", target.Path);
     }
 
     [Fact]
-    public void NetworkFolderRoot_IsANetworkFolderTarget()
+    public void NetworkFolderRoot_ProvidesUrl()
     {
         var root = Root(CatalogDocumentType.NetworkFolder, new PropertiesCollection
         {
             ["URL"] = "sftp://example.com/media"
         });
 
-        var target = MediaTargetFactory.FromCatalogRoot(root);
+        var target = MediaRootInputFactory.FromCatalogRoot(root);
 
-        Assert.Equal(MediaTargetKind.NetworkFolder, target.Kind);
-        Assert.Equal("sftp://example.com/media", target.Location);
+        Assert.Equal("sftp://example.com/media", target.Path);
     }
 
     [Fact]
-    public void NetworkResourceRoot_IsANetworkResourceTarget()
+    public void NetworkResourceRoot_ProvidesUrl()
     {
         var root = Root(CatalogDocumentType.NetworkResource, new PropertiesCollection
         {
             ["URL"] = "https://example.com/catalog.ascd"
         });
 
-        var target = MediaTargetFactory.FromCatalogRoot(root);
+        var target = MediaRootInputFactory.FromCatalogRoot(root);
 
-        Assert.Equal(MediaTargetKind.NetworkResource, target.Kind);
-        Assert.Equal("https://example.com/catalog.ascd", target.Location);
+        Assert.Equal("https://example.com/catalog.ascd", target.Path);
     }
 
     [Fact]
-    public void DriveRoot_IsAVolumeTarget()
+    public void DriveRoot_ProvidesRootDirectory()
     {
         var root = Root(CatalogDocumentType.Media, new PropertiesCollection
         {
@@ -99,14 +94,13 @@ public sealed class MediaTargetFactoryTests
             [KnownPropertyKeys.DriveType] = "Fixed"
         });
 
-        var target = MediaTargetFactory.FromCatalogRoot(root);
+        var target = MediaRootInputFactory.FromCatalogRoot(root);
 
-        Assert.Equal(MediaTargetKind.Volume, target.Kind);
-        Assert.Equal("E:\\", target.Location);
+        Assert.Equal("E:\\", target.Path);
     }
 
     [Fact]
-    public void OpticalDriveRoot_IsAnOpticalDiscTarget()
+    public void OpticalDriveRoot_ProvidesSourceAddress()
     {
         var root = Root(CatalogDocumentType.Media, new PropertiesCollection
         {
@@ -114,24 +108,24 @@ public sealed class MediaTargetFactoryTests
             [KnownPropertyKeys.DriveType] = "CDRom"
         });
 
-        var target = MediaTargetFactory.FromCatalogRoot(root);
+        var target = MediaRootInputFactory.FromCatalogRoot(root);
 
-        Assert.Equal(MediaTargetKind.OpticalDisc, target.Kind);
+        Assert.Equal("E:\\", target.Path);
+        Assert.Null(target.FileName);
     }
 
     [Fact]
-    public void AddresslessFolder_IsASourceFolderTarget()
+    public void AddresslessFolder_HasNoPath()
     {
         var root = Root(CatalogDocumentType.Folder);
 
-        var target = MediaTargetFactory.FromCatalogRoot(root);
+        var target = MediaRootInputFactory.FromCatalogRoot(root);
 
-        Assert.Equal(MediaTargetKind.SourceFolder, target.Kind);
-        Assert.Null(target.Location);
+        Assert.Null(target.Path);
     }
 
     [Fact]
-    public void Facts_SnapshotCatalogPropertiesAsInvariantText()
+    public void GatheringProperties_PreserveTypedCatalogProperties()
     {
         var root = Root(CatalogDocumentType.Media, new PropertiesCollection
         {
@@ -140,20 +134,20 @@ public sealed class MediaTargetFactoryTests
             [KnownPropertyKeys.TotalSize] = 42L
         });
 
-        var target = MediaTargetFactory.FromCatalogRoot(root);
+        var properties = MediaRootInputFactory.GatheringProperties(root.Properties, root.Name);
 
-        Assert.Equal("Fixed", target.Facts?[KnownPropertyKeys.DriveType]);
-        Assert.Equal("42", target.Facts?[KnownPropertyKeys.TotalSize]);
+        Assert.Equal("Fixed", properties[KnownPropertyKeys.DriveType]);
+        Assert.Equal(42L, properties[KnownPropertyKeys.TotalSize]);
     }
 
     [Fact]
-    public void Drive_ClassifiesOpticalAndFilesystemVolumes()
+    public void Drive_UsesSourceAddress()
     {
         var optical = new MediaDriveInfo("E:\\", "Disc", "E:\\", DriveType.CDRom, true, 0, 0, 700_000_000, "CDFS");
         var fixedDisk = new MediaDriveInfo("C:\\", "System", "C:\\", DriveType.Fixed, true, 0, 0, 500_000_000_000,
             "NTFS");
 
-        Assert.Equal(MediaTargetKind.OpticalDisc, MediaTargetFactory.FromDrive(optical, "Disc").Kind);
-        Assert.Equal(MediaTargetKind.Volume, MediaTargetFactory.FromDrive(fixedDisk, "System").Kind);
+        Assert.Equal(optical.RootDirectory, MediaRootInputFactory.FromDrive(optical).Path);
+        Assert.Equal(fixedDisk.RootDirectory, MediaRootInputFactory.FromDrive(fixedDisk).Path);
     }
 }
