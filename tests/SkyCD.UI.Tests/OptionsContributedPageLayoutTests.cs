@@ -64,7 +64,7 @@ public sealed class OptionsContributedPageLayoutTests
         var model = new LoanDialogViewModel(service, entry.Id, () => { });
         var localization = LocalizationService.Current;
         TranslationCatalogRegistration.Register(localization, localizationNamespace,
-                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserConfigurationService.Instance, registry: registry)));
+                TestTranslationRegistry.Collect(registry => new LoansPlugin(TestUserInterfaceService.Instance, registry: registry)));
         var view = new LoanEditor { DataContext = model };
         var window = new Window
         {
@@ -137,7 +137,7 @@ public sealed class OptionsContributedPageLayoutTests
         var storage = new AppPluginStorageApi(database, "skycd.loans");
 
         var registry = new TestTranslationRegistry(key => LoansKeys.Text.Get(key), (key, args) => LoansKeys.Text.Format(key, args));
-        var plugin = new LoansPlugin(TestUserConfigurationService.Instance, registry, catalog, storage);
+        var plugin = new LoansPlugin(TestUserInterfaceService.Instance, registry, catalog, storage);
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(plugin);
         var configuration = Assert.Single(capability.Configurations);
         Assert.Equal("contacts", configuration.ConfigurationId);
@@ -229,7 +229,7 @@ public sealed class OptionsContributedPageLayoutTests
     {
         using var cancellation = new CancellationTokenSource();
         var service = new ConfigurationNavigation();
-        var factory = new DiscoveredPluginFactory(resolveUserConfigurationService: pluginId =>
+        var factory = new DiscoveredPluginFactory(resolveUserInterfaceService: pluginId =>
         {
             Assert.Equal("skycd.loans", pluginId);
             return service;
@@ -253,12 +253,12 @@ public sealed class OptionsContributedPageLayoutTests
         return new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception).ForPlugin("skycd.loans");
     }
 
-    private sealed class ConfigurationNavigation : IUserConfigurationService
+    private sealed class ConfigurationNavigation : TestUserInterfaceService
     {
         public string? PageId { get; private set; }
         public CancellationToken CancellationToken { get; private set; }
 
-        public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
+        public override Task OpenOptionsPageAsync(string pageId, CancellationToken cancellationToken = default)
         {
             PageId = pageId;
             CancellationToken = cancellationToken;
@@ -269,7 +269,7 @@ public sealed class OptionsContributedPageLayoutTests
     [AvaloniaFact]
     public async Task UnsupportedConfigurationId_ReportsAnInlineError()
     {
-        var plugin = new LoansPlugin(TestUserConfigurationService.Instance);
+        var plugin = new LoansPlugin(TestUserInterfaceService.Instance);
 
         using var page = await plugin.CreatePageAsync(new PluginConfigurationRequest
         {

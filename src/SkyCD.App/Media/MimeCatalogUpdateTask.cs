@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using SkyCD.Documents;
+using SkyCD.App.StatusBar;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
@@ -24,7 +25,7 @@ internal sealed class MimeCatalogUpdateTask(
     Func<AppOptionsDocument> loadOptions,
     Action<AppOptionsDocument> saveOptions,
     OptionsDialogViewModel dialog,
-    IStatusBarService? statusBar,
+    DesktopStatusBarService? statusBar,
     ILogger logger,
     Action completed) : IBackgroundTask
 {

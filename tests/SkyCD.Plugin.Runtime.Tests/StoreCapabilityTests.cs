@@ -34,23 +34,27 @@ public sealed class StoreCapabilityTests
 
         using var cancellation = new CancellationTokenSource();
         var folder = new CatalogItem("folder", "Store", CatalogItemKind.Folder);
-        var token = new TestMediaToken();
-        await container.ResolveMany<ILiveSource>().Distinct().Single().RegisterAsync(folder, token, cancellation.Token);
+        var writer = new TestWriter();
+        await container.ResolveMany<ILiveSource>().Distinct().Single().RegisterAsync(folder, writer, cancellation.Token);
 
         var file = new CatalogItem("file", "File", CatalogItemKind.File);
         await using var stream = await container.ResolveMany<ICatalogFileSource>().Distinct().Single()
             .OpenCatalogItemAsStreamAsync(file, cancellation.Token);
         Assert.True(stream.CanRead);
-        await store.UnregisterAsync(token, cancellation.Token);
+        await store.UnregisterAsync(writer, cancellation.Token);
 
         Assert.Equal(new[] { "register", "open", "unregister" }, store.Calls);
         Assert.All(store.Tokens, token => Assert.Equal(cancellation.Token, token));
         cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.RegisterAsync(folder, token, cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.RegisterAsync(folder, writer, cancellation.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.OpenCatalogItemAsStreamAsync(file, cancellation.Token));
     }
 
-    private sealed class TestMediaToken : ICatalogMediaToken;
+    private sealed class TestWriter : ILiveSourceWriter
+    {
+        public Task UpsertAsync(CatalogItem record, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DeleteAsync(string sourceRecordId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
 }
 
 public sealed class StoreCapability : ILiveSource
@@ -72,10 +76,10 @@ public sealed class StoreCapability : ILiveSource
         string? catalogParentId, CancellationToken cancellationToken = default) =>
         Task.FromResult<PluginConfigurationPage?>(null);
 
-    public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+    public Task RegisterAsync(CatalogItem folder, ILiveSourceWriter writer, CancellationToken cancellationToken) =>
         RecordAsync("register", cancellationToken);
 
-    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) =>
+    public Task UnregisterAsync(ILiveSourceWriter writer, CancellationToken cancellationToken) =>
         RecordAsync("unregister", cancellationToken);
 
     public async Task<Stream> OpenCatalogItemAsStreamAsync(CatalogItem file, CancellationToken cancellationToken = default)

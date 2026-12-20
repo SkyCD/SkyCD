@@ -67,11 +67,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
                     .ToArray());
             }
 
-            using var stored = _tagRepository.Collection.GetDocument(_sourceTagId);
-            if (stored is not null)
-            {
-                _tagRepository.Collection.Delete(stored);
-            }
+            _tagRepository.Delete(_sourceTagId);
 
             return Task.CompletedTask;
         }

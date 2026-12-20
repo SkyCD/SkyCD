@@ -178,9 +178,8 @@ public class FeatureContextMenuTests
 
         public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => [];
 
-        public IReadOnlyList<DetailsColumnContribution> DetailsColumns => [];
+        public IReadOnlyList<IDetailsColumn> DetailsColumns => [];
 
-        public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => [];
 
         public int MenuExecutions { get; private set; }
         public string? LastMenuCommandId { get; private set; }

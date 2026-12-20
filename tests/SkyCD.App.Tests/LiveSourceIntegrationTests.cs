@@ -88,9 +88,91 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             await checkedOut.ExecuteUpdateAsync(setters => setters.SetProperty(
                 item => item.Name, "must not rename the item")));
 
+        using var log = context.Catalog.Collection.Database.GetCollection(CatalogActionLog.CollectionName)!;
+        using var query = context.Catalog.Collection.Database.CreateQuery(
+            $"SELECT actor_id, operation, before, after FROM {CatalogActionLog.CollectionName} WHERE actor_kind = 'plugin' AND item_id = 'two'");
+        using var results = query.Execute();
+        var audit = Assert.Single(results.AllResults());
+        Assert.Equal("skycd.loans", audit.GetString("actor_id"));
+        Assert.Equal("update", audit.GetString("operation"));
+        Assert.DoesNotContain("checked out", audit.GetString("before")!);
+        Assert.Contains("checked out", audit.GetString("after")!);
+
         state.Attach(null);
         Assert.Equal(0, await checkedOut.ExecuteUpdateAsync(setters =>
             setters.SetProperty(item => item.Properties["loan_state"], null)));
+    }
+
+    [Fact]
+    public void CatalogActionLogRecordsCommittedChangesOnly()
+    {
+        using var context = new TestContext();
+        var repository = context.Catalog;
+        var database = repository.Collection.Database;
+        var record = new CatalogDocument { Id = "audit-item", Name = "Original" };
+        using (CatalogActionLog.BeginPluginAction("skycd.first"))
+        {
+            repository.Save(record.Id, record);
+            repository.Save(record.Id, record);
+            Assert.Throws<OperationCanceledException>(() => DatabaseGate.InBatch(database, () =>
+            {
+                repository.Save(record.Id, new CatalogDocument { Id = record.Id, Name = "Rolled back" });
+                throw new OperationCanceledException();
+            }));
+        }
+        using (CatalogActionLog.BeginPluginAction("skycd.second"))
+        {
+            Assert.True(repository.Delete(record.Id));
+            Assert.False(repository.Delete(record.Id));
+        }
+
+        using var query = database.CreateQuery($"SELECT actor_id, operation, before, after FROM {CatalogActionLog.CollectionName} WHERE item_id = 'audit-item' ORDER BY timestamp");
+        using var results = query.Execute();
+        var actions = results.AllResults();
+        Assert.Collection(actions,
+            insert =>
+            {
+                Assert.Equal("skycd.first", insert.GetString("actor_id"));
+                Assert.Equal("insert", insert.GetString("operation"));
+                Assert.Null(insert.GetString("before"));
+                Assert.Contains("Original", insert.GetString("after")!);
+            },
+            delete =>
+            {
+                Assert.Equal("skycd.second", delete.GetString("actor_id"));
+                Assert.Equal("delete", delete.GetString("operation"));
+                Assert.Contains("Original", delete.GetString("before")!);
+                Assert.Null(delete.GetString("after"));
+            });
+    }
+
+    [Fact]
+    public void CatalogActionLogIncludesTagsCollectionsAndCatalogProperties()
+    {
+        using var context = new TestContext();
+        var tags = (TagDocumentRepository)context.Repositories.For<TagDocument>();
+        var collections = (VirtualCollectionDocumentRepository)context.Repositories.For<VirtualCollectionDocument>();
+        var properties = (CatalogPropertiesDocumentRepository)context.Repositories.For<CatalogPropertiesDocument>();
+        var tag = tags.CreateTag("Audit tag");
+        Assert.True(tags.Delete(tag.Id));
+        var collection = collections.CreateCollection("Audit collection");
+        Assert.True(collections.Delete(collection.Id));
+        properties.Replace(new SkyCD.Documents.Collections.PropertiesCollection { ["audit_value"] = "test" });
+
+        var database = context.Catalog.Collection.Database;
+        using var query = database.CreateQuery($"SELECT catalog_collection, actor_kind, actor_id, operation FROM {CatalogActionLog.CollectionName} WHERE catalog_collection IN ($tags, $collections, $properties)");
+        query.Parameters = new Couchbase.Lite.Query.Parameters()
+            .SetString("tags", tags.Collection.Name).SetString("collections", collections.Collection.Name)
+            .SetString("properties", properties.Collection.Name);
+        using var results = query.Execute();
+        var actions = results.AllResults();
+        Assert.Equal(5, actions.Count);
+        Assert.All(actions, action =>
+        {
+            Assert.Equal("host", action.GetString("actor_kind"));
+            Assert.Equal(Environment.UserName, action.GetString("actor_id"));
+        });
+        Assert.Equal(2, actions.Count(action => action.GetString("operation") == "delete"));
     }
 
     [Fact]
@@ -164,7 +246,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         await Assert.ThrowsAsync<SourceRecordImportException>(() => host.CreateSourceFolderAsync(new TestLiveSource(),
             state.Generation, "library", "Feed", "test.feed", settings, null, sources, CancellationToken.None));
         Assert.Empty(context.Catalog.GetChildrenOf("library"));
-        Assert.Empty(source.Tokens);
+        Assert.Empty(source.Writers);
 
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Feed", "test.feed", settings,
             null, sources, CancellationToken.None);
@@ -187,20 +269,20 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(25L, Convert.ToInt64(options["limit"]));
         Assert.True(Assert.IsType<bool>(options["collectCodes"]));
         Assert.Equal("documents", CatalogItemProjection.ReadSourceConfigurationFields(storedModel)["filter"]);
-        var token = Assert.Single(source.Tokens);
+        var writer = Assert.Single(source.Writers);
 
         context.Catalog.Delete(folder.Id);
         context.Catalog.InvalidateSnapshot();
         await host.SynchronizeAsync(sources);
-        Assert.Same(token, Assert.Single(source.Revoked));
+        Assert.Same(writer, Assert.Single(source.Revoked));
 
         context.Catalog.Save(folder.Id, folder);
         await host.SynchronizeAsync(sources);
-        Assert.Equal(2, source.Tokens.Count);
-        Assert.NotSame(token, source.Tokens[1]);
+        Assert.Equal(2, source.Writers.Count);
+        Assert.NotSame(writer, source.Writers[1]);
 
         await background.StopAsync(CancellationToken.None);
-        Assert.Equal(source.Tokens, source.Revoked);
+        Assert.Equal(source.Writers, source.Revoked);
         Assert.Empty(failures);
     }
 
@@ -216,7 +298,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Feed", "test.feed",
             new Dictionary<string, string?> { ["isEnabled"] = "false" }, null, sources, CancellationToken.None);
-        Assert.Empty(source.Tokens);
+        Assert.Empty(source.Writers);
         var folder = Assert.Single(context.Catalog.GetChildrenOf("library"));
         var configuration = new Dictionary<string, object?>(CatalogItemProjection.ReadSourceConfigurationFields(folder), StringComparer.Ordinal)
         {
@@ -227,7 +309,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.True(CatalogItemProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
 
         await host.SynchronizeAsync(sources);
-        Assert.Single(source.Tokens);
+        Assert.Single(source.Writers);
     }
 
     [Fact]
@@ -247,14 +329,13 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         await Assert.ThrowsAsync<SourceRecordImportException>(() => host.CreateSourceFolderAsync(source,
             replacedGeneration, null, "Capture", "test.feed", settings, context.MediaDirectory, sources, CancellationToken.None));
         Assert.Empty(context.Catalog.GetAll());
-        Assert.Empty(source.Tokens);
+        Assert.Empty(source.Writers);
 
         await host.CreateSourceFolderAsync(source, state.Generation, null, "Capture", "test.feed",
             settings, context.MediaDirectory, sources, CancellationToken.None);
         var frame = Path.Combine(context.MediaDirectory, "frame.jpg");
         await File.WriteAllBytesAsync(frame, [42]);
-        await host.ForPlugin("skycd.test").Active.Items.UpsertAsync(Assert.Single(source.Tokens),
-            new CatalogItem("frame", "frame.jpg", CatalogItemKind.File) { SourceFilePath = frame });
+        await Assert.Single(source.Writers).UpsertAsync(new CatalogItem("frame", "frame.jpg", CatalogItemKind.File) { SourceFilePath = frame });
 
         Assert.Null(viewModel.CurrentCatalogPath);
         Assert.True(viewModel.IsDirtyDocument);
@@ -262,7 +343,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task PausedCaptureFolderRejectsWritesAndResumesWithANewToken()
+    public async Task PausedCaptureFolderRejectsWritesAndResumesWithANewWriter()
     {
         using var context = new TestContext();
         using var viewModel = context.CreateViewModel();
@@ -274,7 +355,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Front door", "test.feed",
             new Dictionary<string, string?>(), context.MediaDirectory, sources, CancellationToken.None);
         var folder = Assert.Single(context.Catalog.GetChildrenOf("library"));
-        var first = Assert.Single(source.Tokens);
+        var first = Assert.Single(source.Writers);
         var service = host.ForPlugin("skycd.test");
         var physicalDirectory = Directory.CreateDirectory(Path.Combine(context.MediaDirectory, "2026-12-09"));
         var physicalPath = Path.Combine(physicalDirectory.FullName, "Frame.jpg");
@@ -283,15 +364,15 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         viewModel.ToggleCapturePausedCommand.Execute(folder.Id);
         Assert.False(CatalogItemProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
-        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() => service.Active.Items.UpsertAsync(first, record));
+        await Assert.ThrowsAsync<InvalidLiveSourceRegistrationException>(() => first.UpsertAsync(record));
         await host.SynchronizeAsync(sources);
         Assert.Same(first, Assert.Single(source.Revoked));
 
         viewModel.ToggleCapturePausedCommand.Execute(folder.Id);
         Assert.True(CatalogItemProjection.IsSourceEnabled(context.Catalog.Get(folder.Id)!));
         await host.SynchronizeAsync(sources);
-        var second = source.Tokens[1];
-        await service.Active.Items.UpsertAsync(second, record);
+        var second = source.Writers[1];
+        await second.UpsertAsync(record);
         var dateFolder = Assert.Single(context.Catalog.GetChildrenOf(folder.Id));
         Assert.Equal("2026-12-09", dateFolder.Name);
         var frame = Assert.Single(context.Catalog.GetChildrenOf(dateFolder.Id));
@@ -303,15 +384,15 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(frame.Id, Assert.Single(context.Queue.GetPending()).EntryId);
         context.Queue.Remove(frame.Id);
 
-        await service.Active.Items.UpsertAsync(second, record);
+        await second.UpsertAsync(record);
         Assert.Equal(frame.Id, Assert.Single(context.Catalog.GetChildrenOf(dateFolder.Id)).Id);
         Assert.Empty(context.Queue.GetPending());
 
         viewModel.BeginCatalogLoad();
         try
         {
-            await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() =>
-                service.Active.Items.UpsertAsync(second, record with { Id = "while-loading" }));
+            await Assert.ThrowsAsync<InvalidLiveSourceRegistrationException>(() =>
+                second.UpsertAsync(record with { Id = "while-loading" }));
         }
         finally
         {
@@ -319,10 +400,25 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         }
 
         Assert.Single(context.Catalog.GetChildrenOf(dateFolder.Id));
-        await service.Active.Items.DeleteAsync(second, record.Id);
+        await second.DeleteAsync(record.Id);
         Assert.Empty(context.Catalog.GetChildrenOf(dateFolder.Id));
         Assert.Equal(0, context.Catalog.Get(dateFolder.Id)!.Size);
         Assert.Equal(0, context.Catalog.Get(folder.Id)!.Size);
+        using var actionsQuery = context.Catalog.Collection.Database.CreateQuery(
+            $"SELECT operation, actor_id FROM {CatalogActionLog.CollectionName} WHERE item_id = $id ORDER BY timestamp");
+        actionsQuery.Parameters = new Couchbase.Lite.Query.Parameters().SetString("id", frame.Id);
+        using var actionResults = actionsQuery.Execute();
+        Assert.Collection(actionResults.AllResults(),
+            insert =>
+            {
+                Assert.Equal("insert", insert.GetString("operation"));
+                Assert.Equal("skycd.test", insert.GetString("actor_id"));
+            },
+            delete =>
+            {
+                Assert.Equal("delete", delete.GetString("operation"));
+                Assert.Equal("skycd.test", delete.GetString("actor_id"));
+            });
     }
 
     [Fact]
@@ -340,7 +436,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Capture", "test.feed",
             settings, context.MediaDirectory, sources, CancellationToken.None);
         var folder = source.LastFolder!;
-        var oldToken = Assert.Single(source.Tokens);
+        var oldToken = Assert.Single(source.Writers);
         var oldPath = Path.Combine(context.MediaDirectory, "previous.jpg");
         var newPath = Path.Combine(destination, "current.jpg");
         await File.WriteAllBytesAsync(oldPath, [1]);
@@ -348,21 +444,21 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var oldRecord = new CatalogItem("old", "previous.jpg", CatalogItemKind.File) { SourceFilePath = oldPath };
         var newRecord = new CatalogItem("new", "current.jpg", CatalogItemKind.File) { SourceFilePath = newPath };
         var catalog = host.ForPlugin("skycd.test");
-        await catalog.Active.Items.UpsertAsync(oldToken, oldRecord);
+        await oldToken.UpsertAsync(oldRecord);
 
         await Assert.ThrowsAsync<SourceRecordImportException>(() =>
             viewModel.ChangeLiveSourceDestinationAsync(folder.Id, destination, state.Generation - 1, CancellationToken.None));
-        Assert.Single(source.Tokens);
+        Assert.Single(source.Writers);
 
         await viewModel.ChangeLiveSourceDestinationAsync(folder.Id, destination, state.Generation, CancellationToken.None);
-        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() => catalog.Active.Items.UpsertAsync(oldToken, newRecord));
+        await Assert.ThrowsAsync<InvalidLiveSourceRegistrationException>(() => oldToken.UpsertAsync(newRecord));
         await host.SynchronizeAsync(sources);
 
         Assert.Same(oldToken, Assert.Single(source.Revoked));
-        var newToken = source.Tokens[1];
+        var newToken = source.Writers[1];
         Assert.Equal(destination, source.LastFolder!.Properties[MainWindowViewModel.LiveSourceRoot]);
-        await Assert.ThrowsAsync<SourceRecordImportException>(() => catalog.Active.Items.UpsertAsync(newToken, oldRecord));
-        await catalog.Active.Items.UpsertAsync(newToken, newRecord);
+        await Assert.ThrowsAsync<SourceRecordImportException>(() => newToken.UpsertAsync(oldRecord));
+        await newToken.UpsertAsync(newRecord);
         Assert.Equal(new[] { "current.jpg", "previous.jpg" },
             context.Catalog.GetChildrenOf(folder.Id).Select(entry => entry.Name).Order(StringComparer.Ordinal));
     }
@@ -379,29 +475,29 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Feed", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
-        var token = Assert.Single(source.Tokens);
+        var writer = Assert.Single(source.Writers);
         var service = host.ForPlugin("skycd.test");
         var record = new CatalogItem("asset", "file.txt", CatalogItemKind.File) { Path = "remote/files/file.txt" };
 
         await Assert.ThrowsAsync<SourceRecordImportException>(() =>
-            service.Active.Items.UpsertAsync(token, record with { Path = "../file.txt" }));
+            writer.UpsertAsync(record with { Path = "../file.txt" }));
         await Assert.ThrowsAsync<SourceRecordImportException>(() =>
-            service.Active.Items.UpsertAsync(token, record with { Path = "remote/files/other.txt" }));
+            writer.UpsertAsync(record with { Path = "remote/files/other.txt" }));
         Assert.Empty(context.Catalog.GetChildrenOf(source.LastFolder!.Id));
 
-        await service.Active.Items.UpsertAsync(token, record);
+        await writer.UpsertAsync(record);
         var remote = Assert.Single(context.Catalog.GetChildrenOf(source.LastFolder.Id));
         var files = Assert.Single(context.Catalog.GetChildrenOf(remote.Id));
         Assert.Equal("files", files.Name);
         var original = Assert.Single(context.Catalog.GetChildrenOf(files.Id));
         Assert.Equal("file.txt", original.Name);
         var moved = record with { Path = "remote/archive/file.txt" };
-        await service.Active.Items.UpsertAsync(token, moved);
-        await service.Active.Items.UpsertAsync(token, moved);
+        await writer.UpsertAsync(moved);
+        await writer.UpsertAsync(moved);
         var archive = Assert.Single(context.Catalog.GetChildrenOf(remote.Id), entry => entry.Name == "archive");
         Assert.Empty(context.Catalog.GetChildrenOf(files.Id));
         Assert.Equal(original.Id, Assert.Single(context.Catalog.GetChildrenOf(archive.Id)).Id);
-        await service.Active.Items.DeleteAsync(token, "asset");
+        await writer.DeleteAsync("asset");
         Assert.Empty(context.Catalog.GetChildrenOf(archive.Id));
     }
 
@@ -420,13 +516,12 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "First", "test.feed",
             settings, null, sources, CancellationToken.None);
         var first = source.LastFolder!;
-        var firstToken = Assert.Single(source.Tokens);
+        var firstToken = Assert.Single(source.Writers);
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Second", "test.feed",
             settings, null, sources, CancellationToken.None);
         var second = source.LastFolder!;
         var transferPath = $"/{first.Id}/reports/asset.txt";
-        await host.ForPlugin("skycd.test").Active.Items.UpsertAsync(firstToken,
-            new CatalogItem(transferPath, "asset.txt", CatalogItemKind.File) { Path = "reports/asset.txt" });
+        await firstToken.UpsertAsync(new CatalogItem(transferPath, "asset.txt", CatalogItemKind.File) { Path = "reports/asset.txt" });
         var directory = Assert.Single(context.Catalog.GetChildrenOf(first.Id));
         var entry = Assert.Single(context.Catalog.GetChildrenOf(directory.Id));
         var download = Assert.IsType<InternetSourceFile>(viewModel.GetInternetSourceFile(entry.Id));
@@ -438,11 +533,11 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(transferPath, source.CopiedPath);
         Assert.Equal([42], stream.ToArray());
         var wrongFolder = Assert.IsType<CatalogDocument>(context.Catalog.Get(second.Id));
-        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() =>
+        await Assert.ThrowsAsync<InvalidLiveSourceRegistrationException>(() =>
             host.CopyLiveSourceFileAsync(download with { Source = wrongFolder }, stream, CancellationToken.None));
 
         state.Attach(null);
-        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(() =>
+        await Assert.ThrowsAsync<InvalidLiveSourceRegistrationException>(() =>
             host.CopyLiveSourceFileAsync(download, stream, CancellationToken.None));
     }
 
@@ -466,7 +561,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         Assert.Equal(1, task.Runs);
         Assert.True(task.Stopped.Task.IsCompletedSuccessfully);
-        Assert.Same(Assert.Single(source.Tokens), Assert.Single(source.Revoked));
+        Assert.Same(Assert.Single(source.Writers), Assert.Single(source.Revoked));
     }
 
     private sealed class RecordingFolderTask : SkyCD.SDK.Plugins.IBackgroundTask
@@ -509,7 +604,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
                 new Dictionary<string, string?>(), null, sources, CancellationToken.None);
             var folder = source.LastFolder!;
             var service = host.ForPlugin("skycd.test");
-            var token = Assert.Single(source.Tokens);
+            var writer = Assert.Single(source.Writers);
             var change = folder with
             {
                 Name = "Different title",
@@ -524,14 +619,14 @@ public sealed class LiveSourceIntegrationTests : IDisposable
                 }
             };
             await Assert.ThrowsAsync<SourceRecordImportException>(() =>
-                service.Active.Items.UpsertAsync(token, change with { Id = "library" }));
+                writer.UpsertAsync(change with { Id = "library" }));
             await Assert.ThrowsAsync<SourceRecordImportException>(() =>
-                service.Active.Items.UpsertAsync(token, change with
+                writer.UpsertAsync(change with
                 {
                     Properties = new SkyCD.SDK.Properties.PropertiesCollection { ["skycd.live_source_type"] = "different" }
                 }));
 
-            await service.Active.Items.UpsertAsync(token, change);
+            await writer.UpsertAsync(change);
             var saved = context.Catalog.Get(folder.Id)!;
             Assert.Equal("Inbox", saved.Name);
             Assert.Equal("library", saved.ParentId);
@@ -539,7 +634,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             Assert.True(CatalogPropertyProtection.IsEncrypted(CatalogItemProjection.ReadSourceConfigurationFields(saved)["skycd.test_credentials"]));
             Assert.Empty(context.Queue.GetPending());
 
-            await service.Active.Items.UpsertAsync(token, change with
+            await writer.UpsertAsync(change with
             {
                 Properties = new SkyCD.SDK.Properties.PropertiesCollection
                 {
@@ -597,7 +692,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             Assert.False(publicFields.ContainsKey("password"));
             Assert.False(publicFields.ContainsKey("options"));
             Assert.Equal(2121L, Convert.ToInt64(publicFields["port"]));
-            await service.Active.Items.UpsertAsync(Assert.Single(source.Tokens), source.LastFolder with
+            await Assert.Single(source.Writers).UpsertAsync(source.LastFolder with
             {
                 Properties = new SkyCD.SDK.Properties.PropertiesCollection
                 {
@@ -613,7 +708,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             var updatedOptions = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(CatalogItemProjection.ReadSourceConfigurationFields(rehydrated.Properties[KnownPropertyKeys.LiveSourceConfiguration])["options"]);
             Assert.Equal(50L, Convert.ToInt64(updatedOptions["limit"]));
 
-            await service.Active.Items.UpsertAsync(Assert.Single(source.Tokens), new CatalogItem("product", "Product", CatalogItemKind.File)
+            await Assert.Single(source.Writers).UpsertAsync(new CatalogItem("product", "Product", CatalogItemKind.File)
             {
                 Properties = new SkyCD.SDK.Properties.PropertiesCollection { ["live_secret"] = "license key" }
             });
@@ -635,7 +730,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     }
 
     [Fact]
-    public async Task LiveSourceReplacementRevokesOldTokenAndRegistersTheLoadedFolder()
+    public async Task LiveSourceReplacementRevokesOldWriterAndRegistersTheLoadedFolder()
     {
         using var context = new TestContext();
         using var viewModel = context.CreateViewModel();
@@ -644,7 +739,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var source = new TestLiveSource();
         var failures = new List<Exception>();
         var changes = new List<(OpenCatalogChange Change, int Registrations)>();
-        state.Changed += (_, change) => changes.Add((change, source.Tokens.Count));
+        state.Changed += (_, change) => changes.Add((change, source.Writers.Count));
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => failures.Add(exception));
         var service = host.ForPlugin("skycd.test");
         (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
@@ -660,18 +755,16 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         };
         await host.ReplaceAsync(new[] { root, folder }.ToAsyncEnumerable(), sources, CancellationToken.None);
         Assert.Equal((OpenCatalogChange.Changed, 1), Assert.Single(changes));
-        var first = Assert.Single(source.Tokens);
+        var first = Assert.Single(source.Writers);
         Assert.Equal(folder.Id, source.LastFolder?.Id);
         var snapshot = service.Active.Items.GetAll();
 
         var entry = new CatalogItem("one", "New record", CatalogItemKind.File) { ParentId = root.Id };
-        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(async () =>
-            await host.ForPlugin("skycd.other").Active.Items.UpsertAsync(first, entry));
-        await service.Active.Items.UpsertAsync(first, entry);
+        await first.UpsertAsync(entry);
         var inserted = Assert.Single(context.Catalog.GetChildrenOf(folder.Id));
         Assert.Equal(inserted.Id, Assert.Single(context.Queue.GetPending()).EntryId);
         context.Queue.Remove(inserted.Id);
-        await service.Active.Items.UpsertAsync(first, entry with { Name = "Updated record" });
+        await first.UpsertAsync(entry with { Name = "Updated record" });
         Assert.Equal(inserted.Id, Assert.Single(context.Catalog.GetChildrenOf(folder.Id)).Id);
         Assert.Empty(context.Queue.GetPending());
         Assert.Equal(2, (await snapshot.ToArrayAsync()).Length);
@@ -692,17 +785,17 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         await host.ReplaceAsync(new[] { root, folder }.ToAsyncEnumerable(), sources, CancellationToken.None);
         Assert.Equal(new[] { (OpenCatalogChange.Changed, 1), (OpenCatalogChange.Changed, 2) }, changes);
         Assert.Same(first, Assert.Single(source.Revoked));
-        Assert.Equal(2, source.Tokens.Count);
+        Assert.Equal(2, source.Writers.Count);
         Assert.Empty(context.Catalog.GetChildrenOf(folder.Id));
-        await Assert.ThrowsAsync<InvalidCatalogMediaTokenException>(async () => await service.Active.Items.DeleteAsync(first, entry.Id));
+        await Assert.ThrowsAsync<InvalidLiveSourceRegistrationException>(async () => await first.DeleteAsync(entry.Id));
 
         var options = (AppOptionsDocumentRepository)context.Repositories.For<AppOptionsDocument>();
         var preferences = options.GetOrCreateAppOptions();
         preferences.IncludeMetadata = false;
         options.Save(AppOptionsDocument.DocumentId, preferences);
-        await service.Active.Items.UpsertAsync(source.Tokens[1], entry);
+        await source.Writers[1].UpsertAsync(entry);
         Assert.Empty(context.Queue.GetPending());
-        await service.Active.Items.DeleteAsync(source.Tokens[1], entry.Id);
+        await source.Writers[1].DeleteAsync(entry.Id);
         Assert.Empty(context.Catalog.GetChildrenOf(folder.Id));
         Assert.Empty(failures);
     }
@@ -756,11 +849,10 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "First", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
         var first = source.LastFolder!;
-        var firstToken = Assert.Single(source.Tokens);
+        var firstToken = Assert.Single(source.Writers);
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Second", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
-        await host.ForPlugin("skycd.test").Active.Items.UpsertAsync(firstToken,
-            new CatalogItem($"/{first.Id}/reports/old.txt", "old.txt", CatalogItemKind.File) { Path = "reports/old.txt" });
+        await firstToken.UpsertAsync(new CatalogItem($"/{first.Id}/reports/old.txt", "old.txt", CatalogItemKind.File) { Path = "reports/old.txt" });
         var directory = Assert.Single(context.Catalog.GetChildrenOf(first.Id));
         var sourceFolder = Assert.IsType<CatalogDocument>(context.Catalog.Get(first.Id));
         context.Catalog.Save(first.Id, sourceFolder.WithName("Current source name"));
@@ -790,7 +882,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(first.Id, refreshedFolder.Id);
         Assert.Equal(first.ParentId, refreshedFolder.ParentId);
         Assert.Equal("Current source name", refreshedFolder.Name);
-        Assert.Same(firstToken, source.RefreshedToken);
+        Assert.Same(firstToken, source.RefreshedWriter);
 
         var newFile = new CatalogDocument
         {
@@ -825,13 +917,13 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public CatalogItem? RefreshedFolder { get; private set; }
-        public ICatalogMediaToken? RefreshedToken { get; private set; }
+        public ILiveSourceWriter? RefreshedWriter { get; private set; }
 
-        public override Task RefreshAsync(CatalogItem folder, ICatalogMediaToken token, IProgress<int>? progress,
+        public override Task RefreshAsync(CatalogItem folder, ILiveSourceWriter writer, IProgress<int>? progress,
             CancellationToken cancellationToken)
         {
             RefreshedFolder = folder;
-            RefreshedToken = token;
+            RefreshedWriter = writer;
             progress?.Report(42);
             Started.SetResult();
             return Finished.Task.WaitAsync(cancellationToken);
@@ -879,39 +971,39 @@ public sealed class LiveSourceIntegrationTests : IDisposable
                 $"{KnownPropertyKeys.LiveSourceConfiguration}.username", $"{KnownPropertyKeys.LiveSourceConfiguration}.password",
                 ..(ProtectOptions ? new[] { $"{KnownPropertyKeys.LiveSourceConfiguration}.options" } : [])];
 
-        public List<ICatalogMediaToken> Tokens { get; } = [];
+        public List<ILiveSourceWriter> Writers { get; } = [];
 
-        public List<ICatalogMediaToken> Revoked { get; } = [];
+        public List<ILiveSourceWriter> Revoked { get; } = [];
 
         public RecordingFolderTask? FolderTask { get; init; }
 
         public IReadOnlyList<SkyCD.SDK.Plugins.IBackgroundTask> CreateBackgroundTasks(
-            CatalogItem folder, ICatalogMediaToken token)
+            CatalogItem folder, ILiveSourceWriter writer)
         {
-            Assert.Contains(token, Tokens);
+            Assert.Contains(writer, Writers);
             return FolderTask is { } task ? [task] : [];
         }
 
         public CatalogItem? LastFolder { get; private set; }
 
-        public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+        public Task RegisterAsync(CatalogItem folder, ILiveSourceWriter writer, CancellationToken cancellationToken)
         {
             LastFolder = folder;
-            Tokens.Add(token);
+            Writers.Add(writer);
             return Task.CompletedTask;
         }
 
-        public virtual Task RefreshAsync(CatalogItem folder, ICatalogMediaToken token, IProgress<int>? progress,
+        public virtual Task RefreshAsync(CatalogItem folder, ILiveSourceWriter writer, IProgress<int>? progress,
             CancellationToken cancellationToken) => Task.CompletedTask;
 
-        public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
+        public Task UnregisterAsync(ILiveSourceWriter writer, CancellationToken cancellationToken)
         {
             if (FolderTask is { } task)
             {
                 Assert.True(task.Stopped.Task.IsCompletedSuccessfully);
             }
 
-            Revoked.Add(token);
+            Revoked.Add(writer);
             return Task.CompletedTask;
         }
     }

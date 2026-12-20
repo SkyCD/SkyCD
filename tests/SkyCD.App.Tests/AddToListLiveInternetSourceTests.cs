@@ -120,9 +120,9 @@ public sealed class AddToListLiveInternetSourceTests
             }), () => Disposals++));
         }
 
-        public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+        public Task RegisterAsync(CatalogItem folder, ILiveSourceWriter token, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 
-        public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task UnregisterAsync(ILiveSourceWriter token, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

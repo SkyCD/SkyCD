@@ -40,11 +40,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
             var document = _tagRepository.Get(_tagId);
             if (document is not null)
             {
-                using var stored = _tagRepository.Collection.GetDocument(_tagId);
-                if (stored is not null)
-                {
-                    _tagRepository.Collection.Delete(stored);
-                }
+                _tagRepository.Delete(_tagId);
             }
 
             return Task.CompletedTask;

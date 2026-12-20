@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using Couchbase.Lite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents.Collections;
 
 namespace SkyCD.Documents.Repository;
 
-public sealed class CatalogPropertiesDocumentRepository : RepositoryBase<CatalogPropertiesDocument>
+public sealed class CatalogPropertiesDocumentRepository : AuditedCatalogRepository<CatalogPropertiesDocument>
 {
     public Func<CatalogPropertiesDocument, CatalogPropertiesDocument>? PrepareForStorage { get; set; }
 

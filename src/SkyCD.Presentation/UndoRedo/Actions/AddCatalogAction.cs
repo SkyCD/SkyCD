@@ -36,11 +36,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
             // Delete all added documents
             foreach (var doc in _addedDocuments)
             {
-                using var document = _repository.Collection.GetDocument(doc.Id);
-                if (document is not null)
-                {
-                    _repository.Collection.Delete(document);
-                }
+                _repository.Delete(doc.Id);
             }
             _repository.InvalidateSnapshot();
 

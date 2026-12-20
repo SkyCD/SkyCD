@@ -21,7 +21,23 @@ public class CatalogDocumentRepository : TreeRepository<CatalogDocument>
 
     public Func<CatalogDocument, CatalogDocument>? PrepareForStorage { get; set; }
 
-    public override void Save(string id, CatalogDocument value)
+    public override void Initialize(Type documentType, string collectionName, Collection collection)
+    {
+        base.Initialize(documentType, collectionName, collection);
+        CatalogActionLog.Initialize(collection);
+    }
+
+    public override void Save(string id, CatalogDocument value) =>
+        CatalogActionLog.Mutate(Collection, id, () => SaveDocument(id, value));
+
+    public override bool Delete(string id)
+    {
+        var deleted = false;
+        CatalogActionLog.Mutate(Collection, id, () => deleted = base.Delete(id));
+        return deleted;
+    }
+
+    private void SaveDocument(string id, CatalogDocument value)
     {
         var prepared = PrepareForStorage?.Invoke(value) ?? value;
         var storageProperties = CatalogPropertyModelRegistry.SerializeCollectionForStorage(prepared.Properties);

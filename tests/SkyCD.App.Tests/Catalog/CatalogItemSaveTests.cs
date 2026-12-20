@@ -497,9 +497,8 @@ public sealed class CatalogItemSaveTests : IDisposable
 
         public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => [];
 
-        public IReadOnlyList<DetailsColumnContribution> DetailsColumns => [];
+        public IReadOnlyList<IDetailsColumn> DetailsColumns => [];
 
-        public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => [];
 
         public IReadOnlyCollection<MenuContribution> MenuContributions => [];
 

@@ -15,6 +15,8 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using SkyCD.SDK.Attributes;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -401,7 +403,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         browserThumbnailProvider = new CatalogThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         this.collectionService = this.collectionRepository is not null
             ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
-                contributedFieldsFactory: BuildContributedSearchFields)
+                contributedFieldsFactory: GetDetailsColumns, projectItem: ToCatalogItem)
             : null;
 
         EnsureSeedData();
@@ -719,7 +721,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshToolbarMenu();
         RefreshTopMenuState();
         RaiseToolbarItemsChanged();
-        DetailsColumnsCatalog.SetContributedColumns(manager.GetDetailsColumns().Select(contribution =>
+        DetailsColumnsCatalog.SetContributedColumns(manager.GetDetailsColumns().Where(contribution => contribution.IsVisibleInDetails).Select(contribution =>
             new DetailsColumnDefinition
             {
                 Id = contribution.Key,
@@ -727,7 +729,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 ValuePath = "Plugin:" + contribution.Key,
                 Width = new Avalonia.Controls.GridLength(140, Avalonia.Controls.GridUnitType.Pixel),
                 ValueSelector = item => item is CatalogDocument document
-                    ? contribution.SelectValue(ToCatalogItem(document))
+                    ? contribution.GetValue(ToCatalogItem(document))
                     : null
             }));
         OnPropertyChanged(nameof(BrowserDetailsColumns));
@@ -736,7 +738,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshBrowserItemsForSelection();
     }
 
-    private CatalogItem ToCatalogItem(CatalogDocument document)
+    private CatalogItem ToCatalogItem(CatalogDocument document) => ToCatalogItem(document, null);
+
+    private CatalogItem ToCatalogItem(CatalogDocument document, string? pluginId)
     {
         var item = CatalogItemProjection.Read(document) with { Path = "/" + document.Name };
         if (catalogSourceHost is null || openCatalogState?.Repository is not { } repository ||
@@ -746,7 +750,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         return catalogSourceHost.BindItem(item, repository, openCatalogState.Generation,
-            () => ObjectDisposedException.ThrowIf(isDisposed, this));
+            () => ObjectDisposedException.ThrowIf(isDisposed, this), pluginId);
     }
 
     private void OnCatalogFeatureDataChanged(object? sender, EventArgs e)
@@ -1439,16 +1443,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public CatalogFindDialogViewModel CreateCatalogFindDialogViewModel() =>
         new(GetAllCatalogEntries(), NavigateToFindResult);
 
-    private IReadOnlyList<ContributedSearchFieldDefinition> BuildContributedSearchFields() =>
-        catalogFeatures?.GetAdvancedSearchFields()
-            .Select(field => new ContributedSearchFieldDefinition(
-                field.Key,
-                field.Title,
-                document => field.Matches(ToCatalogItem(document)),
-                field.SelectValue is null
-                    ? null
-                    : document => field.SelectValue(ToCatalogItem(document))))
-            .ToArray() ?? [];
+    internal IReadOnlyList<IDetailsColumn> GetDetailsColumns() => catalogFeatures?.GetDetailsColumns() ?? [];
 
     public string? ResolveAddToListParentId(AddToListTargetPlacement placement, string? targetParentId)
     {
@@ -4089,7 +4084,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        dialog.InitializeDetailsTabs(catalogFeatures.GetEntryDetailsTabs(entry));
+        dialog.InitializeDetailsTabs(catalogFeatures.GetEntryDetailsTabs(entry, capability =>
+            FindCatalogDocument(entry.Id) is { } document ? ToCatalogItem(document, GetCatalogActor(capability)) : entry));
     }
 
     private string GetObjectComments(string objectKey, string documentId)
@@ -4918,7 +4914,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var contribution = contextContribution is null
             ? menuExtensionManager.GetCommandContribution(commandId)
             : null;
-        var selection = GetFeatureSelection();
+        var menuOwner = menuExtensionManager.GetCommandOwner(commandId);
+        var selection = GetFeatureSelection(menuOwner is null ? null : GetCatalogActor(menuOwner));
         var canExecute = contextContribution is not null
             ? CanExecutePluginMenuContribution(contextContribution, selection)
             : contribution is not null && CanExecutePluginMenuContribution(contribution, selection);
@@ -4930,7 +4927,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         var entryId = selection is [var selected] ? selected.Id
             : ActivePane == ActivePane.Tree ? SelectedTreeNode?.Key : SelectedBrowserItem?.Id ?? SelectedTreeNode?.Key;
 
-        var menuOwner = menuExtensionManager.GetCommandOwner(commandId);
         if (pluginCommandCancellation is not null) { pluginCommandCancellation.Cancel(); return; }
         using var cancellation = new CancellationTokenSource();
         pluginCommandCancellation = cancellation;
@@ -5266,10 +5262,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         return document is null ? null : ToCatalogItem(document);
     }
 
-    private IReadOnlyList<CatalogItem> GetFeatureSelection() =>
+    private IReadOnlyList<CatalogItem> GetFeatureSelection(string? pluginId = null) =>
         ActivePane == ActivePane.Tree
-            ? GetSelectedTreeDocument() is { } entry ? [ToCatalogItem(entry)] : []
-            : GetSelectedBrowserItems().Select(ToCatalogItem).ToArray();
+            ? GetSelectedTreeDocument() is { } entry ? [ToCatalogItem(entry, pluginId)] : []
+            : GetSelectedBrowserItems().Select(entry => ToCatalogItem(entry, pluginId)).ToArray();
+
+    private static string GetCatalogActor(object capability) => capability.GetType().Assembly
+        .GetCustomAttribute<PluginIdAttribute>()?.Id ?? capability.GetType().Assembly.GetName().Name!;
 
     private void RefreshFeatureContextMenus()
     {

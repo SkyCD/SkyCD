@@ -181,8 +181,9 @@ The desktop and CLI hosts namespace collections by plugin ID. The collections su
 without an open catalog. Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates
 an independent collection that is deleted when its handle is disposed.
 
-Use `ICatalogCollection` and live-source folder registration for records that belong to a catalog. Live writes use
-the token issued by the host for the source folder.
+Use `ICatalogCollection` and live-source folder registration for records that belong to a catalog. Live writes use the `ILiveSourceWriter` supplied when the host registers the source folder. The writer
+handles insertion, updates and deletion until the registration ends. Query-based property updates and
+item `SaveAsync` calls use the catalog service directly.
 
 ## Embedded Options configuration (SDK 2.0 migration, #828)
 
@@ -237,8 +238,9 @@ before the first package is published.
 
 ## Navigation into contributed pages (SDK 3.0, #2772)
 
-Request `IUserConfigurationService` from `SkyCD.SDK.Services` in the plugin capability constructor.
-Call `OpenPageAsync` with a `PluginConfigurationDescriptor.ConfigurationId` from that plugin's
+Request `IUserInterfaceService` from `SkyCD.SDK.Services` in the plugin capability constructor.
+The service also exposes `AvailableDetailsColumns` for enabled contributed search fields and disposable status-bar operations.
+Call `OpenOptionsPageAsync` with a `PluginConfigurationDescriptor.ConfigurationId` from that plugin's
 `IPluginConfigurationCapability.Configurations`. The desktop host selects that page in Options and
 the task completes when Options closes. If the page or desktop UI is unavailable, the task completes
 without opening a dialog.
@@ -269,8 +271,8 @@ the file.
   to prepare a temporary selection. Dispose catalogs when finished. Temporary working catalogs
   are removed on disposal. `ICatalogCollection` and `ICatalog.Items` share the queryable
   `ICatalogQueryableCollection<T>` base, which extends `IQueryable<T>` and `ICollection<T>` and provides
-  `FindById`, `FindByIdAsync` and `GetAll`. `ICatalog.Items` exposes mutations as `UpsertAsync`,
-  `DeleteAsync` and `ReplaceAsync`.
+  `FindById`, `FindByIdAsync` and `GetAll`. Use `ExecuteUpdateAsync` to modify existing item
+  properties, `ReplaceAsync` to populate owned catalogs and `ILiveSourceWriter` for live-source records.
 - Categories come from `FileFormatDataLossCategories` (`entries`, `collections`, `statuses`, `loans`,
   `borrowers`, `scanExclusions`, `aiScanExclusions`). Entry item names come from
   `FileFormatDataLossFields`; custom property losses use one item per key named `property:<key>`.
@@ -374,3 +376,12 @@ dotnet test tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj -c Release \
 - [JSON catalog export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Json.Export) compiles against the `SkyCD.SDK` package and demonstrates `IFileExporter`.
 - [Sample Modal](https://github.com/SkyCD/SkyCD.Plugin.Sample.Modal) demonstrates modal registration and typed request/response payload contracts (`IModalPluginCapability`).
 - [Sample Configuration](https://github.com/SkyCD/SkyCD.Plugin.Sample.Config) demonstrates embedded Options drafts (see above).
+
+## Catalog action log
+
+The working Couchbase Lite database stores committed item, catalog property, tag definition and virtual collection changes in the
+`catalog_action_log` collection. Each record identifies its catalog collection and item ID, UTC timestamp,
+actor kind and ID, operation, and previous and resulting stored JSON values. Plugin service writes use
+the registered plugin ID. Host writes use the operating-system user name. The log shares the transaction
+with the corresponding catalog change, so failed and rolled-back operations leave no history entries.
+The collection is independent of working catalog collections and survives closing or replacing a catalog.

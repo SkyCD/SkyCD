@@ -399,7 +399,7 @@ public partial class MainWindowViewModel
             !Equals(folder.Properties.GetValueOrDefault(CatalogItemProjection.SourceTypeProperty), registration.SourceType) ||
             !Equals(folder.Properties.GetValueOrDefault(LiveSourceRoot), registration.PhysicalRoot))
         {
-            throw new InvalidCatalogMediaTokenException();
+            throw new InvalidLiveSourceRegistrationException();
         }
 
         return folder;
@@ -413,7 +413,7 @@ public partial class MainWindowViewModel
             !Equals(document.Properties.GetValueOrDefault(LiveSourceOwner), registration.PluginId) ||
             !Equals(document.Properties.GetValueOrDefault(LiveSourceRecordId), sourceRecordId))
         {
-            throw new InvalidCatalogMediaTokenException();
+            throw new InvalidLiveSourceRegistrationException();
         }
     }
 
@@ -424,7 +424,7 @@ public partial class MainWindowViewModel
             !path.StartsWith('/') || path.Any(char.IsControl) ||
             !string.Equals(LiveRecordId(registration, path), document.Id, StringComparison.Ordinal))
         {
-            throw new InvalidCatalogMediaTokenException();
+            throw new InvalidLiveSourceRegistrationException();
         }
 
         RequireOwnedLiveRecord(document, registration, path);
@@ -484,7 +484,7 @@ public partial class MainWindowViewModel
                     !Equals(existing.Properties.GetValueOrDefault(LiveSourceOwner), registration.PluginId) ||
                     !Equals(existing.Properties.GetValueOrDefault(LiveSourceRoot), registration.FolderId))
                 {
-                    throw new InvalidCatalogMediaTokenException();
+                    throw new InvalidLiveSourceRegistrationException();
                 }
             }
             else

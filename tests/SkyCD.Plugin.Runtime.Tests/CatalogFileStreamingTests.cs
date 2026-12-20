@@ -222,10 +222,6 @@ public sealed class CatalogFileStreamingTests
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public void Dispose() { }
     }
 

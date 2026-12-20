@@ -11,6 +11,8 @@ using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Search;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.Collections;
 
@@ -32,21 +34,24 @@ public sealed class VirtualCollectionService
     private readonly CatalogDocumentRepository catalogRepository;
     private readonly VirtualCollectionDocumentRepository collectionRepository;
     private readonly Func<IReadOnlyList<CatalogDocument>, IReadOnlyList<CatalogDocument>>? projectEntries;
-    private readonly Func<IReadOnlyList<ContributedSearchFieldDefinition>>? contributedFieldsFactory;
+    private readonly Func<IReadOnlyList<IDetailsColumn>>? contributedFieldsFactory;
     private readonly ICatalogSearchFieldProvider? quickFindFieldProvider;
+    private readonly Func<CatalogDocument, CatalogItem>? projectItem;
 
     public VirtualCollectionService(
         CatalogDocumentRepository catalogRepository,
         VirtualCollectionDocumentRepository collectionRepository,
         Func<IReadOnlyList<CatalogDocument>, IReadOnlyList<CatalogDocument>>? projectEntries = null,
-        Func<IReadOnlyList<ContributedSearchFieldDefinition>>? contributedFieldsFactory = null,
-        ICatalogSearchFieldProvider? quickFindFieldProvider = null)
+        Func<IReadOnlyList<IDetailsColumn>>? contributedFieldsFactory = null,
+        ICatalogSearchFieldProvider? quickFindFieldProvider = null,
+        Func<CatalogDocument, CatalogItem>? projectItem = null)
     {
         this.catalogRepository = catalogRepository ?? throw new ArgumentNullException(nameof(catalogRepository));
         this.collectionRepository = collectionRepository ?? throw new ArgumentNullException(nameof(collectionRepository));
         this.projectEntries = projectEntries;
         this.contributedFieldsFactory = contributedFieldsFactory;
         this.quickFindFieldProvider = quickFindFieldProvider;
+        this.projectItem = projectItem;
     }
 
     public IReadOnlyList<VirtualCollectionDocument> GetCollections() =>
@@ -100,11 +105,7 @@ public sealed class VirtualCollectionService
     public void DeleteCollection(string collectionId)
     {
         var collection = GetRequired(collectionId);
-        using var stored = collectionRepository.Collection.GetDocument(collection.Id);
-        if (stored is not null)
-        {
-            collectionRepository.Collection.Delete(stored);
-        }
+        collectionRepository.Delete(collection.Id);
     }
 
     public IReadOnlyList<string> GetEntryIds(string collectionId) =>
@@ -300,7 +301,8 @@ public sealed class VirtualCollectionService
         var entries = catalogRepository.GetAll();
         index.Rebuild(projectEntries?.Invoke(entries) ?? entries);
         var matches = AdvancedCatalogSearchService.SearchAll(
-            index, query, contributedFields: contributedFieldsFactory?.Invoke(), quickFindFieldProvider: quickFindFieldProvider);
+            index, query, contributedFields: contributedFieldsFactory?.Invoke(), quickFindFieldProvider: quickFindFieldProvider,
+            projectItem: projectItem);
         var resolved = new List<CatalogDocument>(matches.Count);
         foreach (var match in matches)
         {

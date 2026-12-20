@@ -7,7 +7,7 @@ using SkyCD.Documents.Exceptions;
 
 namespace SkyCD.Documents.Repository;
 
-public sealed class TagDocumentRepository : RepositoryBase<TagDocument>
+public sealed class TagDocumentRepository : AuditedCatalogRepository<TagDocument>
 {
     public IReadOnlyList<TagDocument> CreateDefaultEntries()
     {

@@ -6,7 +6,7 @@ using Avalonia.VisualTree;
 using DryIoc;
 using SkyCD.App.Views;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Services;
+using SkyCD.App.StatusBar;
 using SkyCD.TestSupport;
 using Xunit;
 using StatusBarControl = SkyCD.UI.Controls.StatusBar.StatusBar;
@@ -27,7 +27,7 @@ public sealed class PluginStatusBarTests
         try
         {
             var bar = window.FindControl<StatusBarControl>("MainStatusBar")!;
-            var service = SkyCD.Core.DependencyInjection.ServiceProvider.ResolveHost<IStatusBarService>();
+            var service = SkyCD.Core.DependencyInjection.ServiceProvider.ResolveHost<DesktopStatusBarService>();
             var originalText = bar.StatusText;
             var originalProgress = bar.IsProgressVisible;
             var originalMaximum = bar.ProgressMax;

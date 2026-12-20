@@ -64,33 +64,11 @@ public sealed class CatalogFeatureExtensionManager
         return decorations;
     }
 
-    /// <summary>Gets every contributed details column, de-duplicated by key and ordered.</summary>
-    public IReadOnlyList<DetailsColumnContribution> GetDetailsColumns() => Aggregate(
+    /// <summary>Gets every contributed column and search-only field, de-duplicated by key and ordered.</summary>
+    public IReadOnlyList<IDetailsColumn> GetDetailsColumns() => Aggregate(
         static capability => capability.DetailsColumns,
         static column => column.Key,
         static column => column.Order);
-
-    /// <summary>Gets every contributed advanced-search field, de-duplicated by key and ordered by title.</summary>
-    public IReadOnlyList<AdvancedSearchFieldContribution> GetAdvancedSearchFields()
-    {
-        var fields = new List<AdvancedSearchFieldContribution>();
-        foreach (var capability in _capabilities)
-        {
-            try
-            {
-                fields.AddRange(capability.AdvancedSearchFields);
-            }
-            catch (Exception exception)
-            {
-                PluginFailure.Publish(capability.GetType(), "catalog", exception);
-            }
-        }
-
-        return fields
-            .DistinctBy(static field => field.Key, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static field => field.Title, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
 
     public IReadOnlyList<ToolbarContribution> GetToolbars(MenuExtensionManager menus) => Aggregate(
         owner => owner.Toolbars.Select(toolbar => toolbar with
@@ -103,8 +81,9 @@ public sealed class CatalogFeatureExtensionManager
         static toolbar => toolbar.Order);
 
     /// <summary>Gets every contributed Properties tab for the entry, de-duplicated by key and ordered.</summary>
-    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) => Aggregate(
-        capability => capability.GetEntryDetailsTabs(entry),
+    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry,
+        Func<ICatalogFeaturePluginCapability, CatalogItem>? bindEntry = null) => Aggregate(
+        capability => capability.GetEntryDetailsTabs(bindEntry?.Invoke(capability) ?? entry),
         static tab => tab.Key,
         static tab => tab.Order);
 

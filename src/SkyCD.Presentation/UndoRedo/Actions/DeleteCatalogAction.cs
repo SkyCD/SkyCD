@@ -110,11 +110,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
 
         private void DeleteFromCollection(string id)
         {
-            using var document = _repository.Collection.GetDocument(id);
-            if (document is not null)
-            {
-                _repository.Collection.Delete(document);
-            }
+            _repository.Delete(id);
         }
 
         private static string DefaultDisplayName(IReadOnlyList<CatalogDocument>? documents)
