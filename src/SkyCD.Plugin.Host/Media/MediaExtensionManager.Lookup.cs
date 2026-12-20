@@ -138,13 +138,11 @@ public sealed partial class MediaExtensionManager
                 ? new MetadataGatheringInput
                 {
                     Path = location,
-                    Query = lookup.Query,
                     MimeType = mimeType
                 }
                 : new MetadataGatheringInput(file.Stream)
                 {
                     Path = file.Path ?? location,
-                    Query = lookup.Query,
                     MimeType = mimeType,
                     FileName = file.FileName
                 };

@@ -65,7 +65,7 @@ gatherer pipeline.
 | `IMediaMetadataCapability`, `ILocalMediaMetadataCapability` | `IMetadataGatherer` with file input (`MetadataGatheringInput` `FileName`, `Path`, `Stream`, `OpenFileStream`) |
 | `IMediaPreviewCapability`, `ILocalMediaPreviewCapability` | `IMetadataGatherer` publishing preview images into the standard catalog properties |
 | `IMediaTargetMetadataCapability` (`Supports`, `CaptureAsync`) | `IMetadataGatherer` over `MetadataGatheringInput` (`IsSupported`, `GatherAsync`) |
-| `IOnlineMetadataSourceCapability` | `IMetadataGatherer` with `MetadataGatheringInput.Path` or `Query`, `SourceId`, `KnownHosts` and `IsOptIn` |
+| `IOnlineMetadataSourceCapability` | `IMetadataGatherer` with `MetadataGatheringInput.Path` and catalog properties, `SourceId`, `KnownHosts` and `IsOptIn` |
 | `IDescriptionGeneratorCapability` | `IMetadataGatherer` writing `KnownPropertyKeys.Description`; metadata suggestions stay on `IProvidesMetadataSuggestions` |
 
 Gatherers declare priority through `GatheringPriority` or the `SkyCD.Metadata.Priority` assembly

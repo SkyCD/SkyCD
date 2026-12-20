@@ -207,7 +207,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         public Action? BeforePublish { get; set; }
         public List<string> Requested { get; } = [];
         public int Calls => Requested.Count;
-        public string? LastQuery { get; private set; }
         public string? LastLanguage { get; private set; }
         public IReadOnlyDictionary<string, object>? LastProperties { get; private set; }
         public string? LastMimeType { get; private set; }
@@ -225,7 +224,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
             CancellationToken cancellationToken)
             {
                 fixture.Requested.Add(id);
-                fixture.LastQuery = input.Query;
                 fixture.LastLanguage = (string)properties["Language"];
                 fixture.LastProperties = new Dictionary<string, object>(properties, StringComparer.OrdinalIgnoreCase);
                 fixture.LastMimeType = input.MimeType;
@@ -386,7 +384,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
 
         await service.EnrichAsync("entry", CancellationToken.None);
 
-        Assert.Equal("Example", online.LastQuery);
+        Assert.Equal("Example", online.LastProperties!["Title"]);
         Assert.Equal("Drama|Horror", online.LastProperties!["Genre"]);
         Assert.Equal("Movie", online.LastProperties!["Type"]);
         Assert.Equal("video/x-matroska", online.LastMimeType);
@@ -484,7 +482,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 
         Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], online.Requested);
-        Assert.Equal("The Film", online.LastQuery);
+        Assert.Equal("The Film.unknown-extension", online.LastProperties!["FileName"]);
         Assert.Equal("123", online.LastProperties!["ImdbId"]);
         Assert.Equal("video/mp4", online.LastMimeType);
         Assert.Equal(0, await online.LastFileStream!.ReadAsync(new byte[1]));
@@ -512,7 +510,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 
         Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], online.Requested);
-        Assert.Equal("The Film", online.LastQuery);
+        Assert.Equal("The Film.unknown-extension", online.LastProperties!["FileName"]);
         Assert.Equal("123", online.LastProperties!["ImdbId"]);
         if (isFile)
         {
@@ -557,7 +555,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal("665202", imdb.ObservedProperties!["ImdbId"]);
         Assert.Equal("video/x-matroska", imdb.ObservedProperties[KnownPropertyKeys.MimeType]);
         Assert.Equal(1L, imdb.ObservedProperties["Length"]);
-        Assert.NotNull(imdb.Query);
         Assert.Equal("Office Olympics", Fields(stack, "entry")["Title"]);
     }
 
@@ -586,14 +583,12 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         public string SourceId => "imdb";
         public string DisplayName => "IMDb";
         public IReadOnlyList<string> KnownHosts => ["imdb.com"];
-        public string? Query { get; private set; }
         public Dictionary<string, object>? ObservedProperties { get; private set; }
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             order.Add(SourceId);
-            Query = input.Query;
             ObservedProperties = new Dictionary<string, object>(properties);
             properties["Title"] = "Office Olympics";
             return Task.FromResult(MetadataGatheringResult.Success(SourceId));
@@ -618,7 +613,8 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 
         Assert.Equal([source], online.LastSourceIds);
-        Assert.Equal("unknown", online.LastQuery);
+        Assert.Equal(filename, online.LastProperties!["FileName"]);
+        Assert.DoesNotContain("Query", online.LastProperties.Keys);
         Assert.Equal(value, online.LastProperties![key]);
         Assert.Equal(mimeType, online.LastMimeType);
         Assert.Equal("Matched title", Fields(stack, entry.Id)["Title"]);
@@ -640,7 +636,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal("123", online.LastProperties!["AniDbId"]);
         Assert.Equal("Series.S01E01", online.LastProperties!["FileName"]);
         Assert.Equal("video/x-msvideo", online.LastMimeType);
-        Assert.NotNull(online.LastQuery);
     }
 
     [Theory]

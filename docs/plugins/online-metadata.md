@@ -16,7 +16,7 @@ every source can be installed, disabled, replaced and versioned on its own.
 - a `DisplayName` for diagnostics;
 - the `KnownHosts` it owns, so a pasted URL can be attributed to the right source;
 - `GatherAsync(MetadataGatheringInput, IDictionary<string, object>, CancellationToken)`, which receives a
-  text `Query` or a source `Path` (filesystem path or URL), plus editable properties. Write named facts into those properties and return provenance through
+  source `Path` (filesystem path or URL) and editable properties. Providers derive search terms from available catalog metadata. Write named facts into those properties and return provenance through
   `MetadataGatheringResult.Success`, or report a lookup failure through
   `MetadataGatheringResult.Failure`. Caller cancellation propagates.
 

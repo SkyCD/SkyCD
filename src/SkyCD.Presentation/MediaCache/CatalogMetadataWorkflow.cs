@@ -114,15 +114,13 @@ public sealed class CatalogMetadataWorkflow
                 properties[key] = value;
         }
 
-        var title = Path.GetFileNameWithoutExtension(entry.Name);
-        var query = properties.GetValueOrDefault("Title") ?? (string.IsNullOrWhiteSpace(title) ? entry.Name : title);
         var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
         using var catalogFile = entry.Type == CatalogDocumentType.File
             ? new MetadataGatheringInput(new CatalogMetadataSource(entry.Size)) { MimeType = contentType }
             : null;
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        using var lookup = new MetadataGatheringInput { Query = providerIds is null ? query : string.Empty };
+        using var lookup = new MetadataGatheringInput();
         foreach (var provider in providers)
         {
             string[] requestedKeys = requestedField is not null ? [requestedField] : (missingFields ?? [])

@@ -300,7 +300,6 @@ public sealed partial class MediaExtensionManager
             GroupKey = template.GroupKey,
             Progress = progress ?? template.Progress,
             Path = template.Path,
-            Query = template.Query,
             MimeType = mimeType,
             IndexSource = template.IndexSource,
             IndexQueue = queue ?? template.IndexQueue
