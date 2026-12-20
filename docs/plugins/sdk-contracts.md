@@ -310,7 +310,7 @@ verifies the ICO and its sizes.
 ## Runtime Discovery
 - Runtime scans assemblies for concrete capability classes with exactly one public constructor.
   It can be parameterless or accept services by their SDK contract types. Supported services include
-  `IPluginIconResolver`, `IHttpClient`, `INetworkAvailability`, and `IPluginDatabaseService`.
+  `IPluginIconResolver`, `IHttpClientService`, `INetworkAvailability`, and `IPluginDatabaseService`.
   Keep helper constructors non-public. In headless hosts, the dialog service declines to open windows
   and returns Cancel for confirmation requests.
 - For custom modal content, use the close callback passed to the `createContent` argument of `ShowAsync`.

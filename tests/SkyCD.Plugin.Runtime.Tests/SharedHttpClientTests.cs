@@ -4,7 +4,6 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Services;
 using Xunit;
 
@@ -19,7 +18,7 @@ public sealed class SharedHttpClientTests
     {
         using var handler = new StubHandler();
         using var client = new HttpClient(handler);
-        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, new TestNetworkAvailability());
+        IHttpClientService http = new SharedHttpClient(client, TimeProvider.System, HostVersion, new TestNetworkAvailability());
         var url = new Uri("https://openlibrary.org/search.json");
 
         Assert.Equal("{}", await http.GetStringAsync(url, CancellationToken.None, TimeSpan.FromMinutes(1)));
@@ -40,7 +39,7 @@ public sealed class SharedHttpClientTests
     {
         using var handler = new StubHandler { StatusCode = HttpStatusCode.BadRequest };
         using var client = new HttpClient(handler);
-        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, new TestNetworkAvailability());
+        IHttpClientService http = new SharedHttpClient(client, TimeProvider.System, HostVersion, new TestNetworkAvailability());
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://example.org/api");
         request.Headers.UserAgent.ParseAdd("PluginTest/1.0");
         request.Content = new ByteArrayContent([0, 255]);
@@ -58,7 +57,7 @@ public sealed class SharedHttpClientTests
     {
         using var handler = new StubHandler();
         using var client = new HttpClient(handler);
-        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, new TestNetworkAvailability());
+        IHttpClientService http = new SharedHttpClient(client, TimeProvider.System, HostVersion, new TestNetworkAvailability());
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             http.GetStringAsync(new Uri("file:///example"), CancellationToken.None));
@@ -71,7 +70,7 @@ public sealed class SharedHttpClientTests
         using var handler = new StubHandler();
         using var client = new HttpClient(handler);
         var network = new TestNetworkAvailability(false);
-        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, network);
+        IHttpClientService http = new SharedHttpClient(client, TimeProvider.System, HostVersion, network);
 
         var pending = http.GetStringAsync(new Uri("https://example.org/"), CancellationToken.None);
         Assert.False(pending.IsCompleted);
@@ -90,7 +89,7 @@ public sealed class SharedHttpClientTests
         using var client = new HttpClient(handler);
         using var cancellation = new CancellationTokenSource();
         var network = new TestNetworkAvailability(false);
-        IHttpClient http = new SharedHttpClient(client, TimeProvider.System, HostVersion, network);
+        IHttpClientService http = new SharedHttpClient(client, TimeProvider.System, HostVersion, network);
 
         var pending = http.GetStringAsync(new Uri("https://example.org/"), cancellation.Token);
         Assert.False(pending.IsCompleted);

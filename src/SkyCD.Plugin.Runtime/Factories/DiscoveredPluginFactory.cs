@@ -13,7 +13,6 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Networking;
 using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Capabilities.Ui;
 using Microsoft.Extensions.Logging;
@@ -50,7 +49,7 @@ public sealed class DiscoveredPluginFactory
             BindPluginService(factory.resolveRuntimeService, plugin.Id)),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
         new(typeof(IArtifactIntelligentService), (factory, _) => () => factory.aiServices),
-        new(typeof(IHttpClient), (factory, _) => () => factory.httpClient.Value),
+        new(typeof(IHttpClientService), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
         new(typeof(IPluginDatabaseService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
         new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
@@ -136,7 +135,7 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<IMimeTypeCollection>? resolveMimeTypeCollection;
     private readonly Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
-    private readonly Lazy<IHttpClient> httpClient;
+    private readonly Lazy<IHttpClientService> httpClient;
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IPluginDatabaseService>? resolveDataStorage;
     private readonly PluginTranslationResolver? resolveTranslations;
@@ -169,7 +168,7 @@ public sealed class DiscoveredPluginFactory
         Func<IPluginIconResolver>? resolveIconResolver = null,
         Version? hostVersion = null,
         INetworkAvailability? networkAvailability = null,
-        Func<IHttpClient>? resolveHttpClient = null,
+        Func<IHttpClientService>? resolveHttpClient = null,
         Func<string, IPluginDatabaseService>? resolveDataStorage = null,
         PluginTranslationResolver? resolveTranslations = null,
         ILoggerFactory? loggerFactory = null,
@@ -198,7 +197,7 @@ public sealed class DiscoveredPluginFactory
         this.resolveFileFormatServiceProvider = resolveFileFormatServiceProvider;
         this.resolveUserInterfaceService = resolveUserInterfaceService ?? (_ => HeadlessUserInterfaceService);
         this.networkAvailability = networkAvailability ?? PlatformNetworkAvailability.Instance;
-        httpClient = new Lazy<IHttpClient>(resolveHttpClient ?? (() => SharedHttpClient.Create(
+        httpClient = new Lazy<IHttpClientService>(resolveHttpClient ?? (() => SharedHttpClient.Create(
             hostVersion ?? Assembly.GetEntryAssembly()?.GetName().Version
             ?? throw new InvalidOperationException("The host assembly version is unavailable."),
             this.networkAvailability)));

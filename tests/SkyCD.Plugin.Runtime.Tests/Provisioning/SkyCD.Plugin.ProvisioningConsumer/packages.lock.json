@@ -4,14 +4,14 @@
     "net10.0": {
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.108, 3.0.0-alpha.108]",
-        "resolved": "3.0.0-alpha.108",
-        "contentHash": "p567e8jYXYyetGCuP9PmLzQwl8BbrVQPfD0qH3NAcg3lwiAw2XV2Zh1F5JCGxEMWxntolTAQSvBfsHt4+2SMsA=="
+        "requested": "[3.0.0-alpha.111, 3.0.0-alpha.111]",
+        "resolved": "3.0.0-alpha.111",
+        "contentHash": "uWsy9Dj8fX3IV5U88b4ReLMryGeVBTy89Lcb5fE6iRcn0iBiYh3wWwo1eDPX53EnfVp3UJ+ux+ro+865VYwgjQ=="
       },
       "skycd.plugin.provisioningprovider": {
         "type": "Project",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.108, 3.0.0-alpha.108]"
+          "SkyCD.SDK": "[3.0.0-alpha.111, 3.0.0-alpha.111]"
         }
       }
     }
