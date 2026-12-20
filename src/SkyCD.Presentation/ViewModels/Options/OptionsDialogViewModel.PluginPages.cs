@@ -34,7 +34,7 @@ public partial class OptionsDialogViewModel
         foreach (var registration in registrations)
         {
             var key = OptionsPluginPage.GetCategoryId(registration.PluginId,
-                registration.Descriptor.ConfigurationId);
+                registration.ConfigurationId);
             available.Add(key);
             if (pluginPages.TryGetValue(key, out var existing)) existing.UpdateRegistration(registration);
             else pluginPages[key] = new OptionsPluginPage(registration, manager, timeout);
@@ -217,104 +217,36 @@ public partial class OptionsDialogViewModel
         NotifySettingsVisibilityChanged();
     }
 
-    private async Task<bool> PreparePluginSettingsAsync(
-        Dictionary<string, IReadOnlyDictionary<string, string?>> settings, List<OptionsSettingCategory> deferred)
+    private async Task<bool> PreparePluginSettingsAsync(List<OptionsSettingCategory> prepared)
     {
         foreach (var category in SettingCategories.Where(category => category.PluginPage?.IsVisited == true).ToArray())
         {
-            var page = category.PluginPage!;
-            var preparation = await page.PrepareAsync();
+            var preparation = await category.PluginPage!.PrepareAsync();
             if (disposed || preparation is null) return false;
-            switch (preparation.Status)
+            if (preparation.Status == PluginPageSaveStatus.Rejected)
             {
-                case PluginPageSaveStatus.Unavailable:
-                    continue;
-                case PluginPageSaveStatus.Rejected:
-                    SettingsSearchText = string.Empty;
-                    SelectedSettingCategory = category;
-                    return false;
-                default:
-                    MergePluginPageSettings(settings, page, preparation.Settings!);
-                    if (page.Content is IDeferredPluginSettings) deferred.Add(category);
-                    break;
+                SettingsSearchText = string.Empty;
+                SelectedSettingCategory = category;
+                return false;
             }
+            if (preparation.Status == PluginPageSaveStatus.Prepared) prepared.Add(category);
         }
         return true;
     }
 
-    private static void MergePluginPageSettings(
-        Dictionary<string, IReadOnlyDictionary<string, string?>> settings,
-        OptionsPluginPage page,
-        IReadOnlyDictionary<string, string?> accepted)
+    private async Task<bool> CommitPluginSettingsAsync(List<OptionsSettingCategory> prepared)
     {
-        var pluginId = page.Registration.PluginId;
-        if (!settings.TryGetValue(pluginId, out var previous))
+        foreach (var category in prepared)
         {
-            settings[pluginId] = accepted;
-            return;
-        }
-
-        // Each draft is loaded independently. Apply only changes relative to this draft's own baseline
-        // so an unchanged value does not replace an edit accepted from another page.
-        var merged = new Dictionary<string, string?>(previous, StringComparer.OrdinalIgnoreCase);
-        foreach (var (key, value) in accepted)
-        {
-            if (!page.InitialSettings.TryGetValue(key, out var initialValue) || value != initialValue)
+            if (disposed) return false;
+            if (!await category.PluginPage!.CommitAsync())
             {
-                merged[key] = value;
-            }
-        }
-
-        foreach (var key in page.InitialSettings.Keys)
-        {
-            if (!accepted.ContainsKey(key))
-            {
-                merged.Remove(key);
-            }
-        }
-
-        settings[pluginId] = merged;
-    }
-
-    private bool CommitDeferredPluginSettings(List<OptionsSettingCategory> deferred)
-    {
-        foreach (var category in deferred.OrderBy(static category =>
-                     (category.PluginPage?.Content as IDeferredPluginSettings)?.CommitOrder ?? 0))
-        {
-            var page = category.PluginPage!;
-            if (page.Content is IDeferredPluginSettings settings && settings.CommitPreparedSettings() is { } error)
-            {
-                page.Error = error;
                 SettingsSearchText = string.Empty;
                 SelectedSettingCategory = category;
                 return false;
             }
         }
-
         return true;
-    }
-
-    private bool SavePluginSettings(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> settings,
-        Func<bool> commitDeferredSettings)
-    {
-        try
-        {
-            return configurationManager is null
-                ? commitDeferredSettings()
-                : configurationManager.SaveSettings(settings, commitDeferredSettings);
-        }
-        catch (Exception exception)
-        {
-            PluginFailure.Publish(GetType(), "configure", exception);
-            var affected = SettingCategories.FirstOrDefault(category => category.PluginPage is { } page && settings.ContainsKey(page.Registration.PluginId));
-            if (affected?.PluginPage is { } page)
-            {
-                page.Error = LocalizationService.Current.Format(TextKeys.PluginConfigurationSaveFailed, page.Registration.PluginName);
-                SettingsSearchText = string.Empty;
-                SelectedSettingCategory = affected;
-            }
-            return false;
-        }
     }
 
     public void Dispose()

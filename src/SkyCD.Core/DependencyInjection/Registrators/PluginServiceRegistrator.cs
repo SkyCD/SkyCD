@@ -215,8 +215,7 @@ public sealed class PluginServiceRegistrator
             catalogModels.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
     }
 
-    public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins,
-        PluginConfigurationStore? configurationStore = null)
+    public static void RegisterServices(IRegistrator registrator, IReadOnlyList<DiscoveredPlugin> plugins)
     {
         var catalogPropertyModels = ReadCatalogPropertyModels(plugins);
         CatalogPropertyModelRegistry.SetPluginModels(catalogPropertyModels.Item, catalogPropertyModels.Catalog);
@@ -237,7 +236,6 @@ public sealed class PluginServiceRegistrator
             ReadMetadataProviders(plugins.Where(static plugin => plugin is not null)));
         registrator.RegisterDelegate<MediaExtensionManager>(resolver => new MediaExtensionManager(
                 metadataProviders.Value,
-                settingsSource: configurationStore is null ? null : configurationStore.GetSettings,
                 logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault),
                 metadataQueue: ProcessMetadataQueue,
                 resolveSuggestions: () => resolver.Resolve<IEnumerable<IProvidesMetadataSuggestions>>()),
@@ -261,11 +259,15 @@ public sealed class PluginServiceRegistrator
 
         // Capture-time settings are read from the configuration store so a persisted change applies to the
         // next scan without restarting the host. Every medium (volume, optical disc) runs through one seam.
-        registrator.RegisterDelegate<MediaTargetExtensionManager>(resolver => new MediaTargetExtensionManager(
+        registrator.RegisterDelegate<MediaTargetExtensionManager>(resolver =>
+        {
+            var configurationStore = resolver.Resolve<PluginConfigurationStore>();
+            return new MediaTargetExtensionManager(
                 metadataProviders.Value.Select(static provider => new MediaTargetProvider(
                     provider.PluginId, provider.PluginVersion, (IMetadataGatherer)provider.Capability)),
-                resolver.Resolve<PluginConfigurationStore>().GetSettings, ProcessMetadataQueue,
-                resolver.Resolve<IndexWorkItemSequence>()),
+                configurationStore.GetSettings, ProcessMetadataQueue,
+                resolver.Resolve<IndexWorkItemSequence>());
+        },
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IMediaTargetMetadataProvider>(
             resolver => resolver.Resolve<MediaTargetExtensionManager>(),

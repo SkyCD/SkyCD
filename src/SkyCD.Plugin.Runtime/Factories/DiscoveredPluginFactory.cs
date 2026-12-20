@@ -27,6 +27,7 @@ using PluginLogger = SkyCD.SDK.Capabilities.Logging.ILogger;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
+using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Hosting;
 using PackageAssemblyAttributes = SkyCD.Runtime.PluginMarketplace.Installation.PluginAssemblyAttributes;
@@ -439,11 +440,9 @@ public sealed class DiscoveredPluginFactory
 
         public IStatusBarProgress ShowStatusProgressBar(double? maximum = null, string? text = null) => NoOpStatusBarProgress.Instance;
 
-        public Task OpenOptionsPageAsync(string pageId, CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return Task.CompletedTask;
-        }
+        public IReadOnlyDictionary<string, SkyCD.SDK.Capabilities.Configuration.IPluginConfigurationPage> AvailableConfigurationPages { get; } =
+            new Dictionary<string, SkyCD.SDK.Capabilities.Configuration.IPluginConfigurationPage>();
+
     }
 
     private sealed class NoOpStatusBarProgress : IStatusBarProgress
@@ -473,9 +472,9 @@ public sealed class DiscoveredPluginFactory
     {
         try
         {
-            if (capability is IPluginConfigurationCapability configuration)
+            if (capability is SkyCD.SDK.Capabilities.Configuration.IPluginConfigurationCapability configuration)
             {
-                _ = configuration.Configurations;
+                _ = configuration.ConfigurationPages;
             }
 
             return true;

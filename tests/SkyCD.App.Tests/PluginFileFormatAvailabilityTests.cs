@@ -53,7 +53,7 @@ public sealed class PluginFileFormatAvailabilityTests : IDisposable
         var configurationStore = new PluginConfiguration.PluginConfigurationStore(repositories.For<PluginConfigurationDocument>());
         // The synchronizer refreshes the global plugin services, so register this test's managers there.
         ServiceProvider.RegisterInstance(pluginManager);
-        ServiceProvider.RegisterInstance(new PluginConfiguration.PluginConfigurationManager(pluginManager, configurationStore));
+        ServiceProvider.RegisterInstance(new PluginConfiguration.PluginConfigurationManager(pluginManager));
         ServiceProvider.ReregisterPluginsService();
     }
 

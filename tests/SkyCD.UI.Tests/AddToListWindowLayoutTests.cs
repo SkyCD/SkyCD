@@ -700,10 +700,9 @@ public sealed class AddToListWindowLayoutTests
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
         public Control Content { get; } = new TextBox { Classes = { "source-field" } };
 
-        public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
-            string? catalogParentId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PluginConfigurationPage?>(new(() => Content,
-                _ => Task.FromResult(new PluginConfigurationResult { Success = true })));
+        public Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath,
+            string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration, CancellationToken cancellationToken = default) =>
+            Task.FromResult<ILiveSourceConfigurationArea>(new SkyCD.TestSupport.TestLiveSourceArea(() => Content, initialConfiguration ?? new TestConfiguration()));
 
         public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
             Task.CompletedTask;

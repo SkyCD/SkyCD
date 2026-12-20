@@ -26,7 +26,6 @@ public sealed partial class MediaExtensionManager
 {
     private readonly MediaProvider[] providers;
     private readonly MediaExecutionLimits limits;
-    private readonly Func<string, IReadOnlyDictionary<string, string?>>? settingsSource;
     private readonly SemaphoreSlim slots;
     private readonly ILogger<MediaExtensionManager>? logger;
     private Func<string?, string?> extensionMimeTypeResolver = BundledMimeTypes.Resolve;
@@ -36,14 +35,12 @@ public sealed partial class MediaExtensionManager
     public MetadataSuggestionsService Suggestions { get; }
 
     public MediaExtensionManager(IEnumerable<MediaProvider> providers, MediaExecutionLimits? limits = null,
-        Func<string, IReadOnlyDictionary<string, string?>>? settingsSource = null,
         ILogger<MediaExtensionManager>? logger = null, MetadataWorkQueue? metadataQueue = null,
         Func<IEnumerable<IProvidesMetadataSuggestions>>? resolveSuggestions = null)
     {
         this.providers = providers.Where(IsMetadataProvider).ToArray();
         lookupProviders = new(() => SelectLookupProviders(this.providers));
         this.limits = limits ?? new MediaExecutionLimits();
-        this.settingsSource = settingsSource;
         this.logger = logger;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.SourceBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(this.limits.ArtifactBytes);
@@ -85,7 +82,6 @@ public sealed partial class MediaExtensionManager
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(effective.SourceBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(effective.ArtifactBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(effective.TimeoutMilliseconds);
-        ApplySettings();
 
         var results = new List<MediaProviderResult>();
         var pipeline = new MetadataPipeline(MetadataQueue, properties ?? new PropertiesCollection());
@@ -189,43 +185,6 @@ public sealed partial class MediaExtensionManager
             // fingerprint, so a missing poster does not spam one error line per file.
             return new MediaProviderResult(provider.PluginId, provider.PluginVersion,
                 gatherer.GetType().FullName!, partial, true, timedOut, FirstLine(exception.Message));
-        }
-    }
-
-    /// <summary>
-    /// Pushes the persisted settings of each plugin to its capability before descriptors are resolved, so a
-    /// configured extension list or an enabled/disabled option is visible to matching and extraction alike.
-    /// </summary>
-    private void ApplySettings()
-    {
-        if (settingsSource is null)
-        {
-            return;
-        }
-
-        var settingsByPlugin = new Dictionary<string, IReadOnlyDictionary<string, string?>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var provider in providers)
-        {
-            if (provider.Capability is not IPluginSettingsConsumer consumer)
-            {
-                continue;
-            }
-
-            try
-            {
-                if (!settingsByPlugin.TryGetValue(provider.PluginId, out var settings))
-                {
-                    settings = settingsSource(provider.PluginId)
-                               ?? new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-                    settingsByPlugin[provider.PluginId] = settings;
-                }
-
-                consumer.ApplySettings(settings);
-            }
-            catch (Exception exception)
-            {
-                PluginFailure.Publish(provider.Capability.GetType(), "media-settings", exception);
-            }
         }
     }
 

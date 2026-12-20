@@ -21,7 +21,7 @@ The two gatherers use `GatherAsync` with `MetadataGatheringInput` and write into
 property dictionary. The preview gatherer publishes PNG bytes under `KnownPropertyKeys.Thumbnail`;
 unsupported or unreadable inputs return `MetadataGatheringResult.Skip` without a thumbnail.
 
-Both extraction capabilities also implement `IPluginSettingsConsumer`, so a saved option applies to the next
+Both extraction capabilities also implement `IPluginSettingsConsumer<TSettings>`, so a saved option applies to the next
 indexing pass without a restart. Discovery uses assembly metadata and implemented capability types only —
 there is no `plugin.json`.
 

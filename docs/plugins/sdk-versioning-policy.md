@@ -122,6 +122,25 @@ The four production configuration plugins and [Sample Configuration](https://git
 the new contract. See [SDK contracts](sdk-contracts.md#embedded-options-configuration-sdk-20-migration-828) for
 threading, draft ownership, cancellation and headless use. Other capability signatures are unchanged.
 
+## SDK 3.0 typed plugin storage and settings (alpha.103)
+
+Plugin-defined models implement `IModel<TId>` and all backed collections implement `IQueryableCollection<T, TId>`.
+Collections have typed identifiers and a `Changed` event that reports successfully committed changes.
+
+| Previous contract | SDK 3.0.0-alpha.103 replacement |
+|---|---|
+| `IPluginDatabaseService.OpenCollection(name)` | `GetCollection<TRecord, TId>(name)` |
+| `CreateTemporaryCollection(name)` | `CreateTemporaryCollection<TRecord, TId>(name)` returning `IPluginTemporaryCollection<TRecord, TId>` |
+| `PluginDocumentRecord` | Plugin-defined `IModel<TId>` |
+| Shared settings dictionary record | `GetSettingsCollection<TSettings, TId>()` |
+| `IPluginConfigurationCapability.Configurations` and configuration request/result/page | `ConfigurationPages` dictionary of `IPluginConfigurationPage` objects whose instances implement validation, commit and abort |
+| `IPluginSettingsConsumer` | Subscribe to `IPluginSettingsCollection<TSettings, TId>.Changed` |
+| `IUserInterfaceService.OpenOptionsPageAsync` | `AvailableConfigurationPages` and `IPluginConfigurationPage.OpenAsync` |
+| `ILiveSource.GetFormFieldsForCreateAsync` | `CreateConfigurationAreaAsync` with an `ILiveSourceConfigurationArea` returning a typed `Configuration` |
+
+Existing stored values remain readable through case-tolerant model deserialization. Plugin IDs, configuration IDs and
+persisted storage keys remain stable.
+
 ## Capability Evolution
 - Additive capability changes should prefer new interfaces (e.g. `IMenuPluginCapabilityV2`) to avoid breaking existing plugins.
 - Host should probe capabilities dynamically at runtime.

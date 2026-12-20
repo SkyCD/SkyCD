@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Host.Tests.Samples;
 
@@ -15,56 +16,42 @@ public enum TestStubMode
     Deferred
 }
 
-public sealed class TestStubConfigurationCapability : IPluginConfigurationCapability
+public sealed class TestStubSettings : IModel<string>
+{
+    public string Id => "settings";
+    public string? Greeting { get; set; }
+}
+
+public sealed class TestStubConfigurationCapability : IPluginConfigurationCapability, IPluginConfigurationPage
 {
     public static TestStubMode Mode { get; set; } = TestStubMode.Success;
     public static bool ThrowOnConfigurationRead { get; set; }
-    public static Task<PluginConfigurationPage>? DeferredPage { get; set; }
+    public static Task<IPluginConfigurationPageInstance>? DeferredPage { get; set; }
+    public string Title => "Test Stub Configuration";
+    public IReadOnlyDictionary<string, IPluginConfigurationPage> ConfigurationPages => ThrowOnConfigurationRead
+        ? throw new MissingMethodException("The configuration contract is unavailable.")
+        : new Dictionary<string, IPluginConfigurationPage> { ["tests.sample.config"] = this };
 
-    public IReadOnlyList<PluginConfigurationDescriptor> Configurations => ThrowOnConfigurationRead
-        ? throw new MissingMethodException(
-            "Method not found: 'Void SkyCD.SDK.Capabilities.Configuration.PluginConfigurationDescriptor..ctor(System.String, System.String)'.")
-        : [new PluginConfigurationDescriptor("tests.sample.config", "Test Stub Configuration")];
+    public Task OpenAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
-        CancellationToken cancellationToken = default)
+    public async Task<IPluginConfigurationPageInstance> CreatePageAsync(CancellationToken cancellationToken = default)
     {
-        if (Mode == TestStubMode.Deferred) return DeferredPage!;
+        if (Mode == TestStubMode.Deferred) return await DeferredPage!;
         if (Mode == TestStubMode.Throw) throw new InvalidOperationException("Test plugin failure during configuration");
-        if (Mode == TestStubMode.Delay) return DelayedPageAsync(cancellationToken);
-        return Task.FromResult(new PluginConfigurationPage(() => new object(), token => AcceptAsync(request, token)));
+        if (Mode == TestStubMode.Delay) await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
+        return new StubInstance();
     }
 
-    private static async Task<PluginConfigurationPage> DelayedPageAsync(CancellationToken token)
+    private sealed class StubInstance : IPluginConfigurationPageInstance
     {
-        await Task.Delay(TimeSpan.FromSeconds(10), token);
-        return new PluginConfigurationPage(() => new object(), _ => Task.FromResult(new PluginConfigurationResult { Success = true }));
-    }
-
-    private static async Task<PluginConfigurationResult> AcceptAsync(
-        PluginConfigurationRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        switch (Mode)
+        public object Content { get; } = new();
+        public bool IsChanged => true;
+        public async Task<bool> ValidateAsync(CancellationToken cancellationToken = default)
         {
-            case TestStubMode.Cancel:
-                return new PluginConfigurationResult
-                {
-                    Success = true,
-                    Canceled = true,
-                    Settings = new Dictionary<string, string?> { ["greeting"] = "New Greeting" }
-                };
-            case TestStubMode.Throw:
-                throw new InvalidOperationException("Test plugin failure during configuration");
-            case TestStubMode.Delay:
-                await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
-                return new PluginConfigurationResult { Success = true };
-            default:
-                return new PluginConfigurationResult
-                {
-                    Success = true,
-                    Settings = new Dictionary<string, string?> { ["greeting"] = "Test" }
-                };
+            if (Mode == TestStubMode.Throw) throw new InvalidOperationException("Test plugin failure during configuration");
+            if (Mode == TestStubMode.Delay) await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
+            return Mode != TestStubMode.Cancel;
         }
+        public Task CommitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

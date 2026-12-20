@@ -105,9 +105,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.100, 3.0.0-alpha.100]",
-        "resolved": "3.0.0-alpha.100",
-        "contentHash": "FgUkhlp7JrYMW338+y5Obb2pUF0C1Jx3WHh2qQOuPLggqw0WbZlTSqfuneMhE5Ysb3AUoUPQTviCQk8b5JX0hQ=="
+        "requested": "[3.0.0-alpha.103, 3.0.0-alpha.103]",
+        "resolved": "3.0.0-alpha.103",
+        "contentHash": "/CgnEYqEWIyIZfY58a8ch7yAvrl2f6Cifk1RJoNFDYOvc35JF3OiHpyegQaZMwdsMocSl2cvVyx7APlB8WtsFA=="
       },
       "System.Reflection.MetadataLoadContext": {
         "type": "Direct",
@@ -305,7 +305,7 @@
           "Couchbase.Lite": "[4.1.3, )",
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
-          "SkyCD.SDK": "[3.0.0-alpha.100, 3.0.0-alpha.100]",
+          "SkyCD.SDK": "[3.0.0-alpha.103, 3.0.0-alpha.103]",
           "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]"
         }
       },
@@ -314,7 +314,7 @@
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
           "MimeDb.Net": "[1.54.0, 1.54.0]",
-          "SkyCD.SDK": "[3.0.0-alpha.100, 3.0.0-alpha.100]"
+          "SkyCD.SDK": "[3.0.0-alpha.103, 3.0.0-alpha.103]"
         }
       }
     }

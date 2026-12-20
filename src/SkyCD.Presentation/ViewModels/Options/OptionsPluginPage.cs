@@ -27,9 +27,7 @@ public enum PluginPageSaveStatus
 }
 
 /// <summary>One visited draft's contribution to an Options save.</summary>
-public sealed record PluginPagePreparation(
-    PluginPageSaveStatus Status,
-    IReadOnlyDictionary<string, string?>? Settings = null);
+public sealed record PluginPagePreparation(PluginPageSaveStatus Status);
 
 /// <summary>Keeps one plugin draft alive across navigation, filtering and pending enable-state changes.</summary>
 public sealed partial class OptionsPluginPage(PluginConfigurationRegistration registration,
@@ -37,20 +35,18 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
 {
     private readonly CancellationTokenSource lifetime = new();
     private Task? loadTask;
-    private PluginConfigurationPage? page;
+    private PluginConfigurationPageSession? page;
     private bool disposed;
     private bool visited;
 
     public PluginConfigurationRegistration Registration { get; private set; } = registration;
-    public string Id => GetCategoryId(Registration.PluginId, Registration.Descriptor.ConfigurationId);
+    public string Id => GetCategoryId(Registration.PluginId, Registration.ConfigurationId);
     public static string GetCategoryId(string pluginId, string configurationId) =>
         $"plugin:{pluginId}/{configurationId}";
-    public string Title => Registration.Descriptor.Title;
-    public string? Group => Registration.Descriptor.Group;
-    public int Order => Registration.Descriptor.Order;
+    public string Title => Registration.Page.Title;
+    public string? Group => Registration.Page.Group;
+    public int Order => Registration.Page.Order;
     public bool IsVisited => visited;
-    internal IReadOnlyDictionary<string, string?> InitialSettings { get; private set; } =
-        new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HostVerticalScrollBarVisibility))]
     private object? content;
@@ -92,7 +88,7 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
         try
         {
             var outcome = await manager.CreatePageAsync(Registration.PluginId,
-                Registration.Descriptor.ConfigurationId, timeout, lifetime.Token);
+                Registration.ConfigurationId, timeout, lifetime.Token);
             if (!outcome.IsSuccess)
             {
                 outcome.Page?.Dispose();
@@ -129,7 +125,6 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
                 return;
             }
 
-            InitialSettings = outcome.Settings;
             page = created;
             Content = view;
         }
@@ -154,15 +149,24 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
         if (page is null || Content is null) return new PluginPagePreparation(PluginPageSaveStatus.Unavailable);
         try
         {
+            if (!page.IsChanged) return new PluginPagePreparation(PluginPageSaveStatus.Unavailable);
             IsLoading = true;
-            var outcome = await manager.AcceptPageAsync(Registration.PluginId, page, timeout, lifetime.Token);
+            var outcome = await manager.ValidatePageAsync(Registration.PluginId, page, timeout, lifetime.Token);
             SetAcceptOutcome(outcome);
             return outcome.IsSuccess
-                ? new PluginPagePreparation(PluginPageSaveStatus.Prepared, outcome.Settings)
+                ? new PluginPagePreparation(PluginPageSaveStatus.Prepared)
                 : new PluginPagePreparation(PluginPageSaveStatus.Rejected);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { return null; }
         finally { IsLoading = false; }
+    }
+
+    public async Task<bool> CommitAsync()
+    {
+        if (disposed || page is null) return false;
+        var outcome = await manager.CommitPageAsync(Registration.PluginId, page, timeout, lifetime.Token);
+        SetAcceptOutcome(outcome);
+        return outcome.IsSuccess;
     }
 
     private void SetLoadFailure(PluginConfigurationOutcome outcome)
@@ -183,7 +187,7 @@ public sealed partial class OptionsPluginPage(PluginConfigurationRegistration re
             PluginConfigurationStatus.TimedOut => LocalizationService.Current.Format(TextKeys.PluginConfigurationTimedOut, Registration.PluginName),
             PluginConfigurationStatus.NotSupported => LocalizationService.Current.Format(TextKeys.PluginConfigurationNotSupported, Registration.PluginName),
             PluginConfigurationStatus.Canceled => LocalizationService.Current.Format(TextKeys.PluginConfigurationCanceled, Registration.PluginName),
-            _ when string.IsNullOrWhiteSpace(outcome.Error) => LocalizationService.Current.Format(TextKeys.PluginConfigurationRejected, Registration.PluginName),
+            _ when string.IsNullOrWhiteSpace(outcome.Error) => string.Empty,
             _ => LocalizationService.Current.Format(TextKeys.PluginConfigurationFailed, Registration.PluginName, outcome.Error)
         };
     }

@@ -191,7 +191,6 @@ public sealed class CliHost(
                 {
                     translations.Refresh(pluginManager.AvailablePlugins);
                     ServiceProvider.ReregisterPluginsService();
-                    ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
                 }
             }
 

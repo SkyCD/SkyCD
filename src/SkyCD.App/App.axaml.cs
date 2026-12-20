@@ -33,6 +33,7 @@ using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.SDK.Capabilities.Ui;
 using SkyCD.Core.DependencyInjection.Registrators;
@@ -228,7 +229,7 @@ public partial class App : Avalonia.Application
         appServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance(catalogHost);
         ServiceProvider.RegisterInstance<PluginCatalogCollectionResolver>(catalogHost.ForPlugin);
-        ServiceProvider.RegisterInstance<UserInterfaceServiceResolver>(pluginId => new UserInterfaceService(pluginId,
+        ServiceProvider.RegisterInstance<UserInterfaceServiceResolver>(_ => new UserInterfaceService(
             ResolveActiveCatalog, ServiceProvider.ResolveHost<DesktopStatusBarService>(),
             () => ApplicationLifetime as IClassicDesktopStyleApplicationLifetime));
         ServiceProvider.RegisterInstance<IFileFormatService>(exportHost.FileFormats);
@@ -309,7 +310,7 @@ public partial class App : Avalonia.Application
         }
     }
 
-    internal sealed class UserInterfaceService(string pluginId, Func<MainWindowViewModel> resolveCatalog,
+    internal sealed class UserInterfaceService(Func<MainWindowViewModel> resolveCatalog,
         DesktopStatusBarService statusBar, Func<IClassicDesktopStyleApplicationLifetime?> resolveDesktop) : IUserInterfaceService
     {
         public IReadOnlyList<IDetailsColumn> AvailableDetailsColumns => resolveCatalog().GetDetailsColumns()
@@ -319,30 +320,39 @@ public partial class App : Avalonia.Application
 
         public IStatusBarProgress ShowStatusProgressBar(double? maximum = null, string? text = null) => statusBar.ShowProgress(maximum, text);
 
-        public Task OpenOptionsPageAsync(string pageId, CancellationToken cancellationToken = default) =>
-            Dispatcher.UIThread.InvokeAsync(() => OpenOptionsPageOnUiThreadAsync(pageId), DispatcherPriority.Normal, cancellationToken)
+        public IReadOnlyDictionary<string, IPluginConfigurationPage> AvailableConfigurationPages =>
+            ServiceProvider.Resolve<PluginConfigurationManager>().GetRegistrations().ToDictionary(
+                registration => OptionsPluginPage.GetCategoryId(registration.PluginId, registration.ConfigurationId),
+                registration => (IPluginConfigurationPage)new RegisteredConfigurationPage(registration.Page,
+                    token => OpenOptionsPageAsync(registration.PluginId, registration.ConfigurationId, token)),
+                StringComparer.OrdinalIgnoreCase);
+
+        private Task OpenOptionsPageAsync(string targetPluginId, string pageId, CancellationToken cancellationToken) =>
+            Dispatcher.UIThread.InvokeAsync(() => OpenOptionsPageOnUiThreadAsync(targetPluginId, pageId), DispatcherPriority.Normal, cancellationToken)
                 .GetTask().Unwrap();
 
-        private Task OpenOptionsPageOnUiThreadAsync(string pageId)
+        private Task OpenOptionsPageOnUiThreadAsync(string targetPluginId, string pageId)
         {
-            if (resolveDesktop() is not { MainWindow: MainWindow mainWindow } desktop)
-            {
-                return Task.CompletedTask;
-            }
-
-            var registration = ServiceProvider.Resolve<PluginConfigurationManager>().GetRegistrations()
-                .FirstOrDefault(candidate =>
-                    string.Equals(candidate.PluginId, pluginId, StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(candidate.Descriptor.ConfigurationId, pageId, StringComparison.OrdinalIgnoreCase));
-            if (registration is null)
-            {
-                return Task.CompletedTask;
-            }
-
+            if (resolveDesktop() is not { MainWindow: MainWindow mainWindow } desktop) return Task.CompletedTask;
+            var registration = ServiceProvider.Resolve<PluginConfigurationManager>().GetRegistrations().FirstOrDefault(candidate =>
+                string.Equals(candidate.PluginId, targetPluginId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(candidate.ConfigurationId, pageId, StringComparison.OrdinalIgnoreCase));
+            if (registration is null) return Task.CompletedTask;
             var owner = desktop.Windows.FirstOrDefault(window => window.IsActive) ?? mainWindow;
-            var category = OptionsPluginPage.GetCategoryId(registration.PluginId, registration.Descriptor.ConfigurationId);
-            return mainWindow.ShowContributedOptionsAsync(category, owner);
+            return mainWindow.ShowContributedOptionsAsync(OptionsPluginPage.GetCategoryId(targetPluginId, pageId), owner);
         }
+
+        private sealed class RegisteredConfigurationPage(IPluginConfigurationPage page,
+            Func<CancellationToken, Task> openAsync) : IPluginConfigurationPage
+        {
+            public string Title => page.Title;
+            public string? Group => page.Group;
+            public int Order => page.Order;
+            public Task<IPluginConfigurationPageInstance> CreatePageAsync(CancellationToken cancellationToken = default) =>
+                page.CreatePageAsync(cancellationToken);
+            public Task OpenAsync(CancellationToken cancellationToken = default) => openAsync(cancellationToken);
+        }
+
     }
 
     private static void InitializeDefaultStatuses(RepositoryManager repositoryManager)

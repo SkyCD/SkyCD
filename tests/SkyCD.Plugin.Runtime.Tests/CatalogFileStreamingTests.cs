@@ -209,6 +209,8 @@ public sealed class CatalogFileStreamingTests
 
     private sealed class FailingRepository(IAsyncEnumerable<CatalogItem> records) : ICatalog, ICatalogItemsCollection
     {
+        public event EventHandler<CatalogItem>? Changed { add { } remove { } }
+
         public string Id => string.Empty;
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public ICatalogItemsCollection Items => this;

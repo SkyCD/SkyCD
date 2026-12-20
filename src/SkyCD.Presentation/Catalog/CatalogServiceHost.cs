@@ -72,6 +72,30 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         await SynchronizeAsync(sources).ConfigureAwait(false);
     }
 
+    internal async Task CreateSourceFolderAsync(ILiveSource selectedSource, int generation, string? parentId,
+        string name, string folderType,
+        ILiveSourceConfigurationModel settings, string? physicalRoot,
+        IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
+    {
+        var matches = sources.Where(source => source.Source.SupportedFolderTypes.Contains(folderType, StringComparer.Ordinal))
+            .ToArray();
+        if (matches.Length > 1)
+        {
+            throw new LiveSourceTypeConflictException(folderType);
+        }
+
+        if (matches is not [var match] || !ReferenceEquals(match.Source, selectedSource))
+        {
+            throw new SourceRecordImportException();
+        }
+
+        var secretProperties = new HashSet<string>((selectedSource as IHasSecretProperties)?.SecretPropertiesNames ?? [],
+            StringComparer.OrdinalIgnoreCase);
+        await resolveViewModel().CreateLiveSourceFolderAsync(generation, parentId, name, folderType, selectedSource.ConfigurationModelType, settings, secretProperties,
+            physicalRoot, cancellationToken).ConfigureAwait(false);
+        await SynchronizeAsync(sources).ConfigureAwait(false);
+    }
+
     internal async Task ReplaceAsync(IAsyncEnumerable<CatalogItem> records,
         IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
     {
@@ -352,6 +376,54 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         : ICatalogCollection, IAsyncEnumerable<ICatalog>
     {
         public ICatalog Active => host.GetDisplayedCatalog(pluginId);
+        private EventHandler<ICatalog>? changed;
+        private ICatalog? previousCatalog;
+        public event EventHandler<ICatalog>? Changed
+        {
+            add
+            {
+                if (changed is null)
+                {
+                    previousCatalog = Active;
+                    host.GetApplicationState().Changed += OnDisplayedChanged;
+                    host.independentCatalogs.Changed += OnIndependentChanged;
+                }
+                changed += value;
+            }
+            remove
+            {
+                changed -= value;
+                if (changed is null)
+                {
+                    host.GetApplicationState().Changed -= OnDisplayedChanged;
+                    host.independentCatalogs.Changed -= OnIndependentChanged;
+                }
+            }
+        }
+
+        private void OnDisplayedChanged(object? sender, OpenCatalogChange change)
+        {
+            var current = Active;
+            if (previousCatalog?.Id == current.Id) return;
+            if (previousCatalog is not null) Publish(previousCatalog);
+            previousCatalog = current;
+            Publish(current);
+        }
+
+        private void OnIndependentChanged(string owner, ICatalog catalog)
+        {
+            if (string.Equals(owner, pluginId, StringComparison.Ordinal)) Publish(catalog);
+        }
+
+        private void Publish(ICatalog item)
+        {
+            if (changed is not { } subscribers) return;
+            foreach (EventHandler<ICatalog> subscriber in subscribers.GetInvocationList())
+            {
+                try { subscriber(this, item); }
+                catch (Exception exception) { SkyCD.SDK.Plugins.PluginFailure.Publish(subscriber.Method.DeclaringType ?? typeof(PluginCatalogCollection), "catalog-change", exception); }
+            }
+        }
 
         public ICatalog? FindById(string id)
         {
@@ -426,6 +498,22 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         }
 
         public ICatalogItemsCollection Items => this;
+        private CatalogItemObserver? observer;
+        public event EventHandler<CatalogItem>? Changed
+        {
+            add
+            {
+                VerifyAccess();
+                var repository = host.GetApplicationState().Repository ?? throw new InvalidOperationException("The catalog is unavailable.");
+                if (observer is null)
+                {
+                    observer = new CatalogItemObserver(repository.Collection, Queryable, this);
+                    host.GetApplicationState().Changed += OnCatalogStateChanged;
+                }
+                observer.Changed += value;
+            }
+            remove { if (observer is not null) observer.Changed -= value; }
+        }
         bool ICollection<CatalogItem>.IsReadOnly => true;
         public OpenCatalogState State => host.GetApplicationState();
         public RepositoryManager? Repositories => null;
@@ -548,7 +636,17 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             CancellationToken cancellationToken = default) =>
             host.ResolveViewModel().DeleteLiveSourceRecordAsync(Validate(token), sourceRecordId, cancellationToken);
 
-        public void Dispose() => disposed = true;
+        private void OnCatalogStateChanged(object? sender, OpenCatalogChange args)
+        {
+            if (boundIdentity.Generation != host.CatalogGeneration) Dispose();
+        }
+
+        public void Dispose()
+        {
+            host.GetApplicationState().Changed -= OnCatalogStateChanged;
+            observer?.Dispose();
+            disposed = true;
+        }
 
         private LiveCatalogRegistration Validate(ICatalogMediaToken token) =>
             !disposed && boundIdentity.Generation == host.CatalogGeneration &&

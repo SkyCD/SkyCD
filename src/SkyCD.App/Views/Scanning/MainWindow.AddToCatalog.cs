@@ -309,7 +309,7 @@ public partial class MainWindow
             try
             {
                 await ServiceProvider.Resolve<CatalogServiceHost>().CreateSourceFolderAsync(internet.LiveSource, generation,
-                    targetParentId, dialogVm.MediaName.Trim(), internet.FolderType, dialogVm.AcceptedLiveInternetSettings,
+                    targetParentId, dialogVm.MediaName.Trim(), internet.FolderType, dialogVm.AcceptedLiveInternetSettings!,
                     physicalRoot: null, App.GetLiveSources(pluginManager), CancellationToken.None);
             }
             catch (Exception exception)

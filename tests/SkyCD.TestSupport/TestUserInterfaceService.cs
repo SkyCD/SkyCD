@@ -17,11 +17,8 @@ public class TestUserInterfaceService : IUserInterfaceService
 
     public IStatusBarProgress ShowStatusProgressBar(double? maximum = null, string? text = null) => NoOpProgress.Instance;
 
-    public virtual Task OpenOptionsPageAsync(string pageId, CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        return Task.CompletedTask;
-    }
+    public virtual IReadOnlyDictionary<string, SkyCD.SDK.Capabilities.Configuration.IPluginConfigurationPage> AvailableConfigurationPages { get; } =
+        new Dictionary<string, SkyCD.SDK.Capabilities.Configuration.IPluginConfigurationPage>();
 
     private sealed class NoOpProgress : IStatusBarProgress
     {

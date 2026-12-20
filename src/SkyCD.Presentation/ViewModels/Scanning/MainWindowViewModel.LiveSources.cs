@@ -150,6 +150,32 @@ public partial class MainWindowViewModel
             }
         }
 
+        var model = CatalogItemProjection.ReadSourceConfiguration(configuration, configurationModelType);
+        await CreateLiveSourceFolderCoreAsync(generation, parentId, name, folderType, model, secretProperties, physicalRoot, cancellationToken);
+    }
+
+    internal Task CreateLiveSourceFolderAsync(int generation, string? parentId, string name, string folderType,
+        Type configurationModelType, ILiveSourceConfigurationModel settings, IReadOnlySet<string> secretProperties,
+        string? physicalRoot, CancellationToken cancellationToken)
+    {
+        if (settings is null || !configurationModelType.IsInstanceOfType(settings)) throw new SourceRecordImportException();
+        var serialized = JsonSerializer.SerializeToElement(settings, configurationModelType, JsonSerializerOptions.Web);
+        foreach (var property in serialized.EnumerateObject())
+        {
+            if (property.Name.StartsWith("skycd.live_source_", StringComparison.OrdinalIgnoreCase) ||
+                InternetSourceRefreshSettings.IsCredentialStorageProperty(property.Name) || CatalogPropertyProtection.IsEncrypted(property.Value))
+                throw new SourceRecordImportException();
+        }
+        return CreateLiveSourceFolderCoreAsync(generation, parentId, name, folderType, settings, secretProperties, physicalRoot, cancellationToken);
+    }
+
+    private async Task CreateLiveSourceFolderCoreAsync(int generation, string? parentId, string name,
+        string folderType, object model, IReadOnlySet<string> secretProperties, string? physicalRoot, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folderType);
+        ValidateSourceSegment(name);
+        var repository = catalogRepository ?? throw new SourceRecordImportException();
+        var properties = new PropertiesCollection();
         if (physicalRoot is not null)
         {
             if (!Path.IsPathFullyQualified(physicalRoot))
@@ -161,7 +187,6 @@ public partial class MainWindowViewModel
             properties[KnownPropertyKeys.Icon] = CatalogDocument.CaptureFolderIconGlyph;
         }
 
-        var model = CatalogItemProjection.ReadSourceConfiguration(configuration, configurationModelType);
         properties[KnownPropertyKeys.LiveSourceConfiguration] = CatalogPropertyProtection.ProtectObject(
             KnownPropertyKeys.LiveSourceConfiguration, model, secretProperties);
         properties[CatalogItemProjection.SourceTypeProperty] = folderType;

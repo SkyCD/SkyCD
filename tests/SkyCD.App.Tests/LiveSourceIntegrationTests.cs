@@ -866,9 +866,9 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
         public LiveSourceType Type { get; init; } = LiveSourceType.InternetSource;
 
-        public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
-            string? catalogParentId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<PluginConfigurationPage?>(null);
+        public Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath,
+            string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration, CancellationToken cancellationToken = default) =>
+            Task.FromResult<ILiveSourceConfigurationArea>(new SkyCD.TestSupport.TestLiveSourceArea(() => new object(), initialConfiguration ?? new TestConfiguration()));
 
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
 

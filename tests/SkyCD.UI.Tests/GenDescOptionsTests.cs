@@ -38,20 +38,22 @@ public sealed class GenDescOptionsTests
             var capabilityType = Assert.Single(assembly.GetTypes(),
                 type => typeof(IPluginConfigurationCapability).IsAssignableFrom(type) && !type.IsAbstract);
             var service = new TranslatorChoices();
-            var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(
-                Activator.CreateInstance(capabilityType, service));
-            using var page = await capability.CreatePageAsync(new PluginConfigurationRequest
-            {
-                ConfigurationId = "gendesc-automatic-translator"
-            });
+            var storage = new InMemoryPluginSettingsStorage("skycd.gendesc");
+            var constructor = capabilityType.GetConstructors().OrderByDescending(candidate => candidate.GetParameters().Length).First();
+            var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(constructor.Invoke(constructor.GetParameters()
+                .Select(parameter => parameter.ParameterType == typeof(ITranslationService) ? (object)service :
+                    parameter.ParameterType == typeof(IPluginDatabaseService) ? storage : parameter.DefaultValue).ToArray()));
+            using var page = await capability.ConfigurationPages["gendesc-automatic-translator"].CreatePageAsync();
             var control = Assert.IsAssignableFrom<UserControl>(page.Content);
             var picker = Assert.IsType<ComboBox>(control.FindControl<ComboBox>("TranslatorPicker"));
             Assert.Equal(3, picker.Items.Count);
             picker.SelectedIndex = 2;
 
-            var saved = await page.AcceptAsync();
-            Assert.True(saved.Success);
-            Assert.Equal("deepl/free", saved.Settings["automaticTranslator"]);
+            Assert.True(await page.ValidateAsync());
+            await page.CommitAsync();
+            using var reopened = await capability.ConfigurationPages["gendesc-automatic-translator"].CreatePageAsync();
+            var reopenedControl = Assert.IsAssignableFrom<UserControl>(reopened.Content);
+            Assert.Equal(2, Assert.IsType<ComboBox>(reopenedControl.FindControl<ComboBox>("TranslatorPicker")).SelectedIndex);
         }
         finally
         {
@@ -82,14 +84,11 @@ public sealed class GenDescOptionsTests
         try
         {
             var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
-            var plugin = new DiscoveredPluginFactory().BuildFromAssembly(assembly);
+            var plugin = new DiscoveredPluginFactory(resolveDataStorage: _ => new InMemoryPluginSettingsStorage()).BuildFromAssembly(assembly);
             var capability = Assert.Single(plugin.Capabilities.OfType<IPluginConfigurationCapability>());
             capability.GetType().GetProperty("TemplateDirectory", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(capability, workspace.Root);
-            using var page = await capability.CreatePageAsync(new PluginConfigurationRequest
-            {
-                ConfigurationId = "gendesc-info-files"
-            });
+            using var page = await capability.ConfigurationPages["gendesc-info-files"].CreatePageAsync();
             var view = Assert.IsAssignableFrom<UserControl>(page.Content);
             var window = new Window { Content = view, Width = 720, Height = 440 };
             try
@@ -141,11 +140,11 @@ public sealed class GenDescOptionsTests
         try
         {
             var assembly = context.LoadEntry(Path.Combine(directory, "SkyCD.Plugin.Feature.GenDesc.dll"));
-            var plugin = new DiscoveredPluginFactory().BuildFromAssembly(assembly);
+            var plugin = new DiscoveredPluginFactory(resolveDataStorage: _ => new InMemoryPluginSettingsStorage()).BuildFromAssembly(assembly);
             var capability = Assert.Single(plugin.Capabilities.OfType<IPluginConfigurationCapability>());
             capability.GetType().GetProperty("TemplateDirectory", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(capability, workspace.Root);
-            using var page = await capability.CreatePageAsync(new PluginConfigurationRequest { ConfigurationId = configurationId });
+            using var page = await capability.ConfigurationPages[configurationId].CreatePageAsync();
             var view = Assert.IsAssignableFrom<UserControl>(page.Content);
             Assert.Equal(ScrollBarVisibility.Disabled, ScrollViewer.GetVerticalScrollBarVisibility(view));
             var window = new Window { Content = view, Width = 720, Height = 440 };
@@ -232,7 +231,8 @@ public sealed class GenDescOptionsTests
                 var editorId = Assert.IsType<string>(viewModel.GetType().GetProperty("EditorId")!.GetValue(viewModel));
                 var file = Path.Combine(workspace.Root, editorId + ".tpl");
                 Assert.DoesNotContain("{{ Year }}", File.ReadAllText(file).Split('\n').Last());
-                Assert.True((await page.AcceptAsync(default)).Success);
+                Assert.True(await page.ValidateAsync());
+                await page.CommitAsync();
                 Assert.EndsWith("{{ Year }}", File.ReadAllText(file));
             }
             finally { window.Close(); }

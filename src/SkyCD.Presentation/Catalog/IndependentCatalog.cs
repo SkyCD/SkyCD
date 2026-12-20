@@ -72,6 +72,12 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     public string? FileFormatId => null;
     public bool HasUnsavedChanges => false;
     public ICatalogItemsCollection Items => this;
+    private CatalogItemObserver? observer;
+    public event EventHandler<CatalogItem>? Changed
+    {
+        add => (observer ??= new CatalogItemObserver(state.Repository!.Collection, Queryable, this)).Changed += value;
+        remove { if (observer is not null) observer.Changed -= value; }
+    }
     public OpenCatalogState State => state;
     public RepositoryManager Repositories { get; }
     public bool IsTemporary => temporary;
@@ -249,6 +255,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         try
         {
             if (disposed) return;
+            observer?.Dispose();
 
             var repository = state.Repository!;
             try

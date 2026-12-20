@@ -63,6 +63,33 @@ public sealed class IndependentCatalogTests
     }
 
     [Fact]
+    public async Task CatalogCollectionAndItemsPublishSuccessfulChanges()
+    {
+        using var sandbox = new AppDataSandbox();
+        using var container = new Container();
+        new CouchbaseServiceRegistrator().RegisterServices(container);
+        var databases = container.Resolve<DatabaseManager>();
+        using var host = new CatalogServiceHost(new OpenCatalogState(), () => throw new InvalidOperationException(),
+            (_, exception) => throw exception, catalogDatabases: databases);
+        var catalogs = host.ForPlugin("catalog-test");
+        var catalogChanges = new System.Collections.Generic.List<string>();
+        catalogs.Changed += (_, model) => catalogChanges.Add(model.Id);
+        using var catalog = catalogs.CreateTemporary();
+        Assert.Equal(catalog.Id, Assert.Single(catalogChanges));
+        var notifications = System.Threading.Channels.Channel.CreateUnbounded<CatalogItem>();
+        catalog.Items.Changed += (_, item) => notifications.Writer.TryWrite(item);
+        var item = new CatalogItem("item", "First", CatalogItemKind.File);
+        await catalog.Items.ReplaceAsync(new[] { item }.ToAsyncEnumerable());
+        Assert.Equal("First", (await notifications.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5))).Name);
+        await catalog.Items.ReplaceAsync(new[] { item with { Name = "Updated" } }.ToAsyncEnumerable());
+        Assert.Equal("Updated", (await notifications.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5))).Name);
+        await catalog.Items.ReplaceAsync(Array.Empty<CatalogItem>().ToAsyncEnumerable());
+        Assert.Equal("Updated", (await notifications.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5))).Name);
+        catalog.Dispose();
+        Assert.Equal([catalog.Id, catalog.Id], catalogChanges);
+    }
+
+    [Fact]
     public async Task CatalogItemsSupportIndexerAndCollectionMutations()
     {
         using var sandbox = new AppDataSandbox();

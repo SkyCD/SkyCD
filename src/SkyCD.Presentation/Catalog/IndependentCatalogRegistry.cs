@@ -12,6 +12,7 @@ internal sealed class IndependentCatalogRegistry(DatabaseManager? databases, Fun
     private readonly object gate = new();
     private readonly Dictionary<string, (string Owner, IndependentCatalog Catalog)> catalogs = new(StringComparer.Ordinal);
     private bool disposed;
+    public event Action<string, ICatalog>? Changed;
 
     public ICatalog Get(string pluginId, string catalogId)
     {
@@ -56,6 +57,7 @@ internal sealed class IndependentCatalogRegistry(DatabaseManager? databases, Fun
             var manager = databases ?? throw new InvalidOperationException("Independent catalog storage is unavailable.");
             var catalog = new IndependentCatalog(manager, catalogId, temporary, resolveSecretNames, Remove);
             catalogs.Add(catalogId, (pluginId, catalog));
+            Changed?.Invoke(pluginId, catalog);
             return catalog;
         }
     }
@@ -67,6 +69,7 @@ internal sealed class IndependentCatalogRegistry(DatabaseManager? databases, Fun
             if (catalogs.TryGetValue(catalog.Id, out var entry) && ReferenceEquals(entry.Catalog, catalog))
             {
                 catalogs.Remove(catalog.Id);
+                Changed?.Invoke(entry.Owner, catalog);
             }
         }
     }

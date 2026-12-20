@@ -427,6 +427,8 @@ public sealed class DiscoveredPluginFactoryTests
 
     private sealed class StubCatalogCollection : ICatalogCollection
     {
+        public event EventHandler<ICatalog>? Changed { add { } remove { } }
+
         private readonly StubCatalog catalog = new();
         private readonly IQueryable<ICatalog> query;
 
@@ -448,6 +450,8 @@ public sealed class DiscoveredPluginFactoryTests
 
     private sealed class StubCatalog : ICatalog, ICatalogItemsCollection
     {
+        public event EventHandler<CatalogItem>? Changed { add { } remove { } }
+
         private readonly IQueryable<CatalogItem> query = Array.Empty<CatalogItem>().AsQueryable();
 
         public SkyCD.SDK.Properties.PropertiesCollection Properties => new();
