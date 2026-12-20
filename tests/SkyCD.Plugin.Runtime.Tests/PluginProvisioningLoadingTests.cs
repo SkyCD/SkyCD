@@ -4,9 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
-using DryIoc;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -39,36 +37,40 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
         workspace.Dispose();
     }
 
-    [Fact]
-    public void InstalledProvider_IsInjectedReinjectedAndDroppedAtRuntime()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InstalledProvider_IsInjectedReinjectedAndDroppedAtRuntime(bool separateRoots)
     {
         var root = workspace.CreateDirectory("plugins");
-        CopyPlugin(root, "provider", "ProvisioningProvider.dll");
-        CopyPlugin(root, "consumer", "ProvisioningConsumer.dll");
+        var providerRoot = CopyPlugin(root, "provider", "ProvisioningProvider.dll");
+        var consumerRoot = CopyPlugin(root, "consumer", "ProvisioningConsumer.dll");
+        var configuredRoots = separateRoots ? string.Join(Path.PathSeparator, consumerRoot, providerRoot) : root;
         var manager = CreateManager();
         manager.SavePluginEnabledStates([(ConsumerId, true)]);
 
-        manager.Discover(root, HostVersion);
-        DisposeAll(Handoff(manager));
+        manager.Discover(configuredRoots, HostVersion);
         var firstConsumerCapability = Assert.Single(Consumer(manager).Capabilities);
         var firstProviderCapability = Assert.Single(Provider(manager).Capabilities);
         Assert.Same(firstProviderCapability, Injected(firstConsumerCapability));
-        Assert.Equal(1, Initializations(firstConsumerCapability));
+        Assert.Same(firstProviderCapability, ProviderOwned(firstConsumerCapability));
+        Assert.NotSame(AssemblyLoadContext.GetLoadContext(firstProviderCapability.GetType().Assembly),
+            AssemblyLoadContext.GetLoadContext(firstConsumerCapability.GetType().Assembly));
         var namedInstance = firstConsumerCapability.GetType().GetProperty("NamedInstance")!.GetValue(firstConsumerCapability);
         Assert.Equal("NamedProviderService", namedInstance?.GetType().Name);
         Assert.False(namedInstance is IPluginCapability);
 
         // Every discovery pass rebuilds the collectible assemblies and wires the fresh consumer.
-        manager.Discover(root, HostVersion);
-        DisposeAll(Handoff(manager));
+        manager.Discover(configuredRoots, HostVersion);
         var secondConsumerCapability = Assert.Single(Consumer(manager).Capabilities);
         var secondProviderCapability = Assert.Single(Provider(manager).Capabilities);
         Assert.NotSame(firstConsumerCapability, secondConsumerCapability);
         Assert.Same(secondProviderCapability, Injected(secondConsumerCapability));
+        Assert.Same(secondProviderCapability, ProviderOwned(secondConsumerCapability));
 
         // Disabling the provider deactivates the consumer, which keeps the object it was given.
         manager.SavePluginEnabledStates([(ProviderId, false)]);
-        manager.Discover(root, HostVersion);
+        manager.Discover(configuredRoots, HostVersion);
         Assert.DoesNotContain(manager.Plugins, plugin => plugin.Id == ConsumerId);
         Assert.Same(secondProviderCapability, Injected(secondConsumerCapability));
 
@@ -108,12 +110,11 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
         (WeakReference Assembly, AssemblyLoadContext Context) DiscoverConsumer()
         {
             manager.Discover(root, HostVersion);
-            var containers = Handoff(manager);
             var consumerCapability = Assert.Single(Consumer(manager).Capabilities);
             Assert.Same(Assert.Single(Provider(manager).Capabilities), Injected(consumerCapability));
+            Assert.Same(Assert.Single(Provider(manager).Capabilities), ProviderOwned(consumerCapability));
             var assembly = consumerCapability.GetType().Assembly;
             var context = AssemblyLoadContext.GetLoadContext(assembly)!;
-            DisposeAll(containers);
             return (new WeakReference(assembly), context);
         }
     }
@@ -139,19 +140,8 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
     private static object? Injected(IPluginCapability capability) =>
         capability.GetType().GetProperty("Injected")!.GetValue(capability);
 
-    private static int Initializations(IPluginCapability capability) =>
-        (int)capability.GetType().GetProperty("Initializations")!.GetValue(capability)!;
-
-    private static IReadOnlyList<IContainer> Handoff(PluginManager manager) =>
-        PluginServiceRegistrator.InitializeRequiredPluginConsumers(manager.Plugins.ToList());
-
-    private static void DisposeAll(IReadOnlyList<IContainer> containers)
-    {
-        foreach (var container in containers)
-        {
-            container.Dispose();
-        }
-    }
+    private static object? ProviderOwned(IPluginCapability capability) =>
+        capability.GetType().GetProperty("ProviderOwned")!.GetValue(capability);
 
     private static string CopyPlugin(string root, string folder, string source)
     {

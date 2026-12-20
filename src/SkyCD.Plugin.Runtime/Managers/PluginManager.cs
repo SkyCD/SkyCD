@@ -246,7 +246,7 @@ public sealed class PluginManager(
     {
         var discovered = new DiscoveredPluginCollection();
         var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var assemblies = assembliesListFactory.BuildFromPaths(directories, cancellationToken);
+        var assemblies = assembliesListFactory.BuildFromPaths(directories, cancellationToken, hostVersion);
         cancellationToken.ThrowIfCancellationRequested();
 
         foreach (var assembly in bundledAssemblies.Concat(assemblies).Distinct())

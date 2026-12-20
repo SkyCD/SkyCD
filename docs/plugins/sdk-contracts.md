@@ -49,20 +49,12 @@ requests to the translator selected in its Options page. Providers implement `IA
 
 ## Plugin-to-plugin capability provisioning
 
-A plugin that builds on another plugin adds a NuGet reference to the package that exposes the provider's contract and
-implements `IRequiredPluginConsumer` (`SkyCD.SDK.Capabilities.Provisioning`) on the capability that needs
-it. The consumer names the provider plugin through `ProviderId`; the provider's package contributes that id
-and exposes the service contract the consumer asks for.
+A consumer declares each provider with `[assembly: RequiredPlugin("provider.id")]` and requests
+`IPluginServiceContainer` in its capability constructor.
 
-- The host hands each enabled consumer an `IPluginServiceContainer` backed by the provider plugin's own DI
-  container; the consumer calls `GetService<TService>()` for the contract it depends on. The host never
-  scans, ranks or falls back to another plugin, so the package graph alone decides the provider.
-  Automatic translation consumers use the host translation service.
-- The provider id counts as a plugin requirement, like `[assembly: RequiredPlugin("provider.id")]`: the
-  consumer is not activated while that plugin is missing, disabled or itself gated, and a provider enabled
-  later is picked up on the next discovery pass.
-- The hook accepts `null` for a context without a provider, so implementations must tolerate an absent
-  provider; a gated consumer stays inactive instead of being injected empty-handed.
+- The container resolves typed capability services and named services from enabled declared dependencies
+  in declaration order. Resolve services when performing work after activation. Missing services return null.
+- A consumer remains inactive if a required provider is missing, disabled or itself gated.
 - A requirement chain that contains a cycle leaves every plugin in the cycle inactive. Options reports the
   missing provider as an unavailable dependency and keeps the consumer disabled until it is enabled.
 

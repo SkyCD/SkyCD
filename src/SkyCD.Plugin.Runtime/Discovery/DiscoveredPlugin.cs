@@ -76,8 +76,7 @@ public sealed class DiscoveredPlugin
     /// </summary>
     public IReadOnlyList<string> ReplacedPluginIds { get; init; } = [];
 
-    /// <summary>Provider plugin ids the plugin requests through the SDK provisioning hook.</summary>
-    public IReadOnlyList<string> RequiredProviderIds => RequiredPluginConsumers.GetProviderIds(Capabilities);
+    internal DependencyPluginServiceContainer? DependencyServices { get; init; }
 
     public void RegisterPluginServices(IRegistrator registrator)
     {
@@ -118,7 +117,7 @@ public sealed class DiscoveredPlugin
             InstallFolder = string.IsNullOrWhiteSpace(AssemblyLocation)
                 ? string.Empty
                 : Path.GetDirectoryName(AssemblyLocation) ?? string.Empty,
-            IsEnabled = RequiredPluginIds.Count == 0 && RequiredProviderIds.Count == 0,
+            IsEnabled = RequiredPluginIds.Count == 0,
             IsAvailable = true,
             LastDiscoveredAt = DateTimeOffset.UtcNow
         };

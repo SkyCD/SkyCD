@@ -661,12 +661,7 @@ public partial class MainWindow
         {
             IsAvailable = discovered is not null,
             IsHostIncompatible = descriptor.IsHostIncompatible,
-            RequiredPluginIds = discovered is null
-                ? []
-                : discovered.RequiredPluginIds
-                    .Concat(discovered.RequiredProviderIds)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToArray()
+            RequiredPluginIds = discovered?.RequiredPluginIds ?? []
         };
     }
 

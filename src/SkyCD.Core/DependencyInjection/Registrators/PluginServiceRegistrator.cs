@@ -43,7 +43,6 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Ui;
 
@@ -163,55 +162,6 @@ public sealed class PluginServiceRegistrator
             Path.Combine(stateRoot, "staging", hostVersion));
     }
 
-    /// <summary>
-    /// Gives every enabled consumer the service container of the provider plugin its contract names. Each
-    /// container resolves only that plugin's registrations; the caller disposes them when the plugin set
-    /// is replaced, so the previous discovery's instances can unload.
-    /// </summary>
-    public static IReadOnlyList<IContainer> InitializeRequiredPluginConsumers(IReadOnlyList<DiscoveredPlugin> plugins)
-    {
-        ArgumentNullException.ThrowIfNull(plugins);
-        var containers = new Dictionary<string, IContainer>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var plugin in plugins.Where(static plugin => plugin is not null))
-        {
-            var container = new Container();
-            plugin.RegisterPluginServices(container);
-            foreach (var (key, service) in plugin.NamedServices)
-            {
-                container.RegisterInstance<object>(service, serviceKey: key,
-                    ifAlreadyRegistered: IfAlreadyRegistered.Keep);
-            }
-            containers[plugin.Id] = container;
-        }
-
-        foreach (var plugin in plugins.Where(static plugin => plugin is not null))
-        {
-            foreach (var consumer in plugin.Capabilities.OfType<IRequiredPluginConsumer>())
-            {
-                IContainer? provider = null;
-                if (!string.Equals(plugin.Id, consumer.ProviderId, StringComparison.OrdinalIgnoreCase))
-                {
-                    containers.TryGetValue(consumer.ProviderId, out provider);
-                }
-
-                consumer.InitializeRequiredPlugin(provider is null ? null : new PluginServiceContainer(provider));
-            }
-        }
-
-        return containers.Values.ToArray();
-    }
-
-    private sealed class PluginServiceContainer(IContainer container) : IPluginServiceContainer
-    {
-        public TService? GetService<TService>()
-            where TService : class =>
-            container.Resolve<TService>(IfUnresolved.ReturnDefault);
-
-        public object? GetService(string key) =>
-            container.Resolve<object>(serviceKey: key, ifUnresolved: IfUnresolved.ReturnDefault);
-    }
-
     private static IReadOnlyList<MediaProvider> ReadMetadataProviders(IEnumerable<DiscoveredPlugin> plugins)
     {
         var providers = new List<MediaProvider>();
@@ -282,7 +232,7 @@ public sealed class PluginServiceRegistrator
         discoveredPlugins.AddRange(plugins.Where(static plugin => plugin is not null));
         discoveredPlugins.RegisterPluginServices(registrator);
 
-        // Defer capability reads until a manager is resolved, after the host has initialized plugin consumers.
+        // Defer capability reads until a manager is resolved.
         var metadataProviders = new Lazy<IReadOnlyList<MediaProvider>>(() =>
             ReadMetadataProviders(plugins.Where(static plugin => plugin is not null)));
         registrator.RegisterDelegate<MediaExtensionManager>(resolver => new MediaExtensionManager(
