@@ -28,7 +28,7 @@ public partial class MainWindowViewModel
     private readonly Dictionary<string, ToolbarPositionDocument> toolbarPositions = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyList<ToolbarContribution> PluginToolbars =>
-        (catalogFeatures?.GetToolbars() ?? [])
+        (catalogFeatures?.GetToolbars(menuExtensionManager) ?? [])
         .Where(toolbar => !string.IsNullOrWhiteSpace(toolbar.Id)
             && !toolbar.Id.Equals(FileToolbarId, StringComparison.OrdinalIgnoreCase))
         .ToArray();
@@ -263,15 +263,17 @@ public partial class MainWindowViewModel
     private IReadOnlyList<ToolbarCommandDescriptor> BuildPluginToolbarCommands(ToolbarContribution toolbar, bool trackSelection)
     {
         var features = catalogFeatures!;
-        return features.GetToolbarCommands(toolbar.Id)
-            .Select(binding =>
+        var menus = menuExtensionManager;
+        return toolbar.Buttons.DistinctBy(button => button.CommandId, StringComparer.OrdinalIgnoreCase)
+            .Select(button =>
             {
-                var (button, contribution, executeAsync) = binding;
+                var contribution = menus.GetContextMenuContribution(button.CommandId)!;
                 var command = new AsyncRelayCommand(
-                    token => ReferenceEquals(features, catalogFeatures)
-                        ? ExecuteFeatureEntryCommandAsync(selection => executeAsync(selection, token))
+                    () => ReferenceEquals(features, catalogFeatures) && ReferenceEquals(menus, menuExtensionManager)
+                        ? ExecutePluginMenuCommandAsync(contribution.CommandId, fromContextMenu: true)
                         : Task.CompletedTask,
-                    () => ReferenceEquals(features, catalogFeatures) && CanExecuteFeatureCommand(contribution));
+                    () => ReferenceEquals(features, catalogFeatures) && ReferenceEquals(menus, menuExtensionManager)
+                        && CanExecutePluginMenuContribution(contribution));
                 if (trackSelection)
                 {
                     toolbarPluginCommands.Add(command);

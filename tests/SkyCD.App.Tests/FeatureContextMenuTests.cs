@@ -15,80 +15,17 @@ namespace SkyCD.App.Tests;
 
 public class FeatureContextMenuTests
 {
-    [Fact]
-    public void EntryCommandsAlreadyInAMenuGroup_AreNotRepeatedInTheContextMenu()
-    {
-        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var plugin = new FakeFeaturePlugin(
-            commands:
-            [
-                new EntryCommandContribution("demo.first", "First", 10),
-                new EntryCommandContribution("demo.second", "Second", 20)
-            ],
-            menus:
-            [
-                new MenuContribution("demo.first", "First", "Demo", 10),
-                new MenuContribution("demo.second", "Second", "Demo", 20),
-                new MenuContribution("demo.contacts", "Contacts", "Demo", 30)
-            ]);
-        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
-        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
-        SelectFirstBrowserItem(vm);
-
-        var group = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "feature_Demo");
-
-        Assert.Equal(["First", "Second", "Contacts"], group.Items.Select(item => item.Header));
-        Assert.DoesNotContain(vm.BrowserContextMenuItems, item => item.Key == "demo.first");
-    }
-
-    [Fact]
-    public async Task FeatureMenu_RunsRegisteredEntryCommandFromItsOwner()
-    {
-        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var plugin = new FakeFeaturePlugin(
-            commands: [new EntryCommandContribution("demo.open", "Open", 10) { AppliesTo = _ => true }],
-            menus: [new MenuContribution("demo.open", "Open", "Demo", 10)]);
-        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
-        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
-        SelectFirstBrowserItem(vm);
-
-        var group = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "feature_Demo");
-        var command = Assert.Single(group.Items);
-        Assert.True(command.IsEnabled);
-
-        await vm.ExecutePluginMenuCommandAsync(command.Key!);
-
-        Assert.Equal(1, plugin.EntryExecutions);
-        Assert.Equal(0, plugin.MenuExecutions);
-    }
-
-    [Fact]
-    public void EntryCommandsWithoutAMenuGroup_AppearDirectlyInTheContextMenu()
-    {
-        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var plugin = new FakeFeaturePlugin(
-            commands: [new EntryCommandContribution("demo.first", "First", 10)],
-            menus: []);
-        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
-        SelectFirstBrowserItem(vm);
-
-        var item = Assert.Single(vm.BrowserContextMenuItems, entry => entry.Key == "demo.first");
-
-        Assert.Equal("First", item.Header);
-        Assert.DoesNotContain(vm.BrowserContextMenuItems, entry => entry.Key != null && entry.Key.StartsWith("feature_"));
-    }
-
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public void ContextMenus_NeverShowConsecutiveOrEdgeSeparators(bool hasMenuGroup, bool hasEntryCommand)
+    public void ContextMenus_NeverShowConsecutiveOrEdgeSeparators(bool hasMenuGroup, bool hasContextCommand)
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var plugin = new FakeFeaturePlugin(
-            commands: hasEntryCommand ? [new EntryCommandContribution("demo.action", "Action", 10)] : [],
-            menus: hasMenuGroup ? [new MenuContribution("demo.contacts", "Contacts", "Demo", 10)] : []);
+            menus: hasMenuGroup ? [new MenuContribution("demo.contacts", "Contacts", "Demo", 10)] : [],
+            contextMenus: hasContextCommand ? [new MenuContribution("demo.action", "Action", Order: 10)] : []);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
@@ -102,7 +39,6 @@ public class FeatureContextMenuTests
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var plugin = new FakeFeaturePlugin(
-            commands: [],
             menus: [new MenuContribution("demo.contacts", "Contacts", "Demo", 10)]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
@@ -121,7 +57,6 @@ public class FeatureContextMenuTests
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var plugin = new FakeFeaturePlugin(
-            commands: [],
             menus: [],
             contextMenus:
             [
@@ -148,7 +83,6 @@ public class FeatureContextMenuTests
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var plugin = new FakeFeaturePlugin(
-            commands: [],
             menus: [new MenuContribution("demo.legacy", "Legacy", "Locations", 5)],
             contextMenus: [new MenuContribution("demo.current", "Current", "Locations", 10)]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
@@ -165,7 +99,6 @@ public class FeatureContextMenuTests
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
         var allowed = false;
         var plugin = new FakeFeaturePlugin(
-            commands: [],
             menus: [],
             contextMenus:
             [
@@ -194,20 +127,24 @@ public class FeatureContextMenuTests
     }
 
     [Fact]
-    public void EntryCommandForContextMenuContribution_IsNotRepeatedInTheContextMenu()
+    public async Task ContextMenuCommandReceivesSelectionFromActivePane()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        var plugin = new FakeFeaturePlugin(
-            commands: [new EntryCommandContribution("demo.direct", "Direct", 10)],
-            menus: [],
-            contextMenus: [new MenuContribution("demo.direct", "Direct", Order: 10)]);
+        var plugin = new FakeFeaturePlugin([], [new MenuContribution("demo.selection", "Selection")]);
         vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
-        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
         SelectFirstBrowserItem(vm);
 
-        var item = Assert.Single(vm.BrowserContextMenuItems, entry => entry.Key == "demo.direct");
+        vm.ActivePane = ActivePane.Browser;
+        var selected = vm.BrowserItems.Take(2).ToList();
+        vm.SelectedBrowserItems = selected;
+        var expected = selected.Select(item => item.Id).ToArray();
+        Assert.Equal(2, expected.Length);
+        await vm.ExecutePluginMenuCommandAsync("demo.selection", fromContextMenu: true);
+        Assert.Equal(expected, plugin.LastSelection.Select(item => item.Id));
 
-        Assert.Equal("Direct", item.Header);
+        vm.ActivePane = ActivePane.Tree;
+        await vm.ExecutePluginMenuCommandAsync("demo.selection", fromContextMenu: true);
+        Assert.Equal(vm.SelectedTreeNode!.Key, Assert.Single(plugin.LastSelection).Id);
     }
 
     private static void AssertSeparatorPlacement(IReadOnlyList<MainMenuItemViewModel> items)
@@ -229,7 +166,6 @@ public class FeatureContextMenuTests
     }
 
     private sealed class FakeFeaturePlugin(
-        IReadOnlyList<EntryCommandContribution> commands,
         IReadOnlyCollection<MenuContribution> menus,
         IReadOnlyCollection<MenuContribution>? contextMenus = null)
         : ICatalogFeaturePluginCapability, IMenuPluginCapability
@@ -246,17 +182,9 @@ public class FeatureContextMenuTests
 
         public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => [];
 
-        public IReadOnlyList<EntryCommandContribution> EntryCommands => commands;
-        public int EntryExecutions { get; private set; }
         public int MenuExecutions { get; private set; }
         public string? LastMenuCommandId { get; private set; }
-
-        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogItem entry,
-            CancellationToken cancellationToken = default)
-        {
-            EntryExecutions++;
-            return Task.FromResult(true);
-        }
+        public IReadOnlyList<CatalogItem> LastSelection { get; private set; } = [];
 
         public IReadOnlyCollection<MenuContribution> MenuContributions => menus;
 
@@ -268,6 +196,7 @@ public class FeatureContextMenuTests
         {
             MenuExecutions++;
             LastMenuCommandId = commandId;
+            LastSelection = context.Selection;
             return Task.CompletedTask;
         }
     }

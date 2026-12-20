@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.Plugin.Host.Catalog;
 using Xunit;
@@ -75,47 +77,22 @@ public class CatalogFeatureExtensionManagerTests
     }
 
     [Fact]
-    public async Task ExecuteEntryCommand_RoutesToOwningPlugin()
-    {
-        var capability = new FakeFeatureCapability(
-            commands: [new EntryCommandContribution("x", "X", 0)],
-            commandResult: true);
-        var manager = new CatalogFeatureExtensionManager([capability]);
-
-        Assert.True(await manager.ExecuteEntryCommandAsync("x", Entry()));
-        Assert.False(await manager.ExecuteEntryCommandAsync("unknown", Entry()));
-    }
-
-    [Fact]
-    public async Task ExecuteEntryCommand_IsolatesFailingPlugin()
-    {
-        var capability = new FakeFeatureCapability(
-            commands: [new EntryCommandContribution("x", "X", 0)],
-            commandError: true);
-        var manager = new CatalogFeatureExtensionManager([capability]);
-
-        Assert.False(await manager.ExecuteEntryCommandAsync("x", Entry()));
-    }
-
-    [Fact]
     public void GetToolbars_OnlyExposesCommandsWithOneOwner()
     {
         var organizer = new FakeFeatureCapability(
-            commands: [new("organize.open", "Open", 0), new("organize.sort", "Sort", 1)],
+            commands: [new("organize.open", "Open", Order: 0), new("organize.sort", "Sort", Order: 1)],
             toolbars: [new("organize", "Organize", 0,
                 [new("organize.open", "open"), new("organize.sort", "sort")])]);
         var browser = new FakeFeatureCapability(
-            commands: [new("Organize.Open", "Open", 0), new("browse.back", "Back", 1)],
+            commands: [new("Organize.Open", "Open", Order: 0), new("browse.back", "Back", Order: 1)],
             toolbars: [new("browse", "Browse", 1,
                 [new("Organize.Open", "open"), new("browse.back", "back")])]);
 
         var manager = new CatalogFeatureExtensionManager([organizer, browser]);
 
-        var toolbars = manager.GetToolbars();
+        var toolbars = manager.GetToolbars(new MenuExtensionManager([organizer, browser]));
         Assert.Equal("organize.sort", Assert.Single(toolbars[0].Buttons).CommandId);
         Assert.Equal("browse.back", Assert.Single(toolbars[1].Buttons).CommandId);
-        Assert.Equal("organize.sort", Assert.Single(manager.GetToolbarCommands("organize")).Command.CommandId);
-        Assert.Equal("browse.back", Assert.Single(manager.GetToolbarCommands("browse")).Command.CommandId);
     }
 
     [Fact]
@@ -160,12 +137,10 @@ public class CatalogFeatureExtensionManagerTests
         IReadOnlyList<EntryDecoration>? decorations = null,
         IReadOnlyList<DetailsColumnContribution>? columns = null,
         IReadOnlyList<AdvancedSearchFieldContribution>? searchFields = null,
-        IReadOnlyList<EntryCommandContribution>? commands = null,
+        IReadOnlyList<MenuContribution>? commands = null,
         IReadOnlyList<EntryDetailsTabContribution>? tabs = null,
         bool columnsError = false,
-        bool commandError = false,
-        bool commandResult = false,
-        IReadOnlyList<ToolbarContribution>? toolbars = null) : ICatalogFeaturePluginCapability
+        IReadOnlyList<ToolbarContribution>? toolbars = null) : ICatalogFeaturePluginCapability, IMenuPluginCapability
     {
         public event EventHandler? DataChanged;
 
@@ -189,21 +164,14 @@ public class CatalogFeatureExtensionManagerTests
 
         public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => searchFields ?? [];
 
-        public IReadOnlyList<EntryCommandContribution> EntryCommands => commands ?? [];
+        public IReadOnlyCollection<MenuContribution> ContextMenuContributions => commands ?? [];
+        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
         public IReadOnlyList<ToolbarContribution> Toolbars => toolbars ?? [];
 
         public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) => tabs ?? [];
 
-        public Task<bool> ExecuteEntryCommandAsync(
-            string commandId, CatalogItem entry, CancellationToken cancellationToken = default)
-        {
-            if (commandError)
-            {
-                throw new InvalidOperationException("boom");
-            }
-
-            return Task.FromResult(commandResult);
-        }
+        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
+            CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public void RaiseDataChanged() => DataChanged?.Invoke(this, EventArgs.Empty);
 

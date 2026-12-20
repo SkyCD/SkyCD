@@ -10,6 +10,8 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.SDK.Plugins;
 using SkyCD.UI.Controls.Toolbars;
@@ -28,7 +30,9 @@ public sealed class PluginToolbarTests
         dialog.SetToolbarCustomization(vm.CreateToolbarCustomizationTargets(), vm.ActiveToolbarId);
         Assert.True(dialog.ShowToolbarSelector);
 
-        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([new TestFeature()]));
+        var feature = new TestFeature();
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([feature]));
+        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([feature]));
         var toolbarMenu = Assert.Single(vm.ViewMenuItems, item => item.Key == "view_toolbars");
         toolbarMenu.Items[1].Command!.Execute(null);
         dialog.SetToolbarCustomization(vm.CreateToolbarCustomizationTargets(), vm.ActiveToolbarId);
@@ -78,6 +82,7 @@ public sealed class PluginToolbarTests
             new CatalogDocument { Id = "file", Name = "File", Type = CatalogDocumentType.File, ParentId = "folder" }
         ]);
         vm.SelectedTreeNode = Assert.Single(vm.TreeNodes, node => node.Key == "folder");
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
         vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
 
         var toolbarMenu = Assert.Single(vm.ViewMenuItems, item => item.Key == "view_toolbars");
@@ -108,8 +113,7 @@ public sealed class PluginToolbarTests
         vm.SelectedBrowserItems = new List<CatalogDocument> { disc, file };
         Assert.False(command.CanExecute(null));
         Assert.False(Assert.Single(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId).IsEnabled);
-        Assert.False(await new CatalogFeatureExtensionManager([plugin]).ExecuteEntryCommandAsync(TestFeature.CommandId,
-            [new CatalogItem("file", "File", CatalogItemKind.File) { Path = "/File", Size = 0 }]));
+        await vm.ExecutePluginMenuCommandAsync(TestFeature.CommandId, fromContextMenu: true);
         Assert.Equal(0, plugin.Executions);
 
         vm.SelectedBrowserItems = new List<CatalogDocument> { disc };
@@ -146,13 +150,13 @@ public sealed class PluginToolbarTests
         var exception = new InvalidOperationException("Applicability failed");
         var failing = new TestFeature
         {
-            EntryCommands =
+            ContextMenuContributions =
             [
-                new(TestFeature.CommandId, "Test action", 0)
+                new(TestFeature.CommandId, "Test action", Order: 0)
                 {
-                    AppliesTo = entry => entry.Kind == CatalogItemKind.File ? throw exception : true
+                    CanExecute = context => context.Selection.All(entry => entry.Kind == CatalogItemKind.File ? throw exception : true)
                 },
-                new("test.healthy", "Healthy action", 1) { AppliesTo = _ => true }
+                new("test.healthy", "Healthy action", Order: 1) { CanExecute = _ => true }
             ]
         };
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
@@ -162,6 +166,7 @@ public sealed class PluginToolbarTests
             new CatalogDocument { Id = "file", Name = "File", Type = CatalogDocumentType.File, ParentId = "folder" }
         ]);
         vm.SelectedTreeNode = Assert.Single(vm.TreeNodes, node => node.Key == "folder");
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([failing]));
         vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([failing]));
         vm.SelectedBrowserItems = new List<CatalogDocument> { Assert.Single(vm.BrowserItems, item => item.Id == "disc") };
         var previousItem = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == TestFeature.CommandId);
@@ -183,7 +188,7 @@ public sealed class PluginToolbarTests
         Assert.NotSame(previousItem, rebuiltItem);
         Assert.False(rebuiltItem.IsEnabled);
         Assert.True(Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "test.healthy").IsEnabled);
-        var expected = PluginFailure.Create(typeof(TestFeature), "catalog", exception);
+        var expected = PluginFailure.Create(typeof(TestFeature), "menu", exception);
         Assert.Contains(failures, failure => failure.Fingerprint == expected.Fingerprint);
     }
 
@@ -191,15 +196,16 @@ public sealed class PluginToolbarTests
     public void PluginToolbar_LegacyAssetIconReferenceIsMigratedOnLoad()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
-        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager(
-            [new TestFeature { IconKey = "/Assets/new.png" }]));
+        var plugin = new TestFeature { IconKey = "/Assets/new.png" };
+        vm.RefreshPluginMenuServices(new MenuExtensionManager([plugin]));
+        vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
 
         var command = Assert.Single(vm.GetToolbarCommands(TestFeature.ToolbarId));
 
         Assert.Equal(ToolbarIconKeys.NewCatalog, command.IconPath);
     }
 
-    private sealed class TestFeature : ICatalogFeaturePluginCapability
+    private sealed class TestFeature : ICatalogFeaturePluginCapability, IMenuPluginCapability
     {
         public const string ToolbarId = "test.toolbar";
         public const string CommandId = "test.command";
@@ -220,11 +226,13 @@ public sealed class PluginToolbarTests
 
         public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => [];
 
-        public IReadOnlyList<EntryCommandContribution> EntryCommands { get; init; } =
+        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+
+        public IReadOnlyCollection<MenuContribution> ContextMenuContributions { get; init; } =
         [
-            new(CommandId, "Test action", 0)
+            new(CommandId, "Test action", Order: 0)
             {
-                AppliesTo = entry => entry.Kind == CatalogItemKind.Media,
+                CanExecute = context => context.Selection.Count > 0 && context.Selection.All(entry => entry.Kind == CatalogItemKind.Media),
                 Description = "Run the media action on the selected item"
             }
         ];
@@ -238,10 +246,10 @@ public sealed class PluginToolbarTests
             ])
         ];
 
-        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogItem entry, CancellationToken cancellationToken)
+        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context, CancellationToken cancellationToken)
         {
             Executions++;
-            return Task.FromResult(true);
+            return Task.CompletedTask;
         }
     }
 }

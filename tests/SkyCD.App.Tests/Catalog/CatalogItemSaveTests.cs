@@ -371,7 +371,7 @@ public sealed class CatalogItemSaveTests : IDisposable
         var command = Assert.Single(group.Items);
         Assert.True(command.IsEnabled);
 
-        await viewModel.ExecutePluginMenuCommandAsync(command.Key!);
+        await viewModel.ExecutePluginMenuCommandAsync(command.Key!, fromContextMenu: true);
 
         Assert.Same(plugin.ExecutedEntry, plugin.SavedEntry);
         Assert.NotNull(plugin.ExecutedEntry);
@@ -501,27 +501,22 @@ public sealed class CatalogItemSaveTests : IDisposable
 
         public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => [];
 
-        public IReadOnlyList<EntryCommandContribution> EntryCommands =>
-        [
-            new(CommandId, "Save", 10) { AppliesTo = _ => true }
-        ];
+        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
 
-        public IReadOnlyCollection<MenuContribution> MenuContributions =>
+        public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
         [
             new(CommandId, "Save", "Test", 10)
         ];
 
-        public async Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogItem entry,
+        public async Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default)
         {
+            var entry = Assert.Single(context.Selection);
             ExecutedEntry = entry;
             entry.Properties[NoteKey] = "from-feature";
             await entry.SaveAsync(cancellationToken);
             SavedEntry = entry;
-            return true;
         }
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }
