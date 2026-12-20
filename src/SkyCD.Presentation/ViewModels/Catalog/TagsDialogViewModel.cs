@@ -11,7 +11,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Search;
 using SkyCD.Presentation.Tags;
-using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.UI.Localization;
 
@@ -19,7 +18,7 @@ namespace SkyCD.Presentation.ViewModels;
 
 /// <summary>
 /// Tag manager dialog: create, rename, merge, and delete reusable tags, and
-/// find entries carrying a tag through the shared advanced-search contract.
+/// find entries carrying a selected tag.
 /// Definition changes apply immediately and join the undo history; closing
 /// the dialog changes nothing further.
 /// </summary>
@@ -325,37 +324,20 @@ public sealed partial class TagsDialogViewModel : ObservableObject
         }
 
         var selectedTag = SelectedTag;
-        var query = new AdvancedCatalogQuery
-        {
-            Root = new CatalogQueryGroup
-            {
-                Combination = CatalogQueryCombination.All,
-                Predicates =
-                [
-                    new AdvancedCatalogPredicate
-                    {
-                        Field = AdvancedCatalogField.Contributed,
-                        Operator = AdvancedCatalogOperator.IsPresent,
-                        Key = CatalogTagService.TagsPropertyKey
-                    }
-                ]
-            }
-        };
-
+        var entries = catalogRepository.GetAll();
         var index = new CatalogSearchIndex();
-        index.Rebuild(catalogRepository.GetAll());
-        var matches = AdvancedCatalogSearchService.SearchAll(index, query, contributedFields:
-        [
-            new(CatalogTagService.TagsPropertyKey, (comparison, _) => comparison == CatalogComparisonMethod.IsPresent
-                ? entry => CatalogTagService.HasTag(entry, selectedTag.TagId)
-                : null)
-        ]);
+        index.Rebuild(entries);
+        var matches = entries.Where(entry => CatalogTagService.HasTag(entry, selectedTag.TagId))
+            .Select(entry => CatalogFindResult.FromPath(entry, index.GetFullPath(entry.Id)))
+            .OrderBy(match => match.FullPath, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(match => match.Document.Id, StringComparer.Ordinal)
+            .ToArray();
         foreach (var match in matches)
         {
             FilterResults.Add(match);
         }
 
-        StatusText = LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, matches.Count, selectedTag.Name);
+        StatusText = LocalizationService.Current.Format(TextKeys.TagFilterMatchCount, matches.Length, selectedTag.Name);
         showingMatchSummary = true;
     }
 

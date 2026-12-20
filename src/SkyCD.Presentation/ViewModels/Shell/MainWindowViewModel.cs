@@ -401,7 +401,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         browserThumbnailProvider = new CatalogThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
         this.collectionService = this.collectionRepository is not null
             ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
-                contributedFieldsFactory: BuildContributedSearchFields)
+                contributedFieldsFactory: GetDetailsColumns, projectItem: ToCatalogItem)
             : null;
 
         EnsureSeedData();
@@ -1440,9 +1440,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         new(GetAllCatalogEntries(), NavigateToFindResult);
 
     internal IReadOnlyList<IDetailsColumn> GetDetailsColumns() => catalogFeatures?.GetDetailsColumns() ?? [];
-
-    private IReadOnlyList<ContributedSearchFieldDefinition> BuildContributedSearchFields() =>
-        GetDetailsColumns().Select(column => new ContributedSearchFieldDefinition(column, ToCatalogItem)).ToArray();
 
     public string? ResolveAddToListParentId(AddToListTargetPlacement placement, string? targetParentId)
     {

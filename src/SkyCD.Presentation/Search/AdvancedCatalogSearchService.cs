@@ -5,11 +5,14 @@ using System.Linq;
 using System.Numerics;
 using System.Threading;
 using Humanizer;
+using SkyCD.Core.Catalog;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Search.Exceptions;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Catalog.Exceptions;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Presentation.Search;
 
@@ -41,8 +44,9 @@ public static class AdvancedCatalogSearchService
         AdvancedCatalogQuery query,
         MetadataLookup? metadataLookup = null,
         CancellationToken cancellationToken = default,
-        IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null) =>
-        Search(index, query, metadataLookup, cancellationToken, out _, contributedFields);
+        IReadOnlyList<IDetailsColumn>? contributedFields = null,
+        Func<CatalogDocument, CatalogItem>? projectItem = null) =>
+        Search(index, query, metadataLookup, cancellationToken, out _, contributedFields, projectItem);
 
     internal static IReadOnlyList<CatalogFindResult> Search(
         CatalogSearchIndex index,
@@ -50,9 +54,10 @@ public static class AdvancedCatalogSearchService
         MetadataLookup? metadataLookup,
         CancellationToken cancellationToken,
         out int totalMatches,
-        IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null)
+        IReadOnlyList<IDetailsColumn>? contributedFields = null,
+        Func<CatalogDocument, CatalogItem>? projectItem = null)
     {
-        var ordered = SearchAll(index, query, metadataLookup, cancellationToken, contributedFields);
+        var ordered = SearchAll(index, query, metadataLookup, cancellationToken, contributedFields, projectItem: projectItem);
         totalMatches = ordered.Count;
         return ordered.Skip(query.Skip).Take(query.Take).ToArray();
     }
@@ -62,14 +67,16 @@ public static class AdvancedCatalogSearchService
         AdvancedCatalogQuery query,
         MetadataLookup? metadataLookup = null,
         CancellationToken cancellationToken = default,
-        IReadOnlyList<ContributedSearchFieldDefinition>? contributedFields = null,
-        ICatalogSearchFieldProvider? quickFindFieldProvider = null)
+        IReadOnlyList<IDetailsColumn>? contributedFields = null,
+        ICatalogSearchFieldProvider? quickFindFieldProvider = null,
+        Func<CatalogDocument, CatalogItem>? projectItem = null)
     {
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(query);
         Validate(query);
 
-        var contributed = BuildContributedFilters(query.Root, contributedFields);
+        var contributed = BuildContributedFilters(query.Root, contributedFields,
+            projectItem ?? (static document => CatalogItemProjection.Read(document)));
 
         var quickFindLookup = ContainsQuickFindPredicate(query.Root) ? quickFindFieldProvider?.OpenLookup() : null;
         var candidates = index.GetScopeCandidates(query.Scope);
@@ -95,8 +102,7 @@ public static class AdvancedCatalogSearchService
             var fullPath = index.GetFullPath(document.Id);
             if (MatchesGroup(query.Root, document, fullPath, metadata, contributed, quickFindLookup, cancellationToken))
             {
-                var context = ContextFromPath(fullPath);
-                matches.Add((new CatalogFindResult(document, fullPath, context), fullPath));
+                matches.Add((CatalogFindResult.FromPath(document, fullPath), fullPath));
             }
         }
 
@@ -303,7 +309,7 @@ public static class AdvancedCatalogSearchService
     }
 
     private static IReadOnlyDictionary<AdvancedCatalogPredicate, Func<CatalogDocument, bool>> BuildContributedFilters(
-        CatalogQueryGroup root, IReadOnlyList<ContributedSearchFieldDefinition>? fields)
+        CatalogQueryGroup root, IReadOnlyList<IDetailsColumn>? fields, Func<CatalogDocument, CatalogItem> projectItem)
     {
         var columns = (fields ?? []).DistinctBy(field => field.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(field => field.Key, StringComparer.OrdinalIgnoreCase);
@@ -332,9 +338,29 @@ public static class AdvancedCatalogSearchService
                 var terms = predicate.Operator == AdvancedCatalogOperator.OneOf
                     ? predicate.Values!.OfType<string>()
                     : new[] { Convert.ToString(predicate.Value, CultureInfo.InvariantCulture) ?? string.Empty };
-                var compiled = terms.Select(term => field.BuildFilter(comparison, term))
-                    .OfType<Func<CatalogDocument, bool>>().ToArray();
-                filters[predicate] = document => compiled.Any(filter => filter(document));
+                var compiled = new List<Func<CatalogItem, bool>>();
+                foreach (var term in terms)
+                {
+                    try
+                    {
+                        compiled.Add(field.BuildFilter(comparison, term).Compile());
+                    }
+                    catch (UnsupportedCatalogComparisonException)
+                    {
+                        // A saved query can reference a comparison that the column no longer supports.
+                    }
+                }
+
+                filters[predicate] = document =>
+                {
+                    if (compiled.Count == 0)
+                    {
+                        return false;
+                    }
+
+                    var item = projectItem(document);
+                    return compiled.Any(filter => filter(item));
+                };
             }
 
             foreach (var nested in group.Groups)
@@ -793,17 +819,6 @@ public static class AdvancedCatalogSearchService
         "TB" => (long)1.Terabytes().Bytes,
         _ => null
     };
-
-    private static string ContextFromPath(string fullPath)
-    {
-        if (string.IsNullOrEmpty(fullPath))
-        {
-            return string.Empty;
-        }
-
-        var separator = fullPath.LastIndexOf(" / ", StringComparison.Ordinal);
-        return separator < 0 ? fullPath : fullPath.Substring(0, separator);
-    }
 
     /// <summary>
     /// Classifies file entries with known sizes by (size, normalized hash) across the full scope, then

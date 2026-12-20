@@ -1,6 +1,5 @@
 using System;
 using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.Core.Catalog;
 using System.Collections.Generic;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
@@ -13,25 +12,23 @@ namespace SkyCD.App.Tests;
 
 public sealed class ContributedAdvancedSearchTests
 {
-    private static readonly ContributedSearchFieldDefinition Loaned =
-        new(new TestDetailsColumn("plugin.loaned", "Loaned", (comparison, term) => comparison switch
+    private static readonly IDetailsColumn Loaned =
+        new TestDetailsColumn("plugin.loaned", "Loaned", (comparison, term) => comparison switch
         {
             CatalogComparisonMethod.Equals => item => (string?)item.Properties["Borrower"] == term,
             CatalogComparisonMethod.EndsWith => item => ((string?)item.Properties["Borrower"])!.EndsWith(term, StringComparison.OrdinalIgnoreCase),
             _ => null
         })
-        { SupportedExpressions = [CatalogComparisonMethod.Equals, CatalogComparisonMethod.EndsWith] },
-            document => CatalogItemProjection.Read(document));
+        { SupportedExpressions = [CatalogComparisonMethod.Equals, CatalogComparisonMethod.EndsWith] };
 
-    private static readonly ContributedSearchFieldDefinition Returned =
-        new(new TestDetailsColumn("plugin.returned", "Returned", (comparison, _) => comparison switch
+    private static readonly IDetailsColumn Returned =
+        new TestDetailsColumn("plugin.returned", "Returned", (comparison, _) => comparison switch
         {
             CatalogComparisonMethod.IsPresent => item => item.Properties.ContainsKey("ReturnedAt"),
             CatalogComparisonMethod.IsMissing => item => !item.Properties.ContainsKey("ReturnedAt"),
             _ => null
         })
-        { SupportedExpressions = [CatalogComparisonMethod.IsPresent, CatalogComparisonMethod.IsMissing] },
-            document => CatalogItemProjection.Read(document));
+        { SupportedExpressions = [CatalogComparisonMethod.IsPresent, CatalogComparisonMethod.IsMissing] };
 
     private static readonly CatalogSearchIndex Index = CreateIndex();
 
