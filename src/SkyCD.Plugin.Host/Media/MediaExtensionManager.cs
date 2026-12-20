@@ -240,14 +240,6 @@ public sealed partial class MediaExtensionManager
                 var gatherer = (IMetadataGatherer)provider.Capability;
                 if (!gatherer.IsSupported(input)) return null;
 
-                if (gatherer is IMediaPreviewAvailability { PreviewUnavailableReason: { } reason })
-                {
-                    var itemName = template.FileName ?? (template.Path is null ? null : Path.GetFileName(template.Path));
-                    PluginFailure.Publish(gatherer.GetType(), "media", new PreviewDecoderUnavailableException(reason),
-                        provider.PluginId, reason, itemName, isWarning: true);
-                    return null;
-                }
-
                 var result = await gatherer.GatherAsync(target, snapshot.GathererProperties, input, token).ConfigureAwait(false);
                 if (result.Skipped) return null;
 
