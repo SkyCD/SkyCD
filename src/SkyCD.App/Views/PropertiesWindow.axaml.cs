@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -22,6 +23,7 @@ public partial class PropertiesWindow : Window
 {
     private readonly List<TabItem> detailsTabItems = [];
     private PropertiesDialogViewModel? subscribedViewModel;
+    private SkyGrid? customPropertiesList;
 
     public PropertiesWindow()
     {
@@ -29,8 +31,6 @@ public partial class PropertiesWindow : Window
         DataContextChanged += OnDataContextChanged;
         Closed += OnClosed;
         Closing += OnClosing;
-        CustomPropertiesList.ValueCellEditRequested += OnCustomPropertyEditRequested;
-        CustomPropertiesList.RowSelectionChanged += OnCustomPropertyRowSelectionChanged;
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -54,6 +54,7 @@ public partial class PropertiesWindow : Window
         subscribedViewModel = vm;
         vm.PropertyChanged += OnViewModelPropertyChanged;
         vm.CopyTextRequested += OnCopyTextRequested;
+        vm.SetCoreTabContentFactory(kind => BuildCoreTabContent(vm, kind));
         SyncDetailsTabs(vm);
     }
 
@@ -67,10 +68,30 @@ public partial class PropertiesWindow : Window
 
     private void OnClosed(object? sender, EventArgs e) => (DataContext as IDisposable)?.Dispose();
 
-    /// <summary>
-    /// Appends the plugin-contributed tabs after the built-in ones and selects the tab a plugin command
-    /// asked for. Tab content stays plugin-owned and is disposed with the dialog.
-    /// </summary>
+    private Control BuildCoreTabContent(PropertiesDialogViewModel vm, CorePropertiesTabKind kind)
+    {
+        var template = kind switch
+        {
+            CorePropertiesTabKind.General => "GeneralTabContent",
+            CorePropertiesTabKind.Info => "InfoTabContent",
+            CorePropertiesTabKind.Tags => "TagsTabContent",
+            CorePropertiesTabKind.CustomProperties => "CustomPropertiesTabContent",
+            CorePropertiesTabKind.SourceRefresh => "SourceRefreshTabContent",
+            CorePropertiesTabKind.Preview => "PreviewTabContent",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+        var control = ((IDataTemplate)Resources[template]!).Build(vm)!;
+        control.DataContext = vm;
+        if (kind == CorePropertiesTabKind.CustomProperties && control is SkyGrid grid)
+        {
+            customPropertiesList = grid;
+            grid.ValueCellEditRequested += OnCustomPropertyEditRequested;
+            grid.RowSelectionChanged += OnCustomPropertyRowSelectionChanged;
+        }
+        return control;
+    }
+
+    /// <summary>Renders all tab sessions and selects the requested contribution.</summary>
     private void SyncDetailsTabs(PropertiesDialogViewModel vm)
     {
         foreach (var item in detailsTabItems)
@@ -81,12 +102,10 @@ public partial class PropertiesWindow : Window
         detailsTabItems.Clear();
         foreach (var tab in vm.DetailsTabs)
         {
-            var content = new ContentControl();
-            content.Bind(ContentControl.ContentProperty, new Binding(nameof(PropertiesDetailsTabViewModel.Content))
-            {
-                Source = tab
-            });
-            var item = new TabItem { Header = tab.Title, Content = content };
+            var item = new TabItem();
+            item.Bind(ContentControl.ContentProperty, new Binding(nameof(PropertiesDetailsTabViewModel.Content)) { Source = tab });
+            item.Bind(TabItem.HeaderProperty, new Binding(nameof(PropertiesDetailsTabViewModel.Title)) { Source = tab });
+            item.Bind(IsVisibleProperty, new Binding(nameof(PropertiesDetailsTabViewModel.IsVisible)) { Source = tab });
             Tabs.Items.Add(item);
             detailsTabItems.Add(item);
         }
@@ -111,6 +130,7 @@ public partial class PropertiesWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (sender is PropertiesDialogViewModel properties) properties.RefreshTabMetadata();
         if (sender is PropertiesDialogViewModel { FailedDetailsTab: { } failed } model &&
             e.PropertyName == nameof(PropertiesDialogViewModel.FailedDetailsTab))
         {
@@ -122,7 +142,6 @@ public partial class PropertiesWindow : Window
             e.PropertyName == nameof(PropertiesDialogViewModel.DialogAccepted) &&
             vm.DialogAccepted)
         {
-            CommitActiveCustomPropertyEdit();
             Close(true);
         }
     }
@@ -158,7 +177,7 @@ public partial class PropertiesWindow : Window
     private async void OnInfoPropertiesKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.C && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control) &&
-            InfoPropertiesList.SelectedItem is PropertiesRow { IsCopyable: true, IsDescriptionRow: false } row)
+            sender is SkyGrid { SelectedItem: PropertiesRow { IsCopyable: true, IsDescriptionRow: false } row })
         {
             e.Handled = true;
             await TryCopyTextAsync(row.Value);
@@ -194,7 +213,7 @@ public partial class PropertiesWindow : Window
 
     /// <summary>Moving the grid selection commits the editor the user left behind.</summary>
     private void OnCustomPropertyRowSelectionChanged(object? sender, EventArgs e) =>
-        CommitActiveCustomPropertyEdit(exclude: CustomPropertiesList.SelectedItem as CustomPropertyItemViewModel);
+        CommitActiveCustomPropertyEdit(exclude: customPropertiesList?.SelectedItem as CustomPropertyItemViewModel);
 
     /// <summary>The grid asked to edit a row; only one cell edits at a time.</summary>
     private void OnCustomPropertyEditRequested(object? sender, PropertiesValueEditRequestedEventArgs e)
@@ -250,7 +269,7 @@ public partial class PropertiesWindow : Window
             case Key.Tab when e.KeyModifiers == KeyModifiers.None:
                 // Tabbing is navigation, not editing: commit, then open the next row's editor.
                 item.CommitEdit();
-                if (CustomPropertiesList.MoveEdit(item, 1))
+                if (customPropertiesList?.MoveEdit(item, 1) == true)
                 {
                     e.Handled = true;
                 }
@@ -258,7 +277,7 @@ public partial class PropertiesWindow : Window
                 break;
             case Key.Tab when e.KeyModifiers == KeyModifiers.Shift:
                 item.CommitEdit();
-                if (CustomPropertiesList.MoveEdit(item, -1))
+                if (customPropertiesList?.MoveEdit(item, -1) == true)
                 {
                     e.Handled = true;
                 }
@@ -271,7 +290,7 @@ public partial class PropertiesWindow : Window
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (CustomPropertiesList.FindValueEditor(item) is { } editor)
+            if (customPropertiesList?.FindValueEditor(item) is { } editor)
             {
                 editor.Focus();
                 editor.SelectAll();
@@ -281,6 +300,6 @@ public partial class PropertiesWindow : Window
 
     private void FocusCustomPropertyRow(CustomPropertyItemViewModel item)
     {
-        Dispatcher.UIThread.Post(() => CustomPropertiesList.FocusRow(item, startEditing: false), DispatcherPriority.Input);
+        Dispatcher.UIThread.Post(() => customPropertiesList?.FocusRow(item, startEditing: false), DispatcherPriority.Input);
     }
 }

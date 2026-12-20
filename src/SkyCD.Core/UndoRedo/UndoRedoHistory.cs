@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace SkyCD.Core.UndoRedo
@@ -15,6 +16,17 @@ namespace SkyCD.Core.UndoRedo
         private bool _isDisposed;
         private bool _isTransactionActive;
         private UndoTransaction? _currentTransaction;
+        private readonly AsyncLocal<UndoTransaction?> _scopedTransaction = new();
+
+        internal UndoTransaction? ScopedTransaction => _scopedTransaction.Value;
+
+        internal async Task<bool> RunScopedTransactionAsync(UndoTransaction transaction, Func<Task<bool>> edit)
+        {
+            var previous = _scopedTransaction.Value;
+            _scopedTransaction.Value = transaction;
+            try { return await edit(); }
+            finally { _scopedTransaction.Value = previous; }
+        }
         private long _maxActionFootprintBytes;
 
         public UndoRedoHistory(int maxHistorySize = 100)
@@ -133,9 +145,9 @@ namespace SkyCD.Core.UndoRedo
 
             lock (_syncLock)
             {
-                if (_isTransactionActive && _currentTransaction is not null)
+                if ((_scopedTransaction.Value ?? (_isTransactionActive ? _currentTransaction : null)) is { } transaction)
                 {
-                    _currentTransaction.AddAction(action);
+                    transaction.AddAction(action);
                     return true;
                 }
 
@@ -360,7 +372,21 @@ namespace SkyCD.Core.UndoRedo
         public void AddAction(IUndoableAction action)
         {
             ArgumentNullException.ThrowIfNull(action);
-            _actions.Add(action);
+            lock (_actions) _actions.Add(action);
+        }
+
+        // A failed synchronous database batch rolls back its writes. Discard only the undo records
+        // captured by that batch, retaining actions from earlier successful tab commits.
+        internal void DiscardActionsFrom(int index)
+        {
+            lock (_actions)
+            {
+                for (var i = _actions.Count - 1; i >= index; i--)
+                {
+                    _actions[i].Dispose();
+                    _actions.RemoveAt(i);
+                }
+            }
         }
 
         public async Task UndoAsync()

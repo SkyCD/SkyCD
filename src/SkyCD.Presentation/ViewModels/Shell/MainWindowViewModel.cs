@@ -54,6 +54,7 @@ using SkyCD.Presentation.Collections;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Models;
+using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -1722,7 +1723,83 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         var originalName = dialog.Name;
         var originalComments = dialog.Comments;
+        var hadCommentOverride = commentsByObjectKey.TryGetValue(dialog.ObjectKey, out var originalCommentOverride);
+        var inMemoryOriginal = catalogRepository is null ? FindCatalogDocument(selectedId ?? string.Empty) : null;
+        var originalNodeKey = SelectedTreeNode?.Key ?? string.Empty;
+        var originalRenames = catalogRepository is null && renamedBrowserItemNamesByNodeKey.TryGetValue(originalNodeKey, out var renames)
+            ? new Dictionary<string, string>(renames, renames.Comparer) : null;
         var originalSyncMinutes = dialog.InternetSourceSyncMinutes;
+        var appliedName = originalName;
+        var appliedComments = originalComments;
+        var appliedSyncMinutes = originalSyncMinutes;
+        var appliedTags = dialog.GetAssignedTagIds();
+        var transaction = new PropertiesEditTransaction(UndoManager, LocalizationService.Current.Get(TextKeys.Properties));
+        var changed = false;
+        var hasUntrackedChange = false;
+
+        dialog.CoreTabHasChanges = kind => kind switch
+        {
+            CorePropertiesTabKind.General => dialog.HasRatingChanges || dialog.Name != appliedName || dialog.Comments != appliedComments,
+            CorePropertiesTabKind.Tags => dialog.HasTagsTab && !dialog.GetAssignedTagIds().SequenceEqual(appliedTags, StringComparer.Ordinal),
+            CorePropertiesTabKind.CustomProperties => dialog.HasCustomPropertyChanges,
+            CorePropertiesTabKind.SourceRefresh => dialog.HasInternetSourceSettings && dialog.InternetSourceSyncMinutes != appliedSyncMinutes,
+            _ => false
+        };
+        dialog.CommitCoreTab = kind =>
+        {
+            RunCatalogEdit(LocalizationService.Current.Get(TextKeys.Properties), () => ApplyCoreTab(kind));
+            dialog.RememberCoreTabCommit(kind);
+            switch (kind)
+            {
+                case CorePropertiesTabKind.General:
+                    appliedName = dialog.Name;
+                    appliedComments = dialog.Comments;
+                    break;
+                case CorePropertiesTabKind.Tags:
+                    appliedTags = dialog.GetAssignedTagIds();
+                    break;
+                case CorePropertiesTabKind.SourceRefresh:
+                    appliedSyncMinutes = dialog.InternetSourceSyncMinutes;
+                    break;
+            }
+        };
+        dialog.CommitTabsTransactionAsync = async commit =>
+        {
+            if (!await transaction.CommitAsync(commit)) return false;
+            changed |= transaction.HasCommittedChanges;
+            hasUntrackedChange |= transaction.HasUntrackedChanges;
+            FinishEdit();
+            return true;
+        };
+        dialog.CancelTabsTransaction = () =>
+        {
+            var pendingChanges = transaction.HasPendingChanges;
+            try { transaction.Cancel(); }
+            catch (Exception exception)
+            {
+                PluginFailure.Publish(typeof(PropertiesEditTransaction), "catalog", exception);
+                MarkCatalogEdited(isUndoRecorded: false);
+            }
+            if (changed || pendingChanges)
+            {
+                if (hadCommentOverride) commentsByObjectKey[dialog.ObjectKey] = originalCommentOverride!;
+                else commentsByObjectKey.Remove(dialog.ObjectKey);
+                if (catalogRepository is null)
+                {
+                    if (inMemoryOriginal is not null && inMemoryCatalogEntries is not null)
+                    {
+                        var index = inMemoryCatalogEntries.FindIndex(item => item.Id == inMemoryOriginal.Id);
+                        if (index >= 0) inMemoryCatalogEntries[index] = inMemoryOriginal;
+                    }
+                    if (originalRenames is not null) renamedBrowserItemNamesByNodeKey[originalNodeKey] = originalRenames;
+                    else renamedBrowserItemNamesByNodeKey.Remove(originalNodeKey);
+                }
+                RefreshTreeNodes();
+                RefreshBrowserItemsForSelection();
+                RefreshTagsMenuItems();
+            }
+        };
+
         PropertiesRequested?.Invoke(this, new PropertiesDialogRequestedEventArgs
         {
             Dialog = dialog,
@@ -1730,95 +1807,96 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 if (!accepted)
                 {
+                    dialog.CancelTabsTransaction?.Invoke();
                     return;
                 }
+                if (dialog.DialogAccepted) return;
+                dialog.Comments = comments;
+                dialog.ConfirmCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+            }
+        });
 
-                var changed = false;
-                var hasStoredDocument = false;
-                var hasUntrackedChange = false;
-                RunCatalogEdit(LocalizationService.Current.Get(TextKeys.Properties), () =>
-                {
-                    if (selectedId is not null)
-                    {
-                        var storedDocument = catalogRepository?.Get(selectedId);
-                        hasStoredDocument = storedDocument is not null;
-                        var document = storedDocument
-                            ?? inMemoryCatalogEntries?.FirstOrDefault(item => item.Id == selectedId);
-                        if (document is not null)
-                        {
-                            var previous = document.Properties;
-                            var edits = dialog.BuildPropertyEdits(previous);
-                            if (dialog.HasInternetSourceSettings && dialog.InternetSourceSyncMinutes != originalSyncMinutes)
-                            {
-                                edits[InternetSourceRefreshSettings.IntervalKey] = (int)dialog.InternetSourceSyncMinutes;
-                            }
-                            if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
-                            {
-                                edits[KnownPropertyKeys.Comment] = comments;
-                            }
-
-                            var properties = new PropertiesCollection(edits);
-                            if (!previous.SequenceEqual(properties))
-                            {
-                                var updated = document.WithProperties(properties);
-                                if (catalogRepository is not null)
-                                {
-                                    catalogRepository.Save(updated.Id, updated);
-                                }
-                                else if (inMemoryCatalogEntries is not null)
-                                {
-                                    var index = inMemoryCatalogEntries.IndexOf(document);
-                                    if (index >= 0)
-                                    {
-                                        inMemoryCatalogEntries[index] = updated;
-                                    }
-                                }
-
-                                UndoManager?.RecordPropertyChanges(updated, previous);
-                                changed = true;
-                            }
-                        }
-                    }
-                    if (dialog.HasTagsTab && tagService is not null && catalogRepository is not null
-                        && !isTreeProperties && selectedId is not null)
-                    {
-                        var oldTagIds = tagService.GetEntryTagIds(selectedId);
-                        var newTagIds = dialog.GetAssignedTagIds();
-                        if (!oldTagIds.SequenceEqual(newTagIds, StringComparer.Ordinal))
-                        {
-                            tagService.SetEntryTags(selectedId, newTagIds);
-                            var tagged = catalogRepository.Get(selectedId);
-                            if (tagged is not null)
-                            {
-                                UndoManager?.RecordTagsChange(tagged, oldTagIds, newTagIds);
-                            }
-
-                            changed = true;
-                        }
-                    }
-                    if (!string.Equals(dialog.Name, originalName, StringComparison.Ordinal))
+        void ApplyCoreTab(CorePropertiesTabKind kind)
+        {
+            switch (kind)
+            {
+                case CorePropertiesTabKind.General:
+                    var hasStoredDocument = ApplyEntryProperties(kind);
+                    if (!string.Equals(dialog.Name, appliedName, StringComparison.Ordinal))
                     {
                         changed |= ApplyBrowserItemRenameIfNeeded(dialog, selectedId);
                     }
-
-                    if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
+                    if (!string.Equals(dialog.Comments, appliedComments, StringComparison.Ordinal))
                     {
-                        commentsByObjectKey[dialog.ObjectKey] = comments;
-                        hasUntrackedChange = !hasStoredDocument;
+                        commentsByObjectKey[dialog.ObjectKey] = dialog.Comments;
+                        hasUntrackedChange |= !hasStoredDocument;
                         changed = true;
                     }
-                });
-                if (changed)
-                {
-                    UpdateUndoRedoState();
-                    RefreshBrowserItemsForSelection();
-                    RefreshTagsMenuItems();
-                    MarkCatalogEdited(isUndoRecorded: !hasUntrackedChange);
-                }
-
-                StatusText = DefaultStatusText;
+                    break;
+                case CorePropertiesTabKind.CustomProperties:
+                case CorePropertiesTabKind.SourceRefresh:
+                    ApplyEntryProperties(kind);
+                    break;
+                case CorePropertiesTabKind.Tags:
+                    if (!dialog.HasTagsTab || tagService is null || catalogRepository is null || isTreeProperties || selectedId is null) break;
+                    var oldTagIds = tagService.GetEntryTagIds(selectedId);
+                    var newTagIds = dialog.GetAssignedTagIds();
+                    if (oldTagIds.SequenceEqual(newTagIds, StringComparer.Ordinal)) break;
+                    tagService.SetEntryTags(selectedId, newTagIds);
+                    if (catalogRepository.Get(selectedId) is { } tagged)
+                    {
+                        UndoManager?.RecordTagsChange(tagged, oldTagIds, newTagIds);
+                    }
+                    changed = true;
+                    break;
             }
-        });
+        }
+
+        bool ApplyEntryProperties(CorePropertiesTabKind kind)
+        {
+            if (selectedId is null) return false;
+            var storedDocument = catalogRepository?.Get(selectedId);
+            var document = storedDocument ?? inMemoryCatalogEntries?.FirstOrDefault(item => item.Id == selectedId);
+            if (document is null) return false;
+            var previous = document.Properties;
+            var edits = dialog.BuildPropertyEdits(previous, includeRating: kind == CorePropertiesTabKind.General,
+                includeCustom: kind == CorePropertiesTabKind.CustomProperties);
+            if (kind == CorePropertiesTabKind.SourceRefresh && dialog.HasInternetSourceSettings && dialog.InternetSourceSyncMinutes != appliedSyncMinutes)
+            {
+                edits[InternetSourceRefreshSettings.IntervalKey] = (int)dialog.InternetSourceSyncMinutes;
+            }
+            if (kind == CorePropertiesTabKind.General && !string.Equals(dialog.Comments, appliedComments, StringComparison.Ordinal))
+            {
+                edits[KnownPropertyKeys.Comment] = dialog.Comments;
+            }
+            var properties = previous.WithValues(edits);
+            if (previous.SequenceEqual(properties)) return storedDocument is not null;
+            var updated = document.WithProperties(properties);
+            if (catalogRepository is not null)
+            {
+                catalogRepository.Save(updated.Id, updated);
+            }
+            else if (inMemoryCatalogEntries is not null)
+            {
+                var index = inMemoryCatalogEntries.IndexOf(document);
+                if (index >= 0) inMemoryCatalogEntries[index] = updated;
+            }
+            UndoManager?.RecordPropertyChanges(updated, previous);
+            changed = true;
+            return storedDocument is not null;
+        }
+
+        void FinishEdit()
+        {
+            if (changed)
+            {
+                UpdateUndoRedoState();
+                RefreshBrowserItemsForSelection();
+                RefreshTagsMenuItems();
+                MarkCatalogEdited(isUndoRecorded: !hasUntrackedChange);
+            }
+            StatusText = DefaultStatusText;
+        }
     }
 
     [RelayCommand]

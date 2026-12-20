@@ -20,6 +20,17 @@ internal sealed class CatalogEditSession(CatalogDocumentRepository repository, C
 
     internal void Apply(string displayName, Action edit)
     {
+        if (undoManager?.History.ScopedTransaction is { } transaction)
+        {
+            var checkpoint = transaction.Actions.Count;
+            try { DatabaseGate.InBatch(repository.Collection.Database, edit); }
+            catch
+            {
+                transaction.DiscardActionsFrom(checkpoint);
+                throw;
+            }
+            return;
+        }
         undoManager?.BeginTransaction(displayName);
         try
         {

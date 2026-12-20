@@ -279,6 +279,20 @@ the file.
   writable catalog and reject `SaveAsync()` with `NotSupportedException`. A stale or disposed
   catalog rejects the save.
 
+## Catalog item Properties tabs
+
+Implement `ICatalogItemPropertiesTab` for a contributed tab and return an isolated
+`ICatalogItemPropertiesTabInstance` for each Properties session. The host validates every
+changed tab before committing any of them. Core and plugin tab instances share the same
+confirmation lifecycle. Read-only tabs can use the default change tracking and validation.
+
+Await active-catalog `CatalogItem.SaveAsync()` and `ExecuteUpdateAsync()` calls within the
+instance's `CommitAsync()` to include those item property changes in the shared undoable
+Properties operation. If a later tab fails to commit, the host keeps completed catalog
+changes in the same pending undo group during a retry and reverts them when the dialog is
+cancelled. Independent catalogs, app plugin storage, and external services have their own
+persistence lifecycles. Keep draft-only resource cleanup in `AbortAsync()` or disposal.
+
 ## Plugin icon (SDK 3.0)
 
 Options → Plugins shows one 24 px icon slot in the installed list and in the plugin details header.

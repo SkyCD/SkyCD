@@ -40,6 +40,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
     private void OnPreviewPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(EntryPreviewViewModel.HasPreview)) RefreshTabMetadata();
         if (e.PropertyName == nameof(EntryPreviewViewModel.Fields))
         {
             RefreshInfoProperties();
@@ -99,6 +100,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         RefreshInfoProperties();
         rating = ReadStoredRating();
 
+        InitializeCoreTabs();
         LocalizationObserver.Observe(this, static vm => vm.RefreshLocalization());
     }
 
@@ -111,9 +113,51 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// <summary>Unified description surface backing the Description row; absent only when the entry has no description to show.</summary>
     [ObservableProperty] private DescriptionViewModel? description;
 
-    /// <summary>Tabs contributed by enabled feature plugins; empty when no plugin offers a surface.</summary>
+    /// <summary>All registered Properties tab sessions, including core and plugin tabs.</summary>
     public System.Collections.ObjectModel.ObservableCollection<PropertiesDetailsTabViewModel> DetailsTabs { get; } = [];
     public bool HasDetailsTabs => DetailsTabs.Count > 0;
+
+    private Func<CorePropertiesTabKind, object>? coreTabContentFactory;
+    internal Func<CorePropertiesTabKind, bool>? CoreTabHasChanges { get; set; }
+    internal Action<CorePropertiesTabKind>? CommitCoreTab { get; set; }
+    internal Func<Func<Task<bool>>, Task<bool>>? CommitTabsTransactionAsync { get; set; }
+    internal Action? CancelTabsTransaction { get; set; }
+
+    internal void SetCoreTabContentFactory(Func<CorePropertiesTabKind, object> factory) => coreTabContentFactory = factory;
+
+    private void InitializeCoreTabs()
+    {
+        ICatalogItemPropertiesTab[] contributions =
+        [
+            Tab(CorePropertiesTabKind.General, "core.general", AppUiKeys.General, 0, () => true),
+            Tab(CorePropertiesTabKind.Info, "core.properties", AppUiKeys.Properties, 1, () => HasInfoTab),
+            Tab(CorePropertiesTabKind.Tags, "core.tags", AppUiKeys.Tags, 2, () => HasTagsTab),
+            Tab(CorePropertiesTabKind.CustomProperties, "core.custom", AppUiKeys.CustomProperties, 3, () => HasCustomProperties),
+            Tab(CorePropertiesTabKind.SourceRefresh, "core.source_refresh", AppUiKeys.SourceRefresh, 4, () => HasInternetSourceSettings),
+            Tab(CorePropertiesTabKind.Preview, "core.preview", AppPreviewKeys.PreviewPane, 5, () => Preview?.HasPreview == true)
+        ];
+        foreach (var contribution in contributions) DetailsTabs.Add(CreateDetailsTab(contribution));
+
+        CorePropertiesTab Tab(CorePropertiesTabKind kind, string key, string title, int order, Func<bool> visible) =>
+            new(key, () => LocalizationService.Current.Get(title), order, visible,
+                () => (coreTabContentFactory ?? throw new InvalidOperationException("Properties tab content is available only in the desktop host."))(kind),
+                () => CoreTabHasChanges?.Invoke(kind) == true,
+                () => CommitCoreTab?.Invoke(kind));
+    }
+
+    internal void RefreshTabMetadata()
+    {
+        foreach (var tab in DetailsTabs) tab.RefreshMetadata();
+    }
+
+    private static PropertiesDetailsTabViewModel CreateDetailsTab(ICatalogItemPropertiesTab contribution)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(contribution.Key);
+        ArgumentException.ThrowIfNullOrWhiteSpace(contribution.Title);
+        var tab = contribution.CreateTab();
+        ArgumentNullException.ThrowIfNull(tab);
+        return new PropertiesDetailsTabViewModel(contribution, tab);
+    }
 
     /// <summary>Key of the contributed tab the dialog should select on open, when one was requested.</summary>
     public string? InitialDetailsTabKey { get; set; }
@@ -124,18 +168,18 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// </summary>
     public void InitializeDetailsTabs(IEnumerable<ICatalogItemPropertiesTab>? contributions)
     {
-        DisposeDetailsTabs();
+        foreach (var existing in DetailsTabs.Where(tab => !tab.IsCore).ToArray())
+        {
+            try { existing.Dispose(); }
+            catch (Exception exception) { PluginFailure.Publish(existing.GetType(), "catalog", exception); }
+            DetailsTabs.Remove(existing);
+        }
         foreach (var contribution in contributions ?? [])
         {
             try
             {
-                var key = contribution.Key;
-                var title = contribution.Title;
-                ArgumentException.ThrowIfNullOrWhiteSpace(key);
-                ArgumentException.ThrowIfNullOrWhiteSpace(title);
-                var tab = contribution.CreateTab();
-                ArgumentNullException.ThrowIfNull(tab);
-                DetailsTabs.Add(new PropertiesDetailsTabViewModel(key, title, tab));
+                if (DetailsTabs.Any(tab => string.Equals(tab.Key, contribution.Key, StringComparison.OrdinalIgnoreCase))) continue;
+                DetailsTabs.Add(CreateDetailsTab(contribution));
             }
             catch (Exception exception)
             {
@@ -149,6 +193,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// <summary>Releases the plugin-owned tab content and the description subscription.</summary>
     public void Dispose()
     {
+        if (!DialogAccepted) CancelTabsTransaction?.Invoke();
+        CancelTabsTransaction = null;
         DetachDescription();
         DisposeDetailsTabs();
         if (Preview is { } preview)
@@ -284,25 +330,38 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasCustomProperties));
     }
 
-    public PropertiesCollection GetProperties() => new(BuildPropertyEdits(sourceProperties));
+    public PropertiesCollection GetProperties() => new(BuildPropertyEdits(sourceProperties, includeRating: true, includeCustom: true, useCommittedBaseline: false));
 
-    internal Dictionary<string, object?> BuildPropertyEdits(PropertiesCollection currentProperties)
+    private float? committedRating;
+    private Dictionary<string, string?>? committedCustomProperties;
+
+    internal bool HasRatingChanges => Rating != (committedRating ?? ReadStoredRating());
+    internal bool HasCustomPropertyChanges => CustomProperties.Any(property => HasCustomPropertyChange(property, useCommittedBaseline: true));
+
+    private bool HasCustomPropertyChange(CustomPropertyItemViewModel property, bool useCommittedBaseline)
+    {
+        if (IsRatingProperty(property.Name.Trim())) return false;
+        if (useCommittedBaseline && committedCustomProperties?.TryGetValue(property.Name, out var committed) == true)
+            return property.DefaultValue != committed;
+        return !sourceProperties.TryGetValue(property.Name, out var original) ||
+            property.DefaultValue != CatalogPropertyText.Format(original, CultureInfo.CurrentCulture);
+    }
+
+    internal void RememberCoreTabCommit(CorePropertiesTabKind kind)
+    {
+        if (kind == CorePropertiesTabKind.General) committedRating = Rating;
+        if (kind == CorePropertiesTabKind.CustomProperties)
+            committedCustomProperties = CustomProperties.ToDictionary(property => property.Name, property => (string?)property.DefaultValue, StringComparer.Ordinal);
+    }
+
+    internal Dictionary<string, object?> BuildPropertyEdits(PropertiesCollection currentProperties, bool includeRating, bool includeCustom, bool useCommittedBaseline = true)
     {
         var exact = currentProperties.ToDictionary(property => property.Key, property => property.Value,
             StringComparer.Ordinal);
-        ApplyRating(exact);
-        foreach (var property in CustomProperties)
+        if (includeRating) ApplyRating(exact, useCommittedBaseline ? committedRating ?? ReadStoredRating() : ReadStoredRating());
+        foreach (var property in includeCustom ? CustomProperties : [])
         {
-            if (IsRatingProperty(property.Name.Trim()))
-            {
-                continue;
-            }
-
-            if (!sourceProperties.TryGetValue(property.Name, out var original) ||
-                property.DefaultValue != CatalogPropertyText.Format(original, CultureInfo.CurrentCulture))
-            {
-                exact[property.Name] = property.DefaultValue;
-            }
+            if (HasCustomPropertyChange(property, useCommittedBaseline)) exact[property.Name] = property.DefaultValue;
         }
 
         return exact;
@@ -538,9 +597,9 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
-    private void ApplyRating(Dictionary<string, object?> result)
+    private void ApplyRating(Dictionary<string, object?> result, float baselineRating)
     {
-        if (Rating == ReadStoredRating())
+        if (Rating == baselineRating)
         {
             return;
         }
@@ -570,6 +629,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     private async Task ConfirmAsync()
     {
         FailedDetailsTab = null;
+        foreach (var property in CustomProperties.Where(property => property.IsEditing)) property.CommitEdit();
         var prepared = new List<PropertiesDetailsTabViewModel>();
         foreach (var tab in DetailsTabs)
         {
@@ -591,18 +651,31 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
             }
         }
 
-        foreach (var tab in prepared)
+        async Task<bool> CommitPreparedTabsAsync()
         {
-            try { await tab.CommitAsync(); }
-            catch (Exception exception)
+            foreach (var tab in prepared)
             {
-                PluginFailure.Publish(tab.GetType(), "catalog", exception);
-                FailedDetailsTab = tab;
-                return;
+                try { await tab.CommitAsync(); }
+                catch (Exception exception)
+                {
+                    PluginFailure.Publish(tab.GetType(), "catalog", exception);
+                    FailedDetailsTab = tab;
+                    return false;
+                }
             }
+            return true;
         }
 
-        DialogAccepted = true;
+        try
+        {
+            DialogAccepted = CommitTabsTransactionAsync is { } commit
+                ? await commit(CommitPreparedTabsAsync)
+                : await CommitPreparedTabsAsync();
+        }
+        catch (Exception exception)
+        {
+            PluginFailure.Publish(typeof(PropertiesDialogViewModel), "catalog", exception);
+        }
     }
 
     private static Dictionary<string, object?> NormalizeInfoProperties(

@@ -676,7 +676,7 @@ public class PropertiesDialogViewModelTests
 
         vm.InitializeDetailsTabs([contribution]);
 
-        var tab = Assert.Single(vm.DetailsTabs);
+        var tab = Assert.Single(vm.DetailsTabs, tab => !tab.IsCore);
         Assert.Equal("demo.details", tab.Key);
         Assert.Equal("Demo", tab.Title);
         Assert.Equal("content", tab.Content);
@@ -706,7 +706,7 @@ public class PropertiesDialogViewModelTests
 
         vm.InitializeDetailsTabs([failing, healthy]);
 
-        Assert.Equal("demo.details", Assert.Single(vm.DetailsTabs).Key);
+        Assert.Equal("demo.details", Assert.Single(vm.DetailsTabs, tab => !tab.IsCore).Key);
     }
 
     [Fact]
@@ -780,7 +780,7 @@ public class PropertiesDialogViewModelTests
         vm.InitializeDetailsTabs([first]);
         vm.InitializeDetailsTabs([second]);
 
-        Assert.Equal("demo.second", Assert.Single(vm.DetailsTabs).Key);
+        Assert.Equal("demo.second", Assert.Single(vm.DetailsTabs, tab => !tab.IsCore).Key);
     }
 
     [Fact]

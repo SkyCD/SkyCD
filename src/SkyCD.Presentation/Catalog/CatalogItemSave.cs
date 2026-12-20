@@ -56,7 +56,8 @@ internal sealed class CatalogItemSave
         new(item.Properties, repository, generation, catalog, resolveSecretNames, ensurePassword, verifyAvailable,
             canWrite, afterSave);
 
-    internal async Task SaveAsync(CatalogItem item, CancellationToken cancellationToken)
+    internal async Task SaveAsync(CatalogItem item, CancellationToken cancellationToken,
+        Action<CatalogDocument, DocumentProperties>? recordChanges = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         verifyAvailable?.Invoke();
@@ -93,6 +94,8 @@ internal sealed class CatalogItemSave
         }
 
         var applied = new List<KeyValuePair<string, CapturedValue?>>();
+        CatalogDocument? previous = null;
+        CatalogDocument? updated = null;
         var database = repository.Collection.Database;
         DatabaseGate.Run(database, () =>
         {
@@ -143,7 +146,9 @@ internal sealed class CatalogItemSave
                     return;
                 }
 
-                repository.Save(document.Id, document.WithProperties(properties));
+                previous = document;
+                updated = document.WithProperties(properties);
+                repository.Save(document.Id, updated);
             });
         });
 
@@ -164,7 +169,14 @@ internal sealed class CatalogItemSave
             }
         }
 
-        afterSave?.Invoke(repository, generation);
+        if (recordChanges is not null && previous is not null && updated is not null)
+        {
+            recordChanges(updated, previous.Properties);
+        }
+        else
+        {
+            afterSave?.Invoke(repository, generation);
+        }
     }
 
     private Dictionary<string, Change> ComputeChanges(ItemProperties properties) =>

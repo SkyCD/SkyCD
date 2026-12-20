@@ -90,7 +90,7 @@ namespace SkyCD.Presentation.UndoRedo
             _history.PushAction(new Actions.ChangePropertyAction(_catalogRepository, document.Id, propertyName, oldValue, newValue));
         }
 
-        internal void RecordPropertyChanges(CatalogDocument document, PropertiesCollection previous)
+        internal void RecordPropertyChanges(CatalogDocument document, PropertiesCollection previous, UndoTransaction? transaction = null)
         {
             var oldValues = previous.ToDictionary(property => property.Key, property => property.Value, StringComparer.Ordinal);
             var newValues = document.Properties.ToDictionary(property => property.Key, property => property.Value, StringComparer.Ordinal);
@@ -100,10 +100,20 @@ namespace SkyCD.Presentation.UndoRedo
                 var newExists = newValues.TryGetValue(key, out var newValue);
                 if (oldExists != newExists || !Equals(oldValue, newValue))
                 {
-                    _history.PushAction(new Actions.ChangePropertyAction(_catalogRepository, document.Id, key,
-                        oldExists, oldValue, newExists, newValue));
+                    var action = new Actions.ChangePropertyAction(_catalogRepository, document.Id, key,
+                        oldExists, SerializeUndoValue(previous, key, oldValue),
+                        newExists, SerializeUndoValue(document.Properties, key, newValue));
+                    if (transaction is null) _history.PushAction(action);
+                    else transaction.AddAction(action);
                 }
             }
+        }
+
+        private static object? SerializeUndoValue(PropertiesCollection properties, string key, object? value)
+        {
+            var hasBaseline = properties.TryGetOriginalStoredValue(key, out var baseline);
+            return CatalogPropertyModelRegistry.TrySerializeModel(key, value, hasBaseline, baseline, out var serialized)
+                ? serialized : value;
         }
 
         public void RecordTagsChange(CatalogDocument document, IReadOnlyList<string> oldTagIds, IReadOnlyList<string> newTagIds)

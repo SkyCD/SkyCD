@@ -13,7 +13,11 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
+using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Models;
+using SkyCD.SDK.Extensions;
 using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Presentation.ViewModels;
@@ -680,6 +684,128 @@ public sealed class CatalogDeletionUndoIntegrationTests : IDisposable
         Assert.Equal("Renamed.mkv", reopened.Catalog.Get("interstellar")!.Name);
         Assert.Equal("Offline comment", reopened.Catalog.Get("interstellar")!.Properties["Comment"]);
         Assert.Equal("Villeneuve", reopened.Catalog.Get("interstellar")!.Properties["Director"]);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task CoreAndPluginPropertiesTabsShareOneUndoTransaction(bool failFirstCommit, bool cancelAfterFailedCommit)
+    {
+        using var context = new TestContext();
+        context.SeedCatalog();
+        using var viewModel = context.CreateViewModel();
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        using var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        using var catalog = host.ForPlugin("properties-test").Active;
+        var item = Assert.Single(catalog.Items.Where(entry => entry.Id == "interstellar").ToList());
+        viewModel.SelectedTreeNode = context.SelectTreeNode(viewModel, "scifi");
+        viewModel.ActivePane = ActivePane.Browser;
+        viewModel.SelectedBrowserItem = viewModel.BrowserItems.Single(entry => entry.Id == item.Id);
+        PropertiesDialogRequestedEventArgs? request = null;
+        viewModel.PropertiesRequested += (_, args) => request = args;
+        viewModel.OpenPropertiesCommand.Execute(null);
+        using var dialog = Assert.IsType<PropertiesDialogViewModel>(request?.Dialog);
+        dialog.Name = "Renamed.mkv";
+        dialog.Comments = "Edited";
+        dialog.ApplyCustomPropertyDefaults([new CustomPropertyDocument { Name = "Director", DefaultValue = "" }]);
+        dialog.CustomProperties.Single().DefaultValue = "Villeneuve";
+        var failure = new FailingPropertiesTab(failFirstCommit);
+        dialog.InitializeDetailsTabs([
+            new TestPropertiesTab("plugin.edit", "Plugin", 0, () => new CatalogItemPropertiesTab(item, catalog.Items.Where(entry => entry.Id == "interstellar"))),
+            new TestPropertiesTab("plugin.failure", "Failure", 1, () => failure)
+        ]);
+
+        await dialog.ConfirmCommand.ExecuteAsync(null);
+        Assert.Equal(!failFirstCommit, dialog.DialogAccepted);
+        Assert.Equal("Renamed.mkv", context.Catalog.Get(item.Id)!.Name);
+        Assert.Equal("new value", context.Catalog.Get(item.Id)!.Properties["plugin.note"]);
+        Assert.Equal("yes", context.Catalog.Get(item.Id)!.Properties["plugin.flag"]);
+        Assert.Equal("Villeneuve", context.Catalog.Get(item.Id)!.Properties["Director"]);
+        if (failFirstCommit && !cancelAfterFailedCommit)
+        {
+            Assert.Equal(0, viewModel.UndoManager!.History.UndoCount);
+            failure.Fail = false;
+            dialog.Comments = "Retried";
+            dialog.CustomProperties.Single().DefaultValue = "Nolan";
+            await dialog.ConfirmCommand.ExecuteAsync(null);
+            Assert.True(dialog.DialogAccepted);
+            Assert.Equal("Retried", context.Catalog.Get(item.Id)!.Properties["Comment"]);
+            Assert.Equal("Nolan", context.Catalog.Get(item.Id)!.Properties["Director"]);
+        }
+        if (cancelAfterFailedCommit)
+        {
+            dialog.Dispose();
+            Assert.Equal(0, viewModel.UndoManager!.History.UndoCount);
+        }
+        else
+        {
+            Assert.Equal(1, viewModel.UndoManager!.History.UndoCount);
+            await viewModel.UndoCommand.ExecuteAsync(null);
+        }
+        var restored = context.Catalog.Get(item.Id)!;
+        Assert.Equal("Interstellar.mkv", restored.Name);
+        Assert.False(restored.Properties.ContainsKey("plugin.note"));
+        Assert.False(restored.Properties.ContainsKey("plugin.flag"));
+        Assert.False(restored.Properties.ContainsKey("Comment"));
+        Assert.Equal("Nolan", restored.Properties["Director"]);
+        if (!cancelAfterFailedCommit)
+        {
+            await viewModel.RedoCommand.ExecuteAsync(null);
+            Assert.Equal("Renamed.mkv", context.Catalog.Get(item.Id)!.Name);
+            Assert.Equal("new value", context.Catalog.Get(item.Id)!.Properties["plugin.note"]);
+        }
+    }
+
+    [Fact]
+    public async Task CancellingFailedPropertiesCommitRestoresInMemoryCoreEdits()
+    {
+        using var viewModel = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default());
+        viewModel.SelectedTreeNode = viewModel.TreeNodes[0].Children.Single(node => node.Key == "movies");
+        viewModel.ActivePane = ActivePane.Browser;
+        viewModel.SelectedBrowserItem = viewModel.BrowserItems.First();
+        var original = Assert.IsType<CatalogDocument>(viewModel.SelectedBrowserItem);
+        PropertiesDialogRequestedEventArgs? request = null;
+        viewModel.PropertiesRequested += (_, args) => request = args;
+        viewModel.OpenPropertiesCommand.Execute(null);
+        var dialog = Assert.IsType<PropertiesDialogViewModel>(request?.Dialog);
+        dialog.Name = "Temporary name";
+        dialog.Comments = "Temporary comment";
+        dialog.InitializeDetailsTabs([new TestPropertiesTab("plugin.failure", "Failure", 0, () => new FailingPropertiesTab(true))]);
+
+        await dialog.ConfirmCommand.ExecuteAsync(null);
+        Assert.False(dialog.DialogAccepted);
+        dialog.Dispose();
+
+        Assert.Equal(original.Name, viewModel.BrowserItems.Single(item => item.Id == original.Id).Name);
+        viewModel.SelectedBrowserItem = viewModel.BrowserItems.Single(item => item.Id == original.Id);
+        viewModel.OpenPropertiesCommand.Execute(null);
+        using var reopened = Assert.IsType<PropertiesDialogViewModel>(request?.Dialog);
+        Assert.NotEqual("Temporary comment", reopened.Comments);
+    }
+
+    private sealed class CatalogItemPropertiesTab(CatalogItem item, IQueryable<CatalogItem> items) : ICatalogItemPropertiesTabInstance
+    {
+        public object Content { get; } = new();
+        public bool IsChanged { get; private set; } = true;
+        public async Task CommitAsync(CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            item.Properties["plugin.note"] = "new value";
+            await item.SaveAsync(cancellationToken);
+            await items.ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Properties["plugin.flag"], "yes"), cancellationToken);
+            IsChanged = false;
+        }
+    }
+
+    private sealed class FailingPropertiesTab(bool fail) : ICatalogItemPropertiesTabInstance
+    {
+        public object Content { get; } = new();
+        public bool Fail { get; set; } = fail;
+        public bool IsChanged => Fail;
+        public Task CommitAsync(CancellationToken cancellationToken = default) =>
+            Fail ? Task.FromException(new InvalidOperationException("Commit failed")) : Task.CompletedTask;
     }
 
     [Theory]

@@ -44,8 +44,8 @@ public class Issue161UiContractTests
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
 
         Assert.Contains("<TabControl", xaml, StringComparison.Ordinal);
-        Assert.Contains("Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.General}}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Properties}}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"GeneralTabContent\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"InfoTabContent\"", xaml, StringComparison.Ordinal);
         Assert.Contains("<g:SkyGrid", xaml, StringComparison.Ordinal);
     }
 
