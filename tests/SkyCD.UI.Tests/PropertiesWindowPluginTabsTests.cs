@@ -1,4 +1,6 @@
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -7,6 +9,7 @@ using SkyCD.App.Views;
 using SkyCD.Documents.Collections;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.TestSupport;
 using Xunit;
 
 namespace SkyCD.UI.Tests;
@@ -78,11 +81,11 @@ public class PropertiesWindowPluginTabsTests
         var viewModel = CreateViewModel();
         viewModel.InitializeDetailsTabs(
         [
-            new EntryDetailsTabContribution(
+            new TestPropertiesTab(
                 "demo.details",
                 "Demo",
                 0,
-                () => new EntryDetailsTab(() => new TextBlock { Text = "demo" }, () => disposed = true))
+                () => new TestEntryDetailsTab(() => new TextBlock { Text = "demo" }, () => disposed = true))
         ]);
         var window = Show(viewModel);
 
@@ -91,8 +94,34 @@ public class PropertiesWindowPluginTabsTests
         Assert.True(disposed);
     }
 
-    private static EntryDetailsTabContribution DetailsTab() =>
-        new("demo.details", "Demo", 0, () => new EntryDetailsTab(() => new TextBlock { Text = "demo" }));
+    [AvaloniaFact]
+    public async Task RejectedTabIsSelectedAndWindowRemainsOpen()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.InitializeDetailsTabs([new TestPropertiesTab("invalid", "Invalid", 0, () => new InvalidTab())]);
+        var window = Show(viewModel);
+        try
+        {
+            await viewModel.ConfirmCommand.ExecuteAsync(null);
+            Assert.False(viewModel.DialogAccepted);
+            Assert.True(window.IsVisible);
+            Assert.Equal("Invalid", Assert.IsType<TabItem>(FindTabs(window).SelectedItem).Header);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private sealed class InvalidTab : ICatalogItemPropertiesTabInstance
+    {
+        public object Content { get; } = new TextBlock { Text = "Invalid" };
+        public bool IsChanged => true;
+        public Task<bool> ValidateAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
+    }
+
+    private static ICatalogItemPropertiesTab DetailsTab() =>
+        new TestPropertiesTab("demo.details", "Demo", 0, () => new TestEntryDetailsTab(() => new TextBlock { Text = "demo" }));
 
     private static PropertiesDialogViewModel CreateViewModel() =>
         new("key", "name", "icon", string.Empty, new PropertiesCollection());

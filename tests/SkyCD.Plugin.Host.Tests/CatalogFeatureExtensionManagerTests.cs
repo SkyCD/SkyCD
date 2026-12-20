@@ -9,6 +9,7 @@ using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.Plugin.Host.Catalog;
+using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.SDK.Models;
 
@@ -140,6 +141,27 @@ public class CatalogFeatureExtensionManagerTests
     }
 
     [Fact]
+    public void GetEntryDetailsTabs_IsolatesInvalidPluginDefinedMetadata()
+    {
+        var capability = new FakeFeatureCapability(tabs:
+        [
+            new BrokenPropertiesTab(),
+            Tab(string.Empty, 0),
+            Tab("valid", 1)
+        ]);
+        var manager = new CatalogFeatureExtensionManager([capability]);
+
+        Assert.Equal("valid", Assert.Single(manager.GetEntryDetailsTabs(Entry())).Key);
+    }
+
+    private sealed class BrokenPropertiesTab : ICatalogItemPropertiesTab
+    {
+        public string Key => throw new InvalidOperationException("broken metadata");
+        public string Title => "Broken";
+        public ICatalogItemPropertiesTabInstance CreateTab() => new TestEntryDetailsTab(() => new object());
+    }
+
+    [Fact]
     public void DetailsTabRequested_ForwardsFromCapability()
     {
         var capability = new FakeFeatureCapability();
@@ -154,8 +176,8 @@ public class CatalogFeatureExtensionManagerTests
         Assert.Equal("tab", request.TabKey);
     }
 
-    private static EntryDetailsTabContribution Tab(string key, int order) =>
-        new(key, key.ToUpperInvariant(), order, () => new EntryDetailsTab(() => new object()));
+    private static ICatalogItemPropertiesTab Tab(string key, int order) =>
+        new TestPropertiesTab(key, key.ToUpperInvariant(), order, () => new TestEntryDetailsTab(() => new object()));
 
     private sealed class ItemNameDecoration(bool throwOnSupport = false) : ICatalogItemDecoration
     {
@@ -197,7 +219,7 @@ public class CatalogFeatureExtensionManagerTests
         IReadOnlyCollection<ICatalogItemDecoration>? decorations = null,
         IReadOnlyList<IDetailsColumn>? columns = null,
         IReadOnlyList<MenuContribution>? commands = null,
-        IReadOnlyList<EntryDetailsTabContribution>? tabs = null,
+        IReadOnlyList<ICatalogItemPropertiesTab>? tabs = null,
         bool columnsError = false,
         IReadOnlyList<ToolbarContribution>? toolbars = null) : ICatalogFeaturePluginCapability, IMenuPluginCapability
     {
@@ -226,7 +248,7 @@ public class CatalogFeatureExtensionManagerTests
         public IReadOnlyCollection<MenuContribution> MenuContributions => [];
         public IReadOnlyList<ToolbarContribution> Toolbars => toolbars ?? [];
 
-        public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) => tabs ?? [];
+        public IReadOnlyList<ICatalogItemPropertiesTab> GetEntryDetailsTabs(CatalogItem entry) => tabs ?? [];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
             CancellationToken cancellationToken = default) => Task.CompletedTask;

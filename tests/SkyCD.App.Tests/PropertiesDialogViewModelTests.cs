@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.DependencyInjection;
@@ -665,11 +667,11 @@ public class PropertiesDialogViewModelTests
     public void InitializeDetailsTabs_AddsContributionsAndDisposesThemWithTheDialog()
     {
         var disposed = false;
-        var contribution = new EntryDetailsTabContribution(
+        var contribution = new TestPropertiesTab(
             "demo.details",
             "Demo",
             0,
-            () => new EntryDetailsTab(() => "content", () => disposed = true));
+            () => new TestEntryDetailsTab(() => "content", () => disposed = true));
         var vm = new PropertiesDialogViewModel("key", "name", "icon", "comments", new PropertiesCollection());
 
         vm.InitializeDetailsTabs([contribution]);
@@ -690,12 +692,12 @@ public class PropertiesDialogViewModelTests
     [Fact]
     public void InitializeDetailsTabs_IsolatesFailingContribution()
     {
-        var healthy = new EntryDetailsTabContribution(
+        var healthy = new TestPropertiesTab(
             "demo.details",
             "Demo",
             0,
-            () => new EntryDetailsTab(() => "content"));
-        var failing = new EntryDetailsTabContribution(
+            () => new TestEntryDetailsTab(() => "content"));
+        var failing = new TestPropertiesTab(
             "demo.broken",
             "Broken",
             1,
@@ -708,12 +710,71 @@ public class PropertiesDialogViewModelTests
     }
 
     [Fact]
+    public async Task ConfirmValidatesEveryChangedTabBeforeCommittingAny()
+    {
+        using var vm = new PropertiesDialogViewModel("key", "name", "icon", "comments", new PropertiesCollection());
+        var first = new EditableDetailsTab();
+        var second = new EditableDetailsTab { Valid = false };
+        vm.InitializeDetailsTabs([new TestPropertiesTab("first", "First", 0, () => first), new TestPropertiesTab("second", "Second", 1, () => second)]);
+
+        await vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.False(vm.DialogAccepted);
+        Assert.Equal("second", vm.FailedDetailsTab?.Key);
+        Assert.Equal(0, first.CommitCount);
+        Assert.Equal(0, second.CommitCount);
+
+        second.Valid = true;
+        await vm.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.True(vm.DialogAccepted);
+        Assert.Equal(1, first.CommitCount);
+        Assert.Equal(1, second.CommitCount);
+    }
+
+    [Fact]
+    public void ClosingPropertiesAbortsChangedTabs()
+    {
+        var vm = new PropertiesDialogViewModel("key", "name", "icon", "comments", new PropertiesCollection());
+        var tab = new EditableDetailsTab();
+        vm.InitializeDetailsTabs([new TestPropertiesTab("edit", "Edit", 0, () => tab)]);
+        vm.Dispose();
+        Assert.Equal(1, tab.AbortCount);
+        Assert.Equal(0, tab.CommitCount);
+    }
+
+    private sealed class EditableDetailsTab : ICatalogItemPropertiesTabInstance
+    {
+        public object Content { get; } = new();
+        public bool IsChanged { get; private set; } = true;
+        public bool Valid { get; set; } = true;
+        public int CommitCount { get; private set; }
+        public int AbortCount { get; private set; }
+
+        public Task<bool> ValidateAsync(CancellationToken cancellationToken = default) => Task.FromResult(Valid);
+
+        public Task CommitAsync(CancellationToken cancellationToken = default)
+        {
+            CommitCount++;
+            IsChanged = false;
+            return Task.CompletedTask;
+        }
+
+        public Task AbortAsync(CancellationToken cancellationToken = default)
+        {
+            AbortCount++;
+            IsChanged = false;
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
     public void InitializeDetailsTabs_ReplacesPreviousTabs()
     {
-        var first = new EntryDetailsTabContribution("demo.first", "First", 0,
-            () => new EntryDetailsTab(() => "first"));
-        var second = new EntryDetailsTabContribution("demo.second", "Second", 0,
-            () => new EntryDetailsTab(() => "second"));
+        var first = new TestPropertiesTab("demo.first", "First", 0,
+            () => new TestEntryDetailsTab(() => "first"));
+        var second = new TestPropertiesTab("demo.second", "Second", 0,
+            () => new TestEntryDetailsTab(() => "second"));
         var vm = new PropertiesDialogViewModel("key", "name", "icon", "comments", new PropertiesCollection());
 
         vm.InitializeDetailsTabs([first]);
