@@ -1,3 +1,4 @@
+using SkyCD.Core.Media;
 using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;

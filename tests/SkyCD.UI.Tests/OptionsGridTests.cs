@@ -1,3 +1,4 @@
+using SkyCD.Core.Media;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;

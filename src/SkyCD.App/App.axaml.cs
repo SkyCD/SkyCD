@@ -1,3 +1,4 @@
+using SkyCD.Core.Media;
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.Core.Localization;
 using System;
@@ -302,12 +303,6 @@ public partial class App : Avalonia.Application
         mimeTypes.SetOverrides(options.GetOrCreateAppOptions().MimeTypeMappings ?? []);
         mimeTypes.Refresh(pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities));
         appServiceProvider.Resolve<MediaExtensionManager>().SetExtensionMimeTypeResolver(mimeTypes.ResolveExtension);
-        foreach (var consumer in pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities)
-                     .OfType<IMimeTypeRegistryConsumer>())
-        {
-            try { consumer.InitializeMimeTypeRegistry(mimeTypes); }
-            catch (Exception exception) { PluginFailure.Publish(consumer.GetType(), "mime-types", exception); }
-        }
     }
 
     internal sealed class UserInterfaceService(Func<MainWindowViewModel> resolveCatalog,
@@ -416,7 +411,6 @@ public partial class App : Avalonia.Application
                 static resolver => resolver.Resolve<ExternalPluginRemovalService>(), Reuse.Singleton);
             registrator.Register<PluginMarketplaceService>(Reuse.Singleton);
             registrator.Register<OpenCatalogState>(Reuse.Singleton);
-            registrator.Register<MimeTypeRegistry>(Reuse.Singleton);
             registrator.Register<PluginRuntimeSynchronizer>(Reuse.Singleton);
             registrator.Register<MainWindowViewModel>(Reuse.Singleton);
             registrator.Register<MainWindow>(Reuse.Singleton);
