@@ -13,6 +13,7 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Capabilities.Networking;
+using SkyCD.SDK.Capabilities.Provisioning;
 using SkyCD.SDK.Capabilities.Ui;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -69,6 +70,7 @@ public sealed class DiscoveredPluginFactory
     internal static bool SupportsMetadataConstructor(Type capabilityType) =>
         GetCapabilityConstructor(capabilityType, parameter =>
             IsContract(parameter.ParameterType, typeof(ITranslationService)) ||
+            IsContract(parameter.ParameterType, typeof(IPluginServiceContainer)) ||
             IsSatisfiableContract(parameter) ||
             (parameter.ParameterType.Assembly == capabilityType.Assembly && IsBackgroundTaskType(parameter.ParameterType)) ||
             ConstructorServices.Any(service => IsContract(parameter.ParameterType, service.Contract))) is not null;
@@ -151,7 +153,15 @@ public sealed class DiscoveredPluginFactory
     private readonly PluginAutomaticTranslationServices automaticTranslations;
     private volatile DiscoveredPlugin[] enabledPlugins = [];
 
-    internal void UpdateEnabledPlugins(DiscoveredPlugin[] plugins) => enabledPlugins = plugins;
+    internal void UpdateEnabledPlugins(DiscoveredPlugin[] plugins)
+    {
+        foreach (var plugin in plugins)
+        {
+            plugin.DependencyServices?.BindProviders(plugin.Id, plugin.RequiredPluginIds, plugins);
+        }
+
+        enabledPlugins = plugins;
+    }
 
     public DiscoveredPluginFactory(
         Func<IPluginIconResolver>? resolveIconResolver = null,
@@ -204,8 +214,9 @@ public sealed class DiscoveredPluginFactory
         var translationCatalogs = new List<EmbeddedTranslationCatalog>();
         var namedServices = new Dictionary<string, object>(StringComparer.Ordinal);
         var backgroundTasks = new Dictionary<Type, IBackgroundTask>();
+        var dependencyServices = new DependencyPluginServiceContainer();
         var capabilities = DiscoverCapabilitiesFromAssembly(assembly, metadata.Id, translationCatalogs, namedServices,
-            backgroundTasks);
+            backgroundTasks, dependencyServices);
         if (capabilities.Count == 0 && namedServices.Count == 0 && backgroundTasks.Count == 0)
         {
             throw new PluginAssemblyCapabilitiesMissingException(assembly.FullName ??
@@ -237,6 +248,7 @@ public sealed class DiscoveredPluginFactory
             Capabilities = capabilities,
             BackgroundTasks = backgroundTasks.Values.ToArray(),
             NamedServices = namedServices,
+            DependencyServices = dependencyServices,
             TranslationCatalogs = translationCatalogs.ToArray()
         };
     }
@@ -308,7 +320,7 @@ public sealed class DiscoveredPluginFactory
 
     private IReadOnlyList<IPluginCapability> DiscoverCapabilitiesFromAssembly(Assembly assembly, string pluginId,
         List<EmbeddedTranslationCatalog> translationCatalogs, Dictionary<string, object> namedServices,
-        Dictionary<Type, IBackgroundTask> backgroundTasks)
+        Dictionary<Type, IBackgroundTask> backgroundTasks, IPluginServiceContainer dependencyServices)
     {
         Type[] types;
         try
@@ -321,7 +333,10 @@ public sealed class DiscoveredPluginFactory
                 exception);
         }
 
-        var services = new Dictionary<Type, Func<object>>();
+        var services = new Dictionary<Type, Func<object>>
+        {
+            [typeof(IPluginServiceContainer)] = () => dependencyServices
+        };
         var identity = new PluginIdentity(pluginId, assembly.GetName().Name);
         foreach (var service in ConstructorServices)
         {
