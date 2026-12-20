@@ -8,6 +8,7 @@ using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.SDK.Models;
 
@@ -54,7 +55,7 @@ public class FeatureDetailsTabTests
 
         public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) =>
         [
-            new("demo.details", "Demo", 0, () => new EntryDetailsTab(() => new object()))
+            new("demo.details", "Demo", 0, () => new TestEntryDetailsTab(() => new object()))
         ];
 
         public IReadOnlyCollection<MenuContribution> MenuContributions => [];

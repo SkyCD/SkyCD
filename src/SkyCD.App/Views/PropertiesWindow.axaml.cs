@@ -28,6 +28,7 @@ public partial class PropertiesWindow : Window
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
         Closed += OnClosed;
+        Closing += OnClosing;
         CustomPropertiesList.ValueCellEditRequested += OnCustomPropertyEditRequested;
         CustomPropertiesList.RowSelectionChanged += OnCustomPropertyRowSelectionChanged;
     }
@@ -54,6 +55,14 @@ public partial class PropertiesWindow : Window
         vm.PropertyChanged += OnViewModelPropertyChanged;
         vm.CopyTextRequested += OnCopyTextRequested;
         SyncDetailsTabs(vm);
+    }
+
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (subscribedViewModel is { DialogAccepted: false } vm && vm.ConfirmCommand.IsRunning)
+        {
+            e.Cancel = true;
+        }
     }
 
     private void OnClosed(object? sender, EventArgs e) => (DataContext as IDisposable)?.Dispose();
@@ -102,6 +111,13 @@ public partial class PropertiesWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (sender is PropertiesDialogViewModel { FailedDetailsTab: { } failed } model &&
+            e.PropertyName == nameof(PropertiesDialogViewModel.FailedDetailsTab))
+        {
+            var index = model.DetailsTabs.IndexOf(failed);
+            if (index >= 0 && index < detailsTabItems.Count) Tabs.SelectedItem = detailsTabItems[index];
+        }
+
         if (sender is PropertiesDialogViewModel vm &&
             e.PropertyName == nameof(PropertiesDialogViewModel.DialogAccepted) &&
             vm.DialogAccepted)

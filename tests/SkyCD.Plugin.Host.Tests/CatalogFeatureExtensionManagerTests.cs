@@ -9,6 +9,7 @@ using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.Capabilities.Toolbars;
 using SkyCD.Plugin.Host.Catalog;
+using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.SDK.Models;
 
@@ -155,7 +156,7 @@ public class CatalogFeatureExtensionManagerTests
     }
 
     private static EntryDetailsTabContribution Tab(string key, int order) =>
-        new(key, key.ToUpperInvariant(), order, () => new EntryDetailsTab(() => new object()));
+        new(key, key.ToUpperInvariant(), order, () => new TestEntryDetailsTab(() => new object()));
 
     private sealed class ItemNameDecoration(bool throwOnSupport = false) : ICatalogItemDecoration
     {

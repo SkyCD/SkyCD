@@ -7,6 +7,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Localization;
@@ -158,7 +159,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     {
         foreach (var tab in DetailsTabs)
         {
-            tab.Dispose();
+            try { tab.Dispose(); }
+            catch (Exception exception) { PluginFailure.Publish(tab.GetType(), "catalog", exception); }
         }
 
         DetailsTabs.Clear();
@@ -559,9 +561,44 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private bool dialogAccepted;
 
+    [ObservableProperty] private PropertiesDetailsTabViewModel? failedDetailsTab;
+
     [RelayCommand]
-    private void Confirm()
+    private async Task ConfirmAsync()
     {
+        FailedDetailsTab = null;
+        var prepared = new List<PropertiesDetailsTabViewModel>();
+        foreach (var tab in DetailsTabs)
+        {
+            try
+            {
+                if (!tab.IsChanged) continue;
+                if (!await tab.ValidateAsync())
+                {
+                    FailedDetailsTab = tab;
+                    return;
+                }
+                prepared.Add(tab);
+            }
+            catch (Exception exception)
+            {
+                PluginFailure.Publish(tab.GetType(), "catalog", exception);
+                FailedDetailsTab = tab;
+                return;
+            }
+        }
+
+        foreach (var tab in prepared)
+        {
+            try { await tab.CommitAsync(); }
+            catch (Exception exception)
+            {
+                PluginFailure.Publish(tab.GetType(), "catalog", exception);
+                FailedDetailsTab = tab;
+                return;
+            }
+        }
+
         DialogAccepted = true;
     }
 
