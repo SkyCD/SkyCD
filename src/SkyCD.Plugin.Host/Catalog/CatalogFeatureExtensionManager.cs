@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Capabilities;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Toolbars;
@@ -16,20 +17,16 @@ namespace SkyCD.Plugin.Host.Catalog;
 /// </summary>
 public sealed class CatalogFeatureExtensionManager
 {
-    private readonly IReadOnlyList<ICatalogFeaturePluginCapability> _capabilities;
-
-    /// <summary>Raised when any contributing plugin signals that its derived data changed.</summary>
-    public event EventHandler? DataChanged;
+    private readonly IReadOnlyList<IPluginCapability> _capabilities;
 
     /// <summary>Raised when a contributing plugin asks the host to open one of its entry details tabs.</summary>
     public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
-    public CatalogFeatureExtensionManager(IEnumerable<ICatalogFeaturePluginCapability> catalogFeatureCapabilities)
+    public CatalogFeatureExtensionManager(IEnumerable<IPluginCapability> catalogFeatureCapabilities)
     {
-        _capabilities = catalogFeatureCapabilities.ToList();
-        foreach (var capability in _capabilities)
+        _capabilities = catalogFeatureCapabilities.Distinct<IPluginCapability>(ReferenceEqualityComparer.Instance).ToList();
+        foreach (var capability in _capabilities.OfType<IProvidesPropertiesTabs>())
         {
-            capability.DataChanged += OnCapabilityDataChanged;
             capability.DetailsTabRequested += OnCapabilityDetailsTabRequested;
         }
     }
@@ -38,7 +35,7 @@ public sealed class CatalogFeatureExtensionManager
     public IReadOnlyList<AppliedCatalogItemDecoration> GetDecorations(IReadOnlyList<CatalogItem> entries)
     {
         var decorations = new List<AppliedCatalogItemDecoration>();
-        foreach (var capability in _capabilities)
+        foreach (var capability in _capabilities.OfType<IProvidesCatalogItemDecorations>())
         {
             try
             {
@@ -65,12 +62,12 @@ public sealed class CatalogFeatureExtensionManager
     }
 
     /// <summary>Gets every contributed column and search-only field, de-duplicated by key and ordered.</summary>
-    public IReadOnlyList<IDetailsColumn> GetDetailsColumns() => Aggregate(
+    public IReadOnlyList<IDetailsColumn> GetDetailsColumns() => Aggregate<IProvidesDetailsColumns, IDetailsColumn>(
         static capability => capability.DetailsColumns,
         static column => column.Key,
         static column => column.Order);
 
-    public IReadOnlyList<ToolbarContribution> GetToolbars(MenuExtensionManager menus) => Aggregate(
+    public IReadOnlyList<ToolbarContribution> GetToolbars(MenuExtensionManager menus) => Aggregate<IProvidesToolbar, ToolbarContribution>(
         owner => owner.Toolbars.Select(toolbar => toolbar with
         {
             Buttons = toolbar.Buttons.Where(button =>
@@ -82,19 +79,19 @@ public sealed class CatalogFeatureExtensionManager
 
     /// <summary>Gets every contributed Properties tab for the entry, de-duplicated by key and ordered.</summary>
     public IReadOnlyList<ICatalogItemPropertiesTab> GetEntryDetailsTabs(CatalogItem entry,
-        Func<ICatalogFeaturePluginCapability, CatalogItem>? bindEntry = null) => Aggregate(
+        Func<IProvidesPropertiesTabs, CatalogItem>? bindEntry = null) => Aggregate<IProvidesPropertiesTabs, ICatalogItemPropertiesTab>(
         capability => capability.GetEntryDetailsTabs(bindEntry?.Invoke(capability) ?? entry),
         static tab => tab.Key,
         static tab => tab.Order);
 
-    private IReadOnlyList<T> Aggregate<T>(
-        Func<ICatalogFeaturePluginCapability, IReadOnlyList<T>> selector,
+    private IReadOnlyList<T> Aggregate<TCapability, T>(
+        Func<TCapability, IReadOnlyList<T>> selector,
         Func<T, string> keySelector,
-        Func<T, int> orderSelector)
+        Func<T, int> orderSelector) where TCapability : IPluginCapability
     {
         var results = new List<(T Contribution, int Order)>();
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var capability in _capabilities)
+        foreach (var capability in _capabilities.OfType<TCapability>())
         {
             try
             {
@@ -126,8 +123,6 @@ public sealed class CatalogFeatureExtensionManager
             .Select(result => result.Contribution)
             .ToList();
     }
-
-    private void OnCapabilityDataChanged(object? sender, EventArgs e) => DataChanged?.Invoke(this, EventArgs.Empty);
 
     private void OnCapabilityDetailsTabRequested(object? sender, EntryDetailsTabRequestEventArgs e) =>
         DetailsTabRequested?.Invoke(sender, e);

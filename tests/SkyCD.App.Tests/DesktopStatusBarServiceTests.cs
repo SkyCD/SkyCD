@@ -49,10 +49,8 @@ public sealed class DesktopStatusBarServiceTests
             throw new UnsupportedCatalogComparisonException(comparisonMethod);
     }
 
-    private sealed class Feature(IReadOnlyList<IDetailsColumn> columns) : ICatalogFeaturePluginCapability
+    private sealed class Feature(IReadOnlyList<IDetailsColumn> columns) : IProvidesDetailsColumns
     {
-        public event EventHandler? DataChanged { add { } remove { } }
-        public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => [];
         public IReadOnlyList<IDetailsColumn> DetailsColumns => columns;
     }
 

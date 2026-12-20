@@ -566,7 +566,14 @@ public partial class MainWindowViewModel
         if (openCatalogState?.Generation == generation && ReferenceEquals(catalogRepository, repository))
         {
             MarkCatalogEdited(isUndoRecorded: false);
+            if (IsCatalogLoading)
+            {
+                return;
+            }
+
+            RefreshTreeNodes();
             RefreshBrowserItemsForSelection(preserveViewport: true);
+            RefreshTopMenuState();
         }
     }
 

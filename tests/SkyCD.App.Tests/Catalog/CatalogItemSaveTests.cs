@@ -528,22 +528,12 @@ public sealed class CatalogItemSaveTests : IDisposable
             ["legacyExtra"] = "keep"
         };
 
-    private sealed class SavingFeaturePlugin : ICatalogFeaturePluginCapability, IMenuPluginCapability
+    private sealed class SavingFeaturePlugin : IMenuPluginCapability
     {
         private const string CommandId = "test.save";
 
-        public event EventHandler? DataChanged
-        {
-            add { }
-            remove { }
-        }
-
         public CatalogItem? ExecutedEntry { get; private set; }
         public CatalogItem? SavedEntry { get; private set; }
-
-        public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => [];
-
-        public IReadOnlyList<IDetailsColumn> DetailsColumns => [];
 
 
         public IReadOnlyCollection<MenuContribution> MenuContributions => [];
