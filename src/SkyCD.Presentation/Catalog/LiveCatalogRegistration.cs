@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.SDK.Models;
+using SkyCD.Presentation.ViewModels;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources;
@@ -9,7 +12,7 @@ namespace SkyCD.Presentation.Catalog;
 
 internal sealed class LiveCatalogRegistration(string pluginId, string folderId, string sourceType, LiveSourceType sourceKind,
     CatalogDocumentRepository repository, int generation, OpenCatalogState catalog,
-    IEnumerable<string> secretProperties, string? physicalRoot) : ICatalogMediaToken
+    IEnumerable<string> secretProperties, string? physicalRoot)
 {
     private int revoked;
 

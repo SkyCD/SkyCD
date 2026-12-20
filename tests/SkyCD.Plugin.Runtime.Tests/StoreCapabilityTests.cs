@@ -34,23 +34,21 @@ public sealed class StoreCapabilityTests
 
         using var cancellation = new CancellationTokenSource();
         var folder = new CatalogItem("folder", "Store", CatalogItemKind.Folder);
-        var token = new TestMediaToken();
-        await container.ResolveMany<ILiveSource>().Distinct().Single().RegisterAsync(folder, token, cancellation.Token);
+        await container.ResolveMany<ILiveSource>().Distinct().Single().RegisterAsync(folder, cancellation.Token);
 
         var file = new CatalogItem("file", "File", CatalogItemKind.File);
         await using var stream = await container.ResolveMany<ICatalogFileSource>().Distinct().Single()
             .OpenCatalogItemAsStreamAsync(file, cancellation.Token);
         Assert.True(stream.CanRead);
-        await store.UnregisterAsync(token, cancellation.Token);
+        await store.UnregisterAsync(folder.Id, cancellation.Token);
 
         Assert.Equal(new[] { "register", "open", "unregister" }, store.Calls);
         Assert.All(store.Tokens, token => Assert.Equal(cancellation.Token, token));
         cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.RegisterAsync(folder, token, cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.RegisterAsync(folder, cancellation.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.OpenCatalogItemAsStreamAsync(file, cancellation.Token));
     }
 
-    private sealed class TestMediaToken : ICatalogMediaToken;
 }
 
 public sealed class StoreCapability : ILiveSource
@@ -72,10 +70,10 @@ public sealed class StoreCapability : ILiveSource
             string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration, CancellationToken cancellationToken = default) =>
             Task.FromResult<ILiveSourceConfigurationArea>(new SkyCD.TestSupport.TestLiveSourceArea(() => new object(), initialConfiguration ?? new TestConfiguration()));
 
-    public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+    public Task RegisterAsync(CatalogItem folder, CancellationToken cancellationToken) =>
         RecordAsync("register", cancellationToken);
 
-    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) =>
+    public Task UnregisterAsync(string folderId, CancellationToken cancellationToken) =>
         RecordAsync("unregister", cancellationToken);
 
     public async Task<Stream> OpenCatalogItemAsStreamAsync(CatalogItem file, CancellationToken cancellationToken = default)

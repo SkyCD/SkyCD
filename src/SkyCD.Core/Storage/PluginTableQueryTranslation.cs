@@ -86,6 +86,10 @@ internal sealed class PluginTableQueryTranslation(Type recordType)
 
     private string CompareEquality(BinaryExpression comparison, ParameterExpression record)
     {
+        var enumComparison = CompareEnumEquality(comparison.Left, comparison.Right, record)
+            ?? CompareEnumEquality(comparison.Right, comparison.Left, record);
+        if (enumComparison is not null) return enumComparison;
+
         if (ReadField(comparison.Left, record) is { } leftField)
         {
             return CompareFieldWithValue(leftField, ReadValue(comparison.Right), record);
@@ -102,6 +106,18 @@ internal sealed class PluginTableQueryTranslation(Type recordType)
         }
 
         throw new UnsupportedPluginQueryException("this predicate");
+    }
+
+    private string? CompareEnumEquality(Expression field, Expression value, ParameterExpression record)
+    {
+        if (field is not UnaryExpression { NodeType: ExpressionType.Convert, Operand: MemberExpression member } conversion ||
+            !member.Type.IsEnum || conversion.Type != Enum.GetUnderlyingType(member.Type) ||
+            ReadField(member, record) is not { } sql || ReadValue(value) is not { } constant)
+        {
+            return null;
+        }
+
+        return CompareFieldWithValue(sql, Enum.ToObject(member.Type, constant), record);
     }
 
     private string CompareFieldWithValue(string field, object? value, ParameterExpression record)
@@ -217,7 +233,7 @@ internal sealed class PluginTableQueryTranslation(Type recordType)
             || type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(byte)
             || type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort) || type == typeof(sbyte)
             || type == typeof(double) || type == typeof(float) || type == typeof(decimal)
-            || type == typeof(Guid) || type == typeof(DateTime) || type == typeof(DateTimeOffset);
+            || type == typeof(Guid) || type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(Type);
     }
 
     internal static object? ReadValue(Expression expression)
@@ -247,6 +263,10 @@ internal sealed class PluginTableQueryTranslation(Type recordType)
         if (value is Enum enumeration)
         {
             value = enumeration.ToString();
+        }
+        else if (value is Type modelType)
+        {
+            value = modelType.AssemblyQualifiedName ?? throw new UnsupportedPluginQueryException("a model type without an assembly identity");
         }
         else if (value is Guid guid)
         {

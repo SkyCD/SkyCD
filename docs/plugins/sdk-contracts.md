@@ -4,7 +4,7 @@ Project structure and role folders are described in [plugin-project-layout.md](p
 
 ## The `SkyCD.SDK` package
 
-`SkyCD.SDK` is the single, versioned, dependency-free library a third-party author references for
+`SkyCD.SDK` is the single, versioned library a third-party author references for
 core-to-plugin contracts. It is produced by [SkyCD/SkyCD.SDK](https://github.com/SkyCD/SkyCD.SDK) (assembly and NuGet package id `SkyCD.SDK`, and the same
 root for every contract namespace: `SkyCD.SDK.*`). See
 [sdk-versioning-policy.md](sdk-versioning-policy.md) for the versioning rules. Follow the [SDK installation guide](https://github.com/SkyCD/SkyCD.SDK#install)
@@ -21,7 +21,8 @@ The package contains only the plugin-authoring surface:
 The package deliberately contains **no third-party helper types**. SkiaSharp, XmpCore, Avalonia and
 host-internal packages must not appear in its dependency list, and no helper from `Plugins/Shared`
 (XMP/Skia readers, the temp database, encodings, export formatting, package-path rules) is part of the SDK
-public API. Preview rendering, media-metadata/XMP parsing and temp-workspace handling are reached through
+public API. The SDK uses `SkyCD.IO.FileSystem` for shared metadata range reads and inherits its
+GirCore platform dependencies. Preview rendering, media-metadata/XMP parsing and temp-workspace handling are reached through
 host service contracts implemented by the host, not by copied helper source.
 
 ## Capability logging
@@ -245,8 +246,7 @@ the file.
   to prepare a temporary selection. Dispose catalogs when finished. Temporary working catalogs
   are removed on disposal. `ICatalogCollection` and `ICatalog.Items` share the queryable
   `ICatalogQueryableCollection<T>` base, which extends `IQueryable<T>` and `ICollection<T>` and provides
-  `FindById`, `FindByIdAsync` and `GetAll`. `ICatalog.Items` exposes mutations as `UpsertAsync`,
-  `DeleteAsync` and `ReplaceAsync`.
+  `FindById`, `FindByIdAsync` and `GetAll`. `ICatalog.Items` exposes mutations as `UpsertAsync`, `DeleteAsync` and `ReplaceAsync`.
 - Categories come from `FileFormatDataLossCategories` (`entries`, `collections`, `statuses`, `loans`,
   `borrowers`, `scanExclusions`, `aiScanExclusions`). Entry item names come from
   `FileFormatDataLossFields`; custom property losses use one item per key named `property:<key>`.
@@ -364,3 +364,9 @@ dotnet test tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj -c Release \
 - [JSON catalog export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Json.Export) compiles against the `SkyCD.SDK` package and demonstrates `IFileExporter`.
 - [Sample Modal](https://github.com/SkyCD/SkyCD.Plugin.Sample.Modal) demonstrates modal registration and typed request/response payload contracts (`IModalPluginCapability`).
 - [Sample Configuration](https://github.com/SkyCD/SkyCD.Plugin.Sample.Config) demonstrates embedded Options drafts (see above).
+
+## Catalog action log
+
+Accept `IActionLogCollection` in a plugin capability constructor to query the application's read-only action log. The collection implements `IQueryableCollection<IActionLogItem, Guid>`. Each record has a unique Guid action ID, affected model type and item ID, UTC timestamp with an explicit offset and microsecond precision, plugin ID (null for host actions), collection name, and a typed `ActionLogOperation` value (Created, Replaced, Deleted, or Updated). Use LINQ filters and ordering to query the audit history, and subscribe to `Changed` to receive newly committed entries. Entries share the transaction with the mutation and persist after a catalog closes.
+
+A live source item stores its original source identifier in `Properties[KnownPropertyKeys.LiveSourceRecordId]` (`skycd.live_source_record_id`). The plugin supplies a stable catalog item ID and the source folder ID as the parent when creating the item.

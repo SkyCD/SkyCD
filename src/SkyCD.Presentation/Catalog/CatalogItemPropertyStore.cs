@@ -39,36 +39,42 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
         return name;
     }
 
-    internal Func<CatalogItem, CatalogDocumentRepository, int, CatalogItem> BindItemSave(Action verifyAvailable) =>
-        (item, repository, generation) => BindItem(item, repository, generation, verifyAvailable);
+    internal Func<CatalogItem, CatalogDocumentRepository, int, CatalogItem> BindItemSave(Action verifyAvailable, string pluginId) =>
+        (item, repository, generation) => BindItem(item, repository, generation, verifyAvailable, pluginId);
 
     internal CatalogItem BindItem(CatalogItem item, CatalogDocumentRepository repository, int generation,
-        Action? verifyAvailable = null)
+        Action? verifyAvailable = null, string? pluginId = null)
     {
         var save = CatalogItemSave.Create(item, repository, generation, catalog, resolveSecretNames,
             ensurePassword, verifyAvailable,
             canWrite: repository => ResolveViewModel().CanWriteLiveSources(repository),
             afterSave: (repository, generation) =>
                 ResolveViewModel().RefreshAfterPluginItemPropertyEdit(repository, generation));
-        return item.BindSave((current, cancellationToken) => SaveOnUiAsync(save, current, cancellationToken,
+        return item.BindSave((current, cancellationToken) => SaveOnUiAsync(save, current, cancellationToken, pluginId,
             IsCurrent(repository, generation) ? ResolveViewModel().CapturePropertiesTabUndoRecorder(repository, generation) : null));
     }
 
     private static async Task SaveOnUiAsync(CatalogItemSave save, CatalogItem item,
-        CancellationToken cancellationToken, Action<CatalogDocument, PropertiesCollection>? recordChanges)
+        CancellationToken cancellationToken, string? pluginId, Action<CatalogDocument, PropertiesCollection>? recordChanges)
     {
         if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
         {
-            await save.SaveAsync(item, cancellationToken, recordChanges);
+            await SaveAsync();
             return;
         }
 
         var pending = await Dispatcher.UIThread.InvokeAsync(
-            () => save.SaveAsync(item, cancellationToken, recordChanges), DispatcherPriority.Normal, cancellationToken);
+            SaveAsync, DispatcherPriority.Normal, cancellationToken);
         await pending;
+
+        async Task SaveAsync()
+        {
+            using var actor = pluginId is null ? null : ActionLogStore.BeginPluginAction(pluginId);
+            await save.SaveAsync(item, cancellationToken, recordChanges);
+        }
     }
 
-    internal Func<CatalogQueryPlan, IReadOnlyDictionary<string, object?>, CancellationToken, Task<int>> BindQueryUpdate()
+    internal Func<CatalogQueryPlan, IReadOnlyDictionary<string, object?>, CancellationToken, Task<int>> BindQueryUpdate(string pluginId)
     {
         var generation = catalog.Generation;
         var repository = catalog.Repository;
@@ -102,6 +108,7 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
                 return 0;
             }
 
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
             return Update(repository, generation, plan, values, cancellationToken, recordChanges);
         }
     }

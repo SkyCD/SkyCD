@@ -128,11 +128,7 @@ internal sealed class CatalogEditSession(CatalogDocumentRepository repository, C
         {
             foreach (var id in allIdsToDelete)
             {
-                using var descendantDocument = repository.Collection.GetDocument(id);
-                if (descendantDocument is not null)
-                {
-                    repository.Collection.Delete(descendantDocument);
-                }
+                repository.Delete(id);
 
                 processed++;
                 if (progress is not null && (processed % ProgressReportInterval == 0 || processed == total))

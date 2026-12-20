@@ -3,7 +3,7 @@ exceptions:
     presentation:
       exceptions:
         directory_to_scan_not_found_exception: "The specified folder to scan does not exist: '{0}'."
-        invalid_catalog_media_token_exception: "The live source token does not authorize changes to the current catalog folder."
+        invalid_live_source_registration_exception: "The live source registration is no longer valid for this catalog folder."
         invalid_catalog_item_stream_exception: "The catalog item stream contains an invalid entry, duplicate ID, or invalid folder hierarchy."
         media_drive_inaccessible_exception: "The media drive '{0}' cannot be accessed because its root directory is missing or inaccessible."
         media_drive_not_found_exception: "The specified media drive was not found: '{0}'."

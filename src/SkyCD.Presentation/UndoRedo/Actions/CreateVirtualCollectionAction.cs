@@ -30,11 +30,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
 
         public override Task UndoAsync()
         {
-            using var stored = _collectionRepository.Collection.GetDocument(_snapshot.Id);
-            if (stored is not null)
-            {
-                _collectionRepository.Collection.Delete(stored);
-            }
+            _collectionRepository.Delete(_snapshot.Id);
 
             return Task.CompletedTask;
         }

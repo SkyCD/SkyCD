@@ -76,11 +76,7 @@ public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, I
         foreach (var item in changed) Changed?.Invoke(this, item);
     }
 
-    public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId,
-        CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public void Dispose()
     {

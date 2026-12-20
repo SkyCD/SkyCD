@@ -81,8 +81,8 @@
       },
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
-        "resolved": "1.3.0",
-        "contentHash": "H/tiEKlU46FXTios+P8/6l8boOPJlYyz77jzz2Xl031VztiIAXtHYWhTSAgQRoaqfYOwvXHNbF0dBOmsom46Mg==",
+        "resolved": "1.4.0",
+        "contentHash": "rfsDyJUfwpjYhWqoYyPvF5E5MZve3UgkpkMp9OELxEICUmlCyKMcapbGS9ty3BBOuMW8heVb9sL6cX6CZm/fyQ==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
         }
@@ -131,7 +131,7 @@
         "type": "Project",
         "dependencies": {
           "Humanizer.Core": "[3.0.10, )",
-          "SkyCD.IO.FileSystem": "[1.3.0, 1.3.0]"
+          "SkyCD.IO.FileSystem": "[1.4.0, 1.4.0]"
         }
       }
     }

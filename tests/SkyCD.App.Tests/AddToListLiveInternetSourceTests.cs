@@ -117,9 +117,9 @@ public sealed class AddToListLiveInternetSourceTests
                 new TestConfiguration { Account = "selected" }, _ => Task.FromResult(!Reject), () => Disposals++));
         }
 
-        public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+        public Task RegisterAsync(CatalogItem folder, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 
-        public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task UnregisterAsync(string folderId, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

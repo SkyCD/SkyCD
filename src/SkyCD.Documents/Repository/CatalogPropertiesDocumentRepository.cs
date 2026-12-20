@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using Couchbase.Lite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents.Collections;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Documents.Repository;
 
-public sealed class CatalogPropertiesDocumentRepository : RepositoryBase<CatalogPropertiesDocument>
+public sealed class CatalogPropertiesDocumentRepository : AuditedCatalogRepository<CatalogPropertiesDocument>
 {
     public Func<CatalogPropertiesDocument, CatalogPropertiesDocument>? PrepareForStorage { get; set; }
 
@@ -37,17 +39,19 @@ public sealed class CatalogPropertiesDocumentRepository : RepositoryBase<Catalog
 
         var document = new CatalogPropertiesDocument { Properties = merged };
         var malformedKeys = document.Properties.MalformedTypedPropertyKeys;
-        Save(CatalogPropertiesDocument.DocumentId, document);
+        SaveProperties(CatalogPropertiesDocument.DocumentId, document, ActionLogOperation.Replaced);
         return malformedKeys;
     }
 
-    public override void Save(string id, CatalogPropertiesDocument value)
+    public override void Save(string id, CatalogPropertiesDocument value) => SaveProperties(id, value, ActionLogOperation.Updated);
+
+    private void SaveProperties(string id, CatalogPropertiesDocument value, ActionLogOperation existingAction)
     {
         var prepared = PrepareForStorage?.Invoke(value) ?? value;
         var storageProperties = CatalogPropertyModelRegistry.SerializeCatalogCollectionForStorage(prepared.Properties);
         var storageDocument = ReferenceEquals(storageProperties, prepared.Properties)
             ? prepared
             : prepared.WithStorageProperties(storageProperties);
-        base.Save(id, storageDocument);
+        base.Save(id, storageDocument, existingAction);
     }
 }

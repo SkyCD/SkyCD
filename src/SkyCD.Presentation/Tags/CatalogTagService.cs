@@ -87,11 +87,7 @@ public sealed class CatalogTagService(
             WriteEntryTags(entry.Id, merged);
         }
 
-        using var document = tagRepository.Collection.GetDocument(sourceTagId);
-        if (document is not null)
-        {
-            tagRepository.Collection.Delete(document);
-        }
+        tagRepository.Delete(sourceTagId);
     }
 
     /// <summary>
@@ -115,11 +111,7 @@ public sealed class CatalogTagService(
                 .ToArray());
         }
 
-        using var document = tagRepository.Collection.GetDocument(tagId);
-        if (document is not null)
-        {
-            tagRepository.Collection.Delete(document);
-        }
+        tagRepository.Delete(tagId);
     }
 
     public IReadOnlyList<string> GetEntryTagIds(string entryId)

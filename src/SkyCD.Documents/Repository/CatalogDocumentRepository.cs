@@ -9,6 +9,7 @@ using System.Threading;
 using Couchbase.Lite.Query;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents.Enum;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Documents.Repository;
 
@@ -21,7 +22,26 @@ public class CatalogDocumentRepository : TreeRepository<CatalogDocument>
 
     public Func<CatalogDocument, CatalogDocument>? PrepareForStorage { get; set; }
 
-    public override void Save(string id, CatalogDocument value)
+    public override void Initialize(Type documentType, string collectionName, Collection collection)
+    {
+        base.Initialize(documentType, collectionName, collection);
+        ActionLogStore.Initialize(collection);
+    }
+
+    public override void Save(string id, CatalogDocument value) =>
+        Save(id, value, ActionLogOperation.Updated);
+
+    public void Save(string id, CatalogDocument value, ActionLogOperation existingAction) =>
+        ActionLogStore.Mutate(Collection, typeof(CatalogItem), id, () => SaveDocument(id, value), existingAction);
+
+    public override bool Delete(string id)
+    {
+        var deleted = false;
+        ActionLogStore.Mutate(Collection, typeof(CatalogItem), id, () => deleted = base.Delete(id));
+        return deleted;
+    }
+
+    private void SaveDocument(string id, CatalogDocument value)
     {
         var prepared = PrepareForStorage?.Invoke(value) ?? value;
         var storageProperties = CatalogPropertyModelRegistry.SerializeCollectionForStorage(prepared.Properties);

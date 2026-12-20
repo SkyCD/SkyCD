@@ -55,7 +55,7 @@ internal sealed class IndependentCatalogRegistry(DatabaseManager? databases, Fun
             }
 
             var manager = databases ?? throw new InvalidOperationException("Independent catalog storage is unavailable.");
-            var catalog = new IndependentCatalog(manager, catalogId, temporary, resolveSecretNames, Remove);
+            var catalog = new IndependentCatalog(manager, catalogId, pluginId, temporary, resolveSecretNames, Remove);
             catalogs.Add(catalogId, (pluginId, catalog));
             Changed?.Invoke(pluginId, catalog);
             return catalog;

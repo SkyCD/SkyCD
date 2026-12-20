@@ -6,7 +6,7 @@ using SkyCD.Documents.Exceptions;
 
 namespace SkyCD.Documents.Repository;
 
-public sealed class VirtualCollectionDocumentRepository : RepositoryBase<VirtualCollectionDocument>
+public sealed class VirtualCollectionDocumentRepository : AuditedCatalogRepository<VirtualCollectionDocument>
 {
     public IReadOnlyList<VirtualCollectionDocument> GetOrdered()
     {

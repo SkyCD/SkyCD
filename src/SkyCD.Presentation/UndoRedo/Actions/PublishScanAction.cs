@@ -81,11 +81,7 @@ public sealed class PublishScanAction : UndoableActionBase
             // Remove all newly inserted documents
             foreach (var doc in insertedDocuments)
             {
-                using var document = repository.Collection.GetDocument(doc.Id);
-                if (document is not null)
-                {
-                    repository.Collection.Delete(document);
-                }
+                repository.Delete(doc.Id);
             }
 
             // Restore previous state of updated documents

@@ -105,11 +105,7 @@ public sealed class VirtualCollectionService
     public void DeleteCollection(string collectionId)
     {
         var collection = GetRequired(collectionId);
-        using var stored = collectionRepository.Collection.GetDocument(collection.Id);
-        if (stored is not null)
-        {
-            collectionRepository.Collection.Delete(stored);
-        }
+        collectionRepository.Delete(collection.Id);
     }
 
     public IReadOnlyList<string> GetEntryIds(string collectionId) =>

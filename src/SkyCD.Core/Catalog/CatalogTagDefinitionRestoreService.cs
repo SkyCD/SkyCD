@@ -10,11 +10,7 @@ internal static class CatalogTagDefinitionRestoreService
     {
         foreach (var tag in repository.GetAll())
         {
-            using var document = repository.Collection.GetDocument(tag.Id);
-            if (document is not null)
-            {
-                repository.Collection.Delete(document);
-            }
+            repository.Delete(tag.Id);
         }
 
         foreach (var tag in definitions)

@@ -20,7 +20,7 @@ internal sealed class CatalogItemReplacement(OpenCatalogState catalog, bool allo
     public async Task ReplaceAsync(IAsyncEnumerable<CatalogItem> records, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(records);
-        var repository = catalog.Repository ?? throw new InvalidCatalogMediaTokenException();
+        var repository = catalog.Repository ?? throw new InvalidLiveSourceRegistrationException();
         var generation = catalog.Generation;
         var staged = new Dictionary<string, CatalogDocument>(StringComparer.Ordinal);
         await foreach (var record in records.WithCancellation(cancellationToken).ConfigureAwait(false))
@@ -43,7 +43,7 @@ internal sealed class CatalogItemReplacement(OpenCatalogState catalog, bool allo
         {
             if (catalog.Generation != generation || !ReferenceEquals(catalog.Repository, repository))
             {
-                throw new InvalidCatalogMediaTokenException();
+                throw new InvalidLiveSourceRegistrationException();
             }
 
             try

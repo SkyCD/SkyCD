@@ -12,6 +12,7 @@ using SkyCD.SDK.Extensions;
 using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.SDK.Models;
+using SkyCD.SDK.Collections;
 
 namespace SkyCD.App.Tests;
 
@@ -116,6 +117,14 @@ public sealed class IndependentCatalogTests
         Assert.True(catalog.Items.Remove(new CatalogItem("second", "Other", CatalogItemKind.File)));
         Assert.False(catalog.Items.Remove(new CatalogItem("missing", "Missing", CatalogItemKind.File)));
         Assert.Null(catalog.Items["second"]);
+        var history = container.Resolve<IActionLogCollection>();
+        var firstActions = await history.Where(action => action.ItemId == "first" && action.PluginId == "catalog-test")
+            .OrderBy(action => action.Date).ToListAsync();
+        Assert.Equal(new[] { ActionLogOperation.Created, ActionLogOperation.Replaced }, firstActions.Select(action => action.Operation));
+        Assert.All(firstActions, action => Assert.Equal("catalog-test", action.PluginId));
+        var secondActions = await history.Where(action => action.ItemId == "second" && action.PluginId == "catalog-test")
+            .OrderBy(action => action.Date).ToListAsync();
+        Assert.Equal(new[] { ActionLogOperation.Created, ActionLogOperation.Deleted }, secondActions.Select(action => action.Operation));
 
         catalog.Items.Clear();
         Assert.Empty(await catalog.Items.GetAll().ToArrayAsync());

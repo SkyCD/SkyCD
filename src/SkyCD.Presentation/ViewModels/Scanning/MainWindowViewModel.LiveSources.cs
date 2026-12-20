@@ -31,7 +31,7 @@ public partial class MainWindowViewModel
 {
     internal const string LiveSourceRoot = "skycd.live_source_root";
     internal const string LiveSourceOwner = "skycd.live_source_owner";
-    private const string LiveSourceRecordId = "skycd.live_source_record_id";
+    private const string LiveSourceRecordId = KnownPropertyKeys.LiveSourceRecordId;
 
     public event Action<string>? LiveSourceDestinationRequested;
 
@@ -260,16 +260,18 @@ public partial class MainWindowViewModel
         }
 
         var repository = registration.Repository;
-        var id = LiveRecordId(registration, record.Id);
+        var sourceId = record.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId);
+        if (string.IsNullOrWhiteSpace(sourceId)) throw new SourceRecordImportException();
+        var id = record.Id;
         var metadataQueued = false;
-        await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
+        await RunCatalogMutationAsync(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
             var folder = RequireLiveSourceFolder(registration);
             cancellationToken.ThrowIfCancellationRequested();
             var existing = repository.Get(id);
             if (existing is not null)
             {
-                RequireOwnedLiveRecord(existing, registration, record.Id);
+                RequireOwnedLiveRecord(existing, registration, sourceId);
             }
 
             var properties = existing is null ? new PropertiesCollection() : new PropertiesCollection(existing.Properties);
@@ -301,7 +303,7 @@ public partial class MainWindowViewModel
             }
 
             properties[LiveSourceOwner] = registration.PluginId;
-            properties[LiveSourceRecordId] = record.Id;
+            properties[LiveSourceRecordId] = sourceId;
             repository.Save(id, new CatalogDocument
             {
                 Id = id,
@@ -312,7 +314,7 @@ public partial class MainWindowViewModel
                 Status = existing?.Status,
                 UnresolvedAscdStatus = existing?.UnresolvedAscdStatus,
                 Properties = properties
-            });
+            }, ActionLogOperation.Replaced);
             CatalogSizeMaintenance.RecalculateAncestors(repository, [parentId, existing?.ParentId]);
 
             if (existing is null && captureMetadataQueue is { } queue &&
@@ -331,7 +333,7 @@ public partial class MainWindowViewModel
         IReadOnlyDictionary<string, object?> settings, CancellationToken cancellationToken)
     {
         var repository = registration.Repository;
-        await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
+        await RunCatalogMutationAsync(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
             var folder = RequireLiveSourceFolder(registration);
             cancellationToken.ThrowIfCancellationRequested();
@@ -386,45 +388,14 @@ public partial class MainWindowViewModel
             }
             : value;
 
-    internal async Task DeleteLiveSourceRecordAsync(LiveCatalogRegistration registration, string sourceRecordId,
-        CancellationToken cancellationToken)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sourceRecordId);
-        var repository = registration.Repository;
-        var id = LiveRecordId(registration, sourceRecordId);
-        var deleted = false;
-        await Task.Run(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
-        {
-            RequireLiveSourceFolder(registration);
-            cancellationToken.ThrowIfCancellationRequested();
-            var existing = repository.Get(id);
-            if (existing is null)
-            {
-                return;
-            }
-
-            RequireOwnedLiveRecord(existing, registration, sourceRecordId);
-            deleted = repository.Delete(id);
-            repository.InvalidateSnapshot();
-            captureMetadataQueue?.Remove(id);
-            CatalogSizeMaintenance.RecalculateAncestors(repository, [existing.ParentId]);
-        }), cancellationToken).ConfigureAwait(false);
-
-        if (deleted)
-        {
-            await RefreshLiveSourceMutationAsync(registration, metadataQueued: false).ConfigureAwait(false);
-        }
-    }
-
     private CatalogDocument RequireLiveSourceFolder(LiveCatalogRegistration registration)
     {
         if (!registration.IsCurrent || !CanWriteLiveSources(registration.Repository) ||
             registration.Repository.Get(registration.FolderId) is not { Type: CatalogDocumentType.Folder } folder ||
-            registration.SourceKind == LiveSourceType.SourceFactory && !IsLiveSourceEnabled(folder) ||
             !Equals(folder.Properties.GetValueOrDefault(CatalogItemProjection.SourceTypeProperty), registration.SourceType) ||
             !Equals(folder.Properties.GetValueOrDefault(LiveSourceRoot), registration.PhysicalRoot))
         {
-            throw new InvalidCatalogMediaTokenException();
+            throw new InvalidLiveSourceRegistrationException();
         }
 
         return folder;
@@ -438,7 +409,7 @@ public partial class MainWindowViewModel
             !Equals(document.Properties.GetValueOrDefault(LiveSourceOwner), registration.PluginId) ||
             !Equals(document.Properties.GetValueOrDefault(LiveSourceRecordId), sourceRecordId))
         {
-            throw new InvalidCatalogMediaTokenException();
+            throw new InvalidLiveSourceRegistrationException();
         }
     }
 
@@ -446,18 +417,14 @@ public partial class MainWindowViewModel
     {
         if (document.Type != CatalogDocumentType.File ||
             document.Properties.GetValueOrDefault(LiveSourceRecordId) is not string path ||
-            !path.StartsWith('/') || path.Any(char.IsControl) ||
-            !string.Equals(LiveRecordId(registration, path), document.Id, StringComparison.Ordinal))
+            !path.StartsWith('/') || path.Any(char.IsControl))
         {
-            throw new InvalidCatalogMediaTokenException();
+            throw new InvalidLiveSourceRegistrationException();
         }
 
         RequireOwnedLiveRecord(document, registration, path);
         return path;
     }
-
-    private static string LiveRecordId(LiveCatalogRegistration registration, string sourceRecordId) =>
-        SourceRecordStableId("live", registration.PluginId, registration.FolderId, sourceRecordId);
 
     private static string[] ReadLiveSourceCatalogDirectories(string path, string name)
     {
@@ -509,7 +476,7 @@ public partial class MainWindowViewModel
                     !Equals(existing.Properties.GetValueOrDefault(LiveSourceOwner), registration.PluginId) ||
                     !Equals(existing.Properties.GetValueOrDefault(LiveSourceRoot), registration.FolderId))
                 {
-                    throw new InvalidCatalogMediaTokenException();
+                    throw new InvalidLiveSourceRegistrationException();
                 }
             }
             else

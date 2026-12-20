@@ -42,9 +42,9 @@ public class AddToListCaptureSourceTests
         }
         public LiveSourceType Type => LiveSourceType.SourceFactory;
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["file", "camera", "mjpeg"];
-        public Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken) =>
+        public Task RegisterAsync(CatalogItem folder, CancellationToken cancellationToken) =>
             Task.CompletedTask;
-        public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task UnregisterAsync(string folderId, CancellationToken cancellationToken) => Task.CompletedTask;
         public TaskCompletionSource<ILiveSourceConfigurationArea>? Pending { get; set; }
         public CancellationToken SetupToken { get; private set; }
 

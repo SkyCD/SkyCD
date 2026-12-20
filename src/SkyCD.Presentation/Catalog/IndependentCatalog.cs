@@ -30,15 +30,17 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     private readonly FileStream ownership;
     private readonly string lockPath;
     private readonly bool temporary;
+    private readonly string pluginId;
     private readonly Action<IndependentCatalog> released;
     private bool disposed;
 
-    public IndependentCatalog(DatabaseManager databases, string id, bool temporary,
+    public IndependentCatalog(DatabaseManager databases, string id, string pluginId, bool temporary,
         Func<IReadOnlySet<string>>? resolveSecretNames, Action<IndependentCatalog> released)
     {
         Id = id;
         this.databases = databases;
         this.temporary = temporary;
+        this.pluginId = pluginId;
         this.released = released;
         this.resolveSecretNames = resolveSecretNames;
         var database = databases.GetDatabase();
@@ -105,6 +107,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
             var incoming = Properties;
             var existing = propertyRepository.ReadProperties();
             var replacement = CatalogPropertySave.Merge(existing, incoming, resolveSecretNames);
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
             propertyRepository.Replace(replacement);
             var updated = CatalogPropertiesProjection.ReadForPlugin(replacement, resolveSecretNames?.Invoke());
             incoming.Clear();
@@ -130,6 +133,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
+                using var actor = ActionLogStore.BeginPluginAction(pluginId);
                 await save.SaveAsync(current, cancellationToken).ConfigureAwait(false);
             }
             finally
@@ -159,6 +163,40 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     public IAsyncEnumerator<CatalogItem> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
         ((IAsyncEnumerable<CatalogItem>)Queryable).GetAsyncEnumerator(cancellationToken);
 
+    public async Task UpsertAsync(CatalogItem record, CancellationToken cancellationToken = default)
+    {
+        await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            VerifyAccess();
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
+            var repository = state.Repository!;
+            DatabaseGate.InBatch(repository.Collection.Database, () => CatalogItemMutation.Upsert(repository, record, temporary, resolveSecretNames?.Invoke()));
+        }
+        finally { mutation.Release(); }
+    }
+
+    public async Task<bool> DeleteAsync(string id, CancellationToken cancellationToken = default)
+    {
+        await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            VerifyAccess();
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
+            var repository = state.Repository!;
+            var deleted = false;
+            DatabaseGate.InBatch(repository.Collection.Database, () =>
+            {
+                var existing = repository.Get(id);
+                if (existing is null) return;
+                deleted = new CatalogEditSession(repository, null).DeleteEntry(id, null).Count > 0;
+                CatalogSizeMaintenance.RecalculateAncestors(repository, [existing.ParentId]);
+            });
+            return deleted;
+        }
+        finally { mutation.Release(); }
+    }
+
     public async Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
         CancellationToken cancellationToken = default)
     {
@@ -166,6 +204,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         try
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
             if (temporary)
             {
                 await ReplaceTemporaryAsync(documents, cancellationToken).ConfigureAwait(false);
@@ -243,11 +282,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         });
     }
 
-    public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record, CancellationToken cancellationToken = default) =>
-        Task.FromException(new UnauthorizedAccessException("Live source tokens belong to the displayed catalog."));
 
-    public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId, CancellationToken cancellationToken = default) =>
-        Task.FromException(new UnauthorizedAccessException("Live source tokens belong to the displayed catalog."));
 
     public void Dispose()
     {

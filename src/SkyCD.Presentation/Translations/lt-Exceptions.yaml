@@ -3,7 +3,7 @@ exceptions:
     presentation:
       exceptions:
         directory_to_scan_not_found_exception: "Nurodyto aplanko „{0}“ nėra."
-        invalid_catalog_media_token_exception: "Tiesioginio šaltinio prieigos raktas neleidžia keisti dabartinio katalogo aplanko."
+        invalid_live_source_registration_exception: "Tiesioginio šaltinio registracija šiam katalogo aplankui nebegalioja."
         invalid_catalog_item_stream_exception: "Katalogo elementų sraute yra netinkamas elementas, pasikartojantis ID arba netinkama aplankų hierarchija."
         media_drive_inaccessible_exception: "Įrenginys „{0}“ nepasiekiamas, nes jo šakninio katalogo nėra arba jis nepasiekiamas."
         media_drive_not_found_exception: "Nepavyko rasti nurodyto įrenginio „{0}“."

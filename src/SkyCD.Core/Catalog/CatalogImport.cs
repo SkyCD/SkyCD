@@ -86,12 +86,13 @@ internal static class CatalogImport
         IProgress<int>? progress = null)
     {
         var existing = repository.GetAll();
+        var incomingIds = documents.Select(document => document.Id).ToHashSet(StringComparer.Ordinal);
         var total = Math.Max(1L, (long)existing.Count + documents.Count);
         var processed = 0L;
         foreach (var document in existing)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            repository.Delete(document.Id);
+            if (!incomingIds.Contains(document.Id)) repository.Delete(document.Id);
             progress?.Report((int)(++processed * 90 / total));
         }
 
@@ -99,7 +100,7 @@ internal static class CatalogImport
         foreach (var document in documents)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            repository.Save(document.Id, document);
+            repository.Save(document.Id, document, SkyCD.SDK.Models.ActionLogOperation.Replaced);
             progress?.Report((int)(++processed * 90 / total));
         }
 
