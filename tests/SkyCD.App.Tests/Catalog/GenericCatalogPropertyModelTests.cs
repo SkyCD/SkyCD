@@ -927,19 +927,27 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
                 new Dictionary<string, object?>
                 {
                     ["id"] = "static", ["name"] = "Favorites", ["entryIds"] = new List<string> { "entry" }
-                },
+                }
+            }
+        };
+        var dynamicGraph = new Dictionary<string, object?>
+        {
+            ["collections"] = new List<object?>
+            {
                 new Dictionary<string, object?>
                 {
                     ["id"] = "dynamic", ["name"] = "Saved search", ["savedQueryJson"] = "{\"version\":2}"
                 }
             }
         };
-        var properties = new PropertiesCollection { ["skycd.virtual_collections"] = graph };
+        var properties = new PropertiesCollection { ["skycd.virtual_collections"] = graph, ["skycd.dynamic_collections"] = dynamicGraph };
         Assert.True(await new CatalogSaveService(formats).SaveAsync(path, [], [], confirmLoss: null,
             selectedFormatId: "advanced-skycd", catalogProperties: properties));
         var restored = await LoadCatalogPropertiesAsync(formats, path, workspace, "collections-restored");
         Assert.Equal(JsonSerializer.Serialize(graph), JsonSerializer.Serialize(
             CatalogItemProjection.NormalizeStorageContainers(restored["skycd.virtual_collections"], 0)));
+        Assert.Equal(JsonSerializer.Serialize(dynamicGraph), JsonSerializer.Serialize(
+            CatalogItemProjection.NormalizeStorageContainers(restored["skycd.dynamic_collections"], 0)));
     }
 
     [Fact]
