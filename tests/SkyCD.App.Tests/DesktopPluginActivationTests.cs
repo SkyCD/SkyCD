@@ -12,6 +12,7 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.TestSupport;
 using Xunit;
@@ -50,6 +51,7 @@ public sealed class DesktopPluginActivationTests
         {
             PluginRuntimeSynchronizer.ActivatePlugins(manager, configuration, activation);
 
+            await enabled.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal("ai:saved", enabled.BackendAtActivation);
             Assert.Null(disabled.Backend);
             Assert.Equal(1, activation.ActiveCount);
@@ -81,30 +83,37 @@ public sealed class DesktopPluginActivationTests
         Version = new Version(1, 0),
         MinHostVersion = new Version(3, 0),
         FileName = id + ".dll",
-        Capabilities = [capability]
+        Capabilities = [capability],
+        BackgroundTasks = [new SettingsAwareTask(capability)]
     };
 
-    private sealed class SettingsAwareCapability : IPluginSettingsConsumer, IActivatablePluginCapability
+    private sealed class SettingsAwareCapability : IPluginSettingsConsumer
     {
         public Action? OnStop { get; init; }
-
         public string? Backend { get; private set; }
-
-        public string? BackendAtActivation { get; private set; }
+        public string? BackendAtActivation { get; set; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public void ApplySettings(IReadOnlyDictionary<string, string?> settings) =>
             Backend = settings.GetValueOrDefault("backend");
+    }
 
-        public Task ActivateAsync(CancellationToken cancellationToken = default)
-        {
-            BackendAtActivation = Backend;
-            return Task.CompletedTask;
-        }
+    private sealed class SettingsAwareTask(SettingsAwareCapability capability) : IBackgroundTask
+    {
+        public int RescheduleInterval => 0;
 
-        public Task DeactivateAsync(CancellationToken cancellationToken = default)
+        public async Task RunAsync(CancellationToken cancellationToken)
         {
-            OnStop?.Invoke();
-            return Task.CompletedTask;
+            capability.BackendAtActivation = capability.Backend;
+            capability.Started.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            finally
+            {
+                capability.OnStop?.Invoke();
+            }
         }
     }
 }
