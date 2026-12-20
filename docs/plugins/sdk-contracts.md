@@ -4,7 +4,7 @@ Project structure and role folders are described in [plugin-project-layout.md](p
 
 ## The `SkyCD.SDK` package
 
-`SkyCD.SDK` is the single, versioned, dependency-free library a third-party author references for
+`SkyCD.SDK` is the single, versioned library a third-party author references for
 core-to-plugin contracts. It is produced by [SkyCD/SkyCD.SDK](https://github.com/SkyCD/SkyCD.SDK) (assembly and NuGet package id `SkyCD.SDK`, and the same
 root for every contract namespace: `SkyCD.SDK.*`). See
 [sdk-versioning-policy.md](sdk-versioning-policy.md) for the versioning rules. Follow the [SDK installation guide](https://github.com/SkyCD/SkyCD.SDK#install)
@@ -21,7 +21,8 @@ The package contains only the plugin-authoring surface:
 The package deliberately contains **no third-party helper types**. SkiaSharp, XmpCore, Avalonia and
 host-internal packages must not appear in its dependency list, and no helper from `Plugins/Shared`
 (XMP/Skia readers, the temp database, encodings, export formatting, package-path rules) is part of the SDK
-public API. Preview rendering, media-metadata/XMP parsing and temp-workspace handling are reached through
+public API. The SDK uses `SkyCD.IO.FileSystem` for shared metadata range reads and inherits its
+GirCore platform dependencies. Preview rendering, media-metadata/XMP parsing and temp-workspace handling are reached through
 host service contracts implemented by the host, not by copied helper source.
 
 ## Capability logging

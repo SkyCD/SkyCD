@@ -8,7 +8,7 @@ namespace SkyCD.Plugin.Runtime.Tests;
 public sealed class SdkSurfaceTests
 {
     [Fact]
-    public void SdkAssemblyReferencesOnlyFrameworkAssemblies()
+    public void SdkAssemblyReferencesOnlyFrameworkAndApprovedSharedAssemblies()
     {
         var references = typeof(IPluginCapability).Assembly.GetReferencedAssemblies()
             .Select(reference => reference.Name ?? string.Empty)
@@ -16,7 +16,9 @@ public sealed class SdkSurfaceTests
                 && !name.Equals("netstandard", StringComparison.OrdinalIgnoreCase)
                 && !name.Equals("mscorlib", StringComparison.OrdinalIgnoreCase)
                 && !name.Equals("Microsoft.CSharp", StringComparison.OrdinalIgnoreCase)
-                && !name.Equals("Microsoft.VisualBasic", StringComparison.OrdinalIgnoreCase))
+                && !name.Equals("Microsoft.VisualBasic", StringComparison.OrdinalIgnoreCase)
+                && !name.Equals("SkyCD.IO.FileSystem", StringComparison.Ordinal)
+                && !name.Equals("GLib-2.0", StringComparison.Ordinal))
             .ToArray();
 
         Assert.Empty(references);
