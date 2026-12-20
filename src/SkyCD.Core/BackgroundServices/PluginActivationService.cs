@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Discovery;
 
@@ -12,7 +11,7 @@ namespace SkyCD.Core.BackgroundServices;
 
 /// <summary>
 /// Reconciles plugin background workers with the shared application host. Applying the
-/// same pass twice is a no-op, and a capability is never started twice without being stopped in between, so
+/// same pass twice is a no-op, and a task is never started twice without being stopped in between, so
 /// re-running Options cannot open a second watcher or capture loop for one plugin.
 /// </summary>
 public sealed class PluginActivationService
@@ -41,8 +40,8 @@ public sealed class PluginActivationService
     }
 
     /// <summary>
-    /// Reconciles running capabilities with the plugins of one discovery pass: stopped plugins are
-    /// deactivated, newly discovered capabilities are activated and unchanged instances are kept running.
+    /// Reconciles running tasks with the plugins of one discovery pass: stopped plugins are
+    /// deactivated, newly discovered tasks are started and unchanged instances are kept running.
     /// A failed stop remains tracked and defers replacements from the same plugin until a later pass.
     /// </summary>
     public async Task ApplyAsync(IReadOnlyCollection<DiscoveredPlugin> plugins,
@@ -53,8 +52,7 @@ public sealed class PluginActivationService
         try
         {
             var desired = plugins
-                .SelectMany(plugin => plugin.Capabilities.OfType<IActivatablePluginCapability>().Cast<object>()
-                    .Concat(plugin.BackgroundTasks)
+                .SelectMany(plugin => plugin.BackgroundTasks
                     .Select(worker => new ActiveWorker(plugin.Id, worker, RemoveFromActive, logger)))
                 .ToArray();
 
@@ -125,7 +123,7 @@ public sealed class PluginActivationService
         }
     }
 
-    /// <summary>Stops every started capability, leaving unsuccessful stops tracked for a retry.</summary>
+    /// <summary>Stops every started task, leaving unsuccessful stops tracked for a retry.</summary>
     public async Task DeactivateAllAsync(CancellationToken cancellationToken = default)
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -182,25 +180,20 @@ public sealed class PluginActivationService
         }
     }
 
-    private sealed class ActiveWorker(string pluginId, object worker, Action<ActiveWorker> onStopped,
+    private sealed class ActiveWorker(string pluginId, IBackgroundTask worker, Action<ActiveWorker> onStopped,
         ILogger<PluginActivationService>? logger) : IAppBackgroundService
     {
-        private readonly ScheduledBackgroundTask? scheduled = worker is IBackgroundTask task
-            ? new ScheduledBackgroundTask(pluginId, task, logger)
-            : null;
+        private readonly ScheduledBackgroundTask scheduled = new(pluginId, worker, logger);
 
         public string PluginId { get; } = pluginId;
-        public object Worker { get; } = worker;
+        public IBackgroundTask Worker { get; } = worker;
 
         public Task StartAsync(CancellationToken cancellationToken) =>
-            scheduled?.StartAsync(cancellationToken) ??
-            ((IActivatablePluginCapability)Worker).ActivateAsync(cancellationToken);
+            scheduled.StartAsync(cancellationToken);
 
         public async Task StopAsync(CancellationToken cancellationToken)
         {
-            var stop = scheduled?.StopAsync(cancellationToken) ??
-                ((IActivatablePluginCapability)Worker).DeactivateAsync(cancellationToken);
-            await stop.ConfigureAwait(false);
+            await scheduled.StopAsync(cancellationToken).ConfigureAwait(false);
             onStopped(this);
         }
     }
