@@ -50,8 +50,7 @@ public static class ServiceProvider
         var plugins = pluginManager.Plugins.ToList();
 
         var child = MainContainer.CreateChild();
-        PluginServiceRegistrator.RegisterServices(child, plugins,
-            MainContainer.Resolve<SkyCD.Plugin.Runtime.Configuration.PluginConfigurationStore>());
+        PluginServiceRegistrator.RegisterServices(child, plugins);
 
         return child;
     }

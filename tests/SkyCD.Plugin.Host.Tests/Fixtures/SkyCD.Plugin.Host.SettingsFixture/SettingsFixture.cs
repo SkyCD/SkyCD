@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using SkyCD.SDK.Collections;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -7,12 +9,20 @@ using SkyCD.SDK.Attributes;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Models;
 
 [assembly: PluginId(SkyCD.Plugin.Host.SettingsFixture.FixtureConfigurationCapability.Id)]
 
 namespace SkyCD.Plugin.Host.SettingsFixture;
 
-public sealed class FixtureConfigurationCapability : IPluginConfigurationCapability, IMenuPluginCapability
+public sealed class FixtureSettings : IModel<string>
+{
+    public string Id => "settings";
+    public string? Greeting { get; set; }
+    public string? Signature { get; set; }
+}
+
+public sealed class FixtureConfigurationCapability : IPluginConfigurationCapability, IMenuPluginCapability, IPluginConfigurationPage
 {
     public const string Id = "fixture.configuration";
     public const string PageId = "fixture.configuration.general";
@@ -28,12 +38,14 @@ public sealed class FixtureConfigurationCapability : IPluginConfigurationCapabil
 
     private readonly IUserInterfaceService? userConfiguration;
     private readonly ITranslationService? translations;
+    private readonly IPluginSettingsCollection<FixtureSettings, string>? settings;
 
     public FixtureConfigurationCapability(IUserInterfaceService? userConfiguration = null,
-        ITranslationService? translations = null)
+        ITranslationService? translations = null, IPluginDatabaseService? storage = null)
     {
         this.userConfiguration = userConfiguration;
         this.translations = translations;
+        settings = storage?.GetSettingsCollection<FixtureSettings, string>();
         translations?.RegisterCatalog(new EmbeddedTranslationCatalog(GetType().Assembly,
             "SkyCD.Plugin.Host.SettingsFixture.Translations."));
     }
@@ -43,26 +55,44 @@ public sealed class FixtureConfigurationCapability : IPluginConfigurationCapabil
 
     public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
         CancellationToken cancellationToken = default) =>
-        userConfiguration?.OpenOptionsPageAsync(PageId, cancellationToken) ?? Task.CompletedTask;
+        OpenAsync(cancellationToken);
 
-    public IReadOnlyList<PluginConfigurationDescriptor> Configurations => [new(PageId, Title)];
+    public IReadOnlyDictionary<string, IPluginConfigurationPage> ConfigurationPages =>
+        new Dictionary<string, IPluginConfigurationPage> { [PageId] = this };
 
-    public Task<PluginConfigurationPage> CreatePageAsync(PluginConfigurationRequest request,
-        CancellationToken cancellationToken = default)
+    string IPluginConfigurationPage.Title => Title;
+
+    public Task OpenAsync(CancellationToken cancellationToken = default) =>
+        userConfiguration?.AvailableConfigurationPages.TryGetValue($"plugin:{Id}/{PageId}", out var page) == true
+            ? page.OpenAsync(cancellationToken) : Task.CompletedTask;
+
+    public Task<IPluginConfigurationPageInstance> CreatePageAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IPluginConfigurationPageInstance>(new Instance(settings));
+
+    private sealed class Instance(IPluginSettingsCollection<FixtureSettings, string>? storage) : IPluginConfigurationPageInstance
     {
-        TextBox? input = null;
-        var greeting = request.CurrentSettings.GetValueOrDefault(Greeting) ?? DefaultGreeting;
-        var signature = request.CurrentSettings.GetValueOrDefault(Signature) ?? DefaultSignature;
-        return Task.FromResult(new PluginConfigurationPage(
-            () => input = new TextBox { Text = greeting },
-            _ => Task.FromResult(new PluginConfigurationResult
-            {
-                Success = true,
-                Settings = new Dictionary<string, string?>
-                {
-                    [Greeting] = input?.Text ?? greeting,
-                    [Signature] = signature
-                }
-            })));
+        private readonly FixtureSettings initial = storage?.Get() ?? new FixtureSettings();
+        private TextBox? input;
+        private bool disposed;
+        private bool committed;
+        private string GreetingValue => input?.Text ?? initial.Greeting ?? DefaultGreeting;
+        public bool IsChanged => !committed && input is not null && GreetingValue != (initial.Greeting ?? DefaultGreeting);
+        public object Content => input ??= new TextBox { Text = initial.Greeting ?? DefaultGreeting };
+        public Task<bool> ValidateAsync(CancellationToken cancellationToken = default)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            return Task.FromResult(true);
+        }
+        public Task CommitAsync(CancellationToken cancellationToken = default)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            var current = storage?.Get() ?? initial;
+            current.Greeting = GreetingValue;
+            current.Signature ??= initial.Signature ?? DefaultSignature;
+            storage?.Save(current);
+            committed = true;
+            return Task.CompletedTask;
+        }
+        public void Dispose() => disposed = true;
     }
 }

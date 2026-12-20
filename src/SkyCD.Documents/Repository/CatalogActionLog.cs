@@ -22,7 +22,7 @@ public static class CatalogActionLog
 
     internal static void Initialize(Collection source) => DatabaseGate.Run(source.Database, () =>
     {
-        using var collection = source.Database.GetCollection(CollectionName, Collection.DefaultScopeName)
+        _ = source.Database.GetCollection(CollectionName, Collection.DefaultScopeName)
             ?? source.Database.CreateCollection(CollectionName, Collection.DefaultScopeName);
     });
 
@@ -40,8 +40,10 @@ public static class CatalogActionLog
                 return;
             }
 
-            using var log = source.Database.GetCollection(CollectionName, Collection.DefaultScopeName)!;
-            using var entry = new MutableDocument(Guid.NewGuid().ToString("N"));
+            var log = source.Database.GetCollection(CollectionName, Collection.DefaultScopeName)!;
+            var actionId = Guid.NewGuid().ToString("N");
+            using var entry = new MutableDocument(actionId);
+            entry.SetString("id", actionId);
             entry.SetString("catalog_collection", source.Name);
             entry.SetString("item_id", id);
             entry.SetDate("timestamp", DateTimeOffset.UtcNow);

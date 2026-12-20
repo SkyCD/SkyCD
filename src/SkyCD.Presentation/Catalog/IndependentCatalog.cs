@@ -74,6 +74,14 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     public string? FileFormatId => null;
     public bool HasUnsavedChanges => false;
     public ICatalogItemsCollection Items => this;
+    private CatalogActionLogCollection? actionLog;
+    public ICatalogActionLogCollection ActionLog => actionLog ??= new CatalogActionLogCollection(state.Repository!, VerifyAccess);
+    private CatalogItemObserver? observer;
+    public event EventHandler<CatalogItem>? Changed
+    {
+        add => (observer ??= new CatalogItemObserver(state.Repository!.Collection, Queryable, this)).Changed += value;
+        remove { if (observer is not null) observer.Changed -= value; }
+    }
     public OpenCatalogState State => state;
     public RepositoryManager Repositories { get; }
     public bool IsTemporary => temporary;
@@ -156,6 +164,40 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     public IAsyncEnumerator<CatalogItem> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
         ((IAsyncEnumerable<CatalogItem>)Queryable).GetAsyncEnumerator(cancellationToken);
+
+    public async Task UpsertAsync(CatalogItem record, CancellationToken cancellationToken = default)
+    {
+        await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            VerifyAccess();
+            using var actor = CatalogActionLog.BeginPluginAction(pluginId);
+            var repository = state.Repository!;
+            DatabaseGate.InBatch(repository.Collection.Database, () => CatalogItemMutation.Upsert(repository, record, temporary, resolveSecretNames?.Invoke()));
+        }
+        finally { mutation.Release(); }
+    }
+
+    public async Task<bool> DeleteAsync(string id, CancellationToken cancellationToken = default)
+    {
+        await mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            VerifyAccess();
+            using var actor = CatalogActionLog.BeginPluginAction(pluginId);
+            var repository = state.Repository!;
+            var deleted = false;
+            DatabaseGate.InBatch(repository.Collection.Database, () =>
+            {
+                var existing = repository.Get(id);
+                if (existing is null) return;
+                deleted = new CatalogEditSession(repository, null).DeleteEntry(id, null).Count > 0;
+                CatalogSizeMaintenance.RecalculateAncestors(repository, [existing.ParentId]);
+            });
+            return deleted;
+        }
+        finally { mutation.Release(); }
+    }
 
     public async Task ReplaceAsync(IAsyncEnumerable<CatalogItem> documents,
         CancellationToken cancellationToken = default)
@@ -250,6 +292,8 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         try
         {
             if (disposed) return;
+            observer?.Dispose();
+            actionLog?.Dispose();
 
             var repository = state.Repository!;
             try

@@ -93,7 +93,7 @@ envelope so the catalog can be unlocked later.
   - Declares modal descriptors with size hints, permission requirements, and typed input/output contracts
   - Uses `ModalPayload` (`TypeId` + value) for input/output envelopes
 - `IPluginConfigurationCapability` (`Capabilities.Configuration`)
-  - The single mechanism for contributing pages to Tools > Options (`PluginConfigurationDescriptor`)
+  - The single mechanism for contributing pages to Tools > Options (`IPluginConfigurationPage`)
   - Contributes one or more pages; each page is rendered in the Options sidebar and owns its content
 - `ICliPluginCapability`
   - Marker contract for plugin-provided CLI command classes
@@ -177,53 +177,31 @@ stays installed. Removing the replacement makes the old plugin visible and avail
 ## Plugin document storage
 
 Inject `IPluginDatabaseService` for application-wide records such as trusted remote host keys or ACP agent settings.
-The desktop and CLI hosts namespace collections by plugin ID. The collections survive restarts and are available
-without an open catalog. Use `CreateTemporaryCollection(name)` for operation-local records. Each call creates
-an independent collection that is deleted when its handle is disposed.
+Each model implements `IModel<TId>` with a stable identifier. Catalogs and catalog items retain string identifiers.
+Use `GetSettingsCollection<TSettings, TId>()` to retrieve the single settings record scoped to the owning plugin,
+`GetCollection<TRecord, TId>(name)` for named persistent collections and `CreateTemporaryCollection<TRecord, TId>(name)`
+for operation-local records. The host namespaces persistent storage by plugin identity and preserves existing string keys.
+All collections support `IQueryableCollection<T, TId>`, typed lookups and `Changed` notifications after successful writes.
+Keep the settings collection handle for the subscription lifetime and subscribe to its `Changed` event to update running capabilities after a committed change.
+Use `ICatalogCollection` for catalog records and the host-issued write token for live-source folder mutations.
 
-Use `ICatalogCollection` and live-source folder registration for records that belong to a catalog. Live writes use the `ILiveSourceWriter` supplied when the host registers the source folder. The writer
-handles insertion, updates and deletion until the registration ends. Query-based property updates and
-item `SaveAsync` calls use the catalog service directly.
+Inject `IMimeTypeCollection` for the host’s effective MIME mappings. Each `MimeTypeMapping` has the MIME type as its identifier and a read-only list of extensions.
+Use the collection indexer, `FindById`, or LINQ queries. `AsDictionary()` captures an `IReadOnlyDictionary<string, string[]>` of detached extension arrays.
+Subscribe to `Changed` to observe committed host overrides and plugin discovery changes.
 
-## Embedded Options configuration (SDK 2.0 migration, #828)
+## Embedded Options configuration (SDK 3.0.0-alpha.103)
 
-`IPluginConfigurationCapability.CreatePageAsync(request, cancellationToken)` replaces the former
-modal `ConfigureAsync` contract. Recompile configuration plugins against SDK 2.0; remove their
-configuration Windows and the descriptor's Width/Height arguments. Other capabilities are unchanged.
-
-SDK 3.0 (#1340) makes this the only Options mechanism: plugins contribute one or more pages through
-`Configurations`, operational surfaces such as the catalog contacts manager or the AI provider settings
-are configuration pages too, and `IOptionsPageCapability` no longer exists.
-
-- `PluginConfigurationDescriptor(ConfigurationId, Title, Group, Order)` identifies one page. Keep the ID
-  stable; the host uses plugin ID plus configuration ID, not the possibly duplicated/translated title.
-  `Group` is optional: pages sharing a group are nested under one parent in the Options sidebar, while
-  pages without a group stay top-level. `Order` sorts plugin pages; lower values come first.
-- Return a fresh `PluginConfigurationPage` for each Options session. Its `createContent` callback must
-  return an embeddable Avalonia `Control`, never a `Window`. The framework-neutral `object` boundary
-  keeps Avalonia out of the abstractions/runtime assemblies. Content is created lazily on the UI thread.
-- Load `request.CurrentSettings` into a private editor. The page and control are retained when navigating,
-  searching, or disabling/re-enabling the plugin within the same dialog.
-- The page's `AcceptAsync` callback validates and returns a snapshot in `PluginConfigurationResult`.
-  It may run repeatedly after a failed Save. Plugin-side work belongs here, not in `CreatePageAsync`:
-  a page that manages host state accepts by performing that work and returning `request.CurrentSettings`
-  unchanged, while a settings page must not persist settings or change consumers itself.
-  A validation failure stays inline on that page and prevents Options from closing.
-- A draft that cannot be created or embedded is reported inline on its page but contributes no settings,
-  so it does not block saving built-in or other plugin settings. Its category remains available for review.
-- The host validates all visited, enabled pages before committing through `PluginConfigurationStore`,
-  then applies settings to `IPluginSettingsConsumer` instances. Unvisited or disabled pages are not saved.
-  Cancel/close disposes drafts without accepting them; supply a disposal callback for owned resources.
-- Creation and acceptance must honor cancellation and return promptly. Asynchronous timeouts appear inline;
-  the host disposes late-created pages. Synchronous UI callbacks must not block: in-process plugins cannot
-  be forcibly terminated. A failed or timed-out load is retried when the page is selected again, without
-  retrying on a timer.
-- CLI/headless hosts use `PluginConfigurationStore.GetSettings` / `SaveSettings` without creating a page.
-  They may also create/accept a page without accessing `Content` to normalize a settings dictionary.
-  `PluginConfigurationManager.SaveSettings` additionally refreshes currently loaded consumers.
-
-See the [Sample Configuration source](https://github.com/SkyCD/SkyCD.Plugin.Sample.Config/tree/main/src/SkyCD.Plugin.Sample.Config/Configuration) for the editor, lazy control and acceptance callbacks. The four production
-examples are Audio, EBook, EComic and Fonts. Discovery remains assembly/capability based.
+- Plugins implement `IPluginConfigurationCapability.ConfigurationPages`, a dictionary of `IPluginConfigurationPage`
+  instances keyed by stable local IDs. Pages supply their title, group, order and navigation. The host qualifies IDs
+  with the owning plugin ID.
+- `CreatePageAsync` returns an isolated `IPluginConfigurationPageInstance`. Its `Content` is an embeddable Avalonia
+  `Control` created on the UI thread, and the same page instance is retained during navigation and filtering.
+- The host validates every visited, enabled and changed page with `ValidateAsync` before committing any changed page.
+  The plugin instance presents its validation errors, owns persistence through `CommitAsync`, and clears `IsChanged`
+  after a successful commit. On disposal the default implementation calls `AbortAsync` for uncommitted changes.
+- Live sources implement `CreateConfigurationAreaAsync` and always return an `ILiveSourceConfigurationArea`.
+  The host validates it and reads its typed `Configuration` property, protecting declared credentials before storing
+  the model on the new catalog folder and registering the source.
 
 ## Testing a standalone plugin
 
@@ -240,10 +218,9 @@ before the first package is published.
 
 Request `IUserInterfaceService` from `SkyCD.SDK.Services` in the plugin capability constructor.
 The service also exposes `AvailableDetailsColumns` for enabled contributed search fields and disposable status-bar operations.
-Call `OpenOptionsPageAsync` with a `PluginConfigurationDescriptor.ConfigurationId` from that plugin's
-`IPluginConfigurationCapability.Configurations`. The desktop host selects that page in Options and
-the task completes when Options closes. If the page or desktop UI is unavailable, the task completes
-without opening a dialog.
+Look up a page in `AvailableConfigurationPages` using its qualified `plugin:pluginId/pageId` key and call
+its `OpenAsync` method. The desktop host selects that page in Options and the task completes when Options closes.
+Any enabled plugin may use the registry to open another plugin's configuration page.
 
 - Other feature code reads host state through SDK contracts (for example `ILocationApi.IsCatalogOpen`) and
   renders its own empty/unavailable states; the host stays feature-agnostic.
@@ -271,8 +248,7 @@ the file.
   to prepare a temporary selection. Dispose catalogs when finished. Temporary working catalogs
   are removed on disposal. `ICatalogCollection` and `ICatalog.Items` share the queryable
   `ICatalogQueryableCollection<T>` base, which extends `IQueryable<T>` and `ICollection<T>` and provides
-  `FindById`, `FindByIdAsync` and `GetAll`. Use `ExecuteUpdateAsync` to modify existing item
-  properties, `ReplaceAsync` to populate owned catalogs and `ILiveSourceWriter` for live-source records.
+  `FindById`, `FindByIdAsync` and `GetAll`. `ICatalog.Items` exposes mutations as `UpsertAsync`, `DeleteAsync` and `ReplaceAsync`.
 - Categories come from `FileFormatDataLossCategories` (`entries`, `collections`, `statuses`, `loans`,
   `borrowers`, `scanExclusions`, `aiScanExclusions`). Entry item names come from
   `FileFormatDataLossFields`; custom property losses use one item per key named `property:<key>`.
@@ -379,9 +355,4 @@ dotnet test tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj -c Release \
 
 ## Catalog action log
 
-The working Couchbase Lite database stores committed item, catalog property, tag definition and virtual collection changes in the
-`catalog_action_log` collection. Each record identifies its catalog collection and item ID, UTC timestamp,
-actor kind and ID, operation, and previous and resulting stored JSON values. Plugin service writes use
-the registered plugin ID. Host writes use the operating-system user name. The log shares the transaction
-with the corresponding catalog change, so failed and rolled-back operations leave no history entries.
-The collection is independent of working catalog collections and survives closing or replacing a catalog.
+`ICatalog.ActionLog` is a read-only `IQueryableCollection<CatalogAction, string>` for committed changes to the catalog. Use LINQ filters and ordering to query the audit history, and subscribe to `Changed` to receive newly committed entries. Each entry includes the actor ID and kind, UTC timestamp, catalog collection, item ID, operation, and previous and resulting stored JSON values. Entries share the transaction with the catalog mutation and persist after a catalog closes.

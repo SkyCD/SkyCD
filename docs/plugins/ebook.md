@@ -16,7 +16,7 @@ Three independently discovered capabilities in one assembly:
 | Embedded cover | `EBookCoverPlugin : IMediaPreviewCapability` | `skycd.ebook.preview` v1 |
 | Configuration surface | `EBookConfigurationPlugin : IPluginConfigurationCapability` | – |
 
-Both extraction capabilities also implement `IPluginSettingsConsumer`, so a saved option applies to the next
+Both extraction capabilities also implement `IPluginSettingsConsumer<TSettings>`, so a saved option applies to the next
 indexing pass without a restart. Discovery uses assembly metadata and implemented capability types only —
 there is no `plugin.json`, and a test asserts none exists.
 

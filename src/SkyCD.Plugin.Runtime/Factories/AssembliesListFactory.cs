@@ -9,7 +9,9 @@ using System.Runtime.Loader;
 using System.Threading;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Runtime.Hosting;
+using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Runtime.PluginMarketplace.Loading;
+using SkyCD.SDK.Attributes;
 using SkyCD.SDK.Capabilities;
 
 namespace SkyCD.Plugin.Runtime.Factories;
@@ -21,12 +23,13 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
 
     public IReadOnlyCollection<Assembly> BuildFromPaths(
         IEnumerable<string> directories,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, Version? hostVersion = null)
     {
         var assemblies = new List<Assembly>();
         var contexts = new List<PluginLoadContext>();
 
-        foreach (var directory in directories.Distinct(StringComparer.OrdinalIgnoreCase))
+        var roots = directories.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        foreach (var directory in roots)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!Directory.Exists(directory))
@@ -37,7 +40,7 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
 
             try
             {
-                var resolver = CreateMetadataResolver(directory, cancellationToken);
+                var resolver = CreateMetadataResolver(directory, roots, cancellationToken);
                 foreach (var unreadable in PluginEntryScanner.FindUnreadableAssemblyPaths(directory,
                              PluginRuntimeProfile.Options, cancellationToken))
                 {
@@ -54,8 +57,61 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
             }
         }
 
+        // Bind before runtime discovery inspects any consumer types. The provider remains in its own
+        // collectible context, so both sides use the same type identity.
+        BindDependencyAssemblies(assemblies, contexts, hostVersion, cancellationToken);
         LoadedContexts = contexts;
         return assemblies;
+    }
+
+    private void BindDependencyAssemblies(IReadOnlyCollection<Assembly> assemblies,
+        IReadOnlyCollection<PluginLoadContext> contexts, Version? hostVersion, CancellationToken cancellationToken)
+    {
+        var providers = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
+        var dependencyIds = new Dictionary<PluginLoadContext, HashSet<string>>();
+        foreach (var assembly in assemblies)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var id = assembly.GetCustomAttribute<PluginIdAttribute>()?.Id ?? assembly.GetName().Name;
+                if (id is not null && (hostVersion is null || PluginCompatibilityEvaluator.IsCompatibleWithBounds(
+                        hostVersion, assembly.GetCustomAttribute<MinHostVersionAttribute>()?.Version,
+                        assembly.GetCustomAttribute<MaxHostVersionAttribute>()?.Version)))
+                {
+                    providers.TryAdd(id, assembly);
+                }
+
+                if (AssemblyLoadContext.GetLoadContext(assembly) is PluginLoadContext context &&
+                    contexts.Contains(context))
+                {
+                    if (!dependencyIds.TryGetValue(context, out var ids))
+                    {
+                        ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        dependencyIds.Add(context, ids);
+                    }
+
+                    ids.UnionWith(assembly.GetCustomAttributes<RequiredPluginAttribute>()
+                        .Select(attribute => attribute.PluginId));
+                }
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(exception, "Could not inspect dependency assemblies for plugin '{AssemblyName}'.",
+                    assembly.FullName);
+            }
+        }
+
+        foreach (var (context, ids) in dependencyIds)
+        {
+            var dependencies = ids.Select(id => providers.GetValueOrDefault(id)).OfType<Assembly>().ToArray();
+            if (dependencies.Length > 0)
+            {
+                context.Resolving += (_, requested) => dependencies.FirstOrDefault(dependency =>
+                    AssemblyName.ReferenceMatchesDefinition(requested, dependency.GetName()) &&
+                    dependency.GetName().Version >= requested.Version);
+            }
+        }
     }
 
     private void BuildFromDirectory(
@@ -126,7 +182,8 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         return reader.GetGuid(reader.GetModuleDefinition().Mvid);
     }
 
-    private static PathAssemblyResolver CreateMetadataResolver(string directory, CancellationToken cancellationToken)
+    private static PathAssemblyResolver CreateMetadataResolver(string directory, IReadOnlyCollection<string> roots,
+        CancellationToken cancellationToken)
     {
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is string trustedAssemblies)
@@ -141,14 +198,15 @@ public sealed class AssembliesListFactory(ILogger<AssembliesListFactory> logger)
         AddIfFile(paths, typeof(IPluginCapability).Assembly.Location);
         // Nested plugin folders carry their own references. MetadataLoadContext only resolves
         // paths listed here, so a top-level-only set hides every capability below the root.
-        foreach (var candidate in EnumerateDiscoverableDllFiles(directory, cancellationToken))
-        {
-            if (!PluginLoadContext.IsSharedHostAssembly(Path.GetFileNameWithoutExtension(candidate),
-                    PluginRuntimeProfile.SharedHostAssemblies))
+        foreach (var root in roots.Prepend(directory).Distinct(StringComparer.OrdinalIgnoreCase).Where(Directory.Exists))
+            foreach (var candidate in EnumerateDiscoverableDllFiles(root, cancellationToken))
             {
-                AddIfFile(paths, Path.GetFullPath(candidate));
+                if (!PluginLoadContext.IsSharedHostAssembly(Path.GetFileNameWithoutExtension(candidate),
+                        PluginRuntimeProfile.SharedHostAssemblies))
+                {
+                    AddIfFile(paths, Path.GetFullPath(candidate));
+                }
             }
-        }
 
         return new PathAssemblyResolver(paths);
     }

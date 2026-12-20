@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace SkyCD.Plugin.Runtime.Configuration;
 
 /// <summary>
@@ -14,13 +11,7 @@ public sealed class PluginConfigurationOutcome
     public required PluginConfigurationStatus Status { get; init; }
 
     /// <summary>Gets the newly created draft, owned by the caller until disposal.</summary>
-    public SkyCD.SDK.Capabilities.Configuration.PluginConfigurationPage? Page { get; init; }
-
-    /// <summary>
-    /// Gets the persisted settings used to create a draft, or the validated settings returned on acceptance.
-    /// </summary>
-    public IReadOnlyDictionary<string, string?> Settings { get; init; } =
-        new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+    public PluginConfigurationPageSession? Page { get; init; }
 
     /// <summary>
     /// Gets an optional failure description.

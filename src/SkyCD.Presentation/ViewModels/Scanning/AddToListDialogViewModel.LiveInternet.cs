@@ -7,7 +7,7 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
@@ -17,18 +17,17 @@ public partial class AddToListDialogViewModel
 {
     private CancellationTokenSource? liveInternetSetupLifetime;
     private Task<bool>? liveInternetSetupTask;
-    private PluginConfigurationPage? liveInternetSetupPage;
+    private ILiveSourceConfigurationArea? liveInternetSetupPage;
 
     [ObservableProperty] private object? liveInternetSetupContent;
     [ObservableProperty] private string? liveInternetSetupMessage;
 
-    internal IReadOnlyDictionary<string, string?> AcceptedLiveInternetSettings { get; private set; } =
-        ReadOnlyDictionary<string, string?>.Empty;
+    internal ILiveSourceConfigurationModel? AcceptedLiveInternetSettings { get; private set; }
 
     private void RefreshLiveInternetSetup()
     {
         ReleaseLiveInternetSetup();
-        AcceptedLiveInternetSettings = ReadOnlyDictionary<string, string?>.Empty;
+        AcceptedLiveInternetSettings = null;
         LiveInternetSetupMessage = null;
 
         if (isDisposed || !IsSourceInternet ||
@@ -43,18 +42,19 @@ public partial class AddToListDialogViewModel
 
     private async Task<bool> LoadLiveInternetSetupAsync(AddToListInternetSource selection, CancellationToken token)
     {
-        PluginConfigurationPage? page = null;
+        ILiveSourceConfigurationArea? page = null;
         try
         {
             var parentId = IsTargetSelectedFolder
                 ? TargetParentId : null;
             page = await CatalogPropertyProtection.RunForPluginPropertiesAsync(
                 selection.LiveSource as IHasSecretProperties,
-                () => selection.LiveSource.GetFormFieldsForCreateAsync(selection.FolderType, CatalogPath, parentId, token));
+                () => selection.LiveSource.CreateConfigurationAreaAsync(selection.FolderType, CatalogPath, parentId, null, token));
             token.ThrowIfCancellationRequested();
             if (page is null)
             {
-                return true;
+                LiveInternetSetupMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationPageUnavailable, selection.DisplayName);
+                return false;
             }
 
             if (page.Content is not Control view || view is Window)
@@ -100,7 +100,7 @@ public partial class AddToListDialogViewModel
 
         if (liveInternetSetupPage is not { } page)
         {
-            return true;
+            return false;
         }
 
         var token = lifetime.Token;
@@ -113,18 +113,12 @@ public partial class AddToListDialogViewModel
                 return false;
             }
 
-            var result = await CatalogPropertyProtection.RunForPluginPropertiesAsync(protectedSource,
-                () => page.AcceptAsync(token));
+            var valid = await CatalogPropertyProtection.RunForPluginPropertiesAsync(protectedSource,
+                () => page.ValidateAsync(token));
             token.ThrowIfCancellationRequested();
-            if (!result.Success || result.Canceled)
-            {
-                LiveInternetSetupMessage = result.Error ?? LocalizationService.Current.Format(
-                    result.Canceled ? TextKeys.PluginConfigurationCanceled : TextKeys.PluginConfigurationRejected,
-                    selection.DisplayName);
-                return false;
-            }
-
-            AcceptedLiveInternetSettings = new Dictionary<string, string?>(result.Settings);
+            if (!valid) return false;
+            AcceptedLiveInternetSettings = await CatalogPropertyProtection.RunForPluginPropertiesAsync(protectedSource,
+                () => Task.FromResult(page.Configuration));
             return true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

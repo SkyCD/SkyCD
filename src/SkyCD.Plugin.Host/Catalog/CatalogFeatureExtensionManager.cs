@@ -81,7 +81,7 @@ public sealed class CatalogFeatureExtensionManager
         static toolbar => toolbar.Order);
 
     /// <summary>Gets every contributed Properties tab for the entry, de-duplicated by key and ordered.</summary>
-    public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry,
+    public IReadOnlyList<ICatalogItemPropertiesTab> GetEntryDetailsTabs(CatalogItem entry,
         Func<ICatalogFeaturePluginCapability, CatalogItem>? bindEntry = null) => Aggregate(
         capability => capability.GetEntryDetailsTabs(bindEntry?.Invoke(capability) ?? entry),
         static tab => tab.Key,
@@ -92,12 +92,28 @@ public sealed class CatalogFeatureExtensionManager
         Func<T, string> keySelector,
         Func<T, int> orderSelector)
     {
-        var results = new List<T>();
+        var results = new List<(T Contribution, int Order)>();
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var capability in _capabilities)
         {
             try
             {
-                results.AddRange(selector(capability));
+                foreach (var contribution in selector(capability))
+                {
+                    try
+                    {
+                        var key = keySelector(contribution);
+                        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+                        if (keys.Contains(key)) continue;
+                        var order = orderSelector(contribution);
+                        keys.Add(key);
+                        results.Add((contribution, order));
+                    }
+                    catch (Exception exception)
+                    {
+                        PluginFailure.Publish(capability.GetType(), "catalog", exception);
+                    }
+                }
             }
             catch (Exception exception)
             {
@@ -106,8 +122,8 @@ public sealed class CatalogFeatureExtensionManager
         }
 
         return results
-            .DistinctBy(keySelector, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(orderSelector)
+            .OrderBy(result => result.Order)
+            .Select(result => result.Contribution)
             .ToList();
     }
 

@@ -56,7 +56,8 @@
     </Window.Styles>
 
     <Grid RowDefinitions="*,Auto" Margin="0">
-        <TabControl x:Name="Tabs" Margin="{DynamicResource SkyTabCardMargin}" SelectedIndex="0" TabStripPlacement="Top">
+        <TabControl x:Name="Tabs" Margin="{DynamicResource SkyTabCardMargin}" SelectedIndex="0" TabStripPlacement="Top"
+                    IsEnabled="{Binding !ConfirmCommand.IsRunning}">
             <TabItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.General}}">
                 <Grid RowDefinitions="Auto,*">
                     <Grid ColumnDefinitions="Auto,8,*" RowDefinitions="Auto,Auto,Auto" Margin="{DynamicResource SkyGapBottomSm}">
@@ -179,7 +180,7 @@
                     <g:SkyGrid.Header>
                         <Grid UseLayoutRounding="False">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="183" />
+                                <ColumnDefinition Width="{DynamicResource SkyFormLabelWidth}" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Border Classes="grid-cell heading">
@@ -194,7 +195,7 @@
                         <DataTemplate>
                             <Grid UseLayoutRounding="False">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="183" />
+                                    <ColumnDefinition Width="{DynamicResource SkyFormLabelWidth}" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <Border Classes="grid-cell">
@@ -257,7 +258,7 @@
                     <g:SkyGrid.Header>
                         <Grid UseLayoutRounding="False">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="183" />
+                                <ColumnDefinition Width="{DynamicResource SkyFormLabelWidth}" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Border Classes="grid-cell heading">
@@ -272,7 +273,7 @@
                         <DataTemplate>
                             <Grid UseLayoutRounding="False">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="183" />
+                                    <ColumnDefinition Width="{DynamicResource SkyFormLabelWidth}" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <Border Classes="grid-cell">
@@ -321,6 +322,7 @@
                     MinWidth="74"
                     Padding="{DynamicResource SkyControlPadding}"
                     IsCancel="True"
+                    IsEnabled="{Binding !ConfirmCommand.IsRunning}"
                     Click="OnCancelClicked" />
         </Grid>
     </Grid>

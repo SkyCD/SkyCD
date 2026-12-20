@@ -32,6 +32,22 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
     public PropertiesCollection Properties => properties;
 
     public ICatalogItemsCollection Items => this;
+    private EventHandler<CatalogItem>? changed;
+    public event EventHandler<CatalogItem>? Changed
+    {
+        add
+        {
+            if (changed is null) source.Items.Changed += OnSourceChanged;
+            changed += value;
+        }
+        remove
+        {
+            changed -= value;
+            if (changed is null) source.Items.Changed -= OnSourceChanged;
+        }
+    }
+
+    private void OnSourceChanged(object? sender, CatalogItem item) => changed?.Invoke(this, Protect(item));
 
     bool ICollection<CatalogItem>.IsReadOnly => true;
 
@@ -62,6 +78,8 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
 
     public void Dispose()
     {
+        source.Items.Changed -= OnSourceChanged;
+        changed = null;
     }
 
     private static PropertiesCollection ProtectProperties(PropertiesCollection source)

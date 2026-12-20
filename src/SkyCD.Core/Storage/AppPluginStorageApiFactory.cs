@@ -1,6 +1,5 @@
 using System;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.SDK.Capabilities.Storage;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Core.Storage;

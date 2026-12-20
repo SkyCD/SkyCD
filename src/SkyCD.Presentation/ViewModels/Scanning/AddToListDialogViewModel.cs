@@ -104,7 +104,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     partial void OnSelectedCaptureOptionChanged(AddToListCaptureSource? value)
     {
         ReleaseCaptureSetup();
-        captureSetupOmitted = false;
         acceptedCaptureSettings = null;
         CaptureMessage = null;
         OnPropertyChanged(nameof(HasCaptureSetup));
@@ -124,20 +123,20 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
     public string? CatalogPath { get; set; }
     internal string CaptureSourceDisplayName => SelectedCaptureOption?.DisplayName ?? string.Empty;
 
-    internal IReadOnlyDictionary<string, string?> CaptureSettings => acceptedCaptureSettings
-        ?? new Dictionary<string, string?>();
+    internal ILiveSourceConfigurationModel CaptureSettings => acceptedCaptureSettings!;
 
     internal bool CaptureSettingsNeedPassword => SelectedCaptureOption?.LiveSource is IHasSecretProperties source &&
-        acceptedCaptureSettings?.Any(setting => setting.Value is not null &&
-            source.SecretPropertiesNames.Contains($"{KnownPropertyKeys.LiveSourceConfiguration}.{setting.Key}", StringComparer.OrdinalIgnoreCase)) == true;
+        acceptedCaptureSettings is not null &&
+        System.Text.Json.JsonSerializer.SerializeToElement(acceptedCaptureSettings, acceptedCaptureSettings.GetType(), System.Text.Json.JsonSerializerOptions.Web)
+            .EnumerateObject().Any(setting => setting.Value.ValueKind != System.Text.Json.JsonValueKind.Null &&
+                source.SecretPropertiesNames.Contains($"{KnownPropertyKeys.LiveSourceConfiguration}.{setting.Name}", StringComparer.OrdinalIgnoreCase));
 
     public bool HasCaptureSetup => SelectedCaptureOption is not null;
     [ObservableProperty] private object? captureSetupContent;
-    private PluginConfigurationPage? captureSetupPage;
-    private bool captureSetupOmitted;
+    private ILiveSourceConfigurationArea? captureSetupPage;
     private CancellationTokenSource? captureSetupCancellation;
     private Task? captureSetupTask;
-    private IReadOnlyDictionary<string, string?>? acceptedCaptureSettings;
+    private ILiveSourceConfigurationModel? acceptedCaptureSettings;
 
     public Task LoadCaptureSetupAsync()
     {
@@ -152,17 +151,17 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
 
     private async Task LoadCaptureSetupCoreAsync(ILiveSource source, string folderType, string displayName, CancellationToken token)
     {
-        PluginConfigurationPage? created = null;
+        ILiveSourceConfigurationArea? created = null;
         try
         {
             var parentId = CanTargetSelectedFolder
                 ? TargetParentId
                 : null;
-            created = await source.GetFormFieldsForCreateAsync(folderType, CatalogPath, parentId, token);
+            created = await source.CreateConfigurationAreaAsync(folderType, CatalogPath, parentId, null, token);
             if (token.IsCancellationRequested || isDisposed) return;
             if (created is null)
             {
-                captureSetupOmitted = true;
+                CaptureMessage = LocalizationService.Current.Format(TextKeys.PluginConfigurationPageUnavailable, displayName);
                 return;
             }
 
@@ -187,7 +186,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static void DisposeSourceSetupPage(PluginConfigurationPage? page)
+    private static void DisposeSourceSetupPage(ILiveSourceConfigurationArea? page)
     {
         try { page?.Dispose(); }
         catch (Exception) { /* Plugin cleanup must not prevent the host from closing. */ }
@@ -214,22 +213,16 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         var pending = LoadCaptureSetupAsync();
         await pending;
         if (!ReferenceEquals(option, SelectedCaptureOption) || !ReferenceEquals(pending, captureSetupTask)) return false;
-        if (captureSetupOmitted) return CanConfirm;
         if (isDisposed || captureSetupPage is not { } page || captureSetupCancellation is not { } lifetime)
             return false;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Token);
         var token = cancellation.Token;
         try
         {
-            var result = await page.AcceptAsync(token);
+            var valid = await page.ValidateAsync(token);
             if (token.IsCancellationRequested || isDisposed || !ReferenceEquals(page, captureSetupPage)) return false;
-            if (!result.Success || result.Canceled)
-            {
-                CaptureMessage = result.Error ?? LocalizationService.Current.Format(
-                    result.Canceled ? TextKeys.PluginConfigurationCanceled : TextKeys.PluginConfigurationRejected, CaptureSourceDisplayName);
-                return false;
-            }
-            acceptedCaptureSettings = new Dictionary<string, string?>(result.Settings);
+            if (!valid) return false;
+            acceptedCaptureSettings = page.Configuration;
             CaptureMessage = null;
             return true;
         }
@@ -640,7 +633,6 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         else
         {
             ReleaseCaptureSetup();
-            captureSetupOmitted = false;
             acceptedCaptureSettings = null;
         }
         if (value == AddToListSourceMode.Internet)

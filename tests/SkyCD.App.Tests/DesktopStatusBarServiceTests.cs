@@ -19,7 +19,7 @@ public sealed class DesktopStatusBarServiceTests
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog([]);
         var status = new DesktopStatusBarService();
-        var ui = new App.UserInterfaceService("fixture", () => vm, status, () => null);
+        var ui = new App.UserInterfaceService(() => vm, status, () => null);
         Assert.Empty(ui.AvailableDetailsColumns);
         var visible = new Column("visible", true, [CatalogComparisonMethod.Equals]);
         var hidden = new Column("search-only", false, [CatalogComparisonMethod.IsPresent]);

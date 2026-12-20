@@ -20,8 +20,7 @@ namespace SkyCD.App.Tests;
 
 /// <summary>
 /// Issue #1202: plugin failures name the plugin and collapse per fingerprint. A preview that
-/// throws is still recorded so a failed refresh can keep the previous capture. An unavailable
-/// decoder is a warning and does not run.
+/// throws is still recorded so a failed refresh can keep the previous capture.
 /// </summary>
 public sealed class PluginFailureReportingTests
 {
@@ -257,40 +256,6 @@ public sealed class PluginFailureReportingTests
         Assert.Equal("test.metadata", failed.PluginId);
     }
 
-    [Fact]
-    public async Task UnavailablePreview_SkippedWithWarningAndStoredEntry()
-    {
-        var received = new List<PluginFailure>();
-        void Handler(PluginFailure failure) => received.Add(failure);
-        PluginFailure.Reported += Handler;
-        try
-        {
-            var manager = new MediaExtensionManager(
-                [new MediaProvider("test.poster", "1.0", new UnavailablePreviewCapability())]);
-
-            using var input = new MetadataGatheringInput
-            {
-                FileName = "clip.mp4",
-                Path = Path.Combine("Videos", "clip.mp4"),
-                MimeType = "video/mp4"
-            };
-            var results = await manager.ProcessAsync(
-                MetadataTarget.Text("clip.mp4"), input,
-                _ => Task.FromResult<Stream>(new MemoryStream(new byte[10])));
-
-            Assert.Empty(results);
-            var failure = Assert.Single(received);
-            Assert.True(failure.IsWarning);
-            Assert.Equal("test.poster", failure.PluginId);
-            Assert.Equal("poster decoder unavailable", failure.Reason);
-            Assert.Equal("clip.mp4", failure.ItemName);
-        }
-        finally
-        {
-            PluginFailure.Reported -= Handler;
-        }
-    }
-
     private sealed class CatalogLimitException(string displayName, int limit)
         : Exception("private diagnostic"), IExceptionTranslationArguments
     {
@@ -311,16 +276,5 @@ public sealed class PluginFailureReportingTests
 
         public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) => throw new InvalidOperationException("metadata failure");
-    }
-
-    private sealed class UnavailablePreviewCapability : FixtureFileGatherer, IMediaPreviewAvailability
-    {
-        public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.poster", 1) { Extensions = [".mp4"] };
-
-        public string? PreviewUnavailableReason => "poster decoder unavailable";
-
-        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
-            throw new InvalidOperationException("must be skipped before running");
     }
 }

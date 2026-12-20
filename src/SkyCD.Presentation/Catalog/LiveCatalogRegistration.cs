@@ -12,7 +12,7 @@ namespace SkyCD.Presentation.Catalog;
 
 internal sealed class LiveCatalogRegistration(string pluginId, string folderId, string sourceType, LiveSourceType sourceKind,
     CatalogDocumentRepository repository, int generation, OpenCatalogState catalog,
-    IEnumerable<string> secretProperties, string? physicalRoot, Func<MainWindowViewModel> hostViewModel) : ILiveSourceWriter
+    IEnumerable<string> secretProperties, string? physicalRoot)
 {
     private int revoked;
 
@@ -33,18 +33,6 @@ internal sealed class LiveCatalogRegistration(string pluginId, string folderId, 
     public bool IsCurrent => Volatile.Read(ref revoked) == 0 &&
                              generation == catalog.Generation &&
                              ReferenceEquals(Repository, catalog.Repository);
-
-    public async Task UpsertAsync(CatalogItem record, CancellationToken cancellationToken = default)
-    {
-        using var actor = CatalogActionLog.BeginPluginAction(PluginId);
-        await hostViewModel().UpsertLiveSourceRecordAsync(this, record, cancellationToken).ConfigureAwait(false);
-    }
-
-    public async Task DeleteAsync(string sourceRecordId, CancellationToken cancellationToken = default)
-    {
-        using var actor = CatalogActionLog.BeginPluginAction(PluginId);
-        await hostViewModel().DeleteLiveSourceRecordAsync(this, sourceRecordId, cancellationToken).ConfigureAwait(false);
-    }
 
     public void Revoke() => Interlocked.Exchange(ref revoked, 1);
 }

@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
 using SkyCD.Core.DependencyInjection.Registrators;
+using SkyCD.Core.Media;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Plugin.Host.Media;
@@ -351,6 +352,19 @@ public sealed class DiscoveredPluginFactoryTests
     }
 
     [Fact]
+    public void BuildFromAssembly_InjectsExactMimeTypeCollection()
+    {
+        var collection = new MimeTypeRegistry();
+        var factory = new DiscoveredPluginFactory(resolveMimeTypeCollection: () => collection);
+
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        Assert.Same(collection, Assert.Single(plugin.Capabilities.OfType<MimeTypeCollectionCapability>()).MimeTypes);
+        Assert.Empty(new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly())
+            .Capabilities.OfType<MimeTypeCollectionCapability>());
+    }
+
+    [Fact]
     public void BuildFromAssembly_InjectsExactCatalogService()
     {
         var service = new StubCatalogCollection();
@@ -427,6 +441,8 @@ public sealed class DiscoveredPluginFactoryTests
 
     private sealed class StubCatalogCollection : ICatalogCollection
     {
+        public event EventHandler<ICatalog>? Changed { add { } remove { } }
+
         private readonly StubCatalog catalog = new();
         private readonly IQueryable<ICatalog> query;
 
@@ -448,6 +464,8 @@ public sealed class DiscoveredPluginFactoryTests
 
     private sealed class StubCatalog : ICatalog, ICatalogItemsCollection
     {
+        public event EventHandler<CatalogItem>? Changed { add { } remove { } }
+
         private readonly IQueryable<CatalogItem> query = Array.Empty<CatalogItem>().AsQueryable();
 
         public SkyCD.SDK.Properties.PropertiesCollection Properties => new();
@@ -472,6 +490,11 @@ public sealed class DiscoveredPluginFactoryTests
     private sealed class AiServiceCapability(IArtifactIntelligentService services) : IPluginCapability
     {
         public IArtifactIntelligentService Services { get; } = services;
+    }
+
+    private sealed class MimeTypeCollectionCapability(IMimeTypeCollection mimeTypes) : IPluginCapability
+    {
+        public IMimeTypeCollection MimeTypes { get; } = mimeTypes;
     }
 
     private sealed class CatalogServiceCapability(ICatalogCollection catalog) : IPluginCapability

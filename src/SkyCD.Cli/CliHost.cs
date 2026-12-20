@@ -1,3 +1,4 @@
+using SkyCD.Core.Media;
 using SkyCD.Core.Localization;
 using System;
 using System.Collections.Generic;
@@ -189,9 +190,10 @@ public sealed class CliHost(
                 });
                 if (pluginDiscoveryBusyMessage is null)
                 {
+                    cliServiceProvider.Resolve<MimeTypeRegistry>()
+                        .Refresh(pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities));
                     translations.Refresh(pluginManager.AvailablePlugins);
                     ServiceProvider.ReregisterPluginsService();
-                    ServiceProvider.Resolve<PluginConfigurationManager>().RefreshConsumers();
                 }
             }
 

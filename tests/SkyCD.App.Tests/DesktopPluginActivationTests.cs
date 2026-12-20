@@ -32,13 +32,13 @@ public sealed class DesktopPluginActivationTests
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance), new DiscoveredPluginFactory(),
             repositories.For<PluginDocument>());
         var store = new PluginConfigurationStore(repositories.For<PluginConfigurationDocument>());
-        var configuration = new PluginConfigurationManager(manager, store);
         var stops = new List<string>();
         var appWorker = new AppWorker(stops);
         var backgroundServices = new AppBackgroundServiceHost([appWorker]);
         var activation = new PluginActivationService(backgroundServices);
-        var enabled = new SettingsAwareCapability { OnStop = () => stops.Add("plugin") };
-        var disabled = new SettingsAwareCapability();
+        var storage = new SkyCD.Core.Storage.AppPluginStorageApiFactory(database);
+        var enabled = new SettingsAwareCapability(storage.ForPlugin("test.enabled")) { OnStop = () => stops.Add("plugin") };
+        var disabled = new SettingsAwareCapability(storage.ForPlugin("test.disabled"));
         store.SaveSettings("test.enabled", new Dictionary<string, string?> { ["backend"] = "ai:saved" });
         store.SaveSettings("test.disabled", new Dictionary<string, string?> { ["backend"] = "ai:disabled" });
         var discovery = new PluginDiscovery([Plugin("test.enabled", enabled), Plugin("test.disabled", disabled)], []);
@@ -49,7 +49,7 @@ public sealed class DesktopPluginActivationTests
         await backgroundServices.StartAsync(CancellationToken.None);
         try
         {
-            PluginRuntimeSynchronizer.ActivatePlugins(manager, configuration, activation);
+            PluginRuntimeSynchronizer.ActivatePlugins(manager, activation);
 
             await enabled.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal("ai:saved", enabled.BackendAtActivation);
@@ -87,15 +87,19 @@ public sealed class DesktopPluginActivationTests
         BackgroundTasks = [new SettingsAwareTask(capability)]
     };
 
-    private sealed class SettingsAwareCapability : IPluginSettingsConsumer
+    private sealed class SettingsAwareCapability(SkyCD.SDK.Services.IPluginDatabaseService storage) : IPluginCapability
     {
         public Action? OnStop { get; init; }
         public string? Backend { get; private set; }
         public string? BackendAtActivation { get; set; }
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public void ApplySettings(IReadOnlyDictionary<string, string?> settings) =>
-            Backend = settings.GetValueOrDefault("backend");
+        public void LoadSettings() => Backend = storage.GetSettingsCollection<Settings, string>().Get().Backend;
+        private sealed class Settings : SkyCD.SDK.Models.IModel<string>
+        {
+            public string Id => "settings";
+            public string? Backend { get; set; }
+        }
     }
 
     private sealed class SettingsAwareTask(SettingsAwareCapability capability) : IBackgroundTask
@@ -104,6 +108,7 @@ public sealed class DesktopPluginActivationTests
 
         public async Task RunAsync(CancellationToken cancellationToken)
         {
+            capability.LoadSettings();
             capability.BackendAtActivation = capability.Backend;
             capability.Started.TrySetResult();
             try

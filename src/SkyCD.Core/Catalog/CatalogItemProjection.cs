@@ -163,6 +163,7 @@ internal static class CatalogItemProjection
         {
             properties[SourceTypeProperty] = record.SourceType;
         }
+        if (record.SourceRecordId is not null) properties["skycd.live_source_record_id"] = record.SourceRecordId;
         return new CatalogDocument
         {
             Id = record.Id,
@@ -189,6 +190,7 @@ internal static class CatalogItemProjection
             Status = document.Status,
             UnresolvedStatusName = document.UnresolvedAscdStatus,
             SourceType = document.Properties.GetValueOrDefault(SourceTypeProperty) as string,
+            SourceRecordId = document.Properties.GetValueOrDefault("skycd.live_source_record_id") as string,
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties.Select(property => new KeyValuePair<string, object?>(property.Key, NormalizeStorageContainers(property.Value, depth: 0))), properties.Comparer)
         };
 

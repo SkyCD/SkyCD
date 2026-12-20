@@ -7,6 +7,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Localization;
@@ -121,21 +122,24 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// Attaches the tabs contributed by enabled plugins for the selected entry, replacing any previously
     /// attached tabs. A failing contribution is isolated so the rest of the dialog still opens.
     /// </summary>
-    public void InitializeDetailsTabs(IEnumerable<EntryDetailsTabContribution>? contributions)
+    public void InitializeDetailsTabs(IEnumerable<ICatalogItemPropertiesTab>? contributions)
     {
         DisposeDetailsTabs();
         foreach (var contribution in contributions ?? [])
         {
             try
             {
-                DetailsTabs.Add(new PropertiesDetailsTabViewModel(
-                    contribution.Key,
-                    contribution.Title,
-                    contribution.CreateTab()));
+                var key = contribution.Key;
+                var title = contribution.Title;
+                ArgumentException.ThrowIfNullOrWhiteSpace(key);
+                ArgumentException.ThrowIfNullOrWhiteSpace(title);
+                var tab = contribution.CreateTab();
+                ArgumentNullException.ThrowIfNull(tab);
+                DetailsTabs.Add(new PropertiesDetailsTabViewModel(key, title, tab));
             }
             catch (Exception exception)
             {
-                PluginFailure.Publish(typeof(EntryDetailsTabContribution), "catalog", exception);
+                PluginFailure.Publish(typeof(ICatalogItemPropertiesTab), "catalog", exception);
             }
         }
 
@@ -158,7 +162,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     {
         foreach (var tab in DetailsTabs)
         {
-            tab.Dispose();
+            try { tab.Dispose(); }
+            catch (Exception exception) { PluginFailure.Publish(tab.GetType(), "catalog", exception); }
         }
 
         DetailsTabs.Clear();
@@ -559,9 +564,44 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private bool dialogAccepted;
 
+    [ObservableProperty] private PropertiesDetailsTabViewModel? failedDetailsTab;
+
     [RelayCommand]
-    private void Confirm()
+    private async Task ConfirmAsync()
     {
+        FailedDetailsTab = null;
+        var prepared = new List<PropertiesDetailsTabViewModel>();
+        foreach (var tab in DetailsTabs)
+        {
+            try
+            {
+                if (!tab.IsChanged) continue;
+                if (!await tab.ValidateAsync())
+                {
+                    FailedDetailsTab = tab;
+                    return;
+                }
+                prepared.Add(tab);
+            }
+            catch (Exception exception)
+            {
+                PluginFailure.Publish(tab.GetType(), "catalog", exception);
+                FailedDetailsTab = tab;
+                return;
+            }
+        }
+
+        foreach (var tab in prepared)
+        {
+            try { await tab.CommitAsync(); }
+            catch (Exception exception)
+            {
+                PluginFailure.Publish(tab.GetType(), "catalog", exception);
+                FailedDetailsTab = tab;
+                return;
+            }
+        }
+
         DialogAccepted = true;
     }
 

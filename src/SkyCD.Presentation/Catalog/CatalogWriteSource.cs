@@ -141,6 +141,7 @@ internal sealed class CatalogWriteSource
         public bool HasUnsavedChanges => false;
         public SdkProperties Properties { get; } = properties;
         public ICatalogItemsCollection Items => this;
+        public event EventHandler<CatalogItem>? Changed { add { } remove { } }
         bool ICollection<CatalogItem>.IsReadOnly => true;
 
         private IQueryable<CatalogItem>? query;

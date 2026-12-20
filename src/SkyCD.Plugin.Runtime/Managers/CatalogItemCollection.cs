@@ -40,6 +40,7 @@ public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, I
     public PropertiesCollection Properties { get; }
 
     public ICatalogItemsCollection Items => this;
+    public event EventHandler<CatalogItem>? Changed;
 
     public Type ElementType => query.ElementType;
     public Expression Expression => query.Expression;
@@ -65,8 +66,14 @@ public sealed class CatalogItemCollection : ICatalog, ICatalogItemsCollection, I
             replacement.Add(record);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        var previous = records.ToDictionary(item => item.Id);
+        var next = replacement.ToDictionary(item => item.Id);
+        var changed = replacement.Where(item => !previous.TryGetValue(item.Id, out var old) || old != item)
+            .Concat(records.Where(item => !next.ContainsKey(item.Id))).ToArray();
         records.Clear();
         records.AddRange(replacement);
+        foreach (var item in changed) Changed?.Invoke(this, item);
     }
 
 

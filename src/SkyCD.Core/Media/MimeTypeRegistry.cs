@@ -1,7 +1,10 @@
 using System;
+using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading;
@@ -9,17 +12,20 @@ using SkyCD.Documents;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Collections;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Plugins;
 
-namespace SkyCD.Presentation.MediaCache;
+namespace SkyCD.Core.Media;
 
 /// <summary>Combines the bundled media types with formats advertised by compatible plugins.</summary>
-public sealed class MimeTypeRegistry : IMimeTypeRegistry
+public sealed class MimeTypeRegistry : IMimeTypeCollection
 {
-    private static readonly Lazy<IReadOnlyList<MimeTypeRegistration>> Defaults = new(ReadDefaults);
-    private static Dictionary<string, string> bundledByExtension = new(StringComparer.OrdinalIgnoreCase);
-    private IReadOnlyList<MimeTypeRegistration> snapshot = Defaults.Value;
+    private static readonly Lazy<IReadOnlyDictionary<string, string[]>> Defaults = new(ReadDefaults);
+    private static ConcurrentDictionary<string, string> bundledByExtension = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object updateLock = new();
+    private IReadOnlyDictionary<string, string[]> snapshot = Defaults.Value;
+    private IReadOnlyDictionary<string, string[]> effective = Defaults.Value;
     private IReadOnlyDictionary<string, string[]> overrides = new Dictionary<string, string[]>();
 
     /// <summary>Resolves one extension from the bundled MIME registration rows.</summary>
@@ -30,13 +36,44 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
         return normalized is not null && bundledByExtension.TryGetValue(normalized, out var mimeType) ? mimeType : null;
     }
 
-    public IReadOnlyList<MimeTypeRegistration> MimeTypes => GetMimeTypes(Volatile.Read(ref overrides));
+    private IReadOnlyDictionary<string, string[]> Current => Volatile.Read(ref effective);
+
+    public event EventHandler<MimeTypeMapping>? Changed;
+
+    public int Count => Current.Count;
+
+    public MimeTypeMapping? FindById(string id) =>
+        Current.TryGetValue(id, out var extensions)
+            ? new MimeTypeMapping(id.ToLowerInvariant(), Array.AsReadOnly(extensions))
+            : null;
+
+    private IEnumerable<MimeTypeMapping> Entries =>
+        Current.Select(row => new MimeTypeMapping(row.Key, Array.AsReadOnly(row.Value)));
+
+    private IQueryable<MimeTypeMapping> Query => Entries.AsQueryable();
+
+    public Type ElementType => Query.ElementType;
+    public Expression Expression => Query.Expression;
+    public IQueryProvider Provider => Query.Provider;
+
+    public IEnumerator<MimeTypeMapping> GetEnumerator() => Entries.GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public void SetOverrides(IEnumerable<MimeTypeMappingDocument> values)
     {
         var mappings = ReadOverrides(values);
-        Volatile.Write(ref overrides, mappings);
-        RememberExtensions(mappings);
+        IReadOnlyDictionary<string, string[]> previous;
+        IReadOnlyDictionary<string, string[]> current;
+        lock (updateLock)
+        {
+            previous = effective;
+            Volatile.Write(ref overrides, mappings);
+            RememberExtensions(mappings);
+            current = GetMimeTypes(mappings);
+            Volatile.Write(ref effective, current);
+        }
+
+        NotifyChanges(previous, current);
     }
 
     /// <summary>
@@ -46,7 +83,7 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
     public IReadOnlyList<MimeTypeMappingDocument> Missing(IReadOnlyDictionary<string, IReadOnlyCollection<string>> candidates)
     {
         ArgumentNullException.ThrowIfNull(candidates);
-        var known = MimeTypes.Select(row => row.MimeType).ToHashSet(StringComparer.Ordinal);
+        var known = Current.Keys.ToHashSet(StringComparer.Ordinal);
         var added = new List<MimeTypeMappingDocument>();
         foreach (var (name, extensions) in candidates)
         {
@@ -137,12 +174,12 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
         return result;
     }
 
-    internal IReadOnlyList<MimeTypeRegistration> GetMimeTypes(IReadOnlyDictionary<string, string[]> values)
+    internal IReadOnlyDictionary<string, string[]> GetMimeTypes(IReadOnlyDictionary<string, string[]> values)
     {
         var discovered = Volatile.Read(ref snapshot);
         if (values.Count == 0) return discovered;
 
-        var types = discovered.ToDictionary(row => row.MimeType, row => row.Extensions.ToHashSet(StringComparer.Ordinal),
+        var types = discovered.ToDictionary(row => row.Key, row => row.Value.ToHashSet(StringComparer.Ordinal),
             StringComparer.Ordinal);
         foreach (var (name, extensions) in values)
         {
@@ -156,17 +193,50 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
 
     public void Refresh(IEnumerable<IPluginCapability> capabilities)
     {
-        var types = Defaults.Value.ToDictionary(row => row.MimeType,
-            row => row.Extensions.ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
+        var types = Defaults.Value.ToDictionary(row => row.Key,
+            row => row.Value.ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
         AddFormats(types, capabilities);
-        Volatile.Write(ref snapshot, Freeze(types));
+        IReadOnlyDictionary<string, string[]> previous;
+        IReadOnlyDictionary<string, string[]> current;
+        lock (updateLock)
+        {
+            previous = effective;
+            Volatile.Write(ref snapshot, Freeze(types));
+            current = GetMimeTypes(overrides);
+            Volatile.Write(ref effective, current);
+        }
+
+        NotifyChanges(previous, current);
+    }
+
+    private void NotifyChanges(IReadOnlyDictionary<string, string[]> previous, IReadOnlyDictionary<string, string[]> current)
+    {
+        if (Changed is not { } handlers)
+        {
+            return;
+        }
+
+        var changed = current.Where(row => !previous.TryGetValue(row.Key, out var old) ||
+                !old.SequenceEqual(row.Value))
+            .Concat(previous.Where(row => !current.ContainsKey(row.Key)));
+        foreach (var row in changed)
+        {
+            foreach (EventHandler<MimeTypeMapping> handler in handlers.GetInvocationList())
+            {
+                try { handler(this, new MimeTypeMapping(row.Key, Array.AsReadOnly(row.Value))); }
+                catch (Exception exception)
+                {
+                    PluginFailure.Publish(handler.Method.DeclaringType ?? handler.GetType(), "mime-types", exception);
+                }
+            }
+        }
     }
 
     public string? ResolveExtension(string? extension)
     {
         var normalized = NormalizeExtension(extension);
-        return normalized is null ? null : MimeTypes
-            .FirstOrDefault(row => row.Extensions.Contains(normalized, StringComparer.Ordinal))?.MimeType;
+        return normalized is null ? null : Current
+            .FirstOrDefault(row => row.Value.Contains(normalized, StringComparer.Ordinal)).Key;
     }
 
     internal string? ResolveConfiguredExtension(string extension)
@@ -199,7 +269,7 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
         }
     }
 
-    private static IReadOnlyList<MimeTypeRegistration> ReadDefaults()
+    private static IReadOnlyDictionary<string, string[]> ReadDefaults()
     {
         // MimeDb.Net 1.54.0 ships mime-db's db.json beside the app. Its lookup opens that file from the
         // process directory, so the table is read from the application base directory instead.
@@ -225,7 +295,7 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
         }
 
         PreferMediaType(lists, byExtension);
-        bundledByExtension = byExtension;
+        bundledByExtension = new ConcurrentDictionary<string, string>(byExtension, StringComparer.OrdinalIgnoreCase);
         return Freeze(lists.Where(row => row.Value.Count > 0).Select(row =>
             KeyValuePair.Create(row.Key, row.Value.ToHashSet(StringComparer.Ordinal))));
     }
@@ -287,10 +357,10 @@ public sealed class MimeTypeRegistry : IMimeTypeRegistry
         }
     }
 
-    private static IReadOnlyList<MimeTypeRegistration> Freeze(IEnumerable<KeyValuePair<string, HashSet<string>>> types) =>
-        Array.AsReadOnly(types.OrderBy(row => row.Key, StringComparer.Ordinal)
-            .Select(row => new MimeTypeRegistration(row.Key, Array.AsReadOnly(row.Value.Order(StringComparer.Ordinal).ToArray())))
-            .ToArray());
+    private static IReadOnlyDictionary<string, string[]> Freeze(IEnumerable<KeyValuePair<string, HashSet<string>>> types) =>
+        types.OrderBy(row => row.Key, StringComparer.Ordinal)
+            .ToDictionary(row => row.Key, row => row.Value.Order(StringComparer.Ordinal).ToArray(),
+                StringComparer.OrdinalIgnoreCase);
 
     internal static string? NormalizeMimeType(string? value) =>
         MediaTypeHeaderValue.TryParse(value, out var parsed) && parsed.MediaType is { } mime && !mime.Contains('*')
