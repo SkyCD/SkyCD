@@ -74,7 +74,7 @@ public sealed class MediaMimeTypePersistenceTests
         IDictionary<string, object?> properties, string? path = null)
     {
         using var input = new MetadataGatheringInput { FileName = fileName, Path = path, MimeType = mimeType };
-        return manager.ProcessAsync(MetadataTarget.Text(fileName), input,
+        return manager.ProcessAsync(input,
             _ => Task.FromResult(System.IO.Stream.Null), properties, length: 12);
     }
 
@@ -88,12 +88,8 @@ public sealed class MediaMimeTypePersistenceTests
         public bool IsSupported(MetadataGatheringInput input) =>
             input.FileName is not null && MediaMimeType.IsGeneric(input.MimeType);
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, CancellationToken cancellationToken) =>
-            Task.FromResult(MetadataGatheringResult.Success(SourceId));
-
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             Calls++;
             properties[KnownPropertyKeys.MimeType] = mimeType;

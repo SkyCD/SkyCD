@@ -198,8 +198,8 @@ public sealed class FakeVolumeCapability : IMetadataGatherer
     public bool IsSupported(MetadataGatheringInput input) =>
         input.FileName is null && input.Path is not null;
 
-    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        CancellationToken cancellationToken)
+    public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
     {
         WasCaptured = true;
         if (Fail)

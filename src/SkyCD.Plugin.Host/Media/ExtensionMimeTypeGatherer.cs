@@ -18,12 +18,8 @@ internal sealed class ExtensionMimeTypeGatherer(Func<string?, string?> resolve) 
 
     public bool IsSupported(MetadataGatheringInput input) => !string.IsNullOrWhiteSpace(input.FileName);
 
-    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-        IDictionary<string, object> properties, CancellationToken cancellationToken) =>
-        Task.FromResult(MetadataGatheringResult.Success(SourceId));
-
-    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-        IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
+    public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var current = properties.TryGetValue(KnownPropertyKeys.MimeType, out var value) ? value as string : null;

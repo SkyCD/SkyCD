@@ -218,8 +218,8 @@ public sealed class MediaThumbnailProgressTests : IDisposable
             Extensions = [Extension]
         };
 
-        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken) =>
             Task.FromResult(HasCover
                 ? Publish(properties,
                     (KnownPropertyKeys.Thumbnail, ThumbnailBytes),
@@ -246,8 +246,8 @@ public sealed class MediaThumbnailProgressTests : IDisposable
     {
         public override TestFileGathererOptions FileOutput => new TestFileGathererOptions("fake.audio", 1) { Extensions = [".mp4"] };
 
-        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken) =>
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken) =>
             Task.FromResult(Publish(properties, ("Title", "Poster")));
     }
 }

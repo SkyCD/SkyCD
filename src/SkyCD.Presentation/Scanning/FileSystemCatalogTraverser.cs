@@ -306,10 +306,7 @@ internal sealed class FileSystemCatalogTraverser
                     FileName = entry.Name,
                     Path = entry.FullPath
                 };
-                var metadataTarget = Path.IsPathFullyQualified(entry.FullPath)
-                    ? MetadataTarget.FilePath(entry.FullPath)
-                    : MetadataTarget.Text(entry.Name);
-                media.ProcessBuiltInsAsync(metadataTarget, metadataInput, fileProperties, entry.Length,
+                media.ProcessBuiltInsAsync(metadataInput, fileProperties, entry.Length,
                     context.CancellationToken).GetAwaiter().GetResult();
 
                 var fileDoc = new CatalogDocument

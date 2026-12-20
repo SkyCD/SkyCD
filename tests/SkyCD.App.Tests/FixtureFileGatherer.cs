@@ -20,11 +20,8 @@ internal abstract class FixtureFileGatherer : IMetadataGatherer
     public bool IsSupported(MetadataGatheringInput input) =>
         input.MatchesFile(SupportedExtensions, SupportedContentTypes);
 
-    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        CancellationToken token) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
-
-    public abstract Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-        MetadataGatheringInput input, CancellationToken cancellationToken);
+    public abstract Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken);
 
     protected MetadataGatheringResult Publish(IDictionary<string, object> properties, params (string Key, object Value)[] values)
     {

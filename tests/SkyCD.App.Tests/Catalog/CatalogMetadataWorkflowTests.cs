@@ -176,15 +176,8 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         public byte[]? SeenCover { get; private set; }
         public string? SeenFileName { get; private set; }
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
-        {
-            using var input = new MetadataGatheringInput();
-            return GatherAsync(target, properties, input, cancellationToken);
-        }
-
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            MetadataGatheringInput input, CancellationToken cancellationToken)
         {
             Calls++;
             SeenFileName = input.FileName;
@@ -214,7 +207,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         public Action? BeforePublish { get; set; }
         public List<string> Requested { get; } = [];
         public int Calls => Requested.Count;
-        public MetadataTarget? LastTarget { get; private set; }
         public string? LastLanguage { get; private set; }
         public IReadOnlyDictionary<string, object>? LastProperties { get; private set; }
         public string? LastMimeType { get; private set; }
@@ -228,14 +220,10 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
             public string DisplayName => id;
             public bool IsSupported(MetadataGatheringInput input) => true;
 
-            public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-                CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(id));
-
-            public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-                MetadataGatheringInput input, CancellationToken cancellationToken)
+            public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
             {
                 fixture.Requested.Add(id);
-                fixture.LastTarget = target;
                 fixture.LastLanguage = (string)properties["Language"];
                 fixture.LastProperties = new Dictionary<string, object>(properties, StringComparer.OrdinalIgnoreCase);
                 fixture.LastMimeType = input.MimeType;
@@ -269,7 +257,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
 
         public IReadOnlyList<string> KnownHosts => [];
 
-        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             await Task.Delay(delay, cancellationToken);
@@ -396,7 +384,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
 
         await service.EnrichAsync("entry", CancellationToken.None);
 
-        Assert.Equal("Example", online.LastTarget?.Value);
+        Assert.Equal("Example", online.LastProperties!["Title"]);
         Assert.Equal("Drama|Horror", online.LastProperties!["Genre"]);
         Assert.Equal("Movie", online.LastProperties!["Type"]);
         Assert.Equal("video/x-matroska", online.LastMimeType);
@@ -494,7 +482,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 
         Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], online.Requested);
-        Assert.Equal("The Film", online.LastTarget!.Value);
+        Assert.Equal("The Film.unknown-extension", online.LastProperties!["FileName"]);
         Assert.Equal("123", online.LastProperties!["ImdbId"]);
         Assert.Equal("video/mp4", online.LastMimeType);
         Assert.Equal(0, await online.LastFileStream!.ReadAsync(new byte[1]));
@@ -522,7 +510,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 
         Assert.Equal(["imdb", "anidb", "ann", "wikipedia"], online.Requested);
-        Assert.Equal("The Film", online.LastTarget!.Value);
+        Assert.Equal("The Film.unknown-extension", online.LastProperties!["FileName"]);
         Assert.Equal("123", online.LastProperties!["ImdbId"]);
         if (isFile)
         {
@@ -567,7 +555,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal("665202", imdb.ObservedProperties!["ImdbId"]);
         Assert.Equal("video/x-matroska", imdb.ObservedProperties[KnownPropertyKeys.MimeType]);
         Assert.Equal(1L, imdb.ObservedProperties["Length"]);
-        Assert.Equal(MetadataTargetKind.Text, imdb.Target?.Kind);
         Assert.Equal("Office Olympics", Fields(stack, "entry")["Title"]);
     }
 
@@ -580,15 +567,8 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
             input.MimeType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true;
         public IReadOnlyList<string> KnownHosts => [];
 
-        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
-        {
-            using var input = new MetadataGatheringInput();
-            return await GatherAsync(target, properties, input, cancellationToken);
-        }
-
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            MetadataGatheringInput input, CancellationToken cancellationToken)
         {
             order.Add(SourceId);
             Assert.True(input.Stream.CanRead);
@@ -603,14 +583,12 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         public string SourceId => "imdb";
         public string DisplayName => "IMDb";
         public IReadOnlyList<string> KnownHosts => ["imdb.com"];
-        public MetadataTarget? Target { get; private set; }
         public Dictionary<string, object>? ObservedProperties { get; private set; }
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             order.Add(SourceId);
-            Target = target;
             ObservedProperties = new Dictionary<string, object>(properties);
             properties["Title"] = "Office Olympics";
             return Task.FromResult(MetadataGatheringResult.Success(SourceId));
@@ -635,7 +613,8 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         await service.EnrichAsync(entry.Id, CancellationToken.None);
 
         Assert.Equal([source], online.LastSourceIds);
-        Assert.Equal("unknown", online.LastTarget!.Value);
+        Assert.Equal(filename, online.LastProperties!["FileName"]);
+        Assert.DoesNotContain("Query", online.LastProperties.Keys);
         Assert.Equal(value, online.LastProperties![key]);
         Assert.Equal(mimeType, online.LastMimeType);
         Assert.Equal("Matched title", Fields(stack, entry.Id)["Title"]);
@@ -657,7 +636,6 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal("123", online.LastProperties!["AniDbId"]);
         Assert.Equal("Series.S01E01", online.LastProperties!["FileName"]);
         Assert.Equal("video/x-msvideo", online.LastMimeType);
-        Assert.Equal(MetadataTargetKind.Text, online.LastTarget!.Kind);
     }
 
     [Theory]

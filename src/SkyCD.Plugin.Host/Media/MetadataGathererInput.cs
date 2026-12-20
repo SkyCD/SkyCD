@@ -14,14 +14,14 @@ internal static class MetadataGathererInput
         return snapshot.TryGetValue(KnownPropertyKeys.MimeType, out var contentType) ? contentType as string : null;
     }
 
-    internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer, MetadataTarget target,
+    internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer,
         PropertiesCollectionSnapshot snapshot, CancellationToken cancellationToken,
         MetadataGatheringInput input)
     {
         var properties = snapshot.GathererProperties;
         if (!gatherer.IsSupported(input)) return null;
 
-        var result = await gatherer.GatherAsync(target, properties, input, cancellationToken).ConfigureAwait(false);
+        var result = await gatherer.GatherAsync(input, properties, cancellationToken).ConfigureAwait(false);
         return result.Skipped ? null : result;
     }
 }

@@ -114,15 +114,13 @@ public sealed class CatalogMetadataWorkflow
                 properties[key] = value;
         }
 
-        var title = Path.GetFileNameWithoutExtension(entry.Name);
-        var query = properties.GetValueOrDefault("Title") ?? (string.IsNullOrWhiteSpace(title) ? entry.Name : title);
         var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
         using var catalogFile = entry.Type == CatalogDocumentType.File
             ? new MetadataGatheringInput(new CatalogMetadataSource(entry.Size)) { MimeType = contentType }
             : null;
         var facts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        var target = MetadataTarget.Text(providerIds is null ? query : string.Empty);
+        using var lookup = new MetadataGatheringInput();
         foreach (var provider in providers)
         {
             string[] requestedKeys = requestedField is not null ? [requestedField] : (missingFields ?? [])
@@ -138,7 +136,7 @@ public sealed class CatalogMetadataWorkflow
             if (provider.IsOptIn && attachOriginalFile && original is null)
                 continue;
 
-            var run = await sources.FetchAsync([source], target,
+            var run = await sources.FetchAsync([source], lookup,
                 language.Length == 2 && language != "iv" ? language : "en", properties,
                 provider.IsOptIn ? Timeout.InfiniteTimeSpan : onlineMetadataTimeout, cancellationToken, original ?? catalogFile,
                 provider.IsOptIn ? cachedPreviews : null, throwOnFailure: requestedField is not null)
@@ -228,7 +226,7 @@ public sealed class CatalogMetadataWorkflow
             MimeType = MediaMimeType.Normalize(ReadString(entry.Properties, KnownPropertyKeys.MimeType)),
             GroupKey = MediaSourceFingerprint.GroupKeyFor(entry)
         };
-        await sources.ProcessAsync(MetadataTarget.FilePath(path), input,
+        await sources.ProcessAsync(input,
             token => MediaMetadataService.OpenReadAsync(path, token), properties,
             length: file.Length, cancellationToken: cancellationToken,
             limits: sources.GetWholeFileReadLimits(file.Length),
@@ -248,10 +246,7 @@ public sealed class CatalogMetadataWorkflow
             Path = path,
             MimeType = stored
         };
-        var target = !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path)
-            ? MetadataTarget.FilePath(path)
-            : MetadataTarget.Text(entry.Name);
-        await sources.ProcessBuiltInsAsync(target, input, properties, entry.Size, cancellationToken)
+        await sources.ProcessBuiltInsAsync(input, properties, entry.Size, cancellationToken)
             .ConfigureAwait(false);
         return MediaMimeType.Normalize(ReadString(properties, KnownPropertyKeys.MimeType)) ?? stored;
     }

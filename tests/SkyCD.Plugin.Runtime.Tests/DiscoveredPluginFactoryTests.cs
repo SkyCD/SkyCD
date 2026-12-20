@@ -342,7 +342,7 @@ public sealed class DiscoveredPluginFactoryTests
         var manager = new MediaExtensionManager([new MediaProvider(plugin.Id, plugin.Version.ToString(), gatherer)]);
         using var input = new MetadataGatheringInput { FileName = "source.fake", MimeType = "application/fake" };
 
-        var result = Assert.Single(await manager.ProcessAsync(MetadataTarget.Text("source.fake"), input,
+        var result = Assert.Single(await manager.ProcessAsync(input,
             _ => Task.FromResult(Stream.Null)));
 
         Assert.False(result.Failed);
@@ -607,7 +607,7 @@ public sealed class DiscoveredPluginFactoryTests
 
         public bool IsSupported(MetadataGatheringInput input) => input.MimeType == "application/fake";
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             properties["title"] = title;

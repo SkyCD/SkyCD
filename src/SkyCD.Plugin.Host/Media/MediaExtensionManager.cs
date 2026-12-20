@@ -72,14 +72,12 @@ public sealed partial class MediaExtensionManager
     /// <paramref name="input"/> supplies the file facts; the factory must return a new readable stream only when a
     /// provider reads bytes.
     /// </summary>
-    public async Task<IReadOnlyList<MediaProviderResult>> ProcessAsync(MetadataTarget target,
-        MetadataGatheringInput input, Func<CancellationToken, Task<Stream>>? openSource = null,
+    public async Task<IReadOnlyList<MediaProviderResult>> ProcessAsync(MetadataGatheringInput input, Func<CancellationToken, Task<Stream>>? openSource = null,
         IDictionary<string, object?>? properties = null, long length = 0,
         IProgress<MediaProgress>? progress = null, CancellationToken cancellationToken = default,
         MediaExecutionLimits? limits = null, MediaProviderSelection selection = MediaProviderSelection.Standard,
         IndexWorkItemSequence? indexing = null)
     {
-        ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(input);
         var effective = limits ?? this.limits;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(effective.SourceBytes);
@@ -88,7 +86,7 @@ public sealed partial class MediaExtensionManager
 
         var results = new List<MediaProviderResult>();
         var pipeline = new MetadataPipeline(MetadataQueue, properties ?? new PropertiesCollection());
-        var stages = CreateBuiltInStages(target, input, openSource, length, progress, effective)
+        var stages = CreateBuiltInStages(input, openSource, length, progress, effective)
             .Concat(SelectProviders(selection, cancellationToken).Select(candidate =>
                 CreateStage(candidate.Provider, candidate.Priority)));
         await pipeline.RunAsync(stages, cancellationToken).ConfigureAwait(false);
@@ -98,7 +96,7 @@ public sealed partial class MediaExtensionManager
         MetadataStage CreateStage(MediaProvider provider, int priority) =>
             new(priority, async (editable, token) =>
             {
-                var executed = await ExecuteAsync(provider, target, input, editable,
+                var executed = await ExecuteAsync(provider, input, editable,
                     openSource, length, progress, token, effective, indexing is not null);
                 if (executed is null) return;
                 if (executed.PendingIndexItems is { } items)
@@ -123,19 +121,18 @@ public sealed partial class MediaExtensionManager
     }
 
     /// <summary>Runs only the built-in host metadata stages, without invoking any plugin provider.</summary>
-    public async Task ProcessBuiltInsAsync(MetadataTarget target, MetadataGatheringInput input,
+    public async Task ProcessBuiltInsAsync(MetadataGatheringInput input,
         IDictionary<string, object?> properties, long length = 0, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(properties);
         var pipeline = new MetadataPipeline(MetadataQueue, properties);
-        await pipeline.RunAsync(CreateBuiltInStages(target, input, openSource: null, length, input.Progress, limits),
+        await pipeline.RunAsync(CreateBuiltInStages(input, openSource: null, length, input.Progress, limits),
             cancellationToken).ConfigureAwait(false);
         pipeline.Commit();
     }
 
-    private IEnumerable<MetadataStage> CreateBuiltInStages(MetadataTarget target, MetadataGatheringInput template,
+    private IEnumerable<MetadataStage> CreateBuiltInStages(MetadataGatheringInput template,
         Func<CancellationToken, Task<Stream>>? openSource, long length, IProgress<MediaProgress>? progress,
         MediaExecutionLimits effective)
     {
@@ -145,13 +142,12 @@ public sealed partial class MediaExtensionManager
             yield return new MetadataStage(gatherer.GatheringPriority, async (snapshot, token) =>
             {
                 using var input = CreateGatheringInput(template, snapshot, openSource, length, progress, effective, token);
-                await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, token, input).ConfigureAwait(false);
+                await MetadataGathererInput.GatherAsync(gatherer, snapshot, token, input).ConfigureAwait(false);
             });
         }
     }
 
-    private async Task<MediaProviderResult?> ExecuteAsync(MediaProvider provider, MetadataTarget target,
-        MetadataGatheringInput template, PropertiesCollectionSnapshot snapshot,
+    private async Task<MediaProviderResult?> ExecuteAsync(MediaProvider provider, MetadataGatheringInput template, PropertiesCollectionSnapshot snapshot,
         Func<CancellationToken, Task<Stream>>? openSource, long length,
         IProgress<MediaProgress>? progress, CancellationToken cancellationToken, MediaExecutionLimits effective,
         bool includeIndexing)
@@ -170,7 +166,7 @@ public sealed partial class MediaExtensionManager
                     provider.PluginId, schemaId);
             }
 
-            operation = RunAsync(provider, target, template, snapshot, openSource, length, progress,
+            operation = RunAsync(provider, template, snapshot, openSource, length, progress,
                 timeout.Token, effective, includeIndexing);
             var result = await operation.WaitAsync(timeout.Token).ConfigureAwait(false);
             timeout.Token.ThrowIfCancellationRequested();
@@ -247,8 +243,7 @@ public sealed partial class MediaExtensionManager
     private static bool IsMetadataProvider(MediaProvider provider) =>
         provider.Capability is IMetadataGatherer;
 
-    private async Task<MediaProviderResult?> RunAsync(MediaProvider provider, MetadataTarget target,
-        MetadataGatheringInput template, PropertiesCollectionSnapshot snapshot,
+    private async Task<MediaProviderResult?> RunAsync(MediaProvider provider, MetadataGatheringInput template, PropertiesCollectionSnapshot snapshot,
         Func<CancellationToken, Task<Stream>>? openSource, long length,
         IProgress<MediaProgress>? progress, CancellationToken token, MediaExecutionLimits limits,
         bool includeIndexing)
@@ -265,7 +260,7 @@ public sealed partial class MediaExtensionManager
                     using var input = CreateGatheringInput(template, snapshot, openSource, length, progress, limits, token,
                         queue);
                     var gatherer = (IMetadataGatherer)provider.Capability;
-                    var result = await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, token, input).ConfigureAwait(false);
+                    var result = await MetadataGathererInput.GatherAsync(gatherer, snapshot, token, input).ConfigureAwait(false);
                     if (result is null) return null;
                     token.ThrowIfCancellationRequested();
 

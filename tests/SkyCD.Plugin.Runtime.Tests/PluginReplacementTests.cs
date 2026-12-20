@@ -176,7 +176,7 @@ public sealed class PluginReplacementTests
         public string DisplayName => sourceId;
         public IReadOnlyList<string> KnownHosts => [];
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
