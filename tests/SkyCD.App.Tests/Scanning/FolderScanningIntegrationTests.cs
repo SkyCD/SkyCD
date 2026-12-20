@@ -138,8 +138,8 @@ public sealed class FolderScanningIntegrationTests : IDisposable
         public void Release() => gate.TrySetResult();
         public override TestFileGathererOptions FileOutput { get; } = new TestFileGathererOptions("test.hash", 1) { Extensions = ["*"], ContentTypes = ["*"], Priority = 0, IsOptIn = true };
 
-        public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
+        public override async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref calls);
             Started.TrySetResult();

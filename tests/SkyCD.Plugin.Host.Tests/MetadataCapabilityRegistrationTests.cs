@@ -67,7 +67,7 @@ public sealed class MetadataCapabilityRegistrationTests
         public int GatheringPriority => Read(nameof(GatheringPriority), 0);
         public IReadOnlyList<string> KnownHosts => Read<string[]>(nameof(KnownHosts), []);
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
 
         private T Read<T>(string member, T value) => failingMember == member

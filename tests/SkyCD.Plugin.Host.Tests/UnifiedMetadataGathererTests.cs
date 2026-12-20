@@ -32,9 +32,9 @@ public sealed class UnifiedMetadataGathererTests
 
         var fixturePath = Path.GetFullPath("fixture.test");
         using var fileInput = new MetadataGatheringInput { Path = fixturePath, FileName = Path.GetFileName(fixturePath) };
-        var file = await fileManager.ProcessAsync(MetadataTarget.FilePath(fixturePath), fileInput,
+        var file = await fileManager.ProcessAsync(fileInput,
             _ => Task.FromResult<Stream>(new MemoryStream([42])), length: 1);
-        var lookup = await fileManager.FetchAsync([gatherer.SourceId], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
+        var lookup = await fileManager.FetchAsync([gatherer.SourceId], new MetadataGatheringInput { Query = "Entry" }, "en", new Dictionary<string, string>(),
             TimeSpan.FromSeconds(5), CancellationToken.None);
         var root = await rootManager.CaptureAsync(new MetadataGatheringInput
         {
@@ -101,14 +101,13 @@ public sealed class UnifiedMetadataGathererTests
         {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
             using var cancel = new CancellationTokenSource();
-            var fileTarget = MetadataTarget.Text("source.test");
             using var canceledInput = new MetadataGatheringInput { FileName = "source.test" };
             using var fileInput = new MetadataGatheringInput { FileName = "source.test" };
-            var canceled = file.ProcessAsync(fileTarget, canceledInput,
+            var canceled = file.ProcessAsync(canceledInput,
                 _ => Task.FromResult<Stream>(new MemoryStream()), cancellationToken: cancel.Token);
-            var fileTask = file.ProcessAsync(fileTarget, fileInput,
+            var fileTask = file.ProcessAsync(fileInput,
                 _ => Task.FromResult<Stream>(new MemoryStream()));
-            var lookupTask = online.FetchAsync(["lookup"], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
+            var lookupTask = online.FetchAsync(["lookup"], new MetadataGatheringInput { Query = "Entry" }, "en", new Dictionary<string, string>(),
                 TimeSpan.FromSeconds(5), CancellationToken.None);
 
             var suggestionTask = online.Suggestions.SuggestAsync("Entry", "application/test", new Dictionary<string, string>(),
@@ -169,7 +168,7 @@ public sealed class UnifiedMetadataGathererTests
 
         Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results,
             IReadOnlyDictionary<string, string> CollectedProperties)> Lookup(string source, TimeSpan timeout) =>
-            manager.FetchAsync([source], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
+            manager.FetchAsync([source], new MetadataGatheringInput { Query = "Entry" }, "en", new Dictionary<string, string>(),
                 timeout, CancellationToken.None);
     }
 
@@ -181,8 +180,8 @@ public sealed class UnifiedMetadataGathererTests
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, CancellationToken cancellationToken)
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             Calls++;
             Started.TrySetResult();
@@ -202,7 +201,7 @@ public sealed class UnifiedMetadataGathererTests
             new("outer", "1", new NestedLookupGatherer(nested))
         ], metadataQueue: queue);
 
-        var results = await outer.FetchAsync(["outer"], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
+        var results = await outer.FetchAsync(["outer"], new MetadataGatheringInput { Query = "Entry" }, "en", new Dictionary<string, string>(),
             TimeSpan.FromSeconds(5), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.False(Assert.Single(results.Results).Skipped);
@@ -216,13 +215,13 @@ public sealed class UnifiedMetadataGathererTests
         var properties = new PropertiesCollection { ["Title"] = "Known title" };
         var fixturePath = Path.GetFullPath("fixture.test");
         using var input = new MetadataGatheringInput { Path = fixturePath, FileName = Path.GetFileName(fixturePath) };
-        var results = await manager.ProcessAsync(MetadataTarget.FilePath(fixturePath), input,
+        var results = await manager.ProcessAsync(input,
             _ => throw new InvalidOperationException(), properties);
 
         Assert.Equal("file: Known title", Assert.Single(results).Properties!["Title"]);
         Assert.Equal("file: Known title", properties["Title"]);
         using var pathlessInput = new MetadataGatheringInput { FileName = "fixture.test" };
-        var pathless = await manager.ProcessAsync(MetadataTarget.Text("fixture.test"), pathlessInput,
+        var pathless = await manager.ProcessAsync(pathlessInput,
             _ => throw new InvalidOperationException());
         Assert.Empty(pathless);
         Assert.Equal(["file"], gatherer.Operations);
@@ -261,16 +260,13 @@ public sealed class UnifiedMetadataGathererTests
         public bool IsSupported(MetadataGatheringInput input) =>
             input.IndexSource is not null || input.FileExtension == "test";
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            CancellationToken cancellationToken) => throw new InvalidOperationException();
-
-        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            MetadataGatheringInput input, CancellationToken cancellationToken)
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
-            Assert.Equal(MetadataTargetKind.Text, target.Kind);
+            Assert.Null(input.Path);
             if (input.IndexSource is { } request)
             {
-                Assert.Equal(request.FileName, target.Value);
+                Assert.Equal("fixture.archive", request.FileName);
                 Assert.IsAssignableFrom<IIndexWorkItemQueue>(input.IndexQueue).Enqueue(new IndexWorkItemSet([
                     new("entry.test", 3, _ => Task.FromResult<Stream>(new MemoryStream([42, 0, 0])))
                 ], () =>
@@ -299,10 +295,10 @@ public sealed class UnifiedMetadataGathererTests
         public string SourceId => "outer";
         public string DisplayName => "Outer lookup";
 
-        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
-            var result = await nested.FetchAsync(["lookup"], target, "en", new Dictionary<string, string>(),
+            var result = await nested.FetchAsync(["lookup"], input, "en", new Dictionary<string, string>(),
                 TimeSpan.FromSeconds(5), cancellationToken);
             Assert.False(Assert.Single(result.Results).Skipped);
             foreach (var (key, value) in result.Facts) properties[key] = value;
@@ -317,8 +313,8 @@ public sealed class UnifiedMetadataGathererTests
         public string DisplayName => "Root";
         public bool IsSupported(MetadataGatheringInput input) => input.FileName is null && input.Path is not null;
 
-        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, CancellationToken cancellationToken)
+        public async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             started.TrySetResult();
             await release.Task.WaitAsync(cancellationToken);
@@ -341,7 +337,7 @@ public sealed class UnifiedMetadataGathererTests
             return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
         }
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
     }
 
@@ -351,7 +347,7 @@ public sealed class UnifiedMetadataGathererTests
         public string DisplayName => "Lookup";
         public bool IsSupported(MetadataGatheringInput input) => input.FileName is null;
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             invoke();
@@ -375,16 +371,13 @@ public sealed class UnifiedMetadataGathererTests
             (input.FileExtension == "test" && input.Path is { } path && Path.IsPathFullyQualified(path)) ||
             input.FileName == "Track01.test";
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            CancellationToken cancellationToken) => throw new InvalidOperationException();
-
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            MetadataGatheringInput input, CancellationToken cancellationToken)
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
-            if (target.Kind == MetadataTargetKind.FilePath && input.FileName is not null)
+            if (input.Path is { } path && Path.IsPathFullyQualified(path) && input.FileName is not null)
             {
                 Operations.Add("file");
-                Assert.Equal(Path.GetFullPath("fixture.test"), target.Value);
+                Assert.Equal(Path.GetFullPath("fixture.test"), input.Path ?? input.Query ?? input.FileName);
                 Assert.Equal("test", input.FileExtension);
                 properties["Title"] = "file: " + properties["Title"];
                 return Task.FromResult(MetadataGatheringResult.Success(SourceId));
@@ -413,7 +406,7 @@ public sealed class UnifiedMetadataGathererTests
             }
 
             Operations.Add("lookup");
-            properties["Title"] = "lookup: " + target.Value;
+            properties["Title"] = "lookup: " + input.Query;
             return Task.FromResult(MetadataGatheringResult.Success(SourceId));
         }
     }
@@ -431,7 +424,7 @@ public sealed class UnifiedMetadataGathererTests
         public bool IsSupported(MetadataGatheringInput input) =>
             input.FileExtension == "test";
 
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             invoke?.Invoke();

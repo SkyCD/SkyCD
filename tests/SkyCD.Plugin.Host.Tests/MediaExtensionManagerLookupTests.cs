@@ -37,15 +37,8 @@ public class MediaExtensionManagerLookupTests
 
         public IReadOnlyList<string> KnownHosts { get; }
 
-        public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            CancellationToken cancellationToken)
-        {
-            using var input = new MetadataGatheringInput();
-            return await GatherAsync(target, properties, input, cancellationToken);
-        }
-
-        public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
-            MetadataGatheringInput input, CancellationToken cancellationToken) => fetch(properties, input, cancellationToken);
+        public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken) => fetch(properties, input, cancellationToken);
     }
 
     private static MediaProvider Provider(string pluginId, IMetadataGatherer capability) =>
@@ -58,7 +51,7 @@ public class MediaExtensionManagerLookupTests
             return Task.FromResult(MetadataGatheringResult.Success(sourceId, url));
         });
 
-    private static MetadataTarget Target() => MetadataTarget.Url("https://example.test/1");
+    private static MetadataGatheringInput Target() => new MetadataGatheringInput { Path = "https://example.test/1" };
 
     [Fact]
     public void SourceIdsAreOrderedByPlugin()

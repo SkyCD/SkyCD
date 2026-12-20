@@ -51,13 +51,13 @@ public sealed partial class MediaExtensionManager
 
     public async Task<(IReadOnlyDictionary<string, string> Facts, IReadOnlyList<MetadataGatheringResult> Results,
         IReadOnlyDictionary<string, string> CollectedProperties)> FetchAsync(IReadOnlyList<string> sourceIds,
-        MetadataTarget target, string language, IReadOnlyDictionary<string, string> properties, TimeSpan timeout,
+        MetadataGatheringInput lookup, string language, IReadOnlyDictionary<string, string> properties, TimeSpan timeout,
         CancellationToken cancellationToken, MetadataGatheringInput? file = null,
         IReadOnlyDictionary<string, byte[]>? cachedPreviews = null,
         bool throwOnFailure = false)
     {
         ArgumentNullException.ThrowIfNull(sourceIds);
-        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(lookup);
         if (timeout != Timeout.InfiniteTimeSpan)
             ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero);
 
@@ -133,20 +133,22 @@ public sealed partial class MediaExtensionManager
             var mimeType = MetadataGathererInput.Prepare(snapshot, token,
                 ("Language", language), (KnownPropertyKeys.MimeType, file?.MimeType),
                 ("Length", file?.Stream.CanSeek == true ? file.Stream.Length : null));
-            var location = target.Kind is MetadataTargetKind.FilePath or MetadataTargetKind.Url ? target.Value : null;
+            var location = lookup.Path;
             using var input = file is null
                 ? new MetadataGatheringInput
                 {
                     Path = location,
+                    Query = lookup.Query,
                     MimeType = mimeType
                 }
                 : new MetadataGatheringInput(file.Stream)
                 {
                     Path = file.Path ?? location,
+                    Query = lookup.Query,
                     MimeType = mimeType,
                     FileName = file.FileName
                 };
-            return await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, token, input)
+            return await MetadataGathererInput.GatherAsync(gatherer, snapshot, token, input)
                 .ConfigureAwait(false);
         }
     }

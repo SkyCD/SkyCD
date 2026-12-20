@@ -144,9 +144,6 @@ public sealed class MediaMetadataService
         var name = entry.Name ?? Path.GetFileName(path);
         var baseMimeType = download?.ContentType ??
             MediaMimeType.Normalize(ReadString(entry.Properties, KnownPropertyKeys.MimeType));
-        var target = Path.IsPathFullyQualified(path)
-            ? MetadataTarget.FilePath(path)
-            : MetadataTarget.Text(name);
         foreach (var selection in new[] { MediaProviderSelection.Standard, MediaProviderSelection.OptInMetadata })
         {
             var limits = selection == MediaProviderSelection.OptInMetadata
@@ -160,7 +157,7 @@ public sealed class MediaMetadataService
                 MimeType = baseMimeType,
                 GroupKey = MediaSourceFingerprint.GroupKeyFor(entry)
             };
-            var results = await manager.ProcessAsync(target, input,
+            var results = await manager.ProcessAsync(input,
                 token => OpenReadAsync(path, token), gathered, length: file.Length, progress: progress,
                 cancellationToken: cancellationToken, limits: limits, selection: selection).ConfigureAwait(false);
             var failedGatherer = results.FirstOrDefault(result => result.Failed);

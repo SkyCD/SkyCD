@@ -157,7 +157,7 @@ public sealed class MediaMimeTypeDetectionTests
     private static Task<IReadOnlyList<MediaProviderResult>> ProcessAsync(MediaExtensionManager manager,
         MetadataGatheringInput input, IDictionary<string, object?>? properties = null,
         MediaExecutionLimits? limits = null) =>
-        manager.ProcessAsync(MetadataTarget.Text(input.FileName!), input,
+        manager.ProcessAsync(input,
             _ => Task.FromResult<Stream>(new MemoryStream()), properties, limits: limits);
 
     private static TestFileGathererOptions DetectorSchema() =>
@@ -177,14 +177,14 @@ public sealed class MediaMimeTypeDetectionTests
                 ? input.FileName is not null && MediaMimeType.IsGeneric(input.MimeType)
                 : input.MatchesFile(SupportedExtensions, SupportedContentTypes);
 
-        public abstract Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public abstract Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken);
     }
 
     private sealed class Detector(string mimeType, List<string> calls, int priority = 1000)
         : Gatherer("detector", DetectorSchema() with { Priority = priority })
     {
-        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             calls.Add("detector");
@@ -196,7 +196,7 @@ public sealed class MediaMimeTypeDetectionTests
     private sealed class ThrowingDetector(string? mimeType = null)
         : Gatherer("broken", DetectorSchema() with { Priority = 1000 })
     {
-        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             if (mimeType is not null) properties[KnownPropertyKeys.MimeType] = mimeType;
@@ -207,8 +207,8 @@ public sealed class MediaMimeTypeDetectionTests
     private sealed class SlowDetector(TaskCompletionSource started)
         : Gatherer("slow", DetectorSchema() with { Priority = 1000 })
     {
-        public override async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-            IDictionary<string, object> properties, CancellationToken cancellationToken)
+        public override async Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
         {
             properties[KnownPropertyKeys.MimeType] = "image/png";
             started.SetResult();
@@ -222,7 +222,7 @@ public sealed class MediaMimeTypeDetectionTests
         : Gatherer("collector", new TestFileGathererOptions("test.collector", 1)
         { Extensions = extensions ?? ["*"], ContentTypes = contentTypes ?? ["*"], Priority = 10 })
     {
-        public override Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
+        public override Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken)
         {
             Assert.IsAssignableFrom<IPropertiesCollection>(properties);

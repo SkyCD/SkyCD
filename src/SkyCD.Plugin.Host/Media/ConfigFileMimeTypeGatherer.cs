@@ -20,12 +20,8 @@ internal sealed class ConfigFileMimeTypeGatherer : IMetadataGatherer
     public bool IsSupported(MetadataGatheringInput input) =>
         !string.IsNullOrWhiteSpace(input.FileName);
 
-    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-        IDictionary<string, object> properties, CancellationToken cancellationToken) =>
-        Task.FromResult(MetadataGatheringResult.Success(SourceId));
-
-    public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
-        IDictionary<string, object> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
+    public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
+            CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var detected = string.IsNullOrWhiteSpace(input.Path)
