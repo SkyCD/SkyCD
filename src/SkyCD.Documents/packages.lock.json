@@ -47,7 +47,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.112, 3.0.0-alpha.112]",
         "resolved": "3.0.0-alpha.112",
-        "contentHash": "DpytyexQ6o/uK6JzcJrBmTPfDaS0yGc9mTpG6P2yUt3sW5qSzT7RUwb2WDa3amZCXN2b+IxHtSlsJkTPTlmewQ=="
+        "contentHash": "kFjBuab2nztj6U0XImX2AxSRxDaSQmqqC4oOgcOfJ8Mi5QUMABG1QsB8EzlMPBY2by9AK9Sk88Xo6b030Rpg3w=="
       },
       "SkyCD.Text.Formatting": {
         "type": "Direct",
