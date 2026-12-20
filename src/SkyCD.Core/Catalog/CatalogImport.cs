@@ -55,9 +55,7 @@ internal static class CatalogImport
             beforeReplace?.Invoke(entries);
         }
 
-        var tags = ExtractTagDefinitions(payload);
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-        var tagRepository = (TagDocumentRepository)repositories.For<TagDocument>();
         var propertiesRepository = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
         var database = catalog.Collection.Database;
         DatabaseGate.Run(database, () =>
@@ -67,7 +65,6 @@ internal static class CatalogImport
                 DatabaseGate.InBatch(database, () =>
                 {
                     WriteEntriesInBatch(catalog, entries, cancellationToken, progress);
-                    CatalogTagDefinitionRestoreService.Replace(tagRepository, tags);
                     propertiesRepository.Replace(catalogProperties.Properties);
                     cancellationToken.ThrowIfCancellationRequested();
                 });
@@ -255,43 +252,6 @@ internal static class CatalogImport
         }
 
         return JsonSerializer.SerializeToElement(value);
-    }
-
-    internal static IReadOnlyList<TagDocument> ExtractTagDefinitions(object? payload)
-    {
-        if (!CatalogPayloadMetadata.TryGetValue(payload, CatalogScopeDataService.TagDefinitionsName, out var definitions))
-        {
-            return [];
-        }
-
-        if (definitions.ValueKind != JsonValueKind.Array)
-        {
-            throw new InvalidCatalogPayloadException();
-        }
-
-        var tags = new List<TagDocument>();
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var definition in definitions.EnumerateArray())
-        {
-            if (definition.ValueKind != JsonValueKind.Object ||
-                !definition.TryGetProperty("id", out var idElement) || idElement.ValueKind != JsonValueKind.String ||
-                !definition.TryGetProperty("name", out var nameElement) || nameElement.ValueKind != JsonValueKind.String)
-            {
-                throw new InvalidCatalogPayloadException();
-            }
-
-            var id = idElement.GetString();
-            var name = nameElement.GetString()?.Trim();
-            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name) || !ids.Add(id) || !names.Add(name))
-            {
-                throw new InvalidCatalogPayloadException();
-            }
-
-            tags.Add(new TagDocument { Id = id, Name = name });
-        }
-
-        return tags;
     }
 
     private static bool TryExtractRows(object? payload, out IReadOnlyList<Dictionary<string, object?>> rows)
@@ -860,10 +820,6 @@ internal static class CatalogImport
                     JsonValueKind.True or JsonValueKind.False => prop.Value.GetBoolean(),
                     JsonValueKind.Object when CatalogPropertyModelRegistry.IsRegisteredProperty(prop.Name) &&
                         NativeJsonPropertyValue.TryRead(prop.Value, out var configuration) => configuration,
-                    JsonValueKind.Array when prop.Name.Equals("Tags", StringComparison.OrdinalIgnoreCase) =>
-                        prop.Value.EnumerateArray().Select(static value => value.ValueKind == JsonValueKind.String
-                            ? value.GetString() ?? string.Empty
-                            : value.GetRawText()).ToList(),
                     _ => prop.Value.GetRawText()
                 };
             }

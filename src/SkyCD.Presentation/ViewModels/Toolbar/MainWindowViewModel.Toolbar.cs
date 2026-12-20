@@ -324,7 +324,6 @@ public partial class MainWindowViewModel
                 isToggle: true, isChecked: IsQuickFilterOpen),
             Descriptor(ToolbarCommandIds.AdvancedFind, tools, TextKeys.AdvancedFind, AdvancedFindCatalogCommand, icon: ToolbarIconKeys.AdvancedFind),
             Descriptor(ToolbarCommandIds.Options, tools, AppUiKeys.Options, OpenOptionsCommand, icon: ToolbarIconKeys.Options),
-            Descriptor(ToolbarCommandIds.Tags, tools, AppUiKeys.ManageTags, OpenTagsDialogCommand, icon: ToolbarIconKeys.Tags),
             Descriptor(ToolbarCommandIds.Collections, tools, AppUiKeys.ManageCollections, OpenCollectionsDialogCommand, icon: ToolbarIconKeys.Collections),
             Descriptor(ToolbarCommandIds.SaveSearchAsCollection, tools, TextKeys.SaveCurrentSearchAsCollection, SaveCurrentSearchAsCollectionCommand, icon: ToolbarIconKeys.SaveSearchAsCollection)
         ];

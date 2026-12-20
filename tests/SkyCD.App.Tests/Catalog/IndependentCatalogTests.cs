@@ -146,8 +146,10 @@ public sealed class IndependentCatalogTests
         Assert.Equal(firstCatalog.Collection.Database.Path, secondCatalog.Collection.Database.Path);
         firstCatalog.Save("same", new CatalogDocument { Id = "same", Name = "First" });
         secondCatalog.Save("same", new CatalogDocument { Id = "same", Name = "Second" });
-        firstRepositories.For<TagDocument>().Save("tag", new TagDocument { Id = "tag", Name = "First tag" });
-        secondRepositories.For<TagDocument>().Save("tag", new TagDocument { Id = "tag", Name = "Second tag" });
+        var firstProperties = (CatalogPropertiesDocumentRepository)firstRepositories.For<CatalogPropertiesDocument>();
+        var secondProperties = (CatalogPropertiesDocumentRepository)secondRepositories.For<CatalogPropertiesDocument>();
+        firstProperties.Replace(new SkyCD.Documents.Collections.PropertiesCollection { ["plugin.test"] = "First" });
+        secondProperties.Replace(new SkyCD.Documents.Collections.PropertiesCollection { ["plugin.test"] = "Second" });
         firstRepositories.For<CatalogWorkingStateDocument>().Save(CatalogWorkingStateDocument.DocumentId,
             new CatalogWorkingStateDocument { LastOpenedCatalogPath = "first.scd" });
         secondRepositories.For<CatalogWorkingStateDocument>().Save(CatalogWorkingStateDocument.DocumentId,
@@ -155,8 +157,8 @@ public sealed class IndependentCatalogTests
 
         Assert.Equal("First", firstCatalog.Get("same")!.Name);
         Assert.Equal("Second", secondCatalog.Get("same")!.Name);
-        Assert.Equal("First tag", firstRepositories.For<TagDocument>().Get("tag")!.Name);
-        Assert.Equal("Second tag", secondRepositories.For<TagDocument>().Get("tag")!.Name);
+        Assert.Equal("First", firstProperties.ReadProperties()["plugin.test"]);
+        Assert.Equal("Second", secondProperties.ReadProperties()["plugin.test"]);
         Assert.Equal("first.scd", firstRepositories.For<CatalogWorkingStateDocument>().Get(CatalogWorkingStateDocument.DocumentId)!.LastOpenedCatalogPath);
         Assert.Equal("second.scd", secondRepositories.For<CatalogWorkingStateDocument>().Get(CatalogWorkingStateDocument.DocumentId)!.LastOpenedCatalogPath);
         Assert.Equal(firstRepositories.For<AppOptionsDocument>().Collection.Name, secondRepositories.For<AppOptionsDocument>().Collection.Name);
@@ -171,7 +173,6 @@ public sealed class IndependentCatalogTests
             legacy.Connect("default", sandbox.DatabaseDirectory);
             var repositories = new RepositoryManager(legacy);
             repositories.For<CatalogDocument>().Save("legacy", new CatalogDocument { Id = "legacy", Name = "Original" });
-            repositories.For<TagDocument>().Save("tag", new TagDocument { Id = "tag", Name = "Legacy tag" });
             var options = ((AppOptionsDocumentRepository)repositories.For<AppOptionsDocument>()).GetOrCreateAppOptions();
             options.LastOpenedCatalogPath = "legacy.scd";
             repositories.For<AppOptionsDocument>().Save(AppOptionsDocument.DocumentId, options);
@@ -182,7 +183,6 @@ public sealed class IndependentCatalogTests
             new CouchbaseServiceRegistrator().RegisterServices(container);
             var repositories = container.Resolve<RepositoryManager>();
             Assert.Equal("Original", repositories.For<CatalogDocument>().Get("legacy")!.Name);
-            Assert.Equal("Legacy tag", repositories.For<TagDocument>().Get("tag")!.Name);
             Assert.Equal("legacy.scd", repositories.For<CatalogWorkingStateDocument>().Get(CatalogWorkingStateDocument.DocumentId)!.LastOpenedCatalogPath);
             repositories.For<CatalogDocument>().Save("legacy", new CatalogDocument { Id = "legacy", Name = "Edited" });
         }

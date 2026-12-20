@@ -586,6 +586,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 if (changed)
                 {
                     state.HasUnsavedChanges = true;
+                    state.NotifyCatalogPropertiesChanged();
                 }
             }
         }

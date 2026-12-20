@@ -22,8 +22,6 @@ public static class PresentationExceptionText
         {
             CollectionDuplicateNameException duplicate => [duplicate.Name],
             CollectionNotFoundException missing => [missing.CollectionId],
-            TagDuplicateNameException duplicate => [duplicate.Name],
-            TagNotFoundException missing => [missing.TagId],
             DirectoryToScanNotFoundException missing => [missing.Path],
             MediaDriveNotFoundException missing => [missing.DriveName],
             MediaDriveNotReadyException unavailable => [unavailable.DriveName],

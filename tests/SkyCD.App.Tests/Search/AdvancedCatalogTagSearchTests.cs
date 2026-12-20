@@ -17,7 +17,7 @@ public sealed class AdvancedCatalogTagSearchTests
         Type = CatalogDocumentType.File,
         Properties = new PropertiesCollection()
         {
-            ["Tags"] = new List<string>(tagIds)
+            ["skycd.catalog_tag_ids"] = new List<string>(tagIds)
         }
     };
 
@@ -48,7 +48,7 @@ public sealed class AdvancedCatalogTagSearchTests
                     {
                         Field = AdvancedCatalogField.CustomProperty,
                         Operator = op,
-                        Key = "Tags",
+                        Key = "skycd.catalog_tag_ids",
                         Value = value
                     }
                 ]
@@ -91,7 +91,7 @@ public sealed class AdvancedCatalogTagSearchTests
                     {
                         Field = AdvancedCatalogField.CustomProperty,
                         Operator = AdvancedCatalogOperator.OneOf,
-                        Key = "Tags",
+                        Key = "skycd.catalog_tag_ids",
                         Values = ["t1", "t3"]
                     }
                 ]

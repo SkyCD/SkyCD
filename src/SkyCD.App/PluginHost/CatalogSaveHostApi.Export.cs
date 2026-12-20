@@ -81,7 +81,7 @@ public sealed partial class CatalogSaveHostApi
 
         working.VerifyAccess();
         var scope = CaptureScope(working.Repositories ?? repositories);
-        var source = new CatalogWriteSource(working.State, scope.Tags,
+        var source = new CatalogWriteSource(working.State,
             GetCatalogSecretPropertyNames(pluginManager()), working);
         var scopeItems = source.TypedPropertyLoss.Count == 0
             ? scope.Items

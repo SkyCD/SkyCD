@@ -88,23 +88,6 @@ public partial class MainWindowViewModel
                 return edits;
             }));
 
-        public void CommitTags()
-        {
-            owner.RunCatalogEdit(title, () =>
-            {
-                if (!dialog.HasTagsTab || owner.tagService is null || owner.catalogRepository is null || isTreeProperties || selectedId is null) return;
-                var oldTagIds = owner.tagService.GetEntryTagIds(selectedId);
-                var newTagIds = dialog.GetAssignedTagIds();
-                if (oldTagIds.SequenceEqual(newTagIds, StringComparer.Ordinal)) return;
-                owner.tagService.SetEntryTags(selectedId, newTagIds);
-                if (owner.catalogRepository.Get(selectedId) is { } tagged)
-                {
-                    owner.UndoManager?.RecordTagsChange(tagged, oldTagIds, newTagIds);
-                }
-                changed = true;
-            });
-        }
-
         private bool ApplyEntryProperties(Func<PropertiesCollection, Dictionary<string, object?>> buildEdits)
         {
             if (selectedId is null) return false;
@@ -138,7 +121,6 @@ public partial class MainWindowViewModel
             {
                 owner.UpdateUndoRedoState();
                 owner.RefreshBrowserItemsForSelection();
-                owner.RefreshTagsMenuItems();
                 owner.MarkCatalogEdited(isUndoRecorded: !hasUntrackedChange);
             }
             owner.StatusText = DefaultStatusText;
@@ -170,7 +152,6 @@ public partial class MainWindowViewModel
             }
             owner.RefreshTreeNodes();
             owner.RefreshBrowserItemsForSelection();
-            owner.RefreshTagsMenuItems();
         }
     }
 }

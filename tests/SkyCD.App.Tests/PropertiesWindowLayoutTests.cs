@@ -49,7 +49,6 @@ public class PropertiesWindowLayoutTests
         Assert.Contains("<TabControl", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"GeneralTabContent\"", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"InfoTabContent\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Key=\"TagsTabContent\"", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Key=\"CustomPropertiesTabContent\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Text=\"{Binding Name}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("RtfText=\"{Binding Comments, Mode=TwoWay}\"", xaml, StringComparison.Ordinal);
@@ -80,18 +79,6 @@ public class PropertiesWindowLayoutTests
         Assert.Contains("x:Class=\"SkyCD.UI.Controls.Grids.SkyGrid\"", table, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void TagsTab_ContentsAreScrollable()
-    {
-        var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
-        XNamespace avalonia = "https://github.com/avaloniaui";
-        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
-        var tab = Assert.Single(XDocument.Parse(xaml).Descendants(avalonia + "DataTemplate"),
-            item => (string?)item.Attribute(x + "Key") == "TagsTabContent");
-        var scrollViewer = Assert.Single(tab.Elements(avalonia + "ScrollViewer"));
-
-        Assert.Contains("{Binding TagAssignments}", scrollViewer.ToString(), StringComparison.Ordinal);
-    }
 
     private static string ReadRepoFile(params string[] parts)
     {

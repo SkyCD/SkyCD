@@ -117,10 +117,6 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     public System.Collections.ObjectModel.ObservableCollection<CustomPropertyItemViewModel> CustomProperties { get; } = [];
     public bool HasCustomProperties => CustomProperties.Count > 0;
 
-    public System.Collections.ObjectModel.ObservableCollection<TagAssignmentViewModel> TagAssignments { get; } = [];
-    public bool HasTagsTab => TagAssignments.Count > 0;
-    internal IReadOnlyList<string> InitialAssignedTagIds { get; private set; } = [];
-
     /// <summary>Unified description surface backing the Description row; absent only when the entry has no description to show.</summary>
     [ObservableProperty] private DescriptionViewModel? description;
 
@@ -144,7 +140,6 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         [
             new GeneralPropertiesTab(this),
             new InfoPropertiesTab(this),
-            new TagsPropertiesTab(this),
             new CustomPropertiesTab(this),
             new SourceRefreshPropertiesTab(this),
             new PreviewPropertiesTab(this)
@@ -351,33 +346,6 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         return !sourceProperties.TryGetValue(property.Name, out var original) ||
             property.DefaultValue != CatalogPropertyText.Format(original, CultureInfo.CurrentCulture);
     }
-
-    /// <summary>
-    /// Lists every reusable tag with the entry's current assignments checked.
-    /// Call <see cref="GetAssignedTagIds"/> on confirm; Cancel leaves the
-    /// entry untouched because assignment state lives only in this view model.
-    /// </summary>
-    public void InitializeTags(
-        IEnumerable<(string TagId, string Name)> allTags,
-        IEnumerable<string> assignedTagIds)
-    {
-        TagAssignments.Clear();
-        var assigned = new HashSet<string>(assignedTagIds ?? [], StringComparer.Ordinal);
-        foreach (var (tagId, name) in allTags ?? [])
-        {
-            if (string.IsNullOrWhiteSpace(tagId))
-            {
-                continue;
-            }
-
-            TagAssignments.Add(new TagAssignmentViewModel(tagId, name ?? tagId, assigned: assigned.Contains(tagId)));
-        }
-        InitialAssignedTagIds = GetAssignedTagIds();
-        OnPropertyChanged(nameof(HasTagsTab));
-    }
-
-    public IReadOnlyList<string> GetAssignedTagIds() =>
-        TagAssignments.Where(item => item.IsAssigned).Select(item => item.TagId).ToArray();
 
     public string ObjectKey { get; }
 

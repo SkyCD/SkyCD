@@ -327,7 +327,7 @@ public class ControlsContractTests
         {
             Dispatcher.UIThread.RunJobs();
             var tabs = window.GetVisualDescendants().OfType<TabControl>().Single();
-            var customTab = Assert.IsType<TabItem>(tabs.Items[3]);
+            var customTab = Assert.IsType<TabItem>(tabs.Items[2]);
             Assert.False(customTab.IsVisible);
 
             tabs.SelectedIndex = 1;
@@ -432,9 +432,9 @@ public class ControlsContractTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         var tabs = window.GetVisualDescendants().OfType<TabControl>().Single();
-        tabs.SelectedIndex = 3;
+        tabs.SelectedIndex = 2;
         Dispatcher.UIThread.RunJobs();
-        var table = Assert.IsType<SkyGrid>(Assert.IsType<TabItem>(tabs.Items[3]).Content);
+        var table = Assert.IsType<SkyGrid>(Assert.IsType<TabItem>(tabs.Items[2]).Content);
         return (window, table);
     }
 

@@ -419,8 +419,10 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             var entryLoss = await writer.AssessDataLossAsync(fileName, catalog, cancellationToken)
                 .ConfigureAwait(false);
             var assessed = entryLoss.Select(item => (item.Category, item.Name)).ToHashSet();
+            var fallback = catalogScopeItems.Concat(CatalogMetadataFallback(formatId, catalog));
             return [.. entryLoss.Where(item => item.AffectedCount > 0),
-                .. catalogScopeItems.Where(item => !assessed.Contains((item.Category, item.Name)))];
+                .. fallback.Where(item => !assessed.Contains((item.Category, item.Name)))
+                    .DistinctBy(item => (item.Category, item.Name))];
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -434,8 +436,20 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
             logger?.LogWarning("Data-loss assessment for catalog format {FormatId} failed ({ExceptionType}) and used the fallback.",
                 formatId, exception.GetType().FullName);
             PluginFailure.Publish(writer.GetType(), "assess", exception);
-            return catalogScopeItems;
+            var fallback = CatalogMetadataFallback(string.Empty, catalog).ToArray();
+            return fallback.Length == 0 ? catalogScopeItems : [.. catalogScopeItems, .. fallback];
         }
+    }
+
+    private static IEnumerable<FileFormatDataLossItem> CatalogMetadataFallback(string formatId, ICatalog catalog)
+    {
+        // The native encodings preserve arbitrary catalog-level properties. Older writers
+        // predate plugin-owned internal catalog properties, so conservatively report those
+        // keys unless the writer explicitly acknowledges them.
+        if (formatId.Equals("advanced-skycd", StringComparison.OrdinalIgnoreCase) ||
+            formatId.Equals("skycd-json", StringComparison.OrdinalIgnoreCase)) return [];
+        return catalog.Properties.Keys.Where(key => key.StartsWith("skycd.", StringComparison.Ordinal))
+            .Select(key => new FileFormatDataLossItem(FileFormatDataLossCategories.CatalogMetadata, key, 1));
     }
 
     public Task<ICatalog> ReadCatalog(string sourcePath, string? formatId = null,

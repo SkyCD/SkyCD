@@ -42,15 +42,14 @@ internal sealed class CatalogConversion(FileFormatManager formats)
                 }, new Progress<int>(), cancellationToken, inputFormat);
 
             var documents = repositories.For<CatalogDocument>().GetAll();
-            var tags = ((TagDocumentRepository)repositories.For<TagDocument>()).GetOrdered();
-            var catalogScope = CatalogScopeDataService.Collect([], [], tags);
+            var catalogScope = CatalogScopeDataService.Collect([], []);
             var catalogProperties = ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())
                 .ReadProperties();
 
             var rows = CatalogWritePreparation.BuildRows(documents, forExport: true);
             var loss = await CatalogWritePreparation.AssessAsync(formats, destinationFormat, destination, documents, rows, catalogScope,
-                cancellationToken, catalogProperties, tagDefinitions: tags);
-            var output = CatalogWritePreparation.BuildOutput(documents, rows, tags, catalogProperties);
+                cancellationToken, catalogProperties);
+            var output = CatalogWritePreparation.BuildOutput(documents, rows, catalogProperties);
             await formats.WriteCatalogFileAsync(destinationFormat, destination,
                 new CatalogItemCollection(output.Records, output.Properties, Path.GetFileName(destination), destinationFormat),
                 overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);

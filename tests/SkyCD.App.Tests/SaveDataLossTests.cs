@@ -180,7 +180,7 @@ public sealed class SaveDataLossTests
             },
             new() { Id = "folder", Name = "Folder", ParentId = "disc", Type = CatalogDocumentType.Folder }
         ];
-        var scope = CatalogScopeDataService.Collect([], [], []);
+        var scope = CatalogScopeDataService.Collect([], []);
 
         if (ascd)
         {
@@ -271,8 +271,7 @@ public sealed class SaveDataLossTests
             AppUiKeys.SaveDataLoss, AppUiKeys.SaveDataLossIntro, UiKeys.SaveDataLossSaveAnyway,
             UiKeys.SaveDataLossDoNotSave, AppUiKeys.DataLossItemLine, AppUiKeys.DataLossItemLineWithSample,
             AppUiKeys.DataLossCategoryEntries, AppUiKeys.DataLossCategoryCollections, AppUiKeys.DataLossCategoryStatuses,
-            AppUiKeys.DataLossCategoryTags,
-            AppUiKeys.DataLossTagDefinitions,
+            AppUiKeys.DataLossCategoryCatalogMetadata,
             AppUiKeys.DataLossCategoryLoans, AppUiKeys.DataLossCategoryBorrowers, AppUiKeys.DataLossCategoryScanExclusions,
             AppUiKeys.DataLossFieldId, AppUiKeys.DataLossFieldParentId,
             AppUiKeys.DataLossFieldKind, AppUiKeys.DataLossFieldSize, AppUiKeys.DataLossFieldStatus,
@@ -289,7 +288,7 @@ public sealed class SaveDataLossTests
             new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Size, 1, "Track.mp3"),
             new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.ContentsState, 2),
             new(FileFormatDataLossCategories.Collections, "virtualCollections", 3, "Favorites"),
-            new("tags", "tagDefinitions", 2, "Favorites, Wishlist"),
+            new(FileFormatDataLossCategories.CatalogMetadata, "plugin.note", 1, "Favorites, Wishlist"),
             new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 1),
             new(FileFormatDataLossCategories.Loans, "activeLoans", 1, "Alice"),
             new(FileFormatDataLossCategories.Borrowers, "contacts", 2),
@@ -594,6 +593,19 @@ public sealed class SaveDataLossTests
         new XmlListExportPlugin()
 #endif
     ];
+
+    [Fact]
+    public async Task CatalogMetadataLossIsReportedForWriterWithoutPropertySupport()
+    {
+        var formats = new FileFormatManager([new LossyWriterFixture()]);
+        var catalog = new CatalogItemCollection([], new SkyCD.SDK.Properties.PropertiesCollection
+        {
+            ["skycd.tag_definitions"] = new[] { new { id = "favorite", name = "Favorite" } }
+        });
+        var loss = await formats.AssessDataLossAsync("lossy-fixture", "catalog.lossy", catalog, [], CancellationToken.None);
+        Assert.Contains(loss, item => item.Category == FileFormatDataLossCategories.CatalogMetadata &&
+            item.Name == "skycd.tag_definitions");
+    }
 
     private sealed class LossyWriterFixture : IFileWriter
     {

@@ -265,7 +265,6 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
             var sourceRepositories = sourceName.EndsWith(suffix, StringComparison.Ordinal)
                 ? new RepositoryManager(databases, null, CatalogCollectionNames.ForCatalog(sourceName[..^suffix.Length]))
                 : new RepositoryManager(databases);
-            CopyMetadata<TagDocument>(sourceRepositories, tag => tag.Id);
             CopyMetadata<VirtualCollectionDocument>(sourceRepositories, collection => collection.Id);
             CopyMetadata<CatalogPropertiesDocument>(sourceRepositories, document => document.Id);
         }

@@ -26,10 +26,7 @@ public sealed class JsonWriterFixture : IFileExporter
             }
         }
 
-        List<FileFormatDataLossItem> result =
-        [
-            new("tags", "tagDefinitions", 0)
-        ];
+        List<FileFormatDataLossItem> result = [];
         if (collisions.Count > 0)
         {
             result.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,

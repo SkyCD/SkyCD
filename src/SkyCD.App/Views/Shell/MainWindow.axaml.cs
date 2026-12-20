@@ -232,7 +232,6 @@ public partial class MainWindow : Window
             subscribedViewModel.PropertiesRequested -= OnPropertiesRequested;
             subscribedViewModel.FillMissingDataRequested -= OnFillMissingDataRequested;
             subscribedViewModel.SourcePathsRequested -= OnSourcePathsRequested;
-            subscribedViewModel.TagsRequested -= OnTagsRequested;
             subscribedViewModel.ExitRequested -= OnExitRequested;
             subscribedViewModel.FocusBrowserRequested -= OnFocusBrowserRequested;
             subscribedViewModel.FocusTreeRequested -= OnFocusTreeRequested;
@@ -265,7 +264,6 @@ public partial class MainWindow : Window
             subscribedViewModel.PropertiesRequested += OnPropertiesRequested;
             subscribedViewModel.FillMissingDataRequested += OnFillMissingDataRequested;
             subscribedViewModel.SourcePathsRequested += OnSourcePathsRequested;
-            subscribedViewModel.TagsRequested += OnTagsRequested;
             subscribedViewModel.ExitRequested += OnExitRequested;
             subscribedViewModel.FocusBrowserRequested += OnFocusBrowserRequested;
             subscribedViewModel.FocusTreeRequested += OnFocusTreeRequested;
@@ -394,20 +392,6 @@ public partial class MainWindow : Window
 
         var accepted = await dialog.ShowDialog<bool?>(this);
         e.Complete(accepted == true, e.Dialog.Comments);
-    }
-
-    private void OnTagsRequested(object? sender, TagsDialogRequestedEventArgs e) =>
-        _ = RunUiActionAsync(() => TagsRequestedAsync(e));
-
-    private async Task TagsRequestedAsync(TagsDialogRequestedEventArgs e)
-    {
-        var dialog = new TagsWindow
-        {
-            DataContext = e.Dialog
-        };
-        e.Dialog.SetDeleteConfirmation(async (title, message) =>
-            await QuestionDialog.AskAsync(title, message, QuestionButtons.YesNo, icon: QuestionIcon.Warning) == QuestionResult.Yes);
-        await dialog.ShowDialog(this);
     }
 
     private void OnAboutRequested(object? sender, EventArgs e) =>

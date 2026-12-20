@@ -72,6 +72,9 @@ public sealed class OpenCatalogState
     }
 
     internal event EventHandler? UnsavedChangesChanged;
+    internal event EventHandler? CatalogPropertiesChanged;
+
+    internal void NotifyCatalogPropertiesChanged() => CatalogPropertiesChanged?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Gets or sets the on-disk path of the open catalog, or null when none is open.</summary>
     public string? Path

@@ -14,13 +14,10 @@ namespace SkyCD.Core.Catalog;
 public static class CatalogScopeDataService
 {
     private const int SampleSize = 3;
-    public const string TagDefinitionsCategory = "tags";
-    public const string TagDefinitionsName = "tagDefinitions";
 
     public static IReadOnlyList<FileFormatDataLossItem> Collect(
         IReadOnlyList<VirtualCollectionDocument> collections,
-        IReadOnlyList<StatusVariantDocument> statuses,
-        IReadOnlyList<TagDocument> tags)
+        IReadOnlyList<StatusVariantDocument> statuses)
     {
         var items = new List<FileFormatDataLossItem>();
 
@@ -31,15 +28,6 @@ public static class CatalogScopeDataService
                 "virtualCollections",
                 collections.Count,
                 Sample(collections.Select(static collection => collection.Name))));
-        }
-
-        if (tags.Count > 0)
-        {
-            items.Add(new FileFormatDataLossItem(
-                TagDefinitionsCategory,
-                TagDefinitionsName,
-                tags.Count,
-                Sample(tags.Select(static tag => tag.Name))));
         }
 
         var defaultStatusIds = new HashSet<string>(

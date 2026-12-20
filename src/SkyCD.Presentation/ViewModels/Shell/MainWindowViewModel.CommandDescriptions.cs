@@ -34,7 +34,6 @@ public partial class MainWindowViewModel
             var candidate when ReferenceEquals(candidate, ToggleQuickFilterCommand) => localization.Get("core.menu.commands.find"),
             var candidate when ReferenceEquals(candidate, AdvancedFindCatalogCommand) => localization.Get("core.menu.commands.advanced_find"),
             var candidate when ReferenceEquals(candidate, OpenOptionsCommand) => localization.Get("core.menu.commands.options"),
-            var candidate when ReferenceEquals(candidate, OpenTagsDialogCommand) => localization.Get("core.menu.commands.tags"),
             var candidate when ReferenceEquals(candidate, OpenCollectionsDialogCommand) && parameter is string =>
                 localization.Format("core.menu.commands.open_collection", label),
             var candidate when ReferenceEquals(candidate, OpenCollectionsDialogCommand) => localization.Get("core.menu.commands.collections"),
@@ -58,7 +57,6 @@ public partial class MainWindowViewModel
                                DetailsColumnsCatalog.Find(parameter as string)?.IsRequired == true =>
                 localization.Format("core.menu.commands.required_column", label),
             var candidate when ReferenceEquals(candidate, ToggleDetailsColumnCommand) => localization.Format("core.menu.commands.column_visibility", label),
-            var candidate when ReferenceEquals(candidate, ToggleTagForEntriesCommand) => localization.Format("core.menu.commands.toggle_tag", label),
             var candidate when ReferenceEquals(candidate, ToggleCollectionForEntriesCommand) => localization.Format("core.menu.commands.toggle_collection", label),
             var candidate when ReferenceEquals(candidate, ApplyBrowserItemStatusCommand) && parameter is string statusName =>
                 localization.Format("core.menu.commands.apply_status", statusName),

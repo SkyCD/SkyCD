@@ -176,7 +176,7 @@ public sealed partial class CliHostTests
               "schemaVersion": "skycd.catalog.v1",
               "payload": {
                 "nodes": [{"nodeId":"track","parentId":"library","kind":"File","name":"Track.mp3","sizeBytes":12}],
-                "tagDefinitions": [{"id":"tag-favorites","name":"Favorites"}]
+                "skycd.tag_definitions": [{"id":"tag-favorites","name":"Favorites"}]
               }
             }
             """);
@@ -191,7 +191,7 @@ public sealed partial class CliHostTests
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         var converted = await File.ReadAllTextAsync(outputPath);
         Assert.Contains("track,library,file,Track.mp3,12", converted, StringComparison.Ordinal);
-        Assert.Contains("cannot preserve catalog scope 'tagDefinitions' (1)", error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("cannot preserve catalog scope 'skycd.tag_definitions' (1)", error.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]

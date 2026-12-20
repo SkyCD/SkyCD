@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -19,9 +18,7 @@ internal static class CatalogPayloadMetadata
             try
             {
                 var items = summaries.Deserialize<FileFormatDataLossItem[]>(ScopeOptions) ?? [];
-                scope.AddRange(items.Where(item =>
-                    item.Name != CatalogScopeDataService.TagDefinitionsName ||
-                    !TryGetValue(payload, item.Name, out _)));
+                scope.AddRange(items);
             }
             catch (JsonException)
             {

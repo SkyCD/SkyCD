@@ -316,9 +316,8 @@ public static class AppUiKeys
     public const string DataLossItemLine = "core.window.general.data_loss_item_line";
     public const string DataLossItemLineWithSample = "core.window.general.data_loss_item_line_with_sample";
     public const string DataLossCategoryEntries = "core.window.general.data_loss_category_entries";
+    public const string DataLossCategoryCatalogMetadata = "core.window.general.data_loss_category_catalog_metadata";
     public const string DataLossCategoryCollections = "core.window.general.data_loss_category_collections";
-    public const string DataLossCategoryTags = "core.window.general.data_loss_category_tags";
-    public const string DataLossTagDefinitions = "core.window.general.data_loss_tag_definitions";
     public const string DataLossCategoryStatuses = "core.window.general.data_loss_category_statuses";
     public const string DataLossCategoryLoans = "core.window.general.data_loss_category_loans";
     public const string DataLossCategoryBorrowers = "core.window.general.data_loss_category_borrowers";

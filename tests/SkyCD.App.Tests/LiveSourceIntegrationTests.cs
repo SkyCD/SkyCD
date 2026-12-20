@@ -208,29 +208,25 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void CatalogActionLogIncludesTagsCollectionsAndCatalogProperties()
+    public void CatalogActionLogIncludesCollectionsAndCatalogProperties()
     {
         using var context = new TestContext();
-        var tags = (TagDocumentRepository)context.Repositories.For<TagDocument>();
         var collections = (VirtualCollectionDocumentRepository)context.Repositories.For<VirtualCollectionDocument>();
         var properties = (CatalogPropertiesDocumentRepository)context.Repositories.For<CatalogPropertiesDocument>();
-        var tag = tags.CreateTag("Audit tag");
-        Assert.True(tags.Delete(tag.Id));
         var collection = collections.CreateCollection("Audit collection");
         Assert.True(collections.Delete(collection.Id));
         properties.Replace(new SkyCD.Documents.Collections.PropertiesCollection { ["audit_value"] = "test" });
 
         var database = context.Catalog.Collection.Database;
-        using var query = database.CreateQuery($"SELECT collection_name, model_type, plugin_id, operation FROM {ActionLogStore.CollectionName} WHERE collection_name IN ($tags, $collections, $properties)");
+        using var query = database.CreateQuery($"SELECT collection_name, model_type, plugin_id, operation FROM {ActionLogStore.CollectionName} WHERE collection_name IN ($collections, $properties)");
         query.Parameters = new Couchbase.Lite.Query.Parameters()
-            .SetString("tags", tags.Collection.Name).SetString("collections", collections.Collection.Name)
+            .SetString("collections", collections.Collection.Name)
             .SetString("properties", properties.Collection.Name);
         using var results = query.Execute();
         var actions = results.AllResults();
-        Assert.Equal(5, actions.Count);
+        Assert.Equal(3, actions.Count);
         Assert.All(actions, action => Assert.Null(action.GetString("plugin_id")));
-        Assert.Equal(2, actions.Count(action => action.GetString("operation") == nameof(ActionLogOperation.Deleted)));
-        Assert.Contains(actions, action => action.GetString("model_type") == typeof(TagDocument).AssemblyQualifiedName);
+        Assert.Equal(1, actions.Count(action => action.GetString("operation") == nameof(ActionLogOperation.Deleted)));
         Assert.Contains(actions, action => action.GetString("model_type") == typeof(VirtualCollectionDocument).AssemblyQualifiedName);
         Assert.Contains(actions, action => action.GetString("model_type") == typeof(CatalogPropertiesDocument).AssemblyQualifiedName);
     }

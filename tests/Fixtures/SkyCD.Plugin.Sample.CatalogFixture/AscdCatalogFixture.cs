@@ -127,7 +127,6 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
 
         List<FileFormatDataLossItem> results =
         [
-            new("tags", "tagDefinitions", 0),
             new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 0)
         ];
         if (collisions.Count != 0)
