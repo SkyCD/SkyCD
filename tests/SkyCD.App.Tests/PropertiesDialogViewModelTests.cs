@@ -17,6 +17,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.Presentation.ViewModels.PropertiesTabs;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -661,6 +662,33 @@ public class PropertiesDialogViewModelTests
         vm.CustomProperties[0].DefaultValue = "edited";
         Assert.Equal("edited", vm.GetProperties()["Created"]);
         Assert.Equal(timestamp, source["Created"]);
+    }
+
+    [Fact]
+    public void CorePropertiesTabsCreateDistinctIsolatedInstances()
+    {
+        using var vm = new PropertiesDialogViewModel("key", "name", "icon", "comments", new PropertiesCollection());
+        vm.SetCoreTabContentFactory(_ => new object());
+        ICatalogItemPropertiesTab[] tabs =
+        [
+            new GeneralPropertiesTab(vm),
+            new InfoPropertiesTab(vm),
+            new TagsPropertiesTab(vm),
+            new CustomPropertiesTab(vm),
+            new SourceRefreshPropertiesTab(vm),
+            new PreviewPropertiesTab(vm)
+        ];
+        var instanceTypes = new HashSet<Type>();
+        foreach (var tab in tabs)
+        {
+            using var first = tab.CreateTab();
+            using var second = tab.CreateTab();
+            Assert.NotSame(first, second);
+            Assert.NotSame(first.Content, second.Content);
+            Assert.Same(first.Content, first.Content);
+            Assert.True(instanceTypes.Add(first.GetType()));
+        }
+        Assert.Equal(6, instanceTypes.Count);
     }
 
     [Fact]

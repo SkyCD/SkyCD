@@ -20,6 +20,7 @@ using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
+using SkyCD.Presentation.ViewModels.PropertiesTabs;
 using SkyCD.Text.Formatting;
 using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Localization;
@@ -50,6 +51,15 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool hasInternetSourceSettings;
     [ObservableProperty] private decimal internetSourceSyncMinutes;
     [ObservableProperty] private string? internetSourceSyncError;
+    internal decimal InitialInternetSourceSyncMinutes { get; private set; }
+
+    internal void InitializeInternetSourceSettings(decimal minutes, string? error)
+    {
+        InitialInternetSourceSyncMinutes = minutes;
+        InternetSourceSyncMinutes = minutes;
+        InternetSourceSyncError = error;
+        HasInternetSourceSettings = true;
+    }
 
 
     private static readonly HashSet<string> HiddenInfoPropertyKeys = new(StringComparer.OrdinalIgnoreCase)
@@ -109,6 +119,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
     public System.Collections.ObjectModel.ObservableCollection<TagAssignmentViewModel> TagAssignments { get; } = [];
     public bool HasTagsTab => TagAssignments.Count > 0;
+    internal IReadOnlyList<string> InitialAssignedTagIds { get; private set; } = [];
 
     /// <summary>Unified description surface backing the Description row; absent only when the entry has no description to show.</summary>
     [ObservableProperty] private DescriptionViewModel? description;
@@ -117,32 +128,28 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     public System.Collections.ObjectModel.ObservableCollection<PropertiesDetailsTabViewModel> DetailsTabs { get; } = [];
     public bool HasDetailsTabs => DetailsTabs.Count > 0;
 
-    private Func<CorePropertiesTabKind, object>? coreTabContentFactory;
-    internal Func<CorePropertiesTabKind, bool>? CoreTabHasChanges { get; set; }
-    internal Action<CorePropertiesTabKind>? CommitCoreTab { get; set; }
+    private Func<string, object>? coreTabContentFactory;
+    internal IPropertiesCatalogEdit? CatalogEdit { get; set; }
     internal Func<Func<Task<bool>>, Task<bool>>? CommitTabsTransactionAsync { get; set; }
     internal Action? CancelTabsTransaction { get; set; }
 
-    internal void SetCoreTabContentFactory(Func<CorePropertiesTabKind, object> factory) => coreTabContentFactory = factory;
+    internal void SetCoreTabContentFactory(Func<string, object> factory) => coreTabContentFactory = factory;
+
+    internal object CreateCoreTabContent(string template) =>
+        (coreTabContentFactory ?? throw new InvalidOperationException("Properties tab content is available only in the desktop host."))(template);
 
     private void InitializeCoreTabs()
     {
         ICatalogItemPropertiesTab[] contributions =
         [
-            Tab(CorePropertiesTabKind.General, "core.general", AppUiKeys.General, 0, () => true),
-            Tab(CorePropertiesTabKind.Info, "core.properties", AppUiKeys.Properties, 1, () => HasInfoTab),
-            Tab(CorePropertiesTabKind.Tags, "core.tags", AppUiKeys.Tags, 2, () => HasTagsTab),
-            Tab(CorePropertiesTabKind.CustomProperties, "core.custom", AppUiKeys.CustomProperties, 3, () => HasCustomProperties),
-            Tab(CorePropertiesTabKind.SourceRefresh, "core.source_refresh", AppUiKeys.SourceRefresh, 4, () => HasInternetSourceSettings),
-            Tab(CorePropertiesTabKind.Preview, "core.preview", AppPreviewKeys.PreviewPane, 5, () => Preview?.HasPreview == true)
+            new GeneralPropertiesTab(this),
+            new InfoPropertiesTab(this),
+            new TagsPropertiesTab(this),
+            new CustomPropertiesTab(this),
+            new SourceRefreshPropertiesTab(this),
+            new PreviewPropertiesTab(this)
         ];
         foreach (var contribution in contributions) DetailsTabs.Add(CreateDetailsTab(contribution));
-
-        CorePropertiesTab Tab(CorePropertiesTabKind kind, string key, string title, int order, Func<bool> visible) =>
-            new(key, () => LocalizationService.Current.Get(title), order, visible,
-                () => (coreTabContentFactory ?? throw new InvalidOperationException("Properties tab content is available only in the desktop host."))(kind),
-                () => CoreTabHasChanges?.Invoke(kind) == true,
-                () => CommitCoreTab?.Invoke(kind));
     }
 
     internal void RefreshTabMetadata()
@@ -330,41 +337,19 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasCustomProperties));
     }
 
-    public PropertiesCollection GetProperties() => new(BuildPropertyEdits(sourceProperties, includeRating: true, includeCustom: true, useCommittedBaseline: false));
+    public PropertiesCollection GetProperties()
+    {
+        var edits = sourceProperties.ToDictionary(property => property.Key, property => property.Value, StringComparer.Ordinal);
+        if (Rating != ReadStoredRating()) ApplyRating(edits);
+        foreach (var property in CustomProperties.Where(HasOriginalCustomPropertyChange)) edits[property.Name] = property.DefaultValue;
+        return new PropertiesCollection(edits);
+    }
 
-    private float? committedRating;
-    private Dictionary<string, string?>? committedCustomProperties;
-
-    internal bool HasRatingChanges => Rating != (committedRating ?? ReadStoredRating());
-    internal bool HasCustomPropertyChanges => CustomProperties.Any(property => HasCustomPropertyChange(property, useCommittedBaseline: true));
-
-    private bool HasCustomPropertyChange(CustomPropertyItemViewModel property, bool useCommittedBaseline)
+    internal bool HasOriginalCustomPropertyChange(CustomPropertyItemViewModel property)
     {
         if (IsRatingProperty(property.Name.Trim())) return false;
-        if (useCommittedBaseline && committedCustomProperties?.TryGetValue(property.Name, out var committed) == true)
-            return property.DefaultValue != committed;
         return !sourceProperties.TryGetValue(property.Name, out var original) ||
             property.DefaultValue != CatalogPropertyText.Format(original, CultureInfo.CurrentCulture);
-    }
-
-    internal void RememberCoreTabCommit(CorePropertiesTabKind kind)
-    {
-        if (kind == CorePropertiesTabKind.General) committedRating = Rating;
-        if (kind == CorePropertiesTabKind.CustomProperties)
-            committedCustomProperties = CustomProperties.ToDictionary(property => property.Name, property => (string?)property.DefaultValue, StringComparer.Ordinal);
-    }
-
-    internal Dictionary<string, object?> BuildPropertyEdits(PropertiesCollection currentProperties, bool includeRating, bool includeCustom, bool useCommittedBaseline = true)
-    {
-        var exact = currentProperties.ToDictionary(property => property.Key, property => property.Value,
-            StringComparer.Ordinal);
-        if (includeRating) ApplyRating(exact, useCommittedBaseline ? committedRating ?? ReadStoredRating() : ReadStoredRating());
-        foreach (var property in includeCustom ? CustomProperties : [])
-        {
-            if (HasCustomPropertyChange(property, useCommittedBaseline)) exact[property.Name] = property.DefaultValue;
-        }
-
-        return exact;
     }
 
     /// <summary>
@@ -387,6 +372,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
 
             TagAssignments.Add(new TagAssignmentViewModel(tagId, name ?? tagId, assigned: assigned.Contains(tagId)));
         }
+        InitialAssignedTagIds = GetAssignedTagIds();
         OnPropertyChanged(nameof(HasTagsTab));
     }
 
@@ -544,7 +530,7 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private float rating;
 
-    private bool IsRatingProperty(string name) =>
+    internal bool IsRatingProperty(string name) =>
         name.Equals(KnownPropertyKeys.Rating, StringComparison.Ordinal) ||
         name.Equals(FindStoredRatingKey(), StringComparison.Ordinal) ||
         (IsRatingAlias(name) && !sourceProperties.Keys.Contains(name, StringComparer.Ordinal));
@@ -597,13 +583,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
-    private void ApplyRating(Dictionary<string, object?> result, float baselineRating)
+    internal void ApplyRating(Dictionary<string, object?> result)
     {
-        if (Rating == baselineRating)
-        {
-            return;
-        }
-
         if (Rating > 0)
         {
             result[KnownPropertyKeys.Rating] = Rating.ToString(CultureInfo.InvariantCulture);

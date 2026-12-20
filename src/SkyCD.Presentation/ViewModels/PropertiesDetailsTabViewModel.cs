@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.Presentation.ViewModels.PropertiesTabs;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -20,11 +21,11 @@ public sealed class PropertiesDetailsTabViewModel(ICatalogItemPropertiesTab cont
     public string Key { get; } = contribution.Key;
 
     /// <summary>Gets the localized tab header.</summary>
-    public string Title => contribution is CorePropertiesTab core ? core.Title : title;
+    public string Title => contribution is ICorePropertiesTab core ? core.Title : title;
 
-    public bool IsVisible => contribution is not CorePropertiesTab core || core.IsVisible;
+    public bool IsVisible => contribution is not ICorePropertiesTab core || core.IsVisible;
 
-    internal bool IsCore => contribution is CorePropertiesTab;
+    internal bool IsCore => contribution is ICorePropertiesTab;
 
     internal void RefreshMetadata()
     {

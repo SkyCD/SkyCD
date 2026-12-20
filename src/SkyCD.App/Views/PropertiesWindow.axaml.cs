@@ -54,7 +54,7 @@ public partial class PropertiesWindow : Window
         subscribedViewModel = vm;
         vm.PropertyChanged += OnViewModelPropertyChanged;
         vm.CopyTextRequested += OnCopyTextRequested;
-        vm.SetCoreTabContentFactory(kind => BuildCoreTabContent(vm, kind));
+        vm.SetCoreTabContentFactory(template => BuildCoreTabContent(vm, template));
         SyncDetailsTabs(vm);
     }
 
@@ -68,21 +68,11 @@ public partial class PropertiesWindow : Window
 
     private void OnClosed(object? sender, EventArgs e) => (DataContext as IDisposable)?.Dispose();
 
-    private Control BuildCoreTabContent(PropertiesDialogViewModel vm, CorePropertiesTabKind kind)
+    private Control BuildCoreTabContent(PropertiesDialogViewModel vm, string template)
     {
-        var template = kind switch
-        {
-            CorePropertiesTabKind.General => "GeneralTabContent",
-            CorePropertiesTabKind.Info => "InfoTabContent",
-            CorePropertiesTabKind.Tags => "TagsTabContent",
-            CorePropertiesTabKind.CustomProperties => "CustomPropertiesTabContent",
-            CorePropertiesTabKind.SourceRefresh => "SourceRefreshTabContent",
-            CorePropertiesTabKind.Preview => "PreviewTabContent",
-            _ => throw new ArgumentOutOfRangeException(nameof(kind))
-        };
         var control = ((IDataTemplate)Resources[template]!).Build(vm)!;
         control.DataContext = vm;
-        if (kind == CorePropertiesTabKind.CustomProperties && control is SkyGrid grid)
+        if (control is SkyGrid { Name: "CustomPropertiesList" } grid)
         {
             customPropertiesList = grid;
             grid.ValueCellEditRequested += OnCustomPropertyEditRequested;
