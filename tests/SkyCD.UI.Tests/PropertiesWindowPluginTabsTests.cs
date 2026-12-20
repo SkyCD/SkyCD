@@ -81,7 +81,7 @@ public class PropertiesWindowPluginTabsTests
         var viewModel = CreateViewModel();
         viewModel.InitializeDetailsTabs(
         [
-            new EntryDetailsTabContribution(
+            new TestPropertiesTab(
                 "demo.details",
                 "Demo",
                 0,
@@ -98,7 +98,7 @@ public class PropertiesWindowPluginTabsTests
     public async Task RejectedTabIsSelectedAndWindowRemainsOpen()
     {
         var viewModel = CreateViewModel();
-        viewModel.InitializeDetailsTabs([new("invalid", "Invalid", 0, () => new InvalidTab())]);
+        viewModel.InitializeDetailsTabs([new TestPropertiesTab("invalid", "Invalid", 0, () => new InvalidTab())]);
         var window = Show(viewModel);
         try
         {
@@ -113,15 +113,15 @@ public class PropertiesWindowPluginTabsTests
         }
     }
 
-    private sealed class InvalidTab : ICatalogItemPropertiesTab
+    private sealed class InvalidTab : ICatalogItemPropertiesTabInstance
     {
         public object Content { get; } = new TextBlock { Text = "Invalid" };
         public bool IsChanged => true;
         public Task<bool> ValidateAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
     }
 
-    private static EntryDetailsTabContribution DetailsTab() =>
-        new("demo.details", "Demo", 0, () => new TestEntryDetailsTab(() => new TextBlock { Text = "demo" }));
+    private static ICatalogItemPropertiesTab DetailsTab() =>
+        new TestPropertiesTab("demo.details", "Demo", 0, () => new TestEntryDetailsTab(() => new TextBlock { Text = "demo" }));
 
     private static PropertiesDialogViewModel CreateViewModel() =>
         new("key", "name", "icon", string.Empty, new PropertiesCollection());

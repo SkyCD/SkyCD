@@ -10,7 +10,7 @@ namespace SkyCD.Presentation.ViewModels;
 /// Host view model for one plugin-contributed per-entry tab inside the Properties dialog. The host creates
 /// the tab once and disposes it with the dialog; the plugin-owned content is created on first access.
 /// </summary>
-public sealed class PropertiesDetailsTabViewModel(string key, string title, ICatalogItemPropertiesTab tab) : IDisposable
+public sealed class PropertiesDetailsTabViewModel(string key, string title, ICatalogItemPropertiesTabInstance tab) : IDisposable
 {
     private readonly PluginConfigurationPageSession session = new(tab);
 

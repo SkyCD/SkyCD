@@ -53,9 +53,9 @@ public class FeatureDetailsTabTests
         public IReadOnlyList<IDetailsColumn> DetailsColumns => [];
 
 
-        public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) =>
+        public IReadOnlyList<ICatalogItemPropertiesTab> GetEntryDetailsTabs(CatalogItem entry) =>
         [
-            new("demo.details", "Demo", 0, () => new TestEntryDetailsTab(() => new object()))
+            new TestPropertiesTab("demo.details", "Demo", 0, () => new TestEntryDetailsTab(() => new object()))
         ];
 
         public IReadOnlyCollection<MenuContribution> MenuContributions => [];

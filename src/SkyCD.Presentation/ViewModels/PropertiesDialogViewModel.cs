@@ -122,21 +122,24 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
     /// Attaches the tabs contributed by enabled plugins for the selected entry, replacing any previously
     /// attached tabs. A failing contribution is isolated so the rest of the dialog still opens.
     /// </summary>
-    public void InitializeDetailsTabs(IEnumerable<EntryDetailsTabContribution>? contributions)
+    public void InitializeDetailsTabs(IEnumerable<ICatalogItemPropertiesTab>? contributions)
     {
         DisposeDetailsTabs();
         foreach (var contribution in contributions ?? [])
         {
             try
             {
-                DetailsTabs.Add(new PropertiesDetailsTabViewModel(
-                    contribution.Key,
-                    contribution.Title,
-                    contribution.CreateTab()));
+                var key = contribution.Key;
+                var title = contribution.Title;
+                ArgumentException.ThrowIfNullOrWhiteSpace(key);
+                ArgumentException.ThrowIfNullOrWhiteSpace(title);
+                var tab = contribution.CreateTab();
+                ArgumentNullException.ThrowIfNull(tab);
+                DetailsTabs.Add(new PropertiesDetailsTabViewModel(key, title, tab));
             }
             catch (Exception exception)
             {
-                PluginFailure.Publish(typeof(EntryDetailsTabContribution), "catalog", exception);
+                PluginFailure.Publish(typeof(ICatalogItemPropertiesTab), "catalog", exception);
             }
         }
 
