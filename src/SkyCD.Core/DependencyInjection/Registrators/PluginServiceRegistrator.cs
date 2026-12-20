@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Core.Storage;
+using SkyCD.SDK.Collections;
 using SkyCD.Documents;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
@@ -102,7 +103,8 @@ public sealed class PluginServiceRegistrator
                 resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault),
                 resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
                 resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault),
-                resolveMimeTypeCollection: () => resolver.Resolve<MimeTypeRegistry>()),
+                resolveMimeTypeCollection: () => resolver.Resolve<MimeTypeRegistry>(),
+                resolveActionLogCollection: () => resolver.Resolve<IActionLogCollection>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {

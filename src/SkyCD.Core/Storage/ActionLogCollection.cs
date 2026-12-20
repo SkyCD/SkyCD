@@ -6,23 +6,20 @@ using System.Linq.Expressions;
 using System.Threading;
 using Couchbase.Lite;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.Core.Storage;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Models;
 using SkyCD.SDK.Plugins;
 
-namespace SkyCD.Core.Catalog;
+namespace SkyCD.Core.Storage;
 
-/// <summary>Queries committed actions within a supplied collection scope.</summary>
+/// <summary>Queries committed actions in the application database.</summary>
 internal sealed class ActionLogCollection : IActionLogCollection, IAsyncEnumerable<IActionLogItem>, IDisposable
 {
     private readonly Collection collection;
     private readonly PluginTableRepository<IActionLogItem, Guid> repository;
     private readonly IQueryable<IActionLogItem> query;
-    private readonly Action verifyAccess;
-    private readonly Func<IActionLogItem, bool> inScope;
     private readonly object gate = new();
     private ListenerToken? listener;
     private EventHandler<IActionLogItem>? changed;
@@ -30,25 +27,12 @@ internal sealed class ActionLogCollection : IActionLogCollection, IAsyncEnumerab
     private bool publishing;
     private bool disposed;
 
-    public ActionLogCollection(Collection collection, Expression<Func<IActionLogItem, bool>> scope, Action verifyAccess)
+    public ActionLogCollection(Couchbase.Lite.Database database)
     {
-        this.verifyAccess = verifyAccess;
-        this.collection = collection;
-        inScope = scope.Compile();
-        repository = PluginTableRepository<IActionLogItem, Guid>.OpenTemporary<ActionLogItem>(collection.Database, collection,
-            ActionLogStore.CollectionName, () => { verifyAccess(); return disposed; });
-        query = repository.Query().Where(scope);
-    }
-
-    public static ActionLogCollection ForCatalog(CatalogDocumentRepository catalog, Action verifyAccess)
-    {
-        var collection = catalog.Collection.Database.GetCollection(ActionLogStore.CollectionName)!;
-        var name = catalog.Collection.Name;
-        var properties = CatalogCollectionNames.Sibling(name, typeof(CatalogPropertiesDocument), "catalog_properties");
-        var tags = CatalogCollectionNames.Sibling(name, typeof(TagDocument), "tags");
-        var collections = CatalogCollectionNames.Sibling(name, typeof(VirtualCollectionDocument), "collections");
-        return new ActionLogCollection(collection, action => action.CollectionName == name || action.CollectionName == properties ||
-            action.CollectionName == tags || action.CollectionName == collections, verifyAccess);
+        collection = ActionLogStore.Open(database);
+        repository = PluginTableRepository<IActionLogItem, Guid>.OpenTemporary<ActionLogItem>(database, collection,
+            ActionLogStore.CollectionName, () => disposed);
+        query = repository.Query();
     }
 
     public Type ElementType => query.ElementType;
@@ -60,21 +44,18 @@ internal sealed class ActionLogCollection : IActionLogCollection, IAsyncEnumerab
         ((IAsyncEnumerable<IActionLogItem>)query).GetAsyncEnumerator(cancellationToken);
     public IActionLogItem? FindById(Guid id)
     {
-        verifyAccess();
         ObjectDisposedException.ThrowIf(disposed, this);
-        var entry = DatabaseGate.Run(collection.Database, () =>
+        return DatabaseGate.Run(collection.Database, () =>
         {
             using var document = collection.GetDocument(id.ToString("N"));
             return document is null ? null : repository.ReadRecord(document.ToJSON());
         });
-        return entry is not null && inScope(entry) ? entry : null;
     }
 
     public event EventHandler<IActionLogItem>? Changed
     {
         add
         {
-            verifyAccess();
             lock (gate)
             {
                 ObjectDisposedException.ThrowIf(disposed, this);

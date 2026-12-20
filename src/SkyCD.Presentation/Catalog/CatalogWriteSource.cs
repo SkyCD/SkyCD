@@ -107,7 +107,7 @@ internal sealed class CatalogWriteSource
         SdkProperties properties, string? fileFormatId) =>
         new WriterView(new CatalogSnapshotReader(state, secretNames is null ? null : () => secretNames, generation,
             projectRecord: project, verifySource: VerifyCurrent), standalone, originalParents,
-            properties, state.FileName, fileFormatId, () => ActionLogCollection.ForCatalog(documents, VerifyCurrent));
+            properties, state.FileName, fileFormatId);
 
     public void VerifyCurrent()
     {
@@ -133,7 +133,7 @@ internal sealed class CatalogWriteSource
     });
 
     private sealed class WriterView(CatalogSnapshotReader reader, bool preserveInsertionOrder, bool originalParents,
-        SdkProperties properties, string? fileName, string? fileFormatId, Func<ActionLogCollection> openActionLog) : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogItem>
+        SdkProperties properties, string? fileName, string? fileFormatId) : ICatalog, ICatalogItemsCollection, IAsyncEnumerable<CatalogItem>
     {
         public string Id => string.Empty;
         public string? FileName { get; } = fileName;
@@ -141,8 +141,6 @@ internal sealed class CatalogWriteSource
         public bool HasUnsavedChanges => false;
         public SdkProperties Properties { get; } = properties;
         public ICatalogItemsCollection Items => this;
-        private ActionLogCollection? actionLog;
-        public IActionLogCollection ActionLog => actionLog ??= openActionLog();
         public event EventHandler<CatalogItem>? Changed { add { } remove { } }
         bool ICollection<CatalogItem>.IsReadOnly => true;
 
@@ -168,7 +166,6 @@ internal sealed class CatalogWriteSource
 
         public void Dispose()
         {
-            actionLog?.Dispose();
         }
     }
 }

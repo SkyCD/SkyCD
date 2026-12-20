@@ -74,8 +74,6 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     public string? FileFormatId => null;
     public bool HasUnsavedChanges => false;
     public ICatalogItemsCollection Items => this;
-    private ActionLogCollection? actionLog;
-    public IActionLogCollection ActionLog => actionLog ??= ActionLogCollection.ForCatalog(state.Repository!, VerifyAccess);
     private CatalogItemObserver? observer;
     public event EventHandler<CatalogItem>? Changed
     {
@@ -293,7 +291,6 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         {
             if (disposed) return;
             observer?.Dispose();
-            actionLog?.Dispose();
 
             var repository = state.Repository!;
             try

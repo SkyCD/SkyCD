@@ -31,32 +31,6 @@ public sealed class CatalogFileStreamingTests
     private const string Password = "test password";
 
     [Fact]
-    public async Task InMemoryCatalogRecordsAllChangesBeforePublishingNotifications()
-    {
-        using var catalog = new CatalogItemCollection([
-            new CatalogItem("first", "Before", CatalogItemKind.File),
-            new CatalogItem("removed", "Removed", CatalogItemKind.File)
-        ]);
-        var observed = new List<IActionLogItem>();
-        catalog.ActionLog.Changed += (_, action) =>
-        {
-            Assert.Equal(3, catalog.ActionLog.Count);
-            observed.Add(action);
-        };
-
-        await catalog.Items.ReplaceAsync(new[]
-        {
-            new CatalogItem("first", "After", CatalogItemKind.File),
-            new CatalogItem("new", "New", CatalogItemKind.File)
-        }.ToAsyncEnumerable());
-
-        Assert.Equal(3, observed.Count);
-        Assert.Equal(ActionLogOperation.Replaced, catalog.ActionLog.Single(entry => entry.ItemId == "first").Operation);
-        Assert.Equal(ActionLogOperation.Created, catalog.ActionLog.Single(entry => entry.ItemId == "new").Operation);
-        Assert.Equal(ActionLogOperation.Deleted, catalog.ActionLog.Single(entry => entry.ItemId == "removed").Operation);
-    }
-
-    [Fact]
     public void RoutingSelectsOnlyTheRequestedCapability()
     {
         var reader = new ReadOnlyFormat(new FileFormatDescriptor("reader", "Reader", [".readonly"], [], true, false));
@@ -240,7 +214,6 @@ public sealed class CatalogFileStreamingTests
         public string Id => string.Empty;
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public ICatalogItemsCollection Items => this;
-        public IActionLogCollection ActionLog { get; } = new InMemoryActionLogCollection();
         public Type ElementType => throw SourceFailed();
         public Expression Expression => throw SourceFailed();
         public IQueryProvider Provider => throw SourceFailed();

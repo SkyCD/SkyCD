@@ -32,7 +32,6 @@ internal sealed class ProtectedCatalogRepository(ICatalog source) : ICatalog, IC
     public PropertiesCollection Properties => properties;
 
     public ICatalogItemsCollection Items => this;
-    public IActionLogCollection ActionLog => source.ActionLog;
     private EventHandler<CatalogItem>? changed;
     public event EventHandler<CatalogItem>? Changed
     {

@@ -13,7 +13,6 @@ using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Media;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Hosting;
-using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Capabilities;
@@ -365,6 +364,22 @@ public sealed class DiscoveredPluginFactoryTests
     }
 
     [Fact]
+    public void BuildFromAssembly_InjectsApplicationActionLogCollection()
+    {
+        using var sandbox = new SkyCD.TestSupport.AppDataSandbox();
+        using var container = new Container();
+        new SkyCD.Core.DependencyInjection.CouchbaseServiceRegistrator().RegisterServices(container);
+        var collection = container.Resolve<IActionLogCollection>();
+        var factory = new DiscoveredPluginFactory(resolveActionLogCollection: () => collection);
+
+        var plugin = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
+
+        Assert.Same(collection, Assert.Single(plugin.Capabilities.OfType<ActionLogCollectionCapability>()).ActionLog);
+        Assert.Empty(new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly())
+            .Capabilities.OfType<ActionLogCollectionCapability>());
+    }
+
+    [Fact]
     public void BuildFromAssembly_InjectsExactCatalogService()
     {
         var service = new StubCatalogCollection();
@@ -471,7 +486,6 @@ public sealed class DiscoveredPluginFactoryTests
         public SkyCD.SDK.Properties.PropertiesCollection Properties => new();
         public string Id => "stub";
         public ICatalogItemsCollection Items => this;
-        public IActionLogCollection ActionLog { get; } = new InMemoryActionLogCollection();
         public void Dispose() { }
 
         public Type ElementType => query.ElementType;
@@ -496,6 +510,11 @@ public sealed class DiscoveredPluginFactoryTests
     private sealed class MimeTypeCollectionCapability(IMimeTypeCollection mimeTypes) : IPluginCapability
     {
         public IMimeTypeCollection MimeTypes { get; } = mimeTypes;
+    }
+
+    private sealed class ActionLogCollectionCapability(IActionLogCollection actionLog) : IPluginCapability
+    {
+        public IActionLogCollection ActionLog { get; } = actionLog;
     }
 
     private sealed class CatalogServiceCapability(ICatalogCollection catalog) : IPluginCapability

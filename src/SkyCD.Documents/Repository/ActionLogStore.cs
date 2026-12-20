@@ -22,11 +22,11 @@ public static class ActionLogStore
         return new PluginAction(previous);
     }
 
-    internal static void Initialize(Collection source) => DatabaseGate.Run(source.Database, () =>
-    {
-        _ = source.Database.GetCollection(CollectionName, Collection.DefaultScopeName)
-            ?? source.Database.CreateCollection(CollectionName, Collection.DefaultScopeName);
-    });
+    internal static void Initialize(Collection source) => _ = Open(source.Database);
+
+    public static Collection Open(Couchbase.Lite.Database database) => DatabaseGate.Run(database, () =>
+        database.GetCollection(CollectionName, Collection.DefaultScopeName)
+            ?? database.CreateCollection(CollectionName, Collection.DefaultScopeName));
 
     internal static void Mutate(Collection source, Type modelType, string id, Action mutation,
         ActionLogOperation existingAction = ActionLogOperation.Updated)
@@ -45,9 +45,17 @@ public static class ActionLogStore
 
             var log = source.Database.GetCollection(CollectionName, Collection.DefaultScopeName)!;
             var actionId = Guid.NewGuid();
-            var action = new ActionLogItem(actionId, modelType, id, DateTime.UtcNow,
-                CurrentPlugin.Value, before is null ? ActionLogOperation.Created :
-                    after is null ? ActionLogOperation.Deleted : existingAction, source.Name);
+            var action = new ActionLogItem
+            {
+                Id = actionId,
+                ModelTypeName = modelType.AssemblyQualifiedName ?? throw new ArgumentException("The model type must have an assembly identity."),
+                ItemId = id,
+                Date = DateTimeOffset.UtcNow,
+                PluginId = CurrentPlugin.Value,
+                Operation = before is null ? ActionLogOperation.Created :
+                    after is null ? ActionLogOperation.Deleted : existingAction,
+                CollectionName = source.Name
+            };
             using var entry = new MutableDocument(actionId.ToString("N"));
             entry.SetJSON(JsonSerializer.Serialize(action));
             log.Save(entry);

@@ -30,6 +30,7 @@ using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.SDK.Models;
+using SkyCD.SDK.Collections;
 
 namespace SkyCD.App.Tests;
 
@@ -111,8 +112,8 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         viewModel.AttachOpenCatalogState(state);
         using var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
         using var actor = host.ForPlugin("skycd.editor").Active;
-        using var observer = host.ForPlugin("skycd.observer").Active;
-        var history = observer.ActionLog;
+        var history = context.ActionLog;
+        using var releaseHistory = (IDisposable)history;
         var inserted = new TaskCompletionSource<IActionLogItem>(TaskCreationOptions.RunContinuationsAsynchronously);
         history.Changed += (_, action) =>
         {
@@ -123,12 +124,16 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var direct = Assert.Single(await history.Where(action => action.ItemId == record.Id && action.ModelType == typeof(CatalogItem) && action.Operation == ActionLogOperation.Created).ToListAsync());
         Assert.Equal("skycd.editor", direct.PluginId);
         Assert.Equal(typeof(CatalogItem), direct.ModelType);
-        Assert.Equal(DateTimeKind.Utc, direct.Date.Kind);
+        Assert.Equal(TimeSpan.Zero, direct.Date.Offset);
         Assert.NotEqual(Guid.Empty, direct.Id);
         var notification = await inserted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("skycd.editor", notification.PluginId);
-        Assert.Equal(notification, history.FindById(notification.Id));
-        Assert.Equal(notification, Assert.Single(await history.Where(action => action.Id == notification.Id).ToListAsync()));
+        var persisted = Assert.IsAssignableFrom<IActionLogItem>(history.FindById(notification.Id));
+        Assert.Equal((notification.Id, notification.ModelType, notification.ItemId, notification.Date,
+                notification.PluginId, notification.Operation, notification.CollectionName),
+            (persisted.Id, persisted.ModelType, persisted.ItemId, persisted.Date,
+                persisted.PluginId, persisted.Operation, persisted.CollectionName));
+        Assert.Equal(notification.Id, Assert.Single(await history.Where(action => action.Id == notification.Id).ToListAsync()).Id);
         await actor.Items.UpsertAsync(record with { Name = "After" });
         Assert.True(await actor.Items.DeleteAsync(record.Id));
         Assert.False(await actor.Items.DeleteAsync(record.Id));
@@ -138,6 +143,27 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.All(actions, action => Assert.Equal(typeof(CatalogItem), action.ModelType));
         Assert.Equal(3, actions.Select(action => action.Id).Distinct().Count());
         Assert.Throws<NotSupportedException>(() => history.Add(notification));
+    }
+
+    [Fact]
+    public void ActionLogModelPreservesMicrosecondsAndUtcOffset()
+    {
+        var date = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.FromHours(2)).AddTicks(1_234_560);
+        var action = new ActionLogItem
+        {
+            Id = Guid.NewGuid(),
+            ModelTypeName = typeof(CatalogItem).AssemblyQualifiedName!,
+            ItemId = "entry",
+            CollectionName = "items",
+            Date = date,
+            Operation = ActionLogOperation.Created
+        };
+        var json = SkyCD.Plugin.Runtime.Storage.PluginModelSerializer.Serialize(action, typeof(ActionLogItem));
+        var restored = SkyCD.Plugin.Runtime.Storage.PluginModelSerializer.Deserialize<ActionLogItem>(json);
+
+        Assert.Equal(date, restored.Date);
+        Assert.Equal(date.Offset, restored.Date.Offset);
+        Assert.Equal(123456L, restored.Date.Ticks % TimeSpan.TicksPerSecond / 10);
     }
 
     [Fact]
@@ -1087,6 +1113,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             Catalog.Save("library", new CatalogDocument { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder });
         }
 
+        public IActionLogCollection ActionLog => container.Resolve<IActionLogCollection>();
         public RepositoryManager Repositories { get; }
         public CatalogDocumentRepository Catalog { get; }
         public CaptureMetadataQueueRepository Queue { get; }

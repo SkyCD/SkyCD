@@ -501,21 +501,6 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         }
 
         public ICatalogItemsCollection Items => this;
-        private ActionLogCollection? actionLog;
-        public IActionLogCollection ActionLog
-        {
-            get
-            {
-                VerifyAccess();
-                if (actionLog is null)
-                {
-                    var repository = host.GetApplicationState().Repository ?? throw new InvalidOperationException("The catalog is unavailable.");
-                    actionLog = ActionLogCollection.ForCatalog(repository, VerifyAccess);
-                    SubscribeToCatalogState();
-                }
-                return actionLog;
-            }
-        }
         private CatalogItemObserver? observer;
         public event EventHandler<CatalogItem>? Changed
         {
@@ -681,7 +666,6 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
             if (subscribed) host.GetApplicationState().Changed -= OnCatalogStateChanged;
             subscribed = false;
             observer?.Dispose();
-            actionLog?.Dispose();
             disposed = true;
         }
     }

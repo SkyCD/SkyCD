@@ -53,6 +53,9 @@ public sealed class DiscoveredPluginFactory
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
         new(typeof(IPluginDatabaseService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
         new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
+        new(typeof(IActionLogCollection), (factory, _) => factory.resolveActionLogCollection is { } resolve
+            ? () => resolve()
+            : null),
         new(typeof(IMimeTypeCollection), (factory, _) => factory.resolveMimeTypeCollection is { } resolve
             ? () => resolve()
             : null),
@@ -133,6 +136,7 @@ public sealed class DiscoveredPluginFactory
 
     private readonly Func<ICliCommandService?>? resolveCliCommandService;
     private readonly Func<IMimeTypeCollection>? resolveMimeTypeCollection;
+    private readonly Func<IActionLogCollection>? resolveActionLogCollection;
     private readonly Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
     private readonly Lazy<IHttpClientService> httpClient;
@@ -179,10 +183,12 @@ public sealed class DiscoveredPluginFactory
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
         Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager>? resolveRuntimeService = null,
         Func<ICliCommandService?>? resolveCliCommandService = null,
-        Func<IMimeTypeCollection>? resolveMimeTypeCollection = null)
+        Func<IMimeTypeCollection>? resolveMimeTypeCollection = null,
+        Func<IActionLogCollection>? resolveActionLogCollection = null)
     {
         this.resolveCliCommandService = resolveCliCommandService;
         this.resolveMimeTypeCollection = resolveMimeTypeCollection;
+        this.resolveActionLogCollection = resolveActionLogCollection;
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
         this.resolveIconResolver = resolveIconResolver ?? (() => HeadlessIconResolver);
         this.resolveDataStorage = resolveDataStorage;

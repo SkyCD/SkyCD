@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using DryIoc;
 using SkyCD.Core.Catalog;
+using SkyCD.Core.Storage;
+using SkyCD.SDK.Collections;
 using SkyCD.Database.CouchbaseLite;
 
 namespace SkyCD.Core.DependencyInjection;
@@ -17,6 +19,8 @@ public sealed class CouchbaseServiceRegistrator
 
     public void RegisterServices(IRegistrator registrator)
     {
+        registrator.RegisterDelegate<IActionLogCollection>(static resolver =>
+            new ActionLogCollection(resolver.Resolve<DatabaseManager>().GetDatabase()), Reuse.Singleton);
         registrator.RegisterDelegate<CatalogCollectionLease>(static _ =>
             CatalogCollectionLease.Acquire(ResolveDatabaseDirectory()), Reuse.Singleton);
         registrator.RegisterDelegate<DatabaseManager>(static resolver =>
