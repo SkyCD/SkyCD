@@ -16,19 +16,9 @@ public static class CatalogScopeDataService
     private const int SampleSize = 3;
 
     public static IReadOnlyList<FileFormatDataLossItem> Collect(
-        IReadOnlyList<VirtualCollectionDocument> collections,
         IReadOnlyList<StatusVariantDocument> statuses)
     {
         var items = new List<FileFormatDataLossItem>();
-
-        if (collections.Count > 0)
-        {
-            items.Add(new FileFormatDataLossItem(
-                FileFormatDataLossCategories.Collections,
-                "virtualCollections",
-                collections.Count,
-                Sample(collections.Select(static collection => collection.Name))));
-        }
 
         var defaultStatusIds = new HashSet<string>(
             new SkyCD.Documents.Repository.StatusVariantDocumentRepository().CreateDefaultEntries()

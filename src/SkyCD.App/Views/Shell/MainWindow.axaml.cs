@@ -56,7 +56,6 @@ public partial class MainWindow : Window
     private readonly CatalogDocumentRepository catalogRepository;
     private readonly StatusVariantDocumentRepository statusVariantRepository;
     private readonly ScanExclusionRuleDocumentRepository scanExclusionRuleRepository;
-    private readonly VirtualCollectionDocumentRepository virtualCollectionRepository;
     private readonly PluginManager pluginManager;
     private readonly HostVersionProvider hostVersionProvider;
     private readonly PluginRuntimeSynchronizer pluginRuntimeSynchronizer;
@@ -115,8 +114,6 @@ public partial class MainWindow : Window
         statusVariantRepository = (StatusVariantDocumentRepository)repositoryManager.For<StatusVariantDocument>();
         scanExclusionRuleRepository =
             (ScanExclusionRuleDocumentRepository)repositoryManager.For<ScanExclusionRuleDocument>();
-        virtualCollectionRepository =
-            (VirtualCollectionDocumentRepository)repositoryManager.For<VirtualCollectionDocument>();
         this.pluginManager = pluginManager;
         this.pluginRuntimeSynchronizer = pluginRuntimeSynchronizer;
         hostVersionProvider = ServiceProvider.Resolve<HostVersionProvider>();

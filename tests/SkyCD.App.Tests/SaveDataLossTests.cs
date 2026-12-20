@@ -180,7 +180,7 @@ public sealed class SaveDataLossTests
             },
             new() { Id = "folder", Name = "Folder", ParentId = "disc", Type = CatalogDocumentType.Folder }
         ];
-        var scope = CatalogScopeDataService.Collect([], []);
+        var scope = CatalogScopeDataService.Collect([]);
 
         if (ascd)
         {

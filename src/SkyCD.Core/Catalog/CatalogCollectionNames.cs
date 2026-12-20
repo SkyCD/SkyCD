@@ -15,7 +15,7 @@ internal static class CatalogCollectionNames
     private static readonly HashSet<Type> CatalogDocumentTypes =
     [
         typeof(CatalogDocument), typeof(CatalogPropertiesDocument),
-        typeof(VirtualCollectionDocument), typeof(CaptureMetadataQueueDocument), typeof(CatalogWorkingStateDocument)
+        typeof(CaptureMetadataQueueDocument), typeof(CatalogWorkingStateDocument)
     ];
 
     public static IReadOnlyList<string> OwnedNames { get; } = CatalogDocumentTypes.Select(type =>

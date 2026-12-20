@@ -29,8 +29,6 @@ public static class ToolbarCommandIds
     public const string Find = "find";
     public const string AdvancedFind = "advanced-find";
     public const string Options = "options";
-    public const string Collections = "collections";
-    public const string SaveSearchAsCollection = "save-search-as-collection";
 
     /// <summary>Every id a persisted layout may reference.</summary>
     public static IReadOnlyList<string> All { get; } =
@@ -53,9 +51,7 @@ public static class ToolbarCommandIds
         Refresh,
         Find,
         AdvancedFind,
-        Options,
-        Collections,
-        SaveSearchAsCollection
+        Options
     ];
 }
 

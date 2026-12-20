@@ -37,6 +37,37 @@ public sealed class PluginCommandNotificationTests
         Assert.Equal(LocalizationService.Current.Get(TextKeys.Done), vm.StatusText);
     }
 
+    [Fact]
+    public async Task MenuCommandReceivesGenericQuickFindContext()
+    {
+        var capability = new QuickFindMenu();
+        using var vm = MainWindowViewModel.CreateForInMemoryCatalog(TestCatalogEntries.Default(),
+            menuExtensionManager: new MenuExtensionManager([capability]));
+        vm.IsQuickFilterOpen = true;
+        vm.QuickFindQuery = "  photo  ";
+        vm.SearchWholeCatalog = true;
+        await vm.ExecutePluginMenuCommandAsync("test.quick-find");
+        var context = Assert.IsType<Dictionary<string, string>>(capability.Context!.Properties);
+        Assert.Equal("photo", context["QuickFindQuery"]);
+        Assert.Equal("true", context["QuickFindWholeCatalog"]);
+        Assert.Equal(vm.SelectedTreeNode?.Key ?? string.Empty, context["QuickFindRootId"]);
+        vm.CloseQuickFilterCommand.Execute(null);
+        await vm.ExecutePluginMenuCommandAsync("test.quick-find");
+        Assert.False(capability.Context!.Properties?.ContainsKey("QuickFindQuery") == true);
+    }
+
+    private sealed class QuickFindMenu : IMenuPluginCapability
+    {
+        public MenuCommandContext? Context { get; private set; }
+        public IReadOnlyCollection<MenuContribution> MenuContributions => [new("test.quick-find", "Query action", "Tools")];
+        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
+            CancellationToken cancellationToken = default)
+        {
+            Context = context;
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class NotifyingMenu : IMenuPluginCapability
     {
         public IReadOnlyCollection<MenuContribution> MenuContributions =>

@@ -313,15 +313,13 @@ public sealed class CatalogLoadServiceTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void CreateNewCatalog_ClearsEntriesAndCollectionsButKeepsOptions(bool hasEntries)
+    public void CreateNewCatalog_ClearsEntriesAndCatalogPropertiesButKeepsOptions(bool hasEntries)
     {
         using var workspace = new TestWorkspace();
         using var databaseManager = new DatabaseManager();
         using var database = databaseManager.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(databaseManager);
         var entries = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
-        var collections = Assert.IsType<VirtualCollectionDocumentRepository>(
-            repositories.For<VirtualCollectionDocument>());
         var properties = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
         var options = Assert.IsType<AppOptionsDocumentRepository>(repositories.For<AppOptionsDocument>());
         if (hasEntries)
@@ -341,18 +339,6 @@ public sealed class CatalogLoadServiceTests
             });
         }
 
-        collections.Save("manual", new VirtualCollectionDocument
-        {
-            Id = "manual",
-            Name = "Previous manual collection",
-            EntryIds = hasEntries ? ["child"] : []
-        });
-        collections.Save("dynamic", new VirtualCollectionDocument
-        {
-            Id = "dynamic",
-            Name = "Previous saved search",
-            Kind = VirtualCollectionKind.Dynamic
-        });
         properties.Replace(new SkyCD.Documents.Collections.PropertiesCollection { ["skycd.tag_definitions"] = "previous" });
         var appOptions = options.GetOrCreateAppOptions();
         appOptions.PluginPath = Path.Combine(workspace.Root, "custom-plugins");
@@ -363,11 +349,8 @@ public sealed class CatalogLoadServiceTests
         Assert.Same(database, entries.Collection.Database);
         Assert.Empty(entries.GetAll());
         Assert.Empty(catalog.GetAllCatalogEntries());
-        Assert.Empty(collections.GetOrdered());
         Assert.Empty(properties.ReadProperties());
         Assert.Equal(appOptions.PluginPath, options.GetOrCreateAppOptions().PluginPath);
-        var collectionsPage = catalog.CreateOptionsRequest(preselectCategoryId: null).Dialog.CollectionsPage;
-        Assert.Empty(Assert.IsType<CollectionsDialogViewModel>(collectionsPage).Collections);
     }
 
     [Fact]
