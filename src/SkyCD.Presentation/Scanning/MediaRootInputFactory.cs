@@ -17,56 +17,43 @@ namespace SkyCD.Presentation.Scanning;
 /// capabilities the same description of the medium instead of a drive-only one. A root can be a mounted
 /// volume, an optical disc, a folder, a single file, a network location or a folder filled by a plugin source.
 /// </summary>
-public static class MediaTargetFactory
+public static class MediaRootInputFactory
 {
     private const string UrlKey = "URL";
 
     /// <summary>Describes the medium of an existing catalog root.</summary>
-    public static MediaTarget FromCatalogRoot(CatalogDocument root)
+    public static MetadataGatheringInput FromCatalogRoot(CatalogDocument root, string? fallbackPath = null)
     {
         ArgumentNullException.ThrowIfNull(root);
-        return new MediaTarget(KindOf(root), LocationOf(root), root.Name, FactsOf(root.Properties));
+        var path = LocationOf(root) ?? fallbackPath;
+        return new MetadataGatheringInput
+        {
+            Path = path,
+            FileName = root.Type == CatalogDocumentType.File ? Path.GetFileName(path) : null
+        };
     }
 
-    /// <summary>Describes an enumerated drive; a CD-ROM drive is an optical disc even when it exposes a filesystem.</summary>
-    public static MediaTarget FromDrive(MediaDriveInfo drive, string? name,
-        IReadOnlyDictionary<string, string?>? facts = null)
+    /// <summary>Describes the address of an enumerated drive.</summary>
+    public static MetadataGatheringInput FromDrive(MediaDriveInfo drive)
     {
         ArgumentNullException.ThrowIfNull(drive);
-        var kind = drive.DriveType == DriveType.CDRom ? MediaTargetKind.OpticalDisc : MediaTargetKind.Volume;
-        return new MediaTarget(kind, drive.RootDirectory, name, facts);
+        return new MetadataGatheringInput { Path = drive.RootDirectory };
     }
 
-    /// <summary>Snapshots catalog root properties as invariant, read-only target facts.</summary>
-    public static IReadOnlyDictionary<string, string?>? FactsOf(PropertiesCollection properties)
+    public static PropertiesCollection GatheringProperties(PropertiesCollection properties, string? name)
     {
-        ArgumentNullException.ThrowIfNull(properties);
-        if (properties.Count == 0)
-        {
-            return null;
-        }
-
-        var facts = new Dictionary<string, string?>(properties.Count, StringComparer.OrdinalIgnoreCase);
-        foreach (var pair in properties)
-        {
-            facts[pair.Key] = pair.Value switch
-            {
-                null => null,
-                string text => text,
-                IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-                _ => pair.Value.ToString()
-            };
-        }
-
-        return facts;
+        var result = new PropertiesCollection(properties);
+        if (name is not null)
+            result[KnownPropertyKeys.Name] = name;
+        return result;
     }
 
     /// <summary>
     /// Captures the target and writes the first value of each key into the root properties. Capture is
     /// best-effort enrichment: plugin failures are reported at the provider boundary and never break a scan.
     /// </summary>
-    public static void Capture(PropertiesCollection properties, IMediaTargetMetadataProvider? provider,
-        MediaTarget target, CancellationToken cancellationToken)
+    public static void Capture(PropertiesCollection properties, IMediaRootMetadataProvider? provider,
+        MetadataGatheringInput target, string? name, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(properties);
         ArgumentNullException.ThrowIfNull(target);
@@ -79,7 +66,7 @@ public static class MediaTargetFactory
         {
             // Traversal is synchronous, so scans already run on a worker thread; waiting here keeps captured
             // values on the scan result instead of publishing a second time.
-            var captures = provider.CapturePropertiesAsync(target, cancellationToken)
+            var captures = provider.CapturePropertiesAsync(target, GatheringProperties(properties, name), cancellationToken)
                 .ConfigureAwait(false).GetAwaiter().GetResult();
             var seenKeys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var capture in captures)
@@ -104,46 +91,10 @@ public static class MediaTargetFactory
         }
     }
 
-    private static MediaTargetKind KindOf(CatalogDocument root) => root.Type switch
-    {
-        CatalogDocumentType.File => MediaTargetKind.File,
-        CatalogDocumentType.NetworkFolder => MediaTargetKind.NetworkFolder,
-        CatalogDocumentType.NetworkResource => MediaTargetKind.NetworkResource,
-        _ => DriveOrFolderKind(root)
-    };
-
-    private static MediaTargetKind DriveOrFolderKind(CatalogDocument root)
-    {
-        if (string.Equals(Text(root.Properties, KnownPropertyKeys.DriveType), nameof(DriveType.CDRom),
-                StringComparison.OrdinalIgnoreCase))
-        {
-            return MediaTargetKind.OpticalDisc;
-        }
-
-        if (root.Properties.ContainsKey(KnownPropertyKeys.DriveType) || root.Properties.ContainsKey(KnownPropertyKeys.RootDirectory))
-        {
-            return MediaTargetKind.Volume;
-        }
-
-        var location = LocationOf(root);
-        if (string.IsNullOrWhiteSpace(location))
-        {
-            // A folder produced by an account catalog or a capture source factory has no address to read.
-            return MediaTargetKind.SourceFolder;
-        }
-
-        return IsRemote(location) ? MediaTargetKind.NetworkFolder : MediaTargetKind.Folder;
-    }
-
     private static string? LocationOf(CatalogDocument root) =>
         Text(root.Properties, KnownPropertyKeys.RootDirectory)
         ?? Text(root.Properties, KnownPropertyKeys.FullName)
         ?? Text(root.Properties, UrlKey);
-
-    private static bool IsRemote(string location) =>
-        location.StartsWith(@"\\", StringComparison.Ordinal)
-        || location.StartsWith("//", StringComparison.Ordinal)
-        || location.Contains("://", StringComparison.Ordinal);
 
     private static string? Text(PropertiesCollection properties, string key) =>
         properties.TryGetValue(key, out var value) && value is not null ? value.ToString() : null;

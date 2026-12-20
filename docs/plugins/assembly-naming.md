@@ -33,7 +33,7 @@ Feature / domain roles — what the plugin adds to the application when it is no
 | `InternetSource` | Internet-backed catalog sources, including account connectors. |
 | `Ai` | Description generation implementations and providers. |
 | `AutoTranslation` | Automatic translation providers implementing `IAutomaticTranslatorCapability`. Provider settings pages belong to the same assembly. |
-| `Volume` | Media metadata that only applies to mounted volumes and optical data discs, implemented as an `IMetadataGatherer` whose `IsSupported` accepts only media roots of kind `MediaTargetKind.Volume` and `MediaTargetKind.OpticalDisc`. |
+| `Volume` | Media metadata that only applies to mounted volumes and optical data discs, implemented as an `IMetadataGatherer` that identifies mounted volumes and optical data discs from their source address. |
 | `Sample` | Sample plugins. `<Subject>` names the capability it demonstrates (`Sample.Menu`, `Sample.Modal`, `Sample.Config`). |
 
 `<Subject>` is the format, product, brand or feature the plugin handles (`Zip`, `EBook`, `Audio`,

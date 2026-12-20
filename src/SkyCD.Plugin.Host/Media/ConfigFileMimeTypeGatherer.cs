@@ -18,7 +18,7 @@ internal sealed class ConfigFileMimeTypeGatherer : IMetadataGatherer
     public int GatheringPriority => Priority;
 
     public bool IsSupported(MetadataGatheringInput input) =>
-        !string.IsNullOrWhiteSpace(input.FileName) || !string.IsNullOrWhiteSpace(input.Path);
+        !string.IsNullOrWhiteSpace(input.FileName);
 
     public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
         IDictionary<string, object> properties, CancellationToken cancellationToken) =>

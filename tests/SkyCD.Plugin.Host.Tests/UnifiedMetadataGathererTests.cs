@@ -28,17 +28,18 @@ public sealed class UnifiedMetadataGathererTests
             new MediaProvider("gatherer", "1", gatherer),
             new MediaProvider("earlier", "1", new FileTitleGatherer())
         ]);
-        var lookupManager = new MediaExtensionManager([new("gatherer", "1", gatherer)]);
-        var rootManager = new MediaTargetExtensionManager([new("gatherer", "1", gatherer)]);
+        var rootManager = new MediaRootMetadataProvider(fileManager, new IndexWorkItemSequence(fileManager, []));
 
         var fixturePath = Path.GetFullPath("fixture.test");
-        using var fileInput = new MetadataGatheringInput { Path = fixturePath };
+        using var fileInput = new MetadataGatheringInput { Path = fixturePath, FileName = Path.GetFileName(fixturePath) };
         var file = await fileManager.ProcessAsync(MetadataTarget.FilePath(fixturePath), fileInput,
             _ => Task.FromResult<Stream>(new MemoryStream([42])), length: 1);
-        var lookup = await lookupManager.FetchAsync([gatherer.SourceId], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
+        var lookup = await fileManager.FetchAsync([gatherer.SourceId], MetadataTarget.Text("Entry"), "en", new Dictionary<string, string>(),
             TimeSpan.FromSeconds(5), CancellationToken.None);
-        var root = await rootManager.CaptureAsync(new MediaTarget(MediaTargetKind.Volume, Name: "Root",
-            Facts: new Dictionary<string, string?> { ["VolumeLabel"] = "Known label" }), CancellationToken.None);
+        var root = await rootManager.CaptureAsync(new MetadataGatheringInput
+        {
+            Path = Path.GetFullPath("root-fixture")
+        }, new Dictionary<string, object?> { ["name"] = "Root", ["VolumeLabel"] = "Known label", ["Size"] = 42L }, CancellationToken.None);
 
         Assert.Equal("file: From an earlier file provider", Assert.Single(file, result => result.PluginId == "gatherer").Properties!["Title"]);
         Assert.Equal("lookup: Entry", lookup.Facts["Title"]);
@@ -49,8 +50,29 @@ public sealed class UnifiedMetadataGathererTests
         var track = Assert.Single(rootResult.IndexedItems);
         Assert.Equal("Track01.test", track.Name);
         Assert.Equal(42L, track.Properties!["Duration"]);
-        Assert.Equal("collected track", Assert.Single(track.Results).Properties!["Comment"]);
+        Assert.Equal("collected track", Assert.Single(track.Results, result => result.PluginId == "gatherer").Properties!["Comment"]);
         Assert.Equal(["file", "lookup", "root"], gatherer.Operations);
+    }
+
+    [Fact]
+    public async Task MediaRootGatheringUsesTheSharedExecutionDeadline()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var media = new MediaExtensionManager([new("root", "1", new BlockingRootGatherer(started, release))],
+            new MediaExecutionLimits(TimeoutMilliseconds: 200));
+        var root = new MediaRootMetadataProvider(media, new IndexWorkItemSequence(media, []));
+        using var input = new MetadataGatheringInput { Path = Path.GetFullPath("root-fixture") };
+        try
+        {
+            var capture = root.CaptureAsync(input, new Dictionary<string, object?>(), CancellationToken.None);
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Empty(await capture.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
     }
 
     [Fact]
@@ -60,8 +82,8 @@ public sealed class UnifiedMetadataGathererTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var order = new List<string>();
-        var root = new MediaTargetExtensionManager([
-            new MediaTargetProvider("root", "1", new BlockingRootGatherer(started, release))
+        var root = new MediaRootMetadataProvider([
+            new MediaProvider("root", "1", new BlockingRootGatherer(started, release))
         ], metadataQueue: queue);
         var file = new MediaExtensionManager([
             new MediaProvider("file", "1", new FileTitleGatherer(() => order.Add("file"))) { PriorityOverride = 10 }
@@ -74,7 +96,7 @@ public sealed class UnifiedMetadataGathererTests
         var online = new MediaExtensionManager([
             new MediaProvider("lookup", "1", new LookupGatherer(() => order.Add("lookup"))) { PriorityOverride = 90 }
         ], metadataQueue: queue, resolveSuggestions: () => services.Resolve<IEnumerable<IProvidesMetadataSuggestions>>());
-        var rootTask = root.CaptureAsync(new MediaTarget(MediaTargetKind.Volume, Name: "Root"), CancellationToken.None);
+        var rootTask = root.CaptureAsync(new MetadataGatheringInput { Path = Path.GetFullPath("root-fixture") }, new Dictionary<string, object?>(), CancellationToken.None);
         try
         {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -193,7 +215,7 @@ public sealed class UnifiedMetadataGathererTests
         var manager = new MediaExtensionManager([new("gatherer", "1", gatherer)]);
         var properties = new PropertiesCollection { ["Title"] = "Known title" };
         var fixturePath = Path.GetFullPath("fixture.test");
-        using var input = new MetadataGatheringInput { Path = fixturePath };
+        using var input = new MetadataGatheringInput { Path = fixturePath, FileName = Path.GetFileName(fixturePath) };
         var results = await manager.ProcessAsync(MetadataTarget.FilePath(fixturePath), input,
             _ => throw new InvalidOperationException(), properties);
 
@@ -293,7 +315,7 @@ public sealed class UnifiedMetadataGathererTests
     {
         public string SourceId => "root";
         public string DisplayName => "Root";
-        public bool IsSupported(MetadataGatheringInput input) => input.MediaRoot is not null;
+        public bool IsSupported(MetadataGatheringInput input) => input.FileName is null && input.Path is not null;
 
         public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
             IDictionary<string, object> properties, CancellationToken cancellationToken)
@@ -349,7 +371,7 @@ public sealed class UnifiedMetadataGathererTests
         public List<string> Operations { get; } = [];
 
         public bool IsSupported(MetadataGatheringInput input) =>
-            input.MediaRoot is not null || input.FileName is null ||
+            input.FileName is null ||
             (input.FileExtension == "test" && input.Path is { } path && Path.IsPathFullyQualified(path)) ||
             input.FileName == "Track01.test";
 
@@ -359,7 +381,7 @@ public sealed class UnifiedMetadataGathererTests
         public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
             MetadataGatheringInput input, CancellationToken cancellationToken)
         {
-            if (target.Kind == MetadataTargetKind.FilePath)
+            if (target.Kind == MetadataTargetKind.FilePath && input.FileName is not null)
             {
                 Operations.Add("file");
                 Assert.Equal(Path.GetFullPath("fixture.test"), target.Value);
@@ -368,12 +390,12 @@ public sealed class UnifiedMetadataGathererTests
                 return Task.FromResult(MetadataGatheringResult.Success(SourceId));
             }
 
-            if (properties.TryGetValue("MediaKind", out var mediaKind))
+            if (input.Path is not null && input.FileName is null)
             {
                 Operations.Add("root");
-                Assert.Equal("Volume", mediaKind);
                 Assert.Equal("Known label", properties["VolumeLabel"]);
-                properties["Title"] = "root: " + target.Value;
+                Assert.Equal(42L, properties["Size"]);
+                properties["Title"] = "root: " + properties["name"];
                 input.IndexQueue!.Enqueue(new IndexWorkItemSet([
                     new IndexWorkItem("Track01.test", 0, static _ => Task.FromResult(Stream.Null))
                     {

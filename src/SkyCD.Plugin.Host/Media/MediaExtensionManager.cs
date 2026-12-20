@@ -13,6 +13,8 @@ using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.SDK.Properties;
+using SkyCD.Plugin.Host.Indexing;
+using SkyCD.SDK.Capabilities.Indexing;
 
 namespace SkyCD.Plugin.Host.Media;
 
@@ -74,7 +76,8 @@ public sealed partial class MediaExtensionManager
         MetadataGatheringInput input, Func<CancellationToken, Task<Stream>>? openSource = null,
         IDictionary<string, object?>? properties = null, long length = 0,
         IProgress<MediaProgress>? progress = null, CancellationToken cancellationToken = default,
-        MediaExecutionLimits? limits = null, MediaProviderSelection selection = MediaProviderSelection.Standard)
+        MediaExecutionLimits? limits = null, MediaProviderSelection selection = MediaProviderSelection.Standard,
+        IndexWorkItemSequence? indexing = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(input);
@@ -96,8 +99,26 @@ public sealed partial class MediaExtensionManager
             new(priority, async (editable, token) =>
             {
                 var executed = await ExecuteAsync(provider, target, input, editable,
-                    openSource, length, progress, token, effective);
-                if (executed is not null) results.Add(executed);
+                    openSource, length, progress, token, effective, indexing is not null);
+                if (executed is null) return;
+                if (executed.PendingIndexItems is { } items)
+                {
+                    try
+                    {
+                        var indexed = await indexing!.IndexAsync(items, token).ConfigureAwait(false);
+                        executed = executed with { IndexedItems = indexed, PendingIndexItems = null };
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception exception)
+                    {
+                        PluginFailure.Publish(provider.Capability.GetType(), "index", exception);
+                        return;
+                    }
+                }
+                results.Add(executed);
             });
     }
 
@@ -123,9 +144,8 @@ public sealed partial class MediaExtensionManager
         {
             yield return new MetadataStage(gatherer.GatheringPriority, async (snapshot, token) =>
             {
-                using var input = CreateFileGatheringInput(template, snapshot, openSource, length, progress, effective, token);
-                if (!gatherer.IsSupported(input)) return;
-                await gatherer.GatherAsync(target, snapshot.GathererProperties, input, token).ConfigureAwait(false);
+                using var input = CreateGatheringInput(template, snapshot, openSource, length, progress, effective, token);
+                await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, token, input).ConfigureAwait(false);
             });
         }
     }
@@ -133,23 +153,25 @@ public sealed partial class MediaExtensionManager
     private async Task<MediaProviderResult?> ExecuteAsync(MediaProvider provider, MetadataTarget target,
         MetadataGatheringInput template, PropertiesCollectionSnapshot snapshot,
         Func<CancellationToken, Task<Stream>>? openSource, long length,
-        IProgress<MediaProgress>? progress, CancellationToken cancellationToken, MediaExecutionLimits effective)
+        IProgress<MediaProgress>? progress, CancellationToken cancellationToken, MediaExecutionLimits effective,
+        bool includeIndexing)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(effective.TimeoutMilliseconds);
         var gatherer = (IMetadataGatherer)provider.Capability;
-        var schemaId = gatherer.SourceId;
-        if (logger?.IsEnabled(LogLevel.Debug) == true)
-        {
-            logger.LogDebug("Running media provider {PluginId} schema {SchemaId}.",
-                provider.PluginId, schemaId);
-        }
-
-        var operation = RunAsync(provider, target, template, snapshot, openSource, length, progress,
-            timeout.Token, effective);
-
+        var schemaId = provider.PluginId;
+        Task<MediaProviderResult?>? operation = null;
         try
         {
+            schemaId = gatherer.SourceId;
+            if (logger?.IsEnabled(LogLevel.Debug) == true)
+            {
+                logger.LogDebug("Running media provider {PluginId} schema {SchemaId}.",
+                    provider.PluginId, schemaId);
+            }
+
+            operation = RunAsync(provider, target, template, snapshot, openSource, length, progress,
+                timeout.Token, effective, includeIndexing);
             var result = await operation.WaitAsync(timeout.Token).ConfigureAwait(false);
             timeout.Token.ThrowIfCancellationRequested();
             if (logger?.IsEnabled(LogLevel.Debug) == true)
@@ -162,13 +184,13 @@ public sealed partial class MediaExtensionManager
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            Observe(operation);
+            if (operation is not null) Observe(operation);
             logger?.LogDebug("Media provider {PluginId} schema {SchemaId} was canceled.", provider.PluginId, schemaId);
             throw;
         }
         catch (Exception exception)
         {
-            Observe(operation);
+            if (operation is not null) Observe(operation);
             var timedOut = timeout.IsCancellationRequested;
             if (timedOut) snapshot.Discard();
             var partial = timedOut ? null : ValidateProperties(snapshot.ReadWrites(),
@@ -209,7 +231,7 @@ public sealed partial class MediaExtensionManager
             }
             catch (Exception exception)
             {
-                PluginFailure.Publish(provider.Capability.GetType(), "media-descriptor", exception);
+                PluginFailure.Publish(provider.Capability.GetType(), "media", exception);
             }
         }
 
@@ -228,7 +250,8 @@ public sealed partial class MediaExtensionManager
     private async Task<MediaProviderResult?> RunAsync(MediaProvider provider, MetadataTarget target,
         MetadataGatheringInput template, PropertiesCollectionSnapshot snapshot,
         Func<CancellationToken, Task<Stream>>? openSource, long length,
-        IProgress<MediaProgress>? progress, CancellationToken token, MediaExecutionLimits limits)
+        IProgress<MediaProgress>? progress, CancellationToken token, MediaExecutionLimits limits,
+        bool includeIndexing)
     {
         await slots.WaitAsync(token).ConfigureAwait(false);
         try
@@ -236,17 +259,31 @@ public sealed partial class MediaExtensionManager
             return await Task.Run<MediaProviderResult?>(async () =>
             {
                 token.ThrowIfCancellationRequested();
-                using var input = CreateFileGatheringInput(template, snapshot, openSource, length, progress, limits, token);
-                var gatherer = (IMetadataGatherer)provider.Capability;
-                if (!gatherer.IsSupported(input)) return null;
+                var queue = includeIndexing ? new WorkItemQueue() : null;
+                try
+                {
+                    using var input = CreateGatheringInput(template, snapshot, openSource, length, progress, limits, token,
+                        queue);
+                    var gatherer = (IMetadataGatherer)provider.Capability;
+                    var result = await MetadataGathererInput.GatherAsync(gatherer, target, snapshot, token, input).ConfigureAwait(false);
+                    if (result is null) return null;
+                    token.ThrowIfCancellationRequested();
 
-                var result = await gatherer.GatherAsync(target, snapshot.GathererProperties, input, token).ConfigureAwait(false);
-                if (result.Skipped) return null;
-
-                var properties = ValidateProperties(snapshot.ReadWrites(), limits);
-                snapshot.RestoreUncaptured(properties);
-                return new MediaProviderResult(provider.PluginId, provider.PluginVersion,
-                    provider.Capability.GetType().FullName!, properties, false, false);
+                    var properties = ValidateProperties(snapshot.ReadWrites(), limits);
+                    snapshot.RestoreUncaptured(properties);
+                    var captured = new MediaProviderResult(provider.PluginId, provider.PluginVersion,
+                        provider.Capability.GetType().FullName!, properties, false, false)
+                    {
+                        SourceId = gatherer.SourceId,
+                        PendingIndexItems = queue?.CreateSet()
+                    };
+                    queue = null; // Ownership transfers to the indexing stage.
+                    return captured;
+                }
+                finally
+                {
+                    if (queue is not null) await queue.DisposeAsync().ConfigureAwait(false);
+                }
             }).ConfigureAwait(false);
         }
         finally
@@ -255,25 +292,22 @@ public sealed partial class MediaExtensionManager
         }
     }
 
-    private static FileMetadataGatheringInput CreateFileGatheringInput(MetadataGatheringInput template,
+    private static FileMetadataGatheringInput CreateGatheringInput(MetadataGatheringInput template,
         PropertiesCollectionSnapshot snapshot, Func<CancellationToken, Task<Stream>>? openSource, long length,
-        IProgress<MediaProgress>? progress, MediaExecutionLimits limits, CancellationToken token)
+        IProgress<MediaProgress>? progress, MediaExecutionLimits limits, CancellationToken token,
+        IIndexWorkItemQueue? queue = null)
     {
-        var fileName = template.FileName;
-        if (fileName is null && template.Path is { } path && Path.IsPathFullyQualified(path))
-            fileName = Path.GetFileName(path);
         var mimeType = MetadataGathererInput.Prepare(snapshot, token,
-            (KnownPropertyKeys.MimeType, template.MimeType), ("Length", length));
+            (KnownPropertyKeys.MimeType, template.MimeType), ("Length", template.FileName is null ? null : length));
         return new FileMetadataGatheringInput(openSource ?? NoSourceStream, limits.SourceBytes, token)
         {
-            FileName = fileName,
+            FileName = template.FileName,
             GroupKey = template.GroupKey,
             Progress = progress ?? template.Progress,
             Path = template.Path,
             MimeType = mimeType,
-            MediaRoot = template.MediaRoot,
             IndexSource = template.IndexSource,
-            IndexQueue = template.IndexQueue
+            IndexQueue = queue ?? template.IndexQueue
         };
     }
 
@@ -342,6 +376,15 @@ public sealed partial class MediaExtensionManager
         return value.TrimEnd('\r').Trim();
     }
 
-    private static void Observe(Task task) => _ = task.ContinueWith(t => _ = t.Exception,
-        CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    private static void Observe(Task<MediaProviderResult?> task) => _ = ObserveAsync(task);
+
+    private static async Task ObserveAsync(Task<MediaProviderResult?> task)
+    {
+        try
+        {
+            var result = await task.ConfigureAwait(false);
+            if (result?.PendingIndexItems is { } items) await items.DisposeAsync().ConfigureAwait(false);
+        }
+        catch { /* The failure is reported by the caller. */ }
+    }
 }

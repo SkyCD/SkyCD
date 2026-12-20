@@ -117,7 +117,7 @@ envelope so the catalog can be unlocked later.
     explicit metadata requests.
   - `IsSupported` receives a `MetadataGatheringInput` describing the work: file facts (`FileName`,
     `Path`, `MimeType`, `FileExtension`, `GroupKey`), a bounded `Stream` or `OpenFileStream`, a
-    `MediaRoot` `MediaTarget`, an `IndexSource` for archive indexing, an `IndexQueue` for contributed
+    `Path` for media sources, an `IndexSource` for archive indexing, an `IndexQueue` for contributed
     items and progress. Check input facts there and do I/O during gathering.
   - `GatherAsync` receives a `MetadataTarget` (kind `Text`, `FilePath` or `Url` and its value), an
     editable properties dictionary and the same input. The dictionary starts from the entry's
@@ -125,12 +125,10 @@ envelope so the catalog can be unlocked later.
     host infers the value type (string, long, double, bool, DateTimeOffset or an encoded byte
     array). Return `MetadataGatheringResult.Skip` when intentionally declining the input and throw
     an exception when gathering fails.
-  - Media roots are passed through `MetadataGatheringInput.MediaRoot`: a `MediaTarget` carrying the
-    medium `Kind` (`MediaTargetKind`: volume, optical disc, folder, file, network folder, network
-    resource or plugin-filled source folder), a nullable `Location` (path, UNC path or URL), the
-    root `Name` and the `Facts` the host already knows. A gatherer that serves several kinds accepts
-    each of them in `IsSupported` and reads `Kind` and `Location` during gathering; captures are
-    merged into the root catalog entry by the scanning, folder, remote and disc flows.
+  - For a media root, `Path` carries its address (filesystem path, device path, UNC path or URL).
+    The editable properties include the catalog name (`KnownPropertyKeys.Name`) and other available
+    catalog information. Gatherers determine source support and read their own persisted settings.
+    The shared host metadata pipeline processes file and root gathering.
   - Every gatherer submits work to the same host queue, including archive items contributed through
     `IIndexWorkItemProvider`. Pending work runs in descending plugin priority, with arrival order
     breaking ties. Successful edits pass to later gatherers for that entry.

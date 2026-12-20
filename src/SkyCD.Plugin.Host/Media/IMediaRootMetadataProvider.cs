@@ -7,7 +7,7 @@ using SkyCD.Plugin.Host.Indexing;
 namespace SkyCD.Plugin.Host.Media;
 
 /// <summary>A capture tagged with the provider that produced it, so the host can key cached results.</summary>
-public sealed record MediaTargetProviderCapture(
+public sealed record MediaRootProviderCapture(
     string PluginId,
     string PluginVersion,
     string Capability,
@@ -26,16 +26,16 @@ public sealed record MediaRootOutput(string SchemaId, int SchemaVersion = 1);
 /// capabilities and faked in portable tests; providers must never break a scan when a capture fails.
 /// Captures are returned in provider priority order.
 /// </summary>
-public interface IMediaTargetMetadataProvider
+public interface IMediaRootMetadataProvider
 {
     /// <summary>Gets whether any media target provider is registered and enabled.</summary>
     bool HasProviders { get; }
 
     /// <summary>Captures immediate root properties without requesting indexed children.</summary>
-    Task<IReadOnlyList<MediaTargetProviderCapture>> CapturePropertiesAsync(MediaTarget target,
-        CancellationToken cancellationToken) => CaptureAsync(target, cancellationToken);
+    Task<IReadOnlyList<MediaRootProviderCapture>> CapturePropertiesAsync(MetadataGatheringInput target,
+        IReadOnlyDictionary<string, object?> properties, CancellationToken cancellationToken) => CaptureAsync(target, properties, cancellationToken);
 
     /// <summary>Captures the medium through every supporting provider; empty when none identifies it.</summary>
-    Task<IReadOnlyList<MediaTargetProviderCapture>> CaptureAsync(MediaTarget target,
-        CancellationToken cancellationToken);
+    Task<IReadOnlyList<MediaRootProviderCapture>> CaptureAsync(MetadataGatheringInput target,
+        IReadOnlyDictionary<string, object?> properties, CancellationToken cancellationToken);
 }

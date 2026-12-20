@@ -40,20 +40,22 @@ public sealed class VolumeSerialCaptureTests : IDisposable
 
     private static readonly MediaRootOutput FakeSchema = new("fake", 1);
 
-    private sealed class FakeVolumeProvider : IMediaTargetMetadataProvider
+    private sealed class FakeVolumeProvider : IMediaRootMetadataProvider
     {
         public IReadOnlyList<KeyValuePair<string, object>> Values { get; set; } = [];
         public Exception? Failure { get; set; }
         public Action? OnCapture { get; set; }
-        public MediaTarget? LastTarget { get; private set; }
+        public MetadataGatheringInput? LastTarget { get; private set; }
+        public IReadOnlyDictionary<string, object?>? LastProperties { get; private set; }
         public int CaptureCount { get; private set; }
 
         public bool HasProviders => true;
 
-        public Task<IReadOnlyList<MediaTargetProviderCapture>> CaptureAsync(MediaTarget target,
-            CancellationToken cancellationToken)
+        public Task<IReadOnlyList<MediaRootProviderCapture>> CaptureAsync(MetadataGatheringInput target,
+            IReadOnlyDictionary<string, object?> properties, CancellationToken cancellationToken)
         {
             LastTarget = target;
+            LastProperties = properties;
             CaptureCount++;
             cancellationToken.ThrowIfCancellationRequested();
             OnCapture?.Invoke();
@@ -62,9 +64,9 @@ public sealed class VolumeSerialCaptureTests : IDisposable
                 throw Failure;
             }
 
-            return Task.FromResult<IReadOnlyList<MediaTargetProviderCapture>>(Values.Count == 0
+            return Task.FromResult<IReadOnlyList<MediaRootProviderCapture>>(Values.Count == 0
                 ? []
-                : [new MediaTargetProviderCapture("fake", "1", "fake",
+                : [new MediaRootProviderCapture("fake", "1", "fake",
                     FakeSchema)
                 {
                     Properties = new Dictionary<string, object>(Values)
@@ -98,11 +100,11 @@ public sealed class VolumeSerialCaptureTests : IDisposable
         var root = Assert.Single(result.Documents, doc => doc.ParentId is null);
         Assert.Null(root.ParentId);
         Assert.Equal("1234-ABCD", root.Properties["VolumeSerialNumber"]?.ToString());
-        Assert.Equal(testDirectory, volume.LastTarget?.Location);
-        Assert.Equal(MediaTargetKind.OpticalDisc, volume.LastTarget?.Kind);
-        Assert.Equal("MusicDisc", volume.LastTarget?.Name);
-        Assert.Equal("MusicDisc", volume.LastTarget?.Facts?[KnownPropertyKeys.VolumeLabel]);
-        Assert.Equal("CDFS", volume.LastTarget?.Facts?[KnownPropertyKeys.DriveFormat]);
+        Assert.Equal(testDirectory, volume.LastTarget?.Path);
+        Assert.Equal(nameof(DriveType.CDRom), volume.LastProperties?[KnownPropertyKeys.DriveType]);
+        Assert.Equal("MusicDisc", volume.LastProperties?[KnownPropertyKeys.Name]);
+        Assert.Equal("MusicDisc", volume.LastProperties?[KnownPropertyKeys.VolumeLabel]);
+        Assert.Equal("CDFS", volume.LastProperties?[KnownPropertyKeys.DriveFormat]);
     }
 
     [Fact]

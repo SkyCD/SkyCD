@@ -12,7 +12,7 @@ using SkyCD.SDK.Capabilities.Media;
 namespace SkyCD.Presentation.Scanning;
 
 public sealed class FolderCatalogScanner(IScanFileSystem? fileSystem = null,
-    IMediaTargetMetadataProvider? mediaTargets = null, MediaExtensionManager? media = null)
+    IMediaRootMetadataProvider? mediaTargets = null, MediaExtensionManager? media = null)
 {
     private readonly IScanFileSystem fileSystem = fileSystem ?? new RealScanFileSystem();
     private readonly MediaExtensionManager media = media ?? new MediaExtensionManager([]);
@@ -81,7 +81,8 @@ public sealed class FolderCatalogScanner(IScanFileSystem? fileSystem = null,
             Properties = rootProperties
         };
 
-        MediaTargetFactory.Capture(rootProperties, mediaTargets, MediaTargetFactory.FromCatalogRoot(rootDoc),
+        using var metadataInput = MediaRootInputFactory.FromCatalogRoot(rootDoc);
+        MediaRootInputFactory.Capture(rootProperties, mediaTargets, metadataInput, rootName,
             cancellationToken);
 
         documents.Insert(0, rootDoc);

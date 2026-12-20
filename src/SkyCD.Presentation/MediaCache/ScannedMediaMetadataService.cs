@@ -15,7 +15,7 @@ using SkyCD.Presentation.Scanning;
 namespace SkyCD.Presentation.MediaCache;
 
 /// <summary>Stages plugin metadata for scanned media roots and their existing children.</summary>
-public sealed class ScannedMediaMetadataService(IMediaTargetMetadataProvider provider)
+public sealed class ScannedMediaMetadataService(IMediaRootMetadataProvider provider)
 {
     public bool CanCollect => provider.HasProviders;
 
@@ -30,19 +30,16 @@ public sealed class ScannedMediaMetadataService(IMediaTargetMetadataProvider pro
             if (root.Type == CatalogDocumentType.File) continue;
 
             var children = childrenByParent[root.Id].ToLookup(child => child.Name, StringComparer.Ordinal);
-            var target = MediaTargetFactory.FromCatalogRoot(root);
-            if (target.Kind == MediaTargetKind.SourceFolder)
-            {
-                // A scan without extended directory properties can still have local file addresses.
-                var location = childrenByParent[root.Id]
-                    .Select(child => child.Properties.TryGetValue(KnownPropertyKeys.FullName, out var value) ? value as string : null)
-                    .FirstOrDefault(path => path is not null && Path.IsPathFullyQualified(path));
-                if (location is not null)
-                    target = target with { Kind = MediaTargetKind.Folder, Location = Path.GetDirectoryName(location) };
-            }
+            // A scan without extended directory properties can still have local file addresses.
+            var location = childrenByParent[root.Id]
+                .Select(child => child.Properties.TryGetValue(KnownPropertyKeys.FullName, out var value) ? value as string : null)
+                .FirstOrDefault(path => path is not null && Path.IsPathFullyQualified(path));
+            using var target = MediaRootInputFactory.FromCatalogRoot(root,
+                location is null ? null : Path.GetDirectoryName(location));
 
-            if (string.IsNullOrWhiteSpace(target.Location)) continue;
-            var captures = await provider.CaptureAsync(target, cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(target.Path)) continue;
+            var captures = await provider.CaptureAsync(target,
+                MediaRootInputFactory.GatheringProperties(root.Properties, root.Name), cancellationToken).ConfigureAwait(false);
 
             foreach (var captured in captures)
             {
