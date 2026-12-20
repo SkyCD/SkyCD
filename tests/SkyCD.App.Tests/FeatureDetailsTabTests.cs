@@ -53,28 +53,23 @@ public class FeatureDetailsTabTests
 
         public IReadOnlyList<AdvancedSearchFieldContribution> AdvancedSearchFields => [];
 
-        public IReadOnlyList<EntryCommandContribution> EntryCommands => [];
-
-        public Task<bool> ExecuteEntryCommandAsync(string commandId, CatalogItem entry,
-            CancellationToken cancellationToken = default)
-        {
-            DetailsTabRequested?.Invoke(this, new EntryDetailsTabRequestEventArgs(entry.Id, "demo.details"));
-            return Task.FromResult(false);
-        }
-
         public IReadOnlyList<EntryDetailsTabContribution> GetEntryDetailsTabs(CatalogItem entry) =>
         [
             new("demo.details", "Demo", 0, () => new EntryDetailsTab(() => new object()))
         ];
 
-        public IReadOnlyCollection<MenuContribution> MenuContributions =>
+        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+
+        public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
         [
             new("demo.lend", "Lend", "Demo", 10)
         ];
 
         public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) =>
-            ExecuteEntryCommandAsync(commandId,
-                new CatalogItem("entry", "Entry", CatalogItemKind.File) { Path = "/entry", Size = 0 }, cancellationToken);
+            CancellationToken cancellationToken = default)
+        {
+            DetailsTabRequested?.Invoke(this, new EntryDetailsTabRequestEventArgs(context.Selection[0].Id, "demo.details"));
+            return Task.CompletedTask;
+        }
     }
 }

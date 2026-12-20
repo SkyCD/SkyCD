@@ -274,6 +274,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         menuExtensionManager = updatedManager ?? throw new ArgumentNullException(nameof(updatedManager));
         RebuildMenuItems();
+        RaiseToolbarItemsChanged();
         OnPropertyChanged(nameof(TopMenuItems));
         OnPropertyChanged(nameof(FileMenuItems));
         OnPropertyChanged(nameof(EditMenuItems));
@@ -4848,17 +4849,16 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool CanExecutePluginMenuContribution(MenuContribution contribution,
         IReadOnlyList<CatalogItem>? selection = null) =>
-        CanExecutePluginMenuContribution(contribution.CommandId, contribution.RequiresWritableFormat,
+        CanExecutePluginMenuContribution(contribution.RequiresWritableFormat,
             contribution.RequiresLocalFile,
             contribution.CanExecute is null ? null
                 : () => menuExtensionManager.CanExecute(contribution, new MenuCommandAvailabilityContext(
                     selection ?? GetFeatureSelection(), HasCatalogEntries())));
 
-    private bool CanExecutePluginMenuContribution(string commandId, bool requiresWritableFormat,
+    private bool CanExecutePluginMenuContribution(bool requiresWritableFormat,
         bool requiresLocalFile, Func<bool>? canExecute) =>
         (!requiresWritableFormat || IsSaveAsEnabled) &&
         (!requiresLocalFile || IsSelectedLocalFile()) &&
-        IsPluginMenuEntryCommandEnabled(commandId) &&
         (canExecute is null || canExecute());
 
     private bool HasCatalogEntries() =>
@@ -4931,14 +4931,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             : ActivePane == ActivePane.Tree ? SelectedTreeNode?.Key : SelectedBrowserItem?.Id ?? SelectedTreeNode?.Key;
 
         var menuOwner = menuExtensionManager.GetCommandOwner(commandId);
-        var owner = menuOwner as ICatalogFeaturePluginCapability;
-        var features = catalogFeatures;
-        if (owner is not null && features?.GetOwnedEntryCommand(owner, commandId) is { AppliesTo: not null } entryCommand)
-        {
-            await features.ExecuteOwnedEntryCommandAsync(owner, entryCommand.CommandId, selection);
-            return;
-        }
-
         if (pluginCommandCancellation is not null) { pluginCommandCancellation.Cancel(); return; }
         using var cancellation = new CancellationTokenSource();
         pluginCommandCancellation = cancellation;
@@ -5061,10 +5053,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         SetMenuEnabled(byKey, "file_open", IsOpenEnabled);
         SetMenuEnabled(byKey, "file_save_as", IsSaveAsEnabled);
         SetMenuEnabled(byKey, "file_export", IsExportEnabled);
-        foreach (var command in catalogFeatures?.GetEntryCommands() ?? [])
-        {
-            SetMenuEnabled(byKey, command.CommandId, CanExecuteFeatureCommand(command));
-        }
         foreach (var contribution in menuExtensionManager.GetMenuContributions())
         {
             var key = string.Equals(contribution.Location, "File", StringComparison.OrdinalIgnoreCase)
@@ -5232,8 +5220,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             Separator(),
             ..BuildFeatureMenuGroups(),
             Separator(),
-            ..BuildFeatureEntryCommandItems(),
-            Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Properties), Command = OpenPropertiesCommand }
         ]);
     }
@@ -5285,69 +5271,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ? GetSelectedTreeDocument() is { } entry ? [ToCatalogItem(entry)] : []
             : GetSelectedBrowserItems().Select(ToCatalogItem).ToArray();
 
-    private bool CanExecuteFeatureCommand(EntryCommandContribution command) =>
-        CatalogFeatureExtensionManager.CanExecute(command, GetFeatureSelection());
-
-    private IReadOnlyList<MainMenuItemViewModel> BuildFeatureEntryCommandItems()
-    {
-        // A plugin that already exposes a command through its own menu group keeps it there, so the
-        // same command is not listed twice in one context menu.
-        var groupedIds = menuExtensionManager.GetMenuContributions()
-            .Select(contribution => contribution.CommandId)
-            .Concat(menuExtensionManager.GetContextMenuContributions()
-                .Select(contribution => contribution.CommandId))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var commands = (catalogFeatures?.GetEntryCommands() ?? [])
-            .Where(command => !groupedIds.Contains(command.CommandId))
-            .ToArray();
-        if (commands.Length == 0 || GetSelectedCatalogItem() is null)
-        {
-            return [];
-        }
-
-        var items = new List<MainMenuItemViewModel>();
-        foreach (var command in commands)
-        {
-            var commandId = command.CommandId;
-            items.Add(new MainMenuItemViewModel
-            {
-                Key = commandId,
-                Header = command.Title,
-                Description = command.Description,
-                IsEnabled = CanExecuteFeatureCommand(command),
-                Command = new AsyncRelayCommand(() => ExecuteFeatureEntryCommandAsync(commandId))
-            });
-        }
-
-        return items;
-    }
-
-    private Task ExecuteFeatureEntryCommandAsync(string commandId)
-    {
-        var features = catalogFeatures;
-        return features is null
-            ? Task.CompletedTask
-            : ExecuteFeatureEntryCommandAsync(selection => features.ExecuteEntryCommandAsync(commandId, selection));
-    }
-
-    private async Task ExecuteFeatureEntryCommandAsync(Func<IReadOnlyList<CatalogItem>, Task<bool>> executeAsync)
-    {
-        var selection = GetFeatureSelection();
-        if (selection.Count == 0)
-        {
-            return;
-        }
-
-        try
-        {
-            await executeAsync(selection);
-        }
-        catch (Exception exception)
-        {
-            StatusText = LocalizationService.Current.Format(TextKeys.PluginCommandError, PresentationExceptionText.Describe(exception));
-        }
-    }
-
     private void RefreshFeatureContextMenus()
     {
         lock (viewRefreshLock)
@@ -5370,11 +5293,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private static bool IsHostMenuLocation(string location) =>
         string.Equals(location, "Tools", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(location, "File", StringComparison.OrdinalIgnoreCase);
-
-    private bool IsPluginMenuEntryCommandEnabled(string commandId) =>
-        menuExtensionManager.GetCommandOwner(commandId) is not ICatalogFeaturePluginCapability owner
-        || catalogFeatures?.GetOwnedEntryCommand(owner, commandId) is not { } command
-        || CanExecuteFeatureCommand(command);
 
     private IReadOnlyList<MainMenuItemViewModel> BuildFeatureMenuGroups()
     {
@@ -5520,8 +5438,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.CutMenu), HotKey = "Ctrl+X", InputGesture = "Ctrl+X", Command = CutCommand },
             Separator(),
             ..BuildFeatureMenuGroups(),
-            Separator(),
-            ..BuildFeatureEntryCommandItems(),
             Separator(),
             new MainMenuItemViewModel { Header = LocalizationService.Current.Get(TextKeys.Properties), Command = OpenPropertiesCommand }
         ]);

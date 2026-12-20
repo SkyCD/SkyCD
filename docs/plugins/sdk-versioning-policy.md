@@ -195,12 +195,12 @@ moved next to the host code that owns them.
 
 `IActionProvider` shipped launch/install actions per item, but no host surface ever resolved the contract,
 so a plugin could publish actions the catalog never showed. Per-item host commands come only from
-`ICatalogFeaturePluginCapability` (`EntryCommandContribution`).
+`IMenuPluginCapability.ContextMenuContributions` (`MenuContribution`).
 
 | Previous contract | SDK 3.0 replacement |
 |---|---|
-| `SkyCD.SDK.Capabilities.Actions.IActionProvider` | Removed; contribute item commands through `ICatalogFeaturePluginCapability.EntryCommands` |
-| `SkyCD.SDK.Capabilities.Actions.SkyAction` | Removed; use `EntryCommandContribution` with the plugin's own handler |
+| `SkyCD.SDK.Capabilities.Actions.IActionProvider` | Removed; contribute item commands through `IMenuPluginCapability.ContextMenuContributions` |
+| `SkyCD.SDK.Capabilities.Actions.SkyAction` | Removed; use `MenuContribution` with the plugin's own handler |
 | `SkyCD.SDK.Capabilities.Actions.Item` | Removed; entry commands receive host `CatalogItem` values |
 
 ## SDK 3.0 alpha.75 configured AI services (#2989)
