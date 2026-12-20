@@ -271,20 +271,11 @@ public sealed class PluginServiceRegistrator
             plugin.Capabilities.OfType<ICatalogFeaturePluginCapability>())),
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
-        // Capture-time settings are read from the configuration store so a persisted change applies to the
-        // next scan without restarting the host. Every medium (volume, optical disc) runs through one seam.
-        registrator.RegisterDelegate<MediaTargetExtensionManager>(resolver =>
-        {
-            var configurationStore = resolver.Resolve<PluginConfigurationStore>();
-            return new MediaTargetExtensionManager(
-                metadataProviders.Value.Select(static provider => new MediaTargetProvider(
-                    provider.PluginId, provider.PluginVersion, (IMetadataGatherer)provider.Capability)),
-                configurationStore.GetSettings, ProcessMetadataQueue,
-                resolver.Resolve<IndexWorkItemSequence>());
-        },
+        registrator.RegisterDelegate<MediaRootMetadataProvider>(resolver => new MediaRootMetadataProvider(
+                resolver.Resolve<MediaExtensionManager>(), resolver.Resolve<IndexWorkItemSequence>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
-        registrator.RegisterDelegate<IMediaTargetMetadataProvider>(
-            resolver => resolver.Resolve<MediaTargetExtensionManager>(),
+        registrator.RegisterDelegate<IMediaRootMetadataProvider>(
+            resolver => resolver.Resolve<MediaRootMetadataProvider>(),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<FileFormatManager>(resolver => new FileFormatManager(

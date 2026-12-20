@@ -16,10 +16,10 @@ namespace SkyCD.Plugin.Runtime.Tests;
 
 public sealed class VolumeCapabilityTests
 {
-    private static readonly MediaTarget Volume = new(MediaTargetKind.Volume, "E:\\", "E:\\");
+    private static readonly MetadataGatheringInput Volume = new() { Path = "E:\\" };
 
-    private static IReadOnlyList<MediaTargetProviderCapture> Capture(MediaTargetExtensionManager manager) =>
-        manager.CaptureAsync(Volume, default).GetAwaiter().GetResult();
+    private static IReadOnlyList<MediaRootProviderCapture> Capture(MediaRootMetadataProvider manager) =>
+        manager.CaptureAsync(Volume, new Dictionary<string, object?>(), default).GetAwaiter().GetResult();
 
     [Fact]
     public void AssemblyDiscoveryHonorsEnabledStateAndExposesMediaTargetCapability()
@@ -35,9 +35,9 @@ public sealed class VolumeCapabilityTests
 
         descriptor.IsEnabled = true;
         enabled.Import([plugin], [descriptor]);
-        var manager = new MediaTargetExtensionManager(enabled.SelectMany(p => p.Capabilities
+        var manager = new MediaRootMetadataProvider(enabled.SelectMany(p => p.Capabilities
             .OfType<IMetadataGatherer>()
-            .Select(capability => new MediaTargetProvider(p.Id, p.Version.ToString(), capability))));
+            .Select(capability => new MediaProvider(p.Id, p.Version.ToString(), capability))));
         var capture = Assert.Single(Capture(manager));
         Assert.Equal("fake-serial", capture.Properties["fakeSerial"]);
     }
@@ -45,9 +45,9 @@ public sealed class VolumeCapabilityTests
     [Fact]
     public void FailingProvider_IsIsolatedAndDoesNotBreakCapture()
     {
-        var manager = new MediaTargetExtensionManager([
-            new MediaTargetProvider("a", "1", new FakeVolumeCapability { Fail = true }),
-            new MediaTargetProvider("b", "1", new FakeVolumeCapability())]);
+        var manager = new MediaRootMetadataProvider([
+            new MediaProvider("a", "1", new FakeVolumeCapability { Fail = true }),
+            new MediaProvider("b", "1", new FakeVolumeCapability())]);
 
         var capture = Assert.Single(Capture(manager));
 
@@ -65,10 +65,10 @@ public sealed class VolumeCapabilityTests
                 ? new OperationCanceledException()
                 : new InvalidOperationException("Private descriptor failure")
         };
-        var manager = new MediaTargetExtensionManager([
-            new MediaTargetProvider("broken", "1", broken),
-            new MediaTargetProvider("a", "1", new FakeVolumeCapability { Text = "low" }),
-            new MediaTargetProvider("z", "1", new FakeVolumeCapability { Text = "high", Priority = 100 })]);
+        var manager = new MediaRootMetadataProvider([
+            new MediaProvider("broken", "1", broken),
+            new MediaProvider("a", "1", new FakeVolumeCapability { Text = "low" }),
+            new MediaProvider("z", "1", new FakeVolumeCapability { Text = "high", Priority = 100 })]);
         var failures = new ConcurrentBag<PluginFailure>();
         void CaptureFailure(PluginFailure failure) => failures.Add(failure);
         PluginFailure.Reported += CaptureFailure;
@@ -79,7 +79,7 @@ public sealed class VolumeCapabilityTests
             Assert.Equal("high", captures[0].Properties["fakeSerial"]);
             Assert.Equal("low", captures[1].Properties["fakeSerial"]);
             Assert.False(broken.WasCaptured);
-            Assert.Contains(failures, failure => failure.Operation == "media-target");
+            Assert.Contains(failures, failure => failure.Operation == "media");
         }
         finally
         {
@@ -90,8 +90,8 @@ public sealed class VolumeCapabilityTests
     [Fact]
     public void DescriptorCancellation_WithoutCallerCancellation_IsIsolated()
     {
-        var manager = new MediaTargetExtensionManager([
-            new MediaTargetProvider("a", "1", new FakeVolumeCapability
+        var manager = new MediaRootMetadataProvider([
+            new MediaProvider("a", "1", new FakeVolumeCapability
             {
                 DescriptorException = new OperationCanceledException()
             })]);
@@ -102,9 +102,9 @@ public sealed class VolumeCapabilityTests
     [Fact]
     public void ProvidersKeepDeterministicPrecedence()
     {
-        var manager = new MediaTargetExtensionManager([
-            new MediaTargetProvider("z", "2", new FakeVolumeCapability { Text = "z-value" }),
-            new MediaTargetProvider("a", "1", new FakeVolumeCapability { Text = "a-value" })]);
+        var manager = new MediaRootMetadataProvider([
+            new MediaProvider("z", "2", new FakeVolumeCapability { Text = "z-value" }),
+            new MediaProvider("a", "1", new FakeVolumeCapability { Text = "a-value" })]);
 
         var captures = Capture(manager);
 
@@ -114,9 +114,9 @@ public sealed class VolumeCapabilityTests
     [Fact]
     public void HigherPriorityProviderIsOrderedFirst()
     {
-        var manager = new MediaTargetExtensionManager([
-            new MediaTargetProvider("a", "1", new FakeVolumeCapability { Text = "low" }),
-            new MediaTargetProvider("z", "1", new FakeVolumeCapability { Priority = 100, Text = "high" })]);
+        var manager = new MediaRootMetadataProvider([
+            new MediaProvider("a", "1", new FakeVolumeCapability { Text = "low" }),
+            new MediaProvider("z", "1", new FakeVolumeCapability { Priority = 100, Text = "high" })]);
 
         var captures = Capture(manager);
 
@@ -127,9 +127,9 @@ public sealed class VolumeCapabilityTests
     [Fact]
     public void PluginPriorityOverridesTheTargetDescriptor()
     {
-        var manager = new MediaTargetExtensionManager([
-            new MediaTargetProvider("a", "1", new FakeVolumeCapability { Priority = 10 }),
-            new MediaTargetProvider("z", "1", new FakeVolumeCapability { Priority = -10 })
+        var manager = new MediaRootMetadataProvider([
+            new MediaProvider("a", "1", new FakeVolumeCapability { Priority = 10 }),
+            new MediaProvider("z", "1", new FakeVolumeCapability { Priority = -10 })
             {
                 PriorityOverride = 20
             }]);
@@ -142,25 +142,25 @@ public sealed class VolumeCapabilityTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        var manager = new MediaTargetExtensionManager([new MediaTargetProvider("a", "1", new FakeVolumeCapability
+        var manager = new MediaRootMetadataProvider([new MediaProvider("a", "1", new FakeVolumeCapability
             { DescriptorException = new InvalidOperationException("Must not read after cancellation") })]);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            manager.CaptureAsync(Volume, cancellation.Token));
+            manager.CaptureAsync(Volume, new Dictionary<string, object?>(), cancellation.Token));
     }
 
     [Fact]
     public async Task NullTarget_Throws()
     {
-        var manager = new MediaTargetExtensionManager([new MediaTargetProvider("a", "1", new FakeVolumeCapability())]);
+        var manager = new MediaRootMetadataProvider([new MediaProvider("a", "1", new FakeVolumeCapability())]);
 
-        await Assert.ThrowsAsync<ArgumentNullException>(() => manager.CaptureAsync(null!, default));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => manager.CaptureAsync(null!, new Dictionary<string, object?>(), default));
     }
 
     [Fact]
     public void EmptyProviderList_CapturesNothing()
     {
-        var manager = new MediaTargetExtensionManager([]);
+        var manager = new MediaRootMetadataProvider([]);
 
         Assert.False(manager.HasProviders);
         Assert.Empty(Capture(manager));
@@ -196,7 +196,7 @@ public sealed class FakeVolumeCapability : IMetadataGatherer
     public string DisplayName => "Test volume";
 
     public bool IsSupported(MetadataGatheringInput input) =>
-        input.MediaRoot?.Kind == MediaTargetKind.Volume;
+        input.FileName is null && input.Path is not null;
 
     public Task<MetadataGatheringResult> GatherAsync(MetadataTarget target, IDictionary<string, object> properties,
         CancellationToken cancellationToken)

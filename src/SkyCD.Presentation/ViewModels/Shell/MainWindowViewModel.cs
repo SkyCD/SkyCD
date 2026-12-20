@@ -213,7 +213,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private CatalogMetadataWorkflow? catalogMetadataWorkflow;
     private CancellationTokenSource? pluginCommandCancellation;
     private MediaMetadataService? mediaMetadataService;
-    private IMediaTargetMetadataProvider? mediaTargetProvider;
+    private IMediaRootMetadataProvider? mediaTargetProvider;
     private ScannedMediaMetadataService? scannedMediaMetadataService;
     private readonly SemaphoreSlim metadataPublicationGate = new(1, 1);
     private readonly CancellationTokenSource metadataLifetime = new();
@@ -233,7 +233,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private Func<string, string, Task<bool>>? deleteConfirmation;
 
     public void RefreshMediaServices(MediaExtensionManager updatedManager,
-        IMediaTargetMetadataProvider? mediaTargets = null, IndexWorkItemSequence? indexWorkItems = null,
+        IMediaRootMetadataProvider? mediaTargets = null, IndexWorkItemSequence? indexWorkItems = null,
         IReadOnlyList<ICatalogFileSource>? fileSources = null, IReadOnlySet<string>? secretNames = null)
     {
         ArgumentNullException.ThrowIfNull(updatedManager);

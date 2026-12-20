@@ -40,7 +40,7 @@ public sealed class BackgroundMediaSyncService : IAppBackgroundService, IDisposa
         Func<bool>? canSync = null,
         IMediaDriveProvider? drives = null,
         Func<MediaScanOptions, CancellationToken, CatalogScanResult>? scan = null,
-        IMediaTargetMetadataProvider? mediaTargets = null,
+        IMediaRootMetadataProvider? mediaTargets = null,
         Func<ScanTraversalOptions>? traversalFactory = null,
         MediaExtensionManager? media = null)
     {
