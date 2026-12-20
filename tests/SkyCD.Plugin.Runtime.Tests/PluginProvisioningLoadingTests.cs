@@ -37,33 +37,40 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
         workspace.Dispose();
     }
 
-    [Fact]
-    public void InstalledProvider_IsInjectedReinjectedAndDroppedAtRuntime()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InstalledProvider_IsInjectedReinjectedAndDroppedAtRuntime(bool separateRoots)
     {
         var root = workspace.CreateDirectory("plugins");
-        CopyPlugin(root, "provider", "ProvisioningProvider.dll");
-        CopyPlugin(root, "consumer", "ProvisioningConsumer.dll");
+        var providerRoot = CopyPlugin(root, "provider", "ProvisioningProvider.dll");
+        var consumerRoot = CopyPlugin(root, "consumer", "ProvisioningConsumer.dll");
+        var configuredRoots = separateRoots ? string.Join(Path.PathSeparator, consumerRoot, providerRoot) : root;
         var manager = CreateManager();
         manager.SavePluginEnabledStates([(ConsumerId, true)]);
 
-        manager.Discover(root, HostVersion);
+        manager.Discover(configuredRoots, HostVersion);
         var firstConsumerCapability = Assert.Single(Consumer(manager).Capabilities);
         var firstProviderCapability = Assert.Single(Provider(manager).Capabilities);
         Assert.Same(firstProviderCapability, Injected(firstConsumerCapability));
+        Assert.Same(firstProviderCapability, ProviderOwned(firstConsumerCapability));
+        Assert.NotSame(AssemblyLoadContext.GetLoadContext(firstProviderCapability.GetType().Assembly),
+            AssemblyLoadContext.GetLoadContext(firstConsumerCapability.GetType().Assembly));
         var namedInstance = firstConsumerCapability.GetType().GetProperty("NamedInstance")!.GetValue(firstConsumerCapability);
         Assert.Equal("NamedProviderService", namedInstance?.GetType().Name);
         Assert.False(namedInstance is IPluginCapability);
 
         // Every discovery pass rebuilds the collectible assemblies and wires the fresh consumer.
-        manager.Discover(root, HostVersion);
+        manager.Discover(configuredRoots, HostVersion);
         var secondConsumerCapability = Assert.Single(Consumer(manager).Capabilities);
         var secondProviderCapability = Assert.Single(Provider(manager).Capabilities);
         Assert.NotSame(firstConsumerCapability, secondConsumerCapability);
         Assert.Same(secondProviderCapability, Injected(secondConsumerCapability));
+        Assert.Same(secondProviderCapability, ProviderOwned(secondConsumerCapability));
 
         // Disabling the provider deactivates the consumer, which keeps the object it was given.
         manager.SavePluginEnabledStates([(ProviderId, false)]);
-        manager.Discover(root, HostVersion);
+        manager.Discover(configuredRoots, HostVersion);
         Assert.DoesNotContain(manager.Plugins, plugin => plugin.Id == ConsumerId);
         Assert.Same(secondProviderCapability, Injected(secondConsumerCapability));
 
@@ -131,6 +138,9 @@ public sealed class PluginProvisioningLoadingTests : IDisposable
 
     private static object? Injected(IPluginCapability capability) =>
         capability.GetType().GetProperty("Injected")!.GetValue(capability);
+
+    private static object? ProviderOwned(IPluginCapability capability) =>
+        capability.GetType().GetProperty("ProviderOwned")!.GetValue(capability);
 
     private static string CopyPlugin(string root, string folder, string source)
     {
