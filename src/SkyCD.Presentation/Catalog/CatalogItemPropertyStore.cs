@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Threading;
 using SkyCD.Database.CouchbaseLite;
+using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 using SkyCD.Core.Catalog;
@@ -49,11 +50,12 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
             canWrite: repository => ResolveViewModel().CanWriteLiveSources(repository),
             afterSave: (repository, generation) =>
                 ResolveViewModel().RefreshAfterPluginItemPropertyEdit(repository, generation));
-        return item.BindSave((current, cancellationToken) => SaveOnUiAsync(save, current, cancellationToken, pluginId));
+        return item.BindSave((current, cancellationToken) => SaveOnUiAsync(save, current, cancellationToken, pluginId,
+            IsCurrent(repository, generation) ? ResolveViewModel().CapturePropertiesTabUndoRecorder(repository, generation) : null));
     }
 
     private static async Task SaveOnUiAsync(CatalogItemSave save, CatalogItem item,
-        CancellationToken cancellationToken, string? pluginId)
+        CancellationToken cancellationToken, string? pluginId, Action<CatalogDocument, PropertiesCollection>? recordChanges)
     {
         if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
         {
@@ -68,7 +70,7 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
         async Task SaveAsync()
         {
             using var actor = pluginId is null ? null : CatalogActionLog.BeginPluginAction(pluginId);
-            await save.SaveAsync(item, cancellationToken);
+            await save.SaveAsync(item, cancellationToken, recordChanges);
         }
     }
 
@@ -78,18 +80,20 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
         var repository = catalog.Repository;
         return async (plan, values, cancellationToken) =>
         {
+            var recordChanges = repository is not null && IsCurrent(repository, generation)
+                ? ResolveViewModel().CapturePropertiesTabUndoRecorder(repository, generation) : null;
             if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
             {
-                return await ApplyAsync(plan, values, cancellationToken);
+                return await ApplyAsync(plan, values, cancellationToken, recordChanges);
             }
 
             var pending = await Dispatcher.UIThread.InvokeAsync(
-                () => ApplyAsync(plan, values, cancellationToken), DispatcherPriority.Normal, cancellationToken);
+                () => ApplyAsync(plan, values, cancellationToken, recordChanges), DispatcherPriority.Normal, cancellationToken);
             return await pending;
         };
 
         async Task<int> ApplyAsync(CatalogQueryPlan plan, IReadOnlyDictionary<string, object?> values,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, Action<CatalogDocument, PropertiesCollection>? recordChanges)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (repository is null || !IsCurrent(repository, generation))
@@ -105,12 +109,13 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
             }
 
             using var actor = CatalogActionLog.BeginPluginAction(pluginId);
-            return Update(repository, generation, plan, values, cancellationToken);
+            return Update(repository, generation, plan, values, cancellationToken, recordChanges);
         }
     }
 
     private int Update(CatalogDocumentRepository? repository, int generation, CatalogQueryPlan plan,
-        IReadOnlyDictionary<string, object?> values, CancellationToken cancellationToken)
+        IReadOnlyDictionary<string, object?> values, CancellationToken cancellationToken,
+        Action<CatalogDocument, PropertiesCollection>? recordChanges)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (repository is null || !IsCurrent(repository, generation))
@@ -122,6 +127,7 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
         var database = repository.Collection.Database;
         var matched = 0;
         var changed = false;
+        var edits = new List<(CatalogDocument Updated, PropertiesCollection Previous)>();
         DatabaseGate.Run(database, () =>
         {
             if (!IsCurrent(repository, generation) || !viewModel.CanWriteLiveSources(repository))
@@ -166,7 +172,9 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
 
                     if (entryChanged)
                     {
-                        repository.Save(entry.Id, entry.WithProperties(properties));
+                        var updated = entry.WithProperties(properties);
+                        repository.Save(entry.Id, updated);
+                        if (recordChanges is not null) edits.Add((updated, entry.Properties));
                         changed = true;
                     }
                 }
@@ -175,7 +183,11 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
             });
         });
 
-        if (changed)
+        if (recordChanges is not null)
+        {
+            foreach (var edit in edits) recordChanges(edit.Updated, edit.Previous);
+        }
+        else if (changed)
         {
             viewModel.RefreshAfterPluginItemPropertyEdit(repository, generation);
         }

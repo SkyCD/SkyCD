@@ -29,6 +29,23 @@ public class PropertiesCollection : SortedDictionary<string, object?>, ICouchbas
         }
     }
 
+    /// <summary>Replaces values while retaining the stored model baselines of surviving exact keys.</summary>
+    public PropertiesCollection WithValues(IDictionary<string, object?> values)
+    {
+        var result = new PropertiesCollection(values);
+        var keys = values.Keys.ToHashSet(StringComparer.Ordinal);
+        if (storedBaselines is not null)
+        {
+            result.storedBaselines = storedBaselines.Where(pair => keys.Contains(pair.Key))
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        }
+        if (malformedKeys is not null)
+        {
+            result.malformedKeys = malformedKeys.Where(keys.Contains).ToHashSet(StringComparer.Ordinal);
+        }
+        return result;
+    }
+
     private PropertiesCollection(IComparer<string> comparer)
         : base(comparer)
     {

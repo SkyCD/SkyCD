@@ -47,10 +47,10 @@ public class PropertiesWindowLayoutTests
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
 
         Assert.Contains("<TabControl", xaml, StringComparison.Ordinal);
-        Assert.Contains("Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.General}}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Properties}}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Tags}}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.CustomProperties}}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"GeneralTabContent\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"InfoTabContent\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"TagsTabContent\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Key=\"CustomPropertiesTabContent\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Text=\"{Binding Name}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("RtfText=\"{Binding Comments, Mode=TwoWay}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("IsDefault=\"True\"", xaml, StringComparison.Ordinal);
@@ -66,7 +66,6 @@ public class PropertiesWindowLayoutTests
         var table = ComponentSource.Read("SkyCD.UI.Components", "Controls", "Grids", "SkyGrid.axaml");
 
         Assert.Contains("ItemsSource=\"{Binding CustomProperties}\"", window, StringComparison.Ordinal);
-        Assert.Contains("IsVisible=\"{Binding HasCustomProperties}\"", window, StringComparison.Ordinal);
         Assert.Contains("<g:SkyGrid.PropertyCellTemplate>", window, StringComparison.Ordinal);
         Assert.Contains("<g:SkyGrid.ValueCellTemplate>", window, StringComparison.Ordinal);
         Assert.Contains("EditValueInPlace=\"True\"", window, StringComparison.Ordinal);
@@ -86,8 +85,9 @@ public class PropertiesWindowLayoutTests
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
         XNamespace avalonia = "https://github.com/avaloniaui";
-        var tab = Assert.Single(XDocument.Parse(xaml).Descendants(avalonia + "TabItem"),
-            item => ((string?)item.Attribute("Header"))?.Contains("AppUiKeys.Tags}}", StringComparison.Ordinal) == true);
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var tab = Assert.Single(XDocument.Parse(xaml).Descendants(avalonia + "DataTemplate"),
+            item => (string?)item.Attribute(x + "Key") == "TagsTabContent");
         var scrollViewer = Assert.Single(tab.Elements(avalonia + "ScrollViewer"));
 
         Assert.Contains("{Binding TagAssignments}", scrollViewer.ToString(), StringComparison.Ordinal);

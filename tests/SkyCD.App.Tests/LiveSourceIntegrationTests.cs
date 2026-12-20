@@ -523,6 +523,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal("files", files.Name);
         var original = Assert.Single(context.Catalog.GetChildrenOf(files.Id));
         Assert.Equal("file.txt", original.Name);
+        Assert.Equal($"{writer.Id}:asset", original.Id);
         Assert.Equal("asset", service.Active.Items.FindById(original.Id)!.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId));
         var moved = record with { Path = "remote/archive/file.txt" };
         await UpsertSourceAsync(host, writer.Id, moved);
@@ -1053,13 +1054,21 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     private static async Task UpsertSourceAsync(CatalogServiceHost host, string folderId, CatalogItem record)
     {
         using var catalog = host.ForPlugin("skycd.test").Active;
-        await catalog.Items.UpsertAsync(record.Kind == CatalogItemKind.Folder ? record : record.InSourceFolder("skycd.test", folderId));
+        await catalog.Items.UpsertAsync(record.Kind == CatalogItemKind.Folder ? record : record with
+        {
+            Id = $"{folderId}:{record.Id}",
+            ParentId = folderId,
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(record.Properties)
+            {
+                [KnownPropertyKeys.LiveSourceRecordId] = record.Id
+            }
+        });
     }
 
     private static async Task<bool> DeleteSourceAsync(CatalogServiceHost host, string folderId, string sourceRecordId)
     {
         using var catalog = host.ForPlugin("skycd.test").Active;
-        return await catalog.Items.DeleteAsync(CatalogItem.GetSourceItemId("skycd.test", folderId, sourceRecordId));
+        return await catalog.Items.DeleteAsync($"{folderId}:{sourceRecordId}");
     }
 
     private sealed class TestContext : IDisposable

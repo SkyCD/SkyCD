@@ -34,7 +34,7 @@ public class FeatureDetailsTabTests
 
         Assert.NotNull(requested);
         Assert.Equal("demo.details", requested.Dialog.InitialDetailsTabKey);
-        Assert.Equal("demo.details", Assert.Single(requested.Dialog.DetailsTabs).Key);
+        Assert.Equal("demo.details", Assert.Single(requested.Dialog.DetailsTabs, tab => !tab.IsCore).Key);
         requested.Dialog.Dispose();
     }
 

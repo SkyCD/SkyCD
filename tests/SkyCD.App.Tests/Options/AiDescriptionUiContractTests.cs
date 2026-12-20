@@ -26,8 +26,8 @@ public sealed class AiDescriptionUiContractTests
     public void PropertiesWindow_ShowsUnifiedDescriptionAsARowInThePropertiesList()
     {
         var xaml = ReadRepoFile("src", "SkyCD.App", "Views", "PropertiesWindow.axaml");
-        var propertiesTab = SectionOf(xaml, "<TabItem Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.Properties}}\"");
-        var generalTab = SectionOf(xaml, "<TabItem Header=\"{i18n:Translate {x:Static appLoc:AppUiKeys.General}}\"");
+        var propertiesTab = SectionOf(xaml, "<DataTemplate x:Key=\"InfoTabContent\"");
+        var generalTab = SectionOf(xaml, "<DataTemplate x:Key=\"GeneralTabContent\"");
 
         // The description row lives in the Properties list, not as a block under the comments editor.
         Assert.Contains("<g:SkyGrid x:Name=\"InfoPropertiesList\"", propertiesTab, StringComparison.Ordinal);
@@ -54,13 +54,13 @@ public sealed class AiDescriptionUiContractTests
         Assert.DoesNotContain("RowDefinitions=\"Auto,*,Auto\"", xaml, StringComparison.Ordinal);
     }
 
-    /// <summary>Returns the XAML of one tab, up to the next tab item or the tab control end.</summary>
+    /// <summary>Returns the XAML of one tab, up to the next tab content template or the resource end.</summary>
     private static string SectionOf(string xaml, string start)
     {
         var begin = xaml.IndexOf(start, StringComparison.Ordinal);
         Assert.True(begin >= 0, $"'{start}' was not found.");
-        var end = xaml.IndexOf("<TabItem ", begin + start.Length, StringComparison.Ordinal);
-        var close = xaml.IndexOf("</TabControl>", begin, StringComparison.Ordinal);
+        var end = xaml.IndexOf("<DataTemplate x:Key=", begin + start.Length, StringComparison.Ordinal);
+        var close = xaml.IndexOf("</Window.Resources>", begin, StringComparison.Ordinal);
         if (end < 0 || (close >= 0 && close < end))
         {
             end = close;

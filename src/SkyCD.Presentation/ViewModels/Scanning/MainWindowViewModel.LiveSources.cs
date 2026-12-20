@@ -260,9 +260,9 @@ public partial class MainWindowViewModel
         }
 
         var repository = registration.Repository;
-        var sourceId = record.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId) ?? throw new SourceRecordImportException();
+        var sourceId = record.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId);
+        if (string.IsNullOrWhiteSpace(sourceId)) throw new SourceRecordImportException();
         var id = record.Id;
-        if (id != LiveRecordId(registration, sourceId)) throw new SourceRecordImportException();
         var metadataQueued = false;
         await RunCatalogMutationAsync(() => DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
@@ -417,8 +417,7 @@ public partial class MainWindowViewModel
     {
         if (document.Type != CatalogDocumentType.File ||
             document.Properties.GetValueOrDefault(LiveSourceRecordId) is not string path ||
-            !path.StartsWith('/') || path.Any(char.IsControl) ||
-            !string.Equals(LiveRecordId(registration, path), document.Id, StringComparison.Ordinal))
+            !path.StartsWith('/') || path.Any(char.IsControl))
         {
             throw new InvalidLiveSourceRegistrationException();
         }
@@ -426,9 +425,6 @@ public partial class MainWindowViewModel
         RequireOwnedLiveRecord(document, registration, path);
         return path;
     }
-
-    private static string LiveRecordId(LiveCatalogRegistration registration, string sourceRecordId) =>
-        CatalogItem.GetSourceItemId(registration.PluginId, registration.FolderId, sourceRecordId);
 
     private static string[] ReadLiveSourceCatalogDirectories(string path, string name)
     {
@@ -552,6 +548,17 @@ public partial class MainWindowViewModel
         {
             await Dispatcher.UIThread.InvokeAsync(Refresh);
         }
+    }
+
+    internal Action<CatalogDocument, PropertiesCollection>? CapturePropertiesTabUndoRecorder(CatalogDocumentRepository repository, int generation)
+    {
+        if (openCatalogState?.Generation != generation || !ReferenceEquals(catalogRepository, repository) ||
+            UndoManager is not { } undo || undo.History.ScopedTransaction is not { } transaction)
+        {
+            return null;
+        }
+
+        return (document, previous) => undo.RecordPropertyChanges(document, previous, transaction);
     }
 
     internal void RefreshAfterPluginItemPropertyEdit(CatalogDocumentRepository repository, int generation)

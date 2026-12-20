@@ -113,7 +113,7 @@ public class PropertiesWindowDescriptionRowTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.True(viewModel.HasDescription);
-            Assert.NotNull(window.FindControl<Grid>("RatingRow"));
+            Assert.NotNull(window.GetVisualDescendants().OfType<Grid>().Single(control => control.Name == "RatingRow"));
             Assert.DoesNotContain(VisibleTexts(window), text => text == "Imported description");
             Assert.DoesNotContain(VisibleTexts(window), text => text == viewModel.Description!.SourceText);
             Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(),
@@ -296,8 +296,7 @@ public class PropertiesWindowDescriptionRowTests
             .Single(tab => (string?)tab.Header == LocalizationService.Current.Get(AppUiKeys.Properties));
         Dispatcher.UIThread.RunJobs();
 
-        var list = window.FindControl<SkyGrid>("InfoPropertiesList")
-            ?? Assert.Single(window.GetVisualDescendants().OfType<SkyGrid>());
+        var list = Assert.Single(window.GetVisualDescendants().OfType<SkyGrid>());
         return (window, viewModel, list);
     }
 }

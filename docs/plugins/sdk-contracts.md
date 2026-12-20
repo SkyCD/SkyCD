@@ -276,6 +276,20 @@ the file.
   writable catalog and reject `SaveAsync()` with `NotSupportedException`. A stale or disposed
   catalog rejects the save.
 
+## Catalog item Properties tabs
+
+Implement `ICatalogItemPropertiesTab` for a contributed tab and return an isolated
+`ICatalogItemPropertiesTabInstance` for each Properties session. The host validates every
+changed tab before committing any of them. Core and plugin tab instances share the same
+confirmation lifecycle. Read-only tabs can use the default change tracking and validation.
+
+Await active-catalog `CatalogItem.SaveAsync()` and `ExecuteUpdateAsync()` calls within the
+instance's `CommitAsync()` to include those item property changes in the shared undoable
+Properties operation. If a later tab fails to commit, the host keeps completed catalog
+changes in the same pending undo group during a retry and reverts them when the dialog is
+cancelled. Independent catalogs, app plugin storage, and external services have their own
+persistence lifecycles. Keep draft-only resource cleanup in `AbortAsync()` or disposal.
+
 ## Plugin icon (SDK 3.0)
 
 Options → Plugins shows one 24 px icon slot in the installed list and in the plugin details header.
@@ -355,4 +369,4 @@ dotnet test tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj -c Release \
 
 `ICatalog.ActionLog` is a read-only `IQueryableCollection<CatalogAction, string>` for committed changes to the catalog. Use LINQ filters and ordering to query the audit history, and subscribe to `Changed` to receive newly committed entries. Each entry includes the actor ID and kind, UTC timestamp, catalog collection, item ID, operation, and previous and resulting stored JSON values. Entries share the transaction with the catalog mutation and persist after a catalog closes. Every catalog implementation supplies its action log explicitly. An immutable exported or test snapshot can supply its captured history using `CatalogActionLogSnapshot`.
 
-A live source item stores its original source identifier in `Properties[KnownPropertyKeys.LiveSourceRecordId]` (`skycd.live_source_record_id`). `InSourceFolder` assigns the catalog ID and parent while retaining the original identifier in that property.
+A live source item stores its original source identifier in `Properties[KnownPropertyKeys.LiveSourceRecordId]` (`skycd.live_source_record_id`). The plugin supplies a stable catalog item ID and the source folder ID as the parent when creating the item.

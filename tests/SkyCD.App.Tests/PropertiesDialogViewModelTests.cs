@@ -17,6 +17,7 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
+using SkyCD.Presentation.ViewModels.PropertiesTabs;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -664,6 +665,33 @@ public class PropertiesDialogViewModelTests
     }
 
     [Fact]
+    public void CorePropertiesTabsCreateDistinctIsolatedInstances()
+    {
+        using var vm = new PropertiesDialogViewModel("key", "name", "icon", "comments", new PropertiesCollection());
+        vm.SetCoreTabContentFactory(_ => new object());
+        ICatalogItemPropertiesTab[] tabs =
+        [
+            new GeneralPropertiesTab(vm),
+            new InfoPropertiesTab(vm),
+            new TagsPropertiesTab(vm),
+            new CustomPropertiesTab(vm),
+            new SourceRefreshPropertiesTab(vm),
+            new PreviewPropertiesTab(vm)
+        ];
+        var instanceTypes = new HashSet<Type>();
+        foreach (var tab in tabs)
+        {
+            using var first = tab.CreateTab();
+            using var second = tab.CreateTab();
+            Assert.NotSame(first, second);
+            Assert.NotSame(first.Content, second.Content);
+            Assert.Same(first.Content, first.Content);
+            Assert.True(instanceTypes.Add(first.GetType()));
+        }
+        Assert.Equal(6, instanceTypes.Count);
+    }
+
+    [Fact]
     public void InitializeDetailsTabs_AddsContributionsAndDisposesThemWithTheDialog()
     {
         var disposed = false;
@@ -676,7 +704,7 @@ public class PropertiesDialogViewModelTests
 
         vm.InitializeDetailsTabs([contribution]);
 
-        var tab = Assert.Single(vm.DetailsTabs);
+        var tab = Assert.Single(vm.DetailsTabs, tab => !tab.IsCore);
         Assert.Equal("demo.details", tab.Key);
         Assert.Equal("Demo", tab.Title);
         Assert.Equal("content", tab.Content);
@@ -706,7 +734,7 @@ public class PropertiesDialogViewModelTests
 
         vm.InitializeDetailsTabs([failing, healthy]);
 
-        Assert.Equal("demo.details", Assert.Single(vm.DetailsTabs).Key);
+        Assert.Equal("demo.details", Assert.Single(vm.DetailsTabs, tab => !tab.IsCore).Key);
     }
 
     [Fact]
@@ -780,7 +808,7 @@ public class PropertiesDialogViewModelTests
         vm.InitializeDetailsTabs([first]);
         vm.InitializeDetailsTabs([second]);
 
-        Assert.Equal("demo.second", Assert.Single(vm.DetailsTabs).Key);
+        Assert.Equal("demo.second", Assert.Single(vm.DetailsTabs, tab => !tab.IsCore).Key);
     }
 
     [Fact]
