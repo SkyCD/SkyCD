@@ -6,7 +6,6 @@ namespace SkyCD.Presentation.ViewModels.PropertiesTabs;
 internal interface IPropertiesCatalogEdit
 {
     void CommitGeneral(bool nameChanged, bool commentsChanged, bool ratingChanged);
-    void CommitTags();
     void CommitCustomProperties(IReadOnlyDictionary<string, string?> changes);
     void CommitSourceRefresh();
 }

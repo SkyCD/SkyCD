@@ -38,6 +38,7 @@ internal static class CatalogImport
         {
             Properties = CatalogPropertiesProjection.ExtractFromPayload(payload, reportPropertyFallback)
         };
+        LegacyCatalogTagMigration.MigrateImported(catalogProperties.Properties, entries);
         if (reportMalformedTypedProperty is not null)
         {
             foreach (var key in catalogProperties.Properties.MalformedTypedPropertyKeys)
@@ -55,9 +56,8 @@ internal static class CatalogImport
             beforeReplace?.Invoke(entries);
         }
 
-        var tags = ExtractTagDefinitions(payload);
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-        var tagRepository = (TagDocumentRepository)repositories.For<TagDocument>();
+        var tagRepository = (LegacyTagDocumentRepository)repositories.For<TagDocument>();
         var propertiesRepository = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
         var database = catalog.Collection.Database;
         DatabaseGate.Run(database, () =>
@@ -67,7 +67,7 @@ internal static class CatalogImport
                 DatabaseGate.InBatch(database, () =>
                 {
                     WriteEntriesInBatch(catalog, entries, cancellationToken, progress);
-                    CatalogTagDefinitionRestoreService.Replace(tagRepository, tags);
+                    LegacyCatalogTagMigration.ClearLegacyDefinitions(tagRepository);
                     propertiesRepository.Replace(catalogProperties.Properties);
                     cancellationToken.ThrowIfCancellationRequested();
                 });
@@ -255,43 +255,6 @@ internal static class CatalogImport
         }
 
         return JsonSerializer.SerializeToElement(value);
-    }
-
-    internal static IReadOnlyList<TagDocument> ExtractTagDefinitions(object? payload)
-    {
-        if (!CatalogPayloadMetadata.TryGetValue(payload, CatalogScopeDataService.TagDefinitionsName, out var definitions))
-        {
-            return [];
-        }
-
-        if (definitions.ValueKind != JsonValueKind.Array)
-        {
-            throw new InvalidCatalogPayloadException();
-        }
-
-        var tags = new List<TagDocument>();
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var definition in definitions.EnumerateArray())
-        {
-            if (definition.ValueKind != JsonValueKind.Object ||
-                !definition.TryGetProperty("id", out var idElement) || idElement.ValueKind != JsonValueKind.String ||
-                !definition.TryGetProperty("name", out var nameElement) || nameElement.ValueKind != JsonValueKind.String)
-            {
-                throw new InvalidCatalogPayloadException();
-            }
-
-            var id = idElement.GetString();
-            var name = nameElement.GetString()?.Trim();
-            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name) || !ids.Add(id) || !names.Add(name))
-            {
-                throw new InvalidCatalogPayloadException();
-            }
-
-            tags.Add(new TagDocument { Id = id, Name = name });
-        }
-
-        return tags;
     }
 
     private static bool TryExtractRows(object? payload, out IReadOnlyList<Dictionary<string, object?>> rows)

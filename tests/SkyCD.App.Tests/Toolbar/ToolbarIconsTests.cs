@@ -81,7 +81,8 @@ public sealed class ToolbarIconsTests : IDisposable
     {
         var glyphs = ReadGlyphDictionary();
 
-        Assert.Equal(ToolbarCommandIds.All.Count, glyphs.Count);
+        Assert.Equal(ToolbarCommandIds.All.Count + 1, glyphs.Count);
+        Assert.Contains(ToolbarIconKeys.Tags, glyphs.Keys);
         Assert.Equal(glyphs.Count, glyphs.Values.Distinct(StringComparer.Ordinal).Count());
         foreach (var (key, path) in glyphs)
         {

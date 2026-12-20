@@ -211,10 +211,11 @@ public sealed class LiveSourceIntegrationTests : IDisposable
     public void CatalogActionLogIncludesTagsCollectionsAndCatalogProperties()
     {
         using var context = new TestContext();
-        var tags = (TagDocumentRepository)context.Repositories.For<TagDocument>();
+        var tags = (LegacyTagDocumentRepository)context.Repositories.For<TagDocument>();
         var collections = (VirtualCollectionDocumentRepository)context.Repositories.For<VirtualCollectionDocument>();
         var properties = (CatalogPropertiesDocumentRepository)context.Repositories.For<CatalogPropertiesDocument>();
-        var tag = tags.CreateTag("Audit tag");
+        var tag = new TagDocument { Id = "audit-tag", Name = "Audit tag" };
+        tags.Save(tag.Id, tag);
         Assert.True(tags.Delete(tag.Id));
         var collection = collections.CreateCollection("Audit collection");
         Assert.True(collections.Delete(collection.Id));

@@ -39,9 +39,9 @@ public sealed class TypedJsonCatalogHostTests
         Assert.IsAssignableFrom<IFileExporter>(formats.GetWriterForFormat(JsonFormat));
 
         await new CatalogSaveService(formats).ExportAsync(target, JsonFormat, CreateEntries(), [],
-            tagDefinitions: [CreateTag()]);
+            catalogProperties: CreateTagProperties());
 
-        await AssertJsonV1Async(target);
+        await AssertJsonV1Async(target, migrated: false);
     }
 
     [Fact]
@@ -68,17 +68,17 @@ public sealed class TypedJsonCatalogHostTests
         Assert.IsAssignableFrom<IFileExporter>(formats.GetWriterForFormat(JsonFormat));
         Assert.True(await new CatalogSaveService(formats).SaveAsync(source, CreateEntries(), [],
             _ => Task.FromResult(true), selectedFormatId: AscdFormat,
-            tagDefinitions: [CreateTag()]));
+            catalogProperties: CreateTagProperties()));
 
         var result = await new CatalogConversion(formats)
             .ConvertAsync(source, target, AscdFormat, JsonFormat, overwrite: false, CancellationToken.None);
 
         Assert.Equal(AscdFormat, result.InputFormatId);
         Assert.Equal(JsonFormat, result.OutputFormatId);
-        await AssertJsonV1Async(target);
+        await AssertJsonV1Async(target, migrated: true);
     }
 
-    private static TagDocument CreateTag() => new() { Id = "favorite", Name = "Favorite" };
+    private static PropertiesCollection CreateTagProperties() => new() { ["tagDefinitions"] = new[] { new { id = "favorite", name = "Favorite" } } };
 
     private static CatalogDocument[] CreateEntries() =>
     [
@@ -97,14 +97,14 @@ public sealed class TypedJsonCatalogHostTests
         }
     ];
 
-    private static async Task AssertJsonV1Async(string path)
+    private static async Task AssertJsonV1Async(string path, bool migrated)
     {
         await using var stream = File.OpenRead(path);
         using var output = await JsonDocument.ParseAsync(stream);
         var envelope = output.RootElement;
         Assert.Equal("skycd.catalog.v1", envelope.GetProperty("schemaVersion").GetString());
         var payload = envelope.GetProperty("payload");
-        Assert.Equal("favorite", Assert.Single(payload.GetProperty("tagDefinitions").EnumerateArray())
+        Assert.Equal("favorite", Assert.Single(payload.GetProperty(migrated ? "skycd.tag_definitions" : "tagDefinitions").EnumerateArray())
             .GetProperty("id").GetString());
         var nodes = payload.GetProperty("nodes").EnumerateArray().ToArray();
         Assert.Equal(2, nodes.Length);

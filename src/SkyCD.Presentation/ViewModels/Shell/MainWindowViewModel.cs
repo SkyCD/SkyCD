@@ -49,7 +49,6 @@ using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Core.UndoRedo;
 using SkyCD.Core.BackgroundServices;
-using SkyCD.Presentation.Tags;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Presentation.Collections;
@@ -153,8 +152,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private OpenCatalogState? openCatalogState;
     private CatalogFeatureExtensionManager? catalogFeatures;
     private readonly CatalogEditSession? editSession;
-    private readonly CatalogTagService? tagService;
-    private readonly TagDocumentRepository? tagRepository;
     private readonly VirtualCollectionService? collectionService;
     private readonly VirtualCollectionDocumentRepository? collectionRepository;
     private readonly Func<ScanTraversalOptions>? scanTraversalFactory;
@@ -205,7 +202,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public event EventHandler<OptionsDialogRequestedEventArgs>? OptionsRequested;
     public event EventHandler? DetailsColumnsChanged;
     public event EventHandler<PropertiesDialogRequestedEventArgs>? PropertiesRequested;
-    public event EventHandler<TagsDialogRequestedEventArgs>? TagsRequested;
     public event EventHandler? ExitRequested;
     public event EventHandler? FocusBrowserRequested;
     public event EventHandler? FocusTreeRequested;
@@ -386,10 +382,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                                  ?? throw new InvalidOperationException(
                                      "Catalog repository must be CatalogDocumentRepository.");
         editSession = new CatalogEditSession(this.catalogRepository, undoManager);
-        this.tagRepository = CreateTagDocuments(this.catalogRepository);
-        this.tagService = this.tagRepository is not null
-            ? new CatalogTagService(this.catalogRepository, this.tagRepository)
-            : null;
         this.collectionRepository = CreateCollectionDocuments(this.catalogRepository);
         this.captureMetadataQueue = OpenSiblingRepository<CaptureMetadataQueueDocument,
             CaptureMetadataQueueRepository>(this.catalogRepository);
@@ -446,10 +438,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             if (openCatalogState is not null)
             {
                 openCatalogState.UnsavedChangesChanged -= OnOpenCatalogUnsavedChangesChanged;
+                openCatalogState.CatalogPropertiesChanged -= OnCatalogPropertiesChanged;
             }
 
             openCatalogState = state;
             state.UnsavedChangesChanged += OnOpenCatalogUnsavedChangesChanged;
+            state.CatalogPropertiesChanged += OnCatalogPropertiesChanged;
         }
 
         catalogSourceHost = sourceHost;
@@ -464,6 +458,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (!isDisposed && openCatalogState is { } state)
         {
             IsDirtyDocument = state.HasUnsavedChanges;
+        }
+    }
+
+    private void OnCatalogPropertiesChanged(object? sender, EventArgs e)
+    {
+        if (!isDisposed && openCatalogState is { Repository: { } repository } state)
+        {
+            RefreshAfterPluginItemPropertyEdit(repository, state.Generation);
         }
     }
 
@@ -812,12 +814,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     /// through a fixed-arity private constructor, so new services must be wired
     /// internally rather than as extra parameters.
     /// </summary>
-    private static TagDocumentRepository? CreateTagDocuments(CatalogDocumentRepository catalog) =>
-        OpenSiblingRepository<TagDocument, TagDocumentRepository>(catalog);
-
     /// <summary>
     /// Builds the background-sync traversal policy from persisted scan settings, opening the
-    /// sibling repositories on the catalog database like <see cref="CreateTagDocuments"/>.
+    /// sibling repositories on the catalog database for the active catalog.
     /// </summary>
     private static Func<ScanTraversalOptions>? CreateScanTraversalFactory(CatalogDocumentRepository catalog)
     {
@@ -946,6 +945,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _ = SuspendBackgroundMediaSyncAsync();
         localizationSubscription.Dispose();
         openCatalogState?.UnsavedChangesChanged -= OnOpenCatalogUnsavedChangesChanged;
+        openCatalogState?.CatalogPropertiesChanged -= OnCatalogPropertiesChanged;
         if (catalogFeatures is not null)
         {
             catalogFeatures.DetailsTabRequested -= OnCatalogFeatureDetailsTabRequested;
@@ -983,22 +983,17 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             throw new InvalidOperationException("Catalog repository must be CatalogDocumentRepository.");
         }
 
-        if (repositoryManager.For<TagDocument>() is not TagDocumentRepository tags)
-        {
-            throw new InvalidOperationException("Tag repository must be TagDocumentRepository.");
-        }
-
         if (repositoryManager.For<CatalogPropertiesDocument>() is not CatalogPropertiesDocumentRepository catalogProperties)
         {
             throw new InvalidOperationException("Catalog properties repository must be CatalogPropertiesDocumentRepository.");
         }
 
+        LegacyCatalogTagMigration.MigrateWorkingCatalog(repository, catalogProperties);
         var collections = repositoryManager.For<VirtualCollectionDocument>();
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
             DeleteDocuments(repository.Collection, repository.GetAll().Select(static entry => entry.Id));
             DeleteDocuments(collections.Collection, collections.GetAll().Select(static collection => collection.Id));
-            DeleteDocuments(tags.Collection, tags.GetAll().Select(static tag => tag.Id));
             DeleteDocuments(catalogProperties.Collection,
                 catalogProperties.GetAll().Select(static document => document.Id));
             repository.InvalidateSnapshot();
@@ -1781,7 +1776,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RevealRestoredTreeNode();
         RefreshBrowserItemsForSelection();
         RestoreHistorySelection(selectedIds);
-        RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
         IsDirtyDocument = UndoManager.IsDirty;
         openCatalogState?.NotifyLiveSourceFoldersChanged();
@@ -1816,7 +1810,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTreeNodes();
         RefreshBrowserItemsForSelection();
         RestoreHistorySelection(selectedIds);
-        RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
         IsDirtyDocument = UndoManager.IsDirty;
         openCatalogState?.NotifyLiveSourceFoldersChanged();
@@ -1997,8 +1990,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 {
                     await StageMetadataAsync(prepared, catalog, progress, token, traversal, metadata, members, includeMetadata);
                     token.ThrowIfCancellationRequested();
-                    var publishedWithTags = metadata.Where(item => item.Value.ContainsKey(KnownPropertyKeys.Tags))
-                        .Select(item => item.Key).ToArray();
                     var enriched = IndexedCatalogEntries.AddToScan(
                         catalogRepository is null ? prepared : documents, prepared, members, token);
                     if (catalogRepository is { } repository)
@@ -2034,8 +2025,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                         }
 
                         if (skipped) return default!;
-                        if (ApplyPluginTags(publishedWithTags.Select(id => repository.Get(id)).OfType<CatalogDocument>().ToArray()))
-                            RefreshBrowserItemsForSelection();
                     }
                     else
                     {
@@ -3697,100 +3686,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshBrowserItemsForSelection();
     }
 
-    private bool IsTaggingEnabled() =>
-        tagService is not null && GetSelectedBrowserItems().Count > 0;
-
-    /// <summary>
-    /// Tri-state bulk tag toggle: when every selected entry already carries the
-    /// tag it is removed from all of them, otherwise it is added to the entries
-    /// missing it. Unrelated tags are never touched.
-    /// </summary>
-    [RelayCommand(CanExecute = nameof(IsTaggingEnabled))]
-    private void ToggleTagForEntries(string? tagId)
-    {
-        var targets = GetSelectedBrowserItems();
-        if (tagService is null || targets.Count == 0 || string.IsNullOrWhiteSpace(tagId))
-        {
-            return;
-        }
-
-        var tagName = tagService.GetTags()
-            .FirstOrDefault(tag => string.Equals(tag.Id, tagId, StringComparison.Ordinal))?.Name ?? tagId;
-        var oldById = targets.ToDictionary(
-            target => target.Id,
-            target => (IReadOnlyList<string>)tagService.GetEntryTagIds(target.Id));
-        var allAssigned = oldById.Values.All(ids => ids.Contains(tagId, StringComparer.Ordinal));
-        var changes = new Dictionary<string, (IReadOnlyList<string> OldTagIds, IReadOnlyList<string> NewTagIds)>(StringComparer.Ordinal);
-        var affectedCount = 0;
-
-        foreach (var target in targets)
-        {
-            var oldIds = oldById[target.Id];
-            IReadOnlyList<string> newIds = allAssigned
-                ? oldIds.Where(id => !string.Equals(id, tagId, StringComparison.Ordinal)).ToArray()
-                : oldIds.Contains(tagId, StringComparer.Ordinal)
-                    ? oldIds
-                    : [.. oldIds, tagId];
-            if (!oldIds.SequenceEqual(newIds, StringComparer.Ordinal))
-            {
-                tagService.SetEntryTags(target.Id, newIds);
-                changes[target.Id] = (oldIds, newIds);
-                affectedCount++;
-            }
-        }
-
-        if (changes.Count > 0)
-        {
-            UndoManager?.RecordTagsBatchChange(changes);
-        }
-
-        ShowTransientStatus(allAssigned
-            ? LocalizationService.Current.Format(TextKeys.TagRemovedFromItems, tagName, affectedCount)
-            : LocalizationService.Current.Format(TextKeys.TagAddedToItems, tagName, affectedCount));
-
-        UpdateUndoRedoState();
-        MarkCatalogEdited(isUndoRecorded: true);
-        RefreshTagsMenuItems();
-        RefreshBrowserItemsForSelection(selectionToRestore: targets);
-    }
-
-    private (int Assigned, int Total) GetTagAssignmentCounts(string tagId)
-    {
-        var targets = GetSelectedBrowserItems();
-        if (tagService is null || targets.Count == 0)
-        {
-            return (0, 0);
-        }
-
-        var assigned = targets.Count(target =>
-            tagService.GetEntryTagIds(target.Id).Contains(tagId, StringComparer.Ordinal));
-        return (assigned, targets.Count);
-    }
-
-    [RelayCommand]
-    private void OpenTagsDialog()
-    {
-        if (tagService is null || tagRepository is null || catalogRepository is null)
-        {
-            return;
-        }
-
-        var dialog = new TagsDialogViewModel(
-            tagService,
-            UndoManager,
-            catalogRepository,
-            tagRepository,
-            onChanged: () =>
-            {
-                MarkCatalogEdited(isUndoRecorded: true);
-                UpdateUndoRedoState();
-                RefreshTagsMenuItems();
-                RefreshBrowserItemsForSelection();
-            },
-            navigate: NavigateToDocument);
-        TagsRequested?.Invoke(this, new TagsDialogRequestedEventArgs { Dialog = dialog });
-    }
-
     private void NavigateToDocument(CatalogDocument document)
     {
         NavigateToFindResult(new CatalogFindResult(document, string.Empty, string.Empty));
@@ -3926,13 +3821,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 propertyValueLocalizer,
                 document?.Size,
                 document?.HasKnownSize ?? false);
-            if (tagService is not null)
-            {
-                dialog.InitializeTags(
-                    tagService.GetTags().Select(tag => (tag.Id, tag.Name)),
-                    tagService.GetEntryTagIds(SelectedBrowserItem.Id));
-            }
-
             if (catalogMetadataWorkflow is not null)
             {
                 dialog.InitializeDescription(catalogMetadataWorkflow, SelectedBrowserItem.Id);
@@ -4401,8 +4289,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTopMenuState();
         FillMissingDataCommand.NotifyCanExecuteChanged();
         ApplyBrowserItemStatusCommand.NotifyCanExecuteChanged();
-        ToggleTagForEntriesCommand.NotifyCanExecuteChanged();
-        RefreshTagsMenuItems();
         RefreshCollectionsMenuItems();
         RefreshFeatureContextMenus();
         ToggleCollectionForEntriesCommand.NotifyCanExecuteChanged();
@@ -4443,8 +4329,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             RefreshTopMenuState();
             FillMissingDataCommand.NotifyCanExecuteChanged();
             ApplyBrowserItemStatusCommand.NotifyCanExecuteChanged();
-            ToggleTagForEntriesCommand.NotifyCanExecuteChanged();
-            RefreshTagsMenuItems();
             RefreshCollectionsMenuItems();
             RefreshFeatureContextMenus();
             ToggleCollectionForEntriesCommand.NotifyCanExecuteChanged();
@@ -5068,13 +4952,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             Separator(),
             new MainMenuItemViewModel
             {
-                Key = "edit_tags",
-                Header = LocalizationService.Current.Get(AppUiKeys.Tags),
-                Description = LocalizationService.Current.Get("core.menu.commands.tags_menu"),
-                Items = BuildTagsMenuItems()
-            },
-            new MainMenuItemViewModel
-            {
                 Header = LocalizationService.Current.Get(TextKeys.View),
                 Description = LocalizationService.Current.Get("core.menu.commands.view_menu"),
                 Items =
@@ -5609,57 +5486,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             }));
 
         return statusItems;
-    }
-
-    /// <summary>
-    /// Builds the Tags context submenu with one tri-state toggle per reusable
-    /// tag (checked when all selected entries carry it, partial when only
-    /// some do) plus the manager dialog entry.
-    /// </summary>
-    private IReadOnlyList<MainMenuItemViewModel> BuildTagsMenuItems()
-    {
-        var items = new List<MainMenuItemViewModel>();
-        if (tagService is null)
-        {
-            items.Add(new MainMenuItemViewModel
-            {
-                Header = LocalizationService.Current.Get(AppUiKeys.Tags),
-                IsEnabled = false
-            });
-            return items;
-        }
-
-        foreach (var tag in tagService.GetTags())
-        {
-            var (assigned, total) = GetTagAssignmentCounts(tag.Id);
-            var icon = total == 0 || assigned == 0 ? "☐" : assigned == total ? "☑" : "◐";
-            items.Add(new MainMenuItemViewModel
-            {
-                Header = tag.Name,
-                Icon = icon,
-                Command = ToggleTagForEntriesCommand,
-                CommandParameter = tag.Id,
-                IsEnabled = total > 0
-            });
-        }
-
-        if (items.Count > 0)
-        {
-            items.Add(Separator());
-        }
-
-        items.Add(new MainMenuItemViewModel
-        {
-            Header = LocalizationService.Current.Get(AppUiKeys.ManageTags),
-            Command = OpenTagsDialogCommand
-        });
-        return items;
-    }
-
-    private void RefreshTagsMenuItems()
-    {
-        var parent = browserContextMenuItems.FirstOrDefault(item => string.Equals(item.Key, "edit_tags", StringComparison.Ordinal));
-        parent?.Items = BuildTagsMenuItems();
     }
 
     private bool IsCollectionMembershipEnabled() =>

@@ -22,14 +22,11 @@ public sealed partial class CatalogSaveHostApi(
 {
     private CatalogScopeSnapshot CaptureScope(RepositoryManager catalogRepositories)
     {
-        var tags = ((TagDocumentRepository)catalogRepositories.For<TagDocument>()).GetOrdered();
         var items = CatalogScopeDataService.Collect(
             ((VirtualCollectionDocumentRepository)catalogRepositories.For<VirtualCollectionDocument>()).GetOrdered(),
-            ((StatusVariantDocumentRepository)catalogRepositories.For<StatusVariantDocument>()).GetOrdered(),
-            tags);
-        return new CatalogScopeSnapshot(items, tags);
+            ((StatusVariantDocumentRepository)catalogRepositories.For<StatusVariantDocument>()).GetOrdered());
+        return new CatalogScopeSnapshot(items);
     }
 
-    private sealed record CatalogScopeSnapshot(IReadOnlyList<FileFormatDataLossItem> Items,
-        IReadOnlyList<TagDocument> Tags);
+    private sealed record CatalogScopeSnapshot(IReadOnlyList<FileFormatDataLossItem> Items);
 }

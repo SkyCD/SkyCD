@@ -80,7 +80,7 @@ public sealed partial class NativeAscdCatalogStreamTests
         using var connection = database.Connect("default", workspace.GetPath("profile"));
         var repositories = new RepositoryManager(database);
         var catalog = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
-        var tags = Assert.IsType<TagDocumentRepository>(repositories.For<TagDocument>());
+        var tags = Assert.IsType<LegacyTagDocumentRepository>(repositories.For<TagDocument>());
         tags.Save("old-tag", new TagDocument { Id = "old-tag", Name = "Old tag" });
 
         var native = LegacyAscdReaderFixture.CreateReader();
@@ -128,9 +128,10 @@ public sealed partial class NativeAscdCatalogStreamTests
                 })
             }
         ];
-        var scope = CatalogScopeDataService.Collect([], [], [tag]);
+        var scope = CatalogScopeDataService.Collect([], []);
         var catalogProperties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
         {
+            ["tagDefinitions"] = new[] { new { id = tag.Id, name = tag.Name } },
             ["locationDefinitions"] = new List<object?>
             {
                 new Dictionary<string, object?>(StringComparer.Ordinal)
@@ -148,7 +149,7 @@ public sealed partial class NativeAscdCatalogStreamTests
             {
                 Assert.Equal("propertyNameOlderReaderCompatibility", Assert.Single(preview.Items).Name);
                 return Task.FromResult(true);
-            }, selectedFormatId: "advanced-skycd", tagDefinitions: [tag], catalogProperties: catalogProperties));
+            }, selectedFormatId: "advanced-skycd", catalogProperties: catalogProperties));
 
         var content = await ReadCompressedAsync(file);
         var lines = content.Split('\n', StringSplitOptions.RemoveEmptyEntries)
@@ -192,8 +193,8 @@ public sealed partial class NativeAscdCatalogStreamTests
         var location = Assert.IsType<Dictionary<string, object?>>(photo.Properties["skycd.item_location"]);
         Assert.Equal("room", location["sourceId"]);
         Assert.False(photo.Properties.ContainsKey("LocationId"));
-        Assert.Equal(tag.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(photo.Properties["Tags"])));
-        Assert.Equal(tag.Name, Assert.Single(tags.GetAll()).Name);
+        Assert.Equal(tag.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(photo.Properties[LegacyCatalogTagMigration.AssignmentsKey])));
+        Assert.Empty(tags.GetAll());
         var storedProperties = ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())
             .ReadProperties();
         var definitions = Assert.IsAssignableFrom<IEnumerable<object?>>(
@@ -212,7 +213,7 @@ public sealed partial class NativeAscdCatalogStreamTests
         using var connection = database.Connect("default", workspace.GetPath("profile"));
         var repositories = new RepositoryManager(database);
         var catalog = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
-        var tags = Assert.IsType<TagDocumentRepository>(repositories.For<TagDocument>());
+        var tags = Assert.IsType<LegacyTagDocumentRepository>(repositories.For<TagDocument>());
         catalog.Save("original", new CatalogDocument { Id = "original", Name = "Original" });
         tags.Save("original-tag", new TagDocument { Id = "original-tag", Name = "Original tag" });
         var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);

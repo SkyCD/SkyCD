@@ -180,7 +180,7 @@ public sealed class SaveDataLossTests
             },
             new() { Id = "folder", Name = "Folder", ParentId = "disc", Type = CatalogDocumentType.Folder }
         ];
-        var scope = CatalogScopeDataService.Collect([], [], []);
+        var scope = CatalogScopeDataService.Collect([], []);
 
         if (ascd)
         {
@@ -594,6 +594,19 @@ public sealed class SaveDataLossTests
         new XmlListExportPlugin()
 #endif
     ];
+
+    [Fact]
+    public async Task CatalogMetadataLossIsReportedForWriterWithoutPropertySupport()
+    {
+        var formats = new FileFormatManager([new LossyWriterFixture()]);
+        var catalog = new CatalogItemCollection([], new SkyCD.SDK.Properties.PropertiesCollection
+        {
+            ["skycd.tag_definitions"] = new[] { new { id = "favorite", name = "Favorite" } }
+        });
+        var loss = await formats.AssessDataLossAsync("lossy-fixture", "catalog.lossy", catalog, [], CancellationToken.None);
+        Assert.Contains(loss, item => item.Category == FileFormatDataLossCategories.CatalogMetadata &&
+            item.Name == "skycd.tag_definitions");
+    }
 
     private sealed class LossyWriterFixture : IFileWriter
     {

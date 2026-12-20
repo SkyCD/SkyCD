@@ -3,7 +3,7 @@ using SkyCD.Documents.Repository;
 
 namespace SkyCD.Documents;
 
-[CouchbaseDocument("tags", repositoryType: typeof(TagDocumentRepository))]
+[CouchbaseDocument("tags", repositoryType: typeof(LegacyTagDocumentRepository))]
 public sealed class TagDocument
 {
     [Id] public string Id { get; set; } = string.Empty;

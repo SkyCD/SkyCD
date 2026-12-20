@@ -1,3 +1,4 @@
+using SkyCD.Core.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +10,6 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
-using SkyCD.Presentation.Tags;
 using SkyCD.Presentation.UndoRedo.Actions;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.TestSupport;
@@ -34,8 +34,6 @@ public sealed class CatalogDocumentUpdatePreservationTests : IDisposable
             new CouchbaseServiceRegistrator().RegisterServices(Container);
             var repositories = Container.Resolve<RepositoryManager>();
             Catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-            Tags = (TagDocumentRepository)repositories.For<TagDocument>();
-            TagService = new CatalogTagService(Catalog, Tags);
             Seed();
         }
 
@@ -43,9 +41,7 @@ public sealed class CatalogDocumentUpdatePreservationTests : IDisposable
 
         public CatalogDocumentRepository Catalog { get; }
 
-        public TagDocumentRepository Tags { get; }
 
-        public CatalogTagService TagService { get; }
 
         private void Seed()
         {
@@ -259,12 +255,14 @@ public sealed class CatalogDocumentUpdatePreservationTests : IDisposable
     }
 
     [Fact]
-    public void CatalogTagStorage_PreservesEveryOtherField()
+    public void CatalogPropertyUpdate_PreservesEveryOtherField()
     {
         using var stack = new Stack();
-        var tag = stack.TagService.CreateTag("Favorites");
-
-        stack.TagService.SetEntryTags(EntryId, [tag.Id]);
+        var item = stack.Catalog.Get(EntryId)!;
+        stack.Catalog.Save(EntryId, item.WithProperties(new PropertiesCollection(item.Properties)
+        {
+            [LegacyCatalogTagMigration.AssignmentsKey] = new List<string> { "favorite" }
+        }));
 
         var updated = stack.Catalog.Get(EntryId)!;
         AssertUnchangedFields(updated);
@@ -273,7 +271,7 @@ public sealed class CatalogDocumentUpdatePreservationTests : IDisposable
         Assert.Equal("ASCD-Legacy", updated.UnresolvedAscdStatus);
         Assert.Equal("old-comment", updated.Properties["Comment"]);
         var storedTags = Assert.IsAssignableFrom<IEnumerable<object?>>(
-            updated.Properties[CatalogTagStorage.TagsPropertyKey]);
-        Assert.Equal([tag.Id], storedTags.Select(value => value?.ToString()));
+            updated.Properties[LegacyCatalogTagMigration.AssignmentsKey]);
+        Assert.Equal(["favorite"], storedTags.Select(value => value?.ToString()));
     }
 }

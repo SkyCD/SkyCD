@@ -533,7 +533,7 @@ public sealed partial class CliHostTests
         Assert.True(exported.ExitCode == CliExitCodes.Success, error.ToString());
         using var roundTrip = JsonDocument.Parse(await File.ReadAllTextAsync(roundTripPath));
         var payload = roundTrip.RootElement.GetProperty("payload");
-        Assert.Equal("Favorite", payload.GetProperty("tagDefinitions")[0].GetProperty("name").GetString());
+        Assert.Equal("Favorite", payload.GetProperty("skycd.tag_definitions")[0].GetProperty("name").GetString());
         Assert.Equal("Root", payload.GetProperty("nodes")[0].GetProperty("name").GetString());
     }
 
@@ -582,7 +582,7 @@ public sealed partial class CliHostTests
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         using var converted = JsonDocument.Parse(await File.ReadAllTextAsync(outputPath));
         Assert.Equal("tag-favorites", converted.RootElement.GetProperty("payload")
-            .GetProperty("tagDefinitions")[0].GetProperty("id").GetString());
+            .GetProperty("skycd.tag_definitions")[0].GetProperty("id").GetString());
         Assert.Empty(error.ToString());
     }
 

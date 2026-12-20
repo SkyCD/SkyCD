@@ -41,7 +41,7 @@ internal sealed class CatalogWriteSource
     private readonly SdkProperties assessmentProperties;
     private readonly SdkProperties outputProperties;
 
-    public CatalogWriteSource(OpenCatalogState state, IReadOnlyList<TagDocument>? tags,
+    public CatalogWriteSource(OpenCatalogState state,
         IReadOnlySet<string>? secretNames = null, IWorkingCatalogRepository? working = null)
     {
         this.state = state;
@@ -80,12 +80,12 @@ internal sealed class CatalogWriteSource
         };
         outputProjection = document => CatalogWritePreparation.ProjectOutput(document,
             CatalogSaveSnapshot.BuildRow(document));
-        assessmentProperties = CatalogWritePreparation.BuildProperties(tags, catalogProperties is null
+        assessmentProperties = CatalogWritePreparation.BuildProperties(catalogProperties is null
             ? new SdkProperties()
             : standalone
                 ? CatalogPropertiesProjection.ProjectStandaloneForAssessment(catalogProperties, secretNames)
                 : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, secretNames));
-        outputProperties = CatalogWritePreparation.BuildProperties(tags, catalogProperties is null
+        outputProperties = CatalogWritePreparation.BuildProperties(catalogProperties is null
             ? new SdkProperties()
             : CatalogPropertiesProjection.ProjectForOutput(catalogProperties));
         Assessment = CreateView(assessmentProjection, originalParents: standalone, assessmentProperties, state.FileFormatId);

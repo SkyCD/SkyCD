@@ -379,12 +379,10 @@ public partial class MainWindow
             window.logger.LogInformation("Saving catalog ({Extension}).", Path.GetExtension(targetPath));
             try
             {
-                var tags = ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered();
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
-                    window.statusVariantRepository.GetOrdered(),
-                    tags);
-                var source = new CatalogWriteSource(window.openCatalogState, tags,
+                    window.statusVariantRepository.GetOrdered());
+                var source = new CatalogWriteSource(window.openCatalogState,
                     CatalogSaveHostApi.GetCatalogSecretPropertyNames(window.pluginManager));
                 var savedFormatId = await new CatalogSaveService(window.fileFormatManager).SaveRepositoryAsync(
                     targetPath, selectedFormatId, source, scopeItems,
@@ -492,12 +490,10 @@ public partial class MainWindow
             try
             {
                 var selectedIndex = result.SelectedFileType is { } fileType ? filters.IndexOf(fileType) : -1;
-                var tags = ((TagDocumentRepository)window.repositoryManager.For<TagDocument>()).GetOrdered();
                 var scopeItems = CatalogScopeDataService.Collect(
                     window.virtualCollectionRepository.GetOrdered(),
-                    window.statusVariantRepository.GetOrdered(),
-                    tags);
-                var source = new CatalogWriteSource(window.openCatalogState, tags,
+                    window.statusVariantRepository.GetOrdered());
+                var source = new CatalogWriteSource(window.openCatalogState,
                     CatalogSaveHostApi.GetCatalogSecretPropertyNames(window.pluginManager));
                 var exportedFormatId = await new CatalogSaveService(manager).SaveRepositoryAsync(
                     targetPath, selectedIndex >= 0 ? formats[selectedIndex].FormatId : null, source, scopeItems,

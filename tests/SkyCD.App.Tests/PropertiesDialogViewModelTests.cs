@@ -673,7 +673,6 @@ public class PropertiesDialogViewModelTests
         [
             new GeneralPropertiesTab(vm),
             new InfoPropertiesTab(vm),
-            new TagsPropertiesTab(vm),
             new CustomPropertiesTab(vm),
             new SourceRefreshPropertiesTab(vm),
             new PreviewPropertiesTab(vm)
@@ -688,7 +687,7 @@ public class PropertiesDialogViewModelTests
             Assert.Same(first.Content, first.Content);
             Assert.True(instanceTypes.Add(first.GetType()));
         }
-        Assert.Equal(6, instanceTypes.Count);
+        Assert.Equal(5, instanceTypes.Count);
     }
 
     [Fact]

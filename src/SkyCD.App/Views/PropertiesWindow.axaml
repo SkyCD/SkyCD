@@ -176,17 +176,6 @@
                 </g:SkyGrid.ItemTemplate>
             </g:SkyGrid>
         </DataTemplate>
-        <DataTemplate x:Key="TagsTabContent" x:DataType="vm:PropertiesDialogViewModel">
-            <ScrollViewer>
-                <ItemsControl ItemsSource="{Binding TagAssignments}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:TagAssignmentViewModel">
-                            <CheckBox Content="{Binding Name}" IsChecked="{Binding IsAssigned, Mode=TwoWay}" Margin="{DynamicResource SkyGapYXxs}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-        </DataTemplate>
         <DataTemplate x:Key="CustomPropertiesTabContent" x:DataType="vm:PropertiesDialogViewModel">
             <g:SkyGrid x:Name="CustomPropertiesList"
                        ItemsSource="{Binding CustomProperties}"

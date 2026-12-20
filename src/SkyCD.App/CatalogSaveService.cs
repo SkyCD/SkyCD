@@ -37,10 +37,9 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         CancellationToken cancellationToken = default,
         bool retryElevatedOnAccessDenied = false,
         string? selectedFormatId = null,
-        IReadOnlyList<TagDocument>? tagDefinitions = null,
         DocumentProperties? catalogProperties = null) =>
         await SaveWithFormatAsync(path, documents, catalogScopeItems, confirmLoss, cancellationToken,
-            retryElevatedOnAccessDenied, selectedFormatId, tagDefinitions, catalogProperties) is not null;
+            retryElevatedOnAccessDenied, selectedFormatId, catalogProperties) is not null;
 
     internal async Task<string?> SaveWithFormatAsync(
         string path,
@@ -50,7 +49,6 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         CancellationToken cancellationToken = default,
         bool retryElevatedOnAccessDenied = false,
         string? selectedFormatId = null,
-        IReadOnlyList<TagDocument>? tagDefinitions = null,
         DocumentProperties? catalogProperties = null)
     {
         var formatId = formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
@@ -58,7 +56,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         {
             var records = new CatalogItemCollection(documents.Select(document =>
                 CatalogItemProjection.Read(document, serializeTypedProperties: true)),
-                CatalogWritePreparation.BuildProperties(tagDefinitions,
+                CatalogWritePreparation.BuildProperties(
                     catalogProperties is null ? null : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, null)),
                 Path.GetFileName(path), formatId);
             var scopeItems = catalogScopeItems.Concat(
@@ -76,7 +74,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         if (confirmLoss is not null)
         {
             var loss = await CatalogWritePreparation.AssessAsync(formats, formatId, path, documents, rows, catalogScopeItems,
-                cancellationToken, catalogProperties, tagDefinitions: tagDefinitions);
+                cancellationToken, catalogProperties);
 
             if (loss.Count > 0)
             {
@@ -90,7 +88,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
         }
 
-        var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, catalogProperties);
+        var payload = CatalogWritePreparation.BuildOutput(documents, rows, catalogProperties);
         await WriteWithElevatedRetryAsync(formatId, path,
             new CatalogItemCollection(payload.Records, payload.Properties, Path.GetFileName(path), formatId), cancellationToken,
             retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
@@ -183,10 +181,9 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         IReadOnlyList<CatalogDocument> documents,
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         CancellationToken cancellationToken = default,
-        IReadOnlyList<TagDocument>? tagDefinitions = null,
         DocumentProperties? catalogProperties = null) =>
         ExportWithElevatedRetryAsync(path, selectedFormatId, documents, catalogScopeItems, null, cancellationToken,
-            tagDefinitions, catalogProperties);
+            catalogProperties);
 
     internal async Task<string?> ExportWithElevatedRetryAsync(
         string path,
@@ -195,7 +192,6 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
         Func<string, string, Task<bool>>? commitElevated,
         CancellationToken cancellationToken = default,
-        IReadOnlyList<TagDocument>? tagDefinitions = null,
         DocumentProperties? catalogProperties = null,
         Func<CatalogSavePreview, Task<bool>>? confirmLoss = null)
     {
@@ -204,7 +200,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         if (confirmLoss is not null)
         {
             var loss = await CatalogWritePreparation.AssessAsync(formats, formatId, path, documents, rows,
-                catalogScopeItems, cancellationToken, catalogProperties, tagDefinitions: tagDefinitions);
+                catalogScopeItems, cancellationToken, catalogProperties);
             if (loss.Count > 0)
             {
                 var displayName = formats.GetExportFormats()
@@ -215,7 +211,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             }
         }
 
-        var payload = CatalogWritePreparation.BuildOutput(documents, rows, tagDefinitions, catalogProperties);
+        var payload = CatalogWritePreparation.BuildOutput(documents, rows, catalogProperties);
         await WriteWithElevatedRetryAsync(formatId, path,
             new CatalogItemCollection(payload.Records, payload.Properties, Path.GetFileName(path), formatId), cancellationToken,
             commitElevated, allowInPlaceFallback: false);

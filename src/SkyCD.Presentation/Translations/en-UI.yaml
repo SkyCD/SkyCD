@@ -235,6 +235,7 @@ window:
     data_loss_item_line: "{0}: {1} ({2})"
     data_loss_item_line_with_sample: "{0}: {1} ({2}); for example: {3}"
     data_loss_category_entries: "Entry fields"
+    data_loss_category_catalog_metadata: "Catalog properties"
     data_loss_category_collections: "Virtual collections"
     data_loss_category_tags: "Tags"
     data_loss_tag_definitions: "Tag definitions"

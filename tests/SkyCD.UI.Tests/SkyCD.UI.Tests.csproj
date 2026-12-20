@@ -33,6 +33,15 @@
     <ItemGroup Condition="'$(SkyCDLoansTestProject)' != ''">
         <ProjectReference Include="$(SkyCDLoansTestProject)" />
     </ItemGroup>
+    <ItemGroup Condition="'$(SkyCDTagsTestProject)' == ''">
+        <Compile Remove="TagsPluginIntegrationTests.cs" />
+    </ItemGroup>
+    <PropertyGroup Condition="'$(SkyCDTagsTestProject)' != ''">
+        <NuGetLockFilePath>obj/tags-conformance.packages.lock.json</NuGetLockFilePath>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(SkyCDTagsTestProject)' != ''">
+        <ProjectReference Include="$(SkyCDTagsTestProject)" />
+    </ItemGroup>
     <!-- The views read their Twemoji artwork from the app's output (IconifyBundle Disk mode), which is not
          copied for a referencing project; mirror it so a window the tests instantiate paints its icons. -->
     <Target Name="CopyTwemojiArtwork" AfterTargets="Build">

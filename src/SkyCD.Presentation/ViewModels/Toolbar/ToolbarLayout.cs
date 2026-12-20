@@ -29,7 +29,6 @@ public static class ToolbarCommandIds
     public const string Find = "find";
     public const string AdvancedFind = "advanced-find";
     public const string Options = "options";
-    public const string Tags = "tags";
     public const string Collections = "collections";
     public const string SaveSearchAsCollection = "save-search-as-collection";
 
@@ -55,7 +54,6 @@ public static class ToolbarCommandIds
         Find,
         AdvancedFind,
         Options,
-        Tags,
         Collections,
         SaveSearchAsCollection
     ];

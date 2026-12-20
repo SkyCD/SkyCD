@@ -38,6 +38,7 @@ public static class CatalogDataLossText
 
     private static string DescribeCategory(string category) => category switch
     {
+        FileFormatDataLossCategories.CatalogMetadata => LocalizationService.Current.Get(AppUiKeys.DataLossCategoryCatalogMetadata),
         FileFormatDataLossCategories.Entries => LocalizationService.Current.Get(AppUiKeys.DataLossCategoryEntries),
         FileFormatDataLossCategories.Collections => LocalizationService.Current.Get(AppUiKeys.DataLossCategoryCollections),
         "tags" => LocalizationService.Current.Get(AppUiKeys.DataLossCategoryTags),
@@ -57,6 +58,10 @@ public static class CatalogDataLossText
         }
 
         var localization = LocalizationService.Current;
+        if (category == FileFormatDataLossCategories.CatalogMetadata && name.StartsWith(FileFormatDataLossFields.PropertyKeyPrefix, StringComparison.Ordinal))
+        {
+            return localization.Format(AppUiKeys.DataLossFieldProperty, name[FileFormatDataLossFields.PropertyKeyPrefix.Length..]);
+        }
         return name switch
         {
             "virtualCollections" => localization.Get(AppUiKeys.DataLossVirtualCollections),

@@ -20,7 +20,7 @@ internal static class CatalogPayloadMetadata
             {
                 var items = summaries.Deserialize<FileFormatDataLossItem[]>(ScopeOptions) ?? [];
                 scope.AddRange(items.Where(item =>
-                    item.Name != CatalogScopeDataService.TagDefinitionsName ||
+                    item.Name != LegacyCatalogTagMigration.LegacyDefinitionsKey ||
                     !TryGetValue(payload, item.Name, out _)));
             }
             catch (JsonException)

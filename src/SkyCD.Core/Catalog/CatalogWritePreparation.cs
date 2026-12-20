@@ -40,15 +40,14 @@ internal static class CatalogWritePreparation
         FileFormatManager formats, string formatId, string path, IReadOnlyList<CatalogDocument> documents,
         List<Dictionary<string, object?>> rows, IReadOnlyList<FileFormatDataLossItem> lossScopeItems,
         CancellationToken cancellationToken,
-        DocumentProperties? catalogProperties = null, IReadOnlySet<string>? secretNames = null,
-        IReadOnlyList<TagDocument>? tagDefinitions = null)
+        DocumentProperties? catalogProperties = null, IReadOnlySet<string>? secretNames = null)
     {
         var records = documents.Select((document, index) => CatalogItemProjection.Read(document,
             serializeTypedProperties: true) with
         {
             Path = rows[index].GetValueOrDefault("path") as string
         });
-        var properties = BuildProperties(tagDefinitions, catalogProperties is null
+        var properties = BuildProperties(catalogProperties is null
             ? null
             : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, secretNames));
         var fileName = Path.GetFileName(path);
@@ -97,26 +96,20 @@ internal static class CatalogWritePreparation
     }
 
     internal static SdkProperties BuildProperties(
-        IReadOnlyList<TagDocument>? tagDefinitions,
         IReadOnlyDictionary<string, object?>? catalogProperties = null)
     {
         var properties = catalogProperties is null
             ? new SdkProperties()
             : new SdkProperties(catalogProperties);
-        if (tagDefinitions is { Count: > 0 })
-        {
-            properties[CatalogScopeDataService.TagDefinitionsName] = tagDefinitions.Select(static tag => new { tag.Id, tag.Name }).ToArray();
-        }
-
         return properties;
     }
 
     internal static CatalogFileOutput BuildOutput(
         IReadOnlyList<CatalogDocument> documents, List<Dictionary<string, object?>> rows,
-        IReadOnlyList<TagDocument>? tagDefinitions, DocumentProperties? catalogProperties = null)
+        DocumentProperties? catalogProperties = null)
     {
         var records = documents.Select((document, index) => ProjectOutput(document, rows[index]));
-        var properties = BuildProperties(tagDefinitions, catalogProperties is null
+        var properties = BuildProperties(catalogProperties is null
             ? null
             : CatalogPropertiesProjection.ProjectForOutput(catalogProperties));
         return new CatalogFileOutput(records, properties);

@@ -322,7 +322,7 @@ public sealed class CatalogLoadServiceTests
         var entries = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
         var collections = Assert.IsType<VirtualCollectionDocumentRepository>(
             repositories.For<VirtualCollectionDocument>());
-        var tags = Assert.IsType<TagDocumentRepository>(repositories.For<TagDocument>());
+        var tags = Assert.IsType<LegacyTagDocumentRepository>(repositories.For<TagDocument>());
         var options = Assert.IsType<AppOptionsDocumentRepository>(repositories.For<AppOptionsDocument>());
         if (hasEntries)
         {
@@ -364,8 +364,7 @@ public sealed class CatalogLoadServiceTests
         Assert.Empty(entries.GetAll());
         Assert.Empty(catalog.GetAllCatalogEntries());
         Assert.Empty(collections.GetOrdered());
-        Assert.Empty(tags.GetOrdered());
-        Assert.Equal("Previous tag", tags.CreateTag("Previous tag").Name);
+        Assert.Empty(tags.GetAll());
         Assert.Equal(appOptions.PluginPath, options.GetOrCreateAppOptions().PluginPath);
         var collectionsPage = catalog.CreateOptionsRequest(preselectCategoryId: null).Dialog.CollectionsPage;
         Assert.Empty(Assert.IsType<CollectionsDialogViewModel>(collectionsPage).Collections);
