@@ -495,7 +495,7 @@ public sealed class CatalogItemSaveTests : IDisposable
         public CatalogItem? ExecutedEntry { get; private set; }
         public CatalogItem? SavedEntry { get; private set; }
 
-        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) => [];
+        public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => [];
 
         public IReadOnlyList<DetailsColumnContribution> DetailsColumns => [];
 

@@ -41,13 +41,36 @@ public class CatalogFeatureExtensionManagerTests
     [Fact]
     public void GetDecorations_ConcatenatesAcrossPlugins()
     {
-        var a = new FakeFeatureCapability(decorations: [new EntryDecoration("1", "x", null, null, false)]);
-        var b = new FakeFeatureCapability(decorations: [new EntryDecoration("2", "y", null, null, true)]);
+        var a = new FakeFeatureCapability(decorations: [new TestDecoration("1", "x", false)]);
+        var b = new FakeFeatureCapability(decorations: [new TestDecoration("2", "y", true)]);
 
         var manager = new CatalogFeatureExtensionManager([a, b]);
-        var decorations = manager.GetDecorations([Entry("1"), Entry("2")]);
+        var decorations = manager.GetDecorations([Entry("1"), Entry("2"), Entry("unsupported")]);
 
-        Assert.Equal(2, decorations.Count);
+        Assert.Collection(decorations,
+            decoration => Assert.Equal(new AppliedCatalogItemDecoration("1", "x", null, "1", false), decoration),
+            decoration => Assert.Equal(new AppliedCatalogItemDecoration("2", "y", null, "2", true), decoration));
+    }
+
+    [Fact]
+    public void GetDecorations_CapturesMetadataBeforeEvaluatingAnotherItem()
+    {
+        var capability = new FakeFeatureCapability(decorations: [new ItemNameDecoration()]);
+        var manager = new CatalogFeatureExtensionManager([capability]);
+
+        var decorations = manager.GetDecorations([Entry("1"), Entry("2"), Entry("unsupported")]);
+
+        Assert.Equal(new[] { "1", "2" }, decorations.Select(decoration => decoration.Tooltip));
+    }
+
+    [Fact]
+    public void GetDecorations_IsolatesFailingPlugin()
+    {
+        var failing = new FakeFeatureCapability(decorations: [new ItemNameDecoration(throwOnSupport: true)]);
+        var healthy = new FakeFeatureCapability(decorations: [new TestDecoration("1", "x", false)]);
+        var manager = new CatalogFeatureExtensionManager([failing, healthy]);
+
+        Assert.Equal("1", Assert.Single(manager.GetDecorations([Entry()])).EntryId);
     }
 
     [Fact]
@@ -133,8 +156,36 @@ public class CatalogFeatureExtensionManagerTests
     private static EntryDetailsTabContribution Tab(string key, int order) =>
         new(key, key.ToUpperInvariant(), order, () => new EntryDetailsTab(() => new object()));
 
+    private sealed class ItemNameDecoration(bool throwOnSupport = false) : ICatalogItemDecoration
+    {
+        public bool IsSupported(CatalogItem entry)
+        {
+            if (throwOnSupport)
+            {
+                throw new InvalidOperationException("boom");
+            }
+
+            Tooltip = entry.Id;
+            return entry.Id != "unsupported";
+        }
+
+        public string? BadgeText => "Badge";
+        public string? BadgeIcon => null;
+        public string? Tooltip { get; private set; }
+        public bool Attention => false;
+    }
+
+    private sealed class TestDecoration(string id, string badgeText, bool attention) : ICatalogItemDecoration
+    {
+        public bool IsSupported(CatalogItem entry) => entry.Id == id;
+        public string? BadgeText => badgeText;
+        public string? BadgeIcon => null;
+        public string? Tooltip => id;
+        public bool Attention => attention;
+    }
+
     private sealed class FakeFeatureCapability(
-        IReadOnlyList<EntryDecoration>? decorations = null,
+        IReadOnlyCollection<ICatalogItemDecoration>? decorations = null,
         IReadOnlyList<DetailsColumnContribution>? columns = null,
         IReadOnlyList<AdvancedSearchFieldContribution>? searchFields = null,
         IReadOnlyList<MenuContribution>? commands = null,
@@ -146,7 +197,7 @@ public class CatalogFeatureExtensionManagerTests
 
         public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
-        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) =>
+        public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations =>
             decorations ?? [];
 
         public IReadOnlyList<DetailsColumnContribution> DetailsColumns

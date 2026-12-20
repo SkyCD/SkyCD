@@ -47,7 +47,7 @@ public class FeatureDetailsTabTests
 
         public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
-        public IReadOnlyList<EntryDecoration> GetEntryDecorations(IReadOnlyList<CatalogItem> entries) => [];
+        public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => [];
 
         public IReadOnlyList<DetailsColumnContribution> DetailsColumns => [];
 
