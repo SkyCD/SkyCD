@@ -374,7 +374,9 @@ public sealed class CollectionAssignmentTests : IDisposable
                 CatalogComparisonMethod.IsPresent => item => item.Id == activeLoanId,
                 CatalogComparisonMethod.IsMissing => item => item.Id != activeLoanId,
                 _ => null
-            }), document => CatalogItemProjection.Read(document));
+            })
+            { SupportedExpressions = [CatalogComparisonMethod.IsPresent, CatalogComparisonMethod.IsMissing] },
+            document => CatalogItemProjection.Read(document));
         var enabled = true;
         var service = new VirtualCollectionService(stack.Catalog, stack.Collections,
             contributedFieldsFactory: () => enabled ? [field] : []);

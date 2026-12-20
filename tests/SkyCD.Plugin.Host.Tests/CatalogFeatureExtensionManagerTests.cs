@@ -187,6 +187,7 @@ public class CatalogFeatureExtensionManagerTests
 
     private sealed record TestColumn(string Key, string Title, int Order) : IDetailsColumn
     {
+        public IReadOnlyCollection<CatalogComparisonMethod> SupportedExpressions => [];
         public string? GetValue(CatalogItem item) => null;
         public System.Linq.Expressions.Expression<Func<CatalogItem, bool>> BuildFilter(CatalogComparisonMethod comparisonMethod, string searchTerm) =>
             throw new UnsupportedCatalogComparisonException(comparisonMethod);

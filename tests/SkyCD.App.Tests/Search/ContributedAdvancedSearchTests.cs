@@ -19,7 +19,9 @@ public sealed class ContributedAdvancedSearchTests
             CatalogComparisonMethod.Equals => item => (string?)item.Properties["Borrower"] == term,
             CatalogComparisonMethod.EndsWith => item => ((string?)item.Properties["Borrower"])!.EndsWith(term, StringComparison.OrdinalIgnoreCase),
             _ => null
-        }), document => CatalogItemProjection.Read(document));
+        })
+        { SupportedExpressions = [CatalogComparisonMethod.Equals, CatalogComparisonMethod.EndsWith] },
+            document => CatalogItemProjection.Read(document));
 
     private static readonly ContributedSearchFieldDefinition Returned =
         new(new TestDetailsColumn("plugin.returned", "Returned", (comparison, _) => comparison switch
@@ -27,7 +29,9 @@ public sealed class ContributedAdvancedSearchTests
             CatalogComparisonMethod.IsPresent => item => item.Properties.ContainsKey("ReturnedAt"),
             CatalogComparisonMethod.IsMissing => item => !item.Properties.ContainsKey("ReturnedAt"),
             _ => null
-        }), document => CatalogItemProjection.Read(document));
+        })
+        { SupportedExpressions = [CatalogComparisonMethod.IsPresent, CatalogComparisonMethod.IsMissing] },
+            document => CatalogItemProjection.Read(document));
 
     private static readonly CatalogSearchIndex Index = CreateIndex();
 
