@@ -258,7 +258,7 @@ public sealed class OptionsContributedPageLayoutTests
         public string? PageId { get; private set; }
         public CancellationToken CancellationToken { get; private set; }
 
-        public override Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
+        public override Task OpenOptionsPageAsync(string pageId, CancellationToken cancellationToken = default)
         {
             PageId = pageId;
             CancellationToken = cancellationToken;

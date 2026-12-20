@@ -11,13 +11,13 @@ public class TestUserInterfaceService : IUserInterfaceService
 {
     public static TestUserInterfaceService Instance { get; } = new();
 
-    public virtual IReadOnlyList<IDetailsColumn> SearchFields => [];
+    public virtual IReadOnlyList<IDetailsColumn> AvailableDetailsColumns => [];
 
-    public IDisposable ShowMessage(string text) => NoOpProgress.Instance;
+    public IDisposable ShowStatusMessage(string text) => NoOpProgress.Instance;
 
-    public IStatusBarProgress ShowProgress(double? maximum = null, string? text = null) => NoOpProgress.Instance;
+    public IStatusBarProgress ShowStatusProgressBar(double? maximum = null, string? text = null) => NoOpProgress.Instance;
 
-    public virtual Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
+    public virtual Task OpenOptionsPageAsync(string pageId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.CompletedTask;

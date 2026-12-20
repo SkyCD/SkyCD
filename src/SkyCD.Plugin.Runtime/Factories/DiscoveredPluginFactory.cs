@@ -418,13 +418,13 @@ public sealed class DiscoveredPluginFactory
 
     private sealed class HeadlessUiService : IUserInterfaceService
     {
-        public IReadOnlyList<IDetailsColumn> SearchFields => [];
+        public IReadOnlyList<IDetailsColumn> AvailableDetailsColumns => [];
 
-        public IDisposable ShowMessage(string text) => NoOpStatusBarProgress.Instance;
+        public IDisposable ShowStatusMessage(string text) => NoOpStatusBarProgress.Instance;
 
-        public IStatusBarProgress ShowProgress(double? maximum = null, string? text = null) => NoOpStatusBarProgress.Instance;
+        public IStatusBarProgress ShowStatusProgressBar(double? maximum = null, string? text = null) => NoOpStatusBarProgress.Instance;
 
-        public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default)
+        public Task OpenOptionsPageAsync(string pageId, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return Task.CompletedTask;

@@ -43,7 +43,7 @@ public sealed class FixtureConfigurationCapability : IPluginConfigurationCapabil
 
     public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
         CancellationToken cancellationToken = default) =>
-        userConfiguration?.OpenPageAsync(PageId, cancellationToken) ?? Task.CompletedTask;
+        userConfiguration?.OpenOptionsPageAsync(PageId, cancellationToken) ?? Task.CompletedTask;
 
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations => [new(PageId, Title)];
 

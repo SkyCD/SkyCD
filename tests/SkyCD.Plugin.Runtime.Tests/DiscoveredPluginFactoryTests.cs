@@ -79,9 +79,9 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Empty(beforeRegistration.Capabilities.OfType<FileFormatServiceCapability>());
         Assert.Null(Assert.Single(beforeRegistration.Capabilities.OfType<OptionalCatalogServiceCapability>()).Catalog);
         var headlessUi = Assert.Single(beforeRegistration.Capabilities.OfType<UserInterfaceCapability>()).UserInterface;
-        Assert.Empty(headlessUi.SearchFields);
-        using var message = headlessUi.ShowMessage("Starting");
-        using var progress = headlessUi.ShowProgress(10);
+        Assert.Empty(headlessUi.AvailableDetailsColumns);
+        using var message = headlessUi.ShowStatusMessage("Starting");
+        using var progress = headlessUi.ShowStatusProgressBar(10);
         progress.Report(5);
         var userInterface = SkyCD.TestSupport.TestUserInterfaceService.Instance;
         container.RegisterInstance<UserInterfaceServiceResolver>(_ => userInterface);

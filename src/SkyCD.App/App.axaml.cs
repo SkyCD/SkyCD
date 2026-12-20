@@ -312,18 +312,18 @@ public partial class App : Avalonia.Application
     internal sealed class UserInterfaceService(string pluginId, Func<MainWindowViewModel> resolveCatalog,
         DesktopStatusBarService statusBar, Func<IClassicDesktopStyleApplicationLifetime?> resolveDesktop) : IUserInterfaceService
     {
-        public IReadOnlyList<IDetailsColumn> SearchFields => resolveCatalog().GetDetailsColumns()
+        public IReadOnlyList<IDetailsColumn> AvailableDetailsColumns => resolveCatalog().GetDetailsColumns()
             .Where(column => column.SupportedExpressions.Count > 0).ToArray();
 
-        public IDisposable ShowMessage(string text) => statusBar.ShowMessage(text);
+        public IDisposable ShowStatusMessage(string text) => statusBar.ShowMessage(text);
 
-        public IStatusBarProgress ShowProgress(double? maximum = null, string? text = null) => statusBar.ShowProgress(maximum, text);
+        public IStatusBarProgress ShowStatusProgressBar(double? maximum = null, string? text = null) => statusBar.ShowProgress(maximum, text);
 
-        public Task OpenPageAsync(string pageId, CancellationToken cancellationToken = default) =>
-            Dispatcher.UIThread.InvokeAsync(() => OpenPageOnUiThreadAsync(pageId), DispatcherPriority.Normal, cancellationToken)
+        public Task OpenOptionsPageAsync(string pageId, CancellationToken cancellationToken = default) =>
+            Dispatcher.UIThread.InvokeAsync(() => OpenOptionsPageOnUiThreadAsync(pageId), DispatcherPriority.Normal, cancellationToken)
                 .GetTask().Unwrap();
 
-        private Task OpenPageOnUiThreadAsync(string pageId)
+        private Task OpenOptionsPageOnUiThreadAsync(string pageId)
         {
             if (resolveDesktop() is not { MainWindow: MainWindow mainWindow } desktop)
             {

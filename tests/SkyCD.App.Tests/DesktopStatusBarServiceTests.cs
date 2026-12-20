@@ -15,20 +15,20 @@ namespace SkyCD.App.Tests;
 public sealed class DesktopStatusBarServiceTests
 {
     [Fact]
-    public void UserInterfaceServiceExposesLiveSearchFieldsAndSharesTheStatusBar()
+    public void UserInterfaceServiceExposesLiveDetailsColumnsAndSharesTheStatusBar()
     {
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog([]);
         var status = new DesktopStatusBarService();
         var ui = new App.UserInterfaceService("fixture", () => vm, status, () => null);
-        Assert.Empty(ui.SearchFields);
+        Assert.Empty(ui.AvailableDetailsColumns);
         var visible = new Column("visible", true, [CatalogComparisonMethod.Equals]);
         var hidden = new Column("search-only", false, [CatalogComparisonMethod.IsPresent]);
         var displayOnly = new Column("display-only", true, []);
         vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([new Feature([visible, hidden, displayOnly])]));
-        Assert.Equal(["visible", "search-only"], ui.SearchFields.Select(column => column.Key));
+        Assert.Equal(["visible", "search-only"], ui.AvailableDetailsColumns.Select(column => column.Key));
 
-        using (ui.ShowMessage("Plugin message"))
-        using (var progress = ui.ShowProgress(10, "Working"))
+        using (ui.ShowStatusMessage("Plugin message"))
+        using (var progress = ui.ShowStatusProgressBar(10, "Working"))
         {
             progress.Report(4);
             Assert.Equal(("Plugin message", 4d, 10d, "Working"), status.GetDisplay());
@@ -36,7 +36,7 @@ public sealed class DesktopStatusBarServiceTests
 
         Assert.Null(status.GetDisplay().Text);
         vm.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([]));
-        Assert.Empty(ui.SearchFields);
+        Assert.Empty(ui.AvailableDetailsColumns);
     }
 
     private sealed record Column(string Key, bool IsVisibleInDetails,

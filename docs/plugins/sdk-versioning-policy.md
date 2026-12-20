@@ -99,7 +99,7 @@ Persisted plugin settings, configuration IDs and plugin IDs keep their values.
 SDK 3.0.0-alpha.68 replaced `IOptionsNavigationConsumer` with `IUserConfigurationService`.
 SDK 3.0.0-alpha.100 consolidates configuration navigation and status-bar operations in
 `SkyCD.SDK.Services.IUserInterfaceService`. Update capability constructors to request the unified service
-and call `OpenPageAsync(configurationId, cancellationToken)`. Continue to declare and build contributed pages
+and call `OpenOptionsPageAsync(configurationId, cancellationToken)`. Continue to declare and build contributed pages
 through `IPluginConfigurationCapability`.
 
 ## SDK 3.0 removal of the clipboard and file-dialog host services (#1339)
