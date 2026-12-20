@@ -15,41 +15,25 @@ public sealed class CatalogScopeDataServiceTests
     [Fact]
     public void Collect_EmptyCatalog_ReturnsNoItems()
     {
-        var items = CatalogScopeDataService.Collect([], []);
+        var items = CatalogScopeDataService.Collect([]);
 
         Assert.Empty(items);
     }
 
     [Fact]
-    public void Collect_ReportsCollectionsWithSamples()
-    {
-        var items = CatalogScopeDataService.Collect(
-            [Collection("c1", "Alpha"), Collection("c2", "Beta"), Collection("c3", "Gamma"), Collection("c4", "Delta")],
-            Defaults());
-
-        Assert.Single(items);
-        var collections = Assert.Single(items, item => item.Name == "virtualCollections");
-        Assert.Equal(4, collections.AffectedCount);
-        Assert.Equal("Alpha, Beta, Gamma", collections.Sample);
-    }
-
-    [Fact]
     public void Collect_ExcludesDefaultStatusesButKeepsCustomOnes()
     {
-        var withDefaults = CatalogScopeDataService.Collect([], Defaults());
+        var withDefaults = CatalogScopeDataService.Collect(Defaults());
 
         Assert.DoesNotContain(withDefaults, item => item.Name == "statusDefinitions");
 
         var custom = Defaults().Concat([new StatusVariantDocument { Id = "custom-x", Name = "Custom" }]).ToList();
-        var withCustom = CatalogScopeDataService.Collect([], custom);
+        var withCustom = CatalogScopeDataService.Collect(custom);
 
         var statuses = Assert.Single(withCustom, item => item.Name == "statusDefinitions");
         Assert.Equal(1, statuses.AffectedCount);
         Assert.Equal("Custom", statuses.Sample);
     }
-
-    private static VirtualCollectionDocument Collection(string id, string name) =>
-        new() { Id = id, Name = name };
 
     private static List<StatusVariantDocument> Defaults() =>
         new StatusVariantDocumentRepository().CreateDefaultEntries().ToList();

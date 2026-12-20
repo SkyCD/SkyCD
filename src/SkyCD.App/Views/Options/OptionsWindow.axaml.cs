@@ -151,7 +151,6 @@ public partial class OptionsWindow : Window
                 runtime.ShowInstallFailureAsync = error => ShowRuntimeInstallFailureAsync(runtime.Name, error);
             }
             vm.ShowPluginUninstallUnavailableAsync = ShowPluginUninstallUnavailableAsync;
-            vm.CollectionsPage?.WatchCatalogChanges(action => Dispatcher.UIThread.Post(action));
             vm.SetSettingLabelSearch(MatchesSettingLabel);
         }
 
@@ -428,26 +427,6 @@ public partial class OptionsWindow : Window
         if (DataContext is OptionsDialogViewModel { SelectedMarketplacePlugin: not null } vm)
         {
             vm.ShowMarketplacePluginsCommand.Execute(null);
-        }
-    }
-
-    private void OnCollectionMemberDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if (e.Source is Visual source &&
-            source.FindAncestorOfType<Button>(includeSelf: true) is null &&
-            DataContext is OptionsDialogViewModel { CollectionsPage: { } collections } &&
-            collections.NavigateToSelectedCommand.CanExecute(null))
-        {
-            collections.NavigateToSelectedCommand.Execute(null);
-        }
-    }
-
-    private void OnCreateFirstCollectionClicked(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is OptionsDialogViewModel { CollectionsPage: { } collections } &&
-            collections.AddCollectionCommand.CanExecute(null))
-        {
-            collections.AddCollectionCommand.Execute(null);
         }
     }
 

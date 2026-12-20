@@ -209,10 +209,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
                 categories.Add(new(MimeTypesCategoryId, LocalizationService.Current.Get(AppUiKeys.MimeTypes)));
             }
 
-            if (CollectionsPage is not null)
-            {
-                categories.Add(new(CollectionsCategoryId, LocalizationService.Current.Get(AppUiKeys.Collections)));
-            }
 
             categories.Add(new(RequiredFieldsCategoryId, LocalizationService.Current.Get(AppUiKeys.FieldsByFileType)));
             if (VisibleRuntimeRows.Count > 0)
@@ -321,8 +317,7 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         ShowScanExclusionsSection || ShowScanRulesSection || ShowScanCompletionSection || ShowScanNewItemSection || ShowScanPerformanceSection ||
         ShowDetailsColumnsSection || ShowToolbarSection ||
         ShowRuntimesSection ||
-        ShowPluginSettingsSection || ShowPluginsSettingsSection ||
-        ShowCollectionsSection;
+        ShowPluginSettingsSection || ShowPluginsSettingsSection;
 
 
     public bool ShowNoSearchResults => !HasVisibleCategoryContent;
@@ -1003,8 +998,6 @@ public partial class OptionsDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowCustomPropertiesSection));
         OnPropertyChanged(nameof(ShowMimeTypesSection));
         OnPropertyChanged(nameof(ShowRequiredFieldsSection));
-        OnPropertyChanged(nameof(IsCollectionsCategorySelected));
-        OnPropertyChanged(nameof(ShowCollectionsSection));
         OnPropertyChanged(nameof(IsDetailsColumnsCategorySelected));
         OnPropertyChanged(nameof(ShowDetailsColumnsSection));
         OnPropertyChanged(nameof(IsToolbarCategorySelected));

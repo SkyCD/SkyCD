@@ -42,7 +42,7 @@ internal sealed class CatalogConversion(FileFormatManager formats)
                 }, new Progress<int>(), cancellationToken, inputFormat);
 
             var documents = repositories.For<CatalogDocument>().GetAll();
-            var catalogScope = CatalogScopeDataService.Collect([], []);
+            var catalogScope = CatalogScopeDataService.Collect([]);
             var catalogProperties = ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())
                 .ReadProperties();
 

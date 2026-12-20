@@ -30,7 +30,6 @@ internal static class AppOptionsMigration
         [4] = "custom-properties",
         [6] = OptionsDialogViewModel.ScanCategoryId,
         [7] = OptionsDialogViewModel.DetailsColumnsCategoryId,
-        [8] = OptionsDialogViewModel.CollectionsCategoryId,
         [9] = "toolbar",
         [12] = OptionsPluginPage.GetCategoryId(McpPluginId, "tools"),
         [14] = OptionsDialogViewModel.ScanRulesCategoryId,

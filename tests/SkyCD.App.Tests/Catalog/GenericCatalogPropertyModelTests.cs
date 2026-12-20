@@ -915,6 +915,34 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     }
 
     [Fact]
+    public async Task UnregisteredCollectionsSurviveNativeRoundTrip()
+    {
+        using var workspace = new TestWorkspace();
+        var formats = new FileFormatManager([new AscdCatalogFixture()]);
+        var path = workspace.GetPath("collections.ascd");
+        var graph = new Dictionary<string, object?>
+        {
+            ["collections"] = new List<object?>
+            {
+                new Dictionary<string, object?>
+                {
+                    ["id"] = "static", ["name"] = "Favorites", ["entryIds"] = new List<string> { "entry" }
+                },
+                new Dictionary<string, object?>
+                {
+                    ["id"] = "dynamic", ["name"] = "Saved search", ["savedQueryJson"] = "{\"version\":2}"
+                }
+            }
+        };
+        var properties = new PropertiesCollection { ["skycd.virtual_collections"] = graph };
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(path, [], [], confirmLoss: null,
+            selectedFormatId: "advanced-skycd", catalogProperties: properties));
+        var restored = await LoadCatalogPropertiesAsync(formats, path, workspace, "collections-restored");
+        Assert.Equal(JsonSerializer.Serialize(graph), JsonSerializer.Serialize(
+            CatalogItemProjection.NormalizeStorageContainers(restored["skycd.virtual_collections"], 0)));
+    }
+
+    [Fact]
     public async Task WriterAssessmentControlsCatalogPropertyLoss()
     {
         using var workspace = new TestWorkspace();

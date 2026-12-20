@@ -44,14 +44,12 @@ using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Plugins;
-using SkyCD.Presentation.Search;
 using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Core.UndoRedo;
 using SkyCD.Core.BackgroundServices;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.Plugin.Host.Catalog;
-using SkyCD.Presentation.Collections;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Models;
@@ -152,8 +150,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private OpenCatalogState? openCatalogState;
     private CatalogFeatureExtensionManager? catalogFeatures;
     private readonly CatalogEditSession? editSession;
-    private readonly VirtualCollectionService? collectionService;
-    private readonly VirtualCollectionDocumentRepository? collectionRepository;
     private readonly Func<ScanTraversalOptions>? scanTraversalFactory;
     private readonly bool shouldSeedDefaultCatalog;
     private readonly List<CatalogDocument>? inMemoryCatalogEntries;
@@ -382,7 +378,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                                  ?? throw new InvalidOperationException(
                                      "Catalog repository must be CatalogDocumentRepository.");
         editSession = new CatalogEditSession(this.catalogRepository, undoManager);
-        this.collectionRepository = CreateCollectionDocuments(this.catalogRepository);
         this.captureMetadataQueue = OpenSiblingRepository<CaptureMetadataQueueDocument,
             CaptureMetadataQueueRepository>(this.catalogRepository);
         this.scanTraversalFactory = CreateScanTraversalFactory(this.catalogRepository);
@@ -394,10 +389,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         mediaPreviewResolver = new MediaPreviewResolver();
         mediaPreviewImages = new MediaPreviewImageService();
         browserThumbnailProvider = new CatalogThumbnailProvider(mediaPreviewResolver, mediaPreviewImages);
-        this.collectionService = this.collectionRepository is not null
-            ? new VirtualCollectionService(this.catalogRepository, this.collectionRepository,
-                contributedFieldsFactory: GetDetailsColumns, projectItem: ToCatalogItem)
-            : null;
 
         EnsureSeedData();
         treeNodes.Clear();
@@ -866,15 +857,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>
-    /// Opens the collections repository on the catalog database without changing
-    /// the view-model constructor surface: persistence tests construct this type
-    /// through a fixed-arity private constructor, so new services must be wired
-    /// internally rather than as extra parameters.
-    /// </summary>
-    private static VirtualCollectionDocumentRepository? CreateCollectionDocuments(CatalogDocumentRepository catalog) =>
-        OpenSiblingRepository<VirtualCollectionDocument, VirtualCollectionDocumentRepository>(catalog);
-
     private MainWindowViewModel(
         IReadOnlyList<CatalogDocument> catalogEntries,
         IStringLocalizer? propertyValueLocalizer = null,
@@ -988,11 +970,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             throw new InvalidOperationException("Catalog properties repository must be CatalogPropertiesDocumentRepository.");
         }
 
-        var collections = repositoryManager.For<VirtualCollectionDocument>();
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {
             DeleteDocuments(repository.Collection, repository.GetAll().Select(static entry => entry.Id));
-            DeleteDocuments(collections.Collection, collections.GetAll().Select(static collection => collection.Id));
             DeleteDocuments(catalogProperties.Collection,
                 catalogProperties.GetAll().Select(static document => document.Id));
             repository.InvalidateSnapshot();
@@ -1775,7 +1755,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RevealRestoredTreeNode();
         RefreshBrowserItemsForSelection();
         RestoreHistorySelection(selectedIds);
-        RefreshCollectionsMenuItems();
+
         IsDirtyDocument = UndoManager.IsDirty;
         openCatalogState?.NotifyLiveSourceFoldersChanged();
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.UndoCompleted, actionName ?? string.Empty));
@@ -1809,7 +1789,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTreeNodes();
         RefreshBrowserItemsForSelection();
         RestoreHistorySelection(selectedIds);
-        RefreshCollectionsMenuItems();
+
         IsDirtyDocument = UndoManager.IsDirty;
         openCatalogState?.NotifyLiveSourceFoldersChanged();
         ShowTransientStatus(LocalizationService.Current.Format(TextKeys.RedoCompleted, actionName ?? string.Empty));
@@ -3155,7 +3135,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         ShowOptions(OptionsDialogViewModel.DetailsColumnsCategoryId);
     }
 
-    private void ShowOptions(string? preselectCategoryId, string? selectCollectionId = null)
+    private void ShowOptions(string? preselectCategoryId)
     {
         if (OptionsRequested is null)
         {
@@ -3163,21 +3143,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        OptionsRequested.Invoke(this, CreateOptionsRequest(preselectCategoryId, selectCollectionId));
+        OptionsRequested.Invoke(this, CreateOptionsRequest(preselectCategoryId));
     }
 
-    public OptionsDialogRequestedEventArgs CreateOptionsRequest(string? preselectCategoryId, string? selectCollectionId = null)
+    public OptionsDialogRequestedEventArgs CreateOptionsRequest(string? preselectCategoryId)
     {
         var dialog = new OptionsDialogViewModel();
-        if (CreateCollectionsViewModel() is { } collections)
-        {
-            dialog.SetCollections(collections);
-            if (!string.IsNullOrWhiteSpace(selectCollectionId))
-            {
-                collections.SelectCollectionById(selectCollectionId);
-            }
-        }
-
         return new OptionsDialogRequestedEventArgs
         {
             Dialog = dialog,
@@ -4151,8 +4122,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         CollapseSelectionCommand.NotifyCanExecuteChanged();
         NavigateToFolderCommand.NotifyCanExecuteChanged();
         NavigateToParentFolderCommand.NotifyCanExecuteChanged();
-        RefreshCollectionsMenuItems();
-        ToggleCollectionForEntriesCommand.NotifyCanExecuteChanged();
+
         RefreshTreeContextMenuItems();
         RefreshTopMenuState();
     }
@@ -4288,9 +4258,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshTopMenuState();
         FillMissingDataCommand.NotifyCanExecuteChanged();
         ApplyBrowserItemStatusCommand.NotifyCanExecuteChanged();
-        RefreshCollectionsMenuItems();
+
         RefreshFeatureContextMenus();
-        ToggleCollectionForEntriesCommand.NotifyCanExecuteChanged();
+
     }
 
     partial void OnSelectedBrowserItemsChanged(System.Collections.IList value)
@@ -4328,9 +4298,9 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             RefreshTopMenuState();
             FillMissingDataCommand.NotifyCanExecuteChanged();
             ApplyBrowserItemStatusCommand.NotifyCanExecuteChanged();
-            RefreshCollectionsMenuItems();
+
             RefreshFeatureContextMenus();
-            ToggleCollectionForEntriesCommand.NotifyCanExecuteChanged();
+
         }
     }
 
@@ -4645,11 +4615,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 { Header = LocalizationService.Current.Get(TextKeys.Options), HotKey = "Ctrl+Alt+O", InputGesture = "Ctrl+Alt+O", Command = OpenOptionsCommand },
             new MainMenuItemViewModel
             {
-                Header = LocalizationService.Current.Get(TextKeys.SaveCurrentSearchAsCollection),
-                Command = SaveCurrentSearchAsCollectionCommand
-            },
-            new MainMenuItemViewModel
-            {
                 Header = LocalizationService.Current.Get(AppUiKeys.FillMissingData),
                 Command = FillMissingDataCommand
             }
@@ -4711,13 +4676,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             StatusText = LocalizationService.Current.Format(TextKeys.ExecutingPluginCommand, commandId);
 
             var hostApi = new ViewModelHostCommandApi(this);
+            var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (entryId is { Length: > 0 }) properties["EntryId"] = entryId;
+            if (IsQuickFilterOpen && !string.IsNullOrWhiteSpace(QuickFindQuery))
+            {
+                properties["QuickFindQuery"] = QuickFindQuery.Trim();
+                properties["QuickFindWholeCatalog"] = SearchWholeCatalog ? "true" : "false";
+                properties["QuickFindRootId"] = SelectedTreeNode?.Key ?? string.Empty;
+            }
             var context = new MenuCommandContext
             {
                 ActiveCatalogId = null,
                 Selection = selection,
-                Properties = entryId is { Length: > 0 }
-                    ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["EntryId"] = entryId }
-                    : null,
+                Properties = properties.Count > 0 ? properties : null,
                 HostApi = hostApi
             };
 
@@ -4940,13 +4911,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 Header = LocalizationService.Current.Get(TextKeys.Status),
                 Description = LocalizationService.Current.Get("core.menu.commands.status_menu"),
                 Items = BuildStatusMenuItems()
-            },
-            new MainMenuItemViewModel
-            {
-                Key = "edit_collections",
-                Header = LocalizationService.Current.Get(AppUiKeys.Collections),
-                Description = LocalizationService.Current.Get("core.menu.commands.collections_menu"),
-                Items = BuildCollectionsMenuItems()
             },
             Separator(),
             new MainMenuItemViewModel
@@ -5485,304 +5449,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             }));
 
         return statusItems;
-    }
-
-    private bool IsCollectionMembershipEnabled() =>
-        collectionService is not null && GetSelectedBrowserItems().Count > 0;
-
-    /// <summary>
-    /// Tri-state collection toggle: when every selected entry already belongs
-    /// to the collection it is removed from all of them, otherwise it is added
-    /// to the entries missing it. Duplicate memberships are impossible.
-    /// </summary>
-    [RelayCommand(CanExecute = nameof(IsCollectionMembershipEnabled))]
-    private void ToggleCollectionForEntries(string? collectionId)
-    {
-        var targets = GetSelectedBrowserItems();
-        var service = collectionService;
-        if (service is null || catalogRepository is null || collectionRepository is null
-            || targets.Count == 0 || string.IsNullOrWhiteSpace(collectionId))
-        {
-            return;
-        }
-
-        var collection = service.GetRequired(collectionId);
-        if (collection.Kind != Documents.Enum.VirtualCollectionKind.Static)
-        {
-            return;
-        }
-
-        var targetIds = targets
-            .Select(static target => target.Id)
-            .Where(static id => !string.IsNullOrWhiteSpace(id))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-        if (targetIds.Length == 0)
-        {
-            return;
-        }
-
-        var oldIds = service.GetEntryIds(collectionId);
-        var memberIds = new HashSet<string>(oldIds, StringComparer.Ordinal);
-        var allMember = targetIds.All(memberIds.Contains);
-        var affectedCount = allMember
-            ? targetIds.Length
-            : targetIds.Count(id => !memberIds.Contains(id));
-        if (affectedCount == 0)
-        {
-            return;
-        }
-
-        if (allMember)
-        {
-            service.RemoveEntries(collectionId, targetIds);
-        }
-        else
-        {
-            service.AddEntries(collectionId, targetIds);
-        }
-
-        UndoManager?.RecordCollectionEntriesChanged(
-            collectionRepository,
-            collectionId,
-            oldIds,
-            service.GetEntryIds(collectionId));
-
-        ShowTransientStatus(allMember
-            ? LocalizationService.Current.Format(TextKeys.CollectionRemovedFrom, collection.Name, affectedCount)
-            : LocalizationService.Current.Format(TextKeys.CollectionAddedTo, collection.Name, affectedCount));
-
-        UpdateUndoRedoState();
-        MarkCatalogEdited(isUndoRecorded: true);
-        RefreshCollectionsMenuItems();
-    }
-
-    /// <summary>
-    /// Builds the Collections context submenu with one tri-state toggle per
-    /// static collection (checked when all selected entries belong, partial
-    /// when only some do) plus new-collection and manager entries. Dynamic
-    /// collections are listed for navigation but cannot gain members.
-    /// </summary>
-    private IReadOnlyList<MainMenuItemViewModel> BuildCollectionsMenuItems()
-    {
-        var items = new List<MainMenuItemViewModel>();
-        if (collectionService is null)
-        {
-            items.Add(new MainMenuItemViewModel
-            {
-                Header = LocalizationService.Current.Get(AppUiKeys.Collections),
-                IsEnabled = false
-            });
-            return items;
-        }
-
-        foreach (var collection in collectionService.GetCollections())
-        {
-            if (collection.Kind != Documents.Enum.VirtualCollectionKind.Static)
-            {
-                items.Add(new MainMenuItemViewModel
-                {
-                    Header = collection.Name,
-                    Command = OpenCollectionsDialogCommand,
-                    CommandParameter = collection.Id
-                });
-                continue;
-            }
-
-            var (assigned, total) = GetCollectionAssignmentCounts(collection.Id);
-            var icon = total == 0 || assigned == 0 ? "☐" : assigned == total ? "☑" : "◐";
-            items.Add(new MainMenuItemViewModel
-            {
-                Header = collection.Name,
-                Icon = icon,
-                Command = ToggleCollectionForEntriesCommand,
-                CommandParameter = collection.Id,
-                IsEnabled = total > 0
-            });
-        }
-
-        if (items.Count > 0)
-        {
-            items.Add(Separator());
-        }
-
-        items.Add(new MainMenuItemViewModel
-        {
-            Header = LocalizationService.Current.Get(AppUiKeys.NewCollection),
-            Command = CreateCollectionCommand
-        });
-        items.Add(new MainMenuItemViewModel
-        {
-            Header = LocalizationService.Current.Get(AppUiKeys.ManageCollections),
-            Command = OpenCollectionsDialogCommand
-        });
-        return items;
-    }
-
-    private (int Assigned, int Total) GetCollectionAssignmentCounts(string collectionId)
-    {
-        var targets = GetSelectedBrowserItems();
-        if (collectionService is null || targets.Count == 0)
-        {
-            return (0, 0);
-        }
-
-        var memberIds = new HashSet<string>(collectionService.GetEntryIds(collectionId), StringComparer.Ordinal);
-        var assigned = targets.Count(target => memberIds.Contains(target.Id));
-        return (assigned, targets.Count);
-    }
-
-    private void RefreshCollectionsMenuItems()
-    {
-        var parent = browserContextMenuItems.FirstOrDefault(item => string.Equals(item.Key, "edit_collections", StringComparison.Ordinal));
-        parent?.Items = BuildCollectionsMenuItems();
-    }
-
-    [RelayCommand]
-    private void CreateCollection()
-    {
-        if (collectionService is null || collectionRepository is null)
-        {
-            return;
-        }
-
-        try
-        {
-            var created = collectionService.CreateCollectionWithDefaultName(LocalizationService.Current.Get(AppUiKeys.NewCollection));
-            UndoManager?.RecordCollectionCreated(collectionRepository, created);
-            MarkCatalogEdited(isUndoRecorded: true);
-            UpdateUndoRedoState();
-            RefreshCollectionsMenuItems();
-            ShowTransientStatus(LocalizationService.Current.Format(TextKeys.CollectionCreated, created.Name));
-        }
-        catch (Exception exception) when (exception is CollectionNameRequiredException
-            || exception is CollectionDuplicateNameException)
-        {
-            StatusText = PresentationExceptionText.Describe(exception);
-        }
-    }
-
-    [RelayCommand]
-    private void OpenCollectionsDialog(string? collectionId)
-    {
-        if (collectionService is null || collectionRepository is null || catalogRepository is null)
-        {
-            return;
-        }
-
-        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, collectionId);
-    }
-
-    private bool CanSaveCurrentSearchAsCollection() =>
-        collectionService is not null
-        && collectionRepository is not null
-        && catalogRepository is not null
-        && !string.IsNullOrWhiteSpace(QuickFindQuery);
-
-    /// <summary>
-    /// Saves the current Quick Find scope and matching criteria as a dynamic collection.
-    /// </summary>
-    [RelayCommand(CanExecute = nameof(CanSaveCurrentSearchAsCollection))]
-    private void SaveCurrentSearchAsCollection()
-    {
-        var text = QuickFindQuery.Trim();
-        if (collectionService is null || collectionRepository is null || text.Length == 0)
-        {
-            return;
-        }
-
-        var (collection, created) = collectionService.FindOrCreateSavedSearch(
-            LocalizationService.Current.Format(TextKeys.SavedSearchCollectionName, text),
-            BuildQuickFindCollectionQuery(text));
-        if (created)
-        {
-            UndoManager?.RecordCollectionCreated(collectionRepository, collection);
-            MarkCatalogEdited(isUndoRecorded: true);
-            UpdateUndoRedoState();
-            RefreshCollectionsMenuItems();
-        }
-
-        ShowTransientStatus(LocalizationService.Current.Format(
-            created ? TextKeys.CollectionSavedSearchCreated : TextKeys.CollectionSavedSearchOpened, collection.Name));
-        ShowOptions(OptionsDialogViewModel.CollectionsCategoryId, collection.Id);
-    }
-
-    private AdvancedCatalogQuery BuildQuickFindCollectionQuery(string text)
-    {
-        var nameQuery = BuildNameContainsQuery(text);
-        if (!SearchWholeCatalog)
-        {
-            return nameQuery with
-            {
-                Scope = new CatalogQueryScope
-                {
-                    RootId = SelectedTreeNode?.Key ?? string.Empty,
-                    IncludeDescendants = false,
-                    ImmediateChildrenOnly = true
-                }
-            };
-        }
-
-        return nameQuery with
-        {
-            SortKey = AdvancedFindSortKey.FullPath,
-            Root = new CatalogQueryGroup
-            {
-                Predicates =
-                [
-                    new AdvancedCatalogPredicate
-                    {
-                        Field = AdvancedCatalogField.QuickFind,
-                        Operator = AdvancedCatalogOperator.Contains,
-                        Value = text
-                    }
-                ]
-            }
-        };
-    }
-
-    internal static AdvancedCatalogQuery BuildNameContainsQuery(string text) => new()
-    {
-        SortKey = AdvancedFindSortKey.Name,
-        Root = new CatalogQueryGroup
-        {
-            Combination = CatalogQueryCombination.All,
-            Predicates =
-            [
-                new AdvancedCatalogPredicate
-                {
-                    Field = AdvancedCatalogField.Name,
-                    Operator = AdvancedCatalogOperator.Contains,
-                    Value = text
-                }
-            ]
-        }
-    };
-
-    private CollectionsDialogViewModel? CreateCollectionsViewModel()
-    {
-        if (collectionService is null || collectionRepository is null || catalogRepository is null)
-        {
-            return null;
-        }
-
-        return new CollectionsDialogViewModel(
-            collectionService,
-            UndoManager,
-            catalogRepository,
-            collectionRepository,
-            selectedEntryIdsProvider: () => GetSelectedBrowserItems()
-                .Select(static item => item.Id)
-                .Where(static id => !string.IsNullOrWhiteSpace(id))
-                .ToList(),
-            onChanged: () =>
-            {
-                MarkCatalogEdited(isUndoRecorded: true);
-                UpdateUndoRedoState();
-                RefreshCollectionsMenuItems();
-                RefreshBrowserItemsForSelection();
-            },
-            navigate: NavigateToDocument);
     }
 
     private IReadOnlyList<CatalogDocument> GetSelectedBrowserItems()

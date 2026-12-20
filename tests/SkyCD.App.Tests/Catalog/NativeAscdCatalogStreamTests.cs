@@ -126,7 +126,7 @@ public sealed partial class NativeAscdCatalogStreamTests
                 })
             }
         ];
-        var scope = CatalogScopeDataService.Collect([], []);
+        var scope = CatalogScopeDataService.Collect([]);
         var catalogProperties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["skycd.tag_definitions"] = new[] { new { id = tag.Id, name = tag.Name } },

@@ -258,7 +258,6 @@ public partial class OptionsDialogViewModel
         foreach (var page in pluginPages.Values) page.Dispose();
         pluginPages.Clear();
         DisposePluginPathScan();
-        CollectionsPage?.StopWatchingCatalogChanges();
         DisposeMarketplace();
     }
 

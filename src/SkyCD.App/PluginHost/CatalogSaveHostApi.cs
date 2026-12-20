@@ -23,7 +23,6 @@ public sealed partial class CatalogSaveHostApi(
     private CatalogScopeSnapshot CaptureScope(RepositoryManager catalogRepositories)
     {
         var items = CatalogScopeDataService.Collect(
-            ((VirtualCollectionDocumentRepository)catalogRepositories.For<VirtualCollectionDocument>()).GetOrdered(),
             ((StatusVariantDocumentRepository)catalogRepositories.For<StatusVariantDocument>()).GetOrdered());
         return new CatalogScopeSnapshot(items);
     }

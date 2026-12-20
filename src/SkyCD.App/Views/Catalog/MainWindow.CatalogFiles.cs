@@ -380,7 +380,6 @@ public partial class MainWindow
             try
             {
                 var scopeItems = CatalogScopeDataService.Collect(
-                    window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered());
                 var source = new CatalogWriteSource(window.openCatalogState,
                     CatalogSaveHostApi.GetCatalogSecretPropertyNames(window.pluginManager));
@@ -491,7 +490,6 @@ public partial class MainWindow
             {
                 var selectedIndex = result.SelectedFileType is { } fileType ? filters.IndexOf(fileType) : -1;
                 var scopeItems = CatalogScopeDataService.Collect(
-                    window.virtualCollectionRepository.GetOrdered(),
                     window.statusVariantRepository.GetOrdered());
                 var source = new CatalogWriteSource(window.openCatalogState,
                     CatalogSaveHostApi.GetCatalogSecretPropertyNames(window.pluginManager));
@@ -616,8 +614,7 @@ public partial class MainWindow
             var loaded = false;
             try
             {
-                reloadedViewModel = await CatalogScopeLifecycle.LoadAndResetForDifferentCatalogAsync(
-                    () => new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
+                reloadedViewModel = await new CatalogLoadService(window.fileFormatManager).LoadWithFormatAsync(localPath, (payload, formatId, importProgress) =>
                     {
                         openedFormatId = formatId;
                         CatalogImport.ReplaceContents(window.repositoryManager, payload, formatId,
@@ -643,10 +640,7 @@ public partial class MainWindow
 
                         importProgress.Report(90);
                         return new MainWindowViewModel(window.repositoryManager);
-                    }, progress),
-                    previousCatalogPath,
-                    localPath,
-                    window.virtualCollectionRepository);
+                    }, progress);
                 reloadedViewModel.RefreshPluginMenuServices(ServiceProvider.Resolve<MenuExtensionManager>());
                 reloadedViewModel.RefreshPluginModalServices(ServiceProvider.Resolve<ModalExtensionManager>());
                 reloadedViewModel.RefreshCatalogFeatureServices(ServiceProvider.Resolve<CatalogFeatureExtensionManager>());
