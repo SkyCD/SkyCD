@@ -32,6 +32,9 @@ public class PropertiesWindowPluginTabsTests
 
             Assert.Equal("Demo", tabs[^1].Header);
             Assert.Contains(tabs, tab => (string?)tab.Header == "General");
+            Assert.Equal(new[] { "core.general", "core.properties", "core.tags", "core.custom", "core.source_refresh", "core.preview", "demo.details" },
+                viewModel.DetailsTabs.Select(tab => tab.Key).ToArray());
+            Assert.Equal(viewModel.DetailsTabs.Count, tabs.Length);
         }
         finally
         {

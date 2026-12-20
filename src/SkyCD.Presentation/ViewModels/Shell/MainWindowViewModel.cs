@@ -54,6 +54,7 @@ using SkyCD.Presentation.Collections;
 using SkyCD.SDK.Capabilities.Media;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Models;
+using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -1706,12 +1707,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (selectedId is not null && GetInternetSource(selectedId) is { } source)
         {
-            dialog.InternetSourceSyncMinutes = InternetSourceRefreshSettings.ReadInterval(source);
-            dialog.HasInternetSourceSettings = true;
-            if (source.Properties.TryGetValue(InternetSourceRefreshSettings.ErrorKey, out var refreshError))
-            {
-                dialog.InternetSourceSyncError = refreshError as string;
-            }
+            dialog.InitializeInternetSourceSettings(InternetSourceRefreshSettings.ReadInterval(source),
+                source.Properties.GetValueOrDefault(InternetSourceRefreshSettings.ErrorKey) as string);
         }
 
         if (PropertiesRequested is not null && selectedId is not null &&
@@ -1720,9 +1717,11 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             dialog.InitializePreview(new EntryPreviewViewModel(mediaPreviewResolver, mediaPreviewImages, propertyValueLocalizer), file);
         }
 
-        var originalName = dialog.Name;
-        var originalComments = dialog.Comments;
-        var originalSyncMinutes = dialog.InternetSourceSyncMinutes;
+        var edit = new PropertiesCatalogEdit(this, dialog, selectedId, isTreeProperties);
+        dialog.CatalogEdit = edit;
+        dialog.CommitTabsTransactionAsync = edit.CommitAsync;
+        dialog.CancelTabsTransaction = edit.Cancel;
+
         PropertiesRequested?.Invoke(this, new PropertiesDialogRequestedEventArgs
         {
             Dialog = dialog,
@@ -1730,93 +1729,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 if (!accepted)
                 {
+                    dialog.CancelTabsTransaction?.Invoke();
                     return;
                 }
-
-                var changed = false;
-                var hasStoredDocument = false;
-                var hasUntrackedChange = false;
-                RunCatalogEdit(LocalizationService.Current.Get(TextKeys.Properties), () =>
-                {
-                    if (selectedId is not null)
-                    {
-                        var storedDocument = catalogRepository?.Get(selectedId);
-                        hasStoredDocument = storedDocument is not null;
-                        var document = storedDocument
-                            ?? inMemoryCatalogEntries?.FirstOrDefault(item => item.Id == selectedId);
-                        if (document is not null)
-                        {
-                            var previous = document.Properties;
-                            var edits = dialog.BuildPropertyEdits(previous);
-                            if (dialog.HasInternetSourceSettings && dialog.InternetSourceSyncMinutes != originalSyncMinutes)
-                            {
-                                edits[InternetSourceRefreshSettings.IntervalKey] = (int)dialog.InternetSourceSyncMinutes;
-                            }
-                            if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
-                            {
-                                edits[KnownPropertyKeys.Comment] = comments;
-                            }
-
-                            var properties = new PropertiesCollection(edits);
-                            if (!previous.SequenceEqual(properties))
-                            {
-                                var updated = document.WithProperties(properties);
-                                if (catalogRepository is not null)
-                                {
-                                    catalogRepository.Save(updated.Id, updated);
-                                }
-                                else if (inMemoryCatalogEntries is not null)
-                                {
-                                    var index = inMemoryCatalogEntries.IndexOf(document);
-                                    if (index >= 0)
-                                    {
-                                        inMemoryCatalogEntries[index] = updated;
-                                    }
-                                }
-
-                                UndoManager?.RecordPropertyChanges(updated, previous);
-                                changed = true;
-                            }
-                        }
-                    }
-                    if (dialog.HasTagsTab && tagService is not null && catalogRepository is not null
-                        && !isTreeProperties && selectedId is not null)
-                    {
-                        var oldTagIds = tagService.GetEntryTagIds(selectedId);
-                        var newTagIds = dialog.GetAssignedTagIds();
-                        if (!oldTagIds.SequenceEqual(newTagIds, StringComparer.Ordinal))
-                        {
-                            tagService.SetEntryTags(selectedId, newTagIds);
-                            var tagged = catalogRepository.Get(selectedId);
-                            if (tagged is not null)
-                            {
-                                UndoManager?.RecordTagsChange(tagged, oldTagIds, newTagIds);
-                            }
-
-                            changed = true;
-                        }
-                    }
-                    if (!string.Equals(dialog.Name, originalName, StringComparison.Ordinal))
-                    {
-                        changed |= ApplyBrowserItemRenameIfNeeded(dialog, selectedId);
-                    }
-
-                    if (!string.Equals(comments, originalComments, StringComparison.Ordinal))
-                    {
-                        commentsByObjectKey[dialog.ObjectKey] = comments;
-                        hasUntrackedChange = !hasStoredDocument;
-                        changed = true;
-                    }
-                });
-                if (changed)
-                {
-                    UpdateUndoRedoState();
-                    RefreshBrowserItemsForSelection();
-                    RefreshTagsMenuItems();
-                    MarkCatalogEdited(isUndoRecorded: !hasUntrackedChange);
-                }
-
-                StatusText = DefaultStatusText;
+                if (dialog.DialogAccepted) return;
+                dialog.Comments = comments;
+                dialog.ConfirmCommand.ExecuteAsync(null).GetAwaiter().GetResult();
             }
         });
     }

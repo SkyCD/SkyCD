@@ -45,6 +45,52 @@ public sealed class CatalogItemSaveTests : IDisposable
     }
 
     [Fact]
+    public async Task PropertiesTransactionUndoPreservesTypedModelStorageFields()
+    {
+        CatalogPropertyModelRegistry.SetPluginModels([new(LoanKey, typeof(LoanModel))]);
+        using var workspace = new TestWorkspace();
+        using var manager = new DatabaseManager();
+        using var connection = manager.Connect("default", workspace.Root);
+        var repositories = new RepositoryManager(manager);
+        var entries = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
+        using var viewModel = MainWindowViewModel.CreateNewCatalog(repositories);
+        var state = new OpenCatalogState();
+        viewModel.AttachOpenCatalogState(state);
+        entries.Save("entry", new CatalogDocument
+        {
+            Id = "entry",
+            Name = "Entry",
+            Type = CatalogDocumentType.Media,
+            Properties = new DocumentProperties { [LoanKey] = RawLoan("Alice", "2026-01-01", "secret") }
+        });
+        using var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
+        using var catalog = host.ForPlugin("item-save-test").Active;
+        var item = Assert.Single(catalog.Items.Where(record => record.Id == "entry").ToList());
+        var undo = viewModel.UndoManager!;
+        var transaction = new PropertiesEditTransaction(undo, "Properties");
+        Assert.True(await transaction.CommitAsync(async () =>
+        {
+            item.Properties[LoanKey] = new LoanModel { Borrower = "Bob", Since = "2026-02-02", Secret = "secret" };
+            await item.SaveAsync();
+            return true;
+        }));
+
+        Assert.Equal(1, undo.History.UndoCount);
+        await undo.UndoAsync();
+        AssertModel("Alice");
+        await undo.RedoAsync();
+        AssertModel("Bob");
+
+        void AssertModel(string borrower)
+        {
+            var properties = entries.Get("entry")!.Properties;
+            Assert.Equal(borrower, Assert.IsType<LoanModel>(properties[LoanKey]).Borrower);
+            Assert.True(properties.TryGetOriginalStoredValue(LoanKey, out var baseline));
+            Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(baseline)["legacyExtra"]);
+        }
+    }
+
+    [Fact]
     public async Task DisplayedCatalogItemSaveWritesChangesAndPreservesOtherValues()
     {
         CatalogPropertyModelRegistry.SetPluginModels([new(LoanKey, typeof(LoanModel))]);

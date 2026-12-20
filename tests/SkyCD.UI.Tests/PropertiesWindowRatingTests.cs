@@ -358,9 +358,9 @@ public class PropertiesWindowRatingTests
             var content = (Control)window.Content!;
             var header = HeaderGrid(window);
             var icon = header.Children.OfType<Border>().Single();
-            var nameFields = window.FindControl<StackPanel>("NameFields")!;
-            var ratingRow = window.FindControl<Grid>("RatingRow")!;
-            var ratingLabel = window.FindControl<TextBlock>("RatingLabel")!;
+            var nameFields = window.GetVisualDescendants().OfType<StackPanel>().Single(control => control.Name == "NameFields");
+            var ratingRow = window.GetVisualDescendants().OfType<Grid>().Single(control => control.Name == "RatingRow");
+            var ratingLabel = window.GetVisualDescendants().OfType<TextBlock>().Single(control => control.Name == "RatingLabel");
             var commentsLabel = window.GetVisualDescendants().OfType<TextBlock>()
                 .Single(text => text.Text == LocalizationService.Current.Get(AppUiKeys.CommentsLabel));
 
@@ -415,8 +415,8 @@ public class PropertiesWindowRatingTests
             try
             {
                 var content = (Control)window.Content!;
-                var ratingRow = window.FindControl<Grid>("RatingRow")!;
-                var ratingLabel = window.FindControl<TextBlock>("RatingLabel")!;
+                var ratingRow = window.GetVisualDescendants().OfType<Grid>().Single(control => control.Name == "RatingRow");
+                var ratingLabel = window.GetVisualDescendants().OfType<TextBlock>().Single(control => control.Name == "RatingLabel");
 
                 var rowBounds = BoundsRelativeTo(ratingRow, content);
                 var labelBounds = BoundsRelativeTo(ratingLabel, content);
@@ -444,7 +444,7 @@ public class PropertiesWindowRatingTests
     }
 
     private static Grid HeaderGrid(PropertiesWindow window) =>
-        (Grid)window.FindControl<StackPanel>("NameFields")!.GetVisualParent()!;
+        (Grid)window.GetVisualDescendants().OfType<StackPanel>().Single(control => control.Name == "NameFields").GetVisualParent()!;
 
     private static double CenterY(Rect bounds) => bounds.Top + (bounds.Height / 2);
 

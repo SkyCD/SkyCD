@@ -583,6 +583,17 @@ public partial class MainWindowViewModel
         }
     }
 
+    internal Action<CatalogDocument, PropertiesCollection>? CapturePropertiesTabUndoRecorder(CatalogDocumentRepository repository, int generation)
+    {
+        if (openCatalogState?.Generation != generation || !ReferenceEquals(catalogRepository, repository) ||
+            UndoManager is not { } undo || undo.History.ScopedTransaction is not { } transaction)
+        {
+            return null;
+        }
+
+        return (document, previous) => undo.RecordPropertyChanges(document, previous, transaction);
+    }
+
     internal void RefreshAfterPluginItemPropertyEdit(CatalogDocumentRepository repository, int generation)
     {
         if (openCatalogState?.Generation == generation && ReferenceEquals(catalogRepository, repository))

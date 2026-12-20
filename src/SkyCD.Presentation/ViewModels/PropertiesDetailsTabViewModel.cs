@@ -1,8 +1,10 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.Presentation.ViewModels.PropertiesTabs;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -10,15 +12,26 @@ namespace SkyCD.Presentation.ViewModels;
 /// Host view model for one plugin-contributed per-entry tab inside the Properties dialog. The host creates
 /// the tab once and disposes it with the dialog; the plugin-owned content is created on first access.
 /// </summary>
-public sealed class PropertiesDetailsTabViewModel(string key, string title, ICatalogItemPropertiesTabInstance tab) : IDisposable
+public sealed class PropertiesDetailsTabViewModel(ICatalogItemPropertiesTab contribution, ICatalogItemPropertiesTabInstance tab) : ObservableObject, IDisposable
 {
     private readonly PluginConfigurationPageSession session = new(tab);
+    private readonly string title = contribution.Title;
 
     /// <summary>Gets the stable contribution key used to select the tab.</summary>
-    public string Key { get; } = key;
+    public string Key { get; } = contribution.Key;
 
     /// <summary>Gets the localized tab header.</summary>
-    public string Title { get; } = title;
+    public string Title => contribution is ICorePropertiesTab core ? core.Title : title;
+
+    public bool IsVisible => contribution is not ICorePropertiesTab core || core.IsVisible;
+
+    internal bool IsCore => contribution is ICorePropertiesTab;
+
+    internal void RefreshMetadata()
+    {
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(IsVisible));
+    }
 
     /// <summary>Gets the embeddable control rendered inside the tab.</summary>
     public object Content => session.Content;

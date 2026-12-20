@@ -71,7 +71,7 @@ namespace SkyCD.Presentation.UndoRedo.Actions
                 exact[_propertyName] = value;
             else
                 exact.Remove(_propertyName);
-            return new PropertiesCollection(exact);
+            return properties.WithValues(exact);
         }
 
         private PropertiesCollection RestoreProperty(PropertiesCollection properties, object? value)
