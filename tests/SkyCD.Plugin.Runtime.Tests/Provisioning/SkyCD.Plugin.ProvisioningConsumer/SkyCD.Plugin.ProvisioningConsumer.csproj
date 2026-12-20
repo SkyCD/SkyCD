@@ -10,6 +10,7 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
+        <ProjectReference Include="../SkyCD.Plugin.ProvisioningProvider/SkyCD.Plugin.ProvisioningProvider.csproj" Private="false"/>
     </ItemGroup>
     <ItemGroup>
         <AssemblyAttribute Include="SkyCD.SDK.Attributes.PluginIdAttribute">

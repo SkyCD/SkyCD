@@ -7,6 +7,12 @@
         "requested": "[3.0.0-alpha.99, 3.0.0-alpha.99]",
         "resolved": "3.0.0-alpha.99",
         "contentHash": "DxMerMoBbmL42g4HJf8+B7MBHuocmyDjnBxPg1YhqyqQqVxkJLtCbnaQz7DE8M+a/LSLqJ2433PIB/sxMIz9vg=="
+      },
+      "skycd.plugin.provisioningprovider": {
+        "type": "Project",
+        "dependencies": {
+          "SkyCD.SDK": "[3.0.0-alpha.99, 3.0.0-alpha.99]"
+        }
       }
     }
   }
