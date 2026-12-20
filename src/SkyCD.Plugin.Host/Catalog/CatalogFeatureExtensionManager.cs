@@ -35,14 +35,25 @@ public sealed class CatalogFeatureExtensionManager
     }
 
     /// <summary>Computes decorations across all plugins for the given entries, in one pass per plugin.</summary>
-    public IReadOnlyList<EntryDecoration> GetDecorations(IReadOnlyList<CatalogItem> entries)
+    public IReadOnlyList<AppliedCatalogItemDecoration> GetDecorations(IReadOnlyList<CatalogItem> entries)
     {
-        var decorations = new List<EntryDecoration>();
+        var decorations = new List<AppliedCatalogItemDecoration>();
         foreach (var capability in _capabilities)
         {
             try
             {
-                decorations.AddRange(capability.GetEntryDecorations(entries));
+                var contributions = capability.CatalogItemDecorations;
+                foreach (var entry in entries)
+                {
+                    foreach (var contribution in contributions)
+                    {
+                        if (contribution.IsSupported(entry))
+                        {
+                            decorations.Add(new AppliedCatalogItemDecoration(entry.Id, contribution.BadgeText,
+                                contribution.BadgeIcon, contribution.Tooltip, contribution.Attention));
+                        }
+                    }
+                }
             }
             catch (Exception exception)
             {
