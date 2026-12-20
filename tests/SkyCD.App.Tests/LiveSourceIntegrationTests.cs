@@ -88,15 +88,14 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             await checkedOut.ExecuteUpdateAsync(setters => setters.SetProperty(
                 item => item.Name, "must not rename the item")));
 
-        using var log = context.Catalog.Collection.Database.GetCollection(CatalogActionLog.CollectionName)!;
+        using var log = context.Catalog.Collection.Database.GetCollection(ActionLogStore.CollectionName)!;
         using var query = context.Catalog.Collection.Database.CreateQuery(
-            $"SELECT actor_id, operation, before, after FROM {CatalogActionLog.CollectionName} WHERE actor_kind = 'plugin' AND item_id = 'two'");
+            $"SELECT plugin_id, operation, model_type FROM {ActionLogStore.CollectionName} WHERE plugin_id IS NOT NULL AND item_id = 'two'");
         using var results = query.Execute();
         var audit = Assert.Single(results.AllResults());
-        Assert.Equal("skycd.loans", audit.GetString("actor_id"));
-        Assert.Equal("update", audit.GetString("operation"));
-        Assert.DoesNotContain("checked out", audit.GetString("before")!);
-        Assert.Contains("checked out", audit.GetString("after")!);
+        Assert.Equal("skycd.loans", audit.GetString("plugin_id"));
+        Assert.Equal(nameof(ActionLogOperation.Updated), audit.GetString("operation"));
+        Assert.Equal(typeof(CatalogItem).AssemblyQualifiedName, audit.GetString("model_type"));
 
         state.Attach(null);
         Assert.Equal(0, await checkedOut.ExecuteUpdateAsync(setters =>
@@ -114,26 +113,29 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         using var actor = host.ForPlugin("skycd.editor").Active;
         using var observer = host.ForPlugin("skycd.observer").Active;
         var history = observer.ActionLog;
-        var inserted = new TaskCompletionSource<CatalogAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var inserted = new TaskCompletionSource<IActionLogItem>(TaskCreationOptions.RunContinuationsAsynchronously);
         history.Changed += (_, action) =>
         {
-            if (action.ItemId == "audit-direct" && action.Operation == "insert") inserted.TrySetResult(action);
+            if (action.ItemId == "audit-direct" && action.Operation == ActionLogOperation.Created) inserted.TrySetResult(action);
         };
         var record = new CatalogItem("audit-direct", "Before", CatalogItemKind.File) { ParentId = "library" };
         await actor.Items.UpsertAsync(record);
-        var direct = Assert.Single(await history.Where(action => action.ItemId == record.Id).ToListAsync());
-        Assert.Equal("skycd.editor", direct.ActorId);
+        var direct = Assert.Single(await history.Where(action => action.ItemId == record.Id && action.ModelType == typeof(CatalogItem) && action.Operation == ActionLogOperation.Created).ToListAsync());
+        Assert.Equal("skycd.editor", direct.PluginId);
+        Assert.Equal(typeof(CatalogItem), direct.ModelType);
+        Assert.Equal(DateTimeKind.Utc, direct.Date.Kind);
+        Assert.NotEqual(record.Id, direct.Id);
         var notification = await inserted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal("skycd.editor", notification.ActorId);
+        Assert.Equal("skycd.editor", notification.PluginId);
         Assert.Equal(notification, history.FindById(notification.Id));
         await actor.Items.UpsertAsync(record with { Name = "After" });
         Assert.True(await actor.Items.DeleteAsync(record.Id));
         Assert.False(await actor.Items.DeleteAsync(record.Id));
-        var actions = await history.Where(action => action.ItemId == record.Id).OrderBy(action => action.Timestamp).ToListAsync();
-        Assert.Equal(new[] { "insert", "update", "delete" }, actions.Select(action => action.Operation));
-        Assert.All(actions, action => Assert.Equal("skycd.editor", action.ActorId));
-        Assert.Contains("Before", actions[1].BeforeJson!);
-        Assert.Contains("After", actions[1].AfterJson!);
+        var actions = await history.Where(action => action.ItemId == record.Id).OrderBy(action => action.Date).ToListAsync();
+        Assert.Equal(new[] { ActionLogOperation.Created, ActionLogOperation.Replaced, ActionLogOperation.Deleted }, actions.Select(action => action.Operation));
+        Assert.All(actions, action => Assert.Equal("skycd.editor", action.PluginId));
+        Assert.All(actions, action => Assert.Equal(typeof(CatalogItem), action.ModelType));
+        Assert.Equal(3, actions.Select(action => action.Id).Distinct().Count());
         Assert.Throws<NotSupportedException>(() => history.Add(notification));
     }
 
@@ -144,7 +146,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var repository = context.Catalog;
         var database = repository.Collection.Database;
         var record = new CatalogDocument { Id = "audit-item", Name = "Original" };
-        using (CatalogActionLog.BeginPluginAction("skycd.first"))
+        using (ActionLogStore.BeginPluginAction("skycd.first"))
         {
             repository.Save(record.Id, record);
             repository.Save(record.Id, record);
@@ -154,29 +156,27 @@ public sealed class LiveSourceIntegrationTests : IDisposable
                 throw new OperationCanceledException();
             }));
         }
-        using (CatalogActionLog.BeginPluginAction("skycd.second"))
+        using (ActionLogStore.BeginPluginAction("skycd.second"))
         {
             Assert.True(repository.Delete(record.Id));
             Assert.False(repository.Delete(record.Id));
         }
 
-        using var query = database.CreateQuery($"SELECT actor_id, operation, before, after FROM {CatalogActionLog.CollectionName} WHERE item_id = 'audit-item' ORDER BY timestamp");
+        using var query = database.CreateQuery($"SELECT plugin_id, operation, model_type FROM {ActionLogStore.CollectionName} WHERE item_id = 'audit-item' ORDER BY date");
         using var results = query.Execute();
         var actions = results.AllResults();
         Assert.Collection(actions,
             insert =>
             {
-                Assert.Equal("skycd.first", insert.GetString("actor_id"));
-                Assert.Equal("insert", insert.GetString("operation"));
-                Assert.Null(insert.GetString("before"));
-                Assert.Contains("Original", insert.GetString("after")!);
+                Assert.Equal("skycd.first", insert.GetString("plugin_id"));
+                Assert.Equal(nameof(ActionLogOperation.Created), insert.GetString("operation"));
+                Assert.Equal(typeof(CatalogItem).AssemblyQualifiedName, insert.GetString("model_type"));
             },
             delete =>
             {
-                Assert.Equal("skycd.second", delete.GetString("actor_id"));
-                Assert.Equal("delete", delete.GetString("operation"));
-                Assert.Contains("Original", delete.GetString("before")!);
-                Assert.Null(delete.GetString("after"));
+                Assert.Equal("skycd.second", delete.GetString("plugin_id"));
+                Assert.Equal(nameof(ActionLogOperation.Deleted), delete.GetString("operation"));
+                Assert.Equal(typeof(CatalogItem).AssemblyQualifiedName, delete.GetString("model_type"));
             });
     }
 
@@ -194,19 +194,18 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         properties.Replace(new SkyCD.Documents.Collections.PropertiesCollection { ["audit_value"] = "test" });
 
         var database = context.Catalog.Collection.Database;
-        using var query = database.CreateQuery($"SELECT catalog_collection, actor_kind, actor_id, operation FROM {CatalogActionLog.CollectionName} WHERE catalog_collection IN ($tags, $collections, $properties)");
+        using var query = database.CreateQuery($"SELECT collection_name, model_type, plugin_id, operation FROM {ActionLogStore.CollectionName} WHERE collection_name IN ($tags, $collections, $properties)");
         query.Parameters = new Couchbase.Lite.Query.Parameters()
             .SetString("tags", tags.Collection.Name).SetString("collections", collections.Collection.Name)
             .SetString("properties", properties.Collection.Name);
         using var results = query.Execute();
         var actions = results.AllResults();
         Assert.Equal(5, actions.Count);
-        Assert.All(actions, action =>
-        {
-            Assert.Equal("host", action.GetString("actor_kind"));
-            Assert.Equal(Environment.UserName, action.GetString("actor_id"));
-        });
-        Assert.Equal(2, actions.Count(action => action.GetString("operation") == "delete"));
+        Assert.All(actions, action => Assert.Null(action.GetString("plugin_id")));
+        Assert.Equal(2, actions.Count(action => action.GetString("operation") == nameof(ActionLogOperation.Deleted)));
+        Assert.Contains(actions, action => action.GetString("model_type") == typeof(TagDocument).AssemblyQualifiedName);
+        Assert.Contains(actions, action => action.GetString("model_type") == typeof(VirtualCollectionDocument).AssemblyQualifiedName);
+        Assert.Contains(actions, action => action.GetString("model_type") == typeof(CatalogPropertiesDocument).AssemblyQualifiedName);
     }
 
     [Fact]
@@ -438,19 +437,19 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.Equal(0, context.Catalog.Get(dateFolder.Id)!.Size);
         Assert.Equal(0, context.Catalog.Get(folder.Id)!.Size);
         using var actionsQuery = context.Catalog.Collection.Database.CreateQuery(
-            $"SELECT operation, actor_id FROM {CatalogActionLog.CollectionName} WHERE item_id = $id ORDER BY timestamp");
+            $"SELECT operation, plugin_id FROM {ActionLogStore.CollectionName} WHERE item_id = $id ORDER BY date");
         actionsQuery.Parameters = new Couchbase.Lite.Query.Parameters().SetString("id", frame.Id);
         using var actionResults = actionsQuery.Execute();
         Assert.Collection(actionResults.AllResults(),
             insert =>
             {
-                Assert.Equal("insert", insert.GetString("operation"));
-                Assert.Equal("skycd.test", insert.GetString("actor_id"));
+                Assert.Equal(nameof(ActionLogOperation.Created), insert.GetString("operation"));
+                Assert.Equal("skycd.test", insert.GetString("plugin_id"));
             },
             delete =>
             {
-                Assert.Equal("delete", delete.GetString("operation"));
-                Assert.Equal("skycd.test", delete.GetString("actor_id"));
+                Assert.Equal(nameof(ActionLogOperation.Deleted), delete.GetString("operation"));
+                Assert.Equal("skycd.test", delete.GetString("plugin_id"));
             });
     }
 

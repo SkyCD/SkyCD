@@ -44,7 +44,7 @@ internal static class CatalogItemMutation
                     document.Properties[key] = value;
         }
         var prepared = CatalogPropertyProtection.ProtectCatalogItemForStorage(document, secretNames);
-        repository.Save(record.Id, prepared);
+        repository.Save(record.Id, prepared, ActionLogOperation.Replaced);
         repository.InvalidateSnapshot();
         CatalogSizeMaintenance.RecalculateAncestors(repository, [record.ParentId, existing?.ParentId]);
     }

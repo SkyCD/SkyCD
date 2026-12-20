@@ -314,7 +314,7 @@ public partial class MainWindowViewModel
                 Status = existing?.Status,
                 UnresolvedAscdStatus = existing?.UnresolvedAscdStatus,
                 Properties = properties
-            });
+            }, ActionLogOperation.Replaced);
             CatalogSizeMaintenance.RecalculateAncestors(repository, [parentId, existing?.ParentId]);
 
             if (existing is null && captureMetadataQueue is { } queue &&

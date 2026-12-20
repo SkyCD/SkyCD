@@ -501,8 +501,8 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         }
 
         public ICatalogItemsCollection Items => this;
-        private CatalogActionLogCollection? actionLog;
-        public ICatalogActionLogCollection ActionLog
+        private ActionLogCollection? actionLog;
+        public IActionLogCollection ActionLog
         {
             get
             {
@@ -510,7 +510,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 if (actionLog is null)
                 {
                     var repository = host.GetApplicationState().Repository ?? throw new InvalidOperationException("The catalog is unavailable.");
-                    actionLog = new CatalogActionLogCollection(repository, VerifyAccess);
+                    actionLog = ActionLogCollection.ForCatalog(repository, VerifyAccess);
                     SubscribeToCatalogState();
                 }
                 return actionLog;
@@ -585,7 +585,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 {
                     ObjectDisposedException.ThrowIf(disposed, this);
                     VerifyAccess();
-                    using var actor = CatalogActionLog.BeginPluginAction(pluginId);
+                    using var actor = ActionLogStore.BeginPluginAction(pluginId);
                     repository.Replace(replacement);
                 });
                 var updated = CatalogPropertiesProjection.ReadForPlugin(replacement, host.ResolveSecretNames?.Invoke());
@@ -650,7 +650,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         public async Task UpsertAsync(CatalogItem record, CancellationToken cancellationToken = default)
         {
             VerifyAccess();
-            using var actor = CatalogActionLog.BeginPluginAction(pluginId);
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
             await host.ResolveViewModel().UpsertCatalogItemAsync(host.GetApplicationState(), boundIdentity.Generation, pluginId,
                 host.GetMutationSecretNames(pluginId), record, cancellationToken).ConfigureAwait(false);
         }
@@ -658,7 +658,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         public async Task<bool> DeleteAsync(string id, CancellationToken cancellationToken = default)
         {
             VerifyAccess();
-            using var actor = CatalogActionLog.BeginPluginAction(pluginId);
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
             return await host.ResolveViewModel().DeleteCatalogItemAsync(host.GetApplicationState(), boundIdentity.Generation, id,
                 cancellationToken).ConfigureAwait(false);
         }

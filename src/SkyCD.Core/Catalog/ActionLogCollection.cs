@@ -14,52 +14,58 @@ using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Core.Catalog;
 
-/// <summary>Queries the committed audit records for one working catalog.</summary>
-internal sealed class CatalogActionLogCollection : ICatalogActionLogCollection, IAsyncEnumerable<CatalogAction>, IDisposable
+/// <summary>Queries committed actions within a supplied collection scope.</summary>
+internal sealed class ActionLogCollection : IActionLogCollection, IAsyncEnumerable<IActionLogItem>, IDisposable
 {
     private readonly Collection collection;
-    private readonly PluginTableRepository<CatalogAction, string> repository;
-    private readonly IQueryable<CatalogAction> query;
+    private readonly PluginTableRepository<IActionLogItem, string> repository;
+    private readonly IQueryable<IActionLogItem> query;
     private readonly Action verifyAccess;
-    private readonly HashSet<string> collectionNames;
+    private readonly Func<IActionLogItem, bool> inScope;
     private readonly object gate = new();
     private ListenerToken? listener;
-    private EventHandler<CatalogAction>? changed;
+    private EventHandler<IActionLogItem>? changed;
     private readonly Queue<string> pending = new();
     private bool publishing;
     private bool disposed;
 
-    public CatalogActionLogCollection(CatalogDocumentRepository catalog, Action verifyAccess)
+    public ActionLogCollection(Collection collection, Expression<Func<IActionLogItem, bool>> scope, Action verifyAccess)
     {
         this.verifyAccess = verifyAccess;
-        collection = catalog.Collection.Database.GetCollection(CatalogActionLog.CollectionName)!;
-        repository = PluginTableRepository<CatalogAction, string>.OpenTemporary(collection.Database, collection,
-            CatalogActionLog.CollectionName, () => { verifyAccess(); return disposed; });
+        this.collection = collection;
+        inScope = scope.Compile();
+        repository = PluginTableRepository<IActionLogItem, string>.OpenTemporary(collection.Database, collection,
+            ActionLogStore.CollectionName, () => { verifyAccess(); return disposed; });
+        query = repository.Query().Where(scope);
+    }
+
+    public static ActionLogCollection ForCatalog(CatalogDocumentRepository catalog, Action verifyAccess)
+    {
+        var collection = catalog.Collection.Database.GetCollection(ActionLogStore.CollectionName)!;
         var name = catalog.Collection.Name;
         var properties = CatalogCollectionNames.Sibling(name, typeof(CatalogPropertiesDocument), "catalog_properties");
         var tags = CatalogCollectionNames.Sibling(name, typeof(TagDocument), "tags");
         var collections = CatalogCollectionNames.Sibling(name, typeof(VirtualCollectionDocument), "collections");
-        collectionNames = [name, properties, tags, collections];
-        query = repository.Query().Where(action => action.CollectionName == name || action.CollectionName == properties ||
-            action.CollectionName == tags || action.CollectionName == collections);
+        return new ActionLogCollection(collection, action => action.CollectionName == name || action.CollectionName == properties ||
+            action.CollectionName == tags || action.CollectionName == collections, verifyAccess);
     }
 
     public Type ElementType => query.ElementType;
     public Expression Expression => query.Expression;
     public IQueryProvider Provider => query.Provider;
-    public IEnumerator<CatalogAction> GetEnumerator() => query.GetEnumerator();
+    public IEnumerator<IActionLogItem> GetEnumerator() => query.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-    public IAsyncEnumerator<CatalogAction> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
-        ((IAsyncEnumerable<CatalogAction>)query).GetAsyncEnumerator(cancellationToken);
-    public CatalogAction? FindById(string id)
+    public IAsyncEnumerator<IActionLogItem> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+        ((IAsyncEnumerable<IActionLogItem>)query).GetAsyncEnumerator(cancellationToken);
+    public IActionLogItem? FindById(string id)
     {
         verifyAccess();
         ObjectDisposedException.ThrowIf(disposed, this);
         var entry = repository.FindById(id);
-        return entry is not null && collectionNames.Contains(entry.CollectionName) ? entry : null;
+        return entry is not null && inScope(entry) ? entry : null;
     }
 
-    public event EventHandler<CatalogAction>? Changed
+    public event EventHandler<IActionLogItem>? Changed
     {
         add
         {
@@ -100,7 +106,7 @@ internal sealed class CatalogActionLogCollection : ICatalogActionLogCollection, 
         while (true)
         {
             string id;
-            EventHandler<CatalogAction>? handlers;
+            EventHandler<IActionLogItem>? handlers;
             lock (gate)
             {
                 if (disposed || pending.Count == 0)
@@ -115,14 +121,14 @@ internal sealed class CatalogActionLogCollection : ICatalogActionLogCollection, 
             try
             {
                 if (FindById(id) is not { } entry) continue;
-                foreach (EventHandler<CatalogAction> handler in handlers.GetInvocationList())
+                foreach (EventHandler<IActionLogItem> handler in handlers.GetInvocationList())
                 {
                     try { handler(this, entry); }
-                    catch (Exception exception) { PluginFailure.Publish(handler.Method.DeclaringType ?? typeof(CatalogActionLogCollection), "catalog-action-log", exception); }
+                    catch (Exception exception) { PluginFailure.Publish(handler.Method.DeclaringType ?? typeof(ActionLogCollection), "catalog-action-log", exception); }
                 }
             }
             catch (ObjectDisposedException) { }
-            catch (Exception exception) { PluginFailure.Publish(typeof(CatalogActionLogCollection), "catalog-action-log", exception); }
+            catch (Exception exception) { PluginFailure.Publish(typeof(ActionLogCollection), "catalog-action-log", exception); }
         }
     }
 

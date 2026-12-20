@@ -74,8 +74,8 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
     public string? FileFormatId => null;
     public bool HasUnsavedChanges => false;
     public ICatalogItemsCollection Items => this;
-    private CatalogActionLogCollection? actionLog;
-    public ICatalogActionLogCollection ActionLog => actionLog ??= new CatalogActionLogCollection(state.Repository!, VerifyAccess);
+    private ActionLogCollection? actionLog;
+    public IActionLogCollection ActionLog => actionLog ??= ActionLogCollection.ForCatalog(state.Repository!, VerifyAccess);
     private CatalogItemObserver? observer;
     public event EventHandler<CatalogItem>? Changed
     {
@@ -109,7 +109,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
             var incoming = Properties;
             var existing = propertyRepository.ReadProperties();
             var replacement = CatalogPropertySave.Merge(existing, incoming, resolveSecretNames);
-            using var actor = CatalogActionLog.BeginPluginAction(pluginId);
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
             propertyRepository.Replace(replacement);
             var updated = CatalogPropertiesProjection.ReadForPlugin(replacement, resolveSecretNames?.Invoke());
             incoming.Clear();
@@ -135,7 +135,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
             try
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
-                using var actor = CatalogActionLog.BeginPluginAction(pluginId);
+                using var actor = ActionLogStore.BeginPluginAction(pluginId);
                 await save.SaveAsync(current, cancellationToken).ConfigureAwait(false);
             }
             finally
@@ -171,7 +171,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         try
         {
             VerifyAccess();
-            using var actor = CatalogActionLog.BeginPluginAction(pluginId);
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
             var repository = state.Repository!;
             DatabaseGate.InBatch(repository.Collection.Database, () => CatalogItemMutation.Upsert(repository, record, temporary, resolveSecretNames?.Invoke()));
         }
@@ -184,7 +184,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         try
         {
             VerifyAccess();
-            using var actor = CatalogActionLog.BeginPluginAction(pluginId);
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
             var repository = state.Repository!;
             var deleted = false;
             DatabaseGate.InBatch(repository.Collection.Database, () =>
@@ -206,7 +206,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
         try
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            using var actor = CatalogActionLog.BeginPluginAction(pluginId);
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
             if (temporary)
             {
                 await ReplaceTemporaryAsync(documents, cancellationToken).ConfigureAwait(false);

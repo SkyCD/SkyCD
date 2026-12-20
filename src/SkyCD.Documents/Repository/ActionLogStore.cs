@@ -1,14 +1,16 @@
 using System;
 using System.Threading;
+using System.Text.Json;
+using SkyCD.SDK.Models;
 using Couchbase.Lite;
 using SkyCD.Database.CouchbaseLite;
 
 namespace SkyCD.Documents.Repository;
 
-/// <summary>Persists catalog mutation history in the working database, independently of catalog collection lifetime.</summary>
-public static class CatalogActionLog
+/// <summary>Persists model mutation history in the working database, independently of catalog collection lifetime.</summary>
+public static class ActionLogStore
 {
-    public const string CollectionName = "catalog_action_log";
+    public const string CollectionName = "action_log";
 
     private static readonly AsyncLocal<string?> CurrentPlugin = new();
 
@@ -26,7 +28,8 @@ public static class CatalogActionLog
             ?? source.Database.CreateCollection(CollectionName, Collection.DefaultScopeName);
     });
 
-    internal static void Mutate(Collection source, string id, Action mutation)
+    internal static void Mutate(Collection source, Type modelType, string id, Action mutation,
+        ActionLogOperation existingAction = ActionLogOperation.Updated)
     {
         DatabaseGate.InBatch(source.Database, () =>
         {
@@ -42,16 +45,11 @@ public static class CatalogActionLog
 
             var log = source.Database.GetCollection(CollectionName, Collection.DefaultScopeName)!;
             var actionId = Guid.NewGuid().ToString("N");
+            IActionLogItem action = new ActionLogItem(actionId, modelType, id, DateTime.UtcNow,
+                CurrentPlugin.Value, before is null ? ActionLogOperation.Created :
+                    after is null ? ActionLogOperation.Deleted : existingAction, source.Name);
             using var entry = new MutableDocument(actionId);
-            entry.SetString("id", actionId);
-            entry.SetString("catalog_collection", source.Name);
-            entry.SetString("item_id", id);
-            entry.SetDate("timestamp", DateTimeOffset.UtcNow);
-            entry.SetString("actor_kind", CurrentPlugin.Value is null ? "host" : "plugin");
-            entry.SetString("actor_id", CurrentPlugin.Value ?? Environment.UserName);
-            entry.SetString("operation", before is null ? "insert" : after is null ? "delete" : "update");
-            entry.SetString("before", before);
-            entry.SetString("after", after);
+            entry.SetJSON(JsonSerializer.Serialize(action));
             log.Save(entry);
         });
     }

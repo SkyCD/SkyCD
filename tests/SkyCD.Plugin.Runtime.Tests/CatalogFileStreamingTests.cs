@@ -214,7 +214,7 @@ public sealed class CatalogFileStreamingTests
         public string Id => string.Empty;
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public ICatalogItemsCollection Items => this;
-        public ICatalogActionLogCollection ActionLog { get; } = new CatalogActionLogSnapshot([]);
+        public IActionLogCollection ActionLog { get; } = new ActionLogSnapshot([]);
         public Type ElementType => throw SourceFailed();
         public Expression Expression => throw SourceFailed();
         public IQueryProvider Provider => throw SourceFailed();

@@ -1,5 +1,6 @@
 using System;
 using Couchbase.Lite;
+using SkyCD.SDK.Models;
 using SkyCD.Database.CouchbaseLite.Repository;
 
 namespace SkyCD.Documents.Repository;
@@ -10,16 +11,19 @@ public abstract class AuditedCatalogRepository<TDocument> : RepositoryBase<TDocu
     public override void Initialize(Type documentType, string collectionName, Collection collection)
     {
         base.Initialize(documentType, collectionName, collection);
-        CatalogActionLog.Initialize(collection);
+        ActionLogStore.Initialize(collection);
     }
 
     public override void Save(string id, TDocument value) =>
-        CatalogActionLog.Mutate(Collection, id, () => base.Save(id, value));
+        Save(id, value, ActionLogOperation.Updated);
+
+    protected void Save(string id, TDocument value, ActionLogOperation existingAction) =>
+        ActionLogStore.Mutate(Collection, typeof(TDocument), id, () => base.Save(id, value), existingAction);
 
     public override bool Delete(string id)
     {
         var deleted = false;
-        CatalogActionLog.Mutate(Collection, id, () => deleted = base.Delete(id));
+        ActionLogStore.Mutate(Collection, typeof(TDocument), id, () => deleted = base.Delete(id));
         return deleted;
     }
 }

@@ -117,12 +117,12 @@ public sealed class IndependentCatalogTests
         Assert.False(catalog.Items.Remove(new CatalogItem("missing", "Missing", CatalogItemKind.File)));
         Assert.Null(catalog.Items["second"]);
         var firstActions = await catalog.ActionLog.Where(action => action.ItemId == "first")
-            .OrderBy(action => action.Timestamp).ToListAsync();
-        Assert.Equal(new[] { "insert", "update" }, firstActions.Select(action => action.Operation));
-        Assert.All(firstActions, action => Assert.Equal("catalog-test", action.ActorId));
+            .OrderBy(action => action.Date).ToListAsync();
+        Assert.Equal(new[] { ActionLogOperation.Created, ActionLogOperation.Replaced }, firstActions.Select(action => action.Operation));
+        Assert.All(firstActions, action => Assert.Equal("catalog-test", action.PluginId));
         var secondActions = await catalog.ActionLog.Where(action => action.ItemId == "second")
-            .OrderBy(action => action.Timestamp).ToListAsync();
-        Assert.Equal(new[] { "insert", "delete" }, secondActions.Select(action => action.Operation));
+            .OrderBy(action => action.Date).ToListAsync();
+        Assert.Equal(new[] { ActionLogOperation.Created, ActionLogOperation.Deleted }, secondActions.Select(action => action.Operation));
 
         catalog.Items.Clear();
         Assert.Empty(await catalog.Items.GetAll().ToArrayAsync());

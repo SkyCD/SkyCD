@@ -69,7 +69,7 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
 
         async Task SaveAsync()
         {
-            using var actor = pluginId is null ? null : CatalogActionLog.BeginPluginAction(pluginId);
+            using var actor = pluginId is null ? null : ActionLogStore.BeginPluginAction(pluginId);
             await save.SaveAsync(item, cancellationToken, recordChanges);
         }
     }
@@ -108,7 +108,7 @@ internal sealed class CatalogItemPropertyStore(OpenCatalogState catalog, Func<Ma
                 return 0;
             }
 
-            using var actor = CatalogActionLog.BeginPluginAction(pluginId);
+            using var actor = ActionLogStore.BeginPluginAction(pluginId);
             return Update(repository, generation, plan, values, cancellationToken, recordChanges);
         }
     }
