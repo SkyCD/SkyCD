@@ -137,10 +137,6 @@ public sealed class OpenCatalogState
         var sameRepository = repository is not null && ReferenceEquals(Repository, repository);
         Repository = repository;
         PropertiesRepository = repository is null ? null : OpenPropertiesRepository(repository);
-        if (!sameRepository && repository is not null && PropertiesRepository is not null)
-        {
-            LegacyCatalogTagMigration.MigrateWorkingCatalog(repository, PropertiesRepository);
-        }
         if (sameRepository)
         {
             return;

@@ -988,7 +988,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             throw new InvalidOperationException("Catalog properties repository must be CatalogPropertiesDocumentRepository.");
         }
 
-        LegacyCatalogTagMigration.MigrateWorkingCatalog(repository, catalogProperties);
         var collections = repositoryManager.For<VirtualCollectionDocument>();
         DatabaseGate.InBatch(repository.Collection.Database, () =>
         {

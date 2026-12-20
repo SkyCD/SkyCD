@@ -505,7 +505,7 @@ public sealed partial class CliHostTests
         await WriteAscdFixtureAsync(inputPath, """
             {"schemaVersion":"skycd.catalog.v1","payload":{
                 "nodes":[{"id":"folder","name":"Root","type":"Folder"}],
-                "tagDefinitions":[{"id":"favorite","name":"Favorite"}]
+                "skycd.tag_definitions":[{"id":"favorite","name":"Favorite"}]
             }}
             """);
         using var output = new StringWriter();
@@ -518,7 +518,7 @@ public sealed partial class CliHostTests
         ]);
 
         Assert.True(converted.ExitCode == CliExitCodes.Success, error.ToString());
-        Assert.DoesNotContain("tagDefinitions", error.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("skycd.tag_definitions", error.ToString(), StringComparison.Ordinal);
         Assert.Equal(CliExitCodes.Success, (await host.TryRunAsync(["open", outputPath])).ExitCode);
 
         await using (var file = File.OpenRead(outputPath))
@@ -569,7 +569,7 @@ public sealed partial class CliHostTests
         var inputPath = workspace.GetPath("tagged-input.ascd");
         var outputPath = workspace.GetPath("tagged-output.json");
         await WriteAscdFixtureAsync(inputPath, """
-            {"schemaVersion":"skycd.catalog.v1","payload":{"nodes":[],"tagDefinitions":[{"id":"tag-favorites","name":"Favorites"}]}}
+            {"schemaVersion":"skycd.catalog.v1","payload":{"nodes":[],"skycd.tag_definitions":[{"id":"tag-favorites","name":"Favorites"}]}}
             """);
         using var output = new StringWriter();
         using var error = new StringWriter();

@@ -38,7 +38,6 @@ internal static class CatalogImport
         {
             Properties = CatalogPropertiesProjection.ExtractFromPayload(payload, reportPropertyFallback)
         };
-        LegacyCatalogTagMigration.MigrateImported(catalogProperties.Properties, entries);
         if (reportMalformedTypedProperty is not null)
         {
             foreach (var key in catalogProperties.Properties.MalformedTypedPropertyKeys)
@@ -57,7 +56,6 @@ internal static class CatalogImport
         }
 
         var catalog = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-        var tagRepository = (LegacyTagDocumentRepository)repositories.For<TagDocument>();
         var propertiesRepository = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
         var database = catalog.Collection.Database;
         DatabaseGate.Run(database, () =>
@@ -67,7 +65,6 @@ internal static class CatalogImport
                 DatabaseGate.InBatch(database, () =>
                 {
                     WriteEntriesInBatch(catalog, entries, cancellationToken, progress);
-                    LegacyCatalogTagMigration.ClearLegacyDefinitions(tagRepository);
                     propertiesRepository.Replace(catalogProperties.Properties);
                     cancellationToken.ThrowIfCancellationRequested();
                 });
@@ -823,10 +820,6 @@ internal static class CatalogImport
                     JsonValueKind.True or JsonValueKind.False => prop.Value.GetBoolean(),
                     JsonValueKind.Object when CatalogPropertyModelRegistry.IsRegisteredProperty(prop.Name) &&
                         NativeJsonPropertyValue.TryRead(prop.Value, out var configuration) => configuration,
-                    JsonValueKind.Array when prop.Name.Equals("Tags", StringComparison.OrdinalIgnoreCase) =>
-                        prop.Value.EnumerateArray().Select(static value => value.ValueKind == JsonValueKind.String
-                            ? value.GetString() ?? string.Empty
-                            : value.GetRawText()).ToList(),
                     _ => prop.Value.GetRawText()
                 };
             }

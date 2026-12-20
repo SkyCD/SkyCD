@@ -80,15 +80,13 @@ public sealed partial class NativeAscdCatalogStreamTests
         using var connection = database.Connect("default", workspace.GetPath("profile"));
         var repositories = new RepositoryManager(database);
         var catalog = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
-        var tags = Assert.IsType<LegacyTagDocumentRepository>(repositories.For<TagDocument>());
-        tags.Save("old-tag", new TagDocument { Id = "old-tag", Name = "Old tag" });
 
         var native = LegacyAscdReaderFixture.CreateReader();
         Assert.IsAssignableFrom<IFileReader>(native);
         Assert.IsAssignableFrom<IFileWriter>(native);
         var formats = new FileFormatManager([native]);
         var file = workspace.GetPath("catalog.ascd");
-        var tag = new TagDocument { Id = "photos", Name = "Photos VALUES (2026)" };
+        var tag = new { Id = "photos", Name = "Photos VALUES (2026)" };
         CatalogDocument[] documents =
         [
             new()
@@ -120,7 +118,7 @@ public sealed partial class NativeAscdCatalogStreamTests
                 {
                     ["Rating"] = "Upper",
                     ["rating"] = false,
-                    ["Tags"] = new List<string> { tag.Id },
+                    ["skycd.catalog_tag_ids"] = new List<string> { tag.Id },
                     ["skycd.item_location"] = new Dictionary<string, object?>
                     {
                         ["sourceId"] = "room"
@@ -131,7 +129,7 @@ public sealed partial class NativeAscdCatalogStreamTests
         var scope = CatalogScopeDataService.Collect([], []);
         var catalogProperties = new PropertiesCollection(new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["tagDefinitions"] = new[] { new { id = tag.Id, name = tag.Name } },
+            ["skycd.tag_definitions"] = new[] { new { id = tag.Id, name = tag.Name } },
             ["locationDefinitions"] = new List<object?>
             {
                 new Dictionary<string, object?>(StringComparer.Ordinal)
@@ -193,8 +191,7 @@ public sealed partial class NativeAscdCatalogStreamTests
         var location = Assert.IsType<Dictionary<string, object?>>(photo.Properties["skycd.item_location"]);
         Assert.Equal("room", location["sourceId"]);
         Assert.False(photo.Properties.ContainsKey("LocationId"));
-        Assert.Equal(tag.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(photo.Properties[LegacyCatalogTagMigration.AssignmentsKey])));
-        Assert.Empty(tags.GetAll());
+        Assert.Equal(tag.Id, Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(photo.Properties["skycd.catalog_tag_ids"])));
         var storedProperties = ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())
             .ReadProperties();
         var definitions = Assert.IsAssignableFrom<IEnumerable<object?>>(
@@ -213,15 +210,15 @@ public sealed partial class NativeAscdCatalogStreamTests
         using var connection = database.Connect("default", workspace.GetPath("profile"));
         var repositories = new RepositoryManager(database);
         var catalog = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
-        var tags = Assert.IsType<LegacyTagDocumentRepository>(repositories.For<TagDocument>());
         catalog.Save("original", new CatalogDocument { Id = "original", Name = "Original" });
-        tags.Save("original-tag", new TagDocument { Id = "original-tag", Name = "Original tag" });
+        var properties = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
+        properties.Replace(new PropertiesCollection { ["skycd.tag_definitions"] = "original-tag" });
         var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
         var path = workspace.GetPath("malformed.ascd");
         const string text = """
             # format: skycd-nf 2.0
             {"id":"first","name":"First","type":"File","properties":{}}
-            # skycd.metadata {"tagDefinitions":[{"id":"new-tag","name":"New tag"}]}
+            # skycd.metadata {"skycd.tag_definitions":[{"id":"new-tag","name":"New tag"}]}
             {"id":"invalid","name":
             """;
         await WriteCompressedAsync(path, text);
@@ -231,7 +228,7 @@ public sealed partial class NativeAscdCatalogStreamTests
         Assert.Contains("Line 4", error.Message);
         Assert.IsType<InvalidDataException>(error.InnerException);
         Assert.Equal("original", Assert.Single(catalog.GetAll()).Id);
-        Assert.Equal("original-tag", Assert.Single(tags.GetAll()).Id);
+        Assert.Equal("original-tag", properties.ReadProperties()["skycd.tag_definitions"]);
     }
 
     private static Task<IReadOnlyList<CatalogDocument>> LoadAsync(

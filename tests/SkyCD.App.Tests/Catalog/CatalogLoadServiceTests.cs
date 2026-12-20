@@ -322,7 +322,7 @@ public sealed class CatalogLoadServiceTests
         var entries = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
         var collections = Assert.IsType<VirtualCollectionDocumentRepository>(
             repositories.For<VirtualCollectionDocument>());
-        var tags = Assert.IsType<LegacyTagDocumentRepository>(repositories.For<TagDocument>());
+        var properties = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
         var options = Assert.IsType<AppOptionsDocumentRepository>(repositories.For<AppOptionsDocument>());
         if (hasEntries)
         {
@@ -353,7 +353,7 @@ public sealed class CatalogLoadServiceTests
             Name = "Previous saved search",
             Kind = VirtualCollectionKind.Dynamic
         });
-        tags.Save("tag-previous-name", new TagDocument { Id = "tag-previous-name", Name = "Previous tag" });
+        properties.Replace(new SkyCD.Documents.Collections.PropertiesCollection { ["skycd.tag_definitions"] = "previous" });
         var appOptions = options.GetOrCreateAppOptions();
         appOptions.PluginPath = Path.Combine(workspace.Root, "custom-plugins");
         options.Save(AppOptionsDocument.DocumentId, appOptions);
@@ -364,7 +364,7 @@ public sealed class CatalogLoadServiceTests
         Assert.Empty(entries.GetAll());
         Assert.Empty(catalog.GetAllCatalogEntries());
         Assert.Empty(collections.GetOrdered());
-        Assert.Empty(tags.GetAll());
+        Assert.Empty(properties.ReadProperties());
         Assert.Equal(appOptions.PluginPath, options.GetOrCreateAppOptions().PluginPath);
         var collectionsPage = catalog.CreateOptionsRequest(preselectCategoryId: null).Dialog.CollectionsPage;
         Assert.Empty(Assert.IsType<CollectionsDialogViewModel>(collectionsPage).Collections);

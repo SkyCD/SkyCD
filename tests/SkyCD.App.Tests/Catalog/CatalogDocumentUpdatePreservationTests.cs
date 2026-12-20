@@ -66,7 +66,7 @@ public sealed class CatalogDocumentUpdatePreservationTests : IDisposable
         {
             ["Comment"] = "old-comment",
             ["Custom"] = "keep-me",
-            ["Tags"] = new List<string> { "existing-tag" }
+            ["skycd.catalog_tag_ids"] = new List<string> { "existing-tag" }
         })
     };
 
@@ -261,7 +261,7 @@ public sealed class CatalogDocumentUpdatePreservationTests : IDisposable
         var item = stack.Catalog.Get(EntryId)!;
         stack.Catalog.Save(EntryId, item.WithProperties(new PropertiesCollection(item.Properties)
         {
-            [LegacyCatalogTagMigration.AssignmentsKey] = new List<string> { "favorite" }
+            ["skycd.catalog_tag_ids"] = new List<string> { "favorite" }
         }));
 
         var updated = stack.Catalog.Get(EntryId)!;
@@ -271,7 +271,7 @@ public sealed class CatalogDocumentUpdatePreservationTests : IDisposable
         Assert.Equal("ASCD-Legacy", updated.UnresolvedAscdStatus);
         Assert.Equal("old-comment", updated.Properties["Comment"]);
         var storedTags = Assert.IsAssignableFrom<IEnumerable<object?>>(
-            updated.Properties[LegacyCatalogTagMigration.AssignmentsKey]);
+            updated.Properties["skycd.catalog_tag_ids"]);
         Assert.Equal(["favorite"], storedTags.Select(value => value?.ToString()));
     }
 }

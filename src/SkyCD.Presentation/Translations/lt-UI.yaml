@@ -243,8 +243,6 @@ window:
     data_loss_category_entries: "Elementų laukai"
     data_loss_category_catalog_metadata: "Katalogo savybės"
     data_loss_category_collections: "Virtualūs rinkiniai"
-    data_loss_category_tags: "Žymos"
-    data_loss_tag_definitions: "Žymų apibrėžimai"
     data_loss_category_statuses: "Pasirinktinės būsenos"
     data_loss_category_loans: "Aktyvios paskolos"
     data_loss_category_borrowers: "Skolininkai"

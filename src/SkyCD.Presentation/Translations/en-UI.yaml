@@ -237,8 +237,6 @@ window:
     data_loss_category_entries: "Entry fields"
     data_loss_category_catalog_metadata: "Catalog properties"
     data_loss_category_collections: "Virtual collections"
-    data_loss_category_tags: "Tags"
-    data_loss_tag_definitions: "Tag definitions"
     data_loss_category_statuses: "Custom statuses"
     data_loss_category_loans: "Active loans"
     data_loss_category_borrowers: "Borrowers"

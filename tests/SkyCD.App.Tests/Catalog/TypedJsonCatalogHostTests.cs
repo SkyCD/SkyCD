@@ -41,7 +41,7 @@ public sealed class TypedJsonCatalogHostTests
         await new CatalogSaveService(formats).ExportAsync(target, JsonFormat, CreateEntries(), [],
             catalogProperties: CreateTagProperties());
 
-        await AssertJsonV1Async(target, migrated: false);
+        await AssertJsonV1Async(target);
     }
 
     [Fact]
@@ -75,10 +75,10 @@ public sealed class TypedJsonCatalogHostTests
 
         Assert.Equal(AscdFormat, result.InputFormatId);
         Assert.Equal(JsonFormat, result.OutputFormatId);
-        await AssertJsonV1Async(target, migrated: true);
+        await AssertJsonV1Async(target);
     }
 
-    private static PropertiesCollection CreateTagProperties() => new() { ["tagDefinitions"] = new[] { new { id = "favorite", name = "Favorite" } } };
+    private static PropertiesCollection CreateTagProperties() => new() { ["skycd.tag_definitions"] = new[] { new { id = "favorite", name = "Favorite" } } };
 
     private static CatalogDocument[] CreateEntries() =>
     [
@@ -92,19 +92,19 @@ public sealed class TypedJsonCatalogHostTests
                 ["Reading"] = true,
                 ["reading"] = 42,
                 [InternetSourceRefreshSettings.EncryptedConnectionKey] = ProtectedValue,
-                ["Tags"] = new[] { "favorite" }
+                ["skycd.catalog_tag_ids"] = new[] { "favorite" }
             })
         }
     ];
 
-    private static async Task AssertJsonV1Async(string path, bool migrated)
+    private static async Task AssertJsonV1Async(string path)
     {
         await using var stream = File.OpenRead(path);
         using var output = await JsonDocument.ParseAsync(stream);
         var envelope = output.RootElement;
         Assert.Equal("skycd.catalog.v1", envelope.GetProperty("schemaVersion").GetString());
         var payload = envelope.GetProperty("payload");
-        Assert.Equal("favorite", Assert.Single(payload.GetProperty(migrated ? "skycd.tag_definitions" : "tagDefinitions").EnumerateArray())
+        Assert.Equal("favorite", Assert.Single(payload.GetProperty("skycd.tag_definitions").EnumerateArray())
             .GetProperty("id").GetString());
         var nodes = payload.GetProperty("nodes").EnumerateArray().ToArray();
         Assert.Equal(2, nodes.Length);

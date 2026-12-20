@@ -176,7 +176,7 @@ public sealed partial class CliHostTests
               "schemaVersion": "skycd.catalog.v1",
               "payload": {
                 "nodes": [{"nodeId":"track","parentId":"library","kind":"File","name":"Track.mp3","sizeBytes":12}],
-                "tagDefinitions": [{"id":"tag-favorites","name":"Favorites"}]
+                "skycd.tag_definitions": [{"id":"tag-favorites","name":"Favorites"}]
               }
             }
             """);

@@ -22,7 +22,7 @@ public sealed class NativeJsonTagRoundTripTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task LegacyTagsAreMigratedAndRoundTripWithoutPlugin(bool ascd)
+    public async Task CatalogTagsRoundTripWithoutPlugin(bool ascd)
     {
         using var workspace = new TestWorkspace();
         using var sourceManager = new DatabaseManager();
@@ -30,10 +30,10 @@ public sealed class NativeJsonTagRoundTripTests
         var sourceRepositories = new RepositoryManager(sourceManager);
         var sourceCatalog = Assert.IsType<CatalogDocumentRepository>(sourceRepositories.For<CatalogDocument>());
         var sourceProperties = Assert.IsType<CatalogPropertiesDocumentRepository>(sourceRepositories.For<CatalogPropertiesDocument>());
-        using var legacy = JsonDocument.Parse("""
-            {"nodes":[{"id":"track-1","kind":"file","name":"Track","properties":{"Tags":["tag-favorites"],"skycd.tags":"metadata"}}],"tagDefinitions":[{"id":"tag-favorites","name":"Favorites VALUES (2026)"}]}
+        using var source = JsonDocument.Parse("""
+            {"nodes":[{"id":"track-1","kind":"file","name":"Track","properties":{"skycd.catalog_tag_ids":["tag-favorites"],"skycd.tags":"metadata"}}],"skycd.tag_definitions":[{"id":"tag-favorites","name":"Favorites VALUES (2026)"}]}
             """);
-        CatalogImport.ReplaceContents(sourceRepositories, legacy.RootElement, "skycd-json", () => { });
+        CatalogImport.ReplaceContents(sourceRepositories, source.RootElement, "skycd-json", () => { });
         AssertTags(sourceCatalog, sourceProperties);
 
         var target = workspace.GetPath(ascd ? "catalog.ascd" : "catalog.json");
@@ -62,65 +62,14 @@ public sealed class NativeJsonTagRoundTripTests
             (CatalogPropertiesDocumentRepository)freshRepositories.For<CatalogPropertiesDocument>());
     }
 
-    [Fact]
-    public void WorkingCatalogMigrationRetainsDefinitionsAssignmentsAndMetadata()
-    {
-        using var workspace = new TestWorkspace();
-        using var manager = new DatabaseManager();
-        using var database = manager.Connect("default", workspace.GetPath("profile"));
-        var repositories = new RepositoryManager(manager);
-        var items = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-        var properties = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
-        var tags = (LegacyTagDocumentRepository)repositories.For<TagDocument>();
-        tags.Save("tag-favorites", new TagDocument { Id = "tag-favorites", Name = "Favorites VALUES (2026)" });
-        items.Save("track-1", new CatalogDocument
-        {
-            Id = "track-1",
-            Name = "Track",
-            Properties = new PropertiesCollection
-            {
-                ["Tags"] = new List<string> { "tag-favorites" },
-                ["skycd.tags"] = "metadata"
-            }
-        });
-        LegacyCatalogTagMigration.MigrateWorkingCatalog(items, properties);
-        LegacyCatalogTagMigration.MigrateWorkingCatalog(items, properties);
-        AssertTags(items, properties);
-        Assert.Empty(tags.GetAll());
-    }
-
-    [Fact]
-    public void MigrationCombinesDefinitionsByIdWhenBothRepresentationsExist()
-    {
-        var properties = new PropertiesCollection
-        {
-            [LegacyCatalogTagMigration.DefinitionsKey] = new List<object?>
-            {
-                new Dictionary<string, object?> { ["id"] = "same", ["name"] = "Renamed" }
-            },
-            [LegacyCatalogTagMigration.LegacyDefinitionsKey] = new List<object?>
-            {
-                new Dictionary<string, object?> { ["id"] = "same", ["name"] = "Old" },
-                new Dictionary<string, object?> { ["id"] = "second", ["name"] = "Second" }
-            }
-        };
-        LegacyCatalogTagMigration.MigrateImported(properties, []);
-        var definitions = Assert.IsAssignableFrom<IEnumerable<object?>>(properties[LegacyCatalogTagMigration.DefinitionsKey]);
-        var byId = definitions.Cast<IReadOnlyDictionary<string, object?>>().ToDictionary(item => (string)item["id"]!);
-        Assert.Equal(2, byId.Count);
-        Assert.Equal("Renamed", byId["same"]["name"]);
-        Assert.Equal("Second", byId["second"]["name"]);
-        Assert.False(properties.ContainsKey(LegacyCatalogTagMigration.LegacyDefinitionsKey));
-    }
-
     private static void AssertTags(CatalogDocumentRepository items, CatalogPropertiesDocumentRepository properties)
     {
         var tag = Assert.IsType<Dictionary<string, object?>>(Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(
-            CatalogItemProjection.NormalizeStorageContainers(properties.ReadProperties()[LegacyCatalogTagMigration.DefinitionsKey], 0))));
+            CatalogItemProjection.NormalizeStorageContainers(properties.ReadProperties()["skycd.tag_definitions"], 0))));
         Assert.Equal("tag-favorites", tag["id"]);
         Assert.Equal("Favorites VALUES (2026)", tag["name"]);
         var item = Assert.Single(items.GetAll());
-        Assert.Equal("tag-favorites", Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(item.Properties[LegacyCatalogTagMigration.AssignmentsKey])));
+        Assert.Equal("tag-favorites", Assert.Single(Assert.IsAssignableFrom<IEnumerable<object?>>(item.Properties["skycd.catalog_tag_ids"])));
         Assert.Equal("metadata", item.Properties["skycd.tags"]);
         Assert.False(item.Properties.ContainsKey("Tags"));
     }

@@ -27,21 +27,27 @@ namespace SkyCD.UI.Tests;
 public sealed class TagsPluginIntegrationTests
 {
     [AvaloniaFact]
-    public async Task PluginPropertiesTabEditsMigratedAssignmentsAndDisabledHostKeepsThem()
+    public async Task PluginPropertiesTabEditsAssignmentsAndDisabledHostKeepsThem()
     {
         using var workspace = new TestWorkspace();
         using var databases = new DatabaseManager();
         using var connection = databases.Connect("default", workspace.Root);
         var repositories = new RepositoryManager(databases);
         var items = (CatalogDocumentRepository)repositories.For<CatalogDocument>();
-        var legacy = (LegacyTagDocumentRepository)repositories.For<TagDocument>();
+        var properties = (CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>();
         items.Save("entry", new CatalogDocument
         {
             Id = "entry", Name = "Entry", Type = CatalogDocumentType.File,
-            Properties = new PropertiesCollection { ["Tags"] = new List<string> { "favorite" }, ["skycd.tags"] = "metadata" }
+            Properties = new PropertiesCollection { ["skycd.catalog_tag_ids"] = new List<string> { "favorite" }, ["skycd.tags"] = "metadata" }
         });
-        legacy.Save("favorite", new TagDocument { Id = "favorite", Name = "Favorite" });
-        legacy.Save("photos", new TagDocument { Id = "photos", Name = "Photos" });
+        properties.Replace(new PropertiesCollection
+        {
+            ["skycd.tag_definitions"] = new List<object?>
+            {
+                new Dictionary<string, object?> { ["id"] = "favorite", ["name"] = "Favorite" },
+                new Dictionary<string, object?> { ["id"] = "photos", ["name"] = "Photos" }
+            }
+        });
         using var vm = MainWindowViewModel.CreateForRepository(items);
         var state = new OpenCatalogState();
         using var host = new CatalogServiceHost(state, () => vm, (_, exception) => throw exception);

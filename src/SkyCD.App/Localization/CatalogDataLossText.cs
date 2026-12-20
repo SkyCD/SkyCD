@@ -41,7 +41,6 @@ public static class CatalogDataLossText
         FileFormatDataLossCategories.CatalogMetadata => LocalizationService.Current.Get(AppUiKeys.DataLossCategoryCatalogMetadata),
         FileFormatDataLossCategories.Entries => LocalizationService.Current.Get(AppUiKeys.DataLossCategoryEntries),
         FileFormatDataLossCategories.Collections => LocalizationService.Current.Get(AppUiKeys.DataLossCategoryCollections),
-        "tags" => LocalizationService.Current.Get(AppUiKeys.DataLossCategoryTags),
         FileFormatDataLossCategories.Statuses => LocalizationService.Current.Get(AppUiKeys.DataLossCategoryStatuses),
         FileFormatDataLossCategories.Loans => LocalizationService.Current.Get(AppUiKeys.DataLossCategoryLoans),
         FileFormatDataLossCategories.Borrowers => LocalizationService.Current.Get(AppUiKeys.DataLossCategoryBorrowers),
@@ -65,7 +64,6 @@ public static class CatalogDataLossText
         return name switch
         {
             "virtualCollections" => localization.Get(AppUiKeys.DataLossVirtualCollections),
-            "tagDefinitions" => localization.Get(AppUiKeys.DataLossTagDefinitions),
             "statusDefinitions" => localization.Get(AppUiKeys.DataLossStatusDefinitions),
             "customRules" => localization.Get(AppUiKeys.DataLossScanRules),
             "activeLoans" => localization.Get(AppUiKeys.DataLossActiveLoans),
