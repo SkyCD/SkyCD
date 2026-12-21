@@ -84,7 +84,7 @@
         "type": "Direct",
         "requested": "[1.1.4, 1.1.4]",
         "resolved": "1.1.4",
-        "contentHash": "WGoUb45fhZsvmSYAGEEmMjB/nZBOJoN/FgjrT01PNvk7e+ip9rDhz2Gg08UU08UOA64urjT8qUQtdgrOOrXOJA==",
+        "contentHash": "cXPyZndQWx89Ez1sJ7Kv5hl1Hg+A7Rx2KdcUrGugVd1R8edE8kLy3+oJFbuSs6GhSsgKdwEJuvPVsJ0p7ZbiZA==",
         "dependencies": {
           "Humanizer.Core": "3.0.10"
         }
@@ -113,6 +113,19 @@
           "Avalonia": "12.1.6",
           "Avalonia.Skia": "12.1.6",
           "Svg.Controls.Skia.Avalonia": "12.0.0.13"
+        }
+      },
+      "SkyCD.UI.Localization": {
+        "type": "Direct",
+        "requested": "[0.2.1, 0.2.1]",
+        "resolved": "0.2.1",
+        "contentHash": "8tnq1sJ1A5Wtrjf6GoLVkXccHtwQM8KfTHrDRpnibcM/b1itvhMoiNpqeZrSy2/q473cl+p7sFh3Rk6TGwl/Ig==",
+        "dependencies": {
+          "Avalonia": "12.1.6",
+          "I18Next.Net": "2.0.0",
+          "I18Next.Net.Yaml": "2.0.0",
+          "SmartFormat": "3.6.2",
+          "YamlDotNet": "18.1.0"
         }
       },
       "YamlDotNet": {
@@ -555,18 +568,6 @@
           "System.Security.Cryptography.Pkcs": "10.0.15"
         }
       },
-      "SkyCD.UI.Localization": {
-        "type": "Transitive",
-        "resolved": "0.1.0-alpha.6",
-        "contentHash": "JVHnNGg7ZONFmAOmRzN9830u9cuCXQHDPDHbER8cVYTVGu505iqGmHlbzWWIh25hXhWfJiMe7Wm5GFUs7pSLUw==",
-        "dependencies": {
-          "Avalonia": "12.1.6",
-          "I18Next.Net": "2.0.0",
-          "I18Next.Net.Yaml": "2.0.0",
-          "SmartFormat": "3.6.2",
-          "YamlDotNet": "18.1.0"
-        }
-      },
       "SkyCD.UI.Sounds": {
         "type": "Transitive",
         "resolved": "0.1.0",
@@ -711,7 +712,7 @@
           "SkyCD.Logging": "[0.1.0-alpha.1, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.121, 3.0.0-alpha.121]",
-          "SkyCD.UI.Localization": "[0.1.0-alpha.6, 0.1.0-alpha.6]"
+          "SkyCD.UI.Localization": "[0.2.1, 0.2.1]"
         }
       },
       "skycd.documents": {
@@ -763,7 +764,7 @@
           "SkyCD.Resource.Icons.Lobe": "[6.21.0, )",
           "SkyCD.UI.Components": "[0.2.1, 0.2.1]",
           "SkyCD.UI.Imaging": "[0.2.1, )",
-          "SkyCD.UI.Localization": "[0.1.0-alpha.6, 0.1.0-alpha.6]"
+          "SkyCD.UI.Localization": "[0.2.1, 0.2.1]"
         }
       }
     }

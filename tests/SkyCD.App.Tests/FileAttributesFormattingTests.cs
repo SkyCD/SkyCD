@@ -1,5 +1,7 @@
 using System;
-using SkyCD.Presentation.Formatting;
+using System.Globalization;
+using SkyCD.Presentation.Localization;
+using SkyCD.UI.Localization;
 using Xunit;
 using FileAttributes = SkyCD.IO.FileSystem.Enums.FileAttributes;
 
@@ -10,7 +12,7 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_OneDriveMask_ListsFlagsInAscendingBitOrder()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)5242912, _ => null);
+        var text = FormatAttributes((FileAttributes)5242912);
 
         Assert.Equal("Archive, Unpinned, Recall on data access", text);
     }
@@ -18,8 +20,7 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_Zero_ReturnsLocalizedNone()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes(FileAttributes.None,
-            key => key == "core.column.values.attribute_none" ? "Nėra" : null);
+        var text = FormatAttributes(FileAttributes.None, "lt");
 
         Assert.Equal("Nėra", text);
     }
@@ -48,7 +49,7 @@ public class FileAttributesFormattingTests
     [InlineData(0x00400000u, "Recall on data access")]
     public void FormatFileAttributes_SingleFlag_ReturnsEnglishName(uint mask, string expected)
     {
-        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)mask, _ => null);
+        var text = FormatAttributes((FileAttributes)mask);
 
         Assert.Equal(expected, text);
     }
@@ -63,7 +64,7 @@ public class FileAttributesFormattingTests
     [InlineData(1UL << 38, "Sticky bit")]
     public void FormatFileAttributes_CrossPlatformFlag_ReturnsEnglishName(ulong mask, string expected)
     {
-        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)mask, _ => null);
+        var text = FormatAttributes((FileAttributes)mask);
 
         Assert.Equal(expected, text);
     }
@@ -74,7 +75,7 @@ public class FileAttributesFormattingTests
         var mask = FileAttributes.Hidden | FileAttributes.Archive | FileAttributes.Executable |
             FileAttributes.SymbolicLink | FileAttributes.StickyBit;
 
-        var text = FileAttributesFormatting.FormatFileAttributes(mask, _ => null);
+        var text = FormatAttributes(mask);
 
         Assert.Equal("Hidden, Archive, Executable, Symbolic link, Sticky bit", text);
     }
@@ -82,15 +83,9 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_CrossPlatformFlag_ResolveName_UsesLocalizedNames()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes(
+        var text = FormatAttributes(
             FileAttributes.Executable | FileAttributes.Immutable | FileAttributes.Hidden,
-            key => key switch
-            {
-                "core.column.values.attribute_hidden" => "Paslėptas",
-                "core.column.values.attribute_executable" => "Vykdomasis",
-                "core.column.values.attribute_immutable" => "Nekintamas",
-                _ => null,
-            });
+            "lt");
 
         Assert.Equal("Paslėptas, Vykdomasis, Nekintamas", text);
     }
@@ -98,7 +93,7 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_UnknownHighBit_AppendsHexRemainder()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)(1UL << 63), _ => null);
+        var text = FormatAttributes((FileAttributes)(1UL << 63));
 
         Assert.Equal("0x8000000000000000", text);
     }
@@ -106,7 +101,7 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_CombinedKnownAndUnknownBits_AppendsHexRemainder()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)0x00800020, _ => null);
+        var text = FormatAttributes((FileAttributes)0x00800020);
 
         Assert.Equal("Archive, 0x800000", text);
     }
@@ -114,7 +109,7 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_OnlyUnknownBits_ReturnsHexRemainder()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)0x80000000, _ => null);
+        var text = FormatAttributes((FileAttributes)0x80000000);
 
         Assert.Equal("0x80000000", text);
     }
@@ -122,15 +117,9 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_ResolveName_UsesLocalizedNames()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes(
+        var text = FormatAttributes(
             (FileAttributes)5242912,
-            key => key switch
-            {
-                "core.column.values.attribute_archive" => "Archyvinis",
-                "core.column.values.attribute_unpinned" => "Neprisegtas",
-                "core.column.values.attribute_recall_on_data_access" => "Atsisiunčiama skaitant duomenis",
-                _ => null,
-            });
+            "lt");
 
         Assert.Equal("Archyvinis, Neprisegtas, Atsisiunčiama skaitant duomenis", text);
     }
@@ -138,8 +127,14 @@ public class FileAttributesFormattingTests
     [Fact]
     public void FormatFileAttributes_MultipleFlags_ListsNamesInAscendingBitOrder()
     {
-        var text = FileAttributesFormatting.FormatFileAttributes((FileAttributes)0x00000821, _ => null);
+        var text = FormatAttributes((FileAttributes)0x00000821);
 
         Assert.Equal("Read-only, Archive, Compressed", text);
+    }
+    private static string FormatAttributes(FileAttributes attributes, string language = "en")
+    {
+        var localizer = new LocalizationService(languageDirectory: string.Empty);
+        localizer.RegisterEmbeddedCoreCatalog(typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
+        return localizer.FormatFlags(attributes, "core.column.values.attribute_", CultureInfo.GetCultureInfo(language));
     }
 }
