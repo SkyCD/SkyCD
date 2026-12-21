@@ -116,7 +116,8 @@ public partial class MainWindow
                 CommandParameter = descriptor.CommandParameter,
                 Text = descriptor.Label,
                 Description = descriptor.Description,
-                ImageSrc = LoadToolbarIcon(descriptor.IconPath),
+                ImageSrc = descriptor.Icon is { Length: > 0 } artwork
+                    ? ToolbarIconResolver.ResolvePluginArtwork(artwork) : LoadToolbarIcon(descriptor.IconPath),
                 IsToggle = descriptor.IsToggle,
                 IsChecked = descriptor.IsChecked
             });

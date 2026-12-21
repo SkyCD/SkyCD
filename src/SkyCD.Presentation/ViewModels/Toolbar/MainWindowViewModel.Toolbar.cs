@@ -20,33 +20,33 @@ public partial class MainWindowViewModel
 
     public const string FileToolbarId = "file";
     private readonly Dictionary<string, List<ToolbarItemDocument>> pluginToolbarLayouts = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<AsyncRelayCommand> toolbarPluginCommands = [];
+    private readonly List<ToolbarButtonState> toolbarPluginCommands = [];
     private string? selectedToolbarId;
     private readonly HashSet<string> visibleToolbarIds = new(StringComparer.OrdinalIgnoreCase) { FileToolbarId };
     private readonly List<string> topToolbarIds = [];
     private readonly List<string> bottomToolbarIds = [];
     private readonly Dictionary<string, ToolbarPositionDocument> toolbarPositions = new(StringComparer.OrdinalIgnoreCase);
 
-    public IReadOnlyList<ToolbarContribution> PluginToolbars =>
-        (catalogFeatures?.GetToolbars(menuExtensionManager) ?? [])
+    public IReadOnlyList<RegisteredToolbar> PluginToolbars =>
+        (catalogFeatures?.GetToolbars() ?? [])
         .Where(toolbar => !string.IsNullOrWhiteSpace(toolbar.Id)
             && !toolbar.Id.Equals(FileToolbarId, StringComparison.OrdinalIgnoreCase))
         .ToArray();
 
-    private ToolbarContribution? ActivePluginToolbar =>
+    private RegisteredToolbar? ActivePluginToolbar =>
         FindPluginToolbar(selectedToolbarId);
 
-    private ToolbarContribution? FindPluginToolbar(string? id) =>
+    private RegisteredToolbar? FindPluginToolbar(string? id) =>
         PluginToolbars.FirstOrDefault(toolbar => toolbar.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
     public string ActiveToolbarId => ActivePluginToolbar?.Id ?? FileToolbarId;
 
     public IReadOnlyList<ToolbarCustomizationTarget> CreateToolbarCustomizationTargets(
-        Func<string?, IImage?>? iconResolver = null)
+        Func<string?, IImage?>? iconResolver = null, Func<byte[], IImage?>? pluginIconResolver = null)
     {
         ToolbarCustomizationTarget Target(string id, string title, IReadOnlyList<ToolbarItemDocument> defaults) =>
             new(id, title, new ToolbarCustomizationViewModel(
-                GetToolbarCommands(id), GetToolbarEntries(id), defaults, iconResolver));
+                GetToolbarCommands(id), GetToolbarEntries(id), defaults, iconResolver, pluginIconResolver));
 
         return
         [
@@ -89,7 +89,7 @@ public partial class MainWindowViewModel
         ToolbarLayoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private static IReadOnlyList<ToolbarItemDocument> PluginDefaultLayout(ToolbarContribution toolbar) =>
+    private static IReadOnlyList<ToolbarItemDocument> PluginDefaultLayout(RegisteredToolbar toolbar) =>
         toolbar.Buttons.Select(button => ToolbarItemDocument.Command(button.CommandId)).ToArray();
 
     private IReadOnlyList<MainMenuItemViewModel> BuildToolbarMenuItems()
@@ -140,16 +140,64 @@ public partial class MainWindowViewModel
 
     private void RaiseToolbarItemsChanged()
     {
+        foreach (var state in toolbarPluginCommands)
+        {
+            state.Generation++;
+            state.Enabled = false;
+            state.Command.NotifyCanExecuteChanged();
+        }
         toolbarPluginCommands.Clear();
         ToolbarItemsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void RefreshToolbarCommandState()
     {
-        foreach (var command in toolbarPluginCommands)
+        foreach (var state in toolbarPluginCommands.ToArray())
         {
-            command.NotifyCanExecuteChanged();
+            _ = RefreshToolbarButtonStateAsync(state);
         }
+    }
+
+    private sealed class ToolbarButtonState(CatalogFeatureExtensionManager manager, RegisteredToolbar toolbar, IToolbarButton button)
+    {
+        public CatalogFeatureExtensionManager Manager { get; } = manager;
+        public RegisteredToolbar Toolbar { get; } = toolbar;
+        public IToolbarButton Button { get; } = button;
+        public AsyncRelayCommand Command { get; set; } = null!;
+        public bool Enabled { get; set; }
+        public long Generation { get; set; }
+    }
+
+    private async Task RefreshToolbarButtonStateAsync(ToolbarButtonState state)
+    {
+        var generation = ++state.Generation;
+        state.Enabled = false;
+        state.Command.NotifyCanExecuteChanged();
+        if (isDisposed || IsCatalogLoading || !ReferenceEquals(state.Manager, catalogFeatures)) return;
+
+        using var catalog = GetPluginCommandCatalog(state.Toolbar.Owner);
+        var selection = GetFeatureSelection(GetCatalogActor(state.Toolbar.Owner));
+        var enabled = await state.Manager.IsToolbarButtonEnabledAsync(state.Toolbar, state.Button, catalog, selection);
+        if (generation != state.Generation || isDisposed || IsCatalogLoading ||
+            !ReferenceEquals(state.Manager, catalogFeatures)) return;
+
+        state.Enabled = enabled;
+        state.Command.NotifyCanExecuteChanged();
+    }
+
+    private async Task ExecuteToolbarButtonAsync(ToolbarButtonState state)
+    {
+        if (isDisposed || IsCatalogLoading || !ReferenceEquals(state.Manager, catalogFeatures)) return;
+        var generation = state.Generation;
+        using var catalog = GetPluginCommandCatalog(state.Toolbar.Owner);
+        var selection = GetFeatureSelection(GetCatalogActor(state.Toolbar.Owner));
+        if (!await state.Manager.IsToolbarButtonEnabledAsync(state.Toolbar, state.Button, catalog, selection) ||
+            generation != state.Generation || isDisposed || IsCatalogLoading ||
+            !ReferenceEquals(state.Manager, catalogFeatures)) return;
+
+        await ExecutePluginCommandAsync(state.Button.CommandId, state.Toolbar.Owner, cancellationToken =>
+            state.Manager.ExecuteToolbarButtonAsync(state.Toolbar, state.Button, catalog, selection, TimeSpan.FromSeconds(30),
+                cancellationToken, IsPluginMenuTimeoutSuspended));
     }
 
     public void SaveToolbarSettings(AppOptionsDocument options)
@@ -260,34 +308,31 @@ public partial class MainWindowViewModel
     public IReadOnlyList<ToolbarCommandDescriptor> GetToolbarCommands(string id, bool trackSelection = false) =>
         FindPluginToolbar(id) is { } toolbar ? BuildPluginToolbarCommands(toolbar, trackSelection) : FileToolbarCommands();
 
-    private IReadOnlyList<ToolbarCommandDescriptor> BuildPluginToolbarCommands(ToolbarContribution toolbar, bool trackSelection)
+    private IReadOnlyList<ToolbarCommandDescriptor> BuildPluginToolbarCommands(RegisteredToolbar toolbar, bool trackSelection)
     {
         var features = catalogFeatures!;
-        var menus = menuExtensionManager;
-        return toolbar.Buttons.DistinctBy(button => button.CommandId, StringComparer.OrdinalIgnoreCase)
-            .Select(button =>
+        return toolbar.Buttons.Select(button =>
+        {
+            var state = new ToolbarButtonState(features, toolbar, button);
+            var command = new AsyncRelayCommand(() => ExecuteToolbarButtonAsync(state),
+                () => state.Enabled && ReferenceEquals(features, catalogFeatures));
+            state.Command = command;
+            if (trackSelection)
             {
-                var contribution = menus.GetContextMenuContribution(button.CommandId)!;
-                var command = new AsyncRelayCommand(
-                    () => ReferenceEquals(features, catalogFeatures) && ReferenceEquals(menus, menuExtensionManager)
-                        ? ExecutePluginMenuCommandAsync(contribution.CommandId, fromContextMenu: true)
-                        : Task.CompletedTask,
-                    () => ReferenceEquals(features, catalogFeatures) && ReferenceEquals(menus, menuExtensionManager)
-                        && CanExecutePluginMenuContribution(contribution));
-                if (trackSelection)
-                {
-                    toolbarPluginCommands.Add(command);
-                }
-                return new ToolbarCommandDescriptor
-                {
-                    Id = contribution.CommandId,
-                    Category = toolbar.Title,
-                    Label = string.IsNullOrWhiteSpace(button.Label) ? contribution.Title : button.Label,
-                    Description = string.IsNullOrWhiteSpace(button.Description) ? contribution.Description : button.Description,
-                    IconPath = ToolbarIconKeys.MigrateLegacyIconReference(button.IconKey),
-                    Command = command
-                };
-            }).ToArray();
+                toolbarPluginCommands.Add(state);
+            }
+            _ = RefreshToolbarButtonStateAsync(state);
+
+            return new ToolbarCommandDescriptor
+            {
+                Id = button.CommandId,
+                Category = toolbar.Title,
+                Label = button.Title,
+                Description = button.Description,
+                Icon = button.Icon,
+                Command = command
+            };
+        }).ToArray();
     }
 
     private IReadOnlyList<ToolbarCommandDescriptor> FileToolbarCommands()

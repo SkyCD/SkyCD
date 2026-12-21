@@ -85,7 +85,7 @@ public partial class MainWindow
         if (DataContext is MainWindowViewModel toolbarViewModel)
         {
             e.Dialog.SetToolbarCustomization(
-                toolbarViewModel.CreateToolbarCustomizationTargets(ToolbarIconResolver.Resolve), toolbarViewModel.ActiveToolbarId);
+                toolbarViewModel.CreateToolbarCustomizationTargets(ToolbarIconResolver.Resolve, ToolbarIconResolver.ResolvePluginArtwork), toolbarViewModel.ActiveToolbarId);
         }
         e.Dialog.IsInstalledSectionExpanded = options.IsInstalledSectionExpanded;
         e.Dialog.IsMarketplaceSectionExpanded = options.IsMarketplaceSectionExpanded;

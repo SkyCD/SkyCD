@@ -93,16 +93,18 @@ public class CatalogFeatureExtensionManagerTests
     {
         var organizer = new FakeFeatureCapability(
             commands: [new("organize.open", "Open", Order: 0), new("organize.sort", "Sort", Order: 1)],
-            toolbars: [new("organize", "Organize", 0,
-                [new("organize.open", "open"), new("organize.sort", "sort")])]);
+            toolbars: [new TestToolbar("organize", "Organize", 0,
+                [new TestToolbarButton("organize.open", "Open"), new TestToolbarButton("organize.sort", "Sort")])]);
         var browser = new FakeFeatureCapability(
             commands: [new("Organize.Open", "Open", Order: 0), new("browse.back", "Back", Order: 1)],
-            toolbars: [new("browse", "Browse", 1,
-                [new("Organize.Open", "open"), new("browse.back", "back")])]);
+            toolbars: [new TestToolbar("browse", "Browse", 1,
+                [new TestToolbarButton("Organize.Open", "Open"), new TestToolbarButton("browse.back", "Back")])]);
 
         var manager = new CatalogFeatureExtensionManager([organizer, browser]);
 
-        var toolbars = manager.GetToolbars(new MenuExtensionManager([organizer, browser]));
+        var toolbars = manager.GetToolbars();
+        Assert.Same(organizer, toolbars[0].Owner);
+        Assert.Same(browser, toolbars[1].Owner);
         Assert.Equal("organize.sort", Assert.Single(toolbars[0].Buttons).CommandId);
         Assert.Equal("browse.back", Assert.Single(toolbars[1].Buttons).CommandId);
     }
@@ -213,7 +215,7 @@ public class CatalogFeatureExtensionManagerTests
         IReadOnlyList<TestMenuItem>? commands = null,
         IReadOnlyList<ICatalogItemPropertiesTab>? tabs = null,
         bool columnsError = false,
-        IReadOnlyList<ToolbarContribution>? toolbars = null) : IProvidesCatalogItemDecorations, IProvidesDetailsColumns, IProvidesToolbar, IProvidesPropertiesTabs, IMenuPluginCapability
+        IReadOnlyList<IToolbar>? toolbars = null) : IProvidesCatalogItemDecorations, IProvidesDetailsColumns, IProvidesToolbar, IProvidesPropertiesTabs, IMenuPluginCapability
     {
         public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
@@ -236,7 +238,7 @@ public class CatalogFeatureExtensionManagerTests
 
         public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => commands ?? [];
         public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
-        public IReadOnlyList<ToolbarContribution> Toolbars => toolbars ?? [];
+        public IReadOnlyList<IToolbar> Toolbars => toolbars ?? [];
 
         public IReadOnlyList<ICatalogItemPropertiesTab> GetEntryDetailsTabs(CatalogItem entry) => tabs ?? [];
 

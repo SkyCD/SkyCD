@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -137,106 +136,9 @@ public sealed class MenuExtensionManager
             };
         }
 
-        var matchingCapability = binding.Capability;
-        var admittedCommandId = binding.Item.CommandId;
-
-        using var timeoutCts = new CancellationTokenSource();
-        using var monitorCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var monitor = Task.CompletedTask;
-        if (isTimeoutSuspended is null || timeout == Timeout.InfiniteTimeSpan)
-        {
-            timeoutCts.CancelAfter(timeout);
-        }
-        else
-        {
-            monitor = TrackTimeoutAsync(timeout, isTimeoutSuspended, timeoutCts, monitorCancellation.Token);
-        }
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
-
-        try
-        {
-            logger?.LogInformation("Executing plugin menu command {CommandId} from {PluginType}.",
-                admittedCommandId, matchingCapability.GetType().FullName);
-            var execution = binding.Item.ExecuteAsync(catalog, selection, linkedCts.Token);
-            // The plugin task may fault after the host stops waiting.
-            _ = execution.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
-                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-                TaskScheduler.Default);
-            linkedCts.Token.ThrowIfCancellationRequested();
-            await execution.WaitAsync(linkedCts.Token);
-            logger?.LogInformation("Plugin menu command {CommandId} completed.", admittedCommandId);
-            return new MenuCommandExecutionResult { Success = true };
-        }
-        catch (OperationCanceledException exception) when (timeoutCts.IsCancellationRequested)
-        {
-            logger?.LogWarning("Plugin menu command {CommandId} did not complete (timeout: {TimedOut}).",
-                admittedCommandId, timeoutCts.IsCancellationRequested);
-            PluginFailure.Publish(matchingCapability.GetType(), "menu", exception);
-            return new MenuCommandExecutionResult
-            {
-                Success = false,
-                TimedOut = true,
-                Error = $"Command '{commandId}' timed out."
-            };
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            logger?.LogInformation("Plugin menu command {CommandId} was canceled.", admittedCommandId);
-            throw;
-        }
-        catch (Exception exception)
-        {
-            logger?.LogWarning("Plugin menu command {CommandId} did not complete (timeout: {TimedOut}).",
-                admittedCommandId, timeoutCts.IsCancellationRequested);
-            PluginFailure.Publish(matchingCapability.GetType(), "menu", exception);
-            return new MenuCommandExecutionResult
-            {
-                Success = false,
-                Error = translateException?.Invoke(matchingCapability, exception) ?? "The plugin command failed."
-            };
-        }
-        finally
-        {
-            monitorCancellation.Cancel();
-            await monitor;
-        }
-    }
-
-    private static async Task TrackTimeoutAsync(TimeSpan remaining, Func<bool> isTimeoutSuspended,
-        CancellationTokenSource timeout, CancellationToken cancellationToken)
-    {
-        var interval = TimeSpan.FromMilliseconds(50);
-        var previousTime = Stopwatch.GetTimestamp();
-        var wasSuspended = isTimeoutSuspended();
-
-        try
-        {
-            while (true)
-            {
-                if (!wasSuspended && remaining <= TimeSpan.Zero)
-                {
-                    timeout.Cancel();
-                    return;
-                }
-
-                await Task.Delay(wasSuspended || remaining > interval ? interval : remaining, cancellationToken);
-                var now = Stopwatch.GetTimestamp();
-                var suspended = isTimeoutSuspended();
-
-                // Check on the caller's UI context so dialogs and progress can suspend the execution budget.
-                // Exclude the sample interval in which the execution budget was suspended or resumed.
-                if (!wasSuspended && !suspended)
-                {
-                    remaining -= Stopwatch.GetElapsedTime(previousTime, now);
-                }
-
-                previousTime = now;
-                wasSuspended = suspended;
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        return await PluginCommandExecutor.ExecuteAsync(binding.Capability, binding.Item.CommandId, "menu",
+            token => binding.Item.ExecuteAsync(catalog, selection, token), timeout, cancellationToken, isTimeoutSuspended,
+            logger, exception => translateException?.Invoke(binding.Capability, exception));
     }
 
     /// <summary>Returns the unique capability that owns an admitted menu command.</summary>
