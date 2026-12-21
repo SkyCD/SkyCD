@@ -14,7 +14,7 @@ using Microsoft.Extensions.Localization;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Formatting;
+using SkyCD.Presentation.Formatting;
 using SkyCD.IO.FileSystem;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.UI.Catalog.PropertiesTabs;

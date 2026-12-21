@@ -63,7 +63,6 @@
         <ProjectReference Include="..\SkyCD.Core\SkyCD.Core.csproj" />
         <ProjectReference Include="..\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj" />
         <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.1]" />
-        <ProjectReference Include="..\SkyCD.Formatting\SkyCD.Formatting.csproj" />
     </ItemGroup>
     <ItemGroup>
     </ItemGroup>

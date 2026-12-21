@@ -1,9 +1,9 @@
 using System;
-using SkyCD.Formatting;
+using SkyCD.Presentation.Formatting;
 using Xunit;
 using FileAttributes = SkyCD.IO.FileSystem.Enums.FileAttributes;
 
-namespace SkyCD.Formatting.Tests;
+namespace SkyCD.App.Tests;
 
 public class FileAttributesFormattingTests
 {

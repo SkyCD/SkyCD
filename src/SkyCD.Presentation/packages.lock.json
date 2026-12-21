@@ -46,6 +46,15 @@
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0"
         }
       },
+      "SkyCD.IO.FileSystem": {
+        "type": "Direct",
+        "requested": "[1.4.0, 1.4.0]",
+        "resolved": "1.4.0",
+        "contentHash": "rfsDyJUfwpjYhWqoYyPvF5E5MZve3UgkpkMp9OELxEICUmlCyKMcapbGS9ty3BBOuMW8heVb9sL6cX6CZm/fyQ==",
+        "dependencies": {
+          "GirCore.Gio-2.0": "[0.8.1]"
+        }
+      },
       "SkyCD.IO.OpticalDrives": {
         "type": "Direct",
         "requested": "[1.0.0, 1.0.0]",
@@ -73,9 +82,9 @@
       },
       "SkyCD.Text.Formatting": {
         "type": "Direct",
-        "requested": "[1.0.0, 1.0.0]",
-        "resolved": "1.0.0",
-        "contentHash": "jRX21qFUEcmetn6oPSZnAfHcKZpUWp/96tEvDBk8Fx4CFNf5u7Ni9+k7mwIsO7aKJdHzoZv1QwypajXnzKzuVA==",
+        "requested": "[1.1.4, 1.1.4]",
+        "resolved": "1.1.4",
+        "contentHash": "WGoUb45fhZsvmSYAGEEmMjB/nZBOJoN/FgjrT01PNvk7e+ip9rDhz2Gg08UU08UOA64urjT8qUQtdgrOOrXOJA==",
         "dependencies": {
           "Humanizer.Core": "3.0.10"
         }
@@ -503,14 +512,6 @@
         "resolved": "3.119.4",
         "contentHash": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
       },
-      "SkyCD.IO.FileSystem": {
-        "type": "Transitive",
-        "resolved": "1.4.0",
-        "contentHash": "rfsDyJUfwpjYhWqoYyPvF5E5MZve3UgkpkMp9OELxEICUmlCyKMcapbGS9ty3BBOuMW8heVb9sL6cX6CZm/fyQ==",
-        "dependencies": {
-          "GirCore.Gio-2.0": "[0.8.1]"
-        }
-      },
       "SkyCD.Logging": {
         "type": "Transitive",
         "resolved": "0.1.0-alpha.1",
@@ -721,14 +722,7 @@
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
           "SkyCD.SDK": "[3.0.0-alpha.121, 3.0.0-alpha.121]",
-          "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]"
-        }
-      },
-      "skycd.formatting": {
-        "type": "Project",
-        "dependencies": {
-          "Humanizer.Core": "[3.0.10, )",
-          "SkyCD.IO.FileSystem": "[1.4.0, 1.4.0]"
+          "SkyCD.Text.Formatting": "[1.1.4, 1.1.4]"
         }
       },
       "skycd.plugin.host": {

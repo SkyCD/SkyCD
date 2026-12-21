@@ -55,9 +55,9 @@
       },
       "SkyCD.Text.Formatting": {
         "type": "Direct",
-        "requested": "[1.0.0, 1.0.0]",
-        "resolved": "1.0.0",
-        "contentHash": "jRX21qFUEcmetn6oPSZnAfHcKZpUWp/96tEvDBk8Fx4CFNf5u7Ni9+k7mwIsO7aKJdHzoZv1QwypajXnzKzuVA==",
+        "requested": "[1.1.4, 1.1.4]",
+        "resolved": "1.1.4",
+        "contentHash": "WGoUb45fhZsvmSYAGEEmMjB/nZBOJoN/FgjrT01PNvk7e+ip9rDhz2Gg08UU08UOA64urjT8qUQtdgrOOrXOJA==",
         "dependencies": {
           "Humanizer.Core": "3.0.10"
         }

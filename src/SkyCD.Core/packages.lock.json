@@ -382,8 +382,8 @@
       },
       "SkyCD.Text.Formatting": {
         "type": "Transitive",
-        "resolved": "1.0.0",
-        "contentHash": "jRX21qFUEcmetn6oPSZnAfHcKZpUWp/96tEvDBk8Fx4CFNf5u7Ni9+k7mwIsO7aKJdHzoZv1QwypajXnzKzuVA==",
+        "resolved": "1.1.4",
+        "contentHash": "WGoUb45fhZsvmSYAGEEmMjB/nZBOJoN/FgjrT01PNvk7e+ip9rDhz2Gg08UU08UOA64urjT8qUQtdgrOOrXOJA==",
         "dependencies": {
           "Humanizer.Core": "3.0.10"
         }
@@ -463,7 +463,7 @@
           "IconifyBundle.Twemoji": "[0.3.1, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
           "SkyCD.SDK": "[3.0.0-alpha.121, 3.0.0-alpha.121]",
-          "SkyCD.Text.Formatting": "[1.0.0, 1.0.0]"
+          "SkyCD.Text.Formatting": "[1.1.4, 1.1.4]"
         }
       },
       "skycd.plugin.host": {

@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using SkyCD.IO.FileSystem.Enums;
 
-namespace SkyCD.Formatting;
+namespace SkyCD.Presentation.Formatting;
 
 /// <summary>
 /// Renders file-attribute flags as readable localized names.
 /// Parsing stored values and the flags enum live in <c>SkyCD.IO.FileSystem</c>.
 /// </summary>
-public static class FileAttributesFormatting
+internal static class FileAttributesFormatting
 {
     private static readonly (FileAttributes Flag, string LocalizationKey, string EnglishName)[] Flags =
     [

@@ -3,7 +3,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using SkyCD.Formatting;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using SkyCD.Text.Formatting;
@@ -327,6 +326,6 @@ public class AboutDialogViewModelTests
         var duration = TimeSpan.FromDays(days) + TimeSpan.FromHours(hours) + TimeSpan.FromMinutes(minutes) +
                        TimeSpan.FromSeconds(seconds);
 
-        Assert.Equal(expected, TimeFormatting.FormatAboutDialogDuration(duration));
+        Assert.Equal(expected, TimeFormatting.FormatDuration(duration));
     }
 }
