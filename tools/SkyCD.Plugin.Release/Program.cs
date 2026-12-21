@@ -27,9 +27,9 @@ if (args is ["discover-standalone"] or ["release-standalone", _] or ["release-st
     }
 }
 
-if (args.Length != 1 || args[0] is not ("test" or "pack" or "verify" or "publish"))
+if (args.Length != 1 || args[0] is not ("test" or "pack" or "verify" or "publish" or "registry-maintenance"))
 {
-    Console.Error.WriteLine("Usage: SkyCD.Plugin.Release test|pack|verify|publish");
+    Console.Error.WriteLine("Usage: SkyCD.Plugin.Release test|pack|verify|publish|registry-maintenance");
     return 2;
 }
 
@@ -38,9 +38,12 @@ try
     var options = ReleaseOptions.FromEnvironment();
     var commands = new CommandRunner();
     using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(60) };
-    var workflow = new ReleaseWorkflow(options, commands,
-        new GitHubReleaseClient(options, commands, http), new NuGetRegistryClient(options, http));
-    await workflow.ExecuteAsync(args[0]);
+    var github = new GitHubReleaseClient(options, commands, http);
+    var registry = new NuGetRegistryClient(options, http);
+    if (args[0] == "registry-maintenance")
+        await new RegistryMaintenance(options, commands, github, registry).ExecuteAsync(options.Get("PLUGIN_REGISTRY_OPERATION"), options.Get("PLUGIN_REGISTRY_REPLACEMENTS"));
+    else
+        await new ReleaseWorkflow(options, commands, github, registry).ExecuteAsync(args[0]);
     return 0;
 }
 catch (Exception exception)
