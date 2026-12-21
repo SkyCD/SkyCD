@@ -12,7 +12,6 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using SkyCD.Formatting;
 using SkyCD.Presentation.About;
 
 namespace SkyCD.Presentation.ViewModels;
@@ -237,7 +236,7 @@ public partial class AboutDialogViewModel : ObservableObject
                 : 0d;
 
             var uptime = DateTime.Now - currentProcess.StartTime;
-            UptimeFriendly = TimeFormatting.FormatAboutDialogDuration(uptime);
+            UptimeFriendly = TimeFormatting.FormatDuration(uptime);
             StartTime = currentProcess.StartTime.ToString("t", CultureInfo.CurrentCulture);
             processSampled = true;
         }

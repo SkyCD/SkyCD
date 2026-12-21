@@ -11,7 +11,8 @@
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />
         <ProjectReference Include="..\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj" />
         <ProjectReference Include="..\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj" />
-        <ProjectReference Include="..\SkyCD.Formatting\SkyCD.Formatting.csproj" />
+        <PackageReference Include="SkyCD.IO.FileSystem" Version="[1.4.0]" />
+        <PackageReference Include="SkyCD.UI.Localization" Version="[$(SkyCdUiLocalizationVersion)]" />
         <PackageReference Include="SkyCD.Text.Formatting" Version="[$(SkyCdTextFormattingVersion)]" />
         <ProjectReference Include="../SkyCD.UI/SkyCD.UI.csproj" />
         <ProjectReference Include="..\SkyCD.Core\SkyCD.Core.csproj" />

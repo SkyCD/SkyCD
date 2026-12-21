@@ -14,7 +14,6 @@ using Microsoft.Extensions.Localization;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
-using SkyCD.Formatting;
 using SkyCD.IO.FileSystem;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.UI.Catalog.PropertiesTabs;
@@ -696,16 +695,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         if (string.Equals(key, KnownPropertyKeys.Attributes, StringComparison.OrdinalIgnoreCase) &&
             FileAttributesParser.TryParse(value, out var attributes))
         {
-            return FileAttributesFormatting.FormatFileAttributes(
-                attributes,
-                localizationKey =>
-                {
-                    var localized = localizer[localizationKey];
-                    return localized.ResourceNotFound ||
-                        string.Equals(localized.Value, localizationKey, StringComparison.Ordinal)
-                        ? null
-                        : localized.Value;
-                });
+            return string.Join(", ", LocalizationService.Current.GetFlagNames(
+                attributes, "core.column.values.attribute_", culture));
         }
 
         if (value is bool boolValue)

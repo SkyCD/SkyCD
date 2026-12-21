@@ -4,11 +4,8 @@
         <AssemblyName>$(MSBuildProjectName)</AssemblyName>
         <SkyCdSdkVersion>3.0.0-alpha.121</SkyCdSdkVersion>
         <SkyCdUiComponentsVersion>0.2.1</SkyCdUiComponentsVersion>
-        <SkyCdUiLocalizationVersion>0.1.0-alpha.6</SkyCdUiLocalizationVersion>
-        <SkyCdTextFormattingVersion>1.0.0</SkyCdTextFormattingVersion>
-        <!-- Marketplace conformance links plugin assemblies directly into the test context. Align its
-             formatter with the staged writers and keep its restore graph separate from normal host builds. -->
-        <SkyCdTextFormattingVersion Condition="'$(SkyCDMarketplaceTestPlugins)' != ''">1.1.0</SkyCdTextFormattingVersion>
+        <SkyCdUiLocalizationVersion>0.2.1</SkyCdUiLocalizationVersion>
+        <SkyCdTextFormattingVersion>1.1.4</SkyCdTextFormattingVersion>
         <NuGetLockFilePath Condition="'$(SkyCDMarketplaceTestPlugins)' != ''">obj/marketplace-conformance.packages.lock.json</NuGetLockFilePath>
         <!-- Emit packages.lock.json for every project so the Trivy license scan can read resolved dependencies. -->
         <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
