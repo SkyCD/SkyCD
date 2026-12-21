@@ -6,8 +6,8 @@ using Couchbase.Lite;
 using Couchbase.Lite.Query;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Plugin.Runtime.Storage;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.PluginData;
+using SkyCD.SDK.Database.Collections;
 using System.Collections;
 using Expression = System.Linq.Expressions.Expression;
 using System.Text.Json;
@@ -193,7 +193,7 @@ internal sealed class PluginTableRepository<TRecord, TId> : IPluginCollection<TR
     {
         if (isDisposed?.Invoke() == true)
         {
-            throw new ObjectDisposedException(nameof(IPluginTemporaryCollection<TRecord, TId>));
+            throw new ObjectDisposedException(nameof(ITemporaryCollection<TRecord, TId>));
         }
     }
 
@@ -218,7 +218,7 @@ internal sealed class PluginTableRepository<TRecord, TId> : IPluginCollection<TR
     }
 }
 
-internal sealed class PluginTemporaryTableRepository<TRecord, TId> : IPluginTemporaryCollection<TRecord, TId>
+internal sealed class PluginTemporaryTableRepository<TRecord, TId> : ITemporaryCollection<TRecord, TId>
     where TRecord : class, IModel<TId>
     where TId : notnull
 {

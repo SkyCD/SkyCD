@@ -8,7 +8,7 @@ service, picker, metadata section or specialized collection handling.
 
 - Catalog-scoped location definitions live in the `locationDefinitions` catalog
   property. The Locations plugin registers the typed `LocationDefinitions` model
-  through `ICatalogPropertyModelProvider`; the host preserves catalog properties
+  through `ICatalogPropertyModelProviderCapability`; the host preserves catalog properties
   generically on save, open, import, export and catalog conversion. Each
   definition carries a stable id, name and optional geographic details.
 - Item assignments are `ItemLocation` values in the `skycd.item_location` item

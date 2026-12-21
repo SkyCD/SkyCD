@@ -4,7 +4,9 @@ using System.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -36,8 +38,8 @@ public sealed class LegacyMarketplacePluginPathTests
             var plugin = new DiscoveredPluginFactory().BuildFromAssembly(discoveredAssembly);
             var formats = plugin.Capabilities.Select(capability => capability switch
                 {
-                    IFileReader reader => reader.SupportedFormat,
-                    IFileWriter writer => writer.SupportedFormat,
+                    IFileReaderCapability reader => reader.SupportedFormat,
+                    IFileWriterCapability writer => writer.SupportedFormat,
                     _ => null
                 }).OfType<FileFormatDescriptor>().ToArray();
             Assert.Contains(formats, format => format.FormatId == "advanced-skycd" && format.CanRead && format.CanWrite);

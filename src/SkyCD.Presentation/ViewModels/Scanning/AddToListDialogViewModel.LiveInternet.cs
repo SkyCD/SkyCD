@@ -6,8 +6,8 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+using SkyCD.SDK.Sources.Live.Configuration;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 

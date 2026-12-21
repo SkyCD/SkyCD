@@ -1,11 +1,12 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Localization;
 using Avalonia.Controls;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.UI.Configuration;
 using SkyCD.Documents;
 using SkyCD.Presentation.Scanning;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.Sources.Live.Configuration;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
 using SkyCD.UI.Localization;
 using System;
 using System.Collections.Generic;
@@ -16,7 +17,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using SkyCD.SDK.Services;
+
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -149,7 +150,7 @@ public partial class AddToListDialogViewModel : ObservableObject, IDisposable
         return captureSetupTask;
     }
 
-    private async Task LoadCaptureSetupCoreAsync(ILiveSource source, string folderType, string displayName, CancellationToken token)
+    private async Task LoadCaptureSetupCoreAsync(ILiveSourceCapability source, string folderType, string displayName, CancellationToken token)
     {
         ILiveSourceConfigurationArea? created = null;
         try

@@ -15,10 +15,9 @@ using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.AutoTranslation;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Localization.AutomaticTranslation;
+using SkyCD.SDK.UI.Catalog.Columns;
 using SkyCD.SDK.Localization;
-using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using Xunit;
 

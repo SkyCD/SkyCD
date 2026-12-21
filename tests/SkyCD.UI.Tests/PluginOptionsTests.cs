@@ -17,7 +17,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.App.Views;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.UI.Configuration;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Storage;
 using System.Text.Json;
@@ -34,7 +34,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.Plugin.Host.SettingsFixture;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Collections;
 
 namespace SkyCD.UI.Tests;
 
@@ -881,9 +881,9 @@ public sealed class OptionsTestCapability : IPluginConfigurationCapability
     public static IReadOnlyDictionary<string, string?>? Applied { get; private set; }
     public static string Title { get; set; } = "Plugins";
     public static string? Group { get; set; }
-    private readonly SkyCD.SDK.Collections.IPluginSettingsCollection<OptionsTestSettings, string> settings;
+    private readonly SkyCD.SDK.Database.PluginData.IPluginSettingsCollection<OptionsTestSettings, string> settings;
     public static bool FailCommit { get; set; }
-    public OptionsTestCapability(SkyCD.SDK.Services.IPluginDatabaseService storage)
+    public OptionsTestCapability(SkyCD.SDK.Database.PluginData.IPluginDatabaseService storage)
     {
         settings = storage.GetSettingsCollection<OptionsTestSettings, string>();
         settings.Changed += (_, current) => Applied = PluginModelSerializer.ToLegacyStrings(PluginSettingsSnapshot.FromModel(current).Values);

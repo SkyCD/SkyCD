@@ -10,8 +10,8 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Storage;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Models;
+
+
 
 namespace SkyCD.Plugin.Runtime.Configuration;
 

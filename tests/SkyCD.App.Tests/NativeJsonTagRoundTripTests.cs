@@ -1,3 +1,4 @@
+using SkyCD.SDK.FileFormats.DataLoss;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,12 +43,12 @@ public sealed class NativeJsonTagRoundTripTests
         var save = new CatalogSaveService(formats);
         if (ascd)
         {
-            Assert.True(await save.SaveAsync(target, sourceCatalog.GetAll(), [], _ => Task.FromResult(true),
+            Assert.True(await save.SaveAsync(target, sourceCatalog.GetAll(), new FileFormatDataLossCollection(), _ => Task.FromResult(true),
                 catalogProperties: sourceProperties.ReadProperties()));
         }
         else
         {
-            await save.ExportAsync(target, formatId, sourceCatalog.GetAll(), [], catalogProperties: sourceProperties.ReadProperties());
+            await save.ExportAsync(target, formatId, sourceCatalog.GetAll(), new FileFormatDataLossCollection(), catalogProperties: sourceProperties.ReadProperties());
         }
 
         await using var stream = File.OpenRead(target);

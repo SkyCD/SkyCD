@@ -1,3 +1,4 @@
+using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Catalog;
 using System;
@@ -8,16 +9,17 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.TestFixtures;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 
@@ -38,7 +40,7 @@ public sealed partial class FileFormatCompatibilityTests
         ];
         var path = workspace.GetPath(fileName);
 
-        var saved = await new CatalogSaveService(manager).SaveAsync(path, documents, [],
+        var saved = await new CatalogSaveService(manager).SaveAsync(path, documents, new FileFormatDataLossCollection(),
             preview => throw new InvalidOperationException($"Unexpected save loss for {preview.FormatDisplayName}."));
 
         Assert.True(saved);
@@ -64,7 +66,7 @@ public sealed partial class FileFormatCompatibilityTests
         folder.Properties["skycd.live_source_type"] = "capture.street";
         var path = workspace.GetPath(fileName);
 
-        Assert.True(await new CatalogSaveService(manager).SaveAsync(path, [folder], [], _ => Task.FromResult(true)));
+        Assert.True(await new CatalogSaveService(manager).SaveAsync(path, [folder], new FileFormatDataLossCollection(), _ => Task.FromResult(true)));
         var reopened = Assert.Single(await ReadEntriesAsync(manager, path));
         Assert.False(CatalogItemProjection.IsSourceEnabled(reopened));
         Assert.Equal("capture.street", reopened.Properties["skycd.live_source_type"]?.ToString());
@@ -95,7 +97,7 @@ public sealed partial class FileFormatCompatibilityTests
         };
         folder.Properties["skycd.live_source_type"] = "capture.street";
         var sourcePath = workspace.GetPath("source.ascd");
-        Assert.True(await new CatalogSaveService(manager).SaveAsync(sourcePath, [folder], [], _ => Task.FromResult(true)));
+        Assert.True(await new CatalogSaveService(manager).SaveAsync(sourcePath, [folder], new FileFormatDataLossCollection(), _ => Task.FromResult(true)));
 
         var ascdPath = workspace.GetPath("copy.ascd");
         await WriteImportAsync(manager, "advanced-skycd", ascdPath, await ReadImportAsync(manager, sourcePath));
@@ -197,8 +199,8 @@ public sealed partial class FileFormatCompatibilityTests
         var path = workspace.CreateFile(name, content);
         var service = new CatalogLoadService(new FileFormatManager(CreateProviders().Where(capability => capability switch
         {
-            IFileReader reader => reader.SupportedFormat.FormatId.StartsWith("skycd-", StringComparison.Ordinal),
-            IFileWriter writer => writer.SupportedFormat.FormatId.StartsWith("skycd-", StringComparison.Ordinal),
+            IFileReaderCapability reader => reader.SupportedFormat.FormatId.StartsWith("skycd-", StringComparison.Ordinal),
+            IFileWriterCapability writer => writer.SupportedFormat.FormatId.StartsWith("skycd-", StringComparison.Ordinal),
             _ => false
         })));
 
@@ -232,10 +234,10 @@ public sealed partial class FileFormatCompatibilityTests
 
     private static Task WriteImportAsync(FileFormatManager manager, string formatId, string path, CatalogFileImport import) =>
         manager.WriteCatalogFileAsync(formatId, path, new CatalogItemCollection(import.Records,
-            new SkyCD.SDK.Properties.PropertiesCollection(
+            new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(
                 import.Sections.ToDictionary(section => section.Key, section => (object?)section.Value))));
 
-    private static SkyCD.SDK.Capabilities.IPluginCapability[] CreateProviders() =>
+    private static SkyCD.SDK.Plugins.IPluginCapability[] CreateProviders() =>
     [
         LegacyAscdReaderFixture.CreateReader(),
         new NativeJsonExportFixture(),

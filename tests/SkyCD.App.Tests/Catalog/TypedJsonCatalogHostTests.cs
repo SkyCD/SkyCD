@@ -1,6 +1,7 @@
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.FileFormats.DataLoss;
+
 using SkyCD.Core.Catalog;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,7 +17,7 @@ using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
 using Xunit;
@@ -36,9 +37,9 @@ public sealed class TypedJsonCatalogHostTests
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog.json");
         var formats = new FileFormatManager([new JsonWriterFixture()]);
-        Assert.IsAssignableFrom<IFileExporter>(formats.GetWriterForFormat(JsonFormat));
+        Assert.IsAssignableFrom<IFileExporterCapability>(formats.GetWriterForFormat(JsonFormat));
 
-        await new CatalogSaveService(formats).ExportAsync(target, JsonFormat, CreateEntries(), [],
+        await new CatalogSaveService(formats).ExportAsync(target, JsonFormat, CreateEntries(), new FileFormatDataLossCollection(),
             catalogProperties: CreateTagProperties());
 
         await AssertJsonV1Async(target);
@@ -53,7 +54,7 @@ public sealed class TypedJsonCatalogHostTests
         Assert.DoesNotContain(formats.GetCatalogSaveFormats(), format => format.FormatId == JsonFormat);
 
         await Assert.ThrowsAsync<UnsupportedFileFormatException>(() => new CatalogSaveService(formats)
-            .SaveAsync(target, CreateEntries(), [], null, selectedFormatId: JsonFormat));
+            .SaveAsync(target, CreateEntries(), new FileFormatDataLossCollection(), null, selectedFormatId: JsonFormat));
 
         Assert.Equal("do not replace", await File.ReadAllTextAsync(target));
     }
@@ -65,8 +66,8 @@ public sealed class TypedJsonCatalogHostTests
         var source = workspace.GetPath("source.ascd");
         var target = workspace.GetPath("converted.json");
         var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader(), new JsonWriterFixture()]);
-        Assert.IsAssignableFrom<IFileExporter>(formats.GetWriterForFormat(JsonFormat));
-        Assert.True(await new CatalogSaveService(formats).SaveAsync(source, CreateEntries(), [],
+        Assert.IsAssignableFrom<IFileExporterCapability>(formats.GetWriterForFormat(JsonFormat));
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(source, CreateEntries(), new FileFormatDataLossCollection(),
             _ => Task.FromResult(true), selectedFormatId: AscdFormat,
             catalogProperties: CreateTagProperties()));
 

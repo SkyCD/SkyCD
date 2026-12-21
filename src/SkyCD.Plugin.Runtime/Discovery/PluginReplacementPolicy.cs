@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Plugin.Runtime.Collections;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 
 namespace SkyCD.Plugin.Runtime.Discovery;
 
@@ -71,7 +71,7 @@ internal static class PluginReplacementPolicy
     }
 
     private static IEnumerable<string> MetadataSourceIds(DiscoveredPlugin plugin) =>
-        plugin.Capabilities.OfType<IMetadataGatherer>()
+        plugin.Capabilities.OfType<IMetadataGathererCapability>()
             .Select(static gatherer => gatherer.SourceId)
             .Where(static sourceId => !string.IsNullOrWhiteSpace(sourceId));
 }

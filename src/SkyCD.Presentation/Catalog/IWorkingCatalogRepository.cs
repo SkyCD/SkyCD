@@ -1,6 +1,6 @@
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.Catalog;
+
 
 namespace SkyCD.Presentation.Catalog;
 

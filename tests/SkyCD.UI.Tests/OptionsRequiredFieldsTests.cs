@@ -1,5 +1,5 @@
 using SkyCD.Presentation.Localization;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System.Linq;
 using Avalonia;
 using Avalonia.Automation;

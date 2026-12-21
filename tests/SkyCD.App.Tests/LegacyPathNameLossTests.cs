@@ -1,3 +1,4 @@
+using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Catalog;
@@ -16,7 +17,7 @@ using SkyCD.Plugin.FileFormat.LegacySkyCD;
 #endif
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -25,7 +26,7 @@ namespace SkyCD.App.Tests;
 
 public sealed class LegacyPathNameLossTests
 {
-    private const string NameLoss = FileFormatDataLossFields.LegacyReservedPathSyntax;
+    private const string NameLoss = "plugins.fileformat.legacyskycd.data_loss.reserved_path_syntax";
 
 #if MARKETPLACE_CONFORMANCE
     [Theory]
@@ -50,7 +51,7 @@ public sealed class LegacyPathNameLossTests
             new() { Id = "safe", Name = "Résumé – file # 1.txt", Size = 24 }
         ];
         CatalogSavePreview? preview = null;
-        var saved = await saver.SaveAsync(destination, entries, [], loss =>
+        var saved = await saver.SaveAsync(destination, entries, new FileFormatDataLossCollection(), loss =>
         {
             preview = loss;
             return Task.FromResult(false);
@@ -59,12 +60,9 @@ public sealed class LegacyPathNameLossTests
         Assert.False(saved);
         Assert.Equal("unchanged", File.ReadAllText(destination));
         Assert.NotNull(preview);
-        var item = Assert.Single(preview.Items, candidate => candidate.Name == NameLoss);
-        Assert.Equal(FileFormatDataLossCategories.Entries, item.Category);
-        Assert.Equal(affectedCount, item.AffectedCount);
-        Assert.Equal("\"Source\\\\leaf.txt\"", item.Sample);
+        Assert.Equal(affectedCount, preview.Items[NameLoss]);
 
-        Assert.True(await saver.SaveAsync(destination, entries, [], _ => Task.FromResult(true),
+        Assert.True(await saver.SaveAsync(destination, entries, new FileFormatDataLossCollection(), _ => Task.FromResult(true),
             selectedFormatId: formatId));
         var reopened = await new CatalogLoadService(formats).LoadAsync(destination,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
@@ -98,7 +96,7 @@ public sealed class LegacyPathNameLossTests
         CatalogDocument[] entries = [new() { Id = "entry", Name = "bad\0name.txt", Size = 24 }];
 
         var failure = await Assert.ThrowsAnyAsync<IOException>(() =>
-            saver.SaveAsync(destination, entries, [], _ => Task.FromResult(true), selectedFormatId: formatId));
+            saver.SaveAsync(destination, entries, new FileFormatDataLossCollection(), _ => Task.FromResult(true), selectedFormatId: formatId));
 
         Assert.Contains("NUL character", failure.Message);
         Assert.Equal("unchanged", File.ReadAllText(destination));
@@ -113,7 +111,7 @@ public sealed class LegacyPathNameLossTests
         var formats = new FileFormatManager([new LegacyCscdPlugin()]);
         CatalogDocument[] entries = [new() { Id = "entry", Name = "bad\0name.txt", Size = 24 }];
 
-        Assert.True(await new CatalogSaveService(formats).SaveAsync(path, entries, [],
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(path, entries, new FileFormatDataLossCollection(),
             _ => Task.FromResult(true), selectedFormatId: "legacy-cscd"));
         var reopened = await new CatalogLoadService(formats).LoadAsync(path,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
@@ -122,10 +120,4 @@ public sealed class LegacyPathNameLossTests
     }
 
 #endif
-    [Theory]
-    [InlineData("en", "Entry names changed by legacy path syntax")]
-    [InlineData("lt", "Įrašų pavadinimai, kuriuos pakeis senojo formato kelio sintaksė")]
-    public void LegacyPathLossLabelIsTranslated(string culture, string expected) =>
-        Assert.Equal(expected, LocalizationService.Current.Get(AppUiKeys.DataLossFieldLegacyPathNames,
-            CultureInfo.GetCultureInfo(culture)));
 }

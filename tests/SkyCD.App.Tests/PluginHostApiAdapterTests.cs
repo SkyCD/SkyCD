@@ -5,12 +5,12 @@ using Couchbase.Lite;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using SkyCD.Presentation.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
 using CblDatabase = Couchbase.Lite.Database;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 

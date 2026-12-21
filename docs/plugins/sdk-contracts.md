@@ -1,20 +1,22 @@
 # Plugin SDK Contracts (vNext)
 
 Project structure and role folders are described in [plugin-project-layout.md](plugin-project-layout.md).
+See the [SDK capability reference](https://github.com/SkyCD/SkyCD.SDK/blob/main/docs/capability-reference.md)
+for current interfaces and namespaces.
 
 ## The `SkyCD.SDK` package
 
 `SkyCD.SDK` is the single, versioned library a third-party author references for
 core-to-plugin contracts. It is produced by [SkyCD/SkyCD.SDK](https://github.com/SkyCD/SkyCD.SDK) (assembly and NuGet package id `SkyCD.SDK`, and the same
 root for every contract namespace: `SkyCD.SDK.*`). See
-[sdk-versioning-policy.md](sdk-versioning-policy.md) for the versioning rules. Follow the [SDK installation guide](https://github.com/SkyCD/SkyCD.SDK#install)
+[sdk-versioning-policy.md](sdk-versioning-policy.md) for the versioning rules. Follow the [SDK installation guide](https://github.com/SkyCD/SkyCD.SDK#installation)
 to configure the GitHub Packages feed and install the current alpha.
 
 The package contains only the plugin-authoring surface:
 
-- lifecycle and identity: `IPlugin`, `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
-- the capability contracts under `Capabilities/**` and the host services plugins call back into
-  (`ICatalogCollection`, `IHostCommandApi`, `IPluginDatabaseService`);
+- lifecycle and identity: `IPluginCapability`, `PluginIdAttribute`, `MinHostVersionAttribute`, `MaxHostVersionAttribute`;
+- the capability contracts organized by feature and the host services plugins call
+  (`ICatalogCollection`, `IUserInterfaceService`, `IPluginDatabaseService`);
   plugin translations use constructor-injected `ITranslationService`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
@@ -31,11 +33,6 @@ Request `Microsoft.Extensions.Logging.ILogger` in the capability's public constr
 The desktop and CLI hosts supply a logger under `SkyCD.Plugins.<plugin ID>`, using the
 host's logging filters. Constructor diagnostics can be emitted during discovery, including
 for plugins that are disabled. Keep construction limited to initialization.
-
-Plugins built against the custom SDK logger must change their constructor parameter to the
-Microsoft interface, replace `PluginLogLevel` with `LogLevel`, and use `IsEnabled` in place
-of `MinimumLevel` checks. Rebuild the plugin against the updated contract before installing it.
-See the [SDK migration guide](https://github.com/SkyCD/SkyCD.SDK#services-storage-and-diagnostics).
 
 ## Contract boundaries
 
@@ -60,13 +57,10 @@ A consumer declares each provider with `[assembly: RequiredPlugin("provider.id")
 - A requirement chain that contains a cycle leaves every plugin in the cycle inactive. Options reports the
   missing provider as an unavailable dependency and keeps the consumer disabled until it is enabled.
 
-## Base Lifecycle
-- `IPlugin`
-  - `Descriptor` metadata (`Id`, `Version`, `MinHostVersion`)
-  - `OnLoadAsync`
-  - `OnInitializeAsync`
-  - `OnActivateAsync`
-  - `DisposeAsync`
+## Background work
+
+Implement `IBackgroundTask` for plugin-wide work and return standalone tasks from `ILiveSourceCapability.CreateBackgroundTasks`
+for registered source folders. The host controls task scheduling, cancellation and source registration.
 
 ## Protected catalog properties
 
@@ -83,36 +77,36 @@ value. During a read, use `Parse` with that same name. When
 envelope so the catalog can be unlocked later.
 
 ## Capability Interfaces
-- `IFileReader`, `IFileWriter`, and `IFileExporter`
+- `IFileReaderCapability`, `IFileWriterCapability`, and `IFileExporterCapability`
   - Declares supported formats (`FileFormatDescriptor`)
   - Read and write operations receive an `ICatalog`; readers populate the supplied catalog with items and catalog-level properties, and writers read its items and properties
 - `IMenuPluginCapability`
   - `MenuContributions` and `ContextMenuContributions` return `IPositionedMenuItem` instances. `Location` identifies an existing host menu, and an empty location places the item at the root of its surface. `Order` orders attachments to that location.
   - `IMenuItem.Submenus` supplies ordered nested commands, each with a localized title and optional icon and separators.
-  - `IsEnabledAsync`, `IsVisibleAsync`, and `ExecuteAsync` receive the active catalog and selected `CatalogItem` values. `IToggleableMenuItem.IsActivated` supplies checked state. The host resolves `IHostCommandApi` through plugin constructor injection for notifications.
-- `IProvidesToolbar`
+  - `IsEnabledAsync`, `IsVisibleAsync`, and `ExecuteAsync` receive the active catalog and selected `CatalogItem` values. `IToggleableMenuItem.IsActivated` supplies checked state. The host resolves `IUserInterfaceService` through plugin constructor injection for notifications.
+- `IToolbarCapability`
   - Supplies `IToolbar` instances with stable identifiers and ordered `IToolbarButton` commands.
   - Each button supplies its own localized title, description and optional encoded PNG or SVG icon. `IsEnabledAsync` and `ExecuteAsync` receive the active catalog and selected items, independently of menu contributions.
 - `IModalPluginCapability`
   - Declares modal descriptors with size hints, permission requirements, and typed input/output contracts
   - Uses `ModalPayload` (`TypeId` + value) for input/output envelopes
-- `IPluginConfigurationCapability` (`Capabilities.Configuration`)
+- `IPluginConfigurationCapability` (`SkyCD.SDK.UI.Configuration`)
   - The single mechanism for contributing pages to Tools > Options (`IPluginConfigurationPage`)
   - Contributes one or more pages; each page is rendered in the Options sidebar and owns its content
-- `ICliPluginCapability`
+- `IConsolePluginCapability`
   - Marker contract for plugin-provided CLI command classes
   - A command class declares its path with `[Command]`/`[Subcommand]` attributes and joins the
     shared command registry alongside the built-in commands; duplicate paths are rejected
-  - Commands that can emit machine-readable output implement `ISupportsJsonOutput`; automation
-    clients discover commands through `ICliCommandService` (`AvailableCommands`/`ExecuteAsync`)
-- `IIndexWorkItemProvider` (`Capabilities.Indexing`)
+  - Commands that can emit machine-readable output implement `IConsoleCommandJsonOutput`; automation
+    clients discover commands through `IConsoleCommandService` (`AvailableCommands`/`ExecuteAsync`)
+- `MetadataGatheringInput.IndexQueue` (`SkyCD.SDK.Scanning.Indexing`)
   - Hooks into the host indexing sequence by contributing extra sources (`IndexWorkItem`) for one input,
     such as files stored inside an archive.
   - The host runs its existing metadata providers over every contributed item and disposes the provider's
     `IndexWorkItemSet` afterwards, so temporary files never outlive indexing, including on failure or cancellation.
   - Plugins return an empty set for inputs they do not handle; hosts never run contributed items without
     an enabled metadata provider.
-- `IMetadataGatherer` (`Capabilities.Media`)
+- `IMetadataGathererCapability` (`SkyCD.SDK.Scanning.Metadata.Gathering`)
   - The single metadata contract for file scans, media-root scans, explicit lookup and descriptions.
     The retired file, local, media-target, online and description capability contracts are not part
     of the SDK.
@@ -133,10 +127,10 @@ envelope so the catalog can be unlocked later.
     catalog information. Gatherers determine source support and read their own persisted settings.
     The shared host metadata pipeline processes file and root gathering.
   - Every gatherer submits work to the same host queue, including archive items contributed through
-    `IIndexWorkItemProvider`. Pending work runs in descending plugin priority, with arrival order
+    `IndexQueue`. Pending work runs in descending plugin priority, with arrival order
     breaking ties. Successful edits pass to later gatherers for that entry.
   - See [online metadata sources](online-metadata.md) for the shipped lookup plugins.
-- For a provider that produces a catalog description on request, implement `IMetadataGatherer`,
+- For a provider that produces a catalog description on request, implement `IMetadataGathererCapability`,
   write `KnownPropertyKeys.Description` to the properties dictionary in
   `GatherAsync`. Set `IsOptIn` when the provider should run only on request, and use
   the existing metadata dictionary for thumbnails and the source stream for audio.
@@ -208,7 +202,7 @@ Subscribe to `Changed` to observe committed host overrides and plugin discovery 
 
 Add `SkyCD.Testing` from the SkyCD GitHub Packages NuGet feed to the plugin's test project.
 Run the tests with `dotnet test` from the plugin repository. The package provides SDK-based
-assembly metadata checks, a recording host command API, temporary workspaces, and an in-memory
+assembly metadata checks, recording UI and catalog services, temporary workspaces, and an in-memory
 media source. The Web Browser repository uses it to test URL handling and command notifications.
 
 A plugin that owns a plugin-to-plugin contracts package keeps it beside the plugin project as
@@ -217,7 +211,7 @@ before the first package is published.
 
 ## Navigation into contributed pages (SDK 3.0, #2772)
 
-Request `IUserInterfaceService` from `SkyCD.SDK.Services` in the plugin capability constructor.
+Request `IUserInterfaceService` from `SkyCD.SDK.UI` in the plugin capability constructor.
 The service also exposes `AvailableDetailsColumns` for enabled contributed search fields and disposable status-bar operations.
 Look up a page in `AvailableConfigurationPages` using its qualified `plugin:pluginId/pageId` key and call
 its `OpenAsync` method. The desktop host selects that page in Options and the task completes when Options closes.
@@ -235,29 +229,26 @@ Before writing a catalog, the host asks the routed writer what the target format
 shows a confirmation dialog when anything would be lost. Declining never creates, truncates or replaces
 the file.
 
-- `IFileWriter.AssessDataLossAsync(fileName, catalog, cancellationToken)` receives a catalog
-  for the output and returns the data-loss items. The default implementation returns an
-  empty list. Implementations access entries through `ICatalog.Items`, a queryable
+- `IFileWriterCapability.AssessDataLossAsync(fileName, catalog, cancellationToken)` receives a catalog
+  for the output and returns a `FileFormatDataLossCollection`. The default implementation returns an
+  empty collection. Implementations access entries through `ICatalog.Items`, a queryable
   collection, and can filter, count and project data directly in the catalog store.
-- `IFileWriter.WriteAsync(destinationPath, catalog, cancellationToken)` receives the
+- `IFileWriterCapability.WriteAsync(destinationPath, catalog, cancellationToken)` receives the
   same catalog selection, with protected properties prepared for writing. Catalog-wide properties are
   available from `ICatalog.Properties`, while catalog entries are exposed through
   the queryable `ICatalog.Items` collection.
-- Each `FileFormatDataLossItem` has `Category`, `Name`, `AffectedCount` and an optional `Sample`.
 - Get the active catalog with `ICatalogCollection.Active` or look up an opaque identifier
   through `FindById` or the indexer to work with a named catalog. Call `CreateTemporary()`
   to prepare a temporary selection. Dispose catalogs when finished. Temporary working catalogs
   are removed on disposal. `ICatalogCollection` and `ICatalog.Items` share the queryable
-  `ICatalogQueryableCollection<T>` base, which extends `IQueryable<T>` and `ICollection<T>` and provides
+  `IQueryableCollection<T, TId>` base, which extends `IQueryable<T>` and `ICollection<T>` and provides
   `FindById`, `FindByIdAsync` and `GetAll`. `ICatalog.Items` exposes mutations as `UpsertAsync`, `DeleteAsync` and `ReplaceAsync`.
-- Categories come from `FileFormatDataLossCategories` (`entries`, `collections`, `statuses`, `loans`,
-  `borrowers`, `scanExclusions`, `aiScanExclusions`). Entry item names come from
-  `FileFormatDataLossFields`; custom property losses use one item per key named `property:<key>`.
-  Older provider builds that emit English display labels are shown verbatim; upgrading the provider
-  to the current SDK canonical identifiers restores host localization without catalog migration.
+- Add `FileFormatDataLossCategories` enum values and custom localized reason strings with `Add(reason, count)`.
+  Repeated reasons increase their aggregate count. Report zero for assessed categories that incur no loss.
+  Use queries or streaming enumeration for large catalogs. Scan exclusions apply only when adding or scanning items.
 - Feature plugins keep catalog- or item-level data in properties with registered models; the selected
   writer reports values the target format cannot preserve in `AssessDataLossAsync`.
-- The host dialog localizes categories and fields, groups items with counts and examples, and defaults to
+- The host dialog uses `GetTranslatedItems` to display localized reasons with positive counts, and defaults to
   "No, Do Not Save" (Esc closes without writing).
 - Catalog-wide properties travel on `ICatalog.Properties`; mutate that collection and call
   `ICatalog.SaveAsync()` to persist changes. Formats that preserve them serialize these properties
@@ -364,7 +355,7 @@ dotnet test tests/SkyCD.UI.Tests/SkyCD.UI.Tests.csproj -c Release \
   -p:SkyCDHostRoot="$PWD" --filter FullyQualifiedName~OptionsContributedPageLayoutTests
 ```
 
-- [JSON catalog export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Json.Export) compiles against the `SkyCD.SDK` package and demonstrates `IFileExporter`.
+- [JSON catalog export](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Json.Export) compiles against the `SkyCD.SDK` package and demonstrates `IFileExporterCapability`.
 - [Sample Modal](https://github.com/SkyCD/SkyCD.Plugin.Sample.Modal) demonstrates modal registration and typed request/response payload contracts (`IModalPluginCapability`).
 - [Sample Configuration](https://github.com/SkyCD/SkyCD.Plugin.Sample.Config) demonstrates embedded Options drafts (see above).
 

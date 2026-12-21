@@ -1,5 +1,5 @@
 using System.Reflection;
-using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Attributes;
 
 [assembly: AssemblyVersion("2.5.0.0")]

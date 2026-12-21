@@ -5,7 +5,7 @@ using System.IO;
 using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -57,9 +57,9 @@ public sealed class ServiceRegistratorTests
 
         var discovered = provider.Resolve<IReadOnlyList<DiscoveredPlugin>>();
         var byId = provider.Resolve<IReadOnlyDictionary<string, DiscoveredPlugin>>();
-        var formatCapabilities = provider.ResolveMany<IFileReader>().ToList();
+        var formatCapabilities = provider.ResolveMany<IFileReaderCapability>().ToList();
         var keyedFormatCapability =
-            provider.Resolve<IFileReader>(serviceKey: typeof(IFileReader));
+            provider.Resolve<IFileReaderCapability>(serviceKey: typeof(IFileReaderCapability));
 
         Assert.Single(discovered);
         Assert.Same(plugin, discovered[0]);

@@ -73,10 +73,10 @@ the app's platform logger and leaves CLI output on its normal streams.
 
 ## Plugin CLI Contributions
 
-Plugins implement the marker contract `ICliPluginCapability` to add new commands.
+Plugins implement the marker contract `IConsolePluginCapability` to add new commands.
 A command class declares its path with `[Command]`/`[Subcommand]` attributes and
 joins the same case-insensitive registry as the built-in commands. Commands that
-can emit machine-readable output implement `ISupportsJsonOutput`; the host sets
+can emit machine-readable output implement `IConsoleCommandJsonOutput`; the host sets
 `JsonOutput` before dispatch when the global `--json` flag is present.
 
 Collision rules:

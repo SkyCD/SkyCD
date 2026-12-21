@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Core.Catalog;
+using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using Xunit;
@@ -17,7 +18,7 @@ public sealed class CatalogScopeDataServiceTests
     {
         var items = CatalogScopeDataService.Collect([]);
 
-        Assert.Empty(items);
+        Assert.False(items.HasLoss);
     }
 
     [Fact]
@@ -25,14 +26,12 @@ public sealed class CatalogScopeDataServiceTests
     {
         var withDefaults = CatalogScopeDataService.Collect(Defaults());
 
-        Assert.DoesNotContain(withDefaults, item => item.Name == "statusDefinitions");
+        Assert.False(withDefaults.HasLoss);
 
         var custom = Defaults().Concat([new StatusVariantDocument { Id = "custom-x", Name = "Custom" }]).ToList();
         var withCustom = CatalogScopeDataService.Collect(custom);
 
-        var statuses = Assert.Single(withCustom, item => item.Name == "statusDefinitions");
-        Assert.Equal(1, statuses.AffectedCount);
-        Assert.Equal("Custom", statuses.Sample);
+        Assert.Equal(1, withCustom[FileFormatDataLossCategories.Statuses]);
     }
 
     private static List<StatusVariantDocument> Defaults() =>

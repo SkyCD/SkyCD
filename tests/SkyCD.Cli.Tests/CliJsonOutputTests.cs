@@ -1,5 +1,5 @@
 using CommandDotNet;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 using Xunit;
 
 namespace SkyCD.Cli.Tests;
@@ -7,13 +7,13 @@ namespace SkyCD.Cli.Tests;
 public sealed class CliJsonOutputTests
 {
     [Command("sync")]
-    private sealed class SyncStub : ICliPluginCapability
+    private sealed class SyncStub : IConsolePluginCapability
     {
         [Subcommand] public JetBrainsStub JetBrains { get; } = new();
     }
 
     [Command("jetbrains")]
-    private sealed class JetBrainsStub : ICliPluginCapability, ISupportsJsonOutput
+    private sealed class JetBrainsStub : IConsolePluginCapability, IConsoleCommandJsonOutput
     {
         public bool JsonOutput { get; set; }
     }

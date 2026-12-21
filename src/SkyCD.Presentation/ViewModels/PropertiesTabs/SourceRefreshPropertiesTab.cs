@@ -1,7 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Presentation.Localization;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels.PropertiesTabs;

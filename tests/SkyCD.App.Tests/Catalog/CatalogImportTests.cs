@@ -1,3 +1,4 @@
+using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.Core.Catalog;
 using System.Text.Json;
 using System;
@@ -24,19 +25,19 @@ using SkyCD.App.Views;
 using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Catalog;
+
+
 using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 using SkyCD.Plugin.Host.Menu;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Menu;
 using Xunit;
 using SkyCD.TestSupport;
 using SkyCD.TestFixtures;
 using CblDatabase = Couchbase.Lite.Database;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 
@@ -87,7 +88,7 @@ public sealed partial class CatalogImportTests
         using var catalog = catalogService.Active;
         var path = workspace.GetPath("catalog-part" + extension);
         var writer = host.FileFormats.GetWriter(formatId);
-        Assert.Empty(await writer.AssessDataLossAsync(Path.GetFileName(path), catalog));
+        Assert.False((await writer.AssessDataLossAsync(Path.GetFileName(path), catalog)).HasLoss);
         await writer.WriteAsync(path, catalog);
 
         var opened = await new CatalogLoadService(formats).LoadAsync(path,
@@ -154,7 +155,7 @@ public sealed partial class CatalogImportTests
 
     internal static Task WriteExportedJsonAsync(string path, IReadOnlyList<CatalogDocument> documents) =>
         new CatalogSaveService(new FileFormatManager([new JsonWriterFixture()]))
-            .ExportAsync(path, "skycd-json", documents, []);
+            .ExportAsync(path, "skycd-json", documents, new FileFormatDataLossCollection());
 
     [Fact]
     public void PathOnlyPluginRecordsAreRejectedInsteadOfInventingParents()

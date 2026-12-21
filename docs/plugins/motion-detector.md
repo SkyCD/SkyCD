@@ -13,7 +13,7 @@ plugin discovery.
 
 ## Capture source
 
-The plugin contributes a source type to **Add to List** through `ILiveSource`. The source
+The plugin contributes a source type to **Add to List** through `ILiveSourceCapability`. The source
 is available while the plugin is enabled. SkyCD registers each saved capture folder
 when its catalog opens and unregisters it when the catalog closes or the plugin
 is disabled. Each registered folder runs one capture loop.
@@ -27,7 +27,7 @@ The dialog panel collects, top to bottom:
 - an optional source label.
 
 Each capture source is configured on a catalog folder. SkyCD registers the folder with Motion Detector through
-`ILiveSource`. The plugin identifies the folder when constructing the catalog item.
+`ILiveSourceCapability`. The plugin identifies the folder when constructing the catalog item.
 
 Motion Detector writes frames into the configured physical destination and registers them with
 `ICatalog.Items.UpsertAsync`. SkyCD updates the catalog hierarchy and ancestor sizes and refreshes the browser.

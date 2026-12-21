@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,7 +7,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
@@ -16,7 +16,7 @@ public class MediaExtensionManagerLookupTests
 {
     private static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(15);
 
-    private sealed class StubSource : IMetadataGatherer
+    private sealed class StubSource : IMetadataGathererCapability
     {
         private readonly Func<IDictionary<string, object>, MetadataGatheringInput, CancellationToken, Task<MetadataGatheringResult>> fetch;
 
@@ -41,7 +41,7 @@ public class MediaExtensionManagerLookupTests
             CancellationToken cancellationToken) => fetch(properties, input, cancellationToken);
     }
 
-    private static MediaProvider Provider(string pluginId, IMetadataGatherer capability) =>
+    private static MediaProvider Provider(string pluginId, IMetadataGathererCapability capability) =>
         new(pluginId, "1.0.0", capability);
 
     private static StubSource Succeeds(string sourceId, string? url, string key, string value) =>

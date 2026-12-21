@@ -9,17 +9,18 @@ using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
 using SkyCD.Cli.Exceptions;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 
 namespace SkyCD.Cli.Console.Plugins;
 
 [Command("list", Description = "core.message.cli_help.plugins_list.description",
     Usage = "%AppName% %CmdPath% [--json]")]
-internal sealed class PluginsListSubcommand : ICliPluginCapability, ISupportsJsonOutput
+internal sealed class PluginsListSubcommand : IConsolePluginCapability, IConsoleCommandJsonOutput
 {
-    bool ISupportsJsonOutput.JsonOutput { get; set; }
+    bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
     public async Task<int> Execute()
@@ -62,8 +63,8 @@ internal sealed class PluginsListSubcommand : ICliPluginCapability, ISupportsJso
                 Formats = entry.IsActive
                     ? entry.Plugin.Capabilities.Select(static capability => capability switch
                         {
-                            IFileReader reader => reader.SupportedFormat.FormatId,
-                            IFileWriter writer => writer.SupportedFormat.FormatId,
+                            IFileReaderCapability reader => reader.SupportedFormat.FormatId,
+                            IFileWriterCapability writer => writer.SupportedFormat.FormatId,
                             _ => null
                         }).OfType<string>()
                         .Where(availableFormatIds.Contains)

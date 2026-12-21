@@ -4,9 +4,9 @@ using System.Linq;
 using System.Linq.Expressions;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Catalog.Exceptions;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.UI.Catalog.Columns;
+using SkyCD.SDK.UI.Catalog.Columns.Exceptions;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.App.StatusBar;
 using Xunit;
 
@@ -49,7 +49,7 @@ public sealed class DesktopStatusBarServiceTests
             throw new UnsupportedCatalogComparisonException(comparisonMethod);
     }
 
-    private sealed class Feature(IReadOnlyList<IDetailsColumn> columns) : IProvidesDetailsColumns
+    private sealed class Feature(IReadOnlyList<IDetailsColumn> columns) : IDetailsColumnsCapability
     {
         public IReadOnlyList<IDetailsColumn> DetailsColumns => columns;
     }

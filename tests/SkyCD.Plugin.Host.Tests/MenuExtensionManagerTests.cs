@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.Plugin.Host.Menu;
 using Xunit;
 

@@ -10,7 +10,7 @@ Tests: `tests/SkyCD.Plugin.Metadata.Volume.Tests/`.
 
 | Capability | Type | Schema |
 |---|---|---|
-| Filesystem volume serial number | `VolumeSerialPlugin : IMetadataGatherer` | `skycd.volume-serial` v1 |
+| Filesystem volume serial number | `VolumeSerialPlugin : IMetadataGathererCapability` | `skycd.volume-serial` v1 |
 
 Discovery uses assembly metadata and implemented capability types only — there is no `plugin.json`.
 The plugin is independently enabled/disabled like every other plugin; when it is disabled or
@@ -20,10 +20,10 @@ unavailable, media scans simply never record a serial.
 
 When the plugin is enabled and **Include Media Info** is selected in the Add To List dialog, the disk
 capture flow asks the shared media host seam (`IMediaRootMetadataProvider`, backed by
-`MediaExtensionManager` over enabled `IMetadataGatherer` plugins) for volume facts and stores
+`MediaExtensionManager` over enabled `IMetadataGathererCapability` plugins) for volume facts and stores
 them as properties of the new catalog media root — both when the media is added as a new item and
 when it is added beneath a selected catalog item. The seam asks the gatherer only about media it
-supports: `IMetadataGatherer.IsSupported` examines the local source address, and `GatherAsync`
+supports: `IMetadataGathererCapability.IsSupported` examines the local source address, and `GatherAsync`
 uses the platform volume API to confirm the mounted volume and read its identity. Volume facts are
 written into the shared metadata properties.
 

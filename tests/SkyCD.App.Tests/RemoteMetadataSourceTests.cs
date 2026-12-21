@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -8,10 +8,10 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.MediaCache;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Models;
+
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Sources;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -64,7 +64,7 @@ public sealed class RemoteMetadataSourceTests
         }
     }
 
-    private sealed class MemoryFileSource(byte[] bytes) : ICatalogFileSource
+    private sealed class MemoryFileSource(byte[] bytes) : ICatalogFileSourceCapability
     {
         public Task<Stream> OpenCatalogItemAsStreamAsync(CatalogItem file, CancellationToken cancellationToken)
         {

@@ -1,18 +1,20 @@
-using SkyCD.SDK.Services;
+
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Linq;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Writing;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 #if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 #endif
 using SkyCD.TestFixtures;
 using SkyCD.Plugin.Runtime.Managers;
 using Xunit;
-using SkyCD.SDK.Capabilities.Catalog;
+
 
 namespace SkyCD.LegacyFormats.Tests;
 
@@ -38,7 +40,7 @@ public sealed class LegacyScdBinaryFormatRoutingTests
         Assert.Equal("File.txt", await File.ReadAllTextAsync(output));
     }
 
-    private sealed class MarkerWriter : IFileWriter
+    private sealed class MarkerWriter : IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat =>
             new("fixture-alternate", "Fixture alternate", [".ascd"], [], false, true);

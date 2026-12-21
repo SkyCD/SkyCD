@@ -22,8 +22,10 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
+using SkyCD.SDK.Database.Catalog;
 using SkyCD.TestSupport;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
@@ -205,7 +207,7 @@ public sealed class CatalogSaveMissingFormatTests
             Call(targetMethod!, args);
     }
 
-    private sealed class PickedFormat : IFileReader, IFileWriter
+    private sealed class PickedFormat : IFileReaderCapability, IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat { get; } =
             new("new-format", "New format", [".new"], [], true, true) { Priority = 1 };

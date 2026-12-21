@@ -1,15 +1,17 @@
 using System;
 using System.Collections.Generic;
-using SkyCD.SDK.Collections;
+using SkyCD.SDK.Database.PluginData;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.UI.Configuration;
 using SkyCD.SDK.Attributes;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.SDK.Localization;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.UI;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.Collections;
 
 [assembly: PluginId(SkyCD.Plugin.Host.SettingsFixture.FixtureConfigurationCapability.Id)]
 
@@ -58,7 +60,7 @@ public sealed class FixtureConfigurationCapability : IPluginConfigurationCapabil
         public string CommandId => FixtureConfigurationCapability.CommandId;
         public string Title => title;
         public string Location => "Tools";
-        public Task ExecuteAsync(SkyCD.SDK.Models.ICatalog activeCatalog, IReadOnlyCollection<SkyCD.SDK.Models.CatalogItem> selection, CancellationToken cancellationToken = default) => owner.OpenAsync(cancellationToken);
+        public Task ExecuteAsync(SkyCD.SDK.Database.Catalog.ICatalog activeCatalog, IReadOnlyCollection<SkyCD.SDK.Database.Catalog.Items.CatalogItem> selection, CancellationToken cancellationToken = default) => owner.OpenAsync(cancellationToken);
     }
 
     public IReadOnlyDictionary<string, IPluginConfigurationPage> ConfigurationPages =>

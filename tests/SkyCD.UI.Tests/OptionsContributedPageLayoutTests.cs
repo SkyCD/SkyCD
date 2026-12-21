@@ -21,12 +21,12 @@ using SkyCD.Plugin.Feature.Loans;
 using SkyCD.Plugin.Feature.Loans.Models;
 using SkyCD.Plugin.Feature.Loans.Views;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Collections;
+using SkyCD.SDK.Database.Catalog;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.UI.Menu;
+
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Inputs;
 using SkyCD.UI.Localization;

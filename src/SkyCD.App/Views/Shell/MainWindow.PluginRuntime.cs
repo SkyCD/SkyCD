@@ -9,7 +9,7 @@ using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
 
 namespace SkyCD.App.Views;
 
@@ -45,7 +45,7 @@ public partial class MainWindow
             SyncPluginRuntimeState();
             if (fileFormatManager.GetReadableFormats().Count == 0)
             {
-                var availableDescriptors = pluginManager.GetAvailablePluginIds<IFileReader>()
+                var availableDescriptors = pluginManager.GetAvailablePluginIds<IFileReaderCapability>()
                     .Select(static id => (id, IsEnabled: true))
                     .ToArray();
                 if (availableDescriptors.Length > 0)

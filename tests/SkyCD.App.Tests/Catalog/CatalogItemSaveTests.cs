@@ -14,10 +14,11 @@ using SkyCD.Plugin.Host.Menu;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Extensions;
-using SkyCD.SDK.Models;
+
+using SkyCD.SDK.UI.Menu;
+using SkyCD.SDK.Database.Catalog.Queries;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.TestSupport;
 using Xunit;
 using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
@@ -113,7 +114,7 @@ public sealed class CatalogItemSaveTests : IDisposable
                 [NoteKey] = "initial",
                 ["plugin.unregistered"] = new Dictionary<string, object?> { ["value"] = 5L },
                 ["LegacyKey"] = "legacy",
-                [SkyCD.SDK.Properties.KnownPropertyKeys.FullName] = "/media/entry.mkv"
+                [SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.FullName] = "/media/entry.mkv"
             })
         });
         using var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
@@ -144,7 +145,7 @@ public sealed class CatalogItemSaveTests : IDisposable
         Assert.False(stored.Properties.ContainsKey("plugin.unregistered"));
         Assert.Equal("legacy", stored.Properties["LegacyKey"]);
         Assert.Equal("/media/entry.mkv",
-            stored.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.FullName]);
+            stored.Properties[SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.FullName]);
         Assert.True(stored.Properties.TryGetOriginalStoredValue(LoanKey, out var loanBaseline));
         Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(loanBaseline)["legacyExtra"]);
         using (var raw = entries.Collection.GetDocument("entry"))
@@ -165,7 +166,7 @@ public sealed class CatalogItemSaveTests : IDisposable
         Assert.Equal("final", stored.Properties[NoteKey]);
         Assert.Equal("legacy", stored.Properties["LegacyKey"]);
         Assert.Equal("/media/entry.mkv",
-            stored.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.FullName]);
+            stored.Properties[SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.FullName]);
     }
 
     [Fact]
@@ -265,9 +266,9 @@ public sealed class CatalogItemSaveTests : IDisposable
         item.Properties["BadName"] = "value";
         await Assert.ThrowsAsync<ArgumentException>(() => item.SaveAsync());
         item.Properties.Remove("BadName");
-        item.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.FullName] = "/protected";
+        item.Properties[SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.FullName] = "/protected";
         await Assert.ThrowsAsync<ArgumentException>(() => item.SaveAsync());
-        item.Properties.Remove(SkyCD.SDK.Properties.KnownPropertyKeys.FullName);
+        item.Properties.Remove(SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.FullName);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         item.Properties[NoteKey] = "cancelled";
@@ -322,7 +323,7 @@ public sealed class CatalogItemSaveTests : IDisposable
                 {
                     [LoanKey] = RawLoan("Alice", "2026-01-01", "secret"),
                     [NoteKey] = "initial",
-                    [SkyCD.SDK.Properties.KnownPropertyKeys.FullName] = "/media/entry.mkv"
+                    [SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.FullName] = "/media/entry.mkv"
                 })
             });
             repository.InvalidateSnapshot();
@@ -341,7 +342,7 @@ public sealed class CatalogItemSaveTests : IDisposable
             Assert.Equal("Bob", Assert.IsType<LoanModel>(stored.Properties[LoanKey]).Borrower);
             Assert.Equal("updated", stored.Properties[NoteKey]);
             Assert.Equal("/media/entry.mkv",
-                stored.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.FullName]);
+                stored.Properties[SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.FullName]);
             Assert.True(stored.Properties.TryGetOriginalStoredValue(LoanKey, out var baseline));
             Assert.Equal("keep", Assert.IsType<Dictionary<string, object?>>(baseline)["legacyExtra"]);
 
@@ -355,7 +356,7 @@ public sealed class CatalogItemSaveTests : IDisposable
         {
             new CatalogItem("entry", "Entry", CatalogItemKind.Media)
             {
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection
+                Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
                 {
                     [NoteKey] = "initial"
                 }
@@ -401,7 +402,7 @@ public sealed class CatalogItemSaveTests : IDisposable
             Properties = new DocumentProperties(new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 [NoteKey] = "initial",
-                [SkyCD.SDK.Properties.KnownPropertyKeys.FullName] = "/media/entry.mkv"
+                [SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.FullName] = "/media/entry.mkv"
             })
         });
         using var viewModel = MainWindowViewModel.CreateForRepository(entries);
@@ -424,7 +425,7 @@ public sealed class CatalogItemSaveTests : IDisposable
         var stored = entries.Get("entry")!;
         Assert.Equal("from-feature", stored.Properties[NoteKey]);
         Assert.Equal("/media/entry.mkv",
-            stored.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.FullName]);
+            stored.Properties[SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.FullName]);
     }
 
     [Fact]

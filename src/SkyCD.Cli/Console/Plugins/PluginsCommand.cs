@@ -1,10 +1,10 @@
 using CommandDotNet;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 
 namespace SkyCD.Cli.Console.Plugins;
 
 [Command("plugins", Description = "core.message.cli_help.plugins.description")]
-internal sealed class PluginsCommand : ICliPluginCapability
+internal sealed class PluginsCommand : IConsolePluginCapability
 {
     [Subcommand] public PluginsListSubcommand List { get; } = new();
     [Subcommand] public PluginsSearchSubcommand Search { get; } = new();

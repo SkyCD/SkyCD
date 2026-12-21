@@ -1,13 +1,13 @@
 using System.Threading.Tasks;
 using CommandDotNet;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 
 namespace SkyCD.Cli.Console.Plugins;
 
 [Command("search", Description = "core.message.cli_help.plugins_search.description")]
-internal sealed class PluginsSearchSubcommand : ISupportsJsonOutput
+internal sealed class PluginsSearchSubcommand : IConsoleCommandJsonOutput
 {
-    bool ISupportsJsonOutput.JsonOutput { get; set; }
+    bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
     public async Task<int> Execute([Operand] string? query = null) =>

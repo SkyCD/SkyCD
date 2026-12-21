@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.IO;
 using System.Linq;
@@ -10,7 +10,7 @@ using SkyCD.Core.DependencyInjection;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.SDK.Capabilities.ContentFiltering;
+using SkyCD.SDK.Scanning.ContentFiltering;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Scanning;

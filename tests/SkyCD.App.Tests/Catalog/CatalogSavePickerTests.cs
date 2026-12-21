@@ -1,7 +1,7 @@
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.Catalog;
+
 using System.Collections.Generic;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -17,7 +17,8 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 #endif
 using SkyCD.TestSupport;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.ViewModels;
@@ -156,7 +157,7 @@ public sealed class CatalogSavePickerTests
 #endif
 
     private sealed class FakeWritablePlugin(string formatId, string displayName, params string[] extensions)
-        : IFileWriter
+        : IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat => new(formatId, displayName, extensions, [], true, true);
 

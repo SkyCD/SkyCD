@@ -9,9 +9,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.SDK.Capabilities.Indexing;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Scanning.Indexing;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Scanning.Metadata.Suggestions;
+using SkyCD.SDK.Database.Catalog.Properties;
 using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
@@ -91,11 +92,11 @@ public sealed class UnifiedMetadataGathererTests
         var suggestion = new SuggestionGatherer("supported", () => order.Add("suggestion"));
         var unsupported = new SuggestionGatherer("unsupported", () => throw new InvalidOperationException(), supported: false);
         using var services = new Container();
-        services.RegisterInstance<IProvidesMetadataSuggestions>(unsupported);
-        services.RegisterInstance<IProvidesMetadataSuggestions>(suggestion, ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
+        services.RegisterInstance<IMetadataSuggestionsCapability>(unsupported);
+        services.RegisterInstance<IMetadataSuggestionsCapability>(suggestion, ifAlreadyRegistered: IfAlreadyRegistered.AppendNotKeyed);
         var online = new MediaExtensionManager([
             new MediaProvider("lookup", "1", new LookupGatherer(() => order.Add("lookup"))) { PriorityOverride = 90 }
-        ], metadataQueue: queue, resolveSuggestions: () => services.Resolve<IEnumerable<IProvidesMetadataSuggestions>>());
+        ], metadataQueue: queue, resolveSuggestions: () => services.Resolve<IEnumerable<IMetadataSuggestionsCapability>>());
         var rootTask = root.CaptureAsync(new MetadataGatheringInput { Path = Path.GetFullPath("root-fixture") }, new Dictionary<string, object?>(), CancellationToken.None);
         try
         {
@@ -172,7 +173,7 @@ public sealed class UnifiedMetadataGathererTests
                 timeout, CancellationToken.None);
     }
 
-    private sealed class UncooperativeLookup : IMetadataGatherer
+    private sealed class UncooperativeLookup : IMetadataGathererCapability
     {
         public string SourceId => "slow";
         public string DisplayName => "Slow lookup";
@@ -246,7 +247,7 @@ public sealed class UnifiedMetadataGathererTests
         Assert.True(gatherer.Disposed);
     }
 
-    private sealed class IndexAndFileGatherer : IMetadataGatherer
+    private sealed class IndexAndFileGatherer : IMetadataGathererCapability
     {
         public string SourceId => "index-file";
         public string DisplayName => "Index and file";
@@ -290,7 +291,7 @@ public sealed class UnifiedMetadataGathererTests
         }
     }
 
-    private sealed class NestedLookupGatherer(MediaExtensionManager nested) : IMetadataGatherer
+    private sealed class NestedLookupGatherer(MediaExtensionManager nested) : IMetadataGathererCapability
     {
         public string SourceId => "outer";
         public string DisplayName => "Outer lookup";
@@ -307,7 +308,7 @@ public sealed class UnifiedMetadataGathererTests
     }
 
     private sealed class BlockingRootGatherer(TaskCompletionSource started, TaskCompletionSource release)
-        : IMetadataGatherer
+        : IMetadataGathererCapability
     {
         public string SourceId => "root";
         public string DisplayName => "Root";
@@ -322,7 +323,7 @@ public sealed class UnifiedMetadataGathererTests
         }
     }
 
-    private sealed class SuggestionGatherer(string id, Action invoke, bool supported = true) : IProvidesMetadataSuggestions
+    private sealed class SuggestionGatherer(string id, Action invoke, bool supported = true) : IMetadataSuggestionsCapability
     {
         public string SourceId => id;
         public string DisplayName => "Suggestion";
@@ -330,18 +331,18 @@ public sealed class UnifiedMetadataGathererTests
         public bool IsSupported(MetadataGatheringInput input) => supported && input.MimeType == "application/test";
         public string ProviderIdProperty => "TestId";
 
-        public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(string fileName,
+        public Task<IReadOnlyList<MetadataSuggestion>> SuggestAsync(string fileName,
             IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
         {
             invoke();
-            return Task.FromResult<IReadOnlyList<OnlineMetadataCandidate>>([]);
+            return Task.FromResult<IReadOnlyList<MetadataSuggestion>>([]);
         }
 
         public Task<MetadataGatheringResult> GatherAsync(MetadataGatheringInput input, IDictionary<string, object> properties,
             CancellationToken cancellationToken) => Task.FromResult(MetadataGatheringResult.Skip(SourceId));
     }
 
-    private sealed class LookupGatherer(Action invoke) : IMetadataGatherer
+    private sealed class LookupGatherer(Action invoke) : IMetadataGathererCapability
     {
         public string SourceId => "lookup";
         public string DisplayName => "Lookup";
@@ -355,7 +356,7 @@ public sealed class UnifiedMetadataGathererTests
         }
     }
 
-    private sealed class Gatherer : IMetadataGatherer
+    private sealed class Gatherer : IMetadataGathererCapability
     {
         public string SourceId => "gatherer";
         public string DisplayName => "Test gatherer";
@@ -392,7 +393,7 @@ public sealed class UnifiedMetadataGathererTests
                 input.IndexQueue!.Enqueue(new IndexWorkItemSet([
                     new IndexWorkItem("Track01.test", 0, static _ => Task.FromResult(Stream.Null))
                     {
-                        Properties = new Dictionary<string, object> { ["Duration"] = 42L }
+                        Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection { ["Duration"] = 42L }
                     }
                 ]));
                 return Task.FromResult(MetadataGatheringResult.Success(SourceId));
@@ -411,7 +412,7 @@ public sealed class UnifiedMetadataGathererTests
         }
     }
 
-    private sealed class FileTitleGatherer(Action? invoke = null) : IMetadataGatherer
+    private sealed class FileTitleGatherer(Action? invoke = null) : IMetadataGathererCapability
     {
         public string SourceId => "earlier";
         public string DisplayName => "Earlier file provider";

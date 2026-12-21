@@ -3,13 +3,13 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 #if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 #endif
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
 using Xunit;

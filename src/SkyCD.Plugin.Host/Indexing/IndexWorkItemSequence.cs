@@ -5,10 +5,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Indexing;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Scanning.Indexing;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Database.Catalog.Properties;
 using SkyCD.Plugin.Host.Media;
 
 namespace SkyCD.Plugin.Host.Indexing;
@@ -28,12 +27,12 @@ public sealed record IndexedWorkItem(string Name, long SizeBytes, DateTimeOffset
 public sealed class IndexWorkItemSequence
 {
     private readonly MediaExtensionManager media;
-    private readonly IMetadataGatherer[] providers;
+    private readonly IMetadataGathererCapability[] providers;
 
     public IndexWorkItemSequence(MediaExtensionManager media, IEnumerable<IPluginCapability> providers)
     {
         this.media = media ?? throw new ArgumentNullException(nameof(media));
-        this.providers = (providers ?? []).OfType<IMetadataGatherer>()
+        this.providers = (providers ?? []).OfType<IMetadataGathererCapability>()
             .OrderByDescending(provider => MetadataPluginPriority.Read(provider) ?? provider.GatheringPriority)
             .ThenBy(provider => provider.GetType().FullName, StringComparer.Ordinal)
             .ToArray();
@@ -72,7 +71,7 @@ public sealed class IndexWorkItemSequence
         foreach (var item in set.Items)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var properties = MetadataPipeline.CreateCollection(item.Properties);
+            var properties = MetadataPipeline.CreateCollection(item.Properties.Where(pair => pair.Value is not null).Select(pair => new KeyValuePair<string, object>(pair.Key, pair.Value!)));
             using var input = new MetadataGatheringInput
             {
                 FileName = item.Name
@@ -89,7 +88,7 @@ public sealed class IndexWorkItemSequence
         return indexed;
     }
 
-    private static async Task<IndexWorkItemSet?> GetWorkItemsAsync(IMetadataGatherer provider,
+    private static async Task<IndexWorkItemSet?> GetWorkItemsAsync(IMetadataGathererCapability provider,
         IndexWorkItemRequest request, CancellationToken cancellationToken)
     {
         try

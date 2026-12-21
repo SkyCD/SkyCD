@@ -1,8 +1,8 @@
 using SkyCD.Core.Catalog;
 using SkyCD.Core.Diagnostics;
 using SkyCD.Documents.Exceptions;
-using SkyCD.SDK.Capabilities.Sources;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Sources;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.Localization;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.UI.Localization;
@@ -38,8 +38,9 @@ using SkyCD.UI.Controls.Preview;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+using SkyCD.SDK.Plugins;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Operations;
@@ -48,12 +49,13 @@ using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Core.UndoRedo;
 using SkyCD.Core.BackgroundServices;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.UI.Catalog.Columns;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
 using SkyCD.Plugin.Host.Catalog;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.Presentation.Scanning;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -229,7 +231,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public void RefreshMediaServices(MediaExtensionManager updatedManager,
         IMediaRootMetadataProvider? mediaTargets = null, IndexWorkItemSequence? indexWorkItems = null,
-        IReadOnlyList<ICatalogFileSource>? fileSources = null, IReadOnlySet<string>? secretNames = null)
+        IReadOnlyList<ICatalogFileSourceCapability>? fileSources = null, IReadOnlySet<string>? secretNames = null)
     {
         ArgumentNullException.ThrowIfNull(updatedManager);
         mediaMetadataService = new MediaMetadataService(updatedManager, workItems: indexWorkItems,

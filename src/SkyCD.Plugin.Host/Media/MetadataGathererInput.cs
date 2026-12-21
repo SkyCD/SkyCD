@@ -1,7 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Database.Catalog.Properties;
 
 namespace SkyCD.Plugin.Host.Media;
 
@@ -14,7 +14,7 @@ internal static class MetadataGathererInput
         return snapshot.TryGetValue(KnownPropertyKeys.MimeType, out var contentType) ? contentType as string : null;
     }
 
-    internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGatherer gatherer,
+    internal static async Task<MetadataGatheringResult?> GatherAsync(IMetadataGathererCapability gatherer,
         PropertiesCollectionSnapshot snapshot, CancellationToken cancellationToken,
         MetadataGatheringInput input)
     {

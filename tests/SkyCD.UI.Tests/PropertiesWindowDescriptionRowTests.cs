@@ -19,8 +19,8 @@ using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Media;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Grids;
 using SkyCD.UI.Localization;
@@ -206,7 +206,7 @@ public class PropertiesWindowDescriptionRowTests
         }
     }
 
-    private sealed class DescriptionGatherer : IMetadataGatherer
+    private sealed class DescriptionGatherer : IMetadataGathererCapability
     {
         public string SourceId => "description";
         public string DisplayName => "Description";

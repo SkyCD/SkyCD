@@ -3,11 +3,11 @@ using SkyCD.Plugin.Host.Media;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 
 namespace SkyCD.App.Tests;
 
-internal abstract class FixtureFileGatherer : IMetadataGatherer
+internal abstract class FixtureFileGatherer : IMetadataGathererCapability
 {
     public string SourceId => FileOutput.SchemaId;
     public string DisplayName => SourceId;

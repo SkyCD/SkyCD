@@ -23,8 +23,8 @@ using SkyCD.App.Views;
 using SkyCD.Database.CouchbaseLite.Mapping;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Catalog;
+
+
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 using SkyCD.Plugin.FileFormat.CompressedTextSkyCD;
 using SkyCD.Plugin.Sample.CatalogFixture;
@@ -32,12 +32,12 @@ using SkyCD.Documents.Repository;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.UI.Localization;
 using SkyCD.Plugin.Host.Menu;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Menu;
 using Xunit;
 using SkyCD.Plugin.FileFormat.LegacySkyCD.Models;
 using SkyCD.TestSupport;
 using SkyCD.TestFixtures;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 

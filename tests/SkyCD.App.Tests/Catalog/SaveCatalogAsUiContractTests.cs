@@ -1,8 +1,9 @@
+using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using SkyCD.App.Views;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -33,14 +34,12 @@ public class SaveCatalogAsUiContractTests
     {
         const string format = "Fixture format";
         var localization = LocalizationService.Current;
-        var request = MainWindow.BuildSaveDataLossQuestion(new CatalogSavePreview(format,
-        [
-            new(FileFormatDataLossCategories.Entries, "propertyNameOlderReaderCompatibility", 2),
-            new(FileFormatDataLossCategories.Entries, "propertyNameOlderReaderCompatibilityUnchecked", 3)
-        ]));
+        var loss = Loss("Older readers may lose properties with matching names", 2);
+        loss.Add("Compatibility was not checked", 3);
+        var request = MainWindow.BuildSaveDataLossQuestion(new CatalogSavePreview(format, loss));
 
-        Assert.Equal(localization.Get(AppUiKeys.SaveWarningTitle), request.Title);
-        Assert.Equal(localization.Format(AppUiKeys.FormatWarningIntro, format), request.Question);
+        Assert.Equal(localization.Get(AppUiKeys.SaveDataLoss), request.Title);
+        Assert.Equal(localization.Format(AppUiKeys.SaveDataLossIntro, format), request.Question);
         Assert.Equal(QuestionButtons.SaveAnywayCancel, request.Buttons);
         Assert.NotNull(request.Details);
         Assert.Equal(2, request.Details.Count);

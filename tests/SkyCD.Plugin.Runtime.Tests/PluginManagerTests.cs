@@ -1,4 +1,4 @@
-using SkyCD.SDK.Capabilities.Catalog;
+
 using System.Linq;
 using System;
 using System.Collections.Generic;
@@ -10,16 +10,17 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+
+using SkyCD.SDK.UI.Menu;
+using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -39,7 +40,7 @@ public class PluginManagerTests : IDisposable
 
         var target = factory.BuildFromAssembly(Assembly.GetExecutingAssembly());
         Assert.Contains(target.Capabilities, capability => capability is IMenuPluginCapability);
-        Assert.Contains(target.Capabilities, capability => capability is IFileReader);
+        Assert.Contains(target.Capabilities, capability => capability is IFileReaderCapability);
         Assert.Contains(target.Capabilities, capability => capability is StandaloneFileFormatCapability);
 
         Assert.Equal("Runtime Test Plugin", target.Name);
@@ -173,7 +174,7 @@ public class PluginManagerTests : IDisposable
     }
 }
 
-public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFileReader
+public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFileReaderCapability
 {
     public FileFormatDescriptor SupportedFormat =>
         new("test", "Test", [".test"], ["application/x-test"], true, false);
@@ -188,7 +189,7 @@ public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFi
         Task.CompletedTask;
 }
 
-public sealed class StandaloneFileFormatCapability : IFileReader
+public sealed class StandaloneFileFormatCapability : IFileReaderCapability
 {
     public FileFormatDescriptor SupportedFormat =>
         new("standalone", "Standalone", [".stand"], ["application/x-standalone"], CanRead: true, CanWrite: false);

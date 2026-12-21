@@ -10,15 +10,15 @@ using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
 using SkyCD.Cli.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 
 namespace SkyCD.Cli.Console.FileFormats;
 
 [Command("list", Description = "core.message.cli_help.file_formats_list.description",
     Usage = "%AppName% %CmdPath% [--json]")]
-internal sealed class FileFormatsListCommand : ICliPluginCapability, ISupportsJsonOutput
+internal sealed class FileFormatsListCommand : IConsolePluginCapability, IConsoleCommandJsonOutput
 {
-    bool ISupportsJsonOutput.JsonOutput { get; set; }
+    bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
     public async Task<int> Execute()

@@ -1,4 +1,4 @@
-using SkyCD.SDK.Collections;
+using SkyCD.SDK.Database.Catalog;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 

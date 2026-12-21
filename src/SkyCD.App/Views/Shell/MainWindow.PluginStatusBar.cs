@@ -6,7 +6,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Threading;
 using SkyCD.App.StatusBar;
-using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.UI.StatusBar;
 using SkyCD.SDK.Plugins;
 using StatusBarControl = SkyCD.UI.Controls.StatusBar.StatusBar;
 
@@ -52,7 +52,7 @@ public partial class MainWindow
     private void RefreshPluginStatusBar()
     {
         var icons = new List<StatusBarIcon>();
-        foreach (var contribution in pluginManager.GetCapabilities<IStatusBarContribution>())
+        foreach (var contribution in pluginManager.GetCapabilities<IStatusBarContributionCapability>())
         {
             try
             {

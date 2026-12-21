@@ -2,15 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Models;
+
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Documents.Repository;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
+
+
 
 namespace SkyCD.Presentation.Catalog;
 
-internal sealed class LiveCatalogRegistration(string pluginId, string folderId, string sourceType, LiveSourceType sourceKind,
+internal sealed class LiveCatalogRegistration(string pluginId, string folderId, string sourceType,
     CatalogDocumentRepository repository, int generation, OpenCatalogState catalog,
     IEnumerable<string> secretProperties, string? physicalRoot)
 {
@@ -21,8 +21,6 @@ internal sealed class LiveCatalogRegistration(string pluginId, string folderId, 
     public string FolderId { get; } = folderId;
 
     public string SourceType { get; } = sourceType;
-
-    public LiveSourceType SourceKind { get; } = sourceKind;
 
     public string? PhysicalRoot { get; } = physicalRoot;
 

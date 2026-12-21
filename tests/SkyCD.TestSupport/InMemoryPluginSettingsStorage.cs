@@ -6,9 +6,8 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.PluginData;
+using SkyCD.SDK.Database.Collections;
 
 namespace SkyCD.TestSupport;
 
@@ -31,7 +30,7 @@ public sealed class InMemoryPluginSettingsStorage(string pluginId = "") : IPlugi
         where TRecord : class, IModel<TId> where TId : notnull =>
         (IPluginCollection<TRecord, TId>)collections.GetOrAdd(name, _ => new DataCollection<TRecord, TId>(name));
 
-    public IPluginTemporaryCollection<TRecord, TId> CreateTemporaryCollection<TRecord, TId>(string name)
+    public ITemporaryCollection<TRecord, TId> CreateTemporaryCollection<TRecord, TId>(string name)
         where TRecord : class, IModel<TId> where TId : notnull => new DataCollection<TRecord, TId>(name);
 
     private static T Deserialize<T>(string json) => JsonSerializer.Deserialize<T>(json, JsonOptions)!;
@@ -64,7 +63,7 @@ public sealed class InMemoryPluginSettingsStorage(string pluginId = "") : IPlugi
         public void Clear() => Save(new T());
     }
 
-    private sealed class DataCollection<T, TId>(string name) : IPluginTemporaryCollection<T, TId>
+    private sealed class DataCollection<T, TId>(string name) : ITemporaryCollection<T, TId>
         where T : class, IModel<TId> where TId : notnull
     {
         private readonly ConcurrentDictionary<TId, string> rows = new();

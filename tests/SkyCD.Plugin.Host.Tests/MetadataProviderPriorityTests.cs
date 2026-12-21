@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
@@ -60,7 +60,7 @@ public sealed class MetadataProviderPriorityTests
         new TestFileGathererOptions("test.priority", 1) { Extensions = [".test"], Priority = priority };
 
     private sealed class StreamMetadata(Action onExtract, Action<IDictionary<string, object>>? inspect = null)
-        : IMetadataGatherer
+        : IMetadataGathererCapability
     {
         public string SourceId => "stream";
         public string DisplayName => "Stream";
@@ -81,7 +81,7 @@ public sealed class MetadataProviderPriorityTests
     }
 
     private sealed class LocalMetadata(Action onExtract, string? id = null,
-        Action<IDictionary<string, object>>? edit = null) : IMetadataGatherer
+        Action<IDictionary<string, object>>? edit = null) : IMetadataGathererCapability
     {
         public string SourceId => "path";
         public string DisplayName => "Path";

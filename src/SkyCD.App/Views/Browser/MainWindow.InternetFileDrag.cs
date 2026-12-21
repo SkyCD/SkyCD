@@ -16,8 +16,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Scanning;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Sources.Live;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
@@ -27,6 +26,7 @@ public partial class MainWindow
     private const double InternetFileDragThreshold = 6;
     private (PointerPressedEventArgs Press, Point Origin, string FileId)? pendingInternetFileDrag;
     private bool internetFileDragActive;
+    private CancellationTokenSource? internetDragAvailabilityCheck;
     private readonly VirtualFileDragDrop internetFileDrag = new();
 
     private sealed record InternetSourceDragItem(string Id, InternetSourceFile File) : IVirtualFileDragItem
@@ -44,8 +44,14 @@ public partial class MainWindow
 
         MainBrowserItemsView.AddHandler(PointerPressedEvent, OnInternetFilePointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnInternetFilePointerMoved, RoutingStrategies.Tunnel);
-        AddHandler(PointerReleasedEvent, (_, _) => pendingInternetFileDrag = null, RoutingStrategies.Tunnel);
-        Deactivated += (_, _) => pendingInternetFileDrag = null;
+        AddHandler(PointerReleasedEvent, (_, _) => CancelPendingInternetDrag(), RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => CancelPendingInternetDrag();
+    }
+
+    private void CancelPendingInternetDrag()
+    {
+        pendingInternetFileDrag = null;
+        internetDragAvailabilityCheck?.Cancel();
     }
 
     private void OnInternetFilePointerPressed(object? sender, PointerPressedEventArgs e)
@@ -93,6 +99,24 @@ public partial class MainWindow
             internetFileDragActive = true;
             try
             {
+                using (var cancellation = new CancellationTokenSource())
+                {
+                    internetDragAvailabilityCheck = cancellation;
+                    try
+                    {
+                        if (!await ServiceProvider.Resolve<CatalogServiceHost>().LiveSourceFileExistsAsync(file, cancellation.Token))
+                        {
+                            if (subscribedViewModel is { } viewModel)
+                                viewModel.StatusText = LocalizationService.Current.Get(AppUiKeys.InternetFileNoLongerExists);
+                            return;
+                        }
+                        cancellation.Token.ThrowIfCancellationRequested();
+                    }
+                    finally
+                    {
+                        internetDragAvailabilityCheck = null;
+                    }
+                }
                 await internetFileDrag.StartAsync(this, drag.Press, new InternetSourceDragItem(drag.FileId, file));
             }
             catch (InvalidVirtualFileNameException ex)
@@ -113,8 +137,8 @@ public partial class MainWindow
     private InternetSourceFile? ResolveInternetDownload(string fileId)
     {
         var file = subscribedViewModel?.GetInternetSourceFile(fileId);
-        return file?.LiveFolderType is { } type && !pluginManager.GetCapabilities<ILiveSource>().Any(source =>
-            source.Type == LiveSourceType.InternetSource && source is IRemoteCatalogFileSession && source.SupportedFolderTypes.Contains(type, StringComparer.Ordinal))
+        return file?.LiveFolderType is { } type && !pluginManager.GetCapabilities<ILiveSourceCapability>().Any(source =>
+            source is IInternetSourceCapability && source.SupportedFolderTypes.Contains(type, StringComparer.Ordinal))
             ? null
             : file;
     }

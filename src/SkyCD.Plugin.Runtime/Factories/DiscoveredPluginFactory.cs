@@ -6,23 +6,32 @@ using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Capabilities.ArtificialIntelligence;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Provisioning;
-using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Database.ActionLog;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.MimeTypes;
+
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.UI.Catalog.Columns;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.UI.Menu;
+
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Services.Exceptions;
-using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Attributes;
+using SkyCD.SDK.ArtificialIntelligence;
+using SkyCD.SDK.Console;
+using SkyCD.SDK.Database.PluginData;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileSystem.Temporary;
 using SkyCD.SDK.Localization;
+using SkyCD.SDK.Networking;
+using SkyCD.SDK.UI;
+using SkyCD.SDK.UI.StatusBar;
+using SkyCD.SDK.UI.Exceptions;
+using SkyCD.SDK.Attributes;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Configuration;
@@ -43,11 +52,10 @@ public sealed class DiscoveredPluginFactory
     private static readonly ConstructorService[] ConstructorServices =
     [
         new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
-        new(typeof(IPluginTemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
+        new(typeof(ITemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
         new(typeof(SkyCD.Runtime.Environments.Management.IRuntimeManager), (factory, plugin) =>
             BindPluginService(factory.resolveRuntimeService, plugin.Id)),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),
-        new(typeof(IHostCommandApi), (factory, _) => factory.resolveHostCommandApi?.Invoke() is { } api ? () => api : null),
         new(typeof(IArtifactIntelligentService), (factory, _) => () => factory.aiServices),
         new(typeof(IHttpClientService), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
@@ -63,7 +71,7 @@ public sealed class DiscoveredPluginFactory
             BindPluginService(factory.GetCatalogCollectionResolver(), plugin.Id)),
         new(typeof(IUserInterfaceService), (factory, plugin) =>
             BindPluginService(factory.resolveUserInterfaceService.Invoke, plugin.Id)),
-        new(typeof(ICliCommandService), (factory, _) => factory.resolveCliCommandService?.Invoke() is { } commands
+        new(typeof(IConsoleCommandService), (factory, _) => factory.resolveCliCommandService?.Invoke() is { } commands
             ? () => commands
             : null),
         new(typeof(IFileFormatService), (factory, _) => factory.resolveFileFormatServiceProvider?.Invoke() is { } formats
@@ -100,7 +108,7 @@ public sealed class DiscoveredPluginFactory
     private static ConstructorInfo? GetCapabilityConstructor(Type capabilityType, Func<ParameterInfo, bool> supportsService)
     {
         var constructors = capabilityType.GetConstructors();
-        if (!capabilityType.GetInterfaces().Any(contract => IsContract(contract, typeof(IMetadataGatherer))))
+        if (!capabilityType.GetInterfaces().Any(contract => IsContract(contract, typeof(IMetadataGathererCapability))))
             return constructors is [var constructor] && constructor.GetParameters().All(supportsService)
                 ? constructor
                 : null;
@@ -134,12 +142,11 @@ public sealed class DiscoveredPluginFactory
         return () => service.Value;
     }
 
-    private readonly Func<ICliCommandService?>? resolveCliCommandService;
+    private readonly Func<IConsoleCommandService?>? resolveCliCommandService;
     private readonly Func<IMimeTypeCollection>? resolveMimeTypeCollection;
     private readonly Func<IActionLogCollection>? resolveActionLogCollection;
     private readonly Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager> resolveRuntimeService;
     private readonly Func<IPluginIconResolver> resolveIconResolver;
-    private readonly Func<IHostCommandApi?>? resolveHostCommandApi;
     private readonly Lazy<IHttpClientService> httpClient;
     private readonly INetworkAvailability networkAvailability;
     private readonly Func<string, IPluginDatabaseService>? resolveDataStorage;
@@ -183,13 +190,11 @@ public sealed class DiscoveredPluginFactory
         Func<PluginCatalogCollectionResolver?>? resolveCatalogCollectionProvider = null,
         Func<IFileFormatService?>? resolveFileFormatServiceProvider = null,
         Func<string, SkyCD.Runtime.Environments.Management.IRuntimeManager>? resolveRuntimeService = null,
-        Func<ICliCommandService?>? resolveCliCommandService = null,
+        Func<IConsoleCommandService?>? resolveCliCommandService = null,
         Func<IMimeTypeCollection>? resolveMimeTypeCollection = null,
-        Func<IActionLogCollection>? resolveActionLogCollection = null,
-        Func<IHostCommandApi?>? resolveHostCommandApi = null)
+        Func<IActionLogCollection>? resolveActionLogCollection = null)
     {
         this.resolveCliCommandService = resolveCliCommandService;
-        this.resolveHostCommandApi = resolveHostCommandApi;
         this.resolveMimeTypeCollection = resolveMimeTypeCollection;
         this.resolveActionLogCollection = resolveActionLogCollection;
         this.resolveRuntimeService = resolveRuntimeService ?? ExternalRuntimes.ExternalRuntimeService.Instance.ForPlugin;
@@ -277,8 +282,8 @@ public sealed class DiscoveredPluginFactory
         {
             var extension = capability switch
             {
-                IFileReader reader => TryResolveFirstExtension(() => reader.SupportedFormat.Extensions),
-                IFileWriter writer => TryResolveFirstExtension(() => writer.SupportedFormat.Extensions),
+                IFileReaderCapability reader => TryResolveFirstExtension(() => reader.SupportedFormat.Extensions),
+                IFileWriterCapability writer => TryResolveFirstExtension(() => writer.SupportedFormat.Extensions),
                 _ => null
             };
             if (extension is not null)
@@ -448,14 +453,20 @@ public sealed class DiscoveredPluginFactory
 
     private sealed class HeadlessUiService : IUserInterfaceService
     {
+        public Task NotifyAsync(string message, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.CompletedTask;
+        }
+
         public IReadOnlyList<IDetailsColumn> AvailableDetailsColumns => [];
 
         public IDisposable ShowStatusMessage(string text) => NoOpStatusBarProgress.Instance;
 
         public IStatusBarProgress ShowStatusProgressBar(double? maximum = null, string? text = null) => NoOpStatusBarProgress.Instance;
 
-        public IReadOnlyDictionary<string, SkyCD.SDK.Capabilities.Configuration.IPluginConfigurationPage> AvailableConfigurationPages { get; } =
-            new Dictionary<string, SkyCD.SDK.Capabilities.Configuration.IPluginConfigurationPage>();
+        public IReadOnlyDictionary<string, SkyCD.SDK.UI.Configuration.IPluginConfigurationPage> AvailableConfigurationPages { get; } =
+            new Dictionary<string, SkyCD.SDK.UI.Configuration.IPluginConfigurationPage>();
 
     }
 
@@ -486,7 +497,7 @@ public sealed class DiscoveredPluginFactory
     {
         try
         {
-            if (capability is SkyCD.SDK.Capabilities.Configuration.IPluginConfigurationCapability configuration)
+            if (capability is SkyCD.SDK.UI.Configuration.IPluginConfigurationCapability configuration)
             {
                 _ = configuration.ConfigurationPages;
             }

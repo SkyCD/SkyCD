@@ -1,3 +1,4 @@
+using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog;
 using System;
@@ -8,12 +9,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.App.Localization;
-using SkyCD.SDK.Capabilities.FileFormats;
+
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.Catalog;
+
 using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
 
 namespace SkyCD.App;
@@ -21,7 +22,7 @@ namespace SkyCD.App;
 /// <summary>
 /// What a save would lose in the routed format, used to drive the confirmation dialog.
 /// </summary>
-public sealed record CatalogSavePreview(string FormatDisplayName, IReadOnlyList<FileFormatDataLossItem> Items);
+public sealed record CatalogSavePreview(string FormatDisplayName, FileFormatDataLossCollection Items);
 
 public sealed class CatalogSaveService(FileFormatManager formats)
 {
@@ -32,7 +33,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     public async Task<bool> SaveAsync(
         string path,
         IReadOnlyList<CatalogDocument> documents,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        FileFormatDataLossCollection catalogScopeItems,
         Func<CatalogSavePreview, Task<bool>>? confirmLoss,
         CancellationToken cancellationToken = default,
         bool retryElevatedOnAccessDenied = false,
@@ -44,7 +45,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     internal async Task<string?> SaveWithFormatAsync(
         string path,
         IReadOnlyList<CatalogDocument> documents,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        FileFormatDataLossCollection catalogScopeItems,
         Func<CatalogSavePreview, Task<bool>>? confirmLoss,
         CancellationToken cancellationToken = default,
         bool retryElevatedOnAccessDenied = false,
@@ -59,11 +60,12 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 CatalogWritePreparation.BuildProperties(
                     catalogProperties is null ? null : CatalogPropertiesProjection.ReadForAssessment(catalogProperties, null)),
                 Path.GetFileName(path), formatId);
-            var scopeItems = catalogScopeItems.Concat(
-                CatalogWritePreparation.TypedPropertyLoss(documents, catalogProperties)).ToArray();
+            var scopeItems = new FileFormatDataLossCollection();
+            scopeItems.AddRange(catalogScopeItems);
+            scopeItems.AddRange(CatalogWritePreparation.TypedPropertyLoss(documents, catalogProperties));
             var reportedLoss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), records, scopeItems,
                 cancellationToken);
-            if (CatalogDataLossText.HasCompatibilityAdvisory(reportedLoss))
+            if (HasNewCustomWarnings(reportedLoss, scopeItems))
             {
                 return null;
             }
@@ -76,7 +78,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             var loss = await CatalogWritePreparation.AssessAsync(formats, formatId, path, documents, rows, catalogScopeItems,
                 cancellationToken, catalogProperties);
 
-            if (loss.Count > 0)
+            if (loss.HasLoss)
             {
                 var displayName = formats.GetSaveFormats()
                     .FirstOrDefault(format => format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))
@@ -94,6 +96,9 @@ public sealed class CatalogSaveService(FileFormatManager formats)
             retryElevatedOnAccessDenied && ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null);
         return formatId;
     }
+
+    private static bool HasNewCustomWarnings(FileFormatDataLossCollection loss, FileFormatDataLossCollection scope) =>
+        loss.CustomReasonCounts.Any(pair => pair.Value > scope.CustomReasonCounts.GetValueOrDefault(pair.Key));
 
     private async Task WriteWithElevatedRetryAsync(
         string formatId, string path, ICatalog catalog,
@@ -141,26 +146,32 @@ public sealed class CatalogSaveService(FileFormatManager formats)
     }
 
     internal async Task<string?> SaveRepositoryAsync(string path, string? selectedFormatId, CatalogWriteSource source,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems, Func<CatalogSavePreview, Task<bool>>? confirmLoss,
+        FileFormatDataLossCollection catalogScopeItems, Func<CatalogSavePreview, Task<bool>>? confirmLoss,
         Func<string, string, Task<bool>>? commitElevated, bool forExport,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, Func<CatalogSavePreview, Task<bool>>? confirmCustomWarnings = null)
     {
         var formatId = forExport ? formats.ResolveExportFormatId(path, selectedFormatId) :
             formats.ResolveCatalogSaveFormatId(path, selectedFormatId);
 
         if (confirmLoss is not null || !forExport)
         {
-            var scopeItems = source.TypedPropertyLoss.Count == 0
-                ? catalogScopeItems
-                : catalogScopeItems.Concat(source.TypedPropertyLoss).ToArray();
+            var scopeItems = new FileFormatDataLossCollection();
+            scopeItems.AddRange(catalogScopeItems);
+            scopeItems.AddRange(source.TypedPropertyLoss);
             var assessment = source.CreateAssessmentView(formatId);
             var loss = await formats.AssessDataLossAsync(formatId, Path.GetFileName(path), assessment,
                 scopeItems, cancellationToken, requireSuccessfulAssessment: true);
             if (confirmLoss is null)
             {
-                if (CatalogDataLossText.HasCompatibilityAdvisory(loss)) return null;
+                if (HasNewCustomWarnings(loss, scopeItems))
+                {
+                    var displayName = formats.GetSaveFormats().FirstOrDefault(format =>
+                        format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))?.DisplayName ?? formatId;
+                    if (confirmCustomWarnings is null || !await confirmCustomWarnings(new CatalogSavePreview(displayName, loss)))
+                        return null;
+                }
             }
-            else if (loss.Count > 0)
+            else if (loss.HasLoss)
             {
                 var available = forExport ? formats.GetExportFormats() : formats.GetSaveFormats();
                 var displayName = available.FirstOrDefault(format =>
@@ -179,7 +190,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         string path,
         string? selectedFormatId,
         IReadOnlyList<CatalogDocument> documents,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        FileFormatDataLossCollection catalogScopeItems,
         CancellationToken cancellationToken = default,
         DocumentProperties? catalogProperties = null) =>
         ExportWithElevatedRetryAsync(path, selectedFormatId, documents, catalogScopeItems, null, cancellationToken,
@@ -189,7 +200,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         string path,
         string? selectedFormatId,
         IReadOnlyList<CatalogDocument> documents,
-        IReadOnlyList<FileFormatDataLossItem> catalogScopeItems,
+        FileFormatDataLossCollection catalogScopeItems,
         Func<string, string, Task<bool>>? commitElevated,
         CancellationToken cancellationToken = default,
         DocumentProperties? catalogProperties = null,
@@ -201,7 +212,7 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         {
             var loss = await CatalogWritePreparation.AssessAsync(formats, formatId, path, documents, rows,
                 catalogScopeItems, cancellationToken, catalogProperties);
-            if (loss.Count > 0)
+            if (loss.HasLoss)
             {
                 var displayName = formats.GetExportFormats()
                     .FirstOrDefault(format => format.FormatId.Equals(formatId, StringComparison.OrdinalIgnoreCase))

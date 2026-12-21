@@ -1,7 +1,7 @@
 using SkyCD.Core.Media;
 using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Localization;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -16,16 +16,16 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.Sources.Exceptions;
-using SkyCD.SDK.Capabilities.Indexing;
-using SkyCD.SDK.Capabilities.Media;
+
+using SkyCD.SDK.Sources;
+using SkyCD.SDK.Sources.Exceptions;
+using SkyCD.SDK.Scanning.Indexing;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Operations;
 using SkyCD.UI.Localization;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Presentation.MediaCache;
 
@@ -35,11 +35,11 @@ public sealed class MediaMetadataService
     private const int FileBufferBytes = 128 * 1024;
     private readonly MediaExtensionManager manager;
     private readonly IndexWorkItemSequence? workItems;
-    private readonly IReadOnlyList<ICatalogFileSource> fileSources;
+    private readonly IReadOnlyList<ICatalogFileSourceCapability> fileSources;
     private readonly IReadOnlySet<string>? secretNames;
 
     public MediaMetadataService(MediaExtensionManager manager, IndexWorkItemSequence? workItems = null,
-        IReadOnlyList<ICatalogFileSource>? fileSources = null, IReadOnlySet<string>? secretNames = null)
+        IReadOnlyList<ICatalogFileSourceCapability>? fileSources = null, IReadOnlySet<string>? secretNames = null)
     {
         this.manager = manager ?? throw new ArgumentNullException(nameof(manager));
         this.workItems = workItems;
@@ -228,7 +228,7 @@ public sealed class MediaMetadataService
             {
                 [KnownPropertyKeys.MimeType] = expected
             };
-            record = record with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
+            record = record with { Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties) };
         }
 
         return (record, expected);

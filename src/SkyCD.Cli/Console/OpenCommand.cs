@@ -8,16 +8,16 @@ using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
 using SkyCD.Cli.Exceptions;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Cli.Console;
 
 [Command("open", Description = "core.message.cli_help.open.description",
     Usage = "%AppName% %CmdPath% <file> [--format <id>] [--json]")]
-internal sealed class OpenCommand : ICliPluginCapability, ISupportsJsonOutput
+internal sealed class OpenCommand : IConsolePluginCapability, IConsoleCommandJsonOutput
 {
-    bool ISupportsJsonOutput.JsonOutput { get; set; }
+    bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
     public async Task<int> Execute(

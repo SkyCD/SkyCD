@@ -9,8 +9,8 @@ using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -170,7 +170,7 @@ public sealed class PluginReplacementTests
         LastDiscoveredAt = DateTimeOffset.UtcNow
     };
 
-    private sealed class SourceCapability(string sourceId) : IMetadataGatherer
+    private sealed class SourceCapability(string sourceId) : IMetadataGathererCapability
     {
         public string SourceId => sourceId;
         public string DisplayName => sourceId;

@@ -17,7 +17,7 @@ public static class PluginRuntimeProfile
     private const string PluginIdAttributeFullName = "SkyCD.SDK.Attributes.PluginIdAttribute";
     private const string MinHostVersionAttributeFullName = "SkyCD.SDK.Attributes.MinHostVersionAttribute";
     private const string MaxHostVersionAttributeFullName = "SkyCD.SDK.Attributes.MaxHostVersionAttribute";
-    private const string CapabilityInterfaceFullName = "SkyCD.SDK.Capabilities.IPluginCapability";
+    private const string CapabilityInterfaceFullName = "SkyCD.SDK.Plugins.IPluginCapability";
 
     /// <summary>Assemblies always loaded from the host context instead of the plugin folder.</summary>
     public static readonly IReadOnlyCollection<string> SharedHostAssemblies = new HashSet<string>(

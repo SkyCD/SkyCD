@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Properties;
+
+using SkyCD.SDK.Database.Catalog.Properties;
 using SkyCD.Presentation.Localization;
 using System;
 using System.Collections.Generic;

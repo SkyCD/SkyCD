@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.Presentation.Localization;
-using SkyCD.SDK.Capabilities.Modal;
+using SkyCD.SDK.UI.Modal;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.Presentation.ViewModels;

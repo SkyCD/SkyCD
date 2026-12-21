@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using SkyCD.SDK.Capabilities.Catalog;
-using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
-using SkyCD.SDK.Models;
+
+using SdkProperties = SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Core.Catalog;
 

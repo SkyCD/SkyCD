@@ -5,7 +5,6 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Core.BackgroundServices;

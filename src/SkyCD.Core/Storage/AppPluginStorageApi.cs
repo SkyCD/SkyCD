@@ -1,15 +1,14 @@
 using System;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Storage;
-using SkyCD.SDK.Collections;
+using SkyCD.SDK.Database.PluginData;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Text.Json.Nodes;
-using SkyCD.SDK.Services;
 using CblDatabase = Couchbase.Lite.Database;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Collections;
 
 namespace SkyCD.Core.Storage;
 
@@ -36,7 +35,7 @@ public sealed class AppPluginStorageApi(CblDatabase database, string pluginId) :
     }
 
     /// <inheritdoc />
-    public IPluginTemporaryCollection<TRecord, TId> CreateTemporaryCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull
+    public ITemporaryCollection<TRecord, TId> CreateTemporaryCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return PluginTemporaryTableRepository<TRecord, TId>.Create(database, pluginId, name);

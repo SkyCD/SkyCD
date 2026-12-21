@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Plugins;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;

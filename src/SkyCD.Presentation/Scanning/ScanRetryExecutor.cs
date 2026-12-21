@@ -2,8 +2,6 @@ using System;
 using System.IO;
 using System.Threading;
 using SkyCD.Presentation.Exceptions;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 
 namespace SkyCD.Presentation.Scanning;
 
@@ -56,21 +54,10 @@ internal static class ScanRetryExecutor
 
     internal static bool IsTransient(Exception exception)
     {
-        // Protocol-level failures are permanent; a dropped connection can be retried.
-        if (exception is RemoteAuthenticationException
-            or RemoteSchemeNotSupportedException
-            or RemoteDirectoryNotFoundException
-            or RemoteListingNotSupportedException
-            or RemoteHostKeyException
-            or RemoteTlsException
-            or RemotePlatformNotSupportedException
-            or RemotePortNotSupportedException)
-        {
-            return false;
-        }
-
         if (exception is OperationCanceledException
             or UnauthorizedAccessException
+            or System.Security.Authentication.AuthenticationException
+            or NotSupportedException
             or PathTooLongException
             or DirectoryNotFoundException
             or FileNotFoundException
@@ -89,9 +76,11 @@ internal static class ScanRetryExecutor
             return true;
         }
 
-        var name = exception.GetType().Name;
-        return name.Contains("Socket", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("Ftp", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("Network", StringComparison.OrdinalIgnoreCase);
+        return exception is System.Net.Sockets.SocketException ||
+            exception is System.Net.Http.HttpRequestException
+            {
+                StatusCode: not (System.Net.HttpStatusCode.Unauthorized
+                or System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.NotFound)
+            };
     }
 }

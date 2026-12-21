@@ -8,13 +8,13 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Documents.Collections;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
 
 namespace SkyCD.Core.Catalog;
 
 internal sealed class CatalogConversion(FileFormatManager formats)
 {
-    internal async Task<(string InputFormatId, string OutputFormatId, IReadOnlyList<FileFormatDataLossItem> Loss)>
+    internal async Task<(string InputFormatId, string OutputFormatId, FileFormatDataLossCollection Loss)>
         ConvertAsync(string inputPath, string destination, string? inputFormat, string? outputFormat, bool overwrite,
             CancellationToken cancellationToken)
     {
@@ -34,8 +34,7 @@ internal sealed class CatalogConversion(FileFormatManager formats)
                         () => propertyFallbacks++, progress, cancellationToken);
                     if (propertyFallbacks > 0)
                     {
-                        scope.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                            "jsonPropertyTypes", propertyFallbacks));
+                        scope.Add(FileFormatDataLossCategories.MalformedEntryProperties, propertyFallbacks);
                     }
 
                     return (formatId, scope);
@@ -54,7 +53,8 @@ internal sealed class CatalogConversion(FileFormatManager formats)
                 new CatalogItemCollection(output.Records, output.Properties, Path.GetFileName(destination), destinationFormat),
                 overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
 
-            return (sourceFormat, destinationFormat, [.. unrestoredScope, .. loss]);
+            unrestoredScope.AddRange(loss);
+            return (sourceFormat, destinationFormat, unrestoredScope);
         }
         finally
         {

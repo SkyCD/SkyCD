@@ -3,7 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.Plugin.Runtime.Configuration;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
 using SkyCD.Presentation.ViewModels.PropertiesTabs;
 
 namespace SkyCD.Presentation.ViewModels;

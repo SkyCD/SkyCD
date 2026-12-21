@@ -13,8 +13,8 @@ Three independently discovered capabilities in one assembly:
 
 | Capability | Type | Source ID / configuration ID |
 |---|---|---|
-| Font name, version and copyright | `FontMetadataPlugin : IMetadataGatherer` | `skycd.font.metadata` |
-| Bounded preview image rendered with the font's glyphs | `FontPreviewPlugin : IMetadataGatherer` | `skycd.font.preview` |
+| Font name, version and copyright | `FontMetadataPlugin : IMetadataGathererCapability` | `skycd.font.metadata` |
+| Bounded preview image rendered with the font's glyphs | `FontPreviewPlugin : IMetadataGathererCapability` | `skycd.font.preview` |
 | Configuration surface | `FontConfigurationPlugin : IPluginConfigurationCapability` | `fonts.settings` |
 
 The two gatherers use `GatherAsync` with `MetadataGatheringInput` and write into the supplied

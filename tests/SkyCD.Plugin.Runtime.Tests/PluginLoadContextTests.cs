@@ -14,7 +14,7 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Runtime.PluginMarketplace.Loading;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;

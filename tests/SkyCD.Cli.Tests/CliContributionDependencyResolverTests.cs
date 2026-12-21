@@ -1,6 +1,6 @@
 using CommandDotNet;
 using SkyCD.Cli.Execution;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 using Xunit;
 
 namespace SkyCD.Cli.Tests;
@@ -8,7 +8,7 @@ namespace SkyCD.Cli.Tests;
 public sealed class CliContributionDependencyResolverTests
 {
     [Command("root")]
-    private sealed class RootStub : ICliPluginCapability, ISupportsJsonOutput
+    private sealed class RootStub : IConsolePluginCapability, IConsoleCommandJsonOutput
     {
         [Subcommand] public ChildStub Child { get; } = new();
 
@@ -16,7 +16,7 @@ public sealed class CliContributionDependencyResolverTests
     }
 
     [Command("child")]
-    private sealed class ChildStub : ICliPluginCapability, ISupportsJsonOutput
+    private sealed class ChildStub : IConsolePluginCapability, IConsoleCommandJsonOutput
     {
         public bool JsonOutput { get; set; }
     }

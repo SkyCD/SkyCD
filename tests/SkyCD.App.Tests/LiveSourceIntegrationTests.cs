@@ -1,7 +1,7 @@
 using SkyCD.Core.Catalog.Exceptions;
-using SkyCD.SDK.Extensions;
+using SkyCD.SDK.Database.Catalog.Queries;
 using SkyCD.Core.Catalog;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -21,16 +21,16 @@ using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.Sources.Live.Configuration;
 using SkyCD.Presentation.Scanning;
 using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Collections;
+using SkyCD.SDK.Database.ActionLog;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 
@@ -234,7 +234,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         viewModel.AttachOpenCatalogState(state);
         var source = new TestLiveSource();
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
 
         await host.CreateSourceFolderAsync(source, state.Generation, null, "Feed", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
@@ -254,7 +254,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         viewModel.AttachOpenCatalogState(state);
         var source = new TestLiveSource();
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
 
         await host.CreateSourceFolderAsync(source, state.Generation, null, "Feed", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
@@ -276,13 +276,13 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var background = new AppBackgroundServiceHost([]);
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => failures.Add(exception),
             backgroundServiceHost: background);
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         var settings = new Dictionary<string, string?>
         {
             ["filter"] = "documents",
             ["anonymous"] = "false",
             ["port"] = "2121",
-            ["tlsMode"] = nameof(RemoteTlsMode.Explicit),
+            ["tlsMode"] = nameof(TestTlsMode.Explicit),
             ["folders"] = """["INBOX","Receipts"]""",
             ["options"] = """{"limit":25,"collectCodes":true}"""
         };
@@ -313,7 +313,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var fields = CatalogItemProjection.ReadSourceConfigurationFields(storedModel);
         Assert.False(Assert.IsType<bool>(fields["anonymous"]));
         Assert.Equal(2121L, Convert.ToInt64(fields["port"]));
-        Assert.Equal((long)RemoteTlsMode.Explicit, Convert.ToInt64(fields["tlsMode"]));
+        Assert.Equal((long)TestTlsMode.Explicit, Convert.ToInt64(fields["tlsMode"]));
         Assert.Equal(new object?[] { "INBOX", "Receipts" }, Assert.IsAssignableFrom<IEnumerable<object?>>(fields["folders"]));
         var options = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(fields["options"]);
         Assert.Equal(25L, Convert.ToInt64(options["limit"]));
@@ -343,9 +343,9 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         using var viewModel = context.CreateViewModel();
         var state = new OpenCatalogState();
         viewModel.AttachOpenCatalogState(state);
-        var source = new TestLiveSource { Type = LiveSourceType.SourceFactory };
+        var source = new TestFactoryLiveSource();
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Feed", "test.feed",
             new Dictionary<string, string?> { ["isEnabled"] = "false" }, null, sources, CancellationToken.None);
         Assert.Empty(source.Registrations);
@@ -369,9 +369,9 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         using var viewModel = MainWindowViewModel.CreateNewCatalog(context.Repositories);
         var state = new OpenCatalogState();
         viewModel.AttachOpenCatalogState(state);
-        var source = new TestLiveSource { Type = LiveSourceType.SourceFactory };
+        var source = new TestFactoryLiveSource();
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         var settings = new Dictionary<string, string?>();
         var replacedGeneration = state.Generation;
         state.AdvanceGeneration();
@@ -399,9 +399,9 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         using var viewModel = context.CreateViewModel();
         var state = new OpenCatalogState();
         viewModel.AttachOpenCatalogState(state);
-        var source = new TestLiveSource { Type = LiveSourceType.SourceFactory };
+        var source = new TestFactoryLiveSource();
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Front door", "test.feed",
             new Dictionary<string, string?>(), context.MediaDirectory, sources, CancellationToken.None);
         var folder = Assert.Single(context.Catalog.GetChildrenOf("library"));
@@ -479,7 +479,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         viewModel.AttachOpenCatalogState(state);
         var source = new TestLiveSource();
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         var destination = Directory.CreateDirectory(Path.Combine(context.MediaDirectory, "new")).FullName;
         var settings = new Dictionary<string, string?>();
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Capture", "test.feed",
@@ -520,7 +520,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         viewModel.AttachOpenCatalogState(state);
         var source = new TestLiveSource();
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Feed", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
         var writer = Assert.Single(source.Registrations);
@@ -560,7 +560,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         viewModel.AttachOpenCatalogState(state);
         var source = new TestFileLiveSource();
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         var settings = new Dictionary<string, string?>();
 
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "First", "test.feed",
@@ -578,6 +578,12 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         Assert.True(download.CanDrop);
         using var stream = new MemoryStream();
 
+        Assert.True(await host.LiveSourceFileExistsAsync(download, CancellationToken.None));
+        source.FileExists = false;
+        Assert.False(await host.LiveSourceFileExistsAsync(download, CancellationToken.None));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            host.LiveSourceFileExistsAsync(download, new CancellationToken(true)));
+        source.FileExists = true;
         await host.CopyLiveSourceFileAsync(download, stream, CancellationToken.None);
 
         Assert.Equal(transferPath, source.CopiedPath);
@@ -601,7 +607,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var task = new RecordingFolderTask();
         var source = new TestLiveSource { FolderTask = task };
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
 
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "Feed", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
@@ -645,7 +651,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         viewModel.AttachOpenCatalogState(state);
         var source = new TestLiveSource();
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         var previousPassword = CatalogPropertyProtection.CatalogPassword;
         try
         {
@@ -659,7 +665,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             {
                 Name = "Different title",
                 ParentId = null,
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection
+                Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
                 {
                     [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
                     {
@@ -678,7 +684,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
             await UpsertSourceAsync(host, writer.Id, change with
             {
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection
+                Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
                 {
                     [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?> { ["review_state"] = null }
                 }
@@ -701,7 +707,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var source = new TestLiveSource { ProtectOptions = true };
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
         var service = host.ForPlugin("skycd.test");
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         var previousPassword = CatalogPropertyProtection.CatalogPassword;
         try
         {
@@ -736,7 +742,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
             Assert.Equal(2121L, Convert.ToInt64(publicFields["port"]));
             await UpsertSourceAsync(host, Assert.Single(source.Registrations).Id, source.LastFolder with
             {
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection
+                Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
                 {
                     [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?>
                     {
@@ -752,7 +758,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
             await UpsertSourceAsync(host, Assert.Single(source.Registrations).Id, new CatalogItem("product", "Product", CatalogItemKind.File)
             {
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection { ["live_secret"] = "license key" }
+                Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection { ["live_secret"] = "license key" }
             });
 
             var stored = Assert.Single(context.Catalog.GetChildrenOf(source.LastFolder!.Id));
@@ -784,7 +790,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         state.Changed += (_, change) => changes.Add((change, source.Registrations.Count));
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => failures.Add(exception));
         var service = host.ForPlugin("skycd.test");
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             service.Active.Items.ReplaceAsync(AsyncEnumerable.Empty<CatalogItem>()));
@@ -887,7 +893,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         var host = new CatalogServiceHost(state, () => viewModel, (_, exception) => throw exception);
         viewModel.AttachOpenCatalogState(state, host);
         var source = new TestRefreshableLiveSource();
-        (string PluginId, ILiveSource Source)[] sources = [("skycd.test", source)];
+        (string PluginId, ILiveSourceCapability Source)[] sources = [("skycd.test", source)];
         await host.CreateSourceFolderAsync(source, state.Generation, "library", "First", "test.feed",
             new Dictionary<string, string?>(), null, sources, CancellationToken.None);
         var first = source.LastFolder!;
@@ -972,7 +978,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         }
     }
 
-    private class TestLiveSource : ILiveSource, SkyCD.SDK.Capabilities.IHasSecretProperties
+    private abstract class TestLiveSourceBase : ILiveSourceCapability, SkyCD.SDK.Database.Catalog.Properties.Security.IHasSecretProperties
     {
         public System.Type ConfigurationModelType => typeof(TestConfiguration);
         private sealed class TestConfiguration : ILiveSourceConfigurationModel
@@ -983,7 +989,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
 
             public int Port { get; init; }
 
-            public RemoteTlsMode TlsMode { get; init; }
+            public TestTlsMode TlsMode { get; init; }
 
             public IReadOnlyList<string> Folders { get; init; } = [];
 
@@ -998,7 +1004,6 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         }
         public sealed record TestOptions(int Limit = 0, bool CollectCodes = false);
 
-        public LiveSourceType Type { get; init; } = LiveSourceType.InternetSource;
 
         public Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath,
             string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration, CancellationToken cancellationToken = default) =>
@@ -1050,20 +1055,32 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         }
     }
 
-    private sealed class TestFileLiveSource : TestLiveSource, IRemoteCatalogFileSession
+    private enum TestTlsMode { None, Explicit }
+
+    private sealed class TestFactoryLiveSource : TestLiveSourceBase, IFactorySourceCapability;
+
+    private class TestLiveSource : TestLiveSourceBase, IInternetSourceCapability
+    {
+        public virtual Task<bool> ExistsAsync(CatalogItem item, CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public virtual Task DownloadAsync(CatalogItem item, Stream destination, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class TestFileLiveSource : TestLiveSource
     {
         public string? CopiedPath { get; private set; }
+        public bool FileExists { get; set; } = true;
 
-        public IReadOnlyList<RemoteEntry> ListDirectory(string path) => [];
-
-        public Task CopyFileToAsync(string path, Stream destination, CancellationToken cancellationToken)
+        public override Task<bool> ExistsAsync(CatalogItem item, CancellationToken cancellationToken = default)
         {
-            CopiedPath = path;
-            return destination.WriteAsync(new byte[] { 42 }, cancellationToken).AsTask();
+            cancellationToken.ThrowIfCancellationRequested();
+            Assert.Equal("reports/asset.txt", item.Path);
+            return Task.FromResult(FileExists);
         }
 
-        public void Dispose()
+        public override Task DownloadAsync(CatalogItem item, Stream destination, CancellationToken cancellationToken = default)
         {
+            CopiedPath = item.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId);
+            return destination.WriteAsync(new byte[] { 42 }, cancellationToken).AsTask();
         }
     }
 
@@ -1074,7 +1091,7 @@ public sealed class LiveSourceIntegrationTests : IDisposable
         {
             Id = $"{folderId}:{record.Id}",
             ParentId = folderId,
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(record.Properties)
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(record.Properties)
             {
                 [KnownPropertyKeys.LiveSourceRecordId] = record.Id
             }

@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Text.Json;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.ActionLog;
 using Couchbase.Lite;
 using SkyCD.Database.CouchbaseLite;
 

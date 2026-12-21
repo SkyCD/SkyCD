@@ -1,4 +1,4 @@
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.UI.Configuration;
 
 namespace SkyCD.Plugin.Runtime.Configuration;
 

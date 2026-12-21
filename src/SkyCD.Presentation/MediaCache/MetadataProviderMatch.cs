@@ -1,12 +1,12 @@
 using System.Collections.Generic;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Suggestions;
 
 namespace SkyCD.Presentation.MediaCache;
 
-public sealed record MetadataProviderMatch(IProvidesMetadataSuggestions Provider,
-    IReadOnlyList<OnlineMetadataCandidate> Candidates)
+public sealed record MetadataProviderMatch(IMetadataSuggestionsCapability Provider,
+    IReadOnlyList<MetadataSuggestion> Candidates)
 {
-    public OnlineMetadataCandidate? AutomaticMatch =>
+    public MetadataSuggestion? AutomaticMatch =>
         Candidates is [{ CanApplyAutomatically: true } candidate]
             ? candidate : null;
 }

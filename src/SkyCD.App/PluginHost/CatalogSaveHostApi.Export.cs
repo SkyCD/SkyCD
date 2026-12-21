@@ -1,3 +1,4 @@
+using SkyCD.SDK.FileFormats.DataLoss;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,10 +10,10 @@ using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.FileFormats;
 
 namespace SkyCD.App.PluginHost;
 
@@ -25,7 +26,7 @@ public sealed partial class CatalogSaveHostApi
     public IFileFormatService FileFormats => LazyInitializer.EnsureInitialized(ref fileFormats, () =>
         new FileFormatManager(formats, () => openCatalog.Path, AssessDataLossAsync, WriteCatalogPartAsync));
 
-    private Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string formatId, string fileName,
+    private Task<FileFormatDataLossCollection> AssessDataLossAsync(string formatId, string fileName,
         ICatalog catalog, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -76,16 +77,16 @@ public sealed partial class CatalogSaveHostApi
     private ExportContext CreateContext(ICatalog repository)
     {
         if (repository is not IWorkingCatalogRepository working)
-            return new ExportContext(formats(), repository, repository, [], null,
+            return new ExportContext(formats(), repository, repository, new FileFormatDataLossCollection(), null,
                 CatalogPropertyProtection.DefaultPassword);
 
         working.VerifyAccess();
         var scope = CaptureScope(working.Repositories ?? repositories);
         var source = new CatalogWriteSource(working.State,
             GetCatalogSecretPropertyNames(pluginManager()), working);
-        var scopeItems = source.TypedPropertyLoss.Count == 0
-            ? scope.Items
-            : scope.Items.Concat(source.TypedPropertyLoss).ToArray();
+        var scopeItems = new FileFormatDataLossCollection();
+        scopeItems.AddRange(scope.Items);
+        scopeItems.AddRange(source.TypedPropertyLoss);
         return new ExportContext(formats(), source.Assessment, source.Output, scopeItems,
             source.VerifyCurrent,
             CatalogPropertyProtection.CatalogPassword ?? CatalogPropertyProtection.DefaultPassword);
@@ -96,6 +97,6 @@ public sealed partial class CatalogSaveHostApi
             .SelectMany(plugin => plugin.SecretPropertiesNames).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     private sealed record ExportContext(FileFormatManager Formats, ICatalog Assessment,
-        ICatalog Output, IReadOnlyList<FileFormatDataLossItem> Loss,
+        ICatalog Output, FileFormatDataLossCollection Loss,
         Action? Verify, string? Password);
 }

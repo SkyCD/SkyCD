@@ -1,5 +1,7 @@
+using static SkyCD.App.Tests.DataLossFixture;
+using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.Core.Catalog;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -66,12 +68,12 @@ public sealed class CatalogPropertyHydrationTests
             AssertCompatibilityWarning(preview.Items);
             return Task.FromResult(accept);
         }
-        Assert.False(await save.SaveAsync(savePath, source.GetAll(), [],
+        Assert.False(await save.SaveAsync(savePath, source.GetAll(), new FileFormatDataLossCollection(),
             preview => ConfirmSave(preview, false), selectedFormatId: formatId));
-        Assert.False(await save.SaveAsync(savePath, source.GetAll(), [],
+        Assert.False(await save.SaveAsync(savePath, source.GetAll(), new FileFormatDataLossCollection(),
             confirmLoss: null, selectedFormatId: formatId));
         Assert.Equal("existing", await File.ReadAllTextAsync(savePath));
-        Assert.True(await save.SaveAsync(savePath, source.GetAll(), [],
+        Assert.True(await save.SaveAsync(savePath, source.GetAll(), new FileFormatDataLossCollection(),
             preview => ConfirmSave(preview, true), selectedFormatId: formatId));
 
         var state = new OpenCatalogState();
@@ -110,12 +112,9 @@ public sealed class CatalogPropertyHydrationTests
         }
 
         static void AssertCompatibilityWarning(
-            IReadOnlyList<SkyCD.SDK.Capabilities.FileFormats.FileFormatDataLossItem> items)
+            FileFormatDataLossCollection items)
         {
-            Assert.DoesNotContain(items, item => item.Name == "propertyNameCollisions");
-            var warning = Assert.Single(items, item => item.Name == "propertyNameOlderReaderCompatibility");
-            Assert.Equal(1, warning.AffectedCount);
-            Assert.Contains("Exact", warning.Sample, StringComparison.Ordinal);
+            Assert.Equal(1, items.CustomReasonCounts.Values.Single(count => count > 0));
         }
 
         static void AssertBag(CatalogDocument document)

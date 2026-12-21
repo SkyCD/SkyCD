@@ -11,7 +11,7 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -74,7 +74,7 @@ public sealed class CliCancellationTests
     }
 
     [Command("fixture-wait")]
-    private sealed class WaitingCommand : ICliPluginCapability
+    private sealed class WaitingCommand : IConsolePluginCapability
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

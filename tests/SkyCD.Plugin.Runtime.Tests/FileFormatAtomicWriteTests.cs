@@ -1,5 +1,5 @@
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.Catalog;
+
 using System.Collections.Generic;
 using System.Text.Json;
 using System;
@@ -11,8 +11,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -195,7 +196,7 @@ public sealed class FileFormatAtomicWriteTests
         }
     }
 
-    private sealed class WritingFileFormatCapability : IFileWriter
+    private sealed class WritingFileFormatCapability : IFileWriterCapability
     {
         // Assembly-level discovery instantiates every IPluginCapability that has a public parameterless
         // constructor; the descriptor parameter keeps this fixture out of the discovered capability set so

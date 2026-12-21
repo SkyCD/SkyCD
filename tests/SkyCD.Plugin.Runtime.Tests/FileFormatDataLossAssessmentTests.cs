@@ -1,11 +1,13 @@
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.Catalog;
+
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.Plugin.Runtime.Managers;
 using Xunit;
 
@@ -21,50 +23,45 @@ public sealed class FileFormatDataLossAssessmentTests
     [Fact]
     public async Task AssessDataLossAsync_MergesPluginLossWithUnassessedCatalogScope()
     {
-        var writer = new LossReportingWriter(
-        [
-            new FileFormatDataLossItem("entries", "size", 2, "big.iso"),
-            new FileFormatDataLossItem("entries", "status", 0, null),
-        ]);
+        var report = new FileFormatDataLossCollection();
+        report.Add(FileFormatDataLossCategories.EntrySizes, 2);
+        report.Add(FileFormatDataLossCategories.EntryStatuses, 0);
+        var writer = new LossReportingWriter(report);
         var manager = new FileFormatManager([writer]);
 
         var loss = await manager.AssessDataLossAsync(
             "test",
             "catalog.ascd",
             new CatalogItemCollection([]),
-            [new FileFormatDataLossItem("collections", "qa-set", 1, "QA Set")],
+            Scope("qa-set", 1),
             CancellationToken.None);
 
-        Assert.Equal(2, loss.Count);
-        Assert.Contains(loss, item => item.Category == "entries" && item.Name == "size" && item.AffectedCount == 2);
-        Assert.Contains(loss, item => item.Category == "collections" && item.Name == "qa-set");
+        Assert.Equal(2, loss[FileFormatDataLossCategories.EntrySizes]);
+        Assert.Equal(0, loss[FileFormatDataLossCategories.EntryStatuses]);
+        Assert.Equal(1, loss["qa-set"]);
     }
 
     [Fact]
     public async Task AssessDataLossAsync_DropsCatalogScopeItemsAlreadyAssessedByThePlugin()
     {
-        var writer = new LossReportingWriter(
-        [
-            new FileFormatDataLossItem("collections", "qa-set", 3, "QA Set"),
-        ]);
+        var writer = new LossReportingWriter(Scope("qa-set", 3));
         var manager = new FileFormatManager([writer]);
 
         var loss = await manager.AssessDataLossAsync(
             "test",
             "catalog.ascd",
             new CatalogItemCollection([]),
-            [new FileFormatDataLossItem("collections", "qa-set", 1, "QA Set")],
+            Scope("qa-set", 1),
             CancellationToken.None);
 
-        var assessed = Assert.Single(loss);
-        Assert.Equal(3, assessed.AffectedCount);
+        Assert.Equal(3, loss["qa-set"]);
     }
 
     [Fact]
     public async Task AssessDataLossAsync_FallsBackToCatalogScopeWhenAssessmentThrows()
     {
         var manager = new FileFormatManager([new ThrowingWriter("Assessment failed.")]);
-        var fallback = new[] { new FileFormatDataLossItem("loans", "borrowers", 1, null) };
+        var fallback = Scope("borrowers", 1);
 
         var loss = await manager.AssessDataLossAsync(
             "test",
@@ -73,15 +70,22 @@ public sealed class FileFormatDataLossAssessmentTests
             fallback,
             CancellationToken.None);
 
-        Assert.Same(fallback, loss);
+        Assert.Equal(1, loss["borrowers"]);
     }
 
-    private sealed class LossReportingWriter(IReadOnlyList<FileFormatDataLossItem> entryLoss) : IFileWriter
+    private static FileFormatDataLossCollection Scope(string reason, long count)
+    {
+        var loss = new FileFormatDataLossCollection();
+        loss.Add(reason, count);
+        return loss;
+    }
+
+    private sealed class LossReportingWriter(FileFormatDataLossCollection entryLoss) : IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat { get; } =
             new("test", "Test", [".ascd"], ["application/test"], true, true);
 
-        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        public Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog, CancellationToken cancellationToken = default) =>
             Task.FromResult(entryLoss);
 
@@ -89,13 +93,13 @@ public sealed class FileFormatDataLossAssessmentTests
             Task.FromResult(0L);
     }
 
-    private sealed class ThrowingWriter(string message) : IFileWriter
+    private sealed class ThrowingWriter(string message) : IFileWriterCapability
     {
 
         public FileFormatDescriptor SupportedFormat { get; } =
             new("test", "Test", [".ascd"], ["application/test"], true, true);
 
-        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        public Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog, CancellationToken cancellationToken = default) =>
             throw new System.InvalidOperationException(message);
 

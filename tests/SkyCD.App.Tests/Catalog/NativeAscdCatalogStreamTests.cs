@@ -1,5 +1,6 @@
+using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.Core.Catalog;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,9 +17,10 @@ using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.TestFixtures;
 using SkyCD.TestSupport;
 using Xunit;
@@ -57,7 +59,7 @@ public sealed partial class NativeAscdCatalogStreamTests
             }
         ];
 
-        Assert.True(await new CatalogSaveService(formats).SaveAsync(file, documents, [],
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(file, documents, new FileFormatDataLossCollection(),
             _ => Task.FromResult(true), selectedFormatId: "advanced-skycd"));
         var record = Assert.Single(await LoadAsync(formats, file, repositories));
         var stored = record.Properties[property];
@@ -82,8 +84,8 @@ public sealed partial class NativeAscdCatalogStreamTests
         var catalog = Assert.IsType<CatalogDocumentRepository>(repositories.For<CatalogDocument>());
 
         var native = LegacyAscdReaderFixture.CreateReader();
-        Assert.IsAssignableFrom<IFileReader>(native);
-        Assert.IsAssignableFrom<IFileWriter>(native);
+        Assert.IsAssignableFrom<IFileReaderCapability>(native);
+        Assert.IsAssignableFrom<IFileWriterCapability>(native);
         var formats = new FileFormatManager([native]);
         var file = workspace.GetPath("catalog.ascd");
         var tag = new { Id = "photos", Name = "Photos VALUES (2026)" };
@@ -145,7 +147,7 @@ public sealed partial class NativeAscdCatalogStreamTests
         Assert.True(await new CatalogSaveService(formats).SaveAsync(file, documents, scope,
             preview =>
             {
-                Assert.Equal("propertyNameOlderReaderCompatibility", Assert.Single(preview.Items).Name);
+                Assert.Equal(1, preview.Items.CustomReasonCounts.Values.Single(count => count > 0));
                 return Task.FromResult(true);
             }, selectedFormatId: "advanced-skycd", catalogProperties: catalogProperties));
 

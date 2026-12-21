@@ -1,3 +1,4 @@
+using SkyCD.Core.Diagnostics;
 using SkyCD.App.PluginHost;
 using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog.Exceptions;
@@ -31,10 +32,9 @@ using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats;
 using SkyCD.UI.Dialogs;
 using SkyCD.UI.Localization;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.UI.Controls.Lists;
 
 namespace SkyCD.App.Views;
@@ -44,10 +44,9 @@ public partial class MainWindow
     internal static (string Title, string Question, QuestionButtons Buttons, IReadOnlyList<string> Details) BuildSaveDataLossQuestion(CatalogSavePreview preview)
     {
         var localization = LocalizationService.Current;
-        var hasCompatibilityAdvisory = CatalogDataLossText.HasCompatibilityAdvisory(preview.Items);
         return (
-            localization.Get(hasCompatibilityAdvisory ? AppUiKeys.SaveWarningTitle : AppUiKeys.SaveDataLoss),
-            localization.Format(hasCompatibilityAdvisory ? AppUiKeys.FormatWarningIntro : AppUiKeys.SaveDataLossIntro,
+            localization.Get(AppUiKeys.SaveDataLoss),
+            localization.Format(AppUiKeys.SaveDataLossIntro,
                 preview.FormatDisplayName),
             QuestionButtons.SaveAnywayCancel,
             CatalogDataLossText.BuildLines(preview.Items));
@@ -386,7 +385,8 @@ public partial class MainWindow
                 var savedFormatId = await new CatalogSaveService(window.fileFormatManager).SaveRepositoryAsync(
                     targetPath, selectedFormatId, source, scopeItems,
                     choosingDestination ? preview => ConfirmSaveDataLossAsync(preview) : null,
-                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null, forExport: false);
+                    ElevatedCatalogSave.IsSupported ? ElevatedCatalogSave.CommitAsync : null, forExport: false,
+                    confirmCustomWarnings: ConfirmSaveDataLossAsync);
                 if (savedFormatId is null)
                 {
                     window.logger.LogInformation("Catalog save was declined.");
@@ -402,7 +402,7 @@ public partial class MainWindow
             catch (Exception ex) when (!saveAs && ex is UnsupportedFileFormatException or FileFormatReadOnlyException)
             {
                 window.logger.LogWarning("Catalog save format is unavailable: {Details}",
-                    SecretSanitizer.Sanitize(ex.ToString()));
+                    DiagnosticSecretMasker.Sanitize(ex.ToString()));
                 var chooseNewFormat = await QuestionDialog.AskAsync(
                     LocalizationService.Current.Get(TextKeys.SaveCatalog),
                     LocalizationService.Current.Get(TextKeys.FailedToSaveCatalogFormatUnavailable),
@@ -416,7 +416,7 @@ public partial class MainWindow
             }
             catch (CatalogSaveStagingException ex)
             {
-                window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
+                window.logger.LogError("Catalog save failed: {Details}", DiagnosticSecretMasker.Sanitize(ex.ToString()));
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(
                     TextKeys.FailedToSaveCatalogStaging, ex.DirectoryPath));
                 if (!saveAs)
@@ -428,7 +428,7 @@ public partial class MainWindow
             }
             catch (CatalogSaveIOException ex)
             {
-                window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
+                window.logger.LogError("Catalog save failed: {Details}", DiagnosticSecretMasker.Sanitize(ex.ToString()));
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(
                     OperatingSystem.IsWindows()
                         ? TextKeys.FailedToSaveCatalogAccessDenied
@@ -443,7 +443,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                window.logger.LogError("Catalog save failed: {Details}", SecretSanitizer.Sanitize(ex.ToString()));
+                window.logger.LogError("Catalog save failed: {Details}", DiagnosticSecretMasker.Sanitize(ex.ToString()));
                 await ShowSaveErrorAsync(LocalizationService.Current.Format(TextKeys.FailedToSaveCatalog,
                     DescribeCatalogFileFailure(ex) ?? LocalizationService.Current.DescribeException(ex)));
                 return false;
@@ -692,7 +692,7 @@ public partial class MainWindow
             catch (Exception exception)
             {
                 window.logger.LogError("Catalog open failed ({Extension}): {Details}",
-                    extension, SecretSanitizer.Sanitize(exception.ToString()));
+                    extension, DiagnosticSecretMasker.Sanitize(exception.ToString()));
                 throw;
             }
             finally

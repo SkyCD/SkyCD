@@ -4,7 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.App.Connectivity;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Networking;
 using Xunit;
 
 namespace SkyCD.App.Tests;

@@ -10,11 +10,10 @@ using System.Text.Json;
 using System.Threading;
 using SkyCD.Documents;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
 using SkyCD.SDK.Plugins;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
+using SkyCD.SDK.Database.MimeTypes;
 
 namespace SkyCD.Core.Media;
 
@@ -147,10 +146,10 @@ public sealed class MimeTypeRegistry : IMimeTypeCollection
             {
                 switch (capability)
                 {
-                    case IFileReader reader:
+                    case IFileReaderCapability reader:
                         AddDescriptor(types, reader.SupportedFormat.MimeTypes, reader.SupportedFormat.Extensions);
                         break;
-                    case IFileWriter writer:
+                    case IFileWriterCapability writer:
                         AddDescriptor(types, writer.SupportedFormat.MimeTypes, writer.SupportedFormat.Extensions);
                         break;
                 }

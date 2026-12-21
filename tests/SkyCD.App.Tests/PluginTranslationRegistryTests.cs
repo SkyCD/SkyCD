@@ -97,5 +97,5 @@ public class PluginTranslationRegistryTests
             $"SkyCD.App.Tests.TranslationFixtures.{catalog}.")]
     };
 
-    private sealed class SampleCapability : SkyCD.SDK.Capabilities.IPluginCapability;
+    private sealed class SampleCapability : SkyCD.SDK.Plugins.IPluginCapability;
 }

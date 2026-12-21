@@ -6,9 +6,9 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using SkyCD.Documents.Collections;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+
+using SkyCD.SDK.Sources.Live.Configuration;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 
 namespace SkyCD.Documents;
 

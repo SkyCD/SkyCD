@@ -2,47 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SkyCD.Documents;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.FileFormats.DataLoss;
 
 namespace SkyCD.Core.Catalog;
 
-/// <summary>
-/// Collects host-owned catalog-scope data present in the open catalog that file formats may not be able
-/// to store. Defaults that the host recreates on open are excluded so only real data is reported.
-/// </summary>
+/// <summary>Collects host-owned catalog-scope data that file formats may be unable to store.</summary>
 public static class CatalogScopeDataService
 {
-    private const int SampleSize = 3;
-
-    public static IReadOnlyList<FileFormatDataLossItem> Collect(
-        IReadOnlyList<StatusVariantDocument> statuses)
+    public static FileFormatDataLossCollection Collect(IReadOnlyList<StatusVariantDocument> statuses)
     {
-        var items = new List<FileFormatDataLossItem>();
-
-        var defaultStatusIds = new HashSet<string>(
+        var defaults = new HashSet<string>(
             new SkyCD.Documents.Repository.StatusVariantDocumentRepository().CreateDefaultEntries()
-                .Select(static status => status.Id),
-            StringComparer.OrdinalIgnoreCase);
-        var customStatuses = statuses.Where(status => !defaultStatusIds.Contains(status.Id)).ToList();
-        if (customStatuses.Count > 0)
-        {
-            items.Add(new FileFormatDataLossItem(
-                FileFormatDataLossCategories.Statuses,
-                "statusDefinitions",
-                customStatuses.Count,
-                Sample(customStatuses.Select(static status => status.Name))));
-        }
-
-        return items;
-    }
-
-    private static string? Sample(IEnumerable<string?> names)
-    {
-        var sample = names
-            .Where(static name => !string.IsNullOrWhiteSpace(name))
-            .Take(SampleSize)
-            .ToList();
-        return sample.Count == 0 ? null : string.Join(", ", sample);
+                .Select(status => status.Id), StringComparer.OrdinalIgnoreCase);
+        var loss = new FileFormatDataLossCollection();
+        loss.Add(FileFormatDataLossCategories.Statuses, statuses.LongCount(status => !defaults.Contains(status.Id)));
+        return loss;
     }
 }

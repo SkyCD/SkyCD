@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.Database.Collections;
 
 namespace SkyCD.Plugin.Host.Tests.Samples;
 

@@ -15,7 +15,7 @@ using SkyCD.UI.Localization;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.UI.StatusBar;
 
 namespace SkyCD.App.Media;
 

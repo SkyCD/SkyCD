@@ -1,3 +1,8 @@
+Microsoft.Security.Utilities.Core
+Copyright (c) Microsoft Corporation
+https://github.com/microsoft/security-utilities
+License: MIT (full text below)
+
 MimeDb.Net
 Copyright (c) www.totpe.ro
 https://github.com/totpero/MimeDb.Net

@@ -4,30 +4,31 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Scanning.Metadata.Suggestions;
 
 namespace SkyCD.Plugin.Host.Media;
 
 public sealed class MetadataSuggestionsService
 {
     private readonly MetadataWorkQueue queue;
-    private readonly Func<IEnumerable<IProvidesMetadataSuggestions>> resolveProviders;
+    private readonly Func<IEnumerable<IMetadataSuggestionsCapability>> resolveProviders;
     private readonly ILogger? logger;
 
     internal MetadataSuggestionsService(MetadataWorkQueue queue,
-        Func<IEnumerable<IProvidesMetadataSuggestions>> resolveProviders, ILogger? logger)
+        Func<IEnumerable<IMetadataSuggestionsCapability>> resolveProviders, ILogger? logger)
     {
         this.queue = queue;
         this.resolveProviders = resolveProviders;
         this.logger = logger;
     }
 
-    public IReadOnlyList<IProvidesMetadataSuggestions> Providers =>
-        resolveProviders().Distinct<IProvidesMetadataSuggestions>(ReferenceEqualityComparer.Instance).ToArray();
+    public IReadOnlyList<IMetadataSuggestionsCapability> Providers =>
+        resolveProviders().Distinct<IMetadataSuggestionsCapability>(ReferenceEqualityComparer.Instance).ToArray();
 
-    public async Task<IReadOnlyList<(IProvidesMetadataSuggestions Provider, IReadOnlyList<OnlineMetadataCandidate> Candidates)>>
+    public async Task<IReadOnlyList<(IMetadataSuggestionsCapability Provider, IReadOnlyList<MetadataSuggestion> Candidates)>>
         SuggestAsync(string fileName, string? mimeType, IReadOnlyDictionary<string, string> properties,
-            CancellationToken cancellationToken, Func<IProvidesMetadataSuggestions, bool>? include = null)
+            CancellationToken cancellationToken, Func<IMetadataSuggestionsCapability, bool>? include = null)
     {
         var matches = await Task.WhenAll(Providers.Where(provider => include?.Invoke(provider) ?? true)
             .Select(provider => SuggestIfSupportedAsync(provider, fileName, mimeType, properties, cancellationToken)))
@@ -35,8 +36,8 @@ public sealed class MetadataSuggestionsService
         return matches.Where(match => match.HasValue).Select(match => match.GetValueOrDefault()).ToArray();
     }
 
-    private async Task<(IProvidesMetadataSuggestions Provider, IReadOnlyList<OnlineMetadataCandidate> Candidates)?>
-        SuggestIfSupportedAsync(IProvidesMetadataSuggestions provider, string fileName, string? mimeType,
+    private async Task<(IMetadataSuggestionsCapability Provider, IReadOnlyList<MetadataSuggestion> Candidates)?>
+        SuggestIfSupportedAsync(IMetadataSuggestionsCapability provider, string fileName, string? mimeType,
             IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
         var supported = false;

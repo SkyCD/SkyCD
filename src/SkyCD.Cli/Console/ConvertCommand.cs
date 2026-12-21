@@ -10,17 +10,17 @@ using SkyCD.Cli.Enum;
 using SkyCD.Cli.Execution;
 using SkyCD.Cli.Extensions;
 using SkyCD.Cli.Exceptions;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.FileFormats.DataLoss;
+using SkyCD.SDK.Console;
 using SkyCD.Plugin.Runtime.Managers;
 
 namespace SkyCD.Cli.Console;
 
 [Command("convert", Description = "core.message.cli_help.convert.description",
     Usage = "%AppName% %CmdPath% --in <file> --out <file> [--in-format <id>] [--format <id>] [--json]")]
-internal sealed class ConvertCommand : ICliPluginCapability, ISupportsJsonOutput
+internal sealed class ConvertCommand : IConsolePluginCapability, IConsoleCommandJsonOutput
 {
-    bool ISupportsJsonOutput.JsonOutput { get; set; }
+    bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
     public async Task<int> Execute(
@@ -83,13 +83,8 @@ internal sealed class ConvertCommand : ICliPluginCapability, ISupportsJsonOutput
         var (resolvedInputFormat, resolvedOutputFormat, dataLoss) = await new CatalogConversion(fileFormatManager)
             .ConvertAsync(fullInputPath, fullOutputPath, inputFormat, outputFormat, overwrite, cancellationToken);
 
-        foreach (var item in dataLoss.DistinctBy(item => (item.Category, item.Name, item.AffectedCount)))
-        {
-            var detail = item.Category == FileFormatDataLossCategories.Entries
-                ? CliText.Format("message.cli_convert.entries_lost", item.Name, item.AffectedCount)
-                : CliText.Format("message.cli_convert.scope_lost", item.Name, item.AffectedCount);
-            await stderr.WriteLineAsync(CliText.Format("message.cli_convert.loss_warning", resolvedOutputFormat, detail));
-        }
+        foreach (var line in dataLoss.GetTranslatedItems(new SkyCD.Core.Localization.HostDataLossTranslationService()))
+            await stderr.WriteLineAsync(CliText.Format("message.cli_convert.loss_warning", resolvedOutputFormat, line));
 
         if (jsonOutput)
         {
@@ -101,12 +96,11 @@ internal sealed class ConvertCommand : ICliPluginCapability, ISupportsJsonOutput
                 outputPath = fullOutputPath,
                 inputFormatId = resolvedInputFormat,
                 outputFormatId = resolvedOutputFormat,
-                dataLoss = dataLoss.DistinctBy(static item => (item.Category, item.Name, item.AffectedCount)).Select(static item => new
+                dataLoss = new
                 {
-                    category = item.Category,
-                    name = item.Name,
-                    affectedCount = item.AffectedCount
-                })
+                    categories = dataLoss.CategoryCounts,
+                    customReasons = dataLoss.CustomReasonCounts
+                }
             }, jsonOptions);
         }
         else

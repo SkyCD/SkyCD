@@ -7,8 +7,8 @@ using SkyCD.Imaging;
 using SkyCD.Imaging.Converters;
 using SkyCD.Lookup.Twemoji;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Services.Exceptions;
+using SkyCD.SDK.UI;
+using SkyCD.SDK.UI.Exceptions;
 
 namespace SkyCD.App.Icons;
 

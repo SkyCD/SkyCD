@@ -4,29 +4,30 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
+using SkyCD.SDK.Database.Catalog;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
 public sealed partial class FileFormatManager : IFileFormatService
 {
-    private static async Task<IReadOnlyList<FileFormatDataLossItem>> AssessEntryLossAsync(IFileWriter writer,
+    private static Task<FileFormatDataLossCollection> AssessEntryLossAsync(IFileWriterCapability writer,
         string fileName, ICatalog catalog, CancellationToken cancellationToken) =>
-        (await writer.AssessDataLossAsync(fileName, catalog, cancellationToken).ConfigureAwait(false))
-        .Where(item => item.AffectedCount > 0).ToArray();
+        writer.AssessDataLossAsync(fileName, catalog, cancellationToken);
 
     private readonly Func<FileFormatManager>? resolveCurrentFormats;
     private readonly Func<string?>? resolveCatalogPath;
     private readonly Func<string, string, ICatalog,
-        CancellationToken, Task<IReadOnlyList<FileFormatDataLossItem>>>? assessCatalogParts;
+        CancellationToken, Task<FileFormatDataLossCollection>>? assessCatalogParts;
     private readonly Func<string, string, ICatalog, string, CancellationToken, Task<long>>? writeCatalogPart;
 
     public FileFormatManager(Func<FileFormatManager> resolveCurrentFormats, Func<string?> resolveCatalogPath,
         Func<string, string, ICatalog,
-            CancellationToken, Task<IReadOnlyList<FileFormatDataLossItem>>> assessCatalogParts,
+            CancellationToken, Task<FileFormatDataLossCollection>> assessCatalogParts,
         Func<string, string, ICatalog, string, CancellationToken, Task<long>> writeCatalogPart)
         : this([])
     {
@@ -50,14 +51,14 @@ public sealed partial class FileFormatManager : IFileFormatService
 
     string? IFileFormatService.DefaultExportFormatId => CurrentFormats.GetDefaultExportFormatId(resolveCatalogPath?.Invoke());
 
-    IFileReader IFileFormatService.GetReader(string fileName)
+    IFileReaderCapability IFileFormatService.GetReader(string fileName)
     {
         var path = Path.GetFullPath(fileName);
         var manager = CurrentFormats;
         return new SelectedReader(manager, manager.GetReaderFor(path));
     }
 
-    private sealed class SelectedReader(FileFormatManager manager, IFileReader reader) : IFileReader
+    private sealed class SelectedReader(FileFormatManager manager, IFileReaderCapability reader) : IFileReaderCapability
     {
         public FileFormatDescriptor SupportedFormat => reader.SupportedFormat;
 
@@ -65,12 +66,12 @@ public sealed partial class FileFormatManager : IFileFormatService
             manager.ReadCatalog(reader, sourcePath, catalog, cancellationToken);
     }
 
-    IFileWriter IFileFormatService.GetWriter(string formatId)
+    IFileWriterCapability IFileFormatService.GetWriter(string formatId)
     {
         var manager = CurrentFormats;
         var capability = manager.GetWriterForFormat(formatId);
         var selectedFormatId = capability.SupportedFormat.FormatId;
-        Task<IReadOnlyList<FileFormatDataLossItem>> Assess(string fileName, ICatalog catalog,
+        Task<FileFormatDataLossCollection> Assess(string fileName, ICatalog catalog,
             CancellationToken token) =>
             assessCatalogParts is null ? AssessEntryLossAsync(capability, fileName, catalog, token) :
                 assessCatalogParts(selectedFormatId, fileName, catalog, token);
@@ -79,18 +80,18 @@ public sealed partial class FileFormatManager : IFileFormatService
             writeCatalogPart is null ? manager.WriteCatalogAsync(selectedFormatId, destination, catalog, token) :
                 writeCatalogPart(selectedFormatId, Path.GetFileName(destination), catalog, destination, token);
 
-        return capability is IFileExporter
+        return capability is IFileExporterCapability
             ? new SelectedExporter(capability.SupportedFormat, Assess, Write)
             : new SelectedWriter(capability.SupportedFormat, Assess, Write);
     }
 
     private class SelectedWriter(FileFormatDescriptor supportedFormat,
-        Func<string, ICatalog, CancellationToken, Task<IReadOnlyList<FileFormatDataLossItem>>> assess,
-        Func<string, ICatalog, CancellationToken, Task<long>> write) : IFileWriter
+        Func<string, ICatalog, CancellationToken, Task<FileFormatDataLossCollection>> assess,
+        Func<string, ICatalog, CancellationToken, Task<long>> write) : IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat => supportedFormat;
 
-        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        public Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog, CancellationToken cancellationToken = default) =>
             assess(fileName, catalog, cancellationToken);
 
@@ -100,7 +101,7 @@ public sealed partial class FileFormatManager : IFileFormatService
     }
 
     private sealed class SelectedExporter(FileFormatDescriptor supportedFormat,
-        Func<string, ICatalog, CancellationToken, Task<IReadOnlyList<FileFormatDataLossItem>>> assess,
+        Func<string, ICatalog, CancellationToken, Task<FileFormatDataLossCollection>> assess,
         Func<string, ICatalog, CancellationToken, Task<long>> write)
-        : SelectedWriter(supportedFormat, assess, write), IFileExporter;
+        : SelectedWriter(supportedFormat, assess, write), IFileExporterCapability;
 }

@@ -1,5 +1,5 @@
 using SkyCD.TestSupport;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,8 +7,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Database.Catalog.Properties;
 using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
@@ -163,7 +163,7 @@ public sealed class MediaMimeTypeDetectionTests
     private static TestFileGathererOptions DetectorSchema() =>
         new("test.mime", 1);
 
-    private abstract class Gatherer(string id, TestFileGathererOptions descriptor) : IMetadataGatherer
+    private abstract class Gatherer(string id, TestFileGathererOptions descriptor) : IMetadataGathererCapability
     {
         public string SourceId => id;
         public string DisplayName => id;

@@ -1,6 +1,6 @@
 using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Localization;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -17,7 +17,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Formatting;
 using SkyCD.IO.FileSystem;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels.PropertiesTabs;
