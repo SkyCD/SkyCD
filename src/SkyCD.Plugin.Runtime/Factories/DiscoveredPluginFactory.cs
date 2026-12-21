@@ -25,7 +25,6 @@ using SkyCD.SDK.ArtificialIntelligence;
 using SkyCD.SDK.Console;
 using SkyCD.SDK.Database.PluginData;
 using SkyCD.SDK.FileFormats;
-using SkyCD.SDK.FileSystem.Temporary;
 using SkyCD.SDK.Localization;
 using SkyCD.SDK.Networking;
 using SkyCD.SDK.UI;
@@ -52,7 +51,6 @@ public sealed class DiscoveredPluginFactory
     private static readonly ConstructorService[] ConstructorServices =
     [
         new(typeof(IEncryptedPropertyService), (_, _) => () => EncryptedPropertyService.Instance),
-        new(typeof(ITemporaryFileService), (_, _) => () => PluginTemporaryFileService.Instance),
         new(typeof(SkyCD.Runtime.Environments.Management.IRuntimeManager), (factory, plugin) =>
             BindPluginService(factory.resolveRuntimeService, plugin.Id)),
         new(typeof(IPluginIconResolver), (factory, _) => factory.resolveIconResolver),

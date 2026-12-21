@@ -23,4 +23,10 @@ public sealed class SdkSurfaceTests
 
         Assert.Empty(references);
     }
+    [Fact]
+    public void SdkDoesNotExposeTemporaryFilesystemServiceContracts()
+    {
+        Assert.DoesNotContain(typeof(IPluginCapability).Assembly.GetExportedTypes(),
+            type => type.Namespace == "SkyCD.SDK.FileSystem.Temporary");
+    }
 }
