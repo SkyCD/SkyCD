@@ -34,5 +34,5 @@ public sealed class LegacyCatalogFormatRegistrationTests
     }
 
     private static FileFormatManager CreateManager() =>
-        new([new LegacyScdPlugin(), new LegacyScdBinaryPlugin(), new LegacyCscdPlugin(), LegacyAscdReaderFixture.CreateReader()]);
+        new([new LegacyScdPlugin(), new LegacyScdBinaryPlugin(), LegacyCscdFixture.Create(), LegacyAscdReaderFixture.CreateReader()]);
 }

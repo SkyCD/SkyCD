@@ -29,6 +29,7 @@ public sealed class JsonWriterFixture : IFileExporterCapability
         }
 
         var result = new FileFormatDataLossCollection();
+        result.Add(FileFormatDataLossCategories.CatalogMetadata, 0);
         result.Add("Older readers may lose properties with matching names", collisions);
         return result;
     }

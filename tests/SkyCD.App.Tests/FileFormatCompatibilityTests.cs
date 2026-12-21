@@ -243,7 +243,7 @@ public sealed partial class FileFormatCompatibilityTests
         new NativeJsonExportFixture(),
 #if MARKETPLACE_CONFORMANCE
         new SkyCD.Plugin.FileFormat.LegacySkyCD.LegacyScdPlugin(),
-        new SkyCD.Plugin.FileFormat.CompressedTextSkyCD.LegacyCscdPlugin(),
+        SkyCD.TestFixtures.LegacyCscdFixture.Create(),
         new SkyCD.Plugin.FileFormat.Csv.Export.CsvCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.WinCatalog.Csv.WinCatalogCsvPlugin(),
         new SkyCD.Plugin.FileFormat.Katalog.CsvIdx.KatalogCsvIdxPlugin(),
@@ -254,7 +254,7 @@ public sealed partial class FileFormatCompatibilityTests
         new SkyCD.Plugin.FileFormat.Playlist.Xspf.XspfCatalogPlugin(),
         new SkyCD.Plugin.FileFormat.Tar.TarArchiveIndexPlugin(),
         new SkyCD.Plugin.FileFormat.Html.Export.HtmlCatalogExportPlugin(),
-        new SkyCD.Plugin.FileFormat.Markdown.Export.MarkdownCatalogExportPlugin()
+        new SkyCD.Plugin.FileFormat.Markdown.Export.MarkdownCatalogExportPlugin(new TestTranslationRegistry())
 #endif
     ];
 }

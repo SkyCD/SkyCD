@@ -1,7 +1,7 @@
 # Volume serial number plugin
 
 Implements #642 on the shared medium-level capability contracts
-([MetadataGatheringInput.cs](https://github.com/SkyCD/SkyCD.SDK/blob/main/Capabilities/Media/MetadataGatheringInput.cs)).
+([MetadataGatheringInput.cs](https://github.com/SkyCD/SkyCD.SDK/blob/main/src/SkyCD.SDK/Scanning/Metadata/Gathering/MetadataGatheringInput.cs)).
 
 Assembly: [SkyCD.Plugin.Metadata.Volume](https://github.com/SkyCD/SkyCD.Plugin.Metadata.Volume) → plugin id `SkyCD.Plugin.VolumeSerial`.
 Tests: `tests/SkyCD.Plugin.Metadata.Volume.Tests/`.

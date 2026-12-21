@@ -191,7 +191,7 @@ public sealed partial class CliHostTests
         Assert.Equal(CliExitCodes.Success, result.ExitCode);
         var converted = await File.ReadAllTextAsync(outputPath);
         Assert.Contains("track,library,file,Track.mp3,12", converted, StringComparison.Ordinal);
-        Assert.Contains("cannot preserve catalog scope 'skycd.tag_definitions' (1)", error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("cannot preserve Catalog metadata (1)", error.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -229,14 +229,13 @@ public sealed partial class CliHostTests
         if (json)
         {
             using var document = JsonDocument.Parse(output.ToString());
-            Assert.Contains(document.RootElement.GetProperty("dataLoss").EnumerateArray(),
-                item => item.GetProperty("name").GetString()!.Contains("X-QA", StringComparison.Ordinal) &&
-                        item.GetProperty("affectedCount").GetInt32() == 1);
+            var categories = document.RootElement.GetProperty("dataLoss").GetProperty("categories");
+            Assert.Equal(1, categories.GetProperty("EntryProperties").GetInt64());
         }
         else
         {
             Assert.Contains("Warning:", error.ToString(), StringComparison.Ordinal);
-            Assert.Contains("X-QA", error.ToString(), StringComparison.Ordinal);
+            Assert.Contains("Entry properties (1)", error.ToString(), StringComparison.Ordinal);
         }
     }
 
@@ -289,18 +288,15 @@ public sealed partial class CliHostTests
         if (jsonOutput)
         {
             using var document = JsonDocument.Parse(output.ToString());
-            var dataLoss = document.RootElement.GetProperty("dataLoss").EnumerateArray().ToArray();
-            Assert.Contains(dataLoss, item =>
-                item.GetProperty("name").GetString()!.Contains("Description", StringComparison.Ordinal));
-            Assert.Contains(dataLoss, item => item.GetProperty("name").GetString() == "customFields");
-            Assert.Contains(dataLoss, item => item.GetProperty("name").GetString() == "virtualCollections");
+            var categories = document.RootElement.GetProperty("dataLoss").GetProperty("categories");
+            Assert.Equal(1, categories.GetProperty("EntryProperties").GetInt64());
+            Assert.Equal(2, categories.GetProperty("CatalogMetadata").GetInt64());
         }
         else
         {
             Assert.Contains("Warning:", error.ToString(), StringComparison.Ordinal);
-            Assert.Contains("Description", error.ToString(), StringComparison.Ordinal);
-            Assert.Contains("customFields", error.ToString(), StringComparison.Ordinal);
-            Assert.Contains("virtualCollections", error.ToString(), StringComparison.Ordinal);
+            Assert.Contains("Entry properties (1)", error.ToString(), StringComparison.Ordinal);
+            Assert.Contains("Catalog metadata (2)", error.ToString(), StringComparison.Ordinal);
         }
     }
 }

@@ -58,7 +58,7 @@ public sealed class SaveDataLossTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog.cscd");
-        var formats = new FileFormatManager([new LegacyCscdPlugin()]);
+        var formats = new FileFormatManager([LegacyCscdFixture.Create()]);
         CatalogDocument[] documents =
         [
             new() { Id = "library", Name = "Library", Type = CatalogDocumentType.Folder },
@@ -116,7 +116,7 @@ public sealed class SaveDataLossTests
         var lost = expectedLostText.Length == 0
             ? Array.Empty<string>()
             : expectedLostText.Split('|', StringSplitOptions.RemoveEmptyEntries);
-        var expectedCategories = lost.Select(name => name switch
+        var expectedCategories = lost.Where(name => name != "parentId" || formatId is not ("legacy-scd" or "legacy-cscd")).Select(name => name switch
         {
             "id" => FileFormatDataLossCategories.EntryIds,
             "parentId" => FileFormatDataLossCategories.EntryParentIds,
@@ -124,10 +124,11 @@ public sealed class SaveDataLossTests
             "size" => FileFormatDataLossCategories.EntrySizes,
             "status" => FileFormatDataLossCategories.EntryStatuses,
             _ => FileFormatDataLossCategories.EntryProperties
-        }).Distinct().Order().ToArray();
+        }).ToHashSet();
+        if (formatId is "skycd-m3u" or "skycd-pls" or "skycd-xspf") expectedCategories.Add(FileFormatDataLossCategories.Entries);
         var declared = loss.CategoryCounts.Where(pair => pair.Value > 0 && pair.Key is not FileFormatDataLossCategories.CatalogMetadata
             and not FileFormatDataLossCategories.Statuses).Select(pair => pair.Key).Order().ToArray();
-        Assert.Equal(expectedCategories, declared);
+        Assert.Equal(expectedCategories.Order(), declared);
         Assert.Equal(2, loss["Virtual collections"]);
         Assert.Equal(1, loss["Active loans"]);
 
@@ -137,7 +138,7 @@ public sealed class SaveDataLossTests
         await manager.WriteCatalogFileAsync(formatId, path, new CatalogItemCollection(output.Records, output.Properties));
         var text = await ReadOutputAsync(formatId, path);
         Assert.Contains("Track.mp3", text);
-        Assert.Contains("Root Folder", text);
+        AssertField(text, "Root Folder", formatId is not ("skycd-m3u" or "skycd-pls" or "skycd-xspf"));
         AssertField(text, FileId, !lost.Contains("id"));
         AssertField(text, ParentId, !lost.Contains("parentId"));
         var sizeMarker = formatId is "legacy-scd" or "legacy-cscd" ? "12.0556640" : SizeMarker;
@@ -239,7 +240,7 @@ public sealed class SaveDataLossTests
     public async Task LegacyTextSaveWarnsAboutMediaKindLoss(string formatId, string extension)
     {
         using var workspace = new TestWorkspace();
-        var manager = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var manager = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
         var service = new CatalogSaveService(manager);
         var target = workspace.GetPath("catalog" + extension);
         CatalogDocument[] documents =
@@ -277,6 +278,26 @@ public sealed class SaveDataLossTests
         var lines = CatalogDataLossText.BuildLines(loss);
         Assert.Equal(Enum.GetValues<FileFormatDataLossCategories>().Length + 1, lines.Count);
         Assert.Contains(lines, line => line.Contains("plugin.example.custom_warning", StringComparison.Ordinal) && line.Contains("7", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LossLines_ResolveQualifiedPluginReasonsAndAggregateCounts()
+    {
+        var localizer = LocalizationService.Current;
+        const string domain = "plugins.test.data_loss";
+        localizer.Register(domain, _ => "warning: Format-specific limitation");
+        try
+        {
+            var loss = Loss(domain + ".warning", 2);
+            loss.Add(domain + ".warning", 3);
+            var line = Assert.Single(CatalogDataLossText.BuildLines(loss));
+            Assert.Contains("Format-specific limitation", line, StringComparison.Ordinal);
+            Assert.Contains("5", line, StringComparison.Ordinal);
+        }
+        finally
+        {
+            localizer.Unregister(domain);
+        }
     }
 
     [Fact]
@@ -556,7 +577,7 @@ public sealed class SaveDataLossTests
         new JsonWriterFixture(),
 #if MARKETPLACE_CONFORMANCE
         new LegacyScdPlugin(),
-        new LegacyCscdPlugin(),
+        LegacyCscdFixture.Create(),
         new CsvCatalogPlugin(),
         new YamlCatalogPlugin(),
         new TomlCatalogPlugin(),
@@ -564,9 +585,9 @@ public sealed class SaveDataLossTests
         new PlsCatalogPlugin(),
         new XspfCatalogPlugin(),
         new HtmlCatalogExportPlugin(),
-        new MarkdownCatalogExportPlugin(),
-        new PlainTextListExportPlugin(),
-        new XmlCatalogExportPlugin(),
+        new MarkdownCatalogExportPlugin(new TestTranslationRegistry()),
+        new PlainTextListExportPlugin(new TestTranslationRegistry()),
+        new XmlCatalogExportPlugin(new TestTranslationRegistry()),
         new XmlListExportPlugin()
 #endif
     ];

@@ -35,9 +35,10 @@ public sealed class AccountProviderDispatchTests
     public void ListCommand_GlobalJsonFlagProducesEmptyJsonArray(string subcommand, string recordCollection)
     {
         using var workspace = new TestWorkspace();
-        var rootCommand = new AccountsListCommand();
+        var translations = new TestTranslationRegistry();
+        var rootCommand = new AccountsListCommand(translations);
         using var registry = new CliContributionRegistry();
-        registry.Register([rootCommand, new LicensesListCommand(), new SubscriptionsListCommand()]);
+        registry.Register([rootCommand, new LicensesListCommand(translations), new SubscriptionsListCommand(translations)]);
 
         var contribution = registry.ResolveCommand(["list", subcommand], out var consumedTokens);
         Assert.Equal(1, consumedTokens);

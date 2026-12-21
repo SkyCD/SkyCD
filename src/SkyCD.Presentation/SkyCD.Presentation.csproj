@@ -12,7 +12,7 @@
         <ProjectReference Include="..\SkyCD.Plugin.Host\SkyCD.Plugin.Host.csproj" />
         <ProjectReference Include="..\SkyCD.Plugin.Runtime\SkyCD.Plugin.Runtime.csproj" />
         <ProjectReference Include="..\SkyCD.Formatting\SkyCD.Formatting.csproj" />
-        <PackageReference Include="SkyCD.Text.Formatting" Version="[1.0.0]" />
+        <PackageReference Include="SkyCD.Text.Formatting" Version="[$(SkyCdTextFormattingVersion)]" />
         <ProjectReference Include="../SkyCD.UI/SkyCD.UI.csproj" />
         <ProjectReference Include="..\SkyCD.Core\SkyCD.Core.csproj" />
         <PackageReference Include="SkyCD.Database.CouchbaseLite" Version="[0.1.1]" />

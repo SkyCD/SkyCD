@@ -1,3 +1,4 @@
+using SkyCD.TestFixtures;
 using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.Core.Catalog;
 using System.Collections.Generic;
@@ -39,7 +40,7 @@ public sealed class LegacyPathCaseCollisionTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog" + extension);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create(), new LegacyScdBinaryPlugin()]);
         CatalogDocument[] documents =
         [
             new() { Id = "root", Name = "https://example.com/", Type = CatalogDocumentType.NetworkFolder },
@@ -60,7 +61,7 @@ public sealed class LegacyPathCaseCollisionTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog" + extension);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
         CatalogDocument[] documents = [new() { Id = "file", Name = "huge", Size = long.MaxValue }];
         Assert.False(await new CatalogSaveService(formats).SaveAsync(target, documents, new FileFormatDataLossCollection(), preview =>
         {
@@ -109,7 +110,7 @@ public sealed class LegacyPathCaseCollisionTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog" + extension);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create(), new LegacyScdBinaryPlugin()]);
         CatalogDocument[] documents = [new() { Id = "file", Name = name, Size = -1 }];
         Assert.False(await new CatalogSaveService(formats).SaveAsync(target, documents, new FileFormatDataLossCollection(), preview =>
         {
@@ -142,7 +143,7 @@ public sealed class LegacyPathCaseCollisionTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog" + extension);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
         CatalogDocument[] documents = [new() { Id = "file", Name = "[1 Bytes] report\nreport", Size = 24 }];
         Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, new FileFormatDataLossCollection(), preview =>
         {
@@ -158,7 +159,7 @@ public sealed class LegacyPathCaseCollisionTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog" + extension);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
         CatalogDocument[] documents = [new() { Id = "file", Name = name, Size = 24 }];
         Assert.True(await new CatalogSaveService(formats).SaveAsync(target, documents, new FileFormatDataLossCollection(), preview =>
         {
@@ -206,7 +207,7 @@ public sealed class LegacyPathCaseCollisionTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.CreateFile("catalog" + extension, "unchanged");
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create(), new LegacyScdBinaryPlugin()]);
         CatalogDocument[] documents = [new() { Id = "file", Name = "[1 Bytes] report", Size = -1 }];
         Assert.False(await new CatalogSaveService(formats).SaveAsync(target, documents, new FileFormatDataLossCollection(), preview =>
         {
@@ -229,7 +230,7 @@ public sealed class LegacyPathCaseCollisionTests
     public async Task SizedFileWithSizeShapedNameDoesNotRaiseSizeNameWarning(string formatId, string extension)
     {
         using var workspace = new TestWorkspace();
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create(), new LegacyScdBinaryPlugin()]);
         CatalogDocument[] documents = [new() { Id = "file", Name = "[1 Bytes] report", Size = 24 }];
         Assert.True(await new CatalogSaveService(formats).SaveAsync(workspace.GetPath("catalog" + extension), documents, new FileFormatDataLossCollection(), preview =>
         {
@@ -245,7 +246,7 @@ public sealed class LegacyPathCaseCollisionTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog" + extension);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
         CatalogDocument[] documents = [
             new() { Id = "folder", Name = "[1 Bytes] folder", Type = CatalogDocumentType.Folder },
             new() { Id = "child", ParentId = "folder", Name = "report", Size = -1 }
@@ -267,7 +268,7 @@ public sealed class LegacyPathCaseCollisionTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog" + extension);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
         CatalogDocument[] documents = [
             new() { Id = "folder", Name = "[1 Bytes]", Type = CatalogDocumentType.Folder },
             new() { Id = "child", ParentId = "folder", Name = "report", Size = -1 }
@@ -306,7 +307,7 @@ public sealed class LegacyPathCaseCollisionTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.CreateFile("catalog" + extension, "unchanged");
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create(), new LegacyScdBinaryPlugin()]);
         var saver = new CatalogSaveService(formats);
         CatalogDocument[] documents =
         [
@@ -339,7 +340,7 @@ public sealed class LegacyPathCaseCollisionTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog" + extension);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create()]);
         CatalogDocument[] documents =
         [
             new() { Id = "mixed", Name = "Readme.txt", Size = 24 },
@@ -366,7 +367,7 @@ public sealed class LegacyPathCaseCollisionTests
     {
         using var workspace = new TestWorkspace();
         var target = workspace.GetPath("catalog" + extension);
-        var formats = new FileFormatManager([new LegacyScdPlugin(), new LegacyCscdPlugin(), new LegacyScdBinaryPlugin()]);
+        var formats = new FileFormatManager([new LegacyScdPlugin(), LegacyCscdFixture.Create(), new LegacyScdBinaryPlugin()]);
         const string mixed = "https://example.com/Readme";
         const string upper = "https://example.com/README";
         CatalogDocument[] documents =
