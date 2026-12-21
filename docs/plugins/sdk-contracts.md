@@ -18,7 +18,7 @@ The package contains only the plugin-authoring surface:
   plugin translations use constructor-injected `ITranslationService`, while the host localizer lives in `SkyCD.UI.Localization`;
 - the request/result/descriptor models exchanged across those contracts.
 
-The package deliberately contains **no third-party helper types**. SkiaSharp, XmpCore, Avalonia and
+The package deliberately contains **no third-party implementation helper types**. SkiaSharp, XmpCore, Avalonia and
 host-internal packages must not appear in its dependency list, and no helper from `Plugins/Shared`
 (XMP/Skia readers, the temp database, encodings, export formatting, package-path rules) is part of the SDK
 public API. The SDK uses `SkyCD.IO.FileSystem` for shared metadata range reads and inherits its
@@ -27,14 +27,15 @@ host service contracts implemented by the host, not by copied helper source.
 
 ## Capability logging
 
-Request `SkyCD.SDK.Capabilities.Logging.ILogger` in the capability's public constructor.
+Request `Microsoft.Extensions.Logging.ILogger` in the capability's public constructor.
 The desktop and CLI hosts supply a logger under `SkyCD.Plugins.<plugin ID>`, using the
 host's logging filters. Constructor diagnostics can be emitted during discovery, including
 for plugins that are disabled. Keep construction limited to initialization.
 
-To migrate callback-based plugins, remove the callback interface and method, request
-the SDK logger in the constructor, and rebuild the plugin before installing it on
-the upgraded host. See the [SDK migration guide](https://github.com/SkyCD/SkyCD.SDK#plugin-diagnostics).
+Plugins built against the custom SDK logger must change their constructor parameter to the
+Microsoft interface, replace `PluginLogLevel` with `LogLevel`, and use `IsEnabled` in place
+of `MinimumLevel` checks. Rebuild the plugin against the updated contract before installing it.
+See the [SDK migration guide](https://github.com/SkyCD/SkyCD.SDK#services-storage-and-diagnostics).
 
 ## Contract boundaries
 

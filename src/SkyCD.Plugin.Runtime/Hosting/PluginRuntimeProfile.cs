@@ -24,6 +24,7 @@ public static class PluginRuntimeProfile
         StringComparer.OrdinalIgnoreCase)
     {
         "SkyCD.SDK",
+        "Microsoft.Extensions.Logging.Abstractions",
         "SkyCD.Runtime.Environments",
         "SkyCD.UI",
         "SkyCD.UI.Components",

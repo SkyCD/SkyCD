@@ -21,8 +21,6 @@ using SkyCD.SDK.Services;
 using SkyCD.SDK.Services.Exceptions;
 using SkyCD.SDK.Plugins;
 using SkyCD.SDK.Attributes;
-using SkyCD.Plugin.Runtime.Logging;
-using PluginLogger = SkyCD.SDK.Capabilities.Logging.ILogger;
 using SkyCD.SDK.Localization;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
@@ -52,7 +50,7 @@ public sealed class DiscoveredPluginFactory
         new(typeof(IHttpClientService), (factory, _) => () => factory.httpClient.Value),
         new(typeof(INetworkAvailability), (factory, _) => () => factory.networkAvailability),
         new(typeof(IPluginDatabaseService), (factory, id) => BindPluginService(factory.resolveDataStorage, id.Id)),
-        new(typeof(PluginLogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
+        new(typeof(ILogger), (factory, plugin) => BindPluginService(factory.CreatePluginLogger, plugin.Id)),
         new(typeof(IActionLogCollection), (factory, _) => factory.resolveActionLogCollection is { } resolve
             ? () => resolve()
             : null),
@@ -151,8 +149,8 @@ public sealed class DiscoveredPluginFactory
     private readonly Func<IFileFormatService?>? resolveFileFormatServiceProvider;
     private readonly UserInterfaceServiceResolver resolveUserInterfaceService;
 
-    private PluginLogger CreatePluginLogger(string pluginId) =>
-        new HostPluginLogger(loggerFactory.CreateLogger($"SkyCD.Plugins.{pluginId}"));
+    private ILogger CreatePluginLogger(string pluginId) =>
+        loggerFactory.CreateLogger($"SkyCD.Plugins.{pluginId}");
 
     private readonly PluginAIServices aiServices;
     private readonly PluginAutomaticTranslationServices automaticTranslations;
