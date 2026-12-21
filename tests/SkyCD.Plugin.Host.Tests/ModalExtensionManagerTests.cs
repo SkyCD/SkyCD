@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Host.Modal;
-using SkyCD.SDK.Capabilities.Modal;
+using SkyCD.SDK.UI.Modal;
 using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;

@@ -6,3 +6,23 @@ window:
     native_json_invalid_path: "įrašas neturi pavadinimo arba tinkamo viso kelio"
     native_json_invalid_parent: "įrašas neturi galimo pirminio įrašo"
     native_json_file_path_conflict: "failas kelių hierarchijoje taip pat nurodytas kaip aplankas"
+file_formats:
+  data_loss:
+    legacy_virtual_collections: "Virtualūs rinkiniai"
+    legacy_active_loans: "Aktyvios paskolos"
+    legacy_borrowers: "Skolininkai"
+    item_line: "{0} ({1:N0})"
+    categories:
+      entries: "Katalogo įrašai"
+      statuses: "Pasirinktinės būsenos"
+      catalog_metadata: "Katalogo metaduomenys"
+      entry_ids: "Įrašų identifikatoriai"
+      entry_parent_ids: "Įrašų hierarchija"
+      entry_names: "Įrašų pavadinimai"
+      entry_kinds: "Įrašų tipai"
+      entry_sizes: "Įrašų dydžiai"
+      entry_statuses: "Įrašų būsenos"
+      entry_properties: "Įrašų savybės"
+      entry_contents_states: "Įrašų turinio būsenos"
+      malformed_entry_properties: "Netinkamos įrašų savybės"
+      malformed_catalog_properties: "Netinkamos katalogo savybės"

@@ -11,8 +11,8 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 using SkyCD.Core.Catalog;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.SDK.Models;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Database.Catalog.Items;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using SkyCD.Presentation.ViewModels;
 
 namespace SkyCD.Presentation.Catalog;

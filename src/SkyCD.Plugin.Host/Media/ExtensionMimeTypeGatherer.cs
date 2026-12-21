@@ -1,14 +1,14 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 
 namespace SkyCD.Plugin.Host.Media;
 
 /// <summary>Resolves a content-neutral or absent type from the registered extension table.</summary>
-internal sealed class ExtensionMimeTypeGatherer(Func<string?, string?> resolve) : IMetadataGatherer
+internal sealed class ExtensionMimeTypeGatherer(Func<string?, string?> resolve) : IMetadataGathererCapability
 {
     public const int Priority = int.MaxValue - 1;
 

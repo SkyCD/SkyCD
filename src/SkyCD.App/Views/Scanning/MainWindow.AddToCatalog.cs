@@ -1,5 +1,6 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.Core.Diagnostics;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -17,15 +18,14 @@ using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Storage;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
-using SkyCD.SDK.Capabilities.Media;
+
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Sources.Live;
 using SkyCD.UI.Localization;
 
 namespace SkyCD.App.Views;
@@ -126,8 +126,8 @@ public partial class MainWindow
         DropSourceResolver.TryResolveUrl(e.DataTransfer.TryGetText(), liveFolderTypes: GetLiveInternetFolderTypes()) is not null;
 
     private IReadOnlySet<string> GetLiveInternetFolderTypes() =>
-        pluginManager.GetCapabilities<ILiveSource>()
-            .Where(source => source.Type == LiveSourceType.InternetSource)
+        pluginManager.GetCapabilities<ILiveSourceCapability>()
+            .Where(source => source is IInternetSourceCapability)
             .SelectMany(source => source.SupportedFolderTypes)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -219,16 +219,16 @@ public partial class MainWindow
         var generation = openCatalogState.Generation;
         var savedSelection = LoadAppOptions();
         var liveInternetSources = pluginManager.Plugins
-            .SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()
-                .Where(source => source.Type == LiveSourceType.InternetSource)
+            .SelectMany(plugin => plugin.Capabilities.OfType<ILiveSourceCapability>()
+                .Where(source => source is IInternetSourceCapability)
                 .SelectMany(source => source.SupportedFolderTypes.Select(folderType =>
                     new AddToListInternetSource(source.SupportedFolderTypes.Count == 1 ? plugin.Name : folderType,
                         LiveSource: source, FolderType: folderType,
                         Group: source.SupportedFolderTypes.Count > 1 ? plugin.Name : null))))
             .ToArray();
         var liveCaptureSources = pluginManager.Plugins
-            .SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()
-                .Where(source => source.Type == LiveSourceType.SourceFactory)
+            .SelectMany(plugin => plugin.Capabilities.OfType<ILiveSourceCapability>()
+                .Where(source => source is IFactorySourceCapability)
                 .SelectMany(source => source.SupportedFolderTypes.Select(folderType =>
                     new AddToListCaptureSource(plugin.Id, source.SupportedFolderTypes.Count == 1 ? plugin.Name : folderType,
                         LiveSource: source, FolderType: folderType))))
@@ -314,7 +314,7 @@ public partial class MainWindow
             }
             catch (Exception exception)
             {
-                vm.StatusText = SecretSanitizer.Sanitize(PresentationExceptionText.Describe(exception));
+                vm.StatusText = DiagnosticSecretMasker.Sanitize(PresentationExceptionText.Describe(exception));
             }
 
             return;
@@ -338,7 +338,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                vm.StatusText = SecretSanitizer.Sanitize(PresentationExceptionText.Describe(ex));
+                vm.StatusText = DiagnosticSecretMasker.Sanitize(PresentationExceptionText.Describe(ex));
             }
 
             return;

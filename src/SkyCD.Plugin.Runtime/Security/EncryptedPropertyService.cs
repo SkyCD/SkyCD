@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Exceptions;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
 
 namespace SkyCD.Plugin.Runtime.Security;
 

@@ -1,9 +1,9 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using Xunit;
 
 namespace SkyCD.Plugin.Host.Tests;
@@ -70,7 +70,7 @@ public sealed class BuiltInMetadataGathererTests
         Assert.Single(results);
     }
 
-    private sealed class RecordingGatherer : IMetadataGatherer
+    private sealed class RecordingGatherer : IMetadataGathererCapability
     {
         public string SourceId => "recording";
         public string DisplayName => "Recording";

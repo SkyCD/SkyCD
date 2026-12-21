@@ -8,10 +8,10 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Properties;
+
+using SkyCD.SDK.Database.Catalog.Properties;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Presentation.Catalog;
 

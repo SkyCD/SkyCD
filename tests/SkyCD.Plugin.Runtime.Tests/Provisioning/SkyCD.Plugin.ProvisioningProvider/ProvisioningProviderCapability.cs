@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.UI.Menu;
+using SkyCD.SDK.Plugins;
 
 namespace Tests.PluginProvisioningProvider;
 

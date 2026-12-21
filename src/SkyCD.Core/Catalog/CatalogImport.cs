@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -15,8 +15,9 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.UI.Localization;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Models;
+
+using SkyCD.SDK.Database.ActionLog;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Core.Catalog;
 
@@ -97,7 +98,7 @@ internal static class CatalogImport
         foreach (var document in documents)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            repository.Save(document.Id, document, SkyCD.SDK.Models.ActionLogOperation.Replaced);
+            repository.Save(document.Id, document, SkyCD.SDK.Database.ActionLog.ActionLogOperation.Replaced);
             progress?.Report((int)(++processed * 90 / total));
         }
 

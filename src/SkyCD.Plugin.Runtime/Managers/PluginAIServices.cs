@@ -6,9 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Runtime.Discovery;
-using SkyCD.SDK.Capabilities.ArtificialIntelligence;
-using SkyCD.SDK.Capabilities.ArtificialIntelligence.Exceptions;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.ArtificialIntelligence;
+using SkyCD.SDK.ArtificialIntelligence.Models;
+using SkyCD.SDK.ArtificialIntelligence.Exceptions;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 
@@ -46,7 +46,7 @@ internal sealed class PluginAIServices(Func<IReadOnlyCollection<DiscoveredPlugin
     {
         foreach (var plugin in getPlugins())
         {
-            foreach (var provider in plugin.Capabilities.OfType<IArtifactIntelligentServicesProvider>())
+            foreach (var provider in plugin.Capabilities.OfType<IArtifactIntelligentServicesProviderCapability>())
             {
                 IReadOnlyList<IArtificialIntelligenceService> services;
                 try

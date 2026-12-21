@@ -13,7 +13,7 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -41,7 +41,7 @@ public sealed class PluginInventoryTests
 
         var activePlugins = manager.Plugins.ToArray();
         using var registry = new CliContributionRegistry();
-        registry.Register(activePlugins.SelectMany(plugin => plugin.Capabilities).OfType<ICliPluginCapability>());
+        registry.Register(activePlugins.SelectMany(plugin => plugin.Capabilities).OfType<IConsolePluginCapability>());
         var inventory = CliPluginInventoryEntry.Capture(manager, activePlugins);
         using var output = new StringWriter();
 
@@ -102,7 +102,7 @@ public sealed class PluginInventoryTests
         Assert.Empty(error.ToString());
     }
 
-    private static DiscoveredPlugin Plugin(string id, ICliPluginCapability command, params string[] dependencies) => new()
+    private static DiscoveredPlugin Plugin(string id, IConsolePluginCapability command, params string[] dependencies) => new()
     {
         Id = id,
         Name = id,
@@ -114,21 +114,21 @@ public sealed class PluginInventoryTests
     };
 
     [Command("fixture-active")]
-    private sealed class ActiveCommand : ICliPluginCapability
+    private sealed class ActiveCommand : IConsolePluginCapability
     {
         [DefaultCommand]
         public int Execute() => 0;
     }
 
     [Command("fixture-disabled")]
-    private sealed class DisabledCommand : ICliPluginCapability
+    private sealed class DisabledCommand : IConsolePluginCapability
     {
         [DefaultCommand]
         public int Execute() => 0;
     }
 
     [Command("open")]
-    private sealed class ConflictingOpenCommand : ICliPluginCapability
+    private sealed class ConflictingOpenCommand : IConsolePluginCapability
     {
         public bool WasCalled { get; private set; }
 

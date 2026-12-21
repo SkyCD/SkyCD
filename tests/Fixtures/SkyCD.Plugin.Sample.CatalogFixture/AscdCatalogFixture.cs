@@ -1,16 +1,20 @@
-using SkyCD.SDK.Services;
+
 using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Models;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Plugin.Sample.CatalogFixture;
 
 /// <summary>A structured-record fixture for host tests. Historical syntax belongs in codec conformance tests.</summary>
-public sealed class AscdCatalogFixture : IFileReader, IFileWriter
+public sealed class AscdCatalogFixture : IFileReaderCapability, IFileWriterCapability
 {
     public const string Header = "# skycd-test catalog records";
 
@@ -104,15 +108,15 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
             ContentsState = contentsState,
             Status = Text("status"),
             SourceType = Text("sourceType") ?? properties.GetValueOrDefault(SourceTypeKey) as string,
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties)
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties)
         };
     }
 
-    public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+    public async Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
         ICatalog catalog, CancellationToken cancellationToken = default)
     {
         var records = catalog.Items.GetAll(cancellationToken);
-        var collisions = new List<string>();
+        long collisions = 0;
         var alternateComparer = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
@@ -121,21 +125,14 @@ public sealed class AscdCatalogFixture : IFileReader, IFileWriter
                 ?? names.GroupBy(name => name, alternateComparer).FirstOrDefault(group => group.Skip(1).Any());
             if (collision is not null)
             {
-                collisions.Add($"{record.Name} ({string.Join(" / ", collision)})");
+                collisions++;
             }
         }
 
-        List<FileFormatDataLossItem> results =
-        [
-            new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 0)
-        ];
-        if (collisions.Count != 0)
-        {
-            results.Add(new(FileFormatDataLossCategories.Entries, "propertyNameOlderReaderCompatibility",
-                collisions.Count, string.Join(", ", collisions.Take(3))));
-        }
-
-        return results;
+        var result = new FileFormatDataLossCollection();
+        result.Add(FileFormatDataLossCategories.Statuses, 0);
+        result.Add("Older readers may lose properties with matching names", collisions);
+        return result;
     }
 
     public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,

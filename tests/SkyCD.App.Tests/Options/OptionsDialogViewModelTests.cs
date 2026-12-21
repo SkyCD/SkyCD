@@ -1,6 +1,6 @@
 using SkyCD.Core.Media;
 using SkyCD.Presentation.Localization;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;

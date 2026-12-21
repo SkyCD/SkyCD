@@ -6,8 +6,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.ArtificialIntelligence;
-using SkyCD.SDK.Capabilities.AutoTranslation;
+using SkyCD.SDK.ArtificialIntelligence;
+using SkyCD.SDK.ArtificialIntelligence.Models;
+using SkyCD.SDK.Localization.AutomaticTranslation;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -66,7 +67,7 @@ public sealed class AutomaticTranslationRouterTests
             Task.FromResult($"{methodId}:{text}:{langFrom}:{langTo}");
     }
 
-    private sealed class AiProvider(bool isThinking) : IArtifactIntelligentServicesProvider, IArtificialIntelligenceService
+    private sealed class AiProvider(bool isThinking) : IArtifactIntelligentServicesProviderCapability, IArtificialIntelligenceService
     {
         public IReadOnlyList<IArtificialIntelligenceService> AvailableAIServiceProviders => [this];
         public string Id => isThinking ? "thinking" : "ordinary";

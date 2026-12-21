@@ -1,9 +1,10 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
+using static SkyCD.App.Tests.DataLossFixture;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Database.Catalog;
+
 using SkyCD.Core.Catalog;
 using SkyCD.App.Localization;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -17,7 +18,9 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
+using SkyCD.SDK.FileFormats.Writing;
 #if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.FileFormat.Csv.Export;
 using SkyCD.Plugin.FileFormat.Html.Export;
@@ -63,10 +66,9 @@ public sealed class SaveDataLossTests
             new() { Id = "root-file", Name = rootFileName, Size = 12 }
         ];
         var warned = false;
-        await new CatalogSaveService(formats).SaveAsync(target, documents, [], preview =>
+        await new CatalogSaveService(formats).SaveAsync(target, documents, new FileFormatDataLossCollection(), preview =>
         {
-            warned = preview.Items.Any(item =>
-                item.Name == "Entries merged on reopen because paths normalize to the same name");
+            warned = preview.Items.CustomReasonCounts.Values.Any(count => count > 0);
             return Task.FromResult(false);
         }, selectedFormatId: "legacy-cscd");
         Assert.Equal(expectCollision, warned);
@@ -114,15 +116,20 @@ public sealed class SaveDataLossTests
         var lost = expectedLostText.Length == 0
             ? Array.Empty<string>()
             : expectedLostText.Split('|', StringSplitOptions.RemoveEmptyEntries);
-        var declared = loss
-            .Where(item => item.Category == FileFormatDataLossCategories.Entries)
-            .Select(item => item.Name)
-            .OrderBy(name => name, StringComparer.Ordinal)
-            .ToArray();
-        Assert.Equal(lost.OrderBy(name => name, StringComparer.Ordinal), declared);
-
-        Assert.Contains(loss, item => item.Category == FileFormatDataLossCategories.Collections);
-        Assert.Contains(loss, item => item.Category == FileFormatDataLossCategories.Loans);
+        var expectedCategories = lost.Select(name => name switch
+        {
+            "id" => FileFormatDataLossCategories.EntryIds,
+            "parentId" => FileFormatDataLossCategories.EntryParentIds,
+            "kind" => FileFormatDataLossCategories.EntryKinds,
+            "size" => FileFormatDataLossCategories.EntrySizes,
+            "status" => FileFormatDataLossCategories.EntryStatuses,
+            _ => FileFormatDataLossCategories.EntryProperties
+        }).Distinct().Order().ToArray();
+        var declared = loss.CategoryCounts.Where(pair => pair.Value > 0 && pair.Key is not FileFormatDataLossCategories.CatalogMetadata
+            and not FileFormatDataLossCategories.Statuses).Select(pair => pair.Key).Order().ToArray();
+        Assert.Equal(expectedCategories, declared);
+        Assert.Equal(2, loss["Virtual collections"]);
+        Assert.Equal(1, loss["Active loans"]);
 
         var path = workspace.GetPath("catalog" + extension);
 
@@ -131,14 +138,14 @@ public sealed class SaveDataLossTests
         var text = await ReadOutputAsync(formatId, path);
         Assert.Contains("Track.mp3", text);
         Assert.Contains("Root Folder", text);
-        AssertField(text, FileId, !lost.Contains(FileFormatDataLossFields.Id));
-        AssertField(text, ParentId, !lost.Contains(FileFormatDataLossFields.ParentId));
+        AssertField(text, FileId, !lost.Contains("id"));
+        AssertField(text, ParentId, !lost.Contains("parentId"));
         var sizeMarker = formatId is "legacy-scd" or "legacy-cscd" ? "12.0556640" : SizeMarker;
-        AssertField(text, sizeMarker, !lost.Contains(FileFormatDataLossFields.Size));
-        AssertField(text, StatusMarker, !lost.Contains(FileFormatDataLossFields.Status));
-        AssertField(text, PropertyKey, !lost.Contains(FileFormatDataLossFields.PropertyKeyPrefix + PropertyKey));
+        AssertField(text, sizeMarker, !lost.Contains("size"));
+        AssertField(text, StatusMarker, !lost.Contains("status"));
+        AssertField(text, PropertyKey, !lost.Contains("property:" + PropertyKey));
         AssertField(text, PropertyMarker,
-            !lost.Contains(FileFormatDataLossFields.PropertyKeyPrefix + PropertyKey));
+            !lost.Contains("property:" + PropertyKey));
         Assert.DoesNotContain("Wishlist", text);
     }
 
@@ -243,7 +250,7 @@ public sealed class SaveDataLossTests
         ];
         CatalogSavePreview? warning = null;
 
-        var saved = await service.SaveAsync(target, documents, [], preview =>
+        var saved = await service.SaveAsync(target, documents, new FileFormatDataLossCollection(), preview =>
         {
             warning = preview;
             return Task.FromResult(true);
@@ -251,10 +258,7 @@ public sealed class SaveDataLossTests
 
         Assert.True(saved);
         Assert.NotNull(warning);
-        var loss = Assert.Single(warning.Items, item => item.Category == FileFormatDataLossCategories.Entries
-            && item.Name == FileFormatDataLossFields.Kind);
-        Assert.Equal(1, loss.AffectedCount);
-        Assert.Equal("Demo disc", loss.Sample);
+        Assert.Equal(1, warning.Items[FileFormatDataLossCategories.EntryKinds]);
 
         var import = await CatalogFileImport.ReadAsync(await manager.ReadCatalog(target, formatId), System.Threading.CancellationToken.None);
         var disc = Assert.Single(CatalogImport.ExtractCatalogEntriesForFormat(import, formatId, () => { }),
@@ -266,41 +270,13 @@ public sealed class SaveDataLossTests
     [Fact]
     public void LossLines_LocalizeEveryCategoryFieldAndLabel()
     {
-        var keys = new[]
-        {
-            AppUiKeys.SaveDataLoss, AppUiKeys.SaveDataLossIntro, UiKeys.SaveDataLossSaveAnyway,
-            UiKeys.SaveDataLossDoNotSave, AppUiKeys.DataLossItemLine, AppUiKeys.DataLossItemLineWithSample,
-            AppUiKeys.DataLossCategoryEntries, AppUiKeys.DataLossCategoryCollections, AppUiKeys.DataLossCategoryStatuses,
-            AppUiKeys.DataLossCategoryCatalogMetadata,
-            AppUiKeys.DataLossCategoryLoans, AppUiKeys.DataLossCategoryBorrowers, AppUiKeys.DataLossCategoryScanExclusions,
-            AppUiKeys.DataLossFieldId, AppUiKeys.DataLossFieldParentId,
-            AppUiKeys.DataLossFieldKind, AppUiKeys.DataLossFieldSize, AppUiKeys.DataLossFieldStatus,
-            AppUiKeys.DataLossFieldContentsState,
-            AppUiKeys.DataLossFieldProperties, AppUiKeys.DataLossFieldProperty, AppUiKeys.DataLossVirtualCollections,
-            AppUiKeys.DataLossStatusDefinitions, AppUiKeys.DataLossScanRules,
-            AppUiKeys.DataLossActiveLoans, AppUiKeys.DataLossContacts
-        };
-        Assert.All(keys, key => Assert.NotEqual(key, LocalizationService.Current.Get(key)));
-
-        var lines = CatalogDataLossText.BuildLines(
-        [
-            new(FileFormatDataLossCategories.Entries, "property:custom-property", 2, "One, Two"),
-            new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Size, 1, "Track.mp3"),
-            new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.ContentsState, 2),
-            new(FileFormatDataLossCategories.Collections, "virtualCollections", 3, "Favorites"),
-            new(FileFormatDataLossCategories.CatalogMetadata, "plugin.note", 1, "Favorites, Wishlist"),
-            new(FileFormatDataLossCategories.Statuses, "statusDefinitions", 1),
-            new(FileFormatDataLossCategories.Loans, "activeLoans", 1, "Alice"),
-            new(FileFormatDataLossCategories.Borrowers, "contacts", 2),
-            new(FileFormatDataLossCategories.ScanExclusions, "customRules", 1, "*.tmp"),
-        ]);
-
-        Assert.Equal(9, lines.Count);
-        Assert.Contains(lines, line => line.Contains(LocalizationService.Current.Get(AppUiKeys.DataLossFieldContentsState),
-            StringComparison.Ordinal));
-        Assert.Contains(lines, line => line.Contains("custom-property", StringComparison.Ordinal));
-        Assert.Contains(lines, line => line.Contains("One, Two", StringComparison.Ordinal));
-        Assert.All(lines, line => Assert.DoesNotContain('_', line));
+        var loss = new FileFormatDataLossCollection();
+        foreach (var category in Enum.GetValues<FileFormatDataLossCategories>()) loss.Add(category, 2);
+        loss.Add("plugin.example.custom_warning", 3);
+        loss.Add("plugin.example.custom_warning", 4);
+        var lines = CatalogDataLossText.BuildLines(loss);
+        Assert.Equal(Enum.GetValues<FileFormatDataLossCategories>().Length + 1, lines.Count);
+        Assert.Contains(lines, line => line.Contains("plugin.example.custom_warning", StringComparison.Ordinal) && line.Contains("7", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -312,9 +288,9 @@ public sealed class SaveDataLossTests
         {
             localization.SetCulture(CultureInfo.GetCultureInfo("lt"));
             var lines = CatalogDataLossText.BuildLines(
-                [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.SizePrecision, 1)]);
+                Loss(FileFormatDataLossCategories.EntrySizes, 1));
 
-            Assert.Contains("Dydžio tikslumas", Assert.Single(lines), StringComparison.Ordinal);
+            Assert.Contains("Įrašų dydžiai", Assert.Single(lines), StringComparison.Ordinal);
         }
         finally
         {
@@ -336,7 +312,7 @@ public sealed class SaveDataLossTests
         {
             localization.SetCulture(CultureInfo.GetCultureInfo("lt"));
             var lines = CatalogDataLossText.BuildLines(
-                [new(FileFormatDataLossCategories.Entries, name, 1)]);
+                Loss(name, 1));
 
             var line = Assert.Single(lines);
             Assert.Contains(name, line, StringComparison.Ordinal);
@@ -356,10 +332,10 @@ public sealed class SaveDataLossTests
         var target = workspace.GetPath("catalog.lossy");
 
         var confirmed = false;
-        var saved = await service.SaveAsync(target, BuildDocuments(), [], preview =>
+        var saved = await service.SaveAsync(target, BuildDocuments(), new FileFormatDataLossCollection(), preview =>
         {
             confirmed = true;
-            Assert.NotEmpty(preview.Items);
+            Assert.True(preview.Items.HasLoss);
             return Task.FromResult(false);
         });
         Assert.True(confirmed);
@@ -367,7 +343,7 @@ public sealed class SaveDataLossTests
         Assert.False(File.Exists(target));
 
         await File.WriteAllTextAsync(target, "original");
-        saved = await service.SaveAsync(target, BuildDocuments(), [], _ => Task.FromResult(false));
+        saved = await service.SaveAsync(target, BuildDocuments(), new FileFormatDataLossCollection(), _ => Task.FromResult(false));
         Assert.False(saved);
         Assert.Equal("original", await File.ReadAllTextAsync(target));
     }
@@ -393,7 +369,7 @@ public sealed class SaveDataLossTests
         var target = workspace.GetPath("catalog.ascd");
 
         var confirmed = false;
-        var saved = await service.SaveAsync(target, [], [], _ =>
+        var saved = await service.SaveAsync(target, [], new FileFormatDataLossCollection(), _ =>
         {
             confirmed = true;
             return Task.FromResult(false);
@@ -415,7 +391,7 @@ public sealed class SaveDataLossTests
         var saved = await service.SaveAsync(target, BuildDocuments(), scope, preview =>
         {
             confirmed = true;
-            Assert.Equal(scope, preview.Items);
+            Assert.Equal(scope.CustomReasonCounts, preview.Items.CustomReasonCounts.Where(pair => pair.Value > 0).ToDictionary());
             return Task.FromResult(false);
         });
 
@@ -440,8 +416,8 @@ public sealed class SaveDataLossTests
         });
         Assert.True(saved);
         Assert.NotNull(preview);
-        Assert.Contains(preview.Items, item => item.Category == FileFormatDataLossCategories.Loans);
-        Assert.Contains(preview.Items, item => item.Category == FileFormatDataLossCategories.Entries);
+        Assert.Equal(1, preview.Items["Active loans"]);
+        Assert.Contains(preview.Items.CategoryCounts, pair => pair.Value > 0);
         var text = await File.ReadAllTextAsync(target);
         Assert.Contains("Track.mp3", text);
         Assert.DoesNotContain(StatusMarker, text);
@@ -453,7 +429,7 @@ public sealed class SaveDataLossTests
         var manager = new FileFormatManager([new PlainThirdPartyPlugin()]);
         var scope = CatalogScope();
         var loss = await manager.AssessDataLossAsync("third-party", "catalog.bin", BuildEntries(), scope, CancellationToken.None);
-        Assert.Equal(scope, loss);
+        Assert.Equal(scope.CustomReasonCounts, loss.CustomReasonCounts.Where(pair => pair.Value > 0).ToDictionary());
     }
 
     [Fact]
@@ -462,8 +438,8 @@ public sealed class SaveDataLossTests
         var manager = new FileFormatManager([new ScopeAwarePlugin()]);
         var scope = CatalogScope();
         var loss = await manager.AssessDataLossAsync("scope-aware", "catalog.bin", BuildEntries(), scope, CancellationToken.None);
-        Assert.Contains(loss, item => item.Category == FileFormatDataLossCategories.Entries);
-        Assert.Equal(scope, loss.Skip(1));
+        Assert.Contains(loss.CategoryCounts, pair => pair.Value > 0);
+        Assert.Equal(scope.CustomReasonCounts, loss.CustomReasonCounts);
     }
 
     private static void AssertField(string text, string marker, bool expected) =>
@@ -482,11 +458,12 @@ public sealed class SaveDataLossTests
         return await File.ReadAllTextAsync(path);
     }
 
-    private static IReadOnlyList<FileFormatDataLossItem> CatalogScope() =>
-    [
-        new(FileFormatDataLossCategories.Collections, "virtualCollections", 2, "Favorites, Wishlist"),
-        new(FileFormatDataLossCategories.Loans, "activeLoans", 1, "Alice")
-    ];
+    private static FileFormatDataLossCollection CatalogScope()
+    {
+        var loss = Loss("Virtual collections", 2);
+        loss.Add("Active loans", 1);
+        return loss;
+    }
 
     private static List<CatalogDocument> BuildDocuments() =>
     [
@@ -573,7 +550,7 @@ public sealed class SaveDataLossTests
         }
     }
 
-    private static SkyCD.SDK.Capabilities.IPluginCapability[] CreateProviders() =>
+    private static SkyCD.SDK.Plugins.IPluginCapability[] CreateProviders() =>
     [
         LegacyAscdReaderFixture.CreateReader(),
         new JsonWriterFixture(),
@@ -598,24 +575,22 @@ public sealed class SaveDataLossTests
     public async Task CatalogMetadataLossIsReportedForWriterWithoutPropertySupport()
     {
         var formats = new FileFormatManager([new LossyWriterFixture()]);
-        var catalog = new CatalogItemCollection([], new SkyCD.SDK.Properties.PropertiesCollection
+        var catalog = new CatalogItemCollection([], new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
         {
             ["skycd.tag_definitions"] = new[] { new { id = "favorite", name = "Favorite" } }
         });
-        var loss = await formats.AssessDataLossAsync("lossy-fixture", "catalog.lossy", catalog, [], CancellationToken.None);
-        Assert.Contains(loss, item => item.Category == FileFormatDataLossCategories.CatalogMetadata &&
-            item.Name == "skycd.tag_definitions");
+        var loss = await formats.AssessDataLossAsync("lossy-fixture", "catalog.lossy", catalog, new FileFormatDataLossCollection(), CancellationToken.None);
+        Assert.Equal(1, loss[FileFormatDataLossCategories.CatalogMetadata]);
     }
 
-    private sealed class LossyWriterFixture : IFileWriter
+    private sealed class LossyWriterFixture : IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat =>
             new("lossy-fixture", "Lossy test writer", [".lossy"], [], false, true);
 
-        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        public Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
-                [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Status, 1)]);
+            Task.FromResult(Loss(FileFormatDataLossCategories.EntryStatuses, 1));
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
@@ -632,7 +607,7 @@ public sealed class SaveDataLossTests
         }
     }
 
-    private sealed class PlainThirdPartyPlugin : IFileWriter
+    private sealed class PlainThirdPartyPlugin : IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat =>
             new("third-party", "Third party", [".bin"], [], false, true);
@@ -644,15 +619,14 @@ public sealed class SaveDataLossTests
         }
     }
 
-    private sealed class ScopeAwarePlugin : IFileWriter
+    private sealed class ScopeAwarePlugin : IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat =>
             new("scope-aware", "Scope aware", [".bin"], [], false, true);
 
-        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        public Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
-                [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.Size, 1)]);
+            Task.FromResult(Loss(FileFormatDataLossCategories.EntrySizes, 1));
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {

@@ -1,3 +1,4 @@
+using SkyCD.SDK.FileFormats.DataLoss;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -11,15 +12,15 @@ using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Services;
+
+
+using SkyCD.SDK.Database.Catalog.Items;
+
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Properties;
 using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
-using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
-using SkyCD.SDK.Models;
+using SdkProperties = SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection;
+using SkyCD.SDK.Database.Catalog;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -69,7 +70,7 @@ internal sealed class CatalogWriteSource
             return output with
             {
                 ParentId = document.OriginalParentId ?? output.ParentId,
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection(output.Properties.ToDictionary(property => property.Key,
+                Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(output.Properties.ToDictionary(property => property.Key,
                     property => property.Key == KnownPropertyKeys.LiveSourceConfiguration
                         ? CatalogPropertyProtection.ReadPublicObjectFields(property.Key, property.Value, secretNames)
                         : (secretNames?.Contains(property.Key) == true ||
@@ -95,7 +96,7 @@ internal sealed class CatalogWriteSource
 
     public ICatalog Assessment { get; }
     public ICatalog Output { get; }
-    public IReadOnlyList<FileFormatDataLossItem> TypedPropertyLoss { get; }
+    public FileFormatDataLossCollection TypedPropertyLoss { get; }
 
     public ICatalog CreateAssessmentView(string? fileFormatId) =>
         CreateView(assessmentProjection, originalParents: standalone, assessmentProperties, fileFormatId);

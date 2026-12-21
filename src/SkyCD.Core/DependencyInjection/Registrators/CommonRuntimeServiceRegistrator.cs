@@ -7,8 +7,9 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Core.Versioning;
 using System;
 using System.Collections.Generic;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Plugins;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 
 namespace SkyCD.Core.DependencyInjection.Registrators;
 
@@ -21,8 +22,8 @@ public sealed class CommonRuntimeServiceRegistrator
         registrator.Register(typeof(ILogger<>), typeof(Logger<>), reuse: Reuse.Transient,
             ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<FileFormatManager>(resolver => new FileFormatManager(
-                resolver.Resolve<IEnumerable<IFileReader>>()
-                    .Concat<IPluginCapability>(resolver.Resolve<IEnumerable<IFileWriter>>())
+                resolver.Resolve<IEnumerable<IFileReaderCapability>>()
+                    .Concat<IPluginCapability>(resolver.Resolve<IEnumerable<IFileWriterCapability>>())
                     .Distinct<IPluginCapability>(ReferenceEqualityComparer.Instance),
                 resolver.Resolve<ILogger<FileFormatManager>>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);

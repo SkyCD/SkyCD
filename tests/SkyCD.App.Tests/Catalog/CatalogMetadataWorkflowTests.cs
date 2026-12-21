@@ -1,5 +1,5 @@
 using SkyCD.Core.Media;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,8 +17,8 @@ using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Media.Exceptions;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Scanning.Metadata.Gathering.Exceptions;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -161,7 +161,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Empty(editor.GetMissingFields(mp4.Id));
     }
 
-    private sealed class DescriptionGatherer : IMetadataGatherer
+    private sealed class DescriptionGatherer : IMetadataGathererCapability
     {
         public string SourceId => "description";
         public string DisplayName => "Description";
@@ -214,7 +214,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         public IReadOnlyList<string> LastSourceIds => [Requested[^1]];
 
         private sealed class Gatherer(MetadataFixture fixture, string id,
-            (MetadataGatheringResult Result, (string Key, string Value)[] Facts)[] completed) : IMetadataGatherer
+            (MetadataGatheringResult Result, (string Key, string Value)[] Facts)[] completed) : IMetadataGathererCapability
         {
             public string SourceId => id;
             public string DisplayName => id;
@@ -249,7 +249,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         }
     }
 
-    private sealed class SlowSource(TimeSpan delay) : IMetadataGatherer
+    private sealed class SlowSource(TimeSpan delay) : IMetadataGathererCapability
     {
         public string SourceId => "slow";
 
@@ -558,7 +558,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         Assert.Equal("Office Olympics", Fields(stack, "entry")["Title"]);
     }
 
-    private sealed class RecordingVideoIdentitySource(List<string> order) : IMetadataGatherer
+    private sealed class RecordingVideoIdentitySource(List<string> order) : IMetadataGathererCapability
     {
         public string SourceId => "test-file-identity";
         public bool IsOptIn => true;
@@ -578,7 +578,7 @@ public sealed class CatalogMetadataWorkflowTests : IDisposable
         }
     }
 
-    private sealed class RecordingImdbSource(List<string> order) : IMetadataGatherer
+    private sealed class RecordingImdbSource(List<string> order) : IMetadataGathererCapability
     {
         public string SourceId => "imdb";
         public string DisplayName => "IMDb";

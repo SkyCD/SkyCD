@@ -6,3 +6,23 @@ window:
     native_json_invalid_path: "the record has neither a name nor a valid full path"
     native_json_invalid_parent: "the record has a missing or invalid parent"
     native_json_file_path_conflict: "a file also appears as a folder in the path hierarchy"
+file_formats:
+  data_loss:
+    legacy_virtual_collections: "Virtual collections"
+    legacy_active_loans: "Active loans"
+    legacy_borrowers: "Borrowers"
+    item_line: "{0} ({1:N0})"
+    categories:
+      entries: "Catalog entries"
+      statuses: "Custom statuses"
+      catalog_metadata: "Catalog metadata"
+      entry_ids: "Entry identifiers"
+      entry_parent_ids: "Entry parent relationships"
+      entry_names: "Entry names"
+      entry_kinds: "Entry kinds"
+      entry_sizes: "Entry sizes"
+      entry_statuses: "Entry statuses"
+      entry_properties: "Entry properties"
+      entry_contents_states: "Entry contents states"
+      malformed_entry_properties: "Malformed entry properties"
+      malformed_catalog_properties: "Malformed catalog properties"

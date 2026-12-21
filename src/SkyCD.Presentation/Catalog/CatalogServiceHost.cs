@@ -9,7 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Text.Json;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Properties;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Threading;
@@ -21,13 +21,13 @@ using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.Sources.Live.Configuration;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
+
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -50,10 +50,10 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
     public void Dispose() => independentCatalogs.Dispose();
 
-    internal async Task CreateSourceFolderAsync(ILiveSource selectedSource, int generation, string? parentId,
+    internal async Task CreateSourceFolderAsync(ILiveSourceCapability selectedSource, int generation, string? parentId,
         string name, string folderType,
         IReadOnlyDictionary<string, string?> settings, string? physicalRoot,
-        IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
+        IReadOnlyCollection<(string PluginId, ILiveSourceCapability Source)> sources, CancellationToken cancellationToken)
     {
         var matches = sources.Where(source => source.Source.SupportedFolderTypes.Contains(folderType, StringComparer.Ordinal))
             .ToArray();
@@ -74,10 +74,10 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         await SynchronizeAsync(sources).ConfigureAwait(false);
     }
 
-    internal async Task CreateSourceFolderAsync(ILiveSource selectedSource, int generation, string? parentId,
+    internal async Task CreateSourceFolderAsync(ILiveSourceCapability selectedSource, int generation, string? parentId,
         string name, string folderType,
         ILiveSourceConfigurationModel settings, string? physicalRoot,
-        IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
+        IReadOnlyCollection<(string PluginId, ILiveSourceCapability Source)> sources, CancellationToken cancellationToken)
     {
         var matches = sources.Where(source => source.Source.SupportedFolderTypes.Contains(folderType, StringComparer.Ordinal))
             .ToArray();
@@ -99,7 +99,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     }
 
     internal async Task ReplaceAsync(IAsyncEnumerable<CatalogItem> records,
-        IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources, CancellationToken cancellationToken)
+        IReadOnlyCollection<(string PluginId, ILiveSourceCapability Source)> sources, CancellationToken cancellationToken)
     {
         await new CatalogItemReplacement(catalog, secretNames: resolveSecretNames?.Invoke()).ReplaceAsync(records, cancellationToken).ConfigureAwait(false);
         await SynchronizeAsync(sources).ConfigureAwait(false);
@@ -152,48 +152,58 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
         }
     }
 
+    internal async Task<bool> LiveSourceFileExistsAsync(InternetSourceFile file, CancellationToken cancellationToken)
+    {
+        var (registration, source, item) = await ResolveLiveSourceFileAsync(file, cancellationToken).ConfigureAwait(false);
+        var exists = await source.ExistsAsync(item, cancellationToken).ConfigureAwait(false);
+        if (!registration.IsCurrent) throw new InvalidLiveSourceRegistrationException();
+        return exists;
+    }
+
     internal async Task CopyLiveSourceFileAsync(InternetSourceFile file, Stream destination, CancellationToken cancellationToken)
     {
-        LiveCatalogRegistration registration;
-        IRemoteCatalogFileSession session;
-        string path;
+        var (registration, source, item) = await ResolveLiveSourceFileAsync(file, cancellationToken).ConfigureAwait(false);
+        await source.DownloadAsync(item, destination, cancellationToken).ConfigureAwait(false);
+        if (!registration.IsCurrent) throw new InvalidLiveSourceRegistrationException();
+    }
+
+    private async Task<(LiveCatalogRegistration Registration, IInternetSourceCapability Source, CatalogItem Item)>
+        ResolveLiveSourceFileAsync(InternetSourceFile file, CancellationToken cancellationToken)
+    {
         await synchronization.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (file.CatalogGeneration != catalog.Generation || file.LiveDocumentId is not { } id ||
                 !activeSources.TryGetValue(file.Source.Id, out var source) ||
-                !source.Registration.IsCurrent || source.Source.Type != LiveSourceType.InternetSource ||
-                source.Source is not IRemoteCatalogFileSession files)
-            {
+                !source.Registration.IsCurrent || source.Source is not IInternetSourceCapability internetSource)
                 throw new InvalidLiveSourceRegistrationException();
-            }
 
-            registration = source.Registration;
-            session = files;
-            path = DatabaseGate.Run(registration.Repository.Collection.Database, () =>
+            var registration = source.Registration;
+            var item = DatabaseGate.Run(registration.Repository.Collection.Database, () =>
             {
                 var document = registration.Repository.Get(id) ?? throw new InvalidLiveSourceRegistrationException();
-                return MainWindowViewModel.RequireLiveTransferPath(document, registration);
+                MainWindowViewModel.ValidateLiveTransferRecord(document, registration);
+                var segments = new Stack<string>();
+                segments.Push(document.Name);
+                var parentId = document.ParentId;
+                while (parentId != registration.FolderId && parentId is not null)
+                {
+                    var parent = registration.Repository.Get(parentId) ?? throw new InvalidLiveSourceRegistrationException();
+                    segments.Push(parent.Name);
+                    parentId = parent.ParentId;
+                }
+                return CatalogItemProjection.Read(document) with { Path = string.Join('/', segments) };
             });
+            if (!registration.IsCurrent) throw new InvalidLiveSourceRegistrationException();
+            return (registration, internetSource, item);
         }
         finally
         {
             synchronization.Release();
         }
-
-        if (!registration.IsCurrent)
-        {
-            throw new InvalidLiveSourceRegistrationException();
-        }
-
-        await session.CopyFileToAsync(path, destination, cancellationToken).ConfigureAwait(false);
-        if (!registration.IsCurrent)
-        {
-            throw new InvalidLiveSourceRegistrationException();
-        }
     }
 
-    public async Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSource Source)> sources,
+    public async Task SynchronizeAsync(IReadOnlyCollection<(string PluginId, ILiveSourceCapability Source)> sources,
         CancellationToken cancellationToken = default)
     {
         await synchronization.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -210,7 +220,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                 return;
             }
 
-            var expected = new Dictionary<string, (CatalogItem Folder, string PluginId, ILiveSource Source)>(
+            var expected = new Dictionary<string, (CatalogItem Folder, string PluginId, ILiveSourceCapability Source)>(
                 StringComparer.Ordinal);
 
             if (repository is not null && resolveViewModel().CanWriteLiveSources(repository))
@@ -230,7 +240,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                     var matches = candidates[type].ToArray();
                     if (matches is [var match])
                     {
-                        if (match.Source.Type == LiveSourceType.SourceFactory && !MainWindowViewModel.IsLiveSourceEnabled(folder))
+                        if (match.Source is IFactorySourceCapability && !MainWindowViewModel.IsLiveSourceEnabled(folder))
                         {
                             continue;
                         }
@@ -238,7 +248,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                         try
                         {
                             var record = CatalogItemProjection.ReadLiveSourceFolder(folder, match.Source.ConfigurationModelType);
-                            if (match.Source.Type == LiveSourceType.InternetSource || IsEnabled(record))
+                            if (match.Source is IInternetSourceCapability || IsEnabled(record))
                             {
                                 expected.Add(folder.Id, (record, match.PluginId, match.Source));
                             }
@@ -261,7 +271,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
                                 !ReferenceEquals(next.Source, entry.Value.Source) ||
                                 !Equals(next.Folder.Properties.GetValueOrDefault(MainWindowViewModel.LiveSourceRoot),
                                     entry.Value.Registration.PhysicalRoot) ||
-                                entry.Value.Source.Type == LiveSourceType.InternetSource &&
+                                entry.Value.Source is IInternetSourceCapability &&
                                 IsEnabled(next.Folder) != entry.Value.AutomaticRefresh)
                 .ToArray();
             foreach (var (id, source) in stale)
@@ -297,7 +307,7 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
 
                 var protectedSource = source as IHasSecretProperties;
                 sourceSecrets[pluginId] = new HashSet<string>(protectedSource?.SecretPropertiesNames ?? [], StringComparer.OrdinalIgnoreCase);
-                var registration = new LiveCatalogRegistration(pluginId, id, folder.SourceType!, source.Type, repository, generation,
+                var registration = new LiveCatalogRegistration(pluginId, id, folder.SourceType!, repository, generation,
                     catalog, protectedSource?.SecretPropertiesNames ?? [],
                     folder.Properties.GetValueOrDefault(MainWindowViewModel.LiveSourceRoot) as string);
                 try
@@ -333,12 +343,12 @@ public sealed class CatalogServiceHost(OpenCatalogState catalog, Func<MainWindow
     private static bool IsEnabled(CatalogItem folder) =>
         folder.Properties.GetValue<ILiveSourceConfigurationModel>(KnownPropertyKeys.LiveSourceConfiguration)?.IsEnabled == true;
 
-    private sealed class ActiveSource(ILiveSource source, LiveCatalogRegistration registration, CatalogItem folder,
+    private sealed class ActiveSource(ILiveSourceCapability source, LiveCatalogRegistration registration, CatalogItem folder,
         AppBackgroundServiceHost backgroundServices) : IAppBackgroundService
     {
         private readonly List<IAsyncDisposable> tasks = [];
 
-        public ILiveSource Source => source;
+        public ILiveSourceCapability Source => source;
         public LiveCatalogRegistration Registration => registration;
         public bool AutomaticRefresh => IsEnabled(folder);
 

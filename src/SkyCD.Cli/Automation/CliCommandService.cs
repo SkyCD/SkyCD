@@ -12,13 +12,12 @@ using CommandDotNet;
 using SkyCD.Cli.Enum;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.Cli;
-using SkyCD.SDK.Capabilities.Cli.Exceptions;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Console;
+using SkyCD.SDK.Console.Exceptions;
 
 namespace SkyCD.Cli.Automation;
 
-public sealed class CliCommandService : ICliCommandService
+public sealed class CliCommandService : IConsoleCommandService
 {
     private static readonly IReadOnlyDictionary<string, Type> BuiltInCommandTypeMap = CliHost.GetSystemCommandTypes()
         .ToDictionary(command => command.Path, command => command.Type, StringComparer.OrdinalIgnoreCase);
@@ -29,7 +28,7 @@ public sealed class CliCommandService : ICliCommandService
         this.pluginManager = pluginManager;
     }
 
-    public IReadOnlyList<CliCommandDescriptor> AvailableCommands => DiscoverCommands()
+    public IReadOnlyList<ConsoleCommandDescriptor> AvailableCommands => DiscoverCommands()
         .OrderBy(command => command.Key, StringComparer.OrdinalIgnoreCase)
         .Select(command => BuildDescriptor(command.Key, command.Value))
         .ToArray();
@@ -47,7 +46,7 @@ public sealed class CliCommandService : ICliCommandService
 
         if (CliHost.HasSubcommands(commandType) && arguments?.ContainsKey("args") == true)
         {
-            throw new CliCommandExecutionException(commandPath, (int)CliExitCodes.InvalidArguments,
+            throw new ConsoleCommandExecutionException(commandPath, (int)CliExitCodes.InvalidArguments,
                 "Invoke a subcommand by its full command path.");
         }
 
@@ -82,14 +81,14 @@ public sealed class CliCommandService : ICliCommandService
         if (result.ExitCode != CliExitCodes.Success)
         {
             var diagnostic = stderr.ToString().Trim();
-            throw new CliCommandExecutionException(commandPath, (int)result.ExitCode,
+            throw new ConsoleCommandExecutionException(commandPath, (int)result.ExitCode,
                 string.IsNullOrEmpty(diagnostic) ? "Command failed." : diagnostic,
                 GetCatalogValidationMessage(commandPath, result.ExitCode, diagnostic), jsonOutput, invalidOutput);
         }
 
         if (invalidOutput is not null)
         {
-            throw new CliCommandExecutionException(commandPath, (int)CliExitCodes.CommandFailed,
+            throw new ConsoleCommandExecutionException(commandPath, (int)CliExitCodes.CommandFailed,
                 "The command emitted invalid JSON.", innerException: invalidOutput);
         }
 
@@ -117,10 +116,10 @@ public sealed class CliCommandService : ICliCommandService
         };
     }
 
-    private static CliCommandExecutionException UnknownCommand(string commandPath)
+    private static ConsoleCommandExecutionException UnknownCommand(string commandPath)
         => new(commandPath, (int)CliExitCodes.InvalidArguments, $"Unknown command '{commandPath}'.");
 
-    private static CliCommandDescriptor BuildDescriptor(string commandPath, Type commandType)
+    private static ConsoleCommandDescriptor BuildDescriptor(string commandPath, Type commandType)
     {
         var schema = CreateInputSchemaFromCommandType(commandType);
         if (schema["properties"] is JsonObject properties)
@@ -137,7 +136,7 @@ public sealed class CliCommandService : ICliCommandService
 
         var description = CliText.ResolveHelp(commandType.GetCustomAttribute<CommandAttribute>()?.Description,
             CultureInfo.GetCultureInfo("en"));
-        return new CliCommandDescriptor(commandPath, description, schema, CreateOutputSchema(commandPath));
+        return new ConsoleCommandDescriptor(commandPath, description, schema, CreateOutputSchema(commandPath));
     }
 
     private static JsonObject CreateOutputSchema(string commandPath)
@@ -380,12 +379,12 @@ public sealed class CliCommandService : ICliCommandService
     private IReadOnlyDictionary<string, Type> DiscoverCommands()
     {
         var commands = BuiltInCommandTypeMap
-            .Where(command => typeof(ISupportsJsonOutput).IsAssignableFrom(command.Value))
+            .Where(command => typeof(IConsoleCommandJsonOutput).IsAssignableFrom(command.Value))
             .ToDictionary(command => command.Key, command => command.Value, StringComparer.OrdinalIgnoreCase);
         using var registry = CliHost.CreateCommandRegistry(pluginManager?.Plugins ?? Array.Empty<DiscoveredPlugin>());
         foreach (var command in registry.RegisteredCommands)
         {
-            if (command.CommandInstance is ISupportsJsonOutput && !BuiltInCommandTypeMap.ContainsKey(command.CommandPath))
+            if (command.CommandInstance is IConsoleCommandJsonOutput && !BuiltInCommandTypeMap.ContainsKey(command.CommandPath))
             {
                 commands.TryAdd(command.CommandPath, command.CommandInstance.GetType());
             }

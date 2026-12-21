@@ -1,16 +1,17 @@
 using System;
 using Avalonia.Controls;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.UI.Configuration;
+
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.Sources.Live.Configuration;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 
@@ -28,7 +29,7 @@ public class AddToListCaptureSourceTests
         public MediaDriveInfo? GetDrive(string drivePathOrName) => null;
     }
 
-    private sealed class SetupProvider : ILiveSource
+    private sealed class SetupProvider : IFactorySourceCapability
     {
         public int Disposals { get; private set; }
         public bool Invalid { get; set; }
@@ -40,7 +41,6 @@ public class AddToListCaptureSourceTests
             public bool IsEnabled { get; init; } = true;
             public string? AccountId { get; init; }
         }
-        public LiveSourceType Type => LiveSourceType.SourceFactory;
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["file", "camera", "mjpeg"];
         public Task RegisterAsync(CatalogItem folder, CancellationToken cancellationToken) =>
             Task.CompletedTask;

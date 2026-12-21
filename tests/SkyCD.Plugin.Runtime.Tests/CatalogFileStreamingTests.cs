@@ -1,5 +1,5 @@
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Collections;
+
+using SkyCD.SDK.Database.Catalog.Items;
 using System;
 using System.Collections;
 using System.Collections.Concurrent;
@@ -14,13 +14,15 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.SDK.Plugins;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -159,7 +161,7 @@ public sealed class CatalogFileStreamingTests
     {
         var encryption = EncryptedPropertyService.Instance;
         var written = new List<CatalogItem>();
-        var properties = new SkyCD.SDK.Properties.PropertiesCollection { ["tags"] = new[] { "marked" } };
+        var properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection { ["tags"] = new[] { "marked" } };
         var records = new[]
         {
             NewRecord("one"),
@@ -204,7 +206,7 @@ public sealed class CatalogFileStreamingTests
                 token.ThrowIfCancellationRequested();
                 yield return record with
                 {
-                    Properties = new SkyCD.SDK.Properties.PropertiesCollection
+                    Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
                     {
                         [SecretName] = encryption.Parse(SecretName, record.Properties[SecretName])
                     }
@@ -245,7 +247,7 @@ public sealed class CatalogFileStreamingTests
     private static CatalogItem NewRecord(string id) =>
         new(id, id, CatalogItemKind.File)
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = Secret, ["public"] = id }
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection { [SecretName] = Secret, ["public"] = id }
         };
 
     private sealed class FailingRepository(IAsyncEnumerable<CatalogItem> records) : ICatalog, ICatalogItemsCollection
@@ -253,7 +255,7 @@ public sealed class CatalogFileStreamingTests
         public event EventHandler<CatalogItem>? Changed { add { } remove { } }
 
         public string Id => string.Empty;
-        public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
+        public SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection Properties { get; } = new();
         public ICatalogItemsCollection Items => this;
         public Type ElementType => throw SourceFailed();
         public Expression Expression => throw SourceFailed();
@@ -273,7 +275,7 @@ public sealed class CatalogFileStreamingTests
         public string[] SecretPropertiesNames => [SecretName];
     }
 
-    private sealed class ReadOnlyFormat(FileFormatDescriptor descriptor) : IFileReader
+    private sealed class ReadOnlyFormat(FileFormatDescriptor descriptor) : IFileReaderCapability
     {
         public FileFormatDescriptor SupportedFormat { get; } = descriptor;
 
@@ -284,7 +286,7 @@ public sealed class CatalogFileStreamingTests
     private sealed class TypedFormat(
         Func<string, CancellationToken, IAsyncEnumerable<CatalogItem>>? read = null,
         Func<string, ICatalog, CancellationToken, Task>? write = null)
-        : IFileReader, IFileWriter
+        : IFileReaderCapability, IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat { get; } = new("typed", "Typed", [".catalog"], [], true, true);
 

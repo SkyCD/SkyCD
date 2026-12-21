@@ -10,9 +10,9 @@ using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -40,9 +40,9 @@ public sealed class PluginManagerLoadingTests : IDisposable
         pluginManager.Discover(_root, new Version(3, 0, 0));
 
         Assert.Contains(pluginManager.Plugins, plugin => plugin.Id == "tests.runtime.assembly-plugin");
-        Assert.Single(pluginManager.GetCapabilities<ILiveSource>());
-        Assert.NotEmpty(pluginManager.GetCapabilities<IFileReader>());
-        var metadataCapabilities = pluginManager.GetCapabilities<IMetadataGatherer>();
+        Assert.Single(pluginManager.GetCapabilities<ILiveSourceCapability>());
+        Assert.NotEmpty(pluginManager.GetCapabilities<IFileReaderCapability>());
+        var metadataCapabilities = pluginManager.GetCapabilities<IMetadataGathererCapability>();
         Assert.Contains(metadataCapabilities, capability => capability is FakeMediaCapability);
         Assert.Contains(metadataCapabilities, capability => capability is ProbeAcceptingMetadataCapability);
         Assert.Contains(metadataCapabilities, capability => capability is ProbeRejectingMetadataCapability);
@@ -52,13 +52,13 @@ public sealed class PluginManagerLoadingTests : IDisposable
         pluginManager.SavePluginEnabledStates([("tests.runtime.assembly-plugin", false)]);
         pluginManager.Discover(_root, new Version(3, 0, 0));
 
-        Assert.Empty(pluginManager.GetCapabilities<ILiveSource>());
-        Assert.Empty(pluginManager.GetCapabilities<IFileReader>());
-        Assert.Empty(pluginManager.GetCapabilities<IMetadataGatherer>());
+        Assert.Empty(pluginManager.GetCapabilities<ILiveSourceCapability>());
+        Assert.Empty(pluginManager.GetCapabilities<IFileReaderCapability>());
+        Assert.Empty(pluginManager.GetCapabilities<IMetadataGathererCapability>());
 
         pluginManager.SavePluginEnabledStates([("tests.runtime.assembly-plugin", true)]);
         pluginManager.Discover(_root, new Version(4, 0, 0));
-        Assert.Empty(pluginManager.GetCapabilities<IMetadataGatherer>());
+        Assert.Empty(pluginManager.GetCapabilities<IMetadataGathererCapability>());
     }
 
     [Fact]
@@ -74,13 +74,13 @@ public sealed class PluginManagerLoadingTests : IDisposable
 
         manager.Discover(pluginPath, hostVersion);
         Assert.True(Assert.Single(manager.GetPluginDescriptors()).IsEnabled);
-        Assert.Single(manager.GetCapabilities<ILiveSource>());
+        Assert.Single(manager.GetCapabilities<ILiveSourceCapability>());
         manager.SavePluginEnabledStates([(pluginId, false)]);
         manager.Discover(pluginPath, hostVersion);
         var disabled = Assert.Single(manager.GetPluginDescriptors());
         Assert.False(disabled.IsEnabled);
         Assert.True(disabled.IsAvailable);
-        Assert.Empty(manager.GetCapabilities<ILiveSource>());
+        Assert.Empty(manager.GetCapabilities<ILiveSourceCapability>());
 
         manager.Discover(missingPath, hostVersion);
         var unavailable = Assert.Single(manager.GetPluginDescriptors());
@@ -91,11 +91,11 @@ public sealed class PluginManagerLoadingTests : IDisposable
         var rediscovered = Assert.Single(manager.GetPluginDescriptors());
         Assert.False(rediscovered.IsEnabled);
         Assert.True(rediscovered.IsAvailable);
-        Assert.Empty(manager.GetCapabilities<ILiveSource>());
+        Assert.Empty(manager.GetCapabilities<ILiveSourceCapability>());
 
         manager.SavePluginEnabledStates([(pluginId, true)]);
         manager.Discover(pluginPath, hostVersion);
-        Assert.Single(manager.GetCapabilities<ILiveSource>());
+        Assert.Single(manager.GetCapabilities<ILiveSourceCapability>());
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class PluginManagerLoadingTests : IDisposable
         var descriptor = Assert.Single(manager.GetPluginDescriptors());
         Assert.False(descriptor.IsEnabled);
         Assert.True(descriptor.IsAvailable);
-        Assert.Empty(manager.GetCapabilities<ILiveSource>());
+        Assert.Empty(manager.GetCapabilities<ILiveSourceCapability>());
     }
 
     [Fact]

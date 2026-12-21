@@ -17,7 +17,7 @@ Four independently discovered capabilities in one assembly:
 |---|---|---|
 | Normalized tags and stream facts | `AudioMetadataPlugin : IMediaMetadataCapability` | `skycd.audio.metadata` v1 |
 | Embedded cover art | `AudioCoverArtPlugin : IMediaPreviewCapability` | `skycd.audio.preview` v1 |
-| Audio CD disc and track identification | `AudioCdMetadataPlugin : IMetadataGatherer` | `skycd.audio-cd.disc` / `skycd.audio-cd.track` v1 |
+| Audio CD disc and track identification | `AudioCdMetadataPlugin : IMetadataGathererCapability` | `skycd.audio-cd.disc` / `skycd.audio-cd.track` v1 |
 | Audio CD Options page | `AudioCdConfigurationPlugin : IPluginConfigurationCapability<TSettings>` | `skycd.audio-cd.settings` |
 
 The file-level capabilities claim extensions `.mp3`, `.flac`, `.ogg`, `.oga`, `.m4a`, `.m4b` and MIME types

@@ -2,23 +2,23 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.FileSystem.Temporary;
 using Zio;
 using Zio.FileSystems;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
-internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
+internal sealed class PluginTemporaryFileService : ITemporaryFileService
 {
     internal static PluginTemporaryFileService Instance { get; } = new();
 
-    public IPluginTemporaryFileLease Create(string fileName)
+    public ITemporaryFileLease Create(string fileName)
     {
         ValidateFileName(fileName);
         return new TemporaryFile(Directory.CreateTempSubdirectory("skycd-plugin-"), fileName);
     }
 
-    public IPluginTemporaryDirectoryLease CreateDirectory(string? parentDirectory = null)
+    public ITemporaryDirectoryLease CreateDirectory(string? parentDirectory = null)
     {
         if (parentDirectory is null)
         {
@@ -39,7 +39,7 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
         return new TemporaryDirectory(directory);
     }
 
-    public async Task<IPluginTemporaryFileLease> CopyFromAsync(
+    public async Task<ITemporaryFileLease> CopyFromAsync(
         Stream source, string fileName, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -70,7 +70,7 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
         }
     }
 
-    private sealed class TemporaryDirectory : IPluginTemporaryDirectoryLease
+    private sealed class TemporaryDirectory : ITemporaryDirectoryLease
     {
         private readonly DirectoryInfo directory;
         private readonly SubFileSystem fileSystem;
@@ -144,7 +144,7 @@ internal sealed class PluginTemporaryFileService : IPluginTemporaryFileService
         }
     }
 
-    private sealed class TemporaryFile(DirectoryInfo directory, string fileName) : IPluginTemporaryFileLease
+    private sealed class TemporaryFile(DirectoryInfo directory, string fileName) : ITemporaryFileLease
     {
         public string Path { get; } = System.IO.Path.Combine(directory.FullName, fileName);
 

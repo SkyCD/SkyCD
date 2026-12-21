@@ -2,9 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.AutoTranslation;
+using SkyCD.SDK.Localization.AutomaticTranslation;
 using SkyCD.SDK.Localization;
-using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Runtime.Managers;
 

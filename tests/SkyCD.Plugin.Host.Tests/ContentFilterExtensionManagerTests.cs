@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.ContentFiltering;
+using SkyCD.SDK.Scanning.ContentFiltering;
 using SkyCD.Plugin.Host.Filtering;
 using Xunit;
 

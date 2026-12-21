@@ -16,7 +16,6 @@ using DryIoc;
 using Microsoft.Extensions.Logging;
 using SkyCD.App.Connectivity;
 using SkyCD.App.Icons;
-using SkyCD.App.InternetSources;
 using SkyCD.App.PluginHost;
 using SkyCD.App.Views;
 using SkyCD.App.Marketplace;
@@ -32,11 +31,12 @@ using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Sources;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.UI.Catalog.Columns;
+using SkyCD.SDK.UI.Configuration;
 using SkyCD.Plugin.Runtime.Configuration;
-using SkyCD.SDK.Capabilities.Ui;
+
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
@@ -50,12 +50,15 @@ using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Host.Menu;
-using SkyCD.SDK.Capabilities.Media;
+
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.UI.Localization;
 using SkyCD.Presentation.Localization;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Console;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.Networking;
+using SkyCD.SDK.UI;
+using SkyCD.SDK.UI.StatusBar;
 
 namespace SkyCD.App;
 
@@ -94,7 +97,7 @@ public partial class App : Avalonia.Application
                 lastOpenedCatalogPath = appServiceProvider.Resolve<RepositoryManager>().For<CatalogWorkingStateDocument>()
                     .Get(CatalogWorkingStateDocument.DocumentId)?.LastOpenedCatalogPath;
                 LocalizationService.Current.SetLanguage(options.Language);
-                RemoteCatalogMessages.Provider = new LocalizationRemoteCatalogMessageProvider();
+
                 StatusIconCatalog.RegisterKeys(StatusIconResolver.GetAllKeys());
                 InitializePlugins(appServiceProvider.Resolve<RepositoryManager>());
                 InitializeDefaultStatuses(appServiceProvider.Resolve<RepositoryManager>());
@@ -234,7 +237,6 @@ public partial class App : Avalonia.Application
             ResolveActiveCatalog, ServiceProvider.ResolveHost<DesktopStatusBarService>(),
             () => ApplicationLifetime as IClassicDesktopStyleApplicationLifetime));
         ServiceProvider.RegisterInstance<IFileFormatService>(exportHost.FileFormats);
-        ServiceProvider.RegisterInstance<SkyCD.SDK.Capabilities.Menu.IHostCommandApi>(new HostMenuCommands(ResolveActiveCatalog));
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
         ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
@@ -243,7 +245,7 @@ public partial class App : Avalonia.Application
         pluginManager.PluginsChanged += (_, _) => Dispatcher.UIThread.Post(async () =>
             await SynchronizeLiveSourcesAsync(pluginManager));
         // Staged catalog installs and updates become visible to assembly discovery only here, before the scan.
-        ServiceProvider.RegisterInstance<ICliCommandService>(new CliCommandService(pluginManager));
+        ServiceProvider.RegisterInstance<IConsoleCommandService>(new CliCommandService(pluginManager));
         AppOptionsMigration.MigrateAppOptions(appOptionsRepository, options,
             ServiceProvider.Resolve<PluginConfigurationStore>());
         var synchronizer = appServiceProvider.Resolve<PluginRuntimeSynchronizer>();
@@ -273,11 +275,11 @@ public partial class App : Avalonia.Application
         var plugins = ServiceProvider.Resolve<PluginManager>();
         viewModel.RefreshMediaServices(ServiceProvider.Resolve<MediaExtensionManager>(),
             ServiceProvider.Resolve<IMediaRootMetadataProvider>(), ServiceProvider.Resolve<IndexWorkItemSequence>(),
-            plugins.GetCapabilities<ICatalogFileSource>(), CatalogSaveHostApi.GetCatalogSecretPropertyNames(plugins));
+            plugins.GetCapabilities<ICatalogFileSourceCapability>(), CatalogSaveHostApi.GetCatalogSecretPropertyNames(plugins));
     }
 
-    internal static IReadOnlyCollection<(string PluginId, ILiveSource Source)> GetLiveSources(PluginManager manager) =>
-        manager.Plugins.SelectMany(plugin => plugin.Capabilities.OfType<ILiveSource>()
+    internal static IReadOnlyCollection<(string PluginId, ILiveSourceCapability Source)> GetLiveSources(PluginManager manager) =>
+        manager.Plugins.SelectMany(plugin => plugin.Capabilities.OfType<ILiveSourceCapability>()
             .Select(source => (plugin.Id, source))).ToArray();
 
     private void OnLiveSourceFoldersChanged(object? sender, EventArgs args)
@@ -306,20 +308,14 @@ public partial class App : Avalonia.Application
         appServiceProvider.Resolve<MediaExtensionManager>().SetExtensionMimeTypeResolver(mimeTypes.ResolveExtension);
     }
 
-    private sealed class HostMenuCommands(Func<MainWindowViewModel> resolveCatalog) : SkyCD.SDK.Capabilities.Menu.IHostCommandApi
-    {
-        public Task NavigateToNodeAsync(long nodeId, CancellationToken cancellationToken = default) =>
-            resolveCatalog().ReportCaptureMessageAsync(LocalizationService.Current.Format(TextKeys.NavigatedToNode, nodeId), cancellationToken);
-
-        public Task NotifyAsync(string message, CancellationToken cancellationToken = default) =>
-            resolveCatalog().ReportCaptureMessageAsync(message, cancellationToken);
-    }
-
     internal sealed class UserInterfaceService(Func<MainWindowViewModel> resolveCatalog,
         DesktopStatusBarService statusBar, Func<IClassicDesktopStyleApplicationLifetime?> resolveDesktop) : IUserInterfaceService
     {
         public IReadOnlyList<IDetailsColumn> AvailableDetailsColumns => resolveCatalog().GetDetailsColumns()
             .Where(column => column.SupportedExpressions.Count > 0).ToArray();
+
+        public Task NotifyAsync(string message, CancellationToken cancellationToken = default) =>
+            resolveCatalog().ReportCaptureMessageAsync(message, cancellationToken);
 
         public IDisposable ShowStatusMessage(string text) => statusBar.ShowMessage(text);
 

@@ -4,12 +4,12 @@ Install **GenDesc** from the SkyCD Marketplace to use its template editor and ge
 
 Description generators such as GenDesc templates render user-editable text from facts
 collected on public web sites. The site lookup itself is not part of the generator: each
-site is a separate `Metadata` plugin that implements `IMetadataGatherer`, so
+site is a separate `Metadata` plugin that implements `IMetadataGathererCapability`, so
 every source can be installed, disabled, replaced and versioned on its own.
 
 ## Host aggregate
 
-`IMetadataGatherer` (namespace `SkyCD.SDK.Capabilities.Media`) exposes:
+`IMetadataGathererCapability` (namespace `SkyCD.SDK.Scanning.Metadata.Gathering`) exposes:
 
 - a stable `SourceId` (`wikipedia`, `imdb`, `anidb`, `ann`), shared with saved
   generator settings and template variables;
@@ -21,7 +21,7 @@ every source can be installed, disabled, replaced and versioned on its own.
   `MetadataGatheringResult.Failure`. Caller cancellation propagates.
 
 Online providers use the `Lookup` scope. Providers that offer candidates in the Fill missing
-data wizard also implement `IProvidesMetadataSuggestions`.
+data wizard also implement `IMetadataSuggestionsCapability`.
 
 `OnlineMetadataExtensionManager` (host) aggregates enabled sources and resolves their
 prerequisites. Plugins can declare `SkyCD.Metadata.Priority` (integer, default zero)

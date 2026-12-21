@@ -1,10 +1,10 @@
 using CommandDotNet;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 
 namespace SkyCD.Plugin.Sample.HostFixture;
 
 [Command("fixture-records")]
-public sealed class HostFixtureCliCommand : ICliPluginCapability, ISupportsJsonOutput
+public sealed class HostFixtureCliCommand : IConsolePluginCapability, IConsoleCommandJsonOutput
 {
     public bool JsonOutput { get; set; }
 

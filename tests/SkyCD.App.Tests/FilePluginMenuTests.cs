@@ -1,6 +1,6 @@
 using SkyCD.TestSupport;
 using System;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -10,10 +10,11 @@ using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.UI.Menu;
+
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 

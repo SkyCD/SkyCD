@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using static SkyCD.App.Tests.DataLossFixture;
 using SkyCD.Core.Catalog;
 using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.Catalog;
@@ -12,7 +14,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Plugin.FileFormat.LegacySkyCD;
 #endif
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 using Xunit;
@@ -22,7 +24,7 @@ namespace SkyCD.App.Tests;
 public sealed class BinaryScdNameLossTests
 {
     private const string FormatId = "legacy-scd-binary";
-    private const string NameLoss = FileFormatDataLossFields.Windows1252Names;
+    private const string NameLoss = "plugins.fileformat.legacyskycd.data_loss.binary_name_encoding";
 
 #if MARKETPLACE_CONFORMANCE
     [Fact]
@@ -40,7 +42,7 @@ public sealed class BinaryScdNameLossTests
         ];
         CatalogSavePreview? preview = null;
 
-        var saved = await saver.SaveAsync(target, entries, [], loss =>
+        var saved = await saver.SaveAsync(target, entries, new FileFormatDataLossCollection(), loss =>
         {
             preview = loss;
             return Task.FromResult(false);
@@ -49,12 +51,9 @@ public sealed class BinaryScdNameLossTests
         Assert.False(saved);
         Assert.Equal("unchanged", File.ReadAllText(target));
         Assert.NotNull(preview);
-        var item = Assert.Single(preview.Items, candidate => candidate.Name == NameLoss);
-        Assert.Equal(FileFormatDataLossCategories.Entries, item.Category);
-        Assert.Equal(2, item.AffectedCount);
-        Assert.StartsWith(entries[0].Name + " → ", item.Sample);
+        Assert.Equal(2, preview.Items[NameLoss]);
 
-        Assert.True(await saver.SaveAsync(target, entries, [], _ => Task.FromResult(true),
+        Assert.True(await saver.SaveAsync(target, entries, new FileFormatDataLossCollection(), _ => Task.FromResult(true),
             selectedFormatId: FormatId));
         var reopened = await new CatalogLoadService(formats).LoadAsync(target,
             (payload, _) => CatalogImportTests.Extract(payload!), new Progress<int>(_ => { }));
@@ -64,21 +63,14 @@ public sealed class BinaryScdNameLossTests
         Assert.DoesNotContain(entries[0].Name, paths);
         Assert.DoesNotContain(entries[1].Name, paths);
         Assert.Contains(entries[2].Name, paths);
-        Assert.Contains(item.Sample![(entries[0].Name.Length + " → ".Length)..], paths);
 
         var textPath = workspace.GetPath("catalog-text.scd");
-        Assert.True(await saver.SaveAsync(textPath, entries, [], loss =>
+        Assert.True(await saver.SaveAsync(textPath, entries, new FileFormatDataLossCollection(), loss =>
         {
-            Assert.DoesNotContain(loss.Items, candidate => candidate.Name == NameLoss);
+            Assert.Equal(0, loss.Items.CustomReasonCounts.GetValueOrDefault(NameLoss));
             return Task.FromResult(true);
         }, selectedFormatId: "legacy-scd"));
     }
 
 #endif
-    [Theory]
-    [InlineData("en", "Entry names changed by Windows-1252 encoding")]
-    [InlineData("lt", "Įrašų pavadinimai, kuriuos pakeis „Windows-1252“ koduotė")]
-    public void BinaryNameLossLabelIsTranslated(string culture, string expected) =>
-        Assert.Equal(expected, LocalizationService.Current.Get(AppUiKeys.DataLossFieldWindows1252Names,
-            CultureInfo.GetCultureInfo(culture)));
 }

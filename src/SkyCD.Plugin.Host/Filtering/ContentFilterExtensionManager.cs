@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.ContentFiltering;
+using SkyCD.SDK.Scanning.ContentFiltering;
 using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Plugin.Host.Filtering;

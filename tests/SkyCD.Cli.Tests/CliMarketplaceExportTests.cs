@@ -12,9 +12,9 @@ using CommandDotNet;
 using Couchbase.Lite;
 using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Cli.Enum;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Cli;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.Console;
+
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;

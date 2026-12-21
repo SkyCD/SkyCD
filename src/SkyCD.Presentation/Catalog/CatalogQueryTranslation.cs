@@ -6,8 +6,8 @@ using Parameters = Couchbase.Lite.Query.Parameters;
 using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Exceptions;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Models;
+
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Presentation.Catalog;
 

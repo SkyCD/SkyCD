@@ -6,13 +6,15 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using DryIoc;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.Sources;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.Sources.Live.Configuration;
+using SkyCD.SDK.FileFormats.Reading;
 using SkyCD.Plugin.Runtime.Factories;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -24,20 +26,20 @@ public sealed class StoreCapabilityTests
         // The implementation lives in a different assembly from the SDK contracts.
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
         var store = Assert.Single(plugin.Capabilities.OfType<StoreCapability>());
-        Assert.Contains(plugin.Capabilities, capability => capability is IFileReader);
+        Assert.Contains(plugin.Capabilities, capability => capability is IFileReaderCapability);
         using var container = new Container();
         plugin.RegisterPluginServices(container);
 
-        Assert.Same(store, container.ResolveMany<ILiveSource>().Distinct().Single());
-        Assert.Same(store, container.Resolve<ILiveSource>(serviceKey: typeof(ILiveSource)));
-        Assert.Same(store, container.Resolve<ICatalogFileSource>(serviceKey: typeof(ICatalogFileSource)));
+        Assert.Same(store, container.ResolveMany<ILiveSourceCapability>().Distinct().Single());
+        Assert.Same(store, container.Resolve<ILiveSourceCapability>(serviceKey: typeof(ILiveSourceCapability)));
+        Assert.Same(store, container.Resolve<ICatalogFileSourceCapability>(serviceKey: typeof(ICatalogFileSourceCapability)));
 
         using var cancellation = new CancellationTokenSource();
         var folder = new CatalogItem("folder", "Store", CatalogItemKind.Folder);
-        await container.ResolveMany<ILiveSource>().Distinct().Single().RegisterAsync(folder, cancellation.Token);
+        await container.ResolveMany<ILiveSourceCapability>().Distinct().Single().RegisterAsync(folder, cancellation.Token);
 
         var file = new CatalogItem("file", "File", CatalogItemKind.File);
-        await using var stream = await container.ResolveMany<ICatalogFileSource>().Distinct().Single()
+        await using var stream = await container.ResolveMany<ICatalogFileSourceCapability>().Distinct().Single()
             .OpenCatalogItemAsStreamAsync(file, cancellation.Token);
         Assert.True(stream.CanRead);
         await store.UnregisterAsync(folder.Id, cancellation.Token);
@@ -51,7 +53,7 @@ public sealed class StoreCapabilityTests
 
 }
 
-public sealed class StoreCapability : ILiveSource
+public sealed class StoreCapability : IInternetSourceCapability
 {
     public List<string> Calls { get; } = [];
     public List<CancellationToken> Tokens { get; } = [];
@@ -63,7 +65,6 @@ public sealed class StoreCapability : ILiveSource
         public bool IsEnabled { get; init; } = true;
     }
 
-    public LiveSourceType Type => LiveSourceType.InternetSource;
     public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.store"];
 
     public Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath,
@@ -81,6 +82,15 @@ public sealed class StoreCapability : ILiveSource
         await RecordAsync("open", cancellationToken);
         return new MemoryStream();
     }
+
+    public async Task<bool> ExistsAsync(CatalogItem item, CancellationToken cancellationToken = default)
+    {
+        await RecordAsync("exists", cancellationToken);
+        return true;
+    }
+
+    public Task DownloadAsync(CatalogItem item, Stream destination, CancellationToken cancellationToken = default) =>
+        RecordAsync("download", cancellationToken);
 
     private Task RecordAsync(string operation, CancellationToken token)
     {

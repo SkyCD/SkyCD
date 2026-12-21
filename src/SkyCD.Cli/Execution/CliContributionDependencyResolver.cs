@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using CommandDotNet;
 using CommandDotNet.Builders;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 
 namespace SkyCD.Cli.Execution;
 
@@ -34,7 +34,7 @@ internal sealed class CliContributionDependencyResolver(object commandInstance) 
 
     private object ApplyJsonOutput(object instance)
     {
-        if (commandInstance is ISupportsJsonOutput root && instance is ISupportsJsonOutput command)
+        if (commandInstance is IConsoleCommandJsonOutput root && instance is IConsoleCommandJsonOutput command)
         {
             command.JsonOutput = root.JsonOutput;
         }

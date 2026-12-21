@@ -1,4 +1,4 @@
-using SkyCD.SDK.Services;
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,9 +8,11 @@ using System.Threading.Tasks;
 using DryIoc;
 using Avalonia.Platform.Storage;
 using SkyCD.Database.CouchbaseLite;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Plugins;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
+
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -21,7 +23,7 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Repositories;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -231,7 +233,7 @@ public sealed class RuntimeCoverageTests
     {
     }
 
-    private class FakeFileReader(FileFormatDescriptor descriptor) : IFileReader
+    private class FakeFileReader(FileFormatDescriptor descriptor) : IFileReaderCapability
     {
         public FileFormatDescriptor SupportedFormat { get; } = descriptor;
 
@@ -240,7 +242,7 @@ public sealed class RuntimeCoverageTests
     }
 
     private sealed class FakeFileFormatCapability(FileFormatDescriptor descriptor)
-        : FakeFileReader(descriptor), IFileWriter
+        : FakeFileReader(descriptor), IFileWriterCapability
     {
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {

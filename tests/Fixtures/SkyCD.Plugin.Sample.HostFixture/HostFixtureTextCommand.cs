@@ -1,10 +1,10 @@
 using CommandDotNet;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 
 namespace SkyCD.Plugin.Sample.HostFixture;
 
 [Command("fixture-text")]
-public sealed class HostFixtureTextCommand : ICliPluginCapability
+public sealed class HostFixtureTextCommand : IConsolePluginCapability
 {
     [DefaultCommand]
     public int Execute()

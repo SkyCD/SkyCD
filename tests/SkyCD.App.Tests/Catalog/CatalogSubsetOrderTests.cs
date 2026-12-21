@@ -1,3 +1,4 @@
+using SkyCD.SDK.FileFormats.DataLoss;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,7 +8,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.FileFormats;
+
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -31,7 +32,7 @@ public sealed class CatalogSubsetOrderTests
 
         const string catalogName = "catalog.json";
         var catalogPath = workspace.GetPath(catalogName);
-        await new CatalogSaveService(formats).ExportAsync(catalogPath, plugin.SupportedFormat.FormatId, documents, []);
+        await new CatalogSaveService(formats).ExportAsync(catalogPath, plugin.SupportedFormat.FormatId, documents, new FileFormatDataLossCollection());
         var text = await File.ReadAllTextAsync(catalogPath);
         var firstName = documents.Single(document => document.Id == "2").Name;
         var secondName = documents.Single(document => document.Id == "10").Name;

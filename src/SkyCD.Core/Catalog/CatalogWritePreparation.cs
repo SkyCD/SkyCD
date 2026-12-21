@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,11 +7,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats.DataLoss;
 using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
-using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
-using SkyCD.SDK.Models;
+using SdkProperties = SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Core.Catalog;
 
@@ -36,9 +36,9 @@ internal static class CatalogWritePreparation
         return rows;
     }
 
-    internal static async Task<IReadOnlyList<FileFormatDataLossItem>> AssessAsync(
+    internal static async Task<FileFormatDataLossCollection> AssessAsync(
         FileFormatManager formats, string formatId, string path, IReadOnlyList<CatalogDocument> documents,
-        List<Dictionary<string, object?>> rows, IReadOnlyList<FileFormatDataLossItem> lossScopeItems,
+        List<Dictionary<string, object?>> rows, FileFormatDataLossCollection lossScopeItems,
         CancellationToken cancellationToken,
         DocumentProperties? catalogProperties = null, IReadOnlySet<string>? secretNames = null)
     {
@@ -57,42 +57,17 @@ internal static class CatalogWritePreparation
             AddMalformedTypedPropertyLoss(loss, documents), catalogProperties);
     }
 
-    internal static IReadOnlyList<FileFormatDataLossItem> TypedPropertyLoss(IEnumerable<CatalogDocument> documents,
+    internal static FileFormatDataLossCollection TypedPropertyLoss(IEnumerable<CatalogDocument> documents,
         DocumentProperties? catalogProperties = null) =>
         CatalogPropertiesProjection.AddMalformedTypedPropertyLoss(
-            AddMalformedTypedPropertyLoss([], documents), catalogProperties);
+            AddMalformedTypedPropertyLoss(new FileFormatDataLossCollection(), documents), catalogProperties);
 
-    internal static IReadOnlyList<FileFormatDataLossItem> AddMalformedTypedPropertyLoss(
-        IReadOnlyList<FileFormatDataLossItem> items, IEnumerable<CatalogDocument> documents)
+    internal static FileFormatDataLossCollection AddMalformedTypedPropertyLoss(
+        FileFormatDataLossCollection items, IEnumerable<CatalogDocument> documents)
     {
-        var counts = new Dictionary<string, (int Count, string? Sample)>(StringComparer.Ordinal);
-        foreach (var document in documents)
-        {
-            foreach (var key in document.Properties.MalformedTypedPropertyKeys)
-            {
-                var current = counts.GetValueOrDefault(key);
-                counts[key] = (current.Count + 1, current.Sample ?? document.Name);
-            }
-        }
-
-        if (counts.Count == 0)
-        {
-            return items;
-        }
-
-        var assessed = items.Select(item => (item.Category, item.Name)).ToHashSet();
-        var result = new List<FileFormatDataLossItem>(items);
-        foreach (var (key, entry) in counts.OrderBy(pair => pair.Key, StringComparer.Ordinal))
-        {
-            var name = FileFormatDataLossFields.PropertyKeyPrefix + key;
-            if (assessed.Add((FileFormatDataLossCategories.Entries, name)))
-            {
-                result.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries, name,
-                    entry.Count, entry.Sample));
-            }
-        }
-
-        return result;
+        items.Add(FileFormatDataLossCategories.MalformedEntryProperties,
+            documents.Sum(document => (long)document.Properties.MalformedTypedPropertyKeys.Count));
+        return items;
     }
 
     internal static SdkProperties BuildProperties(

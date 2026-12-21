@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Plugin.Host.Menu;

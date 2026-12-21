@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.UI.Configuration;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;

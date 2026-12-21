@@ -1,3 +1,4 @@
+using SkyCD.Core.Diagnostics;
 using SkyCD.Core.Localization;
 using SkyCD.Presentation.Localization;
 using System;
@@ -18,7 +19,6 @@ using SkyCD.Presentation.Operations;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Plugins;
 using SkyCD.UI.Localization;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -531,7 +531,7 @@ public partial class AddingProgressDialogViewModel : ObservableObject, IOperatio
             {
                 loggedStage = report.StageName;
                 logger.LogInformation("Catalog add {OperationId} entered stage {Stage}.",
-                    operationId, SecretSanitizer.Sanitize(report.StageName));
+                    operationId, DiagnosticSecretMasker.Sanitize(report.StageName));
             }
 
             pendingReport = MergePendingReport(pendingReport, report);

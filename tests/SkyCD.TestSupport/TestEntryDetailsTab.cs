@@ -1,5 +1,5 @@
 using System;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
 
 namespace SkyCD.TestSupport;
 

@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,8 +16,8 @@ using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Indexing;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Indexing;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.TestSupport;
@@ -142,7 +142,7 @@ public sealed class ArchiveMetadataFailureProgressTests : IDisposable
         Assert.Equal(catalog.Select(entry => entry.Id).Order(), viewModel.GetAllCatalogEntries().Select(entry => entry.Id).Order());
     }
 
-    private abstract class FixtureIndexer : IMetadataGatherer
+    private abstract class FixtureIndexer : IMetadataGathererCapability
     {
         public bool IsSupported(MetadataGatheringInput input) => input.IndexSource is not null;
         public string SourceId => GetType().Name;

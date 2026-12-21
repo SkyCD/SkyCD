@@ -10,10 +10,10 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Documents.Collections;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
-using SkyCD.SDK.Models;
+
+using SkyCD.SDK.Sources.Live.Configuration;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Core.Catalog;
 
@@ -131,7 +131,7 @@ internal static class CatalogItemProjection
         {
             [KnownPropertyKeys.LiveSourceConfiguration] = ReadSourceConfiguration(folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration), modelType)
         };
-        return folder with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
+        return folder with { Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties) };
     }
 
     internal static object? CopyPropertyValue(object? value) => value switch
@@ -189,7 +189,7 @@ internal static class CatalogItemProjection
             Status = document.Status,
             UnresolvedStatusName = document.UnresolvedAscdStatus,
             SourceType = document.Properties.GetValueOrDefault(SourceTypeProperty) as string,
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties.Select(property => new KeyValuePair<string, object?>(property.Key, NormalizeStorageContainers(property.Value, depth: 0))), properties.Comparer)
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties.Select(property => new KeyValuePair<string, object?>(property.Key, NormalizeStorageContainers(property.Value, depth: 0))), properties.Comparer)
         };
 
     internal static string BuildPath(CatalogDocument document, IReadOnlyDictionary<string, CatalogDocument> byId)

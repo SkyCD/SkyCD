@@ -10,7 +10,7 @@ using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels.PropertiesTabs;
 using SkyCD.SDK.Plugins;
 using SkyCD.UI.Localization;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 
 namespace SkyCD.Presentation.ViewModels;
 

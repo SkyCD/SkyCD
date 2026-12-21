@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 
@@ -38,7 +38,7 @@ public class FeatureDetailsTabTests
         requested.Dialog.Dispose();
     }
 
-    private sealed class FakeDetailsFeaturePlugin : IProvidesPropertiesTabs, IMenuPluginCapability
+    private sealed class FakeDetailsFeaturePlugin : IPropertiesTabsCapability, IMenuPluginCapability
     {
         public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 

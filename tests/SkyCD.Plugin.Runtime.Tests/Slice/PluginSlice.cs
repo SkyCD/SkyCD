@@ -1,12 +1,13 @@
-using SkyCD.SDK.Capabilities.Catalog;
+
 using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+
+using SkyCD.SDK.Database.Catalog;
 
 namespace Tests.PluginSlice;
 
@@ -16,7 +17,7 @@ namespace Tests.PluginSlice;
 public sealed class SlicePlugin;
 
 /// <summary>File format capability used only as package content.</summary>
-public sealed class SliceFormatCapability : IFileReader
+public sealed class SliceFormatCapability : IFileReaderCapability
 {
     public FileFormatDescriptor SupportedFormat { get; } = new("slip.slice", "Slip slice", [".slip"],
         ["application/x-slip"], true, false);

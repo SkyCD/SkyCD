@@ -4,16 +4,14 @@ using System.Linq;
 using System.Text.Json;
 using SkyCD.Documents;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
 using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
-using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
+using SdkProperties = SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection;
 
 namespace SkyCD.Core.Catalog;
 
 internal static class CatalogPropertiesProjection
 {
-    internal const string CatalogMetadataCategory = FileFormatDataLossCategories.CatalogMetadata;
-
     private static readonly HashSet<string> ReservedSections = new(StringComparer.Ordinal)
     {
         "nodes", "items", "entries", "catalogScope", "importSummary"
@@ -151,25 +149,11 @@ internal static class CatalogPropertiesProjection
         return new SdkProperties(properties);
     }
 
-    internal static IReadOnlyList<FileFormatDataLossItem> AddMalformedTypedPropertyLoss(
-        IReadOnlyList<FileFormatDataLossItem> items, DocumentProperties? properties)
+    internal static FileFormatDataLossCollection AddMalformedTypedPropertyLoss(
+        FileFormatDataLossCollection items, DocumentProperties? properties)
     {
-        if (properties is null || properties.MalformedTypedPropertyKeys.Count == 0)
-        {
-            return items;
-        }
-
-        var assessed = items.Select(item => (item.Category, item.Name)).ToHashSet();
-        var result = new List<FileFormatDataLossItem>(items);
-        foreach (var key in properties.MalformedTypedPropertyKeys.OrderBy(key => key, StringComparer.Ordinal))
-        {
-            var name = FileFormatDataLossFields.PropertyKeyPrefix + key;
-            if (assessed.Add((CatalogMetadataCategory, name)))
-            {
-                result.Add(new FileFormatDataLossItem(CatalogMetadataCategory, name, 1));
-            }
-        }
-
-        return result;
+        if (properties is not null)
+            items.Add(FileFormatDataLossCategories.MalformedCatalogProperties, properties.MalformedTypedPropertyKeys.Count);
+        return items;
     }
 }

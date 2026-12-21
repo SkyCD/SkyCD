@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,9 +15,9 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.MediaCache;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Extensions;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.Catalog.Queries;
 using SkyCD.Presentation.Staging;
 using SkyCD.Presentation.UndoRedo;
 using SkyCD.Presentation.ViewModels;

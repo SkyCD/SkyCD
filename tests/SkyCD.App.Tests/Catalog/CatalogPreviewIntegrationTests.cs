@@ -3,7 +3,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.UI.Controls.Preview;
 using Xunit;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 
 namespace SkyCD.App.Tests;
 

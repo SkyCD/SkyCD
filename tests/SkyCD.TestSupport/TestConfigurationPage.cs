@@ -1,8 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.Sources.Live.Configuration;
 
 namespace SkyCD.TestSupport;
 

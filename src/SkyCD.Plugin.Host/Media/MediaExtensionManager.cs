@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,12 +9,12 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Host.Exceptions;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Scanning.Metadata.Suggestions;
+using SkyCD.SDK.Database.Catalog.Properties;
 using SkyCD.Plugin.Host.Indexing;
-using SkyCD.SDK.Capabilities.Indexing;
+using SkyCD.SDK.Scanning.Indexing;
 
 namespace SkyCD.Plugin.Host.Media;
 
@@ -38,7 +38,7 @@ public sealed partial class MediaExtensionManager
 
     public MediaExtensionManager(IEnumerable<MediaProvider> providers, MediaExecutionLimits? limits = null,
         ILogger<MediaExtensionManager>? logger = null, MetadataWorkQueue? metadataQueue = null,
-        Func<IEnumerable<IProvidesMetadataSuggestions>>? resolveSuggestions = null)
+        Func<IEnumerable<IMetadataSuggestionsCapability>>? resolveSuggestions = null)
     {
         this.providers = providers.Where(IsMetadataProvider).ToArray();
         lookupProviders = new(() => SelectLookupProviders(this.providers));
@@ -51,7 +51,7 @@ public sealed partial class MediaExtensionManager
         slots = new SemaphoreSlim(this.limits.Concurrency);
         MetadataQueue = metadataQueue ?? new MetadataWorkQueue(this.limits.Concurrency);
         Suggestions = new MetadataSuggestionsService(MetadataQueue,
-            resolveSuggestions ?? (() => this.providers.Select(provider => provider.Capability).OfType<IProvidesMetadataSuggestions>()),
+            resolveSuggestions ?? (() => this.providers.Select(provider => provider.Capability).OfType<IMetadataSuggestionsCapability>()),
             logger);
     }
 
@@ -136,7 +136,7 @@ public sealed partial class MediaExtensionManager
         Func<CancellationToken, Task<Stream>>? openSource, long length, IProgress<MediaProgress>? progress,
         MediaExecutionLimits effective)
     {
-        IMetadataGatherer[] gatherers = [new ConfigFileMimeTypeGatherer(), new ExtensionMimeTypeGatherer(extensionMimeTypeResolver)];
+        IMetadataGathererCapability[] gatherers = [new ConfigFileMimeTypeGatherer(), new ExtensionMimeTypeGatherer(extensionMimeTypeResolver)];
         foreach (var gatherer in gatherers)
         {
             yield return new MetadataStage(gatherer.GatheringPriority, async (snapshot, token) =>
@@ -154,7 +154,7 @@ public sealed partial class MediaExtensionManager
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(effective.TimeoutMilliseconds);
-        var gatherer = (IMetadataGatherer)provider.Capability;
+        var gatherer = (IMetadataGathererCapability)provider.Capability;
         var schemaId = provider.PluginId;
         Task<MediaProviderResult?>? operation = null;
         try
@@ -215,7 +215,7 @@ public sealed partial class MediaExtensionManager
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var gatherer = (IMetadataGatherer)provider.Capability;
+                var gatherer = (IMetadataGathererCapability)provider.Capability;
                 if (IsSelected(gatherer, selection))
                 {
                     candidates.Add((provider, EffectivePriority(provider, gatherer)));
@@ -237,11 +237,11 @@ public sealed partial class MediaExtensionManager
             .ThenBy(static candidate => candidate.Provider.Capability.GetType().FullName, StringComparer.Ordinal);
     }
 
-    private static int EffectivePriority(MediaProvider provider, IMetadataGatherer gatherer) =>
+    private static int EffectivePriority(MediaProvider provider, IMetadataGathererCapability gatherer) =>
         provider.PriorityOverride ?? gatherer.GatheringPriority;
 
     private static bool IsMetadataProvider(MediaProvider provider) =>
-        provider.Capability is IMetadataGatherer;
+        provider.Capability is IMetadataGathererCapability;
 
     private async Task<MediaProviderResult?> RunAsync(MediaProvider provider, MetadataGatheringInput template, PropertiesCollectionSnapshot snapshot,
         Func<CancellationToken, Task<Stream>>? openSource, long length,
@@ -259,7 +259,7 @@ public sealed partial class MediaExtensionManager
                 {
                     using var input = CreateGatheringInput(template, snapshot, openSource, length, progress, limits, token,
                         queue);
-                    var gatherer = (IMetadataGatherer)provider.Capability;
+                    var gatherer = (IMetadataGathererCapability)provider.Capability;
                     var result = await MetadataGathererInput.GatherAsync(gatherer, snapshot, token, input).ConfigureAwait(false);
                     if (result is null) return null;
                     token.ThrowIfCancellationRequested();
@@ -309,7 +309,7 @@ public sealed partial class MediaExtensionManager
     private static Task<Stream> NoSourceStream(CancellationToken token) =>
         Task.FromException<Stream>(new InvalidOperationException("The operation supplies no source stream."));
 
-    private static bool IsSelected(IMetadataGatherer gatherer, MediaProviderSelection selection) => selection switch
+    private static bool IsSelected(IMetadataGathererCapability gatherer, MediaProviderSelection selection) => selection switch
     {
         MediaProviderSelection.Standard or MediaProviderSelection.StandardMetadata => !gatherer.IsOptIn,
         MediaProviderSelection.OptInOnly or MediaProviderSelection.OptInMetadata => gatherer.IsOptIn,

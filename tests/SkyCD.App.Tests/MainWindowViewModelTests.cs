@@ -1,5 +1,5 @@
 using SkyCD.TestSupport;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -15,7 +15,7 @@ using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.Catalog;
 using SkyCD.UI.Controls.Lists;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;

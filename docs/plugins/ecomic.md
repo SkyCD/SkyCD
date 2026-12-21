@@ -13,8 +13,8 @@ Three independently discovered capabilities in one assembly:
 
 | Capability | Type | Source ID / configuration ID |
 |---|---|---|
-| ComicInfo metadata, preferred name, writer tags | `EComicMetadataPlugin : IMetadataGatherer` | `skycd.ecomic.metadata` |
-| First-page cover | `EComicCoverPlugin : IMetadataGatherer` | `skycd.ecomic.preview` |
+| ComicInfo metadata, preferred name, writer tags | `EComicMetadataPlugin : IMetadataGathererCapability` | `skycd.ecomic.metadata` |
+| First-page cover | `EComicCoverPlugin : IMetadataGathererCapability` | `skycd.ecomic.preview` |
 | Configuration surface | `EComicConfigurationPlugin : IPluginConfigurationCapability` | `ecomic.settings` |
 
 The two gatherers use `GatherAsync` with `MetadataGatheringInput` and write into the supplied

@@ -1,4 +1,4 @@
-using SkyCD.SDK.Services;
+
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,12 +9,15 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
+
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -128,7 +131,7 @@ public sealed class ProtectedFileFormatPropertyTests
     [Fact]
     public void ProtectingLiveSourceConfigurationEncryptsNestedModelFields()
     {
-        const string property = SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration;
+        const string property = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.LiveSourceConfiguration;
         const string secretPath = property + ".connection.password";
         var encryption = EncryptedPropertyService.Instance;
         var declared = new HashSet<string> { secretPath };
@@ -152,7 +155,7 @@ public sealed class ProtectedFileFormatPropertyTests
         }
     }
 
-    private sealed class TestProtectedLiveSourceConfiguration : SkyCD.SDK.Capabilities.Sources.ILiveSourceConfigurationModel
+    private sealed class TestProtectedLiveSourceConfiguration : SkyCD.SDK.Sources.Live.Configuration.ILiveSourceConfigurationModel
     {
         public bool IsEnabled { get; init; } = true;
         public required TestConnection Connection { get; init; }
@@ -192,7 +195,7 @@ public sealed class ProtectedFileFormatPropertyTests
     private static CatalogItem CreateRecord(object? value) =>
         new("item", "Item", CatalogItemKind.File)
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection { [SecretName] = value, ["title"] = "public title" }
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection { [SecretName] = value, ["title"] = "public title" }
         };
 
     private static ICatalog Records(CatalogItem record) =>
@@ -210,7 +213,7 @@ public sealed class ProtectedFileFormatPropertyTests
         public string[] SecretPropertiesNames => [SecretName];
     }
 
-    private sealed class JsonFileFormat(IEncryptedPropertyService encryption) : IFileReader, IFileWriter
+    private sealed class JsonFileFormat(IEncryptedPropertyService encryption) : IFileReaderCapability, IFileWriterCapability
     {
         public object? ValueVisibleDuringWrite { get; private set; }
 

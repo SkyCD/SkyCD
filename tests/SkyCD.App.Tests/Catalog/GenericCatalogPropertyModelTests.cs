@@ -1,3 +1,4 @@
+using static SkyCD.App.Tests.DataLossFixture;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -23,16 +24,20 @@ using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+using SkyCD.SDK.Database.Catalog.Properties;
+using PropertiesCollection = SkyCD.Documents.Collections.PropertiesCollection;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
+using SkyCD.SDK.FileFormats.Writing;
+using SkyCD.SDK.Sources.Live.Configuration;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Services;
+
 using SkyCD.TestSupport;
 using Xunit;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
-using SkyCD.SDK.Models;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 
@@ -544,49 +549,26 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         });
 
         var loss = CatalogWritePreparation.TypedPropertyLoss([first, second]);
-        Assert.Collection(loss,
-            item =>
-            {
-                Assert.Equal(FileFormatDataLossCategories.Entries, item.Category);
-                Assert.Equal("property:plugin.broken", item.Name);
-                Assert.Equal(2, item.AffectedCount);
-                Assert.Equal("First", item.Sample);
-            },
-            item =>
-            {
-                Assert.Equal(FileFormatDataLossCategories.Entries, item.Category);
-                Assert.Equal("property:plugin.broken-second", item.Name);
-                Assert.Equal(1, item.AffectedCount);
-                Assert.Equal("First", item.Sample);
-            });
+        Assert.Equal(3, loss[FileFormatDataLossCategories.MalformedEntryProperties]);
 
-        var existing = new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-            "property:plugin.broken", 9, "Existing");
-        var deduped = CatalogWritePreparation.AddMalformedTypedPropertyLoss([existing], [first, second]);
-        Assert.Collection(deduped,
-            item =>
-            {
-                Assert.Equal(existing.Name, item.Name);
-                Assert.Equal(9, item.AffectedCount);
-            },
-            item => Assert.Equal("property:plugin.broken-second", item.Name));
+        var existing = Loss(FileFormatDataLossCategories.MalformedEntryProperties, 9);
+        var aggregated = CatalogWritePreparation.AddMalformedTypedPropertyLoss(existing, [first, second]);
+        Assert.Equal(12, aggregated[FileFormatDataLossCategories.MalformedEntryProperties]);
 
         using var workspace = new TestWorkspace();
         var path = workspace.CreateFile("catalog.json", "previous");
         var formats = new FileFormatManager([new SaveJsonWriter()]);
         var saver = new CatalogSaveService(formats);
-        Assert.False(await saver.SaveAsync(path, [first, second], [], preview =>
+        Assert.False(await saver.SaveAsync(path, [first, second], new FileFormatDataLossCollection(), preview =>
         {
-            Assert.Equal(["property:plugin.broken", "property:plugin.broken-second"],
-                preview.Items.Where(item => item.Name.StartsWith("property:", StringComparison.Ordinal))
-                    .Select(item => item.Name));
+            Assert.Equal(3, preview.Items[FileFormatDataLossCategories.MalformedEntryProperties]);
             return Task.FromResult(false);
         }, selectedFormatId: FormatId));
         Assert.Equal("previous", await File.ReadAllTextAsync(path));
 
-        Assert.True(await saver.SaveAsync(path, [first, second], [], preview =>
+        Assert.True(await saver.SaveAsync(path, [first, second], new FileFormatDataLossCollection(), preview =>
         {
-            Assert.Contains(preview.Items, item => item.Name == "property:plugin.broken");
+            Assert.Equal(3, preview.Items[FileFormatDataLossCategories.MalformedEntryProperties]);
             return Task.FromResult(true);
         }, selectedFormatId: FormatId));
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(path));
@@ -631,9 +613,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
 
         using var active = service.Active;
         var losses = await writer.AssessDataLossAsync("part.json", active);
-        var malformedLoss = Assert.Single(losses, item => item.Name == "property:" + BothFailKey);
-        Assert.Equal(1, malformedLoss.AffectedCount);
-        Assert.Equal("Bad", malformedLoss.Sample);
+        Assert.Equal(1, losses[FileFormatDataLossCategories.MalformedEntryProperties]);
         var activeExport = workspace.GetPath("active.json");
         await writer.WriteAsync(activeExport, active);
         AssertTypedJson(activeExport);
@@ -678,7 +658,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         loan.Borrower = "Bob";
         var path = workspace.GetPath("export.json");
         await new CatalogSaveService(new FileFormatManager([new JsonWriterFixture()]))
-            .ExportAsync(path, FormatId, [document], []);
+            .ExportAsync(path, FormatId, [document], new FileFormatDataLossCollection());
 
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(path));
         var exported = Assert.Single(json.RootElement.GetProperty("payload").EnumerateArray())
@@ -691,7 +671,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         var import = new CatalogFileImport(
             [new CatalogItem("entry", "Entry", CatalogItemKind.File)
             {
-                Properties = new SkyCD.SDK.Properties.PropertiesCollection
+                Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
                 {
                     [LoanKey] = exported.Clone()
                 }
@@ -837,20 +817,16 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         var formats = new FileFormatManager([new SaveJsonWriter()]);
         var saver = new CatalogSaveService(formats);
 
-        Assert.False(await saver.SaveAsync(path, [], [], preview =>
+        Assert.False(await saver.SaveAsync(path, [], new FileFormatDataLossCollection(), preview =>
         {
-            var item = Assert.Single(preview.Items);
-            Assert.Equal(CatalogPropertiesProjection.CatalogMetadataCategory, item.Category);
-            Assert.Equal(FileFormatDataLossFields.PropertyKeyPrefix + BothFailKey, item.Name);
-            Assert.Equal(1, item.AffectedCount);
+            Assert.Equal(1, preview.Items[FileFormatDataLossCategories.MalformedCatalogProperties]);
             return Task.FromResult(false);
         }, selectedFormatId: FormatId, catalogProperties: properties));
         Assert.Equal("previous", await File.ReadAllTextAsync(path));
 
-        Assert.True(await saver.SaveAsync(path, [], [], preview =>
+        Assert.True(await saver.SaveAsync(path, [], new FileFormatDataLossCollection(), preview =>
         {
-            Assert.Contains(preview.Items, item => item.Category == CatalogPropertiesProjection.CatalogMetadataCategory &&
-                item.Name == FileFormatDataLossFields.PropertyKeyPrefix + BothFailKey);
+            Assert.Equal(1, preview.Items[FileFormatDataLossCategories.MalformedCatalogProperties]);
             return Task.FromResult(true);
         }, selectedFormatId: FormatId, catalogProperties: properties));
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(path));
@@ -878,7 +854,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         var loan = Assert.IsType<LoanModel>(catalogProperties.Properties[LoanKey]);
         loan.Borrower = "Bob";
 
-        Assert.True(await saver.SaveAsync(source, [], [], confirmLoss: null, selectedFormatId: "advanced-skycd",
+        Assert.True(await saver.SaveAsync(source, [], new FileFormatDataLossCollection(), confirmLoss: null, selectedFormatId: "advanced-skycd",
             catalogProperties: catalogProperties.Properties));
 
         var imported = await LoadCatalogPropertiesAsync(formats, source, workspace, "loaded");
@@ -891,7 +867,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             CatalogItemProjection.NormalizeStorageContainers(imported["plugin.unregistered"], 0))["value"]);
 
         var export = workspace.GetPath("export.json");
-        await saver.ExportAsync(export, FormatId, [], [], catalogProperties: imported);
+        await saver.ExportAsync(export, FormatId, [], new FileFormatDataLossCollection(), catalogProperties: imported);
         using (var json = JsonDocument.Parse(await File.ReadAllTextAsync(export)))
         {
             var payload = json.RootElement.GetProperty("payload");
@@ -941,7 +917,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
             }
         };
         var properties = new PropertiesCollection { ["skycd.virtual_collections"] = graph, ["skycd.dynamic_collections"] = dynamicGraph };
-        Assert.True(await new CatalogSaveService(formats).SaveAsync(path, [], [], confirmLoss: null,
+        Assert.True(await new CatalogSaveService(formats).SaveAsync(path, [], new FileFormatDataLossCollection(), confirmLoss: null,
             selectedFormatId: "advanced-skycd", catalogProperties: properties));
         var restored = await LoadCatalogPropertiesAsync(formats, path, workspace, "collections-restored");
         Assert.Equal(JsonSerializer.Serialize(graph), JsonSerializer.Serialize(
@@ -961,28 +937,25 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
 
         var plain = new PlainMetadataWriter();
         var plainPath = workspace.CreateFile("plain.meta", "previous");
-        var plainSaved = await new CatalogSaveService(new FileFormatManager([plain])).SaveAsync(plainPath, [], [], preview =>
+        var plainSaved = await new CatalogSaveService(new FileFormatManager([plain])).SaveAsync(plainPath, [], new FileFormatDataLossCollection(), preview =>
         {
-            var item = Assert.Single(preview.Items);
-            Assert.Equal(CatalogPropertiesProjection.CatalogMetadataCategory, item.Category);
-            Assert.Equal("plugin.note", item.Name);
+            Assert.Equal(1, preview.Items[FileFormatDataLossCategories.CatalogMetadata]);
             return Task.FromResult(false);
         }, selectedFormatId: plain.SupportedFormat.FormatId, catalogProperties: properties);
         Assert.False(plainSaved);
         Assert.Equal("previous", await File.ReadAllTextAsync(plainPath));
         Assert.Null(plain.WrittenMetadata);
 
-        Assert.True(await new CatalogSaveService(new FileFormatManager([plain])).SaveAsync(plainPath, [], [], preview =>
+        Assert.True(await new CatalogSaveService(new FileFormatManager([plain])).SaveAsync(plainPath, [], new FileFormatDataLossCollection(), preview =>
         {
-            Assert.Contains(preview.Items, item => item.Category == CatalogPropertiesProjection.CatalogMetadataCategory &&
-                item.Name == "plugin.note");
+            Assert.Equal(1, preview.Items[FileFormatDataLossCategories.CatalogMetadata]);
             return Task.FromResult(true);
         }, selectedFormatId: plain.SupportedFormat.FormatId, catalogProperties: properties));
         Assert.Equal("kept", plain.WrittenMetadata!["plugin.note"]);
 
         var preserving = new PreservingMetadataWriter();
         var preservingPath = workspace.GetPath("preserving.meta");
-        var preservingSaved = await new CatalogSaveService(new FileFormatManager([preserving])).SaveAsync(preservingPath, [], [],
+        var preservingSaved = await new CatalogSaveService(new FileFormatManager([preserving])).SaveAsync(preservingPath, [], new FileFormatDataLossCollection(),
             preview => throw new InvalidOperationException("A writer that preserves metadata should not prompt."),
             selectedFormatId: preserving.SupportedFormat.FormatId, catalogProperties: properties);
         Assert.True(preservingSaved);
@@ -1391,7 +1364,7 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
     }
 
     private sealed class LoanPropertyProvider(string propertyName, Type? modelType = null,
-        Type? catalogModelType = null) : ICatalogPropertyModelProvider
+        Type? catalogModelType = null) : ICatalogPropertyModelProviderCapability
     {
         public IDictionary<string, Type> ItemPropertyModels { get; } =
             new Dictionary<string, Type> { [propertyName] = modelType ?? typeof(LoanModel) };
@@ -1409,16 +1382,14 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         public string[] SecretPropertiesNames => [name];
     }
 
-    private class PlainMetadataWriter : IFileWriter
+    private class PlainMetadataWriter : IFileWriterCapability
     {
         public virtual FileFormatDescriptor SupportedFormat => new("plain-metadata", "Plain metadata", [".meta"], [], false, true);
         public Dictionary<string, object?>? WrittenMetadata { get; private set; }
 
-        public virtual Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        public virtual Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>(
-                catalog.Properties.Select(pair => new FileFormatDataLossItem(
-                    FileFormatDataLossCategories.CatalogMetadata, pair.Key, 1)).ToArray());
+            Task.FromResult(Loss(FileFormatDataLossCategories.CatalogMetadata, catalog.Properties.Count));
 
         public Task<long> WriteAsync(string destinationPath, ICatalog catalog, CancellationToken cancellationToken)
         {
@@ -1440,18 +1411,18 @@ public sealed class GenericCatalogPropertyModelTests : IDisposable
         public override FileFormatDescriptor SupportedFormat =>
             new("preserving-metadata", "Preserving metadata", [".meta"], [], false, true);
 
-        public override Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        public override Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>([]);
+            Task.FromResult(new FileFormatDataLossCollection());
     }
 
-    private sealed class SaveJsonWriter : IFileWriter
+    private sealed class SaveJsonWriter : IFileWriterCapability
     {
         private readonly JsonWriterFixture writer = new();
 
         public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { CanRead = true };
 
-        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        public Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog, CancellationToken cancellationToken = default) =>
             writer.AssessDataLossAsync(fileName, catalog, cancellationToken);
 

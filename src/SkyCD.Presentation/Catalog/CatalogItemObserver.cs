@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Couchbase.Lite;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Presentation.Catalog;

@@ -24,15 +24,15 @@ using IconPacks.Avalonia;
 using SkyCD.UI.Controls.Inputs;
 using SkyCD.App.Views;
 using SkyCD.Presentation.Scanning;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.Sources.Live.Configuration;
+
+using SkyCD.SDK.UI.Configuration;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 using Xunit;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.UI.Tests;
 
@@ -645,7 +645,7 @@ public sealed class AddToListWindowLayoutTests
     [AvaloniaFact]
     public void LiveCaptureSourceEmbedsItsPageAboveTheActions()
     {
-        var source = new TestInternetLiveSource { Type = LiveSourceType.SourceFactory };
+        var source = new TestFactoryLiveSource();
         var option = new AddToListCaptureSource("capture", "Motion detector", source, "test.feed");
         using var fixture = ShowWindow(AddToListSourceMode.CaptureSource, liveCaptureSources: [option]);
         Dispatcher.UIThread.RunJobs();
@@ -689,14 +689,13 @@ public sealed class AddToListWindowLayoutTests
         Assert.True(BoundsRelativeTo(source.Content, fixture.Root).Bottom <= BoundsRelativeTo(actions, fixture.Root).Top);
     }
 
-    private sealed class TestInternetLiveSource : ILiveSource
+    private abstract class TestLiveSource : ILiveSourceCapability
     {
         public System.Type ConfigurationModelType => typeof(TestConfiguration);
         private sealed class TestConfiguration : ILiveSourceConfigurationModel
         {
             public bool IsEnabled { get; init; } = true;
         }
-        public LiveSourceType Type { get; init; } = LiveSourceType.InternetSource;
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
         public Control Content { get; } = new TextBox { Classes = { "source-field" } };
 
@@ -710,6 +709,14 @@ public sealed class AddToListWindowLayoutTests
         public Task UnregisterAsync(string folderId, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
+    private sealed class TestFactoryLiveSource : TestLiveSource, IFactorySourceCapability;
+
+    private sealed class TestInternetLiveSource : TestLiveSource, IInternetSourceCapability
+    {
+        public Task<bool> ExistsAsync(CatalogItem item, CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task DownloadAsync(CatalogItem item, System.IO.Stream destination, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
     private static AddToListFixture ShowWindow(
         AddToListSourceMode initialMode,
         IReadOnlyList<AddToListCaptureSource>? liveCaptureSources = null,
@@ -718,7 +725,7 @@ public sealed class AddToListWindowLayoutTests
         var viewModel = new AddToListDialogViewModel(new FakeDriveProvider(), initialMode,
             liveCaptureSources: liveCaptureSources ??
                 [new AddToListCaptureSource("capture", "Motion detector",
-                    new TestInternetLiveSource { Type = LiveSourceType.SourceFactory }, "test.feed")],
+                    new TestFactoryLiveSource(), "test.feed")],
             liveInternetSources: liveInternetSources ??
                 [new AddToListInternetSource("Feed", LiveSource: new TestInternetLiveSource(), FolderType: "test.feed")]);
         if (initialMode == AddToListSourceMode.Internet)

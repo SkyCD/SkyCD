@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,7 +7,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Factories;
@@ -23,7 +23,7 @@ public sealed class MediaCapabilityTests
     {
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(Assembly.GetExecutingAssembly());
         Assert.Contains(plugin.Capabilities, c => c is FakeMediaCapability);
-        Assert.Contains(plugin.Capabilities, c => c is not IMetadataGatherer);
+        Assert.Contains(plugin.Capabilities, c => c is not IMetadataGathererCapability);
         var descriptor = plugin.ToDocument();
         var enabled = new DiscoveredPluginCollection();
         descriptor.IsEnabled = false;
@@ -347,13 +347,13 @@ public sealed class MediaCapabilityTests
             limits: limits, selection: selection);
     }
 
-    private static MediaExtensionManager Create(SkyCD.SDK.Capabilities.IPluginCapability capability,
+    private static MediaExtensionManager Create(SkyCD.SDK.Plugins.IPluginCapability capability,
         MediaExecutionLimits? limits = null) => new([new MediaProvider("test", "1", capability)], limits);
 
     private static Task<Stream> Open(CancellationToken token) => Task.FromResult<Stream>(new MemoryStream([1, 2, 3]));
 }
 
-public abstract class TestFileGatherer(string id, TestFileGathererOptions descriptor) : IMetadataGatherer
+public abstract class TestFileGatherer(string id, TestFileGathererOptions descriptor) : IMetadataGathererCapability
 {
     public string SourceId => id;
     public string DisplayName => id;

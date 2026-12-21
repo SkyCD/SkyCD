@@ -1,3 +1,4 @@
+using SkyCD.Core.Diagnostics;
 using SkyCD.App.Localization;
 using SkyCD.Core.Localization;
 using System;
@@ -11,7 +12,6 @@ using SkyCD.Cli.Enum;
 using SkyCD.App.Views;
 using SkyCD.Logging;
 using SkyCD.Presentation.Operations;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;
 
@@ -144,7 +144,7 @@ sealed class Program
 
     internal static void LogDesktopFailure(LogLevel level, string phase, Exception exception)
     {
-        var details = SecretSanitizer.Sanitize(exception.ToString());
+        var details = DiagnosticSecretMasker.Sanitize(exception.ToString());
         try
         {
             using var factory = new PlatformLoggerFactory();

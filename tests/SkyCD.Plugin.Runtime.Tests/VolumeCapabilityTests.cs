@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Runtime.Collections;
 using SkyCD.Plugin.Runtime.Factories;
@@ -36,7 +36,7 @@ public sealed class VolumeCapabilityTests
         descriptor.IsEnabled = true;
         enabled.Import([plugin], [descriptor]);
         var manager = new MediaRootMetadataProvider(enabled.SelectMany(p => p.Capabilities
-            .OfType<IMetadataGatherer>()
+            .OfType<IMetadataGathererCapability>()
             .Select(capability => new MediaProvider(p.Id, p.Version.ToString(), capability))));
         var capture = Assert.Single(Capture(manager));
         Assert.Equal("fake-serial", capture.Properties["fakeSerial"]);
@@ -167,7 +167,7 @@ public sealed class VolumeCapabilityTests
     }
 }
 
-public sealed class FakeVolumeCapability : IMetadataGatherer
+public sealed class FakeVolumeCapability : IMetadataGathererCapability
 {
 
     public bool Fail { get; init; }

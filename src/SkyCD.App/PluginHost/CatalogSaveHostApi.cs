@@ -1,3 +1,4 @@
+using SkyCD.SDK.FileFormats.DataLoss;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,7 +8,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
 using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Security;
 
@@ -27,5 +28,5 @@ public sealed partial class CatalogSaveHostApi(
         return new CatalogScopeSnapshot(items);
     }
 
-    private sealed record CatalogScopeSnapshot(IReadOnlyList<FileFormatDataLossItem> Items);
+    private sealed record CatalogScopeSnapshot(FileFormatDataLossCollection Items);
 }

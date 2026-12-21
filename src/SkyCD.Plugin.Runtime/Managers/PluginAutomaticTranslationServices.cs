@@ -6,8 +6,8 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Exceptions;
-using SkyCD.SDK.Capabilities.AutoTranslation;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Localization.AutomaticTranslation;
+
 
 namespace SkyCD.Plugin.Runtime.Managers;
 

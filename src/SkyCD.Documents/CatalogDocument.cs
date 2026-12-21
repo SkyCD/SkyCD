@@ -1,6 +1,6 @@
 using System;
-using SkyCD.SDK.Capabilities.Catalog;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;

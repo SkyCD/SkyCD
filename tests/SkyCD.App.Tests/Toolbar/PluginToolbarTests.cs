@@ -10,14 +10,15 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Menu;
+
+using SkyCD.SDK.UI.Menu;
 using SkyCD.Plugin.Host.Menu;
-using SkyCD.SDK.Capabilities.Toolbars;
+using SkyCD.SDK.UI.Toolbars;
 using SkyCD.SDK.Plugins;
 using SkyCD.UI.Controls.Toolbars;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 
@@ -241,7 +242,7 @@ public sealed class PluginToolbarTests
         Assert.Equal(1, executions);
     }
 
-    private sealed class TestFeature : IProvidesToolbar, IMenuPluginCapability
+    private sealed class TestFeature : IToolbarCapability, IMenuPluginCapability
     {
         public const string ToolbarId = "test.toolbar";
         public const string CommandId = "test.command";
@@ -280,7 +281,7 @@ public sealed class PluginToolbarTests
         ];
     }
 
-    private sealed class ToolbarOnlyFeature : IProvidesToolbar
+    private sealed class ToolbarOnlyFeature : IToolbarCapability
     {
         public static byte[] Artwork { get; } = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\"/></svg>"u8.ToArray();
         public Func<ICatalog, IReadOnlyCollection<CatalogItem>, Task<bool>>? Enabled { get; init; }

@@ -25,7 +25,7 @@ using SkyCD.Cli.Execution;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -506,7 +506,7 @@ public sealed class CliHost(
     {
         var registry = new CliContributionRegistry();
         registry.Register(GetSystemCapabilities().Concat(plugins.SelectMany(static plugin => plugin.Capabilities)
-            .OfType<ICliPluginCapability>()));
+            .OfType<IConsolePluginCapability>()));
         return registry;
     }
 
@@ -525,7 +525,7 @@ public sealed class CliHost(
 
     internal static bool HasSubcommands(Type type) => GetSubcommandTypes(type).Any();
 
-    private static IReadOnlyList<ICliPluginCapability> GetSystemCapabilities()
+    private static IReadOnlyList<IConsolePluginCapability> GetSystemCapabilities()
     {
         return [new OpenCommand(), new ConvertCommand(), new FileFormatsCommand(), new PluginsCommand()];
     }
@@ -965,7 +965,7 @@ public sealed class CliHost(
 
     internal static void ApplyJsonOutput(object commandInstance, bool jsonOutput)
     {
-        if (commandInstance is ISupportsJsonOutput jsonCapable)
+        if (commandInstance is IConsoleCommandJsonOutput jsonCapable)
         {
             jsonCapable.JsonOutput = jsonOutput;
         }

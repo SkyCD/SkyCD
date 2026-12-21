@@ -1,6 +1,5 @@
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.Provisioning;
+using SkyCD.SDK.Plugins;
+using SkyCD.SDK.UI.Menu;
 using Tests.PluginProvisioningProvider;
 
 namespace Tests.PluginProvisioningConsumer;

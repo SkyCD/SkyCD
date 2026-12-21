@@ -3,7 +3,7 @@ using System.Globalization;
 using Avalonia.Data.Converters;
 using Avalonia.Controls;
 using Avalonia.Media;
-using SkyCD.SDK.Services.Exceptions;
+using SkyCD.SDK.UI.Exceptions;
 using SkyCD.App.Icons;
 using SkyCD.Presentation.ViewModels;
 

@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:sdkUi="clr-namespace:SkyCD.SDK.Capabilities.Ui;assembly=SkyCD.SDK"
+        xmlns:sdkUi="clr-namespace:SkyCD.SDK.UI.StatusBar;assembly=SkyCD.SDK"
         xmlns:imaging="clr-namespace:SkyCD.Imaging.Converters;assembly=SkyCD.UI.Imaging"
         xmlns:appLoc="using:SkyCD.Presentation.Localization"
         xmlns:i18n="clr-namespace:SkyCD.UI.Localization;assembly=SkyCD.UI.Localization"

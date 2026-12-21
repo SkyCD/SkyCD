@@ -5,13 +5,13 @@ using System.Linq.Expressions;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Extensions;
+using SkyCD.SDK.Database.Catalog.Queries;
 using SkyCD.Core.Catalog;
 using IResultSet = Couchbase.Lite.Query.IResultSet;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Exceptions;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Models;
+
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Presentation.Catalog;
 

@@ -1,6 +1,6 @@
 using System;
 using System.Text.Json.Serialization;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.ActionLog;
 
 namespace SkyCD.Documents;
 

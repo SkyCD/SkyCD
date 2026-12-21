@@ -1,7 +1,7 @@
 using SkyCD.Core.Media;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Modal;
-using SkyCD.SDK.Capabilities.Modal;
+using SkyCD.SDK.UI.Modal;
 using System;
 using System.IO;
 using System.Linq;
@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging;
 using SkyCD.Core.Plugins.Installation;
 using SkyCD.Core.Versioning;
 using SkyCD.Core.Storage;
-using SkyCD.SDK.Collections;
+using SkyCD.SDK.Database.ActionLog;
 using SkyCD.Documents;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
@@ -28,12 +28,15 @@ using SkyCD.Runtime.PluginMarketplace.Marketplace.Services;
 using SkyCD.Plugin.Runtime.Marketplace.Transport;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Capabilities.ContentFiltering;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
+using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Database.Catalog.Properties;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Scanning.Metadata.Suggestions;
+using SkyCD.SDK.UI.Menu;
+using SkyCD.SDK.Scanning.ContentFiltering;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.Plugin.Host.Filtering;
 using SkyCD.Plugin.Host.Indexing;
@@ -45,9 +48,11 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Capabilities.Ui;
+using SkyCD.SDK.Console;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.Networking;
+using SkyCD.SDK.UI;
+
 
 namespace SkyCD.Core.DependencyInjection.Registrators;
 
@@ -102,10 +107,9 @@ public sealed class PluginServiceRegistrator
                 resolveCatalogCollectionProvider: () => resolver.Resolve<PluginCatalogCollectionResolver>(IfUnresolved.ReturnDefault),
                 resolveFileFormatServiceProvider: () => resolver.Resolve<IFileFormatService>(IfUnresolved.ReturnDefault),
                 resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
-                resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault),
+                resolveCliCommandService: () => resolver.Resolve<IConsoleCommandService>(IfUnresolved.ReturnDefault),
                 resolveMimeTypeCollection: () => resolver.Resolve<MimeTypeRegistry>(),
-                resolveActionLogCollection: () => resolver.Resolve<IActionLogCollection>(),
-                resolveHostCommandApi: () => resolver.Resolve<SkyCD.SDK.Capabilities.Menu.IHostCommandApi>(IfUnresolved.ReturnDefault)),
+                resolveActionLogCollection: () => resolver.Resolve<IActionLogCollection>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {
@@ -184,13 +188,13 @@ public sealed class PluginServiceRegistrator
         var providers = new List<MediaProvider>();
         foreach (var plugin in plugins)
         {
-            foreach (var gatherer in plugin.Capabilities.OfType<IMetadataGatherer>())
+            foreach (var gatherer in plugin.Capabilities.OfType<IMetadataGathererCapability>())
             {
-                var member = nameof(IMetadataGatherer.SourceId);
+                var member = nameof(IMetadataGathererCapability.SourceId);
                 try
                 {
                     _ = gatherer.SourceId;
-                    member = nameof(IMetadataGatherer.GatheringPriority);
+                    member = nameof(IMetadataGathererCapability.GatheringPriority);
                     _ = gatherer.GatheringPriority;
                     member = "assembly metadata";
                     providers.Add(new MediaProvider(plugin.Id, plugin.Version.ToString(), gatherer));
@@ -214,7 +218,7 @@ public sealed class PluginServiceRegistrator
 
         foreach (var plugin in plugins)
         {
-            foreach (var provider in plugin.Capabilities.OfType<ICatalogPropertyModelProvider>())
+            foreach (var provider in plugin.Capabilities.OfType<ICatalogPropertyModelProviderCapability>())
             {
                 foreach (var (key, type) in provider.ItemPropertyModels)
                 {
@@ -255,12 +259,12 @@ public sealed class PluginServiceRegistrator
                 metadataProviders.Value,
                 logger: resolver.Resolve<ILogger<MediaExtensionManager>>(IfUnresolved.ReturnDefault),
                 metadataQueue: ProcessMetadataQueue,
-                resolveSuggestions: () => resolver.Resolve<IEnumerable<IProvidesMetadataSuggestions>>()),
+                resolveSuggestions: () => resolver.Resolve<IEnumerable<IMetadataSuggestionsCapability>>()),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<IndexWorkItemSequence>(resolver => new IndexWorkItemSequence(
                 resolver.Resolve<MediaExtensionManager>(),
-                metadataProviders.Value.Select(static provider => (IMetadataGatherer)provider.Capability)),
+                metadataProviders.Value.Select(static provider => (IMetadataGathererCapability)provider.Capability)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         // Aggregate enabled filter plugins.
@@ -288,8 +292,8 @@ public sealed class PluginServiceRegistrator
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
 
         registrator.RegisterDelegate<FileFormatManager>(resolver => new FileFormatManager(
-                resolver.Resolve<IEnumerable<IFileReader>>()
-                    .Concat<IPluginCapability>(resolver.Resolve<IEnumerable<IFileWriter>>())
+                resolver.Resolve<IEnumerable<IFileReaderCapability>>()
+                    .Concat<IPluginCapability>(resolver.Resolve<IEnumerable<IFileWriterCapability>>())
                     .Distinct<IPluginCapability>(ReferenceEqualityComparer.Instance),
                 resolver.Resolve<ILogger<FileFormatManager>>(IfUnresolved.ReturnDefault),
                 plugins.SelectMany(plugin => plugin.Capabilities.OfType<IHasSecretProperties>()),

@@ -1,38 +1,35 @@
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.Catalog;
+
 using System.Text.Json;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
+using SkyCD.SDK.FileFormats.Writing;
+using SkyCD.SDK.Database.Catalog.Properties;
 
 namespace SkyCD.Plugin.Sample.CatalogFixture;
 
-public sealed class JsonWriterFixture : IFileExporter
+public sealed class JsonWriterFixture : IFileExporterCapability
 {
     public FileFormatDescriptor SupportedFormat { get; } =
         new("skycd-json", "Fixture JSON export", [".json"], ["application/json"], false, true);
 
-    public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+    public async Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
         ICatalog catalog, CancellationToken cancellationToken = default)
     {
         var records = catalog.Items.GetAll(cancellationToken);
-        var collisions = new List<string>();
+        long collisions = 0;
         await foreach (var record in records.WithCancellation(cancellationToken))
         {
             var group = record.Properties.Keys.GroupBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .FirstOrDefault(names => names.Skip(1).Any());
             if (group is not null)
             {
-                collisions.Add($"{record.Name} ({string.Join(" / ", group)})");
+                collisions++;
             }
         }
 
-        List<FileFormatDataLossItem> result = [];
-        if (collisions.Count > 0)
-        {
-            result.Add(new FileFormatDataLossItem(FileFormatDataLossCategories.Entries,
-                "propertyNameOlderReaderCompatibility", collisions.Count, string.Join(", ", collisions.Take(3))));
-        }
-
+        var result = new FileFormatDataLossCollection();
+        result.Add("Older readers may lose properties with matching names", collisions);
         return result;
     }
 

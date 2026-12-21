@@ -8,7 +8,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.TestSupport;
 using Xunit;
 

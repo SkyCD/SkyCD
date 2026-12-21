@@ -4,7 +4,7 @@ using SkyCD.Core.Catalog;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Plugin.Runtime.Security;
-using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
+using SdkProperties = SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection;
 
 namespace SkyCD.Presentation.Catalog;
 

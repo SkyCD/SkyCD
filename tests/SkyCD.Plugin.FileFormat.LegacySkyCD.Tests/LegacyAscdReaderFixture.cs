@@ -2,7 +2,6 @@
 using SkyCD.Core.Localization;
 using SkyCD.Plugin.FileFormat.NativeSkyCD;
 using SkyCD.SDK.Localization;
-using SkyCD.SDK.Services;
 using SkyCD.TestSupport;
 using SkyCD.UI.Localization;
 

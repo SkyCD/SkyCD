@@ -6,12 +6,12 @@ using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Extensions;
-using SkyCD.SDK.Collections;
+
+using SkyCD.SDK.Database.Catalog.Queries;
+using SkyCD.SDK.Database.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 

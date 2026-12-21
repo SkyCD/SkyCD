@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Documents;
 using SkyCD.Documents.Collections;
-using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Database.Catalog.Properties.Security;
 
 namespace SkyCD.Plugin.Runtime.Security;
 

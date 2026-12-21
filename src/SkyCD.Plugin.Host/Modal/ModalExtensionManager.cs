@@ -5,7 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using SkyCD.SDK.Capabilities.Modal;
+using SkyCD.SDK.UI.Modal;
 using SkyCD.Plugin.Host.Exceptions;
 using SkyCD.SDK.Plugins;
 

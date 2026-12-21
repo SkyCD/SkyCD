@@ -11,9 +11,8 @@ using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.UI.Configuration;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -87,7 +86,7 @@ public sealed class DesktopPluginActivationTests
         BackgroundTasks = [new SettingsAwareTask(capability)]
     };
 
-    private sealed class SettingsAwareCapability(SkyCD.SDK.Services.IPluginDatabaseService storage) : IPluginCapability
+    private sealed class SettingsAwareCapability(SkyCD.SDK.Database.PluginData.IPluginDatabaseService storage) : IPluginCapability
     {
         public Action? OnStop { get; init; }
         public string? Backend { get; private set; }
@@ -95,7 +94,7 @@ public sealed class DesktopPluginActivationTests
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public void LoadSettings() => Backend = storage.GetSettingsCollection<Settings, string>().Get().Backend;
-        private sealed class Settings : SkyCD.SDK.Models.IModel<string>
+        private sealed class Settings : SkyCD.SDK.Database.Collections.IModel<string>
         {
             public string Id => "settings";
             public string? Backend { get; set; }

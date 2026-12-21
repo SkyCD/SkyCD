@@ -5,7 +5,7 @@ using SkyCD.Cli.Execution;
 #if MARKETPLACE_CONFORMANCE
 using SkyCD.Plugin.Feature.LicenseInventory;
 #endif
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -66,13 +66,13 @@ public sealed class AccountProviderDispatchTests
         Assert.Equal(0, records.GetArrayLength());
     }
 #endif
-    private sealed class ParentCommand : ISupportsJsonOutput
+    private sealed class ParentCommand : IConsoleCommandJsonOutput
     {
         public bool JsonOutput { get; set; }
         [Subcommand] public ChildCommand Child { get; } = new("plugin dependency");
     }
 
-    private sealed class ChildCommand(string dependency) : ISupportsJsonOutput
+    private sealed class ChildCommand(string dependency) : IConsoleCommandJsonOutput
     {
         public string Dependency { get; } = dependency;
         public bool JsonOutput { get; set; }

@@ -11,9 +11,10 @@ using Avalonia.VisualTree;
 using SkyCD.App.Views;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.Database.MimeTypes;
+using SkyCD.SDK.Database.Catalog;
 using SkyCD.Documents;
 using Xunit;
 
@@ -204,13 +205,13 @@ public sealed class OptionsMimeTypesTests
         Assert.Equal([".newfmt"], added.Extensions);
     }
 
-    private sealed class TestFileReader(bool withExtension = true) : IFileReader
+    private sealed class TestFileReader(bool withExtension = true) : IFileReaderCapability
     {
         public FileFormatDescriptor SupportedFormat => new("test", "Test",
             withExtension ? ["SCDMETA", ".scdmeta", "*"] : [],
             withExtension ? ["APPLICATION/VND.SKYCD.TEST", "video/*"] : ["application/vnd.skycd.extensionless"], true, false);
 
-        public Task ReadAsync(string sourcePath, SkyCD.SDK.Models.ICatalog catalog,
+        public Task ReadAsync(string sourcePath, SkyCD.SDK.Database.Catalog.ICatalog catalog,
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

@@ -1,12 +1,12 @@
 using CommandDotNet;
 using SkyCD.Cli.Console.FileFormats;
 using SkyCD.Cli.Console.Plugins;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 
 namespace SkyCD.Cli.Console;
 
 [Command("skycd", ExtendedHelpText = "core.message.cli_help.root.extended_help")]
-internal sealed class RootCommand : ICliPluginCapability
+internal sealed class RootCommand : IConsolePluginCapability
 {
     [Subcommand] public OpenCommand Open { get; } = new();
 

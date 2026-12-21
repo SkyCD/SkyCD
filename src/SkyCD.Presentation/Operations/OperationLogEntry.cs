@@ -1,8 +1,8 @@
+using SkyCD.Core.Diagnostics;
 using SkyCD.Presentation.Localization;
 using System;
 using System.IO;
 using SkyCD.UI.Localization;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Presentation.Operations;
 
@@ -18,10 +18,10 @@ public sealed record OperationLogEntry
     {
         Timestamp = timestamp ?? DateTimeOffset.Now;
         Level = level;
-        Stage = string.IsNullOrWhiteSpace(stage) ? null : SecretSanitizer.Sanitize(stage);
-        ItemPath = string.IsNullOrWhiteSpace(itemPath) ? null : SecretSanitizer.Sanitize(itemPath);
-        Message = SecretSanitizer.Sanitize(message);
-        Details = string.IsNullOrWhiteSpace(details) ? null : SecretSanitizer.Sanitize(details);
+        Stage = string.IsNullOrWhiteSpace(stage) ? null : DiagnosticSecretMasker.Sanitize(stage);
+        ItemPath = string.IsNullOrWhiteSpace(itemPath) ? null : DiagnosticSecretMasker.Sanitize(itemPath);
+        Message = DiagnosticSecretMasker.Sanitize(message);
+        Details = string.IsNullOrWhiteSpace(details) ? null : DiagnosticSecretMasker.Sanitize(details);
     }
 
     public DateTimeOffset Timestamp { get; init; }
@@ -41,7 +41,7 @@ public sealed record OperationLogEntry
     public string? ScanRoot
     {
         get => scanRoot;
-        init => scanRoot = string.IsNullOrWhiteSpace(value) ? null : SecretSanitizer.Sanitize(value);
+        init => scanRoot = string.IsNullOrWhiteSpace(value) ? null : DiagnosticSecretMasker.Sanitize(value);
     }
 
     public string FormattedTimestamp => Timestamp.ToString("HH:mm:ss.fff");

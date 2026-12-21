@@ -17,7 +17,8 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Presentation.MediaCache;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Scanning.Metadata.Suggestions;
 using SkyCD.TestSupport;
 using SkyCD.UI.Controls.Inputs;
 using Xunit;
@@ -128,7 +129,7 @@ public sealed class MissingDataProviderTests
     }
 
     private sealed class SuggestionProvider(string sourceId, string property, bool animeOnly,
-        IReadOnlyList<OnlineMetadataCandidate> candidates) : IProvidesMetadataSuggestions
+        IReadOnlyList<MetadataSuggestion> candidates) : IMetadataSuggestionsCapability
     {
         public string SourceId => sourceId;
         public string DisplayName => sourceId == "ann" ? "Anime News Network" : sourceId;
@@ -137,7 +138,7 @@ public sealed class MissingDataProviderTests
         public IReadOnlyDictionary<string, string>? Properties { get; private set; }
         public string? FetchedId { get; private set; }
 
-        public Task<IReadOnlyList<OnlineMetadataCandidate>> SuggestAsync(string fileName,
+        public Task<IReadOnlyList<MetadataSuggestion>> SuggestAsync(string fileName,
             IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
         {
             FileName = fileName;

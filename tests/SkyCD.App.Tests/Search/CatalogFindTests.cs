@@ -11,7 +11,7 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Media;
+
 using SkyCD.TestSupport;
 using SkyCD.Presentation.Localization;
 using SkyCD.UI.Localization;

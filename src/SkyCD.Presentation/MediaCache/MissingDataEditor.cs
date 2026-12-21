@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Suggestions;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 
@@ -93,11 +93,11 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository,
         return matches.Select(match => new MetadataProviderMatch(match.Provider, match.Candidates)).ToArray();
     }
 
-    public bool IsProviderIdMissing(string entryId, IProvidesMetadataSuggestions provider) =>
+    public bool IsProviderIdMissing(string entryId, IMetadataSuggestionsCapability provider) =>
         repository.Get(entryId) is { } entry && ReadCatalogValue(entry, provider.ProviderIdProperty) is null;
 
-    public IReadOnlyList<IProvidesMetadataSuggestions> SaveProviderIds(string entryId,
-        IReadOnlyList<IProvidesMetadataSuggestions> providers, IReadOnlyDictionary<string, string?> values)
+    public IReadOnlyList<IMetadataSuggestionsCapability> SaveProviderIds(string entryId,
+        IReadOnlyList<IMetadataSuggestionsCapability> providers, IReadOnlyDictionary<string, string?> values)
     {
         if (repository.Get(entryId) is not { } entry) return [];
 
@@ -113,7 +113,7 @@ public sealed class MissingDataEditor(CatalogDocumentRepository repository,
     }
 
     public async Task FetchProviderMetadataAsync(string entryId, MediaExtensionManager sources,
-        IReadOnlyList<IProvidesMetadataSuggestions> providers, CancellationToken cancellationToken)
+        IReadOnlyList<IMetadataSuggestionsCapability> providers, CancellationToken cancellationToken)
     {
         if (repository.Get(entryId) is not { } entry) return;
 

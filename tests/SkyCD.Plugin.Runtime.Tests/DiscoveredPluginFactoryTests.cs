@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using SkyCD.SDK.Capabilities.Sources;
+
 using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
@@ -15,17 +15,23 @@ using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.SDK.Localization;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Ui;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Services;
 using SkyCD.SDK.Plugins;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+
+using SkyCD.SDK.Database.ActionLog;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.MimeTypes;
+using SkyCD.SDK.ArtificialIntelligence;
+using SkyCD.SDK.FileSystem.Temporary;
+using SkyCD.SDK.Networking;
+using SkyCD.SDK.UI;
 using SkyCD.Runtime.PluginMarketplace.Loading;
 using Xunit;
-using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Runtime.Tests;
 
@@ -199,9 +205,9 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.True(Directory.Exists(parent.Path));
     }
 
-    private sealed class TemporaryFileCapability(IPluginTemporaryFileService temporaryFiles) : IPluginCapability
+    private sealed class TemporaryFileCapability(ITemporaryFileService temporaryFiles) : IPluginCapability
     {
-        public IPluginTemporaryFileService TemporaryFiles { get; } = temporaryFiles;
+        public ITemporaryFileService TemporaryFiles { get; } = temporaryFiles;
     }
 
     [Fact]
@@ -443,8 +449,8 @@ public sealed class DiscoveredPluginFactoryTests
         public IReadOnlyList<FileFormatDescriptor> ExportOnlyFormats => [];
         public string? DefaultWritingFormatId => null;
         public string? DefaultExportFormatId => null;
-        public IFileReader GetReader(string fileName) => throw new NotSupportedException();
-        public IFileWriter GetWriter(string formatId) => throw new NotSupportedException();
+        public IFileReaderCapability GetReader(string fileName) => throw new NotSupportedException();
+        public IFileWriterCapability GetWriter(string formatId) => throw new NotSupportedException();
     }
 
     private sealed class FileFormatServiceCapability(ICatalogCollection catalog, IFileFormatService fileFormats)
@@ -483,7 +489,7 @@ public sealed class DiscoveredPluginFactoryTests
 
         private readonly IQueryable<CatalogItem> query = Array.Empty<CatalogItem>().AsQueryable();
 
-        public SkyCD.SDK.Properties.PropertiesCollection Properties => new();
+        public SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection Properties => new();
         public string Id => "stub";
         public ICatalogItemsCollection Items => this;
         public void Dispose() { }
@@ -600,7 +606,7 @@ public sealed class DiscoveredPluginFactoryTests
     }
 
     private sealed class OptionalOptionsGatherer(ITranslationService registry, string title = "default-title")
-        : IMetadataGatherer
+        : IMetadataGathererCapability
     {
         public string SourceId => "optional-options";
         public string DisplayName => registry.Get(SourceId);

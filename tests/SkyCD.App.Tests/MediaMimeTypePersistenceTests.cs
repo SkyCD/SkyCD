@@ -1,9 +1,9 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Host.Media;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using Xunit;
 
 namespace SkyCD.App.Tests;
@@ -78,7 +78,7 @@ public sealed class MediaMimeTypePersistenceTests
             _ => Task.FromResult(System.IO.Stream.Null), properties, length: 12);
     }
 
-    private sealed class Detector(string mimeType) : IMetadataGatherer
+    private sealed class Detector(string mimeType) : IMetadataGathererCapability
     {
         public string SourceId => "test.detector";
         public string DisplayName => "Detector";

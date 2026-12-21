@@ -1,6 +1,6 @@
 # Catalog metadata and preview persistence
 
-The host invokes SDK `IMetadataGatherer` implementations through `MetadataPipeline`. Gatherers receive a
+The host invokes SDK `IMetadataGathererCapability` implementations through `MetadataPipeline`. Gatherers receive a
 property snapshot and write typed fields into it. The pipeline merges successful writes into its
 destination collection. Plugins own any caching they require. Built-in host MIME stages
 (`ConfigFileMimeTypeGatherer` and `ExtensionMimeTypeGatherer`) are gatherers in the same queue at the

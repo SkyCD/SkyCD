@@ -1,4 +1,4 @@
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,9 +16,9 @@ using SkyCD.Documents.Enum;
 using SkyCD.Documents.Repository;
 using SkyCD.Presentation.MediaCache;
 using SkyCD.Presentation.MediaCache.Exceptions;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Media;
-using SkyCD.SDK.Capabilities.Indexing;
+
+using SkyCD.SDK.Scanning.Metadata.Gathering;
+using SkyCD.SDK.Scanning.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.TestSupport;
 using Xunit;
@@ -54,7 +54,7 @@ public sealed class ScannedMediaMetadataIntegrationTests
         Assert.Equal(PreviewBytes, CatalogMetadataProperties.ReadImage(entry.Properties)?.Bytes);
     }
 
-    private sealed class ScannedMediaGatherer : IMetadataGatherer
+    private sealed class ScannedMediaGatherer : IMetadataGathererCapability
     {
         public string SourceId => "scanned.fixture";
         public string DisplayName => "Scanned fixture";
@@ -67,7 +67,7 @@ public sealed class ScannedMediaMetadataIntegrationTests
             input.IndexQueue!.Enqueue(new IndexWorkItemSet([
                 new IndexWorkItem("track.mp3", 0, static _ => Task.FromResult(Stream.Null))
                 {
-                    Properties = new Dictionary<string, object>
+                    Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
                     {
                         [KnownPropertyKeys.Title] = "Scanned child",
                         [KnownPropertyKeys.CoverImage] = PreviewBytes

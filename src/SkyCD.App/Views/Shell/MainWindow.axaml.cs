@@ -1,3 +1,4 @@
+using SkyCD.Core.Diagnostics;
 using SkyCD.Core.Media;
 using System;
 using System.Collections.Generic;
@@ -21,7 +22,7 @@ using SkyCD.Core.Plugins.Installation;
 using SkyCD.App.Connectivity;
 using SkyCD.App.Plugins;
 using SkyCD.App.StatusBar;
-using SkyCD.SDK.Services;
+
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.Versioning;
 using SkyCD.Database.CouchbaseLite;
@@ -39,11 +40,10 @@ using SkyCD.Presentation.Localization;
 using SkyCD.Presentation.ViewModels;
 using SkyCD.Presentation.Plugins;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Media;
+
 using SkyCD.UI.Controls.Lists;
 using SkyCD.UI.Localization;
 using SkyCD.UI.Dialogs;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.App.Views;
 
@@ -192,9 +192,9 @@ public partial class MainWindow : Window
 
         logger.Log(failure.IsWarning ? LogLevel.Warning : LogLevel.Error,
             "Plugin {PluginId} reported a failure during {Operation}: {ExceptionType}: {Reason} (fingerprint {Fingerprint}).",
-            SecretSanitizer.Sanitize(failure.PluginId), SecretSanitizer.Sanitize(failure.Operation),
-            SecretSanitizer.Sanitize(failure.ExceptionType),
-            failure.Reason is null ? null : SecretSanitizer.Sanitize(failure.Reason), failure.Fingerprint);
+            DiagnosticSecretMasker.Sanitize(failure.PluginId), DiagnosticSecretMasker.Sanitize(failure.Operation),
+            DiagnosticSecretMasker.Sanitize(failure.ExceptionType),
+            failure.Reason is null ? null : DiagnosticSecretMasker.Sanitize(failure.Reason), failure.Fingerprint);
 
         Dispatcher.UIThread.Post(() => _ = RunUiActionAsync(async () =>
         {

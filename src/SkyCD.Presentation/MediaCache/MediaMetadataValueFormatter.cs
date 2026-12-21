@@ -5,7 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using Microsoft.Extensions.Localization;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Properties;
 using SkyCD.Text.Formatting;
 using SkyCD.UI.Localization;
 

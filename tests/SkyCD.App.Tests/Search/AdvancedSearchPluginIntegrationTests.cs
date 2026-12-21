@@ -4,7 +4,7 @@ using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Modal;
+using SkyCD.SDK.UI.Modal;
 using Xunit;
 
 namespace SkyCD.App.Tests;

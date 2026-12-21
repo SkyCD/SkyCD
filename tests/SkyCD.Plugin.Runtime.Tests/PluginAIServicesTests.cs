@@ -5,8 +5,9 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.ArtificialIntelligence;
-using SkyCD.SDK.Capabilities.ArtificialIntelligence.Exceptions;
+using SkyCD.SDK.ArtificialIntelligence;
+using SkyCD.SDK.ArtificialIntelligence.Models;
+using SkyCD.SDK.ArtificialIntelligence.Exceptions;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;
@@ -42,7 +43,7 @@ public sealed class PluginAIServicesTests
         Assert.Throws<AiTargetUnavailableException>(() => { _ = services[secondId].AskAsync("stale"); });
     }
 
-    private static DiscoveredPlugin Plugin(string id, IArtifactIntelligentServicesProvider capability) => new()
+    private static DiscoveredPlugin Plugin(string id, IArtifactIntelligentServicesProviderCapability capability) => new()
     {
         Id = id,
         Name = id,
@@ -52,7 +53,7 @@ public sealed class PluginAIServicesTests
         Capabilities = [capability]
     };
 
-    private sealed class RecordingProvider : IArtifactIntelligentServicesProvider, IArtificialIntelligenceService
+    private sealed class RecordingProvider : IArtifactIntelligentServicesProviderCapability, IArtificialIntelligenceService
     {
         public IReadOnlyList<IArtificialIntelligenceService> AvailableAIServiceProviders => [this];
 

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using DryIoc;
-using SkyCD.SDK.Capabilities.Modal;
+using SkyCD.SDK.UI.Modal;
 using SkyCD.Plugin.Host.Modal;
 using SkyCD.Plugin.Runtime.Discovery;
 using Xunit;

@@ -10,7 +10,7 @@ using SkyCD.Documents.Exceptions;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.Presentation.Exceptions;
 using SkyCD.Presentation.Localization;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.SDK.Plugins;
 using SkyCD.UI.Localization;
 using Xunit;

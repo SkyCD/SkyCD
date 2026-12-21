@@ -1,6 +1,7 @@
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Extensions;
+using static SkyCD.App.Tests.DataLossFixture;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.Database.Catalog.Queries;
 using SkyCD.Core.Catalog.Exceptions;
 using SkyCD.App.Exceptions;
 using SkyCD.Core.Catalog;
@@ -25,8 +26,9 @@ using SkyCD.Plugin.FileFormat.LegacySkyCD;
 #endif
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats.DataLoss;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -195,7 +197,7 @@ public sealed class CatalogSaveHostApiTests
         var formats = new FileFormatManager([new ParentAssessmentWriter()]);
         var writer = CreateFileFormats(repositories, state, () => formats).GetWriter("parent-assessment");
         var losses = await writer.AssessDataLossAsync("selection.txt", part);
-        Assert.Contains(losses, loss => loss.Name == FileFormatDataLossFields.ParentId && loss.Sample == "parent");
+        Assert.Equal(1, losses[FileFormatDataLossCategories.EntryParentIds]);
         await writer.WriteAsync(workspace.GetPath("selection.txt"), part);
     }
 
@@ -215,7 +217,7 @@ public sealed class CatalogSaveHostApiTests
         using var catalog = catalogHost.ForPlugin("query-test").Active;
         var formats = new FileFormatManager([new QueryWriter()]);
         var writer = CreateFileFormats(repositories, state, () => formats).GetWriter("query-test");
-        Assert.Single(await writer.AssessDataLossAsync("selection.txt", catalog));
+        Assert.Equal(1, (await writer.AssessDataLossAsync("selection.txt", catalog))[FileFormatDataLossCategories.EntrySizes]);
         repository.Save("two", new CatalogDocument { Id = "two", Name = "Changed", Size = 48 });
         var rejected = workspace.GetPath("rejected.txt");
         await Assert.ThrowsAsync<CatalogSaveSourceChangedException>(() => writer.WriteAsync(rejected, catalog));
@@ -234,11 +236,11 @@ public sealed class CatalogSaveHostApiTests
         return new CatalogSaveHostApi(repositories, state, () => plugins, formats).FileFormats;
     }
 
-    private sealed class ParentAssessmentWriter : IFileWriter
+    private sealed class ParentAssessmentWriter : IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat => new("parent-assessment", "Parent assessment", [".txt"], [], false, true);
 
-        public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        public async Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog,
             System.Threading.CancellationToken cancellationToken = default)
         {
@@ -247,7 +249,7 @@ public sealed class CatalogSaveHostApiTests
             var query = catalog.Items;
             Assert.Equal(1, query.Count(entry => entry.ParentId == "parent"));
             Assert.Equal("parent", Assert.Single(await query.Select(entry => entry.ParentId).ToListAsync(cancellationToken)));
-            return [new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.ParentId, 1, record.ParentId)];
+            return Loss(FileFormatDataLossCategories.EntryParentIds, 1);
         }
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
@@ -261,14 +263,14 @@ public sealed class CatalogSaveHostApiTests
         }
     }
 
-    private sealed class QueryWriter : IFileWriter
+    private sealed class QueryWriter : IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat => new("query-test", "Query", [".txt"], [], false, true);
 
-        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        public Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog,
             System.Threading.CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<FileFormatDataLossItem>>([new("entries", "size", catalog.Items.Count(record => record.Size > 24), null)]);
+            Task.FromResult(Loss(FileFormatDataLossCategories.EntrySizes, catalog.Items.LongCount(record => record.Size > 24)));
 
         public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
             System.Threading.CancellationToken cancellationToken)

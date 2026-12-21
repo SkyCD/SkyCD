@@ -5,9 +5,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Host.Exceptions;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Properties;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 
 namespace SkyCD.Plugin.Host.Media;
 
@@ -27,7 +27,7 @@ public sealed partial class MediaExtensionManager
     public IReadOnlyList<string> SourceIds =>
         LookupSources(includeOptIn: false).Select(static source => source.SourceId).ToArray();
 
-    public IEnumerable<IMetadataGatherer> LookupSources(bool includeOptIn) =>
+    public IEnumerable<IMetadataGathererCapability> LookupSources(bool includeOptIn) =>
         lookupProviders.Value.Select(Gatherer).Where(source => includeOptIn || !source.IsOptIn);
 
     public bool CanRunOptInLookup()
@@ -35,7 +35,7 @@ public sealed partial class MediaExtensionManager
         using var input = new MetadataGatheringInput();
         return LookupSources(includeOptIn: true).Any(source => source.IsOptIn && CanGather(source));
 
-        bool CanGather(IMetadataGatherer source)
+        bool CanGather(IMetadataGathererCapability source)
         {
             try
             {
@@ -127,7 +127,7 @@ public sealed partial class MediaExtensionManager
             }
         }
 
-        async Task<MetadataGatheringResult?> GatherLookupAsync(IMetadataGatherer gatherer,
+        async Task<MetadataGatheringResult?> GatherLookupAsync(IMetadataGathererCapability gatherer,
             PropertiesCollectionSnapshot snapshot, CancellationToken token)
         {
             var mimeType = MetadataGathererInput.Prepare(snapshot, token,
@@ -151,7 +151,7 @@ public sealed partial class MediaExtensionManager
         }
     }
 
-    private static IMetadataGatherer Gatherer(MediaProvider provider) => (IMetadataGatherer)provider.Capability;
+    private static IMetadataGathererCapability Gatherer(MediaProvider provider) => (IMetadataGathererCapability)provider.Capability;
 
     private static int Priority(MediaProvider provider) =>
         provider.PriorityOverride ?? Gatherer(provider).GatheringPriority;

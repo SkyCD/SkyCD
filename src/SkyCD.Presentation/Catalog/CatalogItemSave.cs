@@ -13,9 +13,9 @@ using SkyCD.Documents;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Exceptions;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
-using ItemProperties = SkyCD.SDK.Properties.PropertiesCollection;
+using ItemProperties = SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection;
 
 namespace SkyCD.Presentation.Catalog;
 

@@ -5,7 +5,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
-using SkyCD.SDK.Services.Exceptions;
+using SkyCD.SDK.UI.Exceptions;
 
 namespace SkyCD.App.Icons;
 

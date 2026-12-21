@@ -8,8 +8,7 @@ using Couchbase.Lite;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Documents;
 using SkyCD.Documents.Repository;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.ActionLog;
 using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Core.Storage;

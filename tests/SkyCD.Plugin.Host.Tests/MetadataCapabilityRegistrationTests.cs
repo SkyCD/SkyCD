@@ -8,7 +8,7 @@ using SkyCD.Plugin.Host.Indexing;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.Plugin.Runtime.Configuration;
 using SkyCD.Plugin.Runtime.Discovery;
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.SDK.Plugins;
 using Xunit;
 
@@ -17,8 +17,8 @@ namespace SkyCD.Plugin.Host.Tests;
 public sealed class MetadataCapabilityRegistrationTests
 {
     [Theory]
-    [InlineData(nameof(IMetadataGatherer.SourceId))]
-    [InlineData(nameof(IMetadataGatherer.GatheringPriority))]
+    [InlineData(nameof(IMetadataGathererCapability.SourceId))]
+    [InlineData(nameof(IMetadataGathererCapability.GatheringPriority))]
     public void RegistrationSkipsBrokenGathererAndReportsFailingMember(string member)
     {
         using var container = new Container();
@@ -50,7 +50,7 @@ public sealed class MetadataCapabilityRegistrationTests
         }
     }
 
-    private static DiscoveredPlugin Plugin(string id, IMetadataGatherer gatherer) => new()
+    private static DiscoveredPlugin Plugin(string id, IMetadataGathererCapability gatherer) => new()
     {
         Id = id,
         Name = id,
@@ -60,7 +60,7 @@ public sealed class MetadataCapabilityRegistrationTests
         Capabilities = [gatherer]
     };
 
-    private sealed class Gatherer(string? failingMember = null) : IMetadataGatherer
+    private sealed class Gatherer(string? failingMember = null) : IMetadataGathererCapability
     {
         public string SourceId => Read(nameof(SourceId), "healthy");
         public string DisplayName => "Fixture metadata";

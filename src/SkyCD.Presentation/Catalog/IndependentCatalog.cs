@@ -11,11 +11,10 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Security;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Services;
-using SdkProperties = SkyCD.SDK.Properties.PropertiesCollection;
-using SkyCD.SDK.Models;
+
+using SkyCD.SDK.Database.Catalog.Items;
+
+using SdkProperties = SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection;
 
 namespace SkyCD.Presentation.Catalog;
 
@@ -250,7 +249,7 @@ internal sealed class IndependentCatalog : IWorkingCatalogRepository, ICatalogIt
                 originalParents.Add(record.Id, parent);
                 var properties = output.Properties.ToDictionary(StringComparer.Ordinal);
                 properties.Remove("Path");
-                output = output with { ParentId = null, Path = null, Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties) };
+                output = output with { ParentId = null, Path = null, Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(properties) };
             }
             if (output.Kind == CatalogItemKind.File)
                 output = output with { ChildrenCount = childCounts.GetValueOrDefault(output.Id) };

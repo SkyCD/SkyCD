@@ -12,7 +12,7 @@ using SkyCD.Plugin.Runtime.Hosting;
 using SkyCD.Plugin.Runtime.Discovery;
 using SkyCD.Runtime.PluginMarketplace.Loading;
 using SkyCD.SDK.Attributes;
-using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 

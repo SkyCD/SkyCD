@@ -1,7 +1,7 @@
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.Sources.Exceptions;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+
+using SkyCD.SDK.Sources;
+using SkyCD.SDK.Sources.Exceptions;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,12 +11,12 @@ using SkyCD.Documents;
 using SkyCD.Documents.Collections;
 using SkyCD.Documents.Enum;
 using SkyCD.Presentation.MediaCache;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Media;
+
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using SkyCD.Plugin.Host.Media;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 
@@ -228,7 +228,7 @@ public sealed class MediaThumbnailProgressTests : IDisposable
                     (KnownPropertyKeys.Thumbnail, ThumbnailBytes)));
     }
 
-    private sealed class ManualFileSource(bool providesFile) : ICatalogFileSource
+    private sealed class ManualFileSource(bool providesFile) : ICatalogFileSourceCapability
     {
         public int Opens { get; private set; }
 

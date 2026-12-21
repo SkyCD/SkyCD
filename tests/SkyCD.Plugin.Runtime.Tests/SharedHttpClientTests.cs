@@ -4,7 +4,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Networking;
 using Xunit;
 
 namespace SkyCD.Plugin.Runtime.Tests;

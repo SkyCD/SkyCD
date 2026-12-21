@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using SkyCD.Plugin.Host.Indexing;
-using SkyCD.SDK.Capabilities.Indexing;
+using SkyCD.SDK.Scanning.Indexing;
 
 namespace SkyCD.Plugin.Host.Media;
 

@@ -6,10 +6,12 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.Plugin.Host.Menu;
 using SkyCD.SDK.Plugins;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Toolbars;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.UI.Catalog.Columns;
+using SkyCD.SDK.UI.Catalog.Decorations;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
+using SkyCD.SDK.UI.Toolbars;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Plugin.Host.Catalog;
 
@@ -22,18 +24,18 @@ public sealed class CatalogFeatureExtensionManager
 {
     private readonly IReadOnlyList<IPluginCapability> _capabilities;
     private readonly ILogger<CatalogFeatureExtensionManager>? logger;
-    private readonly Func<IProvidesToolbar, Exception, string?>? translateException;
+    private readonly Func<IToolbarCapability, Exception, string?>? translateException;
 
     /// <summary>Raised when a contributing plugin asks the host to open one of its entry details tabs.</summary>
     public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 
     public CatalogFeatureExtensionManager(IEnumerable<IPluginCapability> catalogFeatureCapabilities,
-        ILogger<CatalogFeatureExtensionManager>? logger = null, Func<IProvidesToolbar, Exception, string?>? translateException = null)
+        ILogger<CatalogFeatureExtensionManager>? logger = null, Func<IToolbarCapability, Exception, string?>? translateException = null)
     {
         this.logger = logger;
         this.translateException = translateException;
         _capabilities = catalogFeatureCapabilities.Distinct<IPluginCapability>(ReferenceEqualityComparer.Instance).ToList();
-        foreach (var capability in _capabilities.OfType<IProvidesPropertiesTabs>())
+        foreach (var capability in _capabilities.OfType<IPropertiesTabsCapability>())
         {
             capability.DetailsTabRequested += OnCapabilityDetailsTabRequested;
         }
@@ -43,7 +45,7 @@ public sealed class CatalogFeatureExtensionManager
     public IReadOnlyList<AppliedCatalogItemDecoration> GetDecorations(IReadOnlyList<CatalogItem> entries)
     {
         var decorations = new List<AppliedCatalogItemDecoration>();
-        foreach (var capability in _capabilities.OfType<IProvidesCatalogItemDecorations>())
+        foreach (var capability in _capabilities.OfType<ICatalogItemDecorationsCapability>())
         {
             try
             {
@@ -70,14 +72,14 @@ public sealed class CatalogFeatureExtensionManager
     }
 
     /// <summary>Gets every contributed column and search-only field, de-duplicated by key and ordered.</summary>
-    public IReadOnlyList<IDetailsColumn> GetDetailsColumns() => Aggregate<IProvidesDetailsColumns, IDetailsColumn>(
+    public IReadOnlyList<IDetailsColumn> GetDetailsColumns() => Aggregate<IDetailsColumnsCapability, IDetailsColumn>(
         static capability => capability.DetailsColumns,
         static column => column.Key,
         static column => column.Order);
 
     public IReadOnlyList<RegisteredToolbar> GetToolbars()
     {
-        var toolbars = Aggregate<IProvidesToolbar, RegisteredToolbar>(
+        var toolbars = Aggregate<IToolbarCapability, RegisteredToolbar>(
             owner => owner.Toolbars.Select(toolbar => new RegisteredToolbar(owner, toolbar.Id, toolbar.Title,
                 toolbar.Order, toolbar.Buttons.Select(button => new RegisteredToolbarButton(button))
                     .Where(button => !string.IsNullOrWhiteSpace(button.CommandId))
@@ -116,7 +118,7 @@ public sealed class CatalogFeatureExtensionManager
 
     /// <summary>Gets every contributed Properties tab for the entry, de-duplicated by key and ordered.</summary>
     public IReadOnlyList<ICatalogItemPropertiesTab> GetEntryDetailsTabs(CatalogItem entry,
-        Func<IProvidesPropertiesTabs, CatalogItem>? bindEntry = null) => Aggregate<IProvidesPropertiesTabs, ICatalogItemPropertiesTab>(
+        Func<IPropertiesTabsCapability, CatalogItem>? bindEntry = null) => Aggregate<IPropertiesTabsCapability, ICatalogItemPropertiesTab>(
         capability => capability.GetEntryDetailsTabs(bindEntry?.Invoke(capability) ?? entry),
         static tab => tab.Key,
         static tab => tab.Order);

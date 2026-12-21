@@ -12,9 +12,9 @@ using CommandDotNet;
 using Couchbase.Lite;
 using SkyCD.Plugin.Sample.CatalogFixture;
 using SkyCD.Cli.Enum;
-using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Cli;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.Console;
+
 using SkyCD.Core.DependencyInjection;
 using SkyCD.Core.DependencyInjection.Registrators;
 using SkyCD.Plugin.Runtime.Discovery;
@@ -650,7 +650,7 @@ public sealed partial class CliHostTests
         Assert.Equal("skycd.catalog.v1", actual.RootElement.GetProperty("schemaVersion").GetString());
         Assert.Equal(0, actual.RootElement.GetProperty("payload").GetArrayLength());
         Assert.False(actual.RootElement.TryGetProperty("catalogScope", out _));
-        Assert.Contains("cannot preserve catalog scope 'virtualCollections' (4)", error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("cannot preserve Virtual collections (4)", error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

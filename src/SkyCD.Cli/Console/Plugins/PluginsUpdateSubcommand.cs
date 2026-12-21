@@ -1,13 +1,13 @@
 using System.Threading.Tasks;
 using CommandDotNet;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 
 namespace SkyCD.Cli.Console.Plugins;
 
 [Command("update", Description = "core.message.cli_help.plugins_update.description")]
-internal sealed class PluginsUpdateSubcommand : ISupportsJsonOutput
+internal sealed class PluginsUpdateSubcommand : IConsoleCommandJsonOutput
 {
-    bool ISupportsJsonOutput.JsonOutput { get; set; }
+    bool IConsoleCommandJsonOutput.JsonOutput { get; set; }
 
     [DefaultCommand]
     public async Task<int> Execute() => (int)await CliPluginManagement.Current.UpdateAsync();

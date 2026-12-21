@@ -4,13 +4,12 @@ using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Core.Storage;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Database.PluginData;
+using SkyCD.SDK.Plugins;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Collections;
 
 namespace SkyCD.App.Tests;
 

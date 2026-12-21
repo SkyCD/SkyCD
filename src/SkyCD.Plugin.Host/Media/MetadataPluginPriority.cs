@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
-using SkyCD.SDK.Capabilities;
+using SkyCD.SDK.Plugins;
 
 namespace SkyCD.Plugin.Host.Media;
 

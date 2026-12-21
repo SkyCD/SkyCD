@@ -1,6 +1,6 @@
 using System;
 using Couchbase.Lite;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.ActionLog;
 using SkyCD.Database.CouchbaseLite.Repository;
 
 namespace SkyCD.Documents.Repository;

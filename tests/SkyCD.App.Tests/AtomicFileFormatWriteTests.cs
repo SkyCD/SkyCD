@@ -1,5 +1,5 @@
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.Database.Catalog;
+
 using System.Collections.Generic;
 using System;
 using System.IO;
@@ -8,8 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Runtime.Exceptions;
 using SkyCD.Plugin.Runtime.Managers;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.TestSupport;
 using Xunit;
 
@@ -30,7 +31,7 @@ public sealed class AtomicFileFormatWriteTests
         Assert.Single(Directory.GetFileSystemEntries(directory));
     }
 
-    private sealed class FailingWriter : IFileWriter
+    private sealed class FailingWriter : IFileWriterCapability
     {
         public FileFormatDescriptor SupportedFormat => new("fail", "Failing", [".fixture"], [], false, true);
 

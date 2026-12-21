@@ -13,9 +13,9 @@ using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Exceptions;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Properties;
+
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.Catalog.Properties;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -38,7 +38,6 @@ public partial class MainWindowViewModel
         {
             var physicalRoot = folder.Properties.GetValueOrDefault(LiveSourceRoot) as string;
             var source = new LiveCatalogRegistration(pluginId, folder.Id, sourceType,
-                physicalRoot is null ? LiveSourceType.InternetSource : LiveSourceType.SourceFactory,
                 repository, generation, catalog, secretNames is null ? Enumerable.Empty<string>() : secretNames, physicalRoot);
             await UpsertLiveSourceRecordAsync(source, record, cancellationToken).ConfigureAwait(false);
             return;

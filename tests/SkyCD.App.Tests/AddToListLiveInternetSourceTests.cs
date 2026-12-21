@@ -4,11 +4,12 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using SkyCD.Presentation.Scanning;
 using SkyCD.Presentation.ViewModels;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Sources;
+
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.Sources.Live.Configuration;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.App.Tests;
 
@@ -94,7 +95,7 @@ public sealed class AddToListLiveInternetSourceTests
         Assert.Same(option, vm.SelectedInternetSource);
     }
 
-    private sealed class SetupSource : ILiveSource
+    private sealed class SetupSource : IInternetSourceCapability
     {
         public System.Type ConfigurationModelType => typeof(TestConfiguration);
         public sealed class TestConfiguration : ILiveSourceConfigurationModel
@@ -102,7 +103,8 @@ public sealed class AddToListLiveInternetSourceTests
             public bool IsEnabled { get; init; } = true;
             public string? Account { get; init; }
         }
-        public LiveSourceType Type => LiveSourceType.InternetSource;
+        public Task<bool> ExistsAsync(CatalogItem item, CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task DownloadAsync(CatalogItem item, System.IO.Stream destination, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public IReadOnlyCollection<string> SupportedFolderTypes { get; } = ["test.feed"];
         public (string Type, string? CatalogPath, string? ParentId)? Request { get; private set; }
         public Control Content { get; } = new TextBox();

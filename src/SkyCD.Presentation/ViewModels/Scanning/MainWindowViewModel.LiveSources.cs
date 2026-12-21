@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using SkyCD.Core.Catalog;
-using KnownPropertyKeys = SkyCD.SDK.Properties.KnownPropertyKeys;
+using KnownPropertyKeys = SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -21,9 +21,10 @@ using SkyCD.Documents.Repository;
 using SkyCD.Plugin.Runtime.Security;
 using SkyCD.Presentation.Catalog;
 using SkyCD.Presentation.Exceptions;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Models;
+
+using SkyCD.SDK.Sources.Live.Configuration;
+using SkyCD.SDK.Database.ActionLog;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Presentation.ViewModels;
 
@@ -413,17 +414,16 @@ public partial class MainWindowViewModel
         }
     }
 
-    internal static string RequireLiveTransferPath(CatalogDocument document, LiveCatalogRegistration registration)
+    internal static void ValidateLiveTransferRecord(CatalogDocument document, LiveCatalogRegistration registration)
     {
         if (document.Type != CatalogDocumentType.File ||
             document.Properties.GetValueOrDefault(LiveSourceRecordId) is not string path ||
-            !path.StartsWith('/') || path.Any(char.IsControl))
+            string.IsNullOrWhiteSpace(path) || path.Any(char.IsControl))
         {
             throw new InvalidLiveSourceRegistrationException();
         }
 
         RequireOwnedLiveRecord(document, registration, path);
-        return path;
     }
 
     private static string[] ReadLiveSourceCatalogDirectories(string path, string name)

@@ -3,15 +3,17 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Catalog.Exceptions;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Catalog.Columns;
+using SkyCD.SDK.UI.Catalog.Decorations;
+using SkyCD.SDK.UI.Catalog.PropertiesTabs;
+using SkyCD.SDK.UI.Catalog.Columns.Exceptions;
+using SkyCD.SDK.UI.Menu;
 using SkyCD.Plugin.Host.Menu;
-using SkyCD.SDK.Capabilities.Toolbars;
+using SkyCD.SDK.UI.Toolbars;
 using SkyCD.Plugin.Host.Catalog;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Plugin.Host.Tests;
 
@@ -204,7 +206,7 @@ public class CatalogFeatureExtensionManagerTests
             throw new UnsupportedCatalogComparisonException(comparisonMethod);
     }
 
-    private sealed class DecorationsOnly(IReadOnlyCollection<ICatalogItemDecoration> decorations) : IProvidesCatalogItemDecorations
+    private sealed class DecorationsOnly(IReadOnlyCollection<ICatalogItemDecoration> decorations) : ICatalogItemDecorationsCapability
     {
         public IReadOnlyCollection<ICatalogItemDecoration> CatalogItemDecorations => decorations;
     }
@@ -215,7 +217,7 @@ public class CatalogFeatureExtensionManagerTests
         IReadOnlyList<TestMenuItem>? commands = null,
         IReadOnlyList<ICatalogItemPropertiesTab>? tabs = null,
         bool columnsError = false,
-        IReadOnlyList<IToolbar>? toolbars = null) : IProvidesCatalogItemDecorations, IProvidesDetailsColumns, IProvidesToolbar, IProvidesPropertiesTabs, IMenuPluginCapability
+        IReadOnlyList<IToolbar>? toolbars = null) : ICatalogItemDecorationsCapability, IDetailsColumnsCapability, IToolbarCapability, IPropertiesTabsCapability, IMenuPluginCapability
     {
         public event EventHandler<EntryDetailsTabRequestEventArgs>? DetailsTabRequested;
 

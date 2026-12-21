@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using CommandDotNet;
-using SkyCD.SDK.Capabilities.Cli;
+using SkyCD.SDK.Console;
 
 namespace SkyCD.Cli;
 
@@ -29,7 +29,7 @@ internal sealed class CliContributionRegistry : IDisposable
             CultureInfo.GetCultureInfo("en")),
         CommandComparer);
 
-    public void Register(IEnumerable<ICliPluginCapability> capabilities)
+    public void Register(IEnumerable<IConsolePluginCapability> capabilities)
     {
         commandPaths.Clear();
         commandOwners.Clear();
@@ -80,8 +80,8 @@ internal sealed class CliContributionRegistry : IDisposable
 
     private void RegisterContribution(
         string ownerId,
-        ICliPluginCapability capability,
-        IReadOnlyDictionary<ICliPluginCapability, ICliPluginCapability> parentMap,
+        IConsolePluginCapability capability,
+        IReadOnlyDictionary<IConsolePluginCapability, IConsolePluginCapability> parentMap,
         ICollection<string> errors)
     {
         var commandPath = BuildCommandPath(capability, parentMap);
@@ -111,10 +111,10 @@ internal sealed class CliContributionRegistry : IDisposable
         commandHandlers[normalizedPath] = new RegisteredCliContribution(ownerId, normalizedPath, capability);
     }
 
-    private static IReadOnlyDictionary<ICliPluginCapability, ICliPluginCapability> BuildParentMap(
-        IReadOnlyCollection<ICliPluginCapability> capabilities)
+    private static IReadOnlyDictionary<IConsolePluginCapability, IConsolePluginCapability> BuildParentMap(
+        IReadOnlyCollection<IConsolePluginCapability> capabilities)
     {
-        var parentByChild = new Dictionary<ICliPluginCapability, ICliPluginCapability>(ReferenceEqualityComparer.Instance);
+        var parentByChild = new Dictionary<IConsolePluginCapability, IConsolePluginCapability>(ReferenceEqualityComparer.Instance);
         var capabilitySet = capabilities.ToHashSet(ReferenceEqualityComparer.Instance);
 
         foreach (var parent in capabilities)
@@ -127,7 +127,7 @@ internal sealed class CliContributionRegistry : IDisposable
                     continue;
                 }
 
-                if (property.GetValue(parent) is not ICliPluginCapability child)
+                if (property.GetValue(parent) is not IConsolePluginCapability child)
                 {
                     continue;
                 }
@@ -145,8 +145,8 @@ internal sealed class CliContributionRegistry : IDisposable
     }
 
     private static string BuildCommandPath(
-        ICliPluginCapability capability,
-        IReadOnlyDictionary<ICliPluginCapability, ICliPluginCapability> parentMap)
+        IConsolePluginCapability capability,
+        IReadOnlyDictionary<IConsolePluginCapability, IConsolePluginCapability> parentMap)
     {
         var segments = new Stack<string>();
         var cursor = capability;
@@ -206,4 +206,4 @@ internal sealed class CliContributionRegistry : IDisposable
 internal sealed record RegisteredCliContribution(
     string OwnerId,
     string CommandPath,
-    ICliPluginCapability CommandInstance);
+    IConsolePluginCapability CommandInstance);

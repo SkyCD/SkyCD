@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.UI.StatusBar;
 
 namespace SkyCD.App.StatusBar;
 

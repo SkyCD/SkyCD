@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using SkyCD.Cli.Enum;
 using SkyCD.Cli.Automation;
-using SkyCD.SDK.Capabilities.Cli;
-using SkyCD.SDK.Capabilities.Cli.Exceptions;
+using SkyCD.SDK.Console;
+using SkyCD.SDK.Console.Exceptions;
 using SkyCD.Database.CouchbaseLite;
 using SkyCD.Database.CouchbaseLite.Repository;
 #if MARKETPLACE_CONFORMANCE
@@ -80,7 +80,7 @@ public sealed class CliCommandServiceTests
             var tools = bridge.AvailableCommands;
             var tool = Assert.Single(tools, item => item.CommandPath == toolName);
             Assert.DoesNotContain(tools, command => command.CommandPath == "fixture-text");
-            await Assert.ThrowsAsync<CliCommandExecutionException>(() => bridge.ExecuteAsync("fixture-text"));
+            await Assert.ThrowsAsync<ConsoleCommandExecutionException>(() => bridge.ExecuteAsync("fixture-text"));
             var input = new Dictionary<string, JsonNode?>
             {
                 ["args"] = marketplace ? new JsonArray("--store", workspace.GetPath("inventory.json")) : new JsonArray()
@@ -92,13 +92,13 @@ public sealed class CliCommandServiceTests
 
             if (!marketplace)
             {
-                var failure = await Assert.ThrowsAsync<CliCommandExecutionException>(() =>
+                var failure = await Assert.ThrowsAsync<ConsoleCommandExecutionException>(() =>
                     bridge.ExecuteAsync(tool.CommandPath, new Dictionary<string, JsonNode?> { ["fail"] = true }));
                 Assert.Equal(3, failure.ExitCode);
                 Assert.Contains("Records unavailable.", failure.Diagnostic, StringComparison.Ordinal);
                 Assert.Equal("unavailable", failure.JsonOutput?["error"]?.GetValue<string>());
 
-                var unstructuredFailure = await Assert.ThrowsAsync<CliCommandExecutionException>(() =>
+                var unstructuredFailure = await Assert.ThrowsAsync<ConsoleCommandExecutionException>(() =>
                     bridge.ExecuteAsync(tool.CommandPath, new Dictionary<string, JsonNode?>
                     {
                         ["fail"] = true,
@@ -113,7 +113,7 @@ public sealed class CliCommandServiceTests
             manager.Discover(pluginPath, version);
 
             Assert.DoesNotContain(bridge.AvailableCommands, item => item.CommandPath == tool.CommandPath);
-            var disabled = await Assert.ThrowsAsync<CliCommandExecutionException>(
+            var disabled = await Assert.ThrowsAsync<ConsoleCommandExecutionException>(
                 () => bridge.ExecuteAsync(tool.CommandPath, input));
             Assert.Equal((int)CliExitCodes.InvalidArguments, disabled.ExitCode);
         }
@@ -150,7 +150,7 @@ public sealed class CliCommandServiceTests
     {
         var bridge = new CliCommandService();
 
-        var failure = await Assert.ThrowsAsync<CliCommandExecutionException>(() => bridge.ExecuteAsync("unknown"));
+        var failure = await Assert.ThrowsAsync<ConsoleCommandExecutionException>(() => bridge.ExecuteAsync("unknown"));
 
         Assert.Equal((int)CliExitCodes.InvalidArguments, failure.ExitCode);
         Assert.Contains("Unknown command", failure.Diagnostic, StringComparison.OrdinalIgnoreCase);
@@ -161,7 +161,7 @@ public sealed class CliCommandServiceTests
     {
         var commands = new CliCommandService();
 
-        var failure = await Assert.ThrowsAsync<CliCommandExecutionException>(() => commands.ExecuteAsync("open"));
+        var failure = await Assert.ThrowsAsync<ConsoleCommandExecutionException>(() => commands.ExecuteAsync("open"));
 
         Assert.Equal("open", failure.CommandPath);
         Assert.Equal((int)CliExitCodes.InvalidArguments, failure.ExitCode);

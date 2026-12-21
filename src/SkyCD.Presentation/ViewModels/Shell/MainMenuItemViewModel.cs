@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Windows.Input;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
-using SkyCD.SDK.Capabilities.Menu;
+using SkyCD.SDK.UI.Menu;
 
 namespace SkyCD.Presentation.ViewModels;
 

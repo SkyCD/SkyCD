@@ -5,9 +5,9 @@ using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using SkyCD.Plugin.Host.SettingsFixture;
 using SkyCD.Plugin.Runtime.Factories;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Menu;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.SDK.UI.Menu;
+
 using Xunit;
 
 namespace SkyCD.UI.Tests;

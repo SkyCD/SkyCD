@@ -9,7 +9,8 @@ using System.Threading;
 using Couchbase.Lite.Query;
 using SkyCD.Database.CouchbaseLite.Repository;
 using SkyCD.Documents.Enum;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.ActionLog;
+using SkyCD.SDK.Database.Catalog.Items;
 
 namespace SkyCD.Documents.Repository;
 

@@ -1,7 +1,9 @@
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Services;
+using static SkyCD.App.Tests.DataLossFixture;
+using SkyCD.SDK.FileFormats.DataLoss;
+using SkyCD.SDK.Database.Catalog;
+
 using SkyCD.Core.Catalog;
-using SkyCD.SDK.Capabilities.Catalog;
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -22,7 +24,8 @@ using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.Presentation.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Writing;
 using SkyCD.TestSupport;
 using Xunit;
 using SkyCD.TestFixtures;
@@ -48,17 +51,17 @@ public sealed class CatalogPropertyCollisionLossTests
             var formats = new FileFormatManager([new AlternateJsonWriter()]);
             var saver = new CatalogSaveService(formats);
 
-            Assert.False(await saver.SaveAsync(path, [document], [], preview =>
+            Assert.False(await saver.SaveAsync(path, [document], new FileFormatDataLossCollection(), preview =>
             {
                 AssertCollisionWarning(preview.Items, "one", 1);
                 return Task.FromResult(false);
             }, selectedFormatId: "skycd-json"));
             Assert.Equal("previous file", await File.ReadAllTextAsync(path));
 
-            Assert.False(await saver.SaveAsync(path, [document], [], confirmLoss: null, selectedFormatId: "skycd-json"));
+            Assert.False(await saver.SaveAsync(path, [document], new FileFormatDataLossCollection(), confirmLoss: null, selectedFormatId: "skycd-json"));
             Assert.Equal("previous file", await File.ReadAllTextAsync(path));
 
-            Assert.True(await saver.SaveAsync(path, [document], [], preview =>
+            Assert.True(await saver.SaveAsync(path, [document], new FileFormatDataLossCollection(), preview =>
             {
                 AssertCollisionWarning(preview.Items, "one", 1);
                 return Task.FromResult(true);
@@ -99,7 +102,7 @@ public sealed class CatalogPropertyCollisionLossTests
             var formats = new FileFormatManager([LegacyAscdReaderFixture.CreateReader()]);
             var savePath = workspace.GetPath("catalog.ascd");
             var saveWarnings = 0;
-            Assert.True(await new CatalogSaveService(formats).SaveAsync(savePath, [document], [], preview =>
+            Assert.True(await new CatalogSaveService(formats).SaveAsync(savePath, [document], new FileFormatDataLossCollection(), preview =>
             {
                 saveWarnings++;
                 AssertWarning(preview.Items);
@@ -140,14 +143,9 @@ public sealed class CatalogPropertyCollisionLossTests
                 Assert.Equal("dotless", reopened[dotlessI]);
             }
 
-            static void AssertWarning(IReadOnlyList<FileFormatDataLossItem> items)
+            static void AssertWarning(FileFormatDataLossCollection items)
             {
-                var warning = Assert.Single(items);
-                Assert.Equal("propertyNameOlderReaderCompatibility", warning.Name);
-                Assert.Equal(1, warning.AffectedCount);
-                Assert.Contains("Report", warning.Sample);
-                Assert.Contains("I", warning.Sample);
-                Assert.Contains(dotlessI, warning.Sample);
+                Assert.Equal(1, items.CustomReasonCounts.Values.Single(count => count > 0));
             }
         }
         finally
@@ -209,13 +207,13 @@ public sealed class CatalogPropertyCollisionLossTests
         }
     }
 
-    private sealed class AlternateJsonWriter : IFileWriter
+    private sealed class AlternateJsonWriter : IFileWriterCapability
     {
         private readonly JsonWriterFixture writer = new();
 
         public FileFormatDescriptor SupportedFormat => writer.SupportedFormat with { CanRead = true };
 
-        public Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        public Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
             ICatalog catalog, CancellationToken cancellationToken = default) =>
             writer.AssessDataLossAsync(fileName, catalog, cancellationToken);
 
@@ -230,12 +228,9 @@ public sealed class CatalogPropertyCollisionLossTests
         Properties = new PropertiesCollection { ["I"] = "uppercase", ["i"] = "lowercase" }
     };
 
-    private static void AssertCollisionWarning(IReadOnlyList<FileFormatDataLossItem> warnings, string sample, int affected)
+    private static void AssertCollisionWarning(FileFormatDataLossCollection warnings, string sample, int affected)
     {
-        var item = Assert.Single(warnings);
-        Assert.Equal("propertyNameOlderReaderCompatibility", item.Name);
-        Assert.Equal(affected, item.AffectedCount);
-        Assert.Contains(sample, item.Sample, StringComparison.Ordinal);
+        Assert.Equal(affected, warnings.CustomReasonCounts.Values.Single(count => count > 0));
     }
 
     private static async Task AssertKeptOriginalPairsAsync(string path, IReadOnlyList<KeyValuePair<string, object?>> original)
