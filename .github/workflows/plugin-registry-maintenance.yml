@@ -1,0 +1,44 @@
+name: Plugin registry maintenance
+
+on:
+  workflow_call:
+    inputs:
+      operation:
+        description: Publish replacement packages or remove verified superseded versions
+        required: true
+        type: string
+      replacements:
+        description: JSON list of oldVersion, newVersion and tag mappings
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  reconcile:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: plugin-registry-maintenance-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Verify published release assets and reconcile the registry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLUGIN_REGISTRY_OPERATION: ${{ inputs.operation }}
+          PLUGIN_REGISTRY_REPLACEMENTS: ${{ inputs.replacements }}
+        run: dotnet run --project tools/SkyCD.Plugin.Release/SkyCD.Plugin.Release.csproj --configuration Release -- registry-maintenance
