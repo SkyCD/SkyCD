@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="SkyCD.IO.FileSystem" Version="[$(SkyCdFileSystemVersion)]" />
     <PackageReference Include="SkyCD.UI.Localization" Version="[$(SkyCdUiLocalizationVersion)]" />
     <PackageReference Include="Microsoft.Security.Utilities.Core" Version="[1.21.0]" />
     <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" />

@@ -15,6 +15,8 @@ using SkyCD.SDK.Database.Catalog.Properties.Security;
 using SkyCD.SDK.Database.Catalog;
 using SkyCD.SDK.FileFormats;
 
+using FsDirectory = SkyCD.IO.FileSystem.Directory;
+
 namespace SkyCD.App.PluginHost;
 
 public sealed partial class CatalogSaveHostApi
@@ -53,25 +55,17 @@ public sealed partial class CatalogSaveHostApi
         }
 
         var path = Path.GetFullPath(destinationPath);
-        var stagingPath = Path.Combine(Path.GetDirectoryName(path)!, $".skycd-part-{Guid.NewGuid():N}");
-        var staging = OperatingSystem.IsWindows() ? Directory.CreateDirectory(stagingPath) :
-            Directory.CreateDirectory(stagingPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        try
-        {
-            context.Verify?.Invoke();
-            var stagePath = Path.Combine(staging.FullName, Path.GetFileName(fileName));
-            var length = await context.Formats.WriteCatalogPartAsync(formatId, stagePath, context.Output,
-                context.Password, cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            context.Verify?.Invoke();
-            File.Move(stagePath, path, overwrite: false);
-            return length;
-        }
-        finally
-        {
-            try { staging.Delete(recursive: true); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
-        }
+        var destinationDirectory = Path.GetDirectoryName(path)!;
+        Directory.CreateDirectory(destinationDirectory);
+        using var staging = FsDirectory.CreateTempDirectory(".skycd-part-", destinationDirectory);
+        context.Verify?.Invoke();
+        var stagePath = Path.Combine(staging.Path, Path.GetFileName(fileName));
+        var length = await context.Formats.WriteCatalogPartAsync(formatId, stagePath, context.Output,
+            context.Password, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        context.Verify?.Invoke();
+        File.Move(stagePath, path, overwrite: false);
+        return length;
     }
 
     private ExportContext CreateContext(ICatalog repository)

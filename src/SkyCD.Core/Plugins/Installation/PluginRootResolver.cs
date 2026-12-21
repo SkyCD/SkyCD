@@ -1,7 +1,8 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using SkyCD.Core.DependencyInjection.Registrators;
+
+using FsPath = SkyCD.IO.FileSystem.Path;
 
 namespace SkyCD.Core.Plugins.Installation;
 
@@ -12,9 +13,6 @@ namespace SkyCD.Core.Plugins.Installation;
 /// </summary>
 public static class PluginRootResolver
 {
-    private static StringComparer PathComparer =>
-        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-
     /// <summary>The legacy Marketplace plugin root derived from the shared plugin install layout.</summary>
     public static string LegacyMarketplaceRoot =>
         PluginServiceRegistrator.CreatePluginInstallLayout().PluginRoot;
@@ -22,22 +20,8 @@ public static class PluginRootResolver
     /// <summary>
     /// Splits a configured path list into normalized absolute roots, preserving order and removing duplicates.
     /// </summary>
-    public static IReadOnlyList<string> SplitConfiguredRoots(string? configuredPath)
-    {
-        var roots = new List<string>();
-        var seen = new HashSet<string>(PathComparer);
-        foreach (var part in (configuredPath ?? string.Empty)
-                     .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var normalized = NormalizeRoot(part);
-            if (seen.Add(normalized))
-            {
-                roots.Add(normalized);
-            }
-        }
-
-        return roots;
-    }
+    public static IReadOnlyList<string> SplitConfiguredRoots(string? configuredPath) =>
+        FsPath.SplitPathList(configuredPath);
 
     /// <summary>
     /// All roots a configured install or discovery pass searches: the configured folders (or the host default
@@ -49,10 +33,10 @@ public static class PluginRootResolver
         var roots = new List<string>(SplitConfiguredRoots(configuredPath));
         if (roots.Count == 0)
         {
-            roots.Add(NormalizeRoot(defaultRoot));
+            roots.Add(FsPath.NormalizeAbsolute(defaultRoot));
         }
 
-        var legacy = NormalizeRoot(LegacyMarketplaceRoot);
+        var legacy = FsPath.NormalizeAbsolute(LegacyMarketplaceRoot);
         if ((includeMissingLegacyRoot || Directory.Exists(legacy)) &&
             !ContainsRoot(roots, legacy))
         {
@@ -69,7 +53,7 @@ public static class PluginRootResolver
     public static string AppendLegacyMarketplaceRoot(string? configuredPath, string? legacyRoot = null)
     {
         var roots = new List<string>(SplitConfiguredRoots(configuredPath));
-        var legacy = NormalizeRoot(legacyRoot ?? LegacyMarketplaceRoot);
+        var legacy = FsPath.NormalizeAbsolute(legacyRoot ?? LegacyMarketplaceRoot);
         if (Directory.Exists(legacy) && !ContainsRoot(roots, legacy))
         {
             roots.Add(legacy);
@@ -79,8 +63,6 @@ public static class PluginRootResolver
     }
 
     private static bool ContainsRoot(List<string> roots, string root) =>
-        roots.Exists(existing => PathComparer.Equals(existing, root));
+        roots.Exists(existing => FsPath.Comparer.Equals(existing, root));
 
-    private static string NormalizeRoot(string path) =>
-        Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

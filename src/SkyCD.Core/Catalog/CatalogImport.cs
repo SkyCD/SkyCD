@@ -19,6 +19,8 @@ using SkyCD.UI.Localization;
 using SkyCD.SDK.Database.ActionLog;
 using SkyCD.SDK.Database.Catalog.Items;
 
+using FsPath = SkyCD.IO.FileSystem.Path;
+
 namespace SkyCD.Core.Catalog;
 
 internal static class CatalogImport
@@ -856,7 +858,7 @@ internal static class CatalogImport
                 continue;
             }
 
-            var parts = SplitFileSystemPath(pathEntry.Path);
+            var parts = FsPath.SplitSegments(pathEntry.Path);
             if (parts.Length == 0)
             {
                 if (pathEntry.Properties is not null)
@@ -980,7 +982,7 @@ internal static class CatalogImport
             return CreateHttpsResourceId(CreateImportedNodeId(null, domain), anchor.Path);
         }
 
-        var parts = SplitFileSystemPath(anchor.Path);
+        var parts = FsPath.SplitSegments(anchor.Path);
         if (parts.Length == 0)
         {
             return null;
@@ -1162,9 +1164,6 @@ internal static class CatalogImport
         var identity = parentId + "/" + (ignoreCase ? name.ToLowerInvariant() : name);
         return "import-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
     }
-
-    private static string[] SplitFileSystemPath(string path) => path.Replace('\\', '/')
-        .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private sealed record PathEntry(string Path, long Size, bool IsHttps, string? Domain, bool IsDirectory, string? Icon = null,
         PropertiesCollection? Properties = null, string? SourceId = null, string? Status = null,
