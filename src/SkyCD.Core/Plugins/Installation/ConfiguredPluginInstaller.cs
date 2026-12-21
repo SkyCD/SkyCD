@@ -14,6 +14,8 @@ using SkyCD.Documents.Repository;
 using SkyCD.Runtime.PluginMarketplace.Installation;
 using SkyCD.Plugin.Runtime.ExternalRuntimes;
 
+using FsPath = SkyCD.IO.FileSystem.Path;
+
 namespace SkyCD.Core.Plugins.Installation;
 
 public sealed class ConfiguredPluginInstaller(
@@ -24,7 +26,7 @@ public sealed class ConfiguredPluginInstaller(
     : IPluginPackageInstaller, IPluginInstallStateSource, IPluginPackageUninstaller
 {
     private readonly ConcurrentDictionary<string, PluginInstallService> installers =
-        new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        new(FsPath.Comparer);
 
     private readonly PluginInstallService legacy = new(
         PluginServiceRegistrator.CreatePluginInstallLayout(hostVersion), hostVersion.Current, logger,
@@ -169,7 +171,7 @@ public sealed class ConfiguredPluginInstaller(
 
     private PluginInstallService ForPath(string path)
     {
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        var root = FsPath.NormalizeAbsolute(path);
         if (Path.GetDirectoryName(root) is null)
         {
             throw new ArgumentException("Choose a folder below the drive root so staged packages stay outside discovery.");

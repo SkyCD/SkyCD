@@ -391,8 +391,8 @@
       },
       "SkyCD.IO.FileSystem": {
         "type": "Transitive",
-        "resolved": "1.4.0",
-        "contentHash": "rfsDyJUfwpjYhWqoYyPvF5E5MZve3UgkpkMp9OELxEICUmlCyKMcapbGS9ty3BBOuMW8heVb9sL6cX6CZm/fyQ==",
+        "resolved": "1.6.0",
+        "contentHash": "+9jnMit2+hVi5RFr01gv3c6PP6lRxs07G4csVWygCD5YB3cpUhHk/6KAVDiiUYT0mgjzgS1jIbMGTl4zxHBYQA==",
         "dependencies": {
           "GirCore.Gio-2.0": "[0.8.1]"
         }
@@ -540,11 +540,6 @@
         "resolved": "18.1.0",
         "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
       },
-      "Zio": {
-        "type": "Transitive",
-        "resolved": "0.25.0",
-        "contentHash": "pZAMnpiFeetwIF7qFY18hV5SwLR7h30cJooYbWQjWiKUgbDYCT3EpOHP6qyOtaWJ/l3+yS6YGpToAqM5PaoVRQ=="
-      },
       "ZString": {
         "type": "Transitive",
         "resolved": "2.6.0",
@@ -556,6 +551,7 @@
           "DryIoc.dll": "[5.4.3, )",
           "Microsoft.Security.Utilities.Core": "[1.21.0, 1.21.0]",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
+          "SkyCD.IO.FileSystem": "[1.6.0, 1.6.0]",
           "SkyCD.Logging": "[0.1.0-alpha.1, )",
           "SkyCD.Plugin.Runtime": "[1.0.0, )",
           "SkyCD.SDK": "[3.0.0-alpha.121, 3.0.0-alpha.121]",
@@ -593,15 +589,14 @@
           "NuGet.Versioning": "[8.0.0, )",
           "SkyCD.Database.CouchbaseLite": "[0.1.1, 0.1.1]",
           "SkyCD.Documents": "[1.0.0, )",
-          "SkyCD.IO.FileSystem": "[1.4.0, 1.4.0]",
+          "SkyCD.IO.FileSystem": "[1.6.0, 1.6.0]",
           "SkyCD.Plugin.Host": "[1.0.0, )",
           "SkyCD.Runtime.Environments": "[0.1.0-alpha.1, 0.1.0-alpha.1]",
           "SkyCD.Runtime.PluginMarketplace": "[0.1.0-alpha.2, 0.1.0-alpha.2]",
           "SkyCD.SDK": "[3.0.0-alpha.121, 3.0.0-alpha.121]",
           "System.Reflection.MetadataLoadContext": "[10.0.15, )",
           "System.Security.Cryptography.Pkcs": "[10.0.15, )",
-          "System.Text.Json": "[11.0.1, )",
-          "Zio": "[0.25.0, )"
+          "System.Text.Json": "[11.0.1, )"
         }
       },
       "skycd.testsupport": {

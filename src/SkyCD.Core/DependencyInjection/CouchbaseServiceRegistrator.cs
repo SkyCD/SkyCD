@@ -8,6 +8,8 @@ using SkyCD.Core.Storage;
 using SkyCD.SDK.Database.ActionLog;
 using SkyCD.Database.CouchbaseLite;
 
+using FsDirectory = SkyCD.IO.FileSystem.Directory;
+
 namespace SkyCD.Core.DependencyInjection;
 
 public sealed class CouchbaseServiceRegistrator
@@ -51,20 +53,8 @@ public sealed class CouchbaseServiceRegistrator
     private static void RemoveEmptyDatabaseBundle(string databaseDirectory)
     {
         var bundlePath = Path.Combine(databaseDirectory, DefaultDatabaseName + ".cblite2");
-        try
-        {
-            if (Directory.Exists(bundlePath) &&
-                (File.GetAttributes(bundlePath) & FileAttributes.ReparsePoint) == 0 &&
-                !Directory.EnumerateFileSystemEntries(bundlePath).Any())
-            {
-                // Couchbase Lite creates the bundle itself and rejects an existing empty directory.
-                Directory.Delete(bundlePath, recursive: false);
-            }
-        }
-        catch (IOException)
-        {
-            // Another instance may have created or removed the database. Let Couchbase Lite open it normally.
-        }
+        // Couchbase Lite creates the bundle itself and rejects an existing empty directory.
+        FsDirectory.TryDeleteEmpty(bundlePath);
     }
 
     public static string ResolveDatabaseDirectory()

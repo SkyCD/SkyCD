@@ -125,6 +125,7 @@ public sealed class DiscoveredPluginFactoryTests
         using var second = capability.TemporaryFiles.Create("catalog.db");
         var directory = Path.GetDirectoryName(first.Path)!;
         Assert.NotEqual(first.Path, second.Path);
+        Assert.False(File.Exists(first.Path));
         File.WriteAllText(first.Path, "snapshot");
         File.WriteAllText(first.Path + "-wal", "sidecar");
 
@@ -198,7 +199,10 @@ public sealed class DiscoveredPluginFactoryTests
         Assert.Throws<ArgumentException>(() => workspace.CreateFile("../outside.txt"));
         Assert.False(File.Exists(Path.Combine(parent.Path, "outside.txt")));
 
+        using var unclosed = workspace.CreateFile("unclosed.bin");
+        unclosed.WriteByte(3);
         workspace.Dispose();
+        Assert.False(unclosed.CanWrite);
         Assert.False(Directory.Exists(workspace.Path));
         extractedFile.Refresh();
         Assert.False(extractedFile.Exists);

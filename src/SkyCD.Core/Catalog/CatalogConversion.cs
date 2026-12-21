@@ -10,6 +10,8 @@ using SkyCD.Documents.Collections;
 using SkyCD.Plugin.Runtime.Managers;
 using SkyCD.SDK.FileFormats.DataLoss;
 
+using FsDirectory = SkyCD.IO.FileSystem.Directory;
+
 namespace SkyCD.Core.Catalog;
 
 internal sealed class CatalogConversion(FileFormatManager formats)
@@ -19,53 +21,39 @@ internal sealed class CatalogConversion(FileFormatManager formats)
             CancellationToken cancellationToken)
     {
         var destinationFormat = formats.ResolveFormatId(outputFormat, destination, forWrite: true);
-        var directory = Directory.CreateTempSubdirectory("skycd-convert-");
-        try
-        {
-            using var databases = new DatabaseManager();
-            databases.Connect("default", directory.FullName);
-            var repositories = new RepositoryManager(databases);
-            var (sourceFormat, unrestoredScope) = await new CatalogLoadService(formats).LoadWithFormatAsync(inputPath,
-                (payload, formatId, progress) =>
+        using var directory = FsDirectory.CreateTempDirectory("skycd-convert-");
+        using var databases = new DatabaseManager();
+        databases.Connect("default", directory.Path);
+        var repositories = new RepositoryManager(databases);
+        var (sourceFormat, unrestoredScope) = await new CatalogLoadService(formats).LoadWithFormatAsync(inputPath,
+            (payload, formatId, progress) =>
+            {
+                var scope = CatalogPayloadMetadata.GetUnrestoredScope(payload);
+                var propertyFallbacks = 0;
+                CatalogImport.ReplaceContents(repositories, payload, formatId,
+                    () => propertyFallbacks++, progress, cancellationToken);
+                if (propertyFallbacks > 0)
                 {
-                    var scope = CatalogPayloadMetadata.GetUnrestoredScope(payload);
-                    var propertyFallbacks = 0;
-                    CatalogImport.ReplaceContents(repositories, payload, formatId,
-                        () => propertyFallbacks++, progress, cancellationToken);
-                    if (propertyFallbacks > 0)
-                    {
-                        scope.Add(FileFormatDataLossCategories.MalformedEntryProperties, propertyFallbacks);
-                    }
+                    scope.Add(FileFormatDataLossCategories.MalformedEntryProperties, propertyFallbacks);
+                }
 
-                    return (formatId, scope);
-                }, new Progress<int>(), cancellationToken, inputFormat);
+                return (formatId, scope);
+            }, new Progress<int>(), cancellationToken, inputFormat);
 
-            var documents = repositories.For<CatalogDocument>().GetAll();
-            var catalogScope = CatalogScopeDataService.Collect([]);
-            var catalogProperties = ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())
-                .ReadProperties();
+        var documents = repositories.For<CatalogDocument>().GetAll();
+        var catalogScope = CatalogScopeDataService.Collect([]);
+        var catalogProperties = ((CatalogPropertiesDocumentRepository)repositories.For<CatalogPropertiesDocument>())
+            .ReadProperties();
 
-            var rows = CatalogWritePreparation.BuildRows(documents, forExport: true);
-            var loss = await CatalogWritePreparation.AssessAsync(formats, destinationFormat, destination, documents, rows, catalogScope,
-                cancellationToken, catalogProperties);
-            var output = CatalogWritePreparation.BuildOutput(documents, rows, catalogProperties);
-            await formats.WriteCatalogFileAsync(destinationFormat, destination,
-                new CatalogItemCollection(output.Records, output.Properties, Path.GetFileName(destination), destinationFormat),
-                overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
+        var rows = CatalogWritePreparation.BuildRows(documents, forExport: true);
+        var loss = await CatalogWritePreparation.AssessAsync(formats, destinationFormat, destination, documents, rows, catalogScope,
+            cancellationToken, catalogProperties);
+        var output = CatalogWritePreparation.BuildOutput(documents, rows, catalogProperties);
+        await formats.WriteCatalogFileAsync(destinationFormat, destination,
+            new CatalogItemCollection(output.Records, output.Properties, Path.GetFileName(destination), destinationFormat),
+            overwrite, cancellationToken: cancellationToken, allowInPlaceFallback: false);
 
-            unrestoredScope.AddRange(loss);
-            return (sourceFormat, destinationFormat, unrestoredScope);
-        }
-        finally
-        {
-            // Conversion owns this directory. Cleanup failure must not mask conversion or write errors.
-            try
-            {
-                directory.Delete(recursive: true);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-            }
-        }
+        unrestoredScope.AddRange(loss);
+        return (sourceFormat, destinationFormat, unrestoredScope);
     }
 }

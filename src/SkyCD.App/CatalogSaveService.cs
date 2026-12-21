@@ -17,6 +17,9 @@ using SkyCD.SDK.Database.Catalog;
 
 using DocumentProperties = SkyCD.Documents.Collections.PropertiesCollection;
 
+using FsDirectory = SkyCD.IO.FileSystem.Directory;
+using TemporaryDirectory = SkyCD.IO.FileSystem.TemporaryDirectory;
+
 namespace SkyCD.App;
 
 /// <summary>
@@ -115,19 +118,19 @@ public sealed class CatalogSaveService(FileFormatManager formats)
         catch (CatalogSaveIOException destinationError) when (commitElevated is not null)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            DirectoryInfo staging;
+            TemporaryDirectory staging;
             try
             {
-                staging = Directory.CreateTempSubdirectory("skycd-elevate-");
+                staging = FsDirectory.CreateTempDirectory("skycd-elevate-");
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 throw new CatalogSaveStagingException(Path.GetTempPath(), exception, destinationError);
             }
 
-            var stagedFile = Path.Combine(staging.FullName, Path.GetFileName(destination));
-            try
+            using (staging)
             {
+                var stagedFile = Path.Combine(staging.Path, Path.GetFileName(destination));
                 // Keep serialization in this process. The elevated process only commits the bytes.
                 await formats.WriteCatalogAsync(formatId, stagedFile, catalog, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
@@ -136,11 +139,6 @@ public sealed class CatalogSaveService(FileFormatManager formats)
                 {
                     throw;
                 }
-            }
-            finally
-            {
-                try { staging.Delete(recursive: true); }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
             }
         }
     }

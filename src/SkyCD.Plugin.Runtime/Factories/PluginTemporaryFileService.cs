@@ -2,9 +2,12 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.IO.FileSystem.Exceptions;
 using SkyCD.SDK.FileSystem.Temporary;
-using Zio;
-using Zio.FileSystems;
+
+using FsDirectory = SkyCD.IO.FileSystem.Directory;
+using FsFile = SkyCD.IO.FileSystem.File;
+using FsTemporaryDirectory = SkyCD.IO.FileSystem.TemporaryDirectory;
 
 namespace SkyCD.Plugin.Runtime.Factories;
 
@@ -14,30 +17,17 @@ internal sealed class PluginTemporaryFileService : ITemporaryFileService
 
     public ITemporaryFileLease Create(string fileName)
     {
-        ValidateFileName(fileName);
-        return new TemporaryFile(Directory.CreateTempSubdirectory("skycd-plugin-"), fileName);
-    }
-
-    public ITemporaryDirectoryLease CreateDirectory(string? parentDirectory = null)
-    {
-        if (parentDirectory is null)
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        if (!FsFile.IsValidFileName(fileName))
         {
-            return new TemporaryDirectory(Directory.CreateTempSubdirectory("skycd-plugin-"));
+            throw new ArgumentException("A single file name is required.", nameof(fileName));
         }
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(parentDirectory);
-        var parent = new DirectoryInfo(parentDirectory);
-        if (!parent.Exists)
-        {
-            throw new DirectoryNotFoundException(parent.FullName);
-        }
-
-        var path = Path.Combine(parent.FullName, $"skycd-plugin-{Guid.NewGuid():N}");
-        var directory = OperatingSystem.IsWindows()
-            ? Directory.CreateDirectory(path)
-            : Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        return new TemporaryDirectory(directory);
+        return new TemporaryFile(FsDirectory.CreateTempDirectory("skycd-plugin-"), fileName);
     }
+
+    public ITemporaryDirectoryLease CreateDirectory(string? parentDirectory = null) =>
+        new TemporaryDirectory(FsDirectory.CreateTempDirectory("skycd-plugin-", parentDirectory));
 
     public async Task<ITemporaryFileLease> CopyFromAsync(
         Stream source, string fileName, CancellationToken cancellationToken = default)
@@ -48,9 +38,9 @@ internal sealed class PluginTemporaryFileService : ITemporaryFileService
         var lease = Create(fileName);
         try
         {
-            await using var target = new FileStream(lease.Path, FileMode.CreateNew, FileAccess.Write,
-                FileShare.None, bufferSize: 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+            var file = await FsFile.CopyToTempFileAsync(source, lease.Path, cancellationToken).ConfigureAwait(false);
+            // The SDK exposes a path for external readers. The directory lease still owns the file.
+            await file.Stream.DisposeAsync().ConfigureAwait(false);
             return lease;
         }
         catch
@@ -60,104 +50,36 @@ internal sealed class PluginTemporaryFileService : ITemporaryFileService
         }
     }
 
-    private static void ValidateFileName(string fileName)
+    private sealed class TemporaryDirectory(FsTemporaryDirectory directory) : ITemporaryDirectoryLease
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-        if (fileName is "." or ".." || fileName.Contains('/') || fileName.Contains('\\') ||
-            fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-        {
-            throw new ArgumentException("A single file name is required.", nameof(fileName));
-        }
-    }
+        public string Path => directory.Path;
 
-    private sealed class TemporaryDirectory : ITemporaryDirectoryLease
-    {
-        private readonly DirectoryInfo directory;
-        private readonly SubFileSystem fileSystem;
+        public string GetFilePath(string relativePath) => Access(relativePath, directory.GetFilePath);
 
-        public TemporaryDirectory(DirectoryInfo directory)
-        {
-            this.directory = directory;
-            var physical = new PhysicalFileSystem();
-            fileSystem = new SubFileSystem(physical, physical.ConvertPathFromInternal(directory.FullName));
-        }
+        public Stream CreateFile(string relativePath) => Access(relativePath, directory.CreateFile);
 
-        public string Path => directory.FullName;
+        public string CreateSubdirectory(string relativePath) => Access(relativePath, directory.CreateSubdirectory);
 
-        public string GetFilePath(string relativePath) => fileSystem.ConvertPathToInternal(ToWorkspacePath(relativePath));
+        public void Dispose() => directory.Dispose();
 
-        public Stream CreateFile(string relativePath) =>
-            fileSystem.OpenFile(ToWorkspacePath(relativePath), FileMode.CreateNew, FileAccess.Write, FileShare.None);
-
-        public string CreateSubdirectory(string relativePath)
-        {
-            var path = ToWorkspacePath(relativePath);
-            fileSystem.CreateDirectory(path);
-            return fileSystem.ConvertPathToInternal(path);
-        }
-
-        public void Dispose()
-        {
-            fileSystem.Dispose();
-            try
-            {
-                if (OperatingSystem.IsWindows() && directory.Exists)
-                {
-                    ClearReadOnlyFiles(directory);
-                }
-
-                directory.Delete(recursive: true);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // Extraction cleanup is best effort when a file is still held by another process.
-            }
-        }
-
-        private static void ClearReadOnlyFiles(DirectoryInfo directory)
-        {
-            var options = new EnumerationOptions
-            {
-                RecurseSubdirectories = true,
-                AttributesToSkip = FileAttributes.ReparsePoint
-            };
-            foreach (var file in directory.EnumerateFiles("*", options))
-            {
-                if (file.IsReadOnly)
-                {
-                    file.IsReadOnly = false;
-                }
-            }
-        }
-
-        private static UPath ToWorkspacePath(string relativePath)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
-            var path = new UPath(relativePath);
-            if (path.IsEmpty || path.IsAbsolute || System.IO.Path.IsPathRooted(relativePath) ||
-                path.FullName is ".." || path.FullName?.StartsWith("../", StringComparison.Ordinal) == true)
-            {
-                throw new ArgumentException("A relative workspace path is required.", nameof(relativePath));
-            }
-
-            return UPath.Root / path;
-        }
-    }
-
-    private sealed class TemporaryFile(DirectoryInfo directory, string fileName) : ITemporaryFileLease
-    {
-        public string Path { get; } = System.IO.Path.Combine(directory.FullName, fileName);
-
-        public void Dispose()
+        private static T Access<T>(string relativePath, Func<string, T> operation)
         {
             try
             {
-                directory.Delete(recursive: true);
+                return operation(relativePath);
             }
-            catch (DirectoryNotFoundException)
+            catch (PathOutsideRootException exception)
             {
-                // A previous disposal or the caller already removed the directory.
+                throw new ArgumentException("A relative workspace path is required.", nameof(relativePath), exception);
             }
         }
+    }
+
+    private sealed class TemporaryFile(FsTemporaryDirectory directory, string fileName) : ITemporaryFileLease
+    {
+        // Create reserves a path, so plugins may create the destination themselves.
+        public string Path { get; } = System.IO.Path.Combine(directory.Path, fileName);
+
+        public void Dispose() => directory.Dispose();
     }
 }

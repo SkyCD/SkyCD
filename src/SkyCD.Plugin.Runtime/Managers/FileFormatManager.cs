@@ -24,6 +24,9 @@ using SkyCD.SDK.Plugins;
 
 using SkyCD.SDK.Database.Catalog;
 
+using FsDirectory = SkyCD.IO.FileSystem.Directory;
+using TemporaryDirectory = SkyCD.IO.FileSystem.TemporaryDirectory;
+
 namespace SkyCD.Plugin.Runtime.Managers;
 
 /// <summary>
@@ -539,23 +542,20 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
     {
         var destination = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(destination)!;
-        DirectoryInfo? staging = null;
+        TemporaryDirectory? staging = null;
         try
         {
             try
             {
                 Directory.CreateDirectory(directory);
-                var stagingPath = Path.Combine(directory, $".skycd-save-{Guid.NewGuid():N}");
-                staging = OperatingSystem.IsWindows()
-                    ? Directory.CreateDirectory(stagingPath)
-                    : Directory.CreateDirectory(stagingPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                staging = FsDirectory.CreateTempDirectory(".skycd-save-", directory);
             }
             catch (UnauthorizedAccessException) when (allowInPlaceFallback && overwrite && IsReplaceOnly(destination))
             {
-                staging = Directory.CreateTempSubdirectory("skycd-save-");
+                staging = FsDirectory.CreateTempDirectory("skycd-save-");
             }
 
-            var target = Path.Combine(staging.FullName, Path.GetFileName(destination));
+            var target = Path.Combine(staging.Path, Path.GetFileName(destination));
             await WriteCatalogAsync(formatId, target, catalog, cancellationToken).ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -580,10 +580,7 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         }
         finally
         {
-            if (staging is not null)
-            {
-                TryDeleteStagingDirectory(staging.FullName);
-            }
+            staging?.Dispose();
         }
     }
 
@@ -605,17 +602,6 @@ public sealed partial class FileFormatManager(IEnumerable<IPluginCapability> fil
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return false;
-        }
-    }
-
-    private static void TryDeleteStagingDirectory(string path)
-    {
-        try
-        {
-            Directory.Delete(path, recursive: true);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
         }
     }
 
