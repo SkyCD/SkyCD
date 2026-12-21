@@ -413,8 +413,7 @@ public sealed class CatalogItemSaveTests : IDisposable
         viewModel.RefreshCatalogFeatureServices(new CatalogFeatureExtensionManager([plugin]));
         viewModel.SelectedTreeNode = viewModel.TreeNodes[0].Children.Single(node => node.Key == "movies");
         viewModel.SelectedBrowserItem = viewModel.BrowserItems.First();
-        var group = Assert.Single(viewModel.BrowserContextMenuItems, item => item.Key == "feature_Test");
-        var command = Assert.Single(group.Items);
+        var command = Assert.Single(viewModel.BrowserContextMenuItems, item => item.Key == "test.save");
         Assert.True(command.IsEnabled);
 
         await viewModel.ExecutePluginMenuCommandAsync(command.Key!, fromContextMenu: true);
@@ -536,17 +535,17 @@ public sealed class CatalogItemSaveTests : IDisposable
         public CatalogItem? SavedEntry { get; private set; }
 
 
-        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
 
-        public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
+        public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions =>
         [
-            new(CommandId, "Save", "Test", 10)
+            new TestMenuItem(CommandId, "Save", Order: 10) { Execute = (_, selection, token) => ExecuteAsync(selection, token) }
         ];
 
-        public async Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
+        private async Task ExecuteAsync(IReadOnlyCollection<CatalogItem> selection,
             CancellationToken cancellationToken = default)
         {
-            var entry = Assert.Single(context.Selection);
+            var entry = Assert.Single(selection);
             ExecutedEntry = entry;
             entry.Properties[NoteKey] = "from-feature";
             await entry.SaveAsync(cancellationToken);

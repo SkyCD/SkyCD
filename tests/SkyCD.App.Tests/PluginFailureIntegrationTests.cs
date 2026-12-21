@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -22,7 +23,7 @@ public sealed class PluginFailureIntegrationTests
         try
         {
             var manager = new MenuExtensionManager([new FailingMenu()]);
-            var result = await manager.ExecuteAsync("fail", new MenuCommandContext(), TimeSpan.FromSeconds(5));
+            var result = await manager.ExecuteAsync("fail", new TestMenuCatalog(), [], TimeSpan.FromSeconds(5));
             Assert.False(result.Success);
             Assert.DoesNotContain("private", result.Error!);
             Assert.NotNull(captured);
@@ -48,7 +49,7 @@ public sealed class PluginFailureIntegrationTests
             cts.Cancel();
             var manager = new MenuExtensionManager([new FailingMenu()]);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => manager.ExecuteAsync(
-                "fail", new MenuCommandContext(), TimeSpan.FromSeconds(5), cts.Token));
+                "fail", new TestMenuCatalog(), [], TimeSpan.FromSeconds(5), cts.Token));
             Assert.False(reported);
         }
         finally { PluginFailure.Reported -= Capture; }
@@ -56,10 +57,9 @@ public sealed class PluginFailureIntegrationTests
 
     private sealed class FailingMenu : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> MenuContributions => [new("fail", "Fail", "tools")];
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [new TestMenuItem("fail", "Fail", "tools") { Execute = (_, _, token) => FailAsync(token) }];
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default)
+        private static Task FailAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromException(new InvalidOperationException("private token=secret C:\\Users\\private"));

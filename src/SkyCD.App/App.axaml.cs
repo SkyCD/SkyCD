@@ -234,6 +234,7 @@ public partial class App : Avalonia.Application
             ResolveActiveCatalog, ServiceProvider.ResolveHost<DesktopStatusBarService>(),
             () => ApplicationLifetime as IClassicDesktopStyleApplicationLifetime));
         ServiceProvider.RegisterInstance<IFileFormatService>(exportHost.FileFormats);
+        ServiceProvider.RegisterInstance<SkyCD.SDK.Capabilities.Menu.IHostCommandApi>(new HostMenuCommands(ResolveActiveCatalog));
         var pluginManager = ServiceProvider.Resolve<PluginManager>();
         ServiceProvider.RegisterInstance<IPluginIconResolver>(IconArtworkResolver.Shared);
         var translations = appServiceProvider!.Resolve<PluginTranslationRegistry>();
@@ -303,6 +304,15 @@ public partial class App : Avalonia.Application
         mimeTypes.SetOverrides(options.GetOrCreateAppOptions().MimeTypeMappings ?? []);
         mimeTypes.Refresh(pluginManager.AvailablePlugins.SelectMany(plugin => plugin.Capabilities));
         appServiceProvider.Resolve<MediaExtensionManager>().SetExtensionMimeTypeResolver(mimeTypes.ResolveExtension);
+    }
+
+    private sealed class HostMenuCommands(Func<MainWindowViewModel> resolveCatalog) : SkyCD.SDK.Capabilities.Menu.IHostCommandApi
+    {
+        public Task NavigateToNodeAsync(long nodeId, CancellationToken cancellationToken = default) =>
+            resolveCatalog().ReportCaptureMessageAsync(LocalizationService.Current.Format(TextKeys.NavigatedToNode, nodeId), cancellationToken);
+
+        public Task NotifyAsync(string message, CancellationToken cancellationToken = default) =>
+            resolveCatalog().ReportCaptureMessageAsync(message, cancellationToken);
     }
 
     internal sealed class UserInterfaceService(Func<MainWindowViewModel> resolveCatalog,

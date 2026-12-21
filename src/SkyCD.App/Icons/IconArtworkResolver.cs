@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text;
 using Avalonia.Media;
 using IconifyBundle;
 using SkyCD.Imaging;
@@ -31,8 +32,17 @@ internal sealed class IconArtworkResolver : IPluginIconResolver
             : throw new PluginIconResolutionException(emoji);
 
     public object ResolveImage(byte[] encodedImage) =>
-        PluginImages.GetValue(encodedImage, static bytes => new(() => BitmapBytesConverter.Decode(bytes))).Value
+        PluginImages.GetValue(encodedImage, static bytes => new(() => DecodeArtwork(bytes))).Value
         ?? throw new PluginIconResolutionException("encoded artwork");
+
+    private static IImage? DecodeArtwork(byte[] bytes)
+    {
+        if (BitmapBytesConverter.Decode(bytes) is { } bitmap) return bitmap;
+        var text = Encoding.UTF8.GetString(bytes).TrimStart('﻿', ' ', '\r', '\n', '\t');
+        if (!text.StartsWith("<svg", StringComparison.OrdinalIgnoreCase) && !text.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase)) return null;
+        try { return ArtworkRenderer.LoadSvg(text); }
+        catch (Exception) { return null; }
+    }
 
     public object ResolvePluginIcon<T>()
     {

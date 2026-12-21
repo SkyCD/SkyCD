@@ -57,35 +57,8 @@
     </Window.Resources>
 
     <DockPanel LastChildFill="True">
-        <Menu DockPanel.Dock="Top" IsEnabled="{Binding IsCatalogInteractionEnabled}">
-            <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.FileMenu}}"
-                      ItemsSource="{Binding FileMenuItems}"
-                      SubmenuOpened="OnPluginMenuOpened"
-                      views:CommandStatusHint.Enabled="True"
-                      views:CommandStatusHint.Description="{Binding TopMenuItems[0].Description}"
-                      ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
-            <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.EditMenu}}"
-                      ItemsSource="{Binding EditMenuItems}"
-                      views:CommandStatusHint.Enabled="True"
-                      views:CommandStatusHint.Description="{Binding TopMenuItems[1].Description}"
-                      ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
-            <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.ViewMenu}}"
-                      ItemsSource="{Binding ViewMenuItems}"
-                      views:CommandStatusHint.Enabled="True"
-                      views:CommandStatusHint.Description="{Binding TopMenuItems[2].Description}"
-                      ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
-            <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.ToolsMenu}}"
-                      ItemsSource="{Binding ToolsMenuItems}"
-                      SubmenuOpened="OnPluginMenuOpened"
-                      views:CommandStatusHint.Enabled="True"
-                      views:CommandStatusHint.Description="{Binding TopMenuItems[3].Description}"
-                      ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
-            <MenuItem Header="{i18n:Translate {x:Static appLoc:AppUiKeys.HelpMenu}}"
-                      ItemsSource="{Binding HelpMenuItems}"
-                      views:CommandStatusHint.Enabled="True"
-                      views:CommandStatusHint.Description="{Binding TopMenuItems[4].Description}"
-                      ItemContainerTheme="{StaticResource AppMenuItemTheme}" />
-        </Menu>
+        <Menu DockPanel.Dock="Top" IsEnabled="{Binding IsCatalogInteractionEnabled}"
+              ItemsSource="{Binding TopMenuItems}" Classes="plugin-menu" />
 
         <ct:ToolbarDockPanel x:Name="TopToolbarDock" DockPanel.Dock="Top" IsEnabled="{Binding IsCatalogInteractionEnabled}">
             <ct:ClassicToolbar x:Name="MainToolbar" />

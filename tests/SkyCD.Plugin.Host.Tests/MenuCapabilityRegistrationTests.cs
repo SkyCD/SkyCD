@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -88,7 +89,7 @@ public sealed class MenuCapabilityRegistrationTests
 
         var result = await manager.ExecuteAsync(
             "unknown.command",
-            new MenuCommandContext(),
+            new TestMenuCatalog(), [],
             TimeSpan.FromSeconds(1));
 
         Assert.False(result.Success);
@@ -96,10 +97,8 @@ public sealed class MenuCapabilityRegistrationTests
 
     private sealed class FixtureMenu : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> MenuContributions =>
-            [new("fixture.menu.open", "Open fixture", "Tools")];
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions =>
+            [new TestMenuItem("fixture.menu.open", "Open fixture", "Tools")];
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            System.Threading.CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

@@ -210,7 +210,7 @@ public class CatalogFeatureExtensionManagerTests
     private sealed class FakeFeatureCapability(
         IReadOnlyCollection<ICatalogItemDecoration>? decorations = null,
         IReadOnlyList<IDetailsColumn>? columns = null,
-        IReadOnlyList<MenuContribution>? commands = null,
+        IReadOnlyList<TestMenuItem>? commands = null,
         IReadOnlyList<ICatalogItemPropertiesTab>? tabs = null,
         bool columnsError = false,
         IReadOnlyList<ToolbarContribution>? toolbars = null) : IProvidesCatalogItemDecorations, IProvidesDetailsColumns, IProvidesToolbar, IProvidesPropertiesTabs, IMenuPluginCapability
@@ -234,14 +234,12 @@ public class CatalogFeatureExtensionManagerTests
         }
 
 
-        public IReadOnlyCollection<MenuContribution> ContextMenuContributions => commands ?? [];
-        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+        public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => commands ?? [];
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
         public IReadOnlyList<ToolbarContribution> Toolbars => toolbars ?? [];
 
         public IReadOnlyList<ICatalogItemPropertiesTab> GetEntryDetailsTabs(CatalogItem entry) => tabs ?? [];
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public void RaiseDetailsTabRequested(EntryDetailsTabRequestEventArgs args) =>
             DetailsTabRequested?.Invoke(this, args);

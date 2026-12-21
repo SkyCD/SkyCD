@@ -50,12 +50,16 @@ public sealed class FixtureConfigurationCapability : IPluginConfigurationCapabil
             "SkyCD.Plugin.Host.SettingsFixture.Translations."));
     }
 
-    public IReadOnlyCollection<MenuContribution> MenuContributions =>
-        [new(CommandId, translations?.Get(CommandTitleKey) ?? CommandTitleKey, "Tools")];
+    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions =>
+        [new OpenMenuItem(this, translations?.Get(CommandTitleKey) ?? CommandTitleKey)];
 
-    public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-        CancellationToken cancellationToken = default) =>
-        OpenAsync(cancellationToken);
+    private sealed class OpenMenuItem(FixtureConfigurationCapability owner, string title) : IPositionedMenuItem
+    {
+        public string CommandId => FixtureConfigurationCapability.CommandId;
+        public string Title => title;
+        public string Location => "Tools";
+        public Task ExecuteAsync(SkyCD.SDK.Models.ICatalog activeCatalog, IReadOnlyCollection<SkyCD.SDK.Models.CatalogItem> selection, CancellationToken cancellationToken = default) => owner.OpenAsync(cancellationToken);
+    }
 
     public IReadOnlyDictionary<string, IPluginConfigurationPage> ConfigurationPages =>
         new Dictionary<string, IPluginConfigurationPage> { [PageId] = this };

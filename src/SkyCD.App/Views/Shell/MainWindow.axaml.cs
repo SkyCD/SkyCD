@@ -131,6 +131,7 @@ public partial class MainWindow : Window
         catalogFiles = new CatalogFileActions(this);
         sessionState = new MainWindowSessionState(appOptionsRepository, catalogWorkingState);
         InitializeComponent();
+        AddHandler(MenuItem.SubmenuOpenedEvent, OnPluginMenuOpened);
         MainBrowserItemsView.TileTypeBindingFactory = DisplayTypeBinding.Create;
         InitializeInternetFileDrag();
         NetworkAvailability.Current.ChangedState += OnNetworkAvailabilityChanged;
@@ -363,7 +364,7 @@ public partial class MainWindow : Window
 
     private void OnPluginMenuOpened(object? sender, RoutedEventArgs e)
     {
-        if (ReferenceEquals(sender, e.Source))
+        if (e.Source is MenuItem)
         {
             subscribedViewModel?.RefreshTopMenuState();
         }

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Plugins;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Host.Menu;
 
@@ -15,9 +16,13 @@ namespace SkyCD.Plugin.Host.Menu;
 /// </summary>
 public sealed class MenuExtensionManager
 {
-    private readonly IReadOnlyList<(IMenuPluginCapability Capability, MenuContribution Contribution)> _bindings;
-    private readonly IReadOnlyList<(IMenuPluginCapability Capability, MenuContribution Contribution)>
-        _contextBindings;
+    private sealed record Binding(IMenuPluginCapability Capability, IMenuItem Item, IReadOnlyList<Binding> Children);
+
+    private readonly IReadOnlyList<IMenuPluginCapability> capabilities;
+    private readonly IReadOnlyList<Binding> menuRoots;
+    private readonly IReadOnlyList<Binding> contextRoots;
+    private readonly IReadOnlyList<Binding> menuBindings;
+    private readonly IReadOnlyList<Binding> contextBindings;
     private readonly ILogger<MenuExtensionManager>? logger;
     private readonly Func<IMenuPluginCapability, Exception, string?>? translateException;
 
@@ -27,102 +32,102 @@ public sealed class MenuExtensionManager
     {
         this.logger = logger;
         this.translateException = translateException;
-        var menuBindings = new List<(IMenuPluginCapability Capability, MenuContribution Contribution)>();
-        var contextBindings =
-            new List<(IMenuPluginCapability Capability, MenuContribution Contribution)>();
-        foreach (var capability in menuCapabilities)
+        capabilities = menuCapabilities.ToArray();
+        var main = new List<Binding>();
+        var context = new List<Binding>();
+        foreach (var capability in capabilities)
         {
-            try
-            {
-                menuBindings.AddRange(capability.MenuContributions
-                    .Select(contribution => (capability, contribution)));
-            }
-            catch (Exception exception)
-            {
-                // One stale or faulty plugin must not stop the host from starting.
-                PluginFailure.Publish(capability.GetType(), "menu", exception);
-            }
-
-            try
-            {
-                contextBindings.AddRange(capability.ContextMenuContributions
-                    .Select(contribution => (capability, contribution)));
-            }
-            catch (Exception exception)
-            {
-                PluginFailure.Publish(capability.GetType(), "menu", exception);
-            }
+            Discover(capability, () => capability.MenuContributions, main);
+            Discover(capability, () => capability.ContextMenuContributions, context);
         }
 
-        // Resolve ownership before filtering by surface so every surface sees the same admitted commands.
-        var admittedCommandIds = menuBindings
-            .Select(binding => (binding.Capability, binding.Contribution.CommandId))
-            .Concat(contextBindings.Select(binding => (binding.Capability, binding.Contribution.CommandId)))
-            .GroupBy(binding => binding.CommandId, StringComparer.OrdinalIgnoreCase)
+        var admitted = Flatten(main).Concat(Flatten(context))
+            .GroupBy(binding => binding.Item.CommandId, StringComparer.OrdinalIgnoreCase)
             .Where(group => group.All(binding => ReferenceEquals(binding.Capability, group.First().Capability)))
             .Select(group => group.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        _bindings = menuBindings
-            .Where(binding => admittedCommandIds.Contains(binding.Contribution.CommandId))
-            .ToArray();
-        _contextBindings = contextBindings
-            .Where(binding => admittedCommandIds.Contains(binding.Contribution.CommandId))
-            .ToArray();
+        menuRoots = Filter(main, admitted);
+        contextRoots = Filter(context, admitted);
+        menuBindings = Flatten(menuRoots).ToArray();
+        contextBindings = Flatten(contextRoots).ToArray();
     }
 
-    public IReadOnlyList<MenuContribution> GetMenuContributions(string? location = null)
-    {
-        var contributions = _bindings.Select(binding => binding.Contribution);
-
-        if (!string.IsNullOrWhiteSpace(location))
-        {
-            contributions = contributions.Where(contribution =>
-                contribution.Location.Equals(location, StringComparison.OrdinalIgnoreCase));
-        }
-
-        return contributions
-            .DistinctBy(static contribution => contribution.CommandId, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(contribution => contribution.Order)
-            .ThenBy(contribution => contribution.Title, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
-
-    public IReadOnlyList<MenuContribution> GetContextMenuContributions() =>
-        _contextBindings
-            .Select(binding => binding.Contribution)
-            .DistinctBy(static contribution => contribution.CommandId, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(contribution => contribution.Order)
-            .ThenBy(contribution => contribution.Title, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-    /// <summary>Evaluates a contribution's availability and isolates faults in the plugin callback.</summary>
-    public bool CanExecute(MenuContribution contribution, MenuCommandAvailabilityContext context) =>
-        EvaluateAvailability(contribution.CommandId, () => contribution.CanExecute?.Invoke(context));
-
-    private bool EvaluateAvailability(string commandId, Func<bool?> evaluate)
+    private static void Discover(IMenuPluginCapability capability,
+        Func<IReadOnlyCollection<IPositionedMenuItem>> contributions, List<Binding> target)
     {
         try
         {
-            return evaluate() ?? true;
+            target.AddRange(contributions().Select(item => Bind(capability, item, new HashSet<IMenuItem>(ReferenceEqualityComparer.Instance))).ToArray());
         }
         catch (Exception exception)
         {
-            if (GetCommandOwner(commandId) is { } owner)
-            {
-                PluginFailure.Publish(owner.GetType(), "menu", exception);
-            }
+            PluginFailure.Publish(capability.GetType(), "menu", exception);
+        }
+    }
 
+    private static Binding Bind(IMenuPluginCapability capability, IMenuItem item, HashSet<IMenuItem> ancestors)
+    {
+        if (!ancestors.Add(item)) throw new InvalidOperationException("Menu items cannot contain themselves.");
+        var children = item.Submenus.Select(child => Bind(capability, child, ancestors)).ToArray();
+        ancestors.Remove(item);
+        return new Binding(capability, item, children);
+    }
+
+    private static IReadOnlyList<Binding> Filter(IEnumerable<Binding> bindings, HashSet<string> admitted) =>
+        bindings.Where(binding => admitted.Contains(binding.Item.CommandId))
+            .Select(binding => binding with { Children = Filter(binding.Children, admitted) }).ToArray();
+
+    private static IEnumerable<Binding> Flatten(IEnumerable<Binding> bindings)
+    {
+        foreach (var binding in bindings)
+        {
+            yield return binding;
+            foreach (var child in Flatten(binding.Children)) yield return child;
+        }
+    }
+
+    public MenuExtensionManager Refresh() => new(capabilities, logger, translateException);
+
+    public IReadOnlyList<IPositionedMenuItem> GetMenuContributions(string? location = null) =>
+        GetRoots(menuRoots, location);
+
+    public IReadOnlyList<IPositionedMenuItem> GetContextMenuContributions() => GetRoots(contextRoots, null);
+
+    private static IReadOnlyList<IPositionedMenuItem> GetRoots(IEnumerable<Binding> roots, string? location) =>
+        roots.Select(binding => (IPositionedMenuItem)binding.Item)
+            .Where(item => location is null || item.Location.Equals(location, StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(item => item.CommandId, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(item => item.Order).ThenBy(item => item.Title, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    public IReadOnlyList<IMenuItem> GetSubmenus(IMenuItem item, bool fromContextMenu = false) =>
+        (fromContextMenu ? contextBindings : menuBindings).FirstOrDefault(binding => ReferenceEquals(binding.Item, item))
+            ?.Children.Select(binding => binding.Item).ToArray() ?? [];
+
+    public Task<bool> IsEnabledAsync(IMenuItem item, ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        EvaluateAsync(item, () => item.IsEnabledAsync(catalog, selection));
+
+    public Task<bool> IsVisibleAsync(IMenuItem item, ICatalog catalog, IReadOnlyCollection<CatalogItem> selection) =>
+        EvaluateAsync(item, () => item.IsVisibleAsync(catalog, selection));
+
+    private async Task<bool> EvaluateAsync(IMenuItem item, Func<Task<bool>> evaluate)
+    {
+        try { return await evaluate(); }
+        catch (Exception exception)
+        {
+            if (GetCommandOwner(item.CommandId) is { } owner)
+                PluginFailure.Publish(owner.GetType(), "menu", exception);
             return false;
         }
     }
 
     public async Task<MenuCommandExecutionResult> ExecuteAsync(
         string commandId,
-        MenuCommandContext context,
+        ICatalog catalog,
+        IReadOnlyCollection<CatalogItem> selection,
         TimeSpan timeout,
-        CancellationToken cancellationToken = default, Func<bool>? isTimeoutSuspended = null)
+        CancellationToken cancellationToken = default, Func<bool>? isTimeoutSuspended = null, bool fromContextMenu = false)
     {
-        var binding = FindOwner(commandId);
+        var binding = FindOwner(commandId, fromContextMenu);
         if (binding is null)
         {
             return new MenuCommandExecutionResult
@@ -132,8 +137,8 @@ public sealed class MenuExtensionManager
             };
         }
 
-        var matchingCapability = binding.Value.Capability;
-        var admittedCommandId = binding.Value.CommandId;
+        var matchingCapability = binding.Capability;
+        var admittedCommandId = binding.Item.CommandId;
 
         using var timeoutCts = new CancellationTokenSource();
         using var monitorCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -152,7 +157,7 @@ public sealed class MenuExtensionManager
         {
             logger?.LogInformation("Executing plugin menu command {CommandId} from {PluginType}.",
                 admittedCommandId, matchingCapability.GetType().FullName);
-            var execution = matchingCapability.ExecuteMenuCommandAsync(admittedCommandId, context, linkedCts.Token);
+            var execution = binding.Item.ExecuteAsync(catalog, selection, linkedCts.Token);
             // The plugin task may fault after the host stops waiting.
             _ = execution.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
                 TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
@@ -237,36 +242,14 @@ public sealed class MenuExtensionManager
     /// <summary>Returns the unique capability that owns an admitted menu command.</summary>
     public IMenuPluginCapability? GetCommandOwner(string commandId) => FindOwner(commandId)?.Capability;
 
-    /// <summary>Returns the main-menu contribution for an admitted menu command.</summary>
-    public MenuContribution? GetCommandContribution(string commandId) =>
-        _bindings.FirstOrDefault(binding =>
-                StringComparer.OrdinalIgnoreCase.Equals(binding.Contribution.CommandId, commandId))
-            .Contribution;
+    public IMenuItem? GetCommandContribution(string commandId) => Find(menuBindings, commandId)?.Item;
 
-    /// <summary>Returns the context-menu contribution for an admitted menu command.</summary>
-    public MenuContribution? GetContextMenuContribution(string commandId) =>
-        _contextBindings.FirstOrDefault(binding =>
-                StringComparer.OrdinalIgnoreCase.Equals(binding.Contribution.CommandId, commandId))
-            .Contribution;
+    public IMenuItem? GetContextMenuContribution(string commandId) => Find(contextBindings, commandId)?.Item;
 
-    private (IMenuPluginCapability Capability, string CommandId)? FindOwner(string commandId)
-    {
-        foreach (var binding in _bindings)
-        {
-            if (StringComparer.OrdinalIgnoreCase.Equals(binding.Contribution.CommandId, commandId))
-            {
-                return (binding.Capability, binding.Contribution.CommandId);
-            }
-        }
+    private static Binding? Find(IEnumerable<Binding> bindings, string commandId) =>
+        bindings.FirstOrDefault(binding => StringComparer.OrdinalIgnoreCase.Equals(binding.Item.CommandId, commandId));
 
-        foreach (var binding in _contextBindings)
-        {
-            if (StringComparer.OrdinalIgnoreCase.Equals(binding.Contribution.CommandId, commandId))
-            {
-                return (binding.Capability, binding.Contribution.CommandId);
-            }
-        }
-
-        return null;
-    }
+    private Binding? FindOwner(string commandId, bool fromContextMenu = false) =>
+        fromContextMenu ? Find(contextBindings, commandId) ?? Find(menuBindings, commandId)
+            : Find(menuBindings, commandId) ?? Find(contextBindings, commandId);
 }

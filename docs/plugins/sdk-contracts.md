@@ -87,10 +87,9 @@ envelope so the catalog can be unlocked later.
   - Declares supported formats (`FileFormatDescriptor`)
   - Read and write operations receive an `ICatalog`; readers populate the supplied catalog with items and catalog-level properties, and writers read its items and properties
 - `IMenuPluginCapability`
-  - Declares menu contributions and command execution
-  - `MenuContributions` contributes main-menu entries (`File`, `Tools`) and legacy context-menu groups (any other `Location` acts as a submenu title in the browser and tree context menus)
-  - `ContextMenuContributions` contributes browser/tree context-menu entries using `MenuContribution`; `Location` names the submenu, and an empty location places the item directly
-  - Both surfaces share command ownership and execute through `ExecuteMenuCommandAsync` with `MenuCommandContext.HostApi`, so plugins call host through explicit public APIs only
+  - `MenuContributions` and `ContextMenuContributions` return `IPositionedMenuItem` instances. `Location` identifies an existing host menu, and an empty location places the item at the root of its surface. `Order` orders attachments to that location.
+  - `IMenuItem.Submenus` supplies ordered nested commands, each with a localized title and optional icon and separators.
+  - `IsEnabledAsync`, `IsVisibleAsync`, and `ExecuteAsync` receive the active catalog and selected `CatalogItem` values. `IToggleableMenuItem.IsActivated` supplies checked state. The host resolves `IHostCommandApi` through plugin constructor injection for notifications.
 - `IModalPluginCapability`
   - Declares modal descriptors with size hints, permission requirements, and typed input/output contracts
   - Uses `ModalPayload` (`TypeId` + value) for input/output envelopes

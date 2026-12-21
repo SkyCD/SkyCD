@@ -178,14 +178,11 @@ public sealed class PluginDiscoveryCapabilityPlugin : IMenuPluginCapability, IFi
     public FileFormatDescriptor SupportedFormat =>
         new("test", "Test", [".test"], ["application/x-test"], true, false);
 
-    public IReadOnlyCollection<MenuContribution> MenuContributions =>
+    public IReadOnlyCollection<IPositionedMenuItem> MenuContributions =>
     [
-        new("tests.command", "Tests", "Tools")
+        new TestMenuItem("tests.command", "Tests", "Tools")
     ];
 
-    public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-        CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
 
     public Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken) =>
         Task.CompletedTask;

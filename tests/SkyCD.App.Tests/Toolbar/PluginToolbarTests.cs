@@ -1,3 +1,4 @@
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -152,11 +153,11 @@ public sealed class PluginToolbarTests
         {
             ContextMenuContributions =
             [
-                new(TestFeature.CommandId, "Test action", Order: 0)
+                new TestMenuItem(TestFeature.CommandId, "Test action", Order: 0)
                 {
-                    CanExecute = context => context.Selection.All(entry => entry.Kind == CatalogItemKind.File ? throw exception : true)
+                    Enabled = (_, selection) => Task.FromResult(selection.All(entry => entry.Kind == CatalogItemKind.File ? throw exception : true))
                 },
-                new("test.healthy", "Healthy action", Order: 1) { CanExecute = _ => true }
+                new TestMenuItem("test.healthy", "Healthy action", Order: 1)
             ]
         };
         using var vm = MainWindowViewModel.CreateForInMemoryCatalog(
@@ -215,16 +216,22 @@ public sealed class PluginToolbarTests
         public int Executions { get; private set; }
 
 
-        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
 
-        public IReadOnlyCollection<MenuContribution> ContextMenuContributions { get; init; } =
+        private IReadOnlyCollection<TestMenuItem> contextItems =
         [
-            new(CommandId, "Test action", Order: 0)
+            new TestMenuItem(CommandId, "Test action", Order: 0)
             {
-                CanExecute = context => context.Selection.Count > 0 && context.Selection.All(entry => entry.Kind == CatalogItemKind.Media),
+                Enabled = (_, selection) => Task.FromResult(selection.Count > 0 && selection.All(entry => entry.Kind == CatalogItemKind.Media)),
                 Description = "Run the media action on the selected item"
             }
         ];
+
+        public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions
+        {
+            get => contextItems.Select(item => item with { Execute = (_, _, _) => { Executions++; return Task.CompletedTask; } }).ToArray();
+            init => contextItems = value.Cast<TestMenuItem>().ToArray();
+        }
 
         public IReadOnlyList<ToolbarContribution> Toolbars =>
         [
@@ -235,10 +242,5 @@ public sealed class PluginToolbarTests
             ])
         ];
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context, CancellationToken cancellationToken)
-        {
-            Executions++;
-            return Task.CompletedTask;
-        }
     }
 }

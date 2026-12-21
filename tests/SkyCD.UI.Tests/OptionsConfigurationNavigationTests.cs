@@ -29,7 +29,7 @@ public sealed class OptionsConfigurationNavigationTests
         var capability = Assert.IsAssignableFrom<IPluginConfigurationCapability>(menu);
         var page = Assert.Single(capability.ConfigurationPages);
 
-        await menu.ExecuteMenuCommandAsync(FixtureConfigurationCapability.CommandId, new MenuCommandContext(), cancellation.Token);
+        await Assert.Single(menu.MenuContributions).ExecuteAsync(new SkyCD.TestSupport.TestMenuCatalog(), cancellation.Token);
 
         Assert.Equal(page.Key, service.PageId);
         Assert.Equal(cancellation.Token, service.CancellationToken);

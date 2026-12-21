@@ -29,8 +29,8 @@ public class FeatureDetailsTabTests
         PropertiesDialogRequestedEventArgs? requested = null;
         vm.PropertiesRequested += (_, args) => requested = args;
 
-        var group = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "feature_Demo");
-        group.Items.Single(item => item.Header == "Lend").Command!.Execute(null);
+        var item = Assert.Single(vm.BrowserContextMenuItems, item => item.Key == "demo.lend");
+        item.Command!.Execute(null);
 
         Assert.NotNull(requested);
         Assert.Equal("demo.details", requested.Dialog.InitialDetailsTabKey);
@@ -48,17 +48,17 @@ public class FeatureDetailsTabTests
             new TestPropertiesTab("demo.details", "Demo", 0, () => new TestEntryDetailsTab(() => new object()))
         ];
 
-        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
 
-        public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
+        public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions =>
         [
-            new("demo.lend", "Lend", "Demo", 10)
+            new TestMenuItem("demo.lend", "Lend", Order: 10) { Execute = (_, selection, token) => ExecuteAsync(selection, token) }
         ];
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
+        private Task ExecuteAsync(IReadOnlyCollection<CatalogItem> selection,
             CancellationToken cancellationToken = default)
         {
-            DetailsTabRequested?.Invoke(this, new EntryDetailsTabRequestEventArgs(context.Selection[0].Id, "demo.details"));
+            DetailsTabRequested?.Invoke(this, new EntryDetailsTabRequestEventArgs(System.Linq.Enumerable.First(selection).Id, "demo.details"));
             return Task.CompletedTask;
         }
     }

@@ -1,3 +1,5 @@
+using System.Linq;
+using SkyCD.TestSupport;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -11,19 +13,6 @@ namespace SkyCD.Plugin.Host.Tests;
 
 public class MenuExtensionManagerTests
 {
-    [Fact]
-    public void LegacyFourArgumentOverload_ExistsForPluginsBuiltAgainstOlderContract()
-    {
-        var overload = typeof(MenuContribution).GetConstructor(
-            [typeof(string), typeof(string), typeof(string), typeof(int)]);
-
-        Assert.NotNull(overload);
-        var contribution = (MenuContribution)overload.Invoke(["demo.legacy", "Legacy", "Tools", 10]);
-        Assert.Equal("demo.legacy", contribution.CommandId);
-        Assert.Equal(10, contribution.Order);
-        Assert.False(contribution.RequiresLocalFile);
-    }
-
     [Fact]
     public void Constructor_SkipsCapabilityWhoseContributionsThrow()
     {
@@ -62,14 +51,14 @@ public class MenuExtensionManagerTests
     {
         var organizer = new RecordingMenu(
         [
-            new("organize.open", "Open", "Tools", 1),
-            new("organize.sort", "Sort", "Tools", 2),
-            new("organize.sort", "Sort", "Catalog", 1)
+            new TestMenuItem("organize.open", "Open", "Tools", 1),
+            new TestMenuItem("organize.sort", "Sort", "Tools", 2),
+            new TestMenuItem("organize.sort", "Sort", "Catalog", 1)
         ]);
         var browser = new RecordingMenu(
         [
-            new("Organize.Open", "Open", "Help", 1),
-            new("browse.back", "Back", "Help", 2)
+            new TestMenuItem("Organize.Open", "Open", "Help", 1),
+            new TestMenuItem("browse.back", "Back", "Help", 2)
         ]);
         var manager = new MenuExtensionManager([organizer, browser]);
 
@@ -80,7 +69,7 @@ public class MenuExtensionManagerTests
         Assert.Null(manager.GetCommandOwner("organize.open"));
 
         var result = await manager.ExecuteAsync(sort.CommandId.ToUpperInvariant(),
-            new MenuCommandContext(), Timeout.InfiniteTimeSpan);
+            new TestMenuCatalog(), [], Timeout.InfiniteTimeSpan);
 
         Assert.True(result.Success);
         Assert.Equal(sort.CommandId, organizer.ExecutedId);
@@ -91,13 +80,13 @@ public class MenuExtensionManagerTests
     public void ContextMenuContributions_ShareOwnershipWithMainMenuAcrossCapabilities()
     {
         var organizer = new RecordingMenu(
-            [new("organize.open", "Open", "Tools", 1)],
-            [new("organize.open", "Open", Order: 1)]);
+            [new TestMenuItem("organize.open", "Open", "Tools", 1)],
+            [new TestMenuItem("organize.open", "Open", Order: 1)]);
         var browser = new RecordingMenu(
             [],
             [
-                new("organize.open", "Open elsewhere", Order: 1),
-                new("browse.back", "Back", "Navigation", 2)
+                new TestMenuItem("organize.open", "Open elsewhere", Order: 1),
+                new TestMenuItem("browse.back", "Back", "Navigation", 2)
             ]);
         var manager = new MenuExtensionManager([organizer, browser]);
 
@@ -113,7 +102,7 @@ public class MenuExtensionManagerTests
     {
         var organizer = new RecordingMenu(
             [],
-            [new("organize.locate", "Open in Locations", "Locations", 1)]);
+            [new TestMenuItem("organize.locate", "Open in Locations", "Locations", 1)]);
         var manager = new MenuExtensionManager([organizer]);
 
         var contribution = Assert.Single(manager.GetContextMenuContributions());
@@ -121,7 +110,7 @@ public class MenuExtensionManagerTests
         Assert.Equal(contribution.CommandId, manager.GetContextMenuContribution("ORGANIZE.LOCATE")?.CommandId);
         Assert.Null(manager.GetCommandContribution(contribution.CommandId));
 
-        var result = await manager.ExecuteAsync("ORGANIZE.LOCATE", new MenuCommandContext(),
+        var result = await manager.ExecuteAsync("ORGANIZE.LOCATE", new TestMenuCatalog(), [],
             Timeout.InfiniteTimeSpan);
 
         Assert.True(result.Success);
@@ -129,7 +118,7 @@ public class MenuExtensionManagerTests
     }
 
     [Fact]
-    public void ContextMenuContribution_AvailabilityCallbackFaultIsIsolated()
+    public async Task ContextMenuContribution_AvailabilityCallbackFaultIsIsolated()
     {
         var failures = new List<PluginFailure>();
         void Capture(PluginFailure failure)
@@ -143,13 +132,13 @@ public class MenuExtensionManagerTests
         PluginFailure.Reported += Capture;
         try
         {
-            var contribution = new MenuContribution("faulty.context", "Faulty", Order: 1)
+            var contribution = new TestMenuItem("faulty.context", "Faulty", Order: 1)
             {
-                CanExecute = _ => throw new InvalidOperationException("boom")
+                Enabled = (_, _) => throw new InvalidOperationException("boom")
             };
             var manager = new MenuExtensionManager([new RecordingMenu([], [contribution])]);
 
-            Assert.False(manager.CanExecute(contribution, new MenuCommandAvailabilityContext([], true)));
+            Assert.False(await manager.IsEnabledAsync(contribution, new TestMenuCatalog(), []));
             lock (failures)
             {
                 Assert.Contains(failures, failure => failure.Operation == "menu");
@@ -199,7 +188,7 @@ public class MenuExtensionManagerTests
 
         try
         {
-            var result = await manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.FromMilliseconds(20))
+            var result = await manager.ExecuteAsync("healthy", new TestMenuCatalog(), [], TimeSpan.FromMilliseconds(20))
                 .WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.False(completion.Task.IsCompleted);
@@ -221,7 +210,7 @@ public class MenuExtensionManagerTests
 
         try
         {
-            var execution = manager.ExecuteAsync("healthy", new MenuCommandContext(), Timeout.InfiniteTimeSpan,
+            var execution = manager.ExecuteAsync("healthy", new TestMenuCatalog(), [], Timeout.InfiniteTimeSpan,
                 cancellation.Token);
             cancellation.Cancel();
 
@@ -240,7 +229,7 @@ public class MenuExtensionManagerTests
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var manager = new MenuExtensionManager([new HealthyMenu(completion.Task)]);
         var blocked = 1;
-        var execution = manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.FromMilliseconds(20),
+        var execution = manager.ExecuteAsync("healthy", new TestMenuCatalog(), [], TimeSpan.FromMilliseconds(20),
             isTimeoutSuspended: () => Volatile.Read(ref blocked) == 1);
 
         try
@@ -264,7 +253,7 @@ public class MenuExtensionManagerTests
         using var cancellation = new CancellationTokenSource();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var manager = new MenuExtensionManager([new HealthyMenu(completion.Task)]);
-        var execution = manager.ExecuteAsync("healthy", new MenuCommandContext(), TimeSpan.FromMilliseconds(20),
+        var execution = manager.ExecuteAsync("healthy", new TestMenuCatalog(), [], TimeSpan.FromMilliseconds(20),
             cancellation.Token, isTimeoutSuspended: () => true);
 
         try
@@ -279,49 +268,39 @@ public class MenuExtensionManagerTests
     }
 
     private sealed class RecordingMenu(
-        IReadOnlyCollection<MenuContribution> commands,
-        IReadOnlyCollection<MenuContribution>? context = null) : IMenuPluginCapability
+        IReadOnlyCollection<TestMenuItem> commands,
+        IReadOnlyCollection<TestMenuItem>? context = null) : IMenuPluginCapability
     {
         public string? ExecutedId { get; private set; }
 
-        public IReadOnlyCollection<MenuContribution> MenuContributions => commands;
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => Bind(commands);
 
-        public IReadOnlyCollection<MenuContribution> ContextMenuContributions => context ?? [];
+        public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions => Bind(context ?? []);
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default)
-        {
-            ExecutedId = commandId;
-            return Task.CompletedTask;
-        }
+        private IReadOnlyCollection<IPositionedMenuItem> Bind(IEnumerable<TestMenuItem> items) =>
+            items.Select(item => item with { Execute = (_, _, _) => { ExecutedId = item.CommandId; return Task.CompletedTask; } }).ToArray();
     }
 
     private sealed class ThrowingContextMenu : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> MenuContributions => [];
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions => [];
 
-        public IReadOnlyCollection<MenuContribution> ContextMenuContributions =>
+        public IReadOnlyCollection<IPositionedMenuItem> ContextMenuContributions =>
             throw new InvalidOperationException("context boom");
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class ThrowingMenu : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> MenuContributions =>
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions =>
             throw new MissingMethodException("Simulates a plugin built against an older SDK contract.");
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class HealthyMenu(Task? execution = null) : IMenuPluginCapability
     {
-        public IReadOnlyCollection<MenuContribution> MenuContributions =>
-            [new("healthy", "Healthy", "Tools", 5)];
+        public IReadOnlyCollection<IPositionedMenuItem> MenuContributions =>
+            [new TestMenuItem("healthy", "Healthy", "Tools", 5) { Execute = (_, _, _) => execution ?? Task.CompletedTask }];
 
-        public Task ExecuteMenuCommandAsync(string commandId, MenuCommandContext context,
-            CancellationToken cancellationToken = default) => execution ?? Task.CompletedTask;
     }
 }

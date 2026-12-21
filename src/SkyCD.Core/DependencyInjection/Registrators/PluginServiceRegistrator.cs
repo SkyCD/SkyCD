@@ -104,7 +104,8 @@ public sealed class PluginServiceRegistrator
                 resolveRuntimeService: pluginId => resolver.Resolve<ExternalRuntimeService>().ForPlugin(pluginId),
                 resolveCliCommandService: () => resolver.Resolve<ICliCommandService>(IfUnresolved.ReturnDefault),
                 resolveMimeTypeCollection: () => resolver.Resolve<MimeTypeRegistry>(),
-                resolveActionLogCollection: () => resolver.Resolve<IActionLogCollection>()),
+                resolveActionLogCollection: () => resolver.Resolve<IActionLogCollection>(),
+                resolveHostCommandApi: () => resolver.Resolve<SkyCD.SDK.Capabilities.Menu.IHostCommandApi>(IfUnresolved.ReturnDefault)),
             Reuse.Singleton, ifAlreadyRegistered: IfAlreadyRegistered.Replace);
         registrator.RegisterDelegate<IRepository<PluginDocument>>(static resolver =>
         {
