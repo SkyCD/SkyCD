@@ -90,6 +90,9 @@ envelope so the catalog can be unlocked later.
   - `MenuContributions` and `ContextMenuContributions` return `IPositionedMenuItem` instances. `Location` identifies an existing host menu, and an empty location places the item at the root of its surface. `Order` orders attachments to that location.
   - `IMenuItem.Submenus` supplies ordered nested commands, each with a localized title and optional icon and separators.
   - `IsEnabledAsync`, `IsVisibleAsync`, and `ExecuteAsync` receive the active catalog and selected `CatalogItem` values. `IToggleableMenuItem.IsActivated` supplies checked state. The host resolves `IHostCommandApi` through plugin constructor injection for notifications.
+- `IProvidesToolbar`
+  - Supplies `IToolbar` instances with stable identifiers and ordered `IToolbarButton` commands.
+  - Each button supplies its own localized title, description and optional encoded PNG or SVG icon. `IsEnabledAsync` and `ExecuteAsync` receive the active catalog and selected items, independently of menu contributions.
 - `IModalPluginCapability`
   - Declares modal descriptors with size hints, permission requirements, and typed input/output contracts
   - Uses `ModalPayload` (`TypeId` + value) for input/output envelopes

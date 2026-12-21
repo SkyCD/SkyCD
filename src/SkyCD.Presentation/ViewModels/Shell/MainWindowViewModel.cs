@@ -4587,7 +4587,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool hasRewritableFormat = true;
 
-    private ICatalog GetMenuCatalog(IMenuPluginCapability? owner)
+    private ICatalog GetPluginCommandCatalog(IPluginCapability? owner)
     {
         var actor = owner is null ? null : GetCatalogActor(owner);
         if (catalogSourceHost is not null && actor is not null)
@@ -4663,11 +4663,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             : menuExtensionManager.GetCommandContribution(commandId);
         var menuOwner = menuExtensionManager.GetCommandOwner(commandId);
         if (contribution is null || menuOwner is null || isDisposed || IsCatalogLoading) return;
-        using var catalog = GetMenuCatalog(menuOwner);
+        using var catalog = GetPluginCommandCatalog(menuOwner);
         var selection = GetFeatureSelection(GetCatalogActor(menuOwner));
         if (!await menuExtensionManager.IsVisibleAsync(contribution, catalog, selection) ||
             !await menuExtensionManager.IsEnabledAsync(contribution, catalog, selection)) return;
 
+        await ExecutePluginCommandAsync(commandId, menuOwner, cancellationToken =>
+            menuExtensionManager.ExecuteAsync(commandId, catalog, selection, TimeSpan.FromSeconds(30), cancellationToken,
+                IsPluginMenuTimeoutSuspended, fromContextMenu));
+    }
+
+    private async Task ExecutePluginCommandAsync(string commandId, IPluginCapability owner,
+        Func<CancellationToken, Task<MenuCommandExecutionResult>> execute)
+    {
         if (pluginCommandCancellation is not null) { pluginCommandCancellation.Cancel(); return; }
         using var cancellation = new CancellationTokenSource();
         pluginCommandCancellation = cancellation;
@@ -4676,9 +4684,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             StatusText = LocalizationService.Current.Format(TextKeys.ExecutingPluginCommand, commandId);
 
             var executionStatus = StatusText;
-            var result = await CatalogPropertyProtection.RunForPluginPropertiesAsync(menuOwner as IHasSecretProperties,
-                () => menuExtensionManager.ExecuteAsync(commandId, catalog, selection, TimeSpan.FromSeconds(30), cancellation.Token,
-                    IsPluginMenuTimeoutSuspended, fromContextMenu));
+            var result = await CatalogPropertyProtection.RunForPluginPropertiesAsync(owner as IHasSecretProperties,
+                () => execute(cancellation.Token));
 
             if (result.TimedOut)
             {
@@ -4760,7 +4767,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 pluginMenuEnabled[item] = false;
                 continue;
             }
-            using var catalog = GetMenuCatalog(owner);
+            using var catalog = GetPluginCommandCatalog(owner);
             var selection = GetFeatureSelection(GetCatalogActor(owner));
             var visible = await manager.IsVisibleAsync(item, catalog, selection);
             var enabled = visible && await manager.IsEnabledAsync(item, catalog, selection);
@@ -4774,7 +4781,6 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         UpdateSeparatorVisibility(topMenuItems);
         UpdateSeparatorVisibility(browserContextMenuItems);
         UpdateSeparatorVisibility(treeContextMenuItems);
-        RefreshToolbarCommandState();
     }
 
     private static void UpdateSeparatorVisibility(IEnumerable<MainMenuItemViewModel> items)
