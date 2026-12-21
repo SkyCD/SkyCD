@@ -135,6 +135,6 @@ public class FileAttributesFormattingTests
     {
         var localizer = new LocalizationService(languageDirectory: string.Empty);
         localizer.RegisterEmbeddedCoreCatalog(typeof(AppUiKeys).Assembly, "SkyCD.Presentation.Translations.");
-        return localizer.FormatFlags(attributes, "core.column.values.attribute_", CultureInfo.GetCultureInfo(language));
+        return string.Join(", ", localizer.GetFlagNames(attributes, "core.column.values.attribute_", CultureInfo.GetCultureInfo(language)));
     }
 }

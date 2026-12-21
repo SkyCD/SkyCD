@@ -695,9 +695,8 @@ public partial class PropertiesDialogViewModel : ObservableObject, IDisposable
         if (string.Equals(key, KnownPropertyKeys.Attributes, StringComparison.OrdinalIgnoreCase) &&
             FileAttributesParser.TryParse(value, out var attributes))
         {
-            return EnumLocalization.FormatFlags(attributes, "core.column.values.attribute_",
-                localizationKey => ResolveOptionalValueText(localizer, localizationKey) ??
-                    LocalizationService.Current.Get(localizationKey, CultureInfo.GetCultureInfo("en")));
+            return string.Join(", ", LocalizationService.Current.GetFlagNames(
+                attributes, "core.column.values.attribute_", culture));
         }
 
         if (value is bool boolValue)
