@@ -14,7 +14,6 @@ using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Menu;
 using SkyCD.SDK.Capabilities;
-using SkyCD.SDK.Capabilities.Logging;
 using SkyCD.Plugin.Runtime.Documents;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.Runtime.Managers;
@@ -130,6 +129,8 @@ public class PluginManagerTests : IDisposable
         var root = workspace.CreateDirectory("constructor-logger");
         var assemblyPath = Assembly.GetExecutingAssembly().Location;
         File.Copy(assemblyPath, Path.Combine(root, Path.GetFileName(assemblyPath)));
+        var loggingAssemblyPath = typeof(ILogger).Assembly.Location;
+        File.Copy(loggingAssemblyPath, Path.Combine(root, Path.GetFileName(loggingAssemblyPath)));
         var manager = new PluginManager(
             NullLogger<PluginManager>.Instance,
             new AssembliesListFactory(NullLogger<AssembliesListFactory>.Instance),
@@ -201,13 +202,13 @@ public sealed class StandaloneFileFormatCapability : IFileReader
 
 public sealed class ConstructorLoggingCapability : IPluginCapability
 {
-    public ConstructorLoggingCapability(SkyCD.SDK.Capabilities.Logging.ILogger logger)
+    public ConstructorLoggingCapability(ILogger logger)
     {
-        if (logger.MinimumLevel == PluginLogLevel.Warning)
+        if (logger.IsEnabled(LogLevel.Warning) && !logger.IsEnabled(LogLevel.Information))
         {
-            logger.Log(PluginLogLevel.Warning, "constructor warning at the configured minimum");
+            logger.LogWarning("constructor warning at the configured {Setting}", "minimum");
         }
 
-        logger.Log(PluginLogLevel.Debug, "constructor debug");
+        logger.LogDebug("constructor debug");
     }
 }

@@ -313,6 +313,7 @@ public sealed class PluginLoadContextTests : IDisposable
     }
 
     [Theory]
+    [InlineData("Microsoft.Extensions.Logging.Abstractions")]
     [InlineData("SkyCD.UI")]
     [InlineData("SkyCD.UI.Components")]
     [InlineData("SkyCD.UI.Localization")]
@@ -323,7 +324,7 @@ public sealed class PluginLoadContextTests : IDisposable
     [InlineData("Avalonia.Skia")]
     [InlineData("SkiaSharp")]
     [InlineData("HarfBuzzSharp")]
-    public void HostUiAndRenderingAssemblies_AreSharedWithTheHost(string assemblyName) =>
+    public void HostContractAndRenderingAssemblies_AreSharedWithTheHost(string assemblyName) =>
         Assert.True(PluginLoadContext.IsSharedHostAssembly(assemblyName, PluginRuntimeProfile.SharedHostAssemblies));
 
     private IRepository<PluginDocument> CreatePluginRepository()
