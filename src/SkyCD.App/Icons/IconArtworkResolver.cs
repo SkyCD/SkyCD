@@ -1,6 +1,5 @@
 using System;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using IconifyBundle;
 using SkyCD.Imaging;
@@ -15,9 +14,9 @@ namespace SkyCD.App.Icons;
 internal sealed class IconArtworkResolver : IPluginIconResolver
 {
     // Plugin artwork can be released when its reference is no longer used.
-    private static readonly ConditionalWeakTable<byte[], Lazy<IImage?>> PluginImages = new();
+    private static readonly WeakImageCache<byte[]> PluginImages = new();
 
-    private static readonly ConditionalWeakTable<Assembly, Lazy<IImage?>> AssemblyImages = new();
+    private static readonly WeakImageCache<Assembly> AssemblyImages = new();
 
     public static IconArtworkResolver Shared { get; } = new();
 
@@ -31,14 +30,14 @@ internal sealed class IconArtworkResolver : IPluginIconResolver
             : throw new PluginIconResolutionException(emoji);
 
     public object ResolveImage(byte[] encodedImage) =>
-        PluginImages.GetValue(encodedImage, static bytes => new(() => ArtworkRenderer.DecodeArtwork(bytes))).Value
+        PluginImages.GetOrLoad(encodedImage, static bytes => ArtworkRenderer.DecodeArtwork(bytes))
         ?? throw new PluginIconResolutionException("encoded artwork");
 
     public object ResolvePluginIcon<T>()
     {
         var assembly = typeof(T).Assembly;
-        return AssemblyImages.GetValue(assembly, static owner => new(() =>
-            PluginIconResolver.Resolve(owner) is { } encoded ? BitmapBytesConverter.Decode(encoded) : null)).Value
+        return AssemblyImages.GetOrLoad(assembly, static owner =>
+            PluginIconResolver.Resolve(owner) is { } encoded ? BitmapBytesConverter.Decode(encoded) : null)
             ?? throw new PluginIconResolutionException(assembly.GetName().Name ?? typeof(T).Name);
     }
 

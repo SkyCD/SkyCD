@@ -1,3 +1,6 @@
+using Avalonia;
+using SkyCD.Imaging;
+
 namespace SkyCD.Presentation.MediaCache;
 
 /// <summary>
@@ -13,5 +16,5 @@ public sealed record MediaPreviewDisplayPolicy(
 {
     /// <summary>Approximate decoded size of one image, used to enforce <see cref="ImageCacheBytes"/>.</summary>
     public static long EstimateDecodedImageBytes(int pixelWidth, int pixelHeight) =>
-        (long)pixelWidth * pixelHeight * 4;
+        BitmapMemory.EstimateBgra32Bytes(new PixelSize(pixelWidth, pixelHeight));
 }

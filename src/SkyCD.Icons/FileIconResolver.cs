@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Concurrent;
-using System.IO;
 using System.Threading;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -26,10 +25,10 @@ public static class FileIconResolver
     }
 
     public static string NormalizeExtension(string? extension) =>
-        (extension ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
+        Resolver.NormalizeExtension(extension);
 
     public static Bitmap? ResolveWindowsPath(string path, int pixelSize = 16) =>
-        Resolver.ResolveWindowsPath(path, pixelSize) is { } icon ? DecodeBitmap(icon.Data) : null;
+        Resolver.ResolveWindowsPath(path, pixelSize) is { } icon ? BitmapLoader.TryLoadBytes(icon.Data) : null;
 
     public static Bitmap? ResolveInstaller(int pixelSize = 16) => LoadFallback("installer", pixelSize);
 
@@ -41,26 +40,17 @@ public static class FileIconResolver
         {
             if (Resolver.ResolveExtension(extension, pixelSize) is { } icon)
             {
-                if (icon.Format == IconFileFormat.Svg)
+                var image = icon.Format switch
                 {
-                    using var stream = new MemoryStream(icon.Data.ToArray(), writable: false);
-                    return ArtworkRenderer.LoadSvg(stream);
-                }
-
-                if (icon.Format == IconFileFormat.Tiff)
+                    IconFileFormat.Svg => ArtworkRenderer.LoadSvg(icon.Data),
+                    IconFileFormat.Tiff => ArtworkRenderer.DecodeArtwork(icon.Data, pixelSize, static data =>
+                        SkyCD.Media.Imaging.Conversion.Convert.TryConvert(data, ImageFormat.Tiff, ImageFormat.Png)),
+                    _ => BitmapLoader.TryLoadBytes(icon.Data)
+                };
+                if (image is not null)
                 {
-                    var png = SkyCD.Media.Imaging.Conversion.Convert.TryConvert(
-                        icon.Data, ImageFormat.Tiff, ImageFormat.Png);
-                    if (png is null)
-                    {
-                        return LoadFallback(extension, pixelSize);
-                    }
-
-                    using var stream = new MemoryStream(png, writable: false);
-                    return Bitmap.DecodeToWidth(stream, pixelSize);
+                    return image;
                 }
-
-                return DecodeBitmap(icon.Data);
             }
         }
         catch
@@ -73,12 +63,6 @@ public static class FileIconResolver
 
     private static Bitmap? LoadFallback(string extension, int pixelSize) =>
         PortableExtensionIconProvider.Instance.ResolveExtensionIcon(extension, pixelSize) is { } data
-            ? DecodeBitmap(data)
+            ? BitmapLoader.TryLoadBytes(data)
             : null;
-
-    private static Bitmap DecodeBitmap(ReadOnlyMemory<byte> data)
-    {
-        using var stream = new MemoryStream(data.ToArray(), writable: false);
-        return new Bitmap(stream);
-    }
 }

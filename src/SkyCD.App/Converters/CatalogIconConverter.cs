@@ -4,13 +4,12 @@ using System.Globalization;
 using System.IO;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using IconifyBundle;
 using SkyCD.App.Icons;
 using SkyCD.Documents;
 using SkyCD.Documents.Enum;
 using SkyCD.Icons;
+using SkyCD.Imaging;
 
 namespace SkyCD.App.Converters;
 
@@ -92,16 +91,16 @@ public sealed class CatalogIconConverter : IValueConverter
             return null;
         }
 
-        if (IconBitmapLoader.HasEmbeddedDataPrefix(key))
+        if (BitmapLoader.HasEmbeddedDataPrefix(key))
         {
-            return IconBitmapLoader.TryLoadEmbedded(key) ?? GetDefaultFileIcon();
+            return BitmapLoader.TryLoadEmbedded(key) ?? GetDefaultFileIcon();
         }
 
         if (key.StartsWith("avares://", StringComparison.OrdinalIgnoreCase))
         {
             try
             {
-                return LoadBitmap(key);
+                return BitmapLoader.LoadResource(new Uri(key));
             }
             catch
             {
@@ -114,7 +113,7 @@ public sealed class CatalogIconConverter : IValueConverter
             return IconBitmapLoader.TryLoadFile(key, pixelSize);
         }
 
-        return IconBitmapLoader.TryLoadEmbedded(key);
+        return BitmapLoader.TryLoadEmbedded(key);
     }
 
     private static IImage? LoadEmoji(string key)
@@ -178,13 +177,6 @@ public sealed class CatalogIconConverter : IValueConverter
                 return null;
             }
         }
-    }
-
-    private static Bitmap LoadBitmap(string uri)
-    {
-        var uriObj = new Uri(uri);
-        using var stream = AssetLoader.Open(uriObj);
-        return new Bitmap(stream);
     }
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)

@@ -9,8 +9,7 @@ namespace SkyCD.Icons;
 public static class IconBitmapLoader
 {
     public static bool HasEmbeddedDataPrefix(string data) =>
-        data.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) ||
-        data.StartsWith("base64:", StringComparison.OrdinalIgnoreCase);
+        BitmapLoader.HasEmbeddedDataPrefix(data);
 
     public static Bitmap? TryLoadEmbedded(string? data) => BitmapLoader.TryLoadEmbedded(data);
 
@@ -31,7 +30,7 @@ public static class IconBitmapLoader
                 return shellIcon;
             }
 
-            return new Bitmap(path);
+            return BitmapLoader.TryLoadFile(path);
         }
         catch
         {

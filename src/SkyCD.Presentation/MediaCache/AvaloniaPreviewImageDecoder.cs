@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media;
@@ -30,12 +29,7 @@ public sealed class AvaloniaPreviewImageDecoder : IPreviewImageDecoder
 
         try
         {
-            return await Task.Run(() =>
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                using var stream = new MemoryStream(data, writable: false);
-                return ArtworkRenderer.LoadBitmap(stream);
-            }, cancellationToken).ConfigureAwait(false);
+            return await BitmapLoader.LoadBytesAsync(data, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

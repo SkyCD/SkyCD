@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using Avalonia;
 using Avalonia.Media.Imaging;
+using Avalonia.Media;
+using BitMiracle.LibTiff.Classic;
 using Avalonia.Platform;
 using SkyCD.App.Converters;
 using SkyCD.Icons;
@@ -272,6 +274,51 @@ public sealed class LinuxFreeDesktopIconProviderTests : IDisposable
 
         using var fallback = Decode(provider.ResolveExtensionIcon(".RAR")?.Data.ToArray());
         Assert.Equal(1, fallback?.PixelSize.Width);
+    }
+
+    [Fact]
+    public void FileIconResolver_RendersAnSvgDesktopIconWithLeadingComment()
+    {
+        var path = Path.Combine(_testTempDir, "application.svg");
+        File.WriteAllText(path, """
+            <!-- theme artwork -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="6" viewBox="0 0 12 6">
+                <path d="M0 0h12v6z" fill="#334455"/>
+            </svg>
+            """);
+        var provider = LinuxFreeDesktopIconProvider.Instance;
+        provider.ForceEnable = true;
+        provider.SearchDirectories = [_testTempDir];
+        provider.ApplicationIconNames = _ => [path];
+
+        var image = Assert.IsType<DrawingImage>(FileIconResolver.ResolveExtension("svgtest", 16));
+        Assert.Equal(new Size(12, 6), image.Size);
+    }
+
+    [Fact]
+    public void FileIconResolver_ConvertsTiffDesktopIconAndPreservesAspectRatio()
+    {
+        var path = Path.Combine(_testTempDir, "application.tiff");
+        using (var tiff = Tiff.Open(path, "w"))
+        {
+            tiff.SetField(TiffTag.IMAGEWIDTH, 2);
+            tiff.SetField(TiffTag.IMAGELENGTH, 1);
+            tiff.SetField(TiffTag.BITSPERSAMPLE, 8);
+            tiff.SetField(TiffTag.SAMPLESPERPIXEL, 3);
+            tiff.SetField(TiffTag.PHOTOMETRIC, Photometric.RGB);
+            tiff.SetField(TiffTag.PLANARCONFIG, PlanarConfig.CONTIG);
+            tiff.SetField(TiffTag.ORIENTATION, Orientation.TOPLEFT);
+            tiff.SetField(TiffTag.ROWSPERSTRIP, 1);
+            Assert.True(tiff.WriteScanline([255, 0, 0, 0, 255, 0], 0));
+        }
+
+        var provider = LinuxFreeDesktopIconProvider.Instance;
+        provider.ForceEnable = true;
+        provider.SearchDirectories = [_testTempDir];
+        provider.ApplicationIconNames = _ => [path];
+
+        var image = Assert.IsType<Bitmap>(FileIconResolver.ResolveExtension("tifftest", 16));
+        Assert.Equal(new PixelSize(16, 8), image.PixelSize);
     }
 
     [Fact]

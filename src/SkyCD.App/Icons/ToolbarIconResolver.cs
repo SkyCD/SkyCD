@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
 using SkyCD.SDK.UI.Exceptions;
+using SkyCD.Imaging;
 
 namespace SkyCD.App.Icons;
 
@@ -139,9 +140,7 @@ public static class ToolbarIconResolver
                 throw new InvalidOperationException($"Toolbar glyph '{key}' in {GlyphDictionaryPath} is empty.");
             }
 
-            var drawing = new DrawingGroup();
-            drawing.Children.Add(new GeometryDrawing { Geometry = geometry, Brush = brush });
-            glyphs[key] = new DrawingImage { Drawing = drawing };
+            glyphs[key] = GeometryImageRenderer.Create(geometry, brush);
         }
 
         return glyphs;
